@@ -37,6 +37,8 @@ import {
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 
+import { TOOLTIP_BORDER, TOOLTIP_SURFACE, TOOLTIP_TEXT } from "$lib/config";
+
 import type { ComposeOption } from "echarts/core";
 import type {
 	BarSeriesOption,
@@ -75,7 +77,7 @@ use([
 
 // ECharts' default axis-label color is a grey that's hard to read on our dark
 // background, so default every axis's labels to white. The rest of the styling
-// comes from CHART_THEME spread into each option.
+// comes from CHART_THEME spread into each option, bar the tooltip below.
 //
 // Registered here, beside the `use` above, rather than in Chart.svelte: the
 // theme has to be registered before the first `init`, and the two calls are on
@@ -87,6 +89,24 @@ registerTheme("perankh", {
 	valueAxis: AXIS_LABEL,
 	logAxis: AXIS_LABEL,
 	timeAxis: AXIS_LABEL,
+	// The tooltip is the one surface CHART_THEME can't carry: a chart that
+	// writes its own `tooltip` object replaces the spread wholesale, and the
+	// oldest, most-looked-at plots (Military Power, the yield bands) all do.
+	// Theme values instead merge *under* the option — `mergeDefaultAndTheme`
+	// runs `merge(option, theme)` with no overwrite flag
+	// (node_modules/echarts/lib/model/Component.js) — so these fill in only
+	// the keys a call site left unset, reaching every chart either way.
+	//
+	// The three keys move together. ECharts' default text shade is a mid
+	// grey picked to read on its own white box, so a dark background without
+	// it is grey on near-black; and v6 paints the border in the *nearest
+	// point's* series color unless `borderColor` is set, appending it after
+	// everything else (`TooltipHTMLContent.show`).
+	tooltip: {
+		backgroundColor: TOOLTIP_SURFACE,
+		borderColor: TOOLTIP_BORDER,
+		textStyle: { color: TOOLTIP_TEXT },
+	},
 });
 
 export { init } from "echarts/core";
