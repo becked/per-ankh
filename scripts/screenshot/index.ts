@@ -10,13 +10,12 @@
 // shipped rather than borrowed (the `Inter Variable` @font-face in
 // src/app.css), which closed #295 §1 and §6, and the scrollbar rules are
 // app-wide (the bare `::-webkit-scrollbar` block there), which closed #192.
-// What is left of #295 is the part a screenshot is the only instrument for:
-// §2, the same glyphs rasterized differently — DirectWrite/ClearType draws
+// `color-scheme: dark` there closed §3, and SwissFlowBracket's record labels
+// taking `font-mono` closed §5. What is left is §2, which #295 dropped
+// rather than fixed, and a screenshot is the only instrument for it: the
+// same glyphs rasterized differently. DirectWrite/ClearType draws
 // light-on-dark text thinner and tints glyph edges, which reads as a colour
-// problem though no colour changed; §3, no `color-scheme` anywhere in src/,
-// so everything the browser paints itself stays in light mode; and §5, the
-// two `ui-monospace` stacks in SwissFlowBracket that fall through to Courier
-// New on Windows — on the tournament page this list captures.
+// problem though no colour changed.
 //
 // Why a runner per OS instead of extending ux-review: ux-review runs
 // headless Chromium on Linux, where every family in the fallback stack
@@ -82,11 +81,11 @@ function printHelp(): void {
 			"         DIR/<run-id>/ and writes the comparison page beside them.",
 			"         Needs `gh`, authenticated against the repo.",
 			"",
-			"capture  One signed-out pass over a fixed three-page list (home, the",
-			"         community tournament, a public profile) at two viewports,",
-			"         writing DIR/shots/*.jpg and DIR/manifest.json. This is the",
-			"         runners' half — the workflow calls it once per OS, and `run`",
-			"         is how you start that.",
+			"capture  One signed-out pass over a fixed four-page list (home, the",
+			"         community tournament, a public profile, a public game) at",
+			"         two viewports, writing DIR/shots/*.jpg and DIR/manifest.json.",
+			"         This is the runners' half — the workflow calls it once per OS,",
+			"         and `run` is how you start that.",
 			"",
 			"compare  Render one side-by-side page from a finished run's artifacts —",
 			"         what `run` ends by doing, over a directory you already have:",
