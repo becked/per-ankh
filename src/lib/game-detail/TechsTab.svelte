@@ -36,6 +36,7 @@
 		getNationChartColor,
 		tooltipComparison,
 		tooltipDetail,
+		tooltipHeading,
 		tooltipRow,
 	} from "$lib/config";
 	import SpriteIcon from "./SpriteIcon.svelte";
@@ -363,7 +364,7 @@
 			.join("");
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">${techName(m.tech)} · ${turnLabel(m.turn)}</div>` +
+			tooltipHeading(`${techName(m.tech)} · ${turnLabel(m.turn)}`, color) +
 			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">Science payoff</div>` +
 			lines +
 			`</div>`
@@ -388,7 +389,7 @@
 			.join("");
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">Free tech · ${turnLabel(m.turn)}</div>` +
+			tooltipHeading(`Free tech · ${turnLabel(m.turn)}`, color) +
 			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">${source}</div>` +
 			items +
 			`</div>`
@@ -409,7 +410,7 @@
 				: `<div style="color:${TOOLTIP_MUTED};margin-top:3px">One-off gain (event)</div>`;
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">+${s.amount} science · ${turnLabel(s.turn)}</div>` +
+			tooltipHeading(`+${s.amount} science · ${turnLabel(s.turn)}`, color) +
 			sources +
 			`</div>`
 		);
@@ -433,7 +434,7 @@
 		// "Unknown" for a character the save left unnamed, as LeaderCard does —
 		// this header names a ruler who existed, not a vacant seat.
 		return (
-			`<div style="font-weight:700;color:${color}">${rulerName(c) ?? "Unknown"}${cog}</div>` +
+			tooltipHeading(`${rulerName(c) ?? "Unknown"}${cog}`, color) +
 			`<div style="color:${TOOLTIP_TEXT}">${arch ? `${arch} · ` : ""}${eventLine}</div>` +
 			ratingChipsRowHtml(c)
 		);
@@ -474,7 +475,10 @@
 	): string {
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">${knowledgeName(m.from)} → ${knowledgeName(m.to)} · ${turnLabel(m.turn)}</div>` +
+			tooltipHeading(
+				`${knowledgeName(m.from)} → ${knowledgeName(m.to)} · ${turnLabel(m.turn)}`,
+				color,
+			) +
 			`<div style="color:${TOOLTIP_TEXT}">Science total at ${m.pct}% of ${opponent}'s</div>` +
 			`</div>`
 		);

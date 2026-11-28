@@ -339,10 +339,6 @@ export function yieldChartOption(
 		}
 	}
 
-	// The word the tooltip counts a cohort's sample in, the same name the
-	// count overlay above gives it.
-	const countWord = layers.length > 1 ? "Games" : (opts.countLabel ?? "Games");
-
 	return {
 		...CHART_THEME,
 		title: { ...CHART_THEME.title, text: label },
@@ -359,7 +355,7 @@ export function yieldChartOption(
 						(l) =>
 							tooltipRow(l.color, l.name, formatInteger(l.band.p50[i])) +
 							tooltipDetail(
-								`P25–P75: ${formatInteger(l.band.p25[i])}–${formatInteger(l.band.p75[i])} · ${countWord}: ${formatInteger(l.counts[i] ?? 0)}`,
+								`P25–P75: ${formatInteger(l.band.p25[i])}–${formatInteger(l.band.p75[i])} · ${countAxisName}: ${formatInteger(l.counts[i] ?? 0)}`,
 							),
 					);
 				if (rows.length === 0) return "";

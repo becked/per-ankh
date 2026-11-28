@@ -252,9 +252,19 @@ export function tooltipDetail(text: string): string {
 	);
 }
 
-export function tooltipHeading(text: string, color?: string): string {
+// `iconUrl` puts a 14px image before the text, sized to the 12px tooltip
+// line: the Economy rail heads a city's tip with its family crest.
+export function tooltipHeading(
+	text: string,
+	color?: string,
+	iconUrl?: string | null,
+): string {
 	const tone = color != null ? `;color:${escapeHtml(color)}` : "";
-	return `<div style="font-weight:700${tone}">${escapeHtml(text)}</div>`;
+	const icon =
+		iconUrl != null
+			? `<img src="${escapeHtml(iconUrl)}" alt="" style="display:inline;width:14px;height:14px;vertical-align:-2px;margin-right:3px"/>`
+			: "";
+	return `<div style="font-weight:700${tone}">${icon}${escapeHtml(text)}</div>`;
 }
 
 /**

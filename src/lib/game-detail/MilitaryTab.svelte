@@ -21,6 +21,7 @@
 		TOOLTIP_TEXT,
 		TURN_AXIS_POINTER,
 		getNationChartColor,
+		tooltipHeading,
 	} from "$lib/config";
 	import { LAW_TO_CLASS } from "$lib/generated/law-classes";
 	import { TECH_BONUS_UNITS, UNIT_STATS } from "$lib/generated/unit-stats";
@@ -252,7 +253,7 @@
 		const arch = c.archetype ? formatArchetype(c.archetype) : null;
 		return (
 			`<div style="font-size:12px;line-height:1.5">` +
-			`<div style="font-weight:700;color:${color}">${name}${cog}</div>` +
+			tooltipHeading(`${name}${cog}`, color) +
 			`<div style="color:${TOOLTIP_TEXT}">${arch ? `${arch} · ` : ""}crowned turn ${turn}</div>` +
 			ratingChipsRowHtml(c) +
 			`</div>`
@@ -283,7 +284,7 @@
 			.join("");
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">${header}</div>` +
+			tooltipHeading(header, color) +
 			`<div style="color:${TOOLTIP_MUTED}">Law ${count} · ${turnLabel(turn)}</div>` +
 			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">Laws active</div>` +
 			items +
@@ -337,7 +338,7 @@
 	): string {
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">${techName(tech)} · ${turnLabel(turn)}</div>` +
+			tooltipHeading(`${techName(tech)} · ${turnLabel(turn)}`, color) +
 			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">Unlocks</div>` +
 			unlocked.map((u) => unitTooltipLine(u)).join("") +
 			`</div>`
@@ -358,7 +359,7 @@
 	): string {
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">${techName(tech)} · ${turnLabel(turn)}</div>` +
+			tooltipHeading(`${techName(tech)} · ${turnLabel(turn)}`, color) +
 			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">Bonus card</div>` +
 			granted.map((u) => unitTooltipLine(u, u.count)).join("") +
 			`</div>`
@@ -533,7 +534,10 @@
 	): string {
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">${powerName(m.from)} → ${powerName(m.to)} · ${turnLabel(m.turn)}</div>` +
+			tooltipHeading(
+				`${powerName(m.from)} → ${powerName(m.to)} · ${turnLabel(m.turn)}`,
+				color,
+			) +
 			`<div style="color:${TOOLTIP_TEXT}">${m.pct == null ? `${opponent} has no military left` : `Military power at ${m.pct}% of ${opponent}'s`}</div>` +
 			`</div>`
 		);
@@ -640,7 +644,7 @@
 				selected: chartFilter,
 			},
 			grid: { top: 44, left: 8, right: 20, bottom: 24, containLabel: true },
-			tooltip: { trigger: "axis", axisPointer: TURN_AXIS_POINTER },
+			tooltip: { ...CHART_THEME.tooltip, axisPointer: TURN_AXIS_POINTER },
 			xAxis: {
 				type: "value",
 				min: minTurn - pad,

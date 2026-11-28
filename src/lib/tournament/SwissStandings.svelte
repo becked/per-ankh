@@ -345,7 +345,7 @@
 							</td>
 						{/if}
 						<td class="py-1 pr-2 text-right font-mono">
-							{s.wins}-{s.losses}
+							{formatRecord(s.wins, s.losses)}
 						</td>
 						<td class="py-1 pr-2 text-right font-mono">{s.buchholz_cut1}</td>
 						<td class="py-1 pr-2 text-right font-mono"

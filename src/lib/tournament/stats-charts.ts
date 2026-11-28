@@ -18,7 +18,7 @@ import {
 	crestAxisLabel,
 	fmtNation,
 } from "$lib/stats/charts/helpers";
-import { formatRecord } from "$lib/utils/formatting";
+import { formatInteger, formatRecord } from "$lib/utils/formatting";
 import type { CasterLeaderboardEntry, PlayerPicksEntry } from "$lib/api-cloud";
 
 // Fields the standings chart reads — the common subset of CombinedQualifier
@@ -125,8 +125,8 @@ export function standingsOption(
 					tooltipHeading(labels[p.dataIndex]) +
 					`Status: ${status}${withdrawn}<br/>` +
 					`Record: ${formatRecord(row.wins, row.losses)}<br/>` +
-					`Buchholz-cut1: ${row.buchholz_cut1} · Opp-Buch: ${row.opponents_buchholz}<br/>` +
-					`Cumulative: ${row.cumulative} · H2H: ${row.h2h}`
+					`Buchholz-cut1: ${formatInteger(row.buchholz_cut1)} · Opp-Buch: ${formatInteger(row.opponents_buchholz)}<br/>` +
+					`Cumulative: ${formatInteger(row.cumulative)} · H2H: ${formatInteger(row.h2h)}`
 				);
 			},
 		},
@@ -181,7 +181,10 @@ export function casterLeaderboardOption(
 			axisPointer: { type: "shadow" },
 			formatter: (params: unknown) => {
 				const p = (params as { dataIndex: number; value: number }[])[0];
-				return tooltipHeading(labels[p.dataIndex]) + `Appearances: ${p.value}`;
+				return (
+					tooltipHeading(labels[p.dataIndex]) +
+					`Appearances: ${formatInteger(p.value)}`
+				);
 			},
 		},
 		grid: { ...COMMON_GRID, left: LABEL_GUTTER },
@@ -243,7 +246,7 @@ export function playerPicksOption(
 				if (!row) return "";
 				const lines = row.picks.map(
 					(pk) =>
-						`${fmtNation(pk.nation)}: ${pk.games} game${pk.games === 1 ? "" : "s"} (${formatRecord(pk.wins, pk.games - pk.wins)})`,
+						`${fmtNation(pk.nation)}: ${formatInteger(pk.games)} game${pk.games === 1 ? "" : "s"} (${formatRecord(pk.wins, pk.games - pk.wins)})`,
 				);
 				return (
 					tooltipHeading(labels[p.dataIndex]) +
