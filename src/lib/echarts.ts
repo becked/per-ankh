@@ -37,6 +37,8 @@ import {
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 
+import { TOOLTIP_BORDER, TOOLTIP_SURFACE, TOOLTIP_TEXT } from "$lib/config";
+
 import type { ComposeOption } from "echarts/core";
 import type {
 	BarSeriesOption,
@@ -75,7 +77,7 @@ use([
 
 // ECharts' default axis-label color is a grey that's hard to read on our dark
 // background, so default every axis's labels to white. The rest of the styling
-// comes from CHART_THEME spread into each option.
+// comes from CHART_THEME spread into each option, bar the tooltip below.
 //
 // Registered here, beside the `use` above, rather than in Chart.svelte: the
 // theme has to be registered before the first `init`, and the two calls are on
@@ -87,6 +89,27 @@ registerTheme("perankh", {
 	valueAxis: AXIS_LABEL,
 	logAxis: AXIS_LABEL,
 	timeAxis: AXIS_LABEL,
+	// The tooltip is the one surface CHART_THEME can't carry: a chart that
+	// writes its own `tooltip` object replaces the spread wholesale, and the
+	// oldest, most-looked-at plots (Military Power, the yield bands) all do.
+	// Theme values instead merge *under* the option — `mergeDefaultAndTheme`
+	// runs `merge(option, theme)` with no overwrite flag
+	// (node_modules/echarts/lib/model/Component.js) — so these fill in only
+	// the keys a call site left unset, reaching every chart either way.
+	//
+	// The three keys move together. ECharts' default text shade is a mid
+	// grey picked to read on its own white box, so a dark background without
+	// it is grey on near-black. The border needs its key too.
+	// `TooltipHTMLContent.show` writes `border-color` after the rest of the
+	// box style, and `TooltipView._getNearestPoint` picks that color. Without
+	// `borderColor`, an axis-trigger tooltip gets the light grey
+	// `defaultBorderColor`, and an item-trigger tooltip (the pie, the
+	// calendar) gets the hovered item's series color.
+	tooltip: {
+		backgroundColor: TOOLTIP_SURFACE,
+		borderColor: TOOLTIP_BORDER,
+		textStyle: { color: TOOLTIP_TEXT },
+	},
 });
 
 export { init } from "echarts/core";
