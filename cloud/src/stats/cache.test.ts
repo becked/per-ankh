@@ -8,6 +8,7 @@ import {
 } from "./cache";
 import type { GlobalPeriod, GlobalSlice } from "./types";
 import { fakeCtx } from "../fake-ctx";
+import { loggedLines } from "../logged-lines";
 
 const EGYPT = "NATION_EGYPT";
 const ROME = "NATION_ROME";
@@ -173,10 +174,9 @@ describe("invalidateStatsCache", () => {
 		// One first-pass attempt plus three retries.
 		expect(deletes.filter((k) => k === mine)).toHaveLength(4);
 		expect(store.has(mine)).toBe(true);
-		const lines = log.mock.calls.map(
-			(c) => JSON.parse(String(c[0])) as Record<string, unknown>,
+		const failed = loggedLines(log).filter(
+			(l) => l.event === "stats_cache_delete_failed",
 		);
-		const failed = lines.filter((l) => l.event === "stats_cache_delete_failed");
 		expect(failed).toHaveLength(1);
 		expect(failed[0]).toMatchObject({
 			key_count: 1,
@@ -206,9 +206,9 @@ describe("deferPutCached", () => {
 		deferPutCached(fakeEnv(putFailed), key, built, ctx);
 		await settled();
 
-		const failed = log.mock.calls
-			.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>)
-			.filter((l) => l.event === "stats_cache_write_failed");
+		const failed = loggedLines(log).filter(
+			(l) => l.event === "stats_cache_write_failed",
+		);
 		expect(failed.map((l) => l.payload).sort()).toEqual(["bundle", "records"]);
 		for (const line of failed) {
 			expect(line).toMatchObject({

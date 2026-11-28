@@ -7,6 +7,7 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { nanoid } from "nanoid";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { loggedLines } from "../../../src/logged-lines";
 import { expectOk } from "../../helpers/assertions";
 import { makeUser } from "../../helpers/builders";
 import { pollUntil } from "../../helpers/poll";
@@ -107,9 +108,7 @@ describe("GET /v1/users/:user_id/stats cache fill", () => {
 			// The fill runs behind ctx.waitUntil, so its lines land after the
 			// response.
 			const failed = () =>
-				log.mock.calls
-					.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>)
-					.filter((l) => l.event === "stats_cache_write_failed");
+				loggedLines(log).filter((l) => l.event === "stats_cache_write_failed");
 			await pollUntil(() => failed().length >= 2);
 			expect(
 				failed()
