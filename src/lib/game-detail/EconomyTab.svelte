@@ -27,7 +27,7 @@
 	import Chart from "$lib/Chart.svelte";
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
-	import { formatEnum, nationName } from "$lib/utils/formatting";
+	import { escapeHtml, formatEnum, nationName } from "$lib/utils/formatting";
 	import EventRail, {
 		type RailGroup,
 		type RailMarker,
@@ -312,13 +312,15 @@
 						const columns = cells
 							.map(
 								(r) =>
-									`<div><div>${r.marker}${r.name}</div>${gdpComposition(r.playerIndex, turn)}</div>`,
+									`<div><div>${r.marker}${escapeHtml(r.name)}</div>${gdpComposition(r.playerIndex, turn)}</div>`,
 							)
 							.join("");
 						return `Turn ${turn}<div style="display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:18px;row-gap:8px">${columns}</div>`;
 					}
 					const rows = cells
-						.map((r) => `${r.marker}${r.name}: ${Math.round(r.value)}`)
+						.map(
+							(r) => `${r.marker}${escapeHtml(r.name)}: ${Math.round(r.value)}`,
+						)
 						.join("<br/>");
 					return `Turn ${turn}<br/>${rows}`;
 				},
