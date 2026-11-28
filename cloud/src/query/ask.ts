@@ -12,7 +12,8 @@
 //     UNIT_BALLISTA), and the reader would take "No games match" for the
 //     answer.
 //   * Player and tournament names are matched against the served rosters in
-//     code. The rosters are not in the prompt.
+//     code. The rosters are not in the first prompt. A retry carries the
+//     candidate names that a failed match listed.
 //
 // This module is the one copy of the request. The eval
 // (scripts/eval-query-ask.ts) imports the prompt, the tool and the checks from
