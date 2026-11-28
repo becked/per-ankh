@@ -26,24 +26,22 @@ export const TOURNAMENT_ADMIN_ACTIONS_PER_HOUR = 30;
 // handful of edits per match per player.
 export const TOURNAMENT_SCHEDULE_ACTIONS_PER_HOUR = 60;
 
-// Per-IP budget for the tournament page reads: detail, standings, bracket,
-// rounds, matches, match detail, both stats endpoints, and the profile
-// Tournaments tab. Scraper User-Agents bypass.
+// Per-IP budget for the tournament page reads: the page read, detail,
+// standings, bracket, rounds, matches, match detail, both stats endpoints, and
+// the profile Tournaments tab. Scraper User-Agents bypass.
 //
 // Counted in *reads*, and every read charges — there is no cheaper class of
 // read and no caller who pays less (see enforceReadRateLimit). A cold
-// /tournaments/[slug] makes four; the stats page makes six. So this number is
-// roughly 600 tournament page loads an hour, or 400 of the stats page, and it
-// means the same thing whether the visitor arrived by a server-rendered load
-// or by clicking through a hydrated one.
+// /tournaments/[slug] makes one, the page read; the stats page makes three. So
+// this number is roughly 2400 tournament page loads an hour, or 800 of the
+// stats page, and it means the same thing whether the visitor arrived by a
+// server-rendered load or by clicking through a hydrated one.
 //
 // 2400 rather than the 600 it was through #196: at 600 reads a visitor met the
-// ceiling after ~150 page loads, which is reachable by browsing and is the
-// reason the number needed rethinking at all. The alternative was to charge a
-// page load once and let its sub-resources ride along free on our own SSR
-// Worker — same headroom, but the ceiling then meant reads to one caller and
-// page loads to another, and the rate limiter had to know who was asking.
-// Multiplying the number gets the headroom without either.
+// ceiling after ~150 page loads, when a page was four reads, which is
+// reachable by browsing. The page read since made a page one read, so 2400 is
+// now four times the headroom it was set for; what the number should be per
+// page is open in issue #364.
 //
 // Deliberately *not* the tournament list read — see
 // TOURNAMENT_LIST_VIEW_PER_HOUR.
@@ -77,22 +75,22 @@ export function tournamentViewPerHour(env: {
 //
 // Its callers are /tournaments and the admin dashboard. Home is NOT one of
 // them, and never was in the shape this comment used to claim: src/routes/
-// +page.ts spends anon_read on the discovery feed, three tournament_view slots
-// on the Featured Tournament panel (detail + standings + matches), one
-// season_view on the leaderboard and one home_summary_view on the stats panels
-// — and the video feeds, which are outside the read budgets entirely.
+// +page.ts spends anon_read on the discovery feed, one tournament_view slot on
+// the Featured Tournament panel (the page read), one season_view on the
+// leaderboard and one home_summary_view on the stats panels — and the video
+// feeds, which are outside the read budgets entirely.
 //
-// Those three tournament_view slots are the exception this file's rule warns
-// about, taken with its eyes open: home now rides the tournament pages' budget,
-// which is exactly the coupling the paragraph above argues against. What makes
-// it acceptable is the arithmetic rather than a change of principle — 2400 / 3
-// is 800 home loads an hour per IP, more headroom than anon_read's 200 leaves
-// the same page — and naming the exception here is cheaper than leaving the
-// doctrine claiming something untrue.
+// That tournament_view slot is the exception this file's rule warns about,
+// taken with its eyes open: home rides the tournament pages' budget, which is
+// exactly the coupling the paragraph above argues against. What makes it
+// acceptable is the arithmetic rather than a change of principle — 2400 home
+// loads an hour per IP, more headroom than anon_read's 200 leaves the same
+// page — and naming the exception here is cheaper than leaving the doctrine
+// claiming something untrue.
 //
-// Stays at 600 where the view ceiling is 2400, because the arithmetic differs,
-// not the generosity: this is one read per page load, so 600 is 600 loads —
-// the same headroom the view budget needs four reads each to reach.
+// 600 is one read per page load, so 600 loads. The view ceiling is 2400 for
+// the same one read per tournament page; see TOURNAMENT_VIEW_PER_HOUR for why
+// the two differ.
 //
 // The default only — read the effective ceiling with tournamentListViewPerHour().
 export const TOURNAMENT_LIST_VIEW_PER_HOUR = 600;

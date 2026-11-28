@@ -224,6 +224,15 @@ describe("forwarded visitor IP", () => {
 });
 
 describe("what a page load costs", () => {
+	// What /tournaments/[slug]/stats fetches on a cold load: the layout's page
+	// read (src/routes/tournaments/[slug]/+layout.ts) and the page's own two
+	// stats reads (src/routes/tournaments/[slug]/stats/+page.ts).
+	const statsPageReads = (slug: string) => [
+		`/v1/tournaments/${slug}/page`,
+		`/v1/tournaments/${slug}/stats`,
+		`/v1/tournaments/${slug}/stats/games`,
+	];
+
 	it("charges a trusted page load for every read it makes", async () => {
 		const t = await makeTournament({
 			slug: "ssr-page-load",
@@ -232,26 +241,17 @@ describe("what a page load costs", () => {
 		const visitor = "203.0.113.70";
 		const headers = ssrHeaders({ clientIp: visitor });
 
-		// What /tournaments/[slug] fetches on a cold load: the tournament, then
-		// standings + bracket + matches (src/routes/tournaments/[slug]/+layout.ts).
-		await expectOk(await get(`/v1/tournaments/${t.slug}`, headers));
-		await expectOk(
-			await get(`/v1/tournaments/${t.tournamentId}/standings`, headers),
-		);
-		await expectOk(
-			await get(`/v1/tournaments/${t.tournamentId}/bracket`, headers),
-		);
-		await expectOk(
-			await get(`/v1/tournaments/${t.tournamentId}/matches`, headers),
-		);
+		for (const path of statsPageReads(t.slug)) {
+			await expectOk(await get(path, headers));
+		}
 
-		// Four reads, four slots. The trust marker settles which visitor the
+		// Three reads, three slots. The trust marker settles which visitor the
 		// rows belong to and nothing about what they cost — a page load is the
 		// same price however the reads arrived.
-		await expectEventsToReach("tournament_view", visitor, 4);
+		await expectEventsToReach("tournament_view", visitor, 3);
 	});
 
-	it("charges a browser exactly the same for the same four reads", async () => {
+	it("charges a browser exactly the same for the same three reads", async () => {
 		// The identical sequence without the trust marker — a hydrated
 		// navigation, or anyone hitting the API by hand. The two must agree, or
 		// the ceiling means page loads on one path and reads on the other.
@@ -262,18 +262,11 @@ describe("what a page load costs", () => {
 		const visitor = "203.0.113.71";
 		const headers = directHeaders(visitor);
 
-		await expectOk(await get(`/v1/tournaments/${t.slug}`, headers));
-		await expectOk(
-			await get(`/v1/tournaments/${t.tournamentId}/standings`, headers),
-		);
-		await expectOk(
-			await get(`/v1/tournaments/${t.tournamentId}/bracket`, headers),
-		);
-		await expectOk(
-			await get(`/v1/tournaments/${t.tournamentId}/matches`, headers),
-		);
+		for (const path of statsPageReads(t.slug)) {
+			await expectOk(await get(path, headers));
+		}
 
-		await expectEventsToReach("tournament_view", visitor, 4);
+		await expectEventsToReach("tournament_view", visitor, 3);
 	});
 
 	it("does not let a caller declare itself trusted", async () => {

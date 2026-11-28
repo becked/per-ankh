@@ -1877,38 +1877,27 @@ export const cloudApi = {
 		return res.json() as Promise<TournamentListResponse>;
 	},
 
-	// `idOrSlug` here and on every read that names it — detail, standings,
-	// bracket, stats, stats/games, stats/records, matches, match detail,
-	// video-archive — is the tournament id *or* its slug. The sub-resource
-	// reads resolve both forms in the Worker's shared read preamble
-	// (loadViewableTournament, cloud/src/tournament/public.ts); the detail does
-	// it in its own (handleTournamentDetail, same file). Passing the slug a
-	// route already has in `params` is what lets a load fetch the detail and
-	// its sub-resources in one wave instead of awaiting the detail for its id
-	// first. `exportTournament` below is the one that still takes the id
-	// alone: it goes through its own lookup.
-	getTournament: async (
+	// `idOrSlug` here and on every read that names it — the page read, stats,
+	// stats/games, stats/records and video-archive — is the tournament id *or*
+	// its slug. The Worker resolves both forms in its read preambles
+	// (loadTournamentForViewer and loadViewableTournament,
+	// cloud/src/tournament/public.ts). Passing the slug a route already has in
+	// `params` is what lets the stats page start its two reads in the layout's
+	// wave instead of awaiting the layout for an id first. `exportTournament`
+	// below is the one that still takes the id alone: it goes through its own
+	// lookup.
+	//
+	// Everything a tournament page loads, in one read: detail, standings,
+	// bracket and the whole match list. The tournament layout, the home page's
+	// featured tournament and the upload page all make this read, and none
+	// passes a parameter choosing parts, so all three ask for one URL. A page
+	// load is one `tournament_view` charge.
+	getTournamentPage: async (
 		idOrSlug: string,
 		opts?: CallOpts,
-	): Promise<TournamentDetail> => {
-		const res = await request(`/tournaments/${idOrSlug}`, opts);
-		return res.json() as Promise<TournamentDetail>;
-	},
-
-	getTournamentStandings: async (
-		idOrSlug: string,
-		opts?: CallOpts,
-	): Promise<StandingsResponse> => {
-		const res = await request(`/tournaments/${idOrSlug}/standings`, opts);
-		return res.json() as Promise<StandingsResponse>;
-	},
-
-	getTournamentBracket: async (
-		idOrSlug: string,
-		opts?: CallOpts,
-	): Promise<BracketResponse> => {
-		const res = await request(`/tournaments/${idOrSlug}/bracket`, opts);
-		return res.json() as Promise<BracketResponse>;
+	): Promise<TournamentPage> => {
+		const res = await request(`/tournaments/${idOrSlug}/page`, opts);
+		return res.json() as Promise<TournamentPage>;
 	},
 
 	// Plane A competition stats — standings (embedded, so no separate /standings
@@ -1950,35 +1939,6 @@ export const cloudApi = {
 	): Promise<Blob> => {
 		const res = await request(`/tournaments/${tournamentId}/export`, opts);
 		return res.blob();
-	},
-
-	getTournamentMatches: async (
-		idOrSlug: string,
-		params: {
-			round_id?: string;
-			phase?: string;
-			division?: string;
-			slot_id?: string;
-			// Narrows to one match status. `pending` is what a schedule preview
-			// wants: partitionSchedule drops every other status anyway, so asking
-			// for it moves that filter to the Worker instead of shipping the
-			// decided matches across to be discarded.
-			status?: TournamentMatch["status"];
-		} = {},
-		opts?: CallOpts,
-	): Promise<{ tournament_id: string; matches: TournamentMatch[] }> => {
-		const qs = new URLSearchParams();
-		for (const [k, v] of Object.entries(params)) {
-			if (v) qs.set(k, v);
-		}
-		const path = qs.toString()
-			? `/tournaments/${idOrSlug}/matches?${qs}`
-			: `/tournaments/${idOrSlug}/matches`;
-		const res = await request(path, opts);
-		return res.json() as Promise<{
-			tournament_id: string;
-			matches: TournamentMatch[];
-		}>;
 	},
 
 	// The tournament's recorded games, grouped match -> part -> angle, with
@@ -2067,18 +2027,6 @@ export const cloudApi = {
 	): Promise<{ link: GameChallengeLink | null }> => {
 		const res = await request(`/games/${gameId}/challenge-link`, opts);
 		return res.json() as Promise<{ link: GameChallengeLink | null }>;
-	},
-
-	getTournamentMatch: async (
-		idOrSlug: string,
-		matchId: string,
-		opts?: CallOpts,
-	): Promise<TournamentMatch & { tournament_id: string }> => {
-		const res = await request(
-			`/tournaments/${idOrSlug}/matches/${matchId}`,
-			opts,
-		);
-		return res.json() as Promise<TournamentMatch & { tournament_id: string }>;
 	},
 
 	// --- Tournaments (authenticated player) ---
@@ -3110,6 +3058,16 @@ export interface TournamentMatch {
 	// (no map name / no retro-edit / no upload actions; substitute pencil
 	// only on resolved sides).
 	is_placeholder?: boolean;
+}
+
+// GET /v1/tournaments/:id/page — each part is the body its own endpoint
+// returns to the same viewer. `matches` is the unfiltered match list, each row
+// with its round's context.
+export interface TournamentPage {
+	tournament: TournamentDetail;
+	standings: StandingsResponse;
+	bracket: BracketResponse;
+	matches: TournamentMatch[];
 }
 
 export interface MyTournamentEntry {

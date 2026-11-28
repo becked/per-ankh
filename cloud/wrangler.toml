@@ -296,17 +296,18 @@ GLOBAL_UPLOADS_PER_HOUR = "5000"
 # ceiling, change it here and ship it.
 #
 # Three budgets, by the surface that spends them, not by feature:
-#   _VIEW_ — the tournament pages (detail + standings/bracket/matches/stats)
+#   _VIEW_ — the tournament pages (the page read, stats, the sub-resources)
 #   _LIST_ — GET /v1/tournaments, which the *home page* fetches every render
 #   _LINK_ — GET /v1/games/:id/tournament-link, every game-page render
 # Separate so the busiest surface can't decide when the others start refusing
 # — that coupling is what took the tournament pages down on 2026-08-05, with
 # /games/* as the busy surface. Keep them separate when retuning.
 #
-# All three count *reads*, not page loads, and the numbers differ because the
-# fan-out does: _VIEW_ is ~4 reads per tournament page (6 on stats), the other
-# two are one read each. So all three are about 600 page loads an hour per
-# visitor. Retuning one is deciding how much *browsing* to allow — convert
+# All three count *reads*, not page loads. _VIEW_ is one read per tournament
+# page (3 on stats), the other two are one read each, so _VIEW_ allows about
+# 2400 page loads an hour per visitor and the other two about 600. _VIEW_ was
+# set when a tournament page was four reads; its per-page figure is open in
+# issue #364. Retuning one is deciding how much *browsing* to allow — convert
 # through the fan-out, don't copy a number across.
 TOURNAMENT_VIEW_PER_HOUR = "2400"
 TOURNAMENT_LIST_VIEW_PER_HOUR = "600"
