@@ -303,11 +303,11 @@
 						}))
 						.sort((a, b) => b.value - a.value);
 					// Side by side in GDP: the point is comparing two baskets, and
-					// stacked ledgers put them a scroll apart. A wrapping row rather
-					// than a table row: the theme confines the tooltip to the chart,
-					// which only holds if the box fits it, and a six-nation game's
-					// ledgers run ~1100px. The tooltip is absolutely positioned in
-					// the chart's box, so the row wraps at the chart's width.
+					// stacked ledgers put them a scroll apart. The ledgers wrap. The
+					// theme confines the tooltip to the chart, which only holds if the
+					// box fits it, and a six-nation game's ledgers run ~1100px
+					// unwrapped. The tooltip is absolutely positioned in the chart's
+					// box, so the row wraps at the chart's width.
 					if (empireMode === "gdp") {
 						const columns = cells
 							.map(

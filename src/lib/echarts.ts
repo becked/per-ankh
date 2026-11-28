@@ -117,11 +117,11 @@ registerTheme("perankh", {
 	// `confine` keeps the box inside the chart. Unconfined, ECharts places a
 	// tooltip 20px right of the pointer and, when that overflows the chart,
 	// flips it to the pointer's left with no floor at zero
-	// (`refixTooltipPosition`, node_modules/echarts/lib/component/tooltip/
-	// TooltipView.js), so any tooltip wider than the pointer's distance from
-	// the chart's left edge runs off it — and off the screen when the chart
-	// sits near the window's edge. The Economy tab's GDP ledger is wide
-	// enough to do it mid-chart.
+	// (`refixTooltipPosition`,
+	// node_modules/echarts/lib/component/tooltip/TooltipView.js), so any
+	// tooltip wider than the pointer's distance from the chart's left edge
+	// runs off it — and off the screen when the chart sits near the window's
+	// edge. The Economy tab's GDP ledger is wide enough to do it mid-chart.
 	tooltip: {
 		backgroundColor: TOOLTIP_SURFACE,
 		borderColor: TOOLTIP_BORDER,
