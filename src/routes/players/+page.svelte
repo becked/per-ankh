@@ -7,6 +7,7 @@
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
 	import { cognomenName } from "$lib/utils/formatting";
 	import { profileHref } from "$lib/utils/profile-href";
+	import { isLinkClick } from "$lib/utils/row-click";
 	import { cognomenOf, RUNGS } from "./ladder";
 	import PlayersGuide from "./PlayersGuide.svelte";
 	import { ALL_BOARD, resolveSelection, selectionKey } from "./seasons";
@@ -339,9 +340,12 @@
 	// cell's real anchor to handle it with — which is also what keyboard
 	// activation follows, so the row needs no key handler of its own. The row
 	// carries the same slug the anchor does, so both land on one URL rather
-	// than the row taking the permalink's redirect.
+	// than the row taking the permalink's redirect. A click on that anchor is
+	// the anchor's to follow, so the row skips it rather than navigating to the
+	// same profile a second time.
 	function openProfile(u: Row, e: MouseEvent): void {
 		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+		if (isLinkClick(e)) return;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- profileHref() returns a resolve() result; lint can't see through the call
 		void goto(profileHref(u));
 	}
@@ -592,15 +596,12 @@
 									>
 									<td class="{ROW_BG} px-3 py-2 text-left">
 										<span class="flex items-center gap-1.5">
-											<!-- The row handler would otherwise fire behind the
-											     anchor and navigate to the same profile twice. -->
 											<ProfileLink
 												userId={u.user_id}
 												slug={u.slug}
 												class="flex items-center gap-1.5 font-semibold {you
 													? 'text-orange'
 													: 'text-gray-200'} transition-colors hover:text-orange"
-												onclick={(e) => e.stopPropagation()}
 											>
 												<img
 													src={u.avatar_url}
