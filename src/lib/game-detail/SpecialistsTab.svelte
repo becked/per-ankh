@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { ImprovementData } from "$lib/types/ImprovementData";
 	import type { ChartOption } from "$lib/echarts";
-	import { nationName } from "$lib/utils/formatting";
-	import { CHART_THEME } from "$lib/config";
+	import { formatFraction, nationName } from "$lib/utils/formatting";
+	import { CHART_THEME, tooltipHeading } from "$lib/config";
 	import SpriteIcon from "./SpriteIcon.svelte";
 	import SegmentedChips from "$lib/ui/SegmentedChips.svelte";
 	import ChartContainer from "$lib/ChartContainer.svelte";
@@ -254,9 +254,14 @@
 				const player = displayedPlayers[p.dataIndex];
 				const s = summaries[p.dataIndex];
 				if (!player || !s) return "";
-				const line = (kind: "rural" | "urban", label: string) =>
-					`${label}: ${s.slots[kind].staffed} / ${s.slots[kind].built} (${coveragePct(slotCoverage(s.slots[kind]))})`;
-				return `${player.label}<br/>${line("rural", "Rural")}<br/>${line("urban", "Urban")}`;
+				const line = (kind: "rural" | "urban", label: string) => {
+					const slots = s.slots[kind];
+					return `${label}: ${formatFraction(slots.staffed, slots.built, slotCoverage(slots))}`;
+				};
+				return (
+					tooltipHeading(player.label) +
+					`${line("rural", "Rural")}<br/>${line("urban", "Urban")}`
+				);
 			},
 		},
 		grid: { left: 16, right: 16, top: 56, bottom: 48, containLabel: true },

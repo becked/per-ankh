@@ -22,9 +22,11 @@
 		TOOLTIP_TEXT,
 		TURN_AXIS_POINTER,
 		getFamilyChartColor,
+		tooltipHeading,
+		tooltipMarker,
 	} from "$lib/config";
 	import ChartContainer from "$lib/ChartContainer.svelte";
-	import { formatEnum } from "$lib/utils/formatting";
+	import { formatEnum, formatPercent, turnCount } from "$lib/utils/formatting";
 	import { playerEconomies } from "./economy";
 	import { familyOpinionSeries, opinionBandTallies } from "./families";
 	import {
@@ -79,10 +81,6 @@
 		}
 		return out;
 	});
-
-	function pct(value: number): string {
-		return `${Math.round(value * 100)}%`;
-	}
 
 	// ─── Crests ───────────────────────────────────────────────────────
 	// Per-family crest art ships for only a handful of families, so a family
@@ -298,14 +296,14 @@
 								? "no upkeep change"
 								: `${sign}${b.maintenanceModifier}% upkeep`;
 						return (
-							`<div><span style="color:${BAND_COLORS[b.type]}">■</span> ` +
-							`${bandLabel(b.type)} ${n} ` +
-							`<span style="color:${TOOLTIP_MUTED}">(${pct(n / row.familyTurns)}, ${effect})</span></div>`
+							`<div>${tooltipMarker(BAND_COLORS[b.type])}` +
+							`${bandLabel(b.type)}: ${turnCount(n)} ` +
+							`<span style="color:${TOOLTIP_MUTED}">(${formatPercent(n / row.familyTurns)}, ${effect})</span></div>`
 						);
 					});
 					const heading =
 						row.family == null
-							? `${row.player.label} — all families`
+							? `${row.player.label} · All families`
 							: `${row.player.label} · ${formatEnum(row.family, "FAMILY_")}`;
 					// A family only exists from the turn its first city is founded, so
 					// a short bar can mean a late arrival rather than a lost family.
@@ -315,7 +313,8 @@
 								`${row.family == null ? "First family from" : "In play from"} turn ${row.firstTurn}</div>`
 							: "";
 					return (
-						`<div style="font-weight:700;color:${row.player.color}">${heading}</div>${since}` +
+						tooltipHeading(heading, row.player.color) +
+						since +
 						lines.join("") +
 						`<div style="margin-top:4px;color:${TOOLTIP_MUTED}">` +
 						`Across ${row.familyTurns} turns: ` +

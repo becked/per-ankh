@@ -16,6 +16,7 @@
 		getChartColor,
 		getCivilizationColor,
 		getNationColor,
+		tooltipHeading,
 	} from "$lib/config";
 	import type { ChartBundle } from "$lib/stats/types";
 
@@ -151,10 +152,10 @@
 				formatter: (params: unknown) => {
 					const p = params as { value: [string, string, string] };
 					const nations = JSON.parse(p.value[1]) as string[];
-					const nationsFormatted = nations
-						.map((n) => nationName(n))
-						.join("<br/>");
-					return `${p.value[0]}<br/>${nationsFormatted}`;
+					return (
+						tooltipHeading(p.value[0]) +
+						nations.map((n) => nationName(n)).join("<br/>")
+					);
 				},
 			},
 			calendar: {
