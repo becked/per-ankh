@@ -31,15 +31,6 @@ Two consequences of that key. It covers the game row and the renderer and nothin
 
 **The edge TTL is a removal bound, not a tuning knob.** A card is stored `s-maxage=86400` and a day is deliberate: nothing purges the card when a game is made private or deleted, so that day is how long a withdrawn card carries on being served. A purge could not close it either — every `updated_at` a game has held was its own canonical URL and its own stored entry, and the old ones are not recorded. The screenshot objects have the same shape and the repo answers them by refusing the unpublish outright (`handleUpdateGame`, "a game with screenshots stays public"); that is unavailable here, because every public game has a card, so the refusal would be a ban on going private. The browser half (`max-age`) is a year and does not share the constraint — a downloaded copy is the viewer's. Lengthening `s-maxage` lengthens the window; `og-card.test.ts` pins the exact string so it is not retuned in passing.
 
-## Worker tests
-
-Two-project Vitest setup (`cloud/vitest.config.mts`):
-
-- **unit** — pure-function `*.test.ts` beside source, on the default Node pool (~ms per test).
-- **integration** — handler tests inside a Miniflare Worker isolate with real D1/KV/R2 bindings (`@cloudflare/vitest-pool-workers`). Migrations are applied per-file in `beforeAll`. Lives under `cloud/test/integration/` (mostly tournament: flow, round generation, championship transition, signup, beta-gate, rate-limit, audit-log). Request helpers in `cloud/test/helpers/` (`requests.ts` wraps `SELF.fetch` with auth conventions; `builders.ts` seeds users/tournaments).
-
-Run from `cloud/`: `npm test` (both projects), or filter with `--project unit` / `--project integration`. `npm run test:watch` for watch mode.
-
 ## D1 migrations
 
 - `cloud/migrations/` is numbered (`0001_*.sql`, `0002_*.sql`, …) and **forward-only. There is no `down`.**
@@ -89,7 +80,3 @@ User-uploaded game screenshots, screened by a Clef classifier before anything is
 - **A screenshot requires its game to be public,** which is what lets the objects be served from a cacheable public host with no per-request gate. Both writers enforce it: the upload endpoint refuses on a private game, and `handleGamePatch` refuses to unpublish a game that still has screenshots. Readers therefore filter on `hidden_at` only — don't add an `is_public` join.
 - **The gate fails closed.** A classifier error, or an answer `readClefAnswers` can't narrow, refuses the upload. Clef returns a probability for anything rather than declining, so failing open would be a gate only while the model was up.
 - **The test isolate has no `AI` binding.** Workers AI has no local simulator, so a declared `[ai]` binding makes the vitest pool open a remote proxy session against the account — fatal on a checkout that never ran `wrangler login`, and account-touching on one that did. `vitest.config.mts` strips the section from the config it builds the isolate from, and the tests replace `env.AI` with a stub; the long version is in that file. `wrangler dev` keeps the binding, so driving an upload locally spends real inference.
-
-## Tournament engine
-
-The tournament Worker code lives in `cloud/src/tournament/` — `admin.ts` (mutations), `public.ts` (reads), `player.ts`, and the engine: `seed.ts`, `pairing.ts`, `standings.ts`, `bracket.ts`, `export.ts`, `authz.ts`. Data model: `tournaments` (1) → `tournament_rounds` → `tournament_matches`; matches reference `tournament_slots` by id; `map_pool` is JSON on the tournament. For how tournaments actually *behave* (pairing, byes, divisions, advancement, tiebreakers, maps, reporting), the source of truth is `docs/tournament-rules.md` + the `tournament-rules` skill — keep the doc in sync with this engine; **code wins on conflict.**

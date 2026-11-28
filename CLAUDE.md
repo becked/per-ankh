@@ -83,8 +83,6 @@ For stores, convert to `$state` and subscribe **inside an effect** (returning th
 
 A Swiss-into-championship competition system layered on the save-analysis core — the largest, most active area. Lifecycle: `setup → swiss → championship → complete` (config locks after `setup`).
 
-Code map: frontend `src/lib/tournament/` + routes `src/routes/tournaments/`; worker engine `cloud/src/tournament/`. Each of those dirs has its own `CLAUDE.md` with the how-to and reuse rules.
-
 **Rules & mechanics** — Swiss pairing, byes, divisions/sizing, advancement, tiebreakers, championship bracket, maps, reporting, withdrawals — are documented in `docs/tournament-rules.md` (the source of truth) and the `tournament-rules` skill. Our Swiss differs from generic Swiss; answer from the doc, not from general knowledge. Keep the doc in sync with the engine; **code wins on conflict.** As-built history: `docs/tournament-implementation-notes.md`.
 
 ## Commit Messages
@@ -104,7 +102,5 @@ Authoritative references in `docs/` (it also holds historical analyses — trust
 - `docs/dev-login.md` — local Discord-free auth bypass.
 - `docs/owreference-data-extraction.md` + `docs/reference-popup-data-approaches.md` — Reference/XML extraction.
 - `docs/reference/color-scheme.md` — chart/UI color reference.
-
-**Skills** (`.claude/skills/`, loaded on demand): `deploy` (prod/staging runbook), `admin-cli` (`./per-ankh admin` operator surface), `bake` (asset bake pipeline), `tournament-rules` (answering rules questions), `pr-review` (contributor-PR fit checks), `doc-audit` (docs staleness pass).
 
 **Nested `CLAUDE.md`** (loaded when you work there): `src/` (frontend UI — colors, design system, copy), `cloud/src/` (Worker), `src/lib/tournament/` (tournament UI), `src/lib/game-detail/` (game detail view).
