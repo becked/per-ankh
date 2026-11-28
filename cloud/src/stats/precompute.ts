@@ -19,7 +19,7 @@
 
 import { buildChartBundle } from "./aggregate";
 import type { AggregateEnv } from "./aggregate";
-import { getCached, putCached } from "./cache";
+import { deferPutCached, getCached, putCached } from "./cache";
 import type { StatsCacheEnv } from "./cache";
 import { DEFAULT_GLOBAL_PERIOD } from "../games-scope";
 import { listGlobalSliceNations, resolveGlobalCorpus } from "./resolve";
@@ -118,6 +118,11 @@ export interface PrecomputeSliceResult {
 // it back in is what keeps that from being a second resolve of the same
 // selection. The nightly loop has no such decision and omits it.
 //
+// `ctx` is for the request path, which holds the body it is about to send and
+// so defers the writes behind ctx.waitUntil (deferPutCached). The crons omit it
+// and await the writes. The nightly loop releases each bundle before it builds
+// the next one, and the warm reads a present bundle key as a present pair.
+//
 // slice, nations and period are the three that name the selection, and they
 // sit together and required for that reason — the same three the cache key
 // carries, in the same order. A defaulted period trailing `resolved` would let
@@ -130,6 +135,7 @@ export async function buildGlobalSelection(
 	period: GlobalPeriod,
 	parserVersion: string,
 	resolved?: StatsCorpus,
+	ctx?: ExecutionContext,
 ): Promise<{ bundle: ChartBundleCore; records: RecordsBundle }> {
 	const corpus =
 		resolved ?? (await resolveGlobalCorpus(env, slice, { nations, period }));
@@ -142,8 +148,12 @@ export async function buildGlobalSelection(
 			period,
 			parser_version: parserVersion,
 		};
-		await putCached(env, key, built.bundle);
-		await putCached(env, key, built.records, "records");
+		if (ctx) {
+			deferPutCached(env, key, built, ctx);
+		} else {
+			await putCached(env, key, built.bundle);
+			await putCached(env, key, built.records, "records");
+		}
 	}
 	return built;
 }
@@ -218,8 +228,10 @@ export interface WarmResult {
 // hour.
 //
 // The bundle key alone is what it looks at, and that is the whole check:
-// buildGlobalSelection writes both payloads or neither, so a present bundle
-// entry means a present records entry.
+// buildGlobalSelection writes the bundle and then the records, so a present
+// bundle entry almost always means a present records entry. The exception is a
+// records write that failed after its bundle write. A Records tab read then
+// misses and rebuilds both on the request path.
 //
 // getCached rather than a lighter existence check: it reads the whole entry
 // and parses it, which is wasteful for a question this cheap to ask, but four

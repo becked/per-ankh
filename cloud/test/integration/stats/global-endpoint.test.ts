@@ -403,6 +403,13 @@ describe("GET /v1/stats recency window", () => {
 				.game_count,
 		).toBe(3);
 
+		// The fills run behind ctx.waitUntil, so they land after the responses.
+		const filled = async () =>
+			(await getCached(env, windowed)) !== null &&
+			(await getCached(env, allTime)) !== null;
+		for (let i = 0; i < 50 && !(await filled()); i++) {
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
 		expect(
 			(await getCached<ChartBundleCore>(env, windowed))?.meta.game_count,
 		).toBe(2);
@@ -444,6 +451,10 @@ describe("GET /v1/stats/records honours the selection", () => {
 		const allTime = cacheKeyToString(globalKey("all", []), "records");
 		expect(six).not.toBe(allTime);
 		await records("?slice=all&period=6m", "203.0.113.73");
+		// The fill runs behind ctx.waitUntil, so it lands after the response.
+		for (let i = 0; i < 50 && !(await kvHas(six)); i++) {
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
 		expect(await kvHas(six)).toBe(true);
 	});
 });

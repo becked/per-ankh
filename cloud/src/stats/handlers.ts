@@ -37,7 +37,7 @@ import { ceilingFrom, enforceReadRateLimit } from "../read-budget";
 import type { ReadBudget } from "../read-budget";
 import { logError } from "../log";
 import { buildChartBundle } from "./aggregate";
-import { getCached, getStaleGlobalCached, putCached } from "./cache";
+import { deferPutCached, getCached, getStaleGlobalCached } from "./cache";
 import type { StatsCacheEnv, StatsPayload } from "./cache";
 import { buildGlobalSelection } from "./precompute";
 import type { PrecomputeEnv } from "./precompute";
@@ -124,19 +124,7 @@ async function handleUserStatsPayload(
 		CURRENT_PARSER_VERSION,
 		"uploader",
 	);
-	// The cache fill runs on waitUntil because the body is already built and
-	// the response does not need the writes. A failed write costs the next
-	// request a rebuild, so it is logged and does not fail this response. The
-	// line needs no user field: its request_id joins it to the access line,
-	// whose path names the user.
-	ctx.waitUntil(
-		Promise.all([
-			putCached(env, cacheKey, built.bundle),
-			putCached(env, cacheKey, built.records, "records"),
-		]).catch((e: unknown) => {
-			logError("user_stats_cache_fill_failed", e);
-		}),
-	);
+	deferPutCached(env, cacheKey, built, ctx);
 	const body = payload === "records" ? built.records : built.bundle;
 	return jsonResponse(body as unknown as Record<string, unknown>, 200, cors);
 }
@@ -368,6 +356,7 @@ async function handleGlobalStatsPayload(
 			period,
 			CURRENT_PARSER_VERSION,
 			corpus,
+			ctx,
 		);
 	const pick = (built: { bundle: ChartBundleCore; records: RecordsBundle }) =>
 		payload === "records" ? built.records : built.bundle;

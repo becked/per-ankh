@@ -896,7 +896,7 @@ const ROUTES: RouteSpec[] = [
 			regex: tournamentPath("/stats/games"),
 		},
 		route: "GET /v1/tournaments/:id/stats/games",
-		handler: (r, e, m) => handleTournamentGamesStats(m![1], r, e),
+		handler: (r, e, m, c) => handleTournamentGamesStats(m![1], r, e, c),
 	},
 	// The record boards over the same games — its own read, spent when the
 	// stats page's Records tab opens rather than on every render, because the
@@ -909,7 +909,7 @@ const ROUTES: RouteSpec[] = [
 			regex: tournamentPath("/stats/records"),
 		},
 		route: "GET /v1/tournaments/:id/stats/records",
-		handler: (r, e, m) => handleTournamentGamesRecords(m![1], r, e),
+		handler: (r, e, m, c) => handleTournamentGamesRecords(m![1], r, e, c),
 	},
 	{
 		method: "GET",

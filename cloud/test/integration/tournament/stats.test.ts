@@ -331,14 +331,17 @@ describe("GET /v1/tournaments/:id/stats/games (Plane B1)", () => {
 				}),
 			);
 
-		// First read computes over the linked game and writes the cache.
+		// First read computes over the linked game and writes the cache. The
+		// write runs behind ctx.waitUntil, so it lands after the response.
 		expect((await get()).meta.game_count).toBe(1);
-		const listed = await env.SESSIONS_KV.list({ prefix: "stats:" });
-		expect(
-			listed.keys.some((k) =>
+		const cached = async () =>
+			(await env.SESSIONS_KV.list({ prefix: "stats:" })).keys.some((k) =>
 				k.name.includes(`:tournament:${t.tournamentId}:`),
-			),
-		).toBe(true);
+			);
+		for (let i = 0; i < 50 && !(await cached()); i++) {
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		expect(await cached()).toBe(true);
 
 		// Remove the game link WITHOUT bumping updated_at → the key is unchanged,
 		// so the second read is served stale from cache (proves the read path).

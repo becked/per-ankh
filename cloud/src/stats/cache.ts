@@ -241,6 +241,44 @@ export async function putCached<T>(
 	);
 }
 
+// Writes both payloads of one build behind ctx.waitUntil, for a request path
+// that already holds the body it is about to send. The response does not wait
+// for the writes.
+//
+// A failed write is logged and does not fail the response. The next request
+// that misses the key rebuilds it. allSettled rather than Promise.all: an early
+// rejection would settle the waitUntil promise while the other write is still
+// running, and the runtime may then cancel that write. Each failure also gets
+// its own log line.
+//
+// The line carries no corpus id. Its request_id joins it to the access line,
+// whose path names the user or the tournament.
+export function deferPutCached(
+	env: StatsCacheEnv,
+	key: StatsCacheKey,
+	built: { bundle: unknown; records: unknown },
+	ctx: ExecutionContext,
+): void {
+	const writes: [StatsPayload, unknown][] = [
+		["bundle", built.bundle],
+		["records", built.records],
+	];
+	ctx.waitUntil(
+		Promise.allSettled(
+			writes.map(([payload, value]) => putCached(env, key, value, payload)),
+		).then((results) => {
+			results.forEach((r, i) => {
+				if (r.status === "rejected") {
+					logError("stats_cache_fill_failed", r.reason, {
+						kind: key.kind,
+						payload: writes[i][0],
+					});
+				}
+			});
+		}),
+	);
+}
+
 // Invalidate cached entries — one user's, or every corpus's.
 //
 // `user` nukes every viewerScope (self/public) × scope-selection variant for
