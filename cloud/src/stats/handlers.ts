@@ -37,7 +37,7 @@ import { ceilingFrom, enforceReadRateLimit } from "../read-budget";
 import type { ReadBudget } from "../read-budget";
 import { logError } from "../log";
 import { buildChartBundle } from "./aggregate";
-import { getCached, getStaleGlobalCached, putCached } from "./cache";
+import { deferPutCached, getCached, getStaleGlobalCached } from "./cache";
 import type { StatsCacheEnv, StatsPayload } from "./cache";
 import { buildGlobalSelection } from "./precompute";
 import type { PrecomputeEnv } from "./precompute";
@@ -77,6 +77,7 @@ async function handleUserStatsPayload(
 	userId: string,
 	request: Request,
 	env: UserStatsEnv,
+	ctx: ExecutionContext,
 	payload: StatsPayload,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
@@ -123,8 +124,7 @@ async function handleUserStatsPayload(
 		CURRENT_PARSER_VERSION,
 		"uploader",
 	);
-	await putCached(env, cacheKey, built.bundle);
-	await putCached(env, cacheKey, built.records, "records");
+	deferPutCached(env, cacheKey, built, ctx);
 	const body = payload === "records" ? built.records : built.bundle;
 	return jsonResponse(body as unknown as Record<string, unknown>, 200, cors);
 }
@@ -134,8 +134,9 @@ export function handleUserStats(
 	userId: string,
 	request: Request,
 	env: UserStatsEnv,
+	ctx: ExecutionContext,
 ): Promise<Response> {
-	return handleUserStatsPayload(userId, request, env, "bundle");
+	return handleUserStatsPayload(userId, request, env, ctx, "bundle");
 }
 
 // GET /v1/users/:user_id/stats/records — the same corpus's record boards, off
@@ -144,8 +145,9 @@ export function handleUserRecords(
 	userId: string,
 	request: Request,
 	env: UserStatsEnv,
+	ctx: ExecutionContext,
 ): Promise<Response> {
-	return handleUserStatsPayload(userId, request, env, "records");
+	return handleUserStatsPayload(userId, request, env, ctx, "records");
 }
 
 // ---------- GET /v1/stats — the global corpus ----------
@@ -354,6 +356,7 @@ async function handleGlobalStatsPayload(
 			period,
 			CURRENT_PARSER_VERSION,
 			corpus,
+			ctx,
 		);
 	const pick = (built: { bundle: ChartBundleCore; records: RecordsBundle }) =>
 		payload === "records" ? built.records : built.bundle;

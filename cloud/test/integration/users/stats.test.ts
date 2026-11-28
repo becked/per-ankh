@@ -6,9 +6,11 @@
 
 import { applyD1Migrations, env } from "cloudflare:test";
 import { nanoid } from "nanoid";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { loggedLines } from "../../../src/logged-lines";
 import { expectOk } from "../../helpers/assertions";
 import { makeUser } from "../../helpers/builders";
+import { pollUntil } from "../../helpers/poll";
 import { request } from "../../helpers/requests";
 
 beforeAll(async () => {
@@ -80,5 +82,46 @@ describe("GET /v1/users/:user_id/stats (focal = uploader, unchanged)", () => {
 		expect(body.win_rate).toBe(1);
 		expect(body.games_with_outcome).toBe(1);
 		expect(body.summary.top_nation?.nation).toBe("NATION_ROME");
+	});
+});
+
+describe("GET /v1/users/:user_id/stats cache fill", () => {
+	it("answers 200 when the fill fails, and logs each failed write", async () => {
+		const user = await makeUser();
+		await seedGame(user.userId, ["NATION_ROME", "NATION_PERSIA"]);
+
+		const kv = env.SESSIONS_KV;
+		// Fails the two stats writes only, so every other KV call still works.
+		(env as unknown as { SESSIONS_KV: unknown }).SESSIONS_KV = {
+			...kv,
+			get: (...a: unknown[]) => (kv.get as (...a: unknown[]) => unknown)(...a),
+			put: (key: string, ...rest: unknown[]) =>
+				key.startsWith("stats:")
+					? Promise.reject(new Error("KV PUT failed: 429 Too Many Requests"))
+					: (kv.put as (...a: unknown[]) => unknown)(key, ...rest),
+		};
+		const log = vi.spyOn(console, "log").mockImplementation(() => {});
+		try {
+			const res = await request.get({ path: `/v1/users/${user.userId}/stats` });
+			expect(res.status).toBe(200);
+
+			// The fill runs behind ctx.waitUntil, so its lines land after the
+			// response.
+			const failed = () =>
+				loggedLines(log).filter((l) => l.event === "stats_cache_write_failed");
+			await pollUntil(() => failed().length >= 2);
+			expect(
+				failed()
+					.map((l) => l.payload)
+					.sort(),
+			).toEqual(["bundle", "records"]);
+			expect(failed()[0]).toMatchObject({
+				kind: "user",
+				error_message: "KV PUT failed: 429 Too Many Requests",
+			});
+		} finally {
+			log.mockRestore();
+			(env as unknown as { SESSIONS_KV: unknown }).SESSIONS_KV = kv;
+		}
 	});
 });

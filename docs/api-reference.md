@@ -589,7 +589,7 @@ The record boards over the same selection — feeds the `/stats` "Records" tab, 
 - **Auth / Query:** identical to `GET /v1/stats` — same session gate ahead of the budget, same `?slice=` / `?nation=` / `?period=` parsed the same forgiving way, and the same `global_stats_view` budget. One preamble serves both payloads, so a change to who may spend a whole-corpus aggregation lands on both.
 - **Response 200:** `RecordsBundle` — the shape `GET /v1/users/:user_id/stats/records` returns, over the public corpus.
 - **Errors:** `401 UNAUTHORIZED`, `429 RATE_LIMIT_GLOBAL_STATS`.
-- **Notes:** Its own KV entry (the bundle's key plus a `:records` segment) and its own edge-cache entry, warmed by the same nightly precompute and hourly warm — `buildGlobalSelection` writes both payloads or neither, so the Records tab is served from cache in the steady state like every other tab. Serve-stale across a parser bump works the same way and reaches only entries carrying the same payload segment. Edge-cached 60s (`s-maxage`), no browser cache.
+- **Notes:** Its own KV entry (the bundle's key plus a `:records` segment) and its own edge-cache entry, warmed by the same nightly precompute and hourly warm. `buildGlobalSelection` writes the bundle and the records together, so the Records tab is served from cache in the steady state like every other tab. A records write can fail while its bundle write succeeds. The next Records tab read then misses and rebuilds both. Serve-stale across a parser bump works the same way and reaches only entries carrying the same payload segment. Edge-cached 60s (`s-maxage`), no browser cache.
 
 ### `GET /v1/home-summary`
 

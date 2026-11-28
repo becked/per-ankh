@@ -27,6 +27,7 @@ import { ANON_READS_PER_HOUR } from "../../../src/games";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { makeUser, type TestUser } from "../../helpers/builders";
 import { seedGame } from "../../helpers/games";
+import { pollUntil } from "../../helpers/poll";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
@@ -77,10 +78,7 @@ async function expectAnonReadsToReach(
 	ip: string,
 	expected: number,
 ): Promise<void> {
-	for (let i = 0; i < 50; i++) {
-		if ((await countAnonReads(ip)) >= expected) break;
-		await new Promise((resolve) => setTimeout(resolve, 10));
-	}
+	await pollUntil(async () => (await countAnonReads(ip)) >= expected);
 	expect(await countAnonReads(ip)).toBe(expected);
 }
 

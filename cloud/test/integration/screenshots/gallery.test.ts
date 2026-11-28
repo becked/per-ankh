@@ -20,6 +20,7 @@ import {
 } from "../../helpers/assertions";
 import { makeUser, type TestUser } from "../../helpers/builders";
 import { seedGame } from "../../helpers/games";
+import { pollUntil } from "../../helpers/poll";
 import { postMultipart, request } from "../../helpers/requests";
 import { screenshotForm } from "../../helpers/screenshot-image";
 import { SCORE_ID } from "../../../src/screenshots/clef";
@@ -396,10 +397,7 @@ async function countViews(ip: string): Promise<number> {
 
 // The audit INSERT that spends a slot is fire-and-forget; poll.
 async function expectViewsToReach(ip: string, expected: number): Promise<void> {
-	for (let i = 0; i < 50; i++) {
-		if ((await countViews(ip)) >= expected) break;
-		await new Promise((resolve) => setTimeout(resolve, 10));
-	}
+	await pollUntil(async () => (await countViews(ip)) >= expected);
 	expect(await countViews(ip)).toBe(expected);
 }
 

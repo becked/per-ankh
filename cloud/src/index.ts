@@ -896,7 +896,7 @@ const ROUTES: RouteSpec[] = [
 			regex: tournamentPath("/stats/games"),
 		},
 		route: "GET /v1/tournaments/:id/stats/games",
-		handler: (r, e, m) => handleTournamentGamesStats(m![1], r, e),
+		handler: (r, e, m, c) => handleTournamentGamesStats(m![1], r, e, c),
 	},
 	// The record boards over the same games — its own read, spent when the
 	// stats page's Records tab opens rather than on every render, because the
@@ -909,7 +909,7 @@ const ROUTES: RouteSpec[] = [
 			regex: tournamentPath("/stats/records"),
 		},
 		route: "GET /v1/tournaments/:id/stats/records",
-		handler: (r, e, m) => handleTournamentGamesRecords(m![1], r, e),
+		handler: (r, e, m, c) => handleTournamentGamesRecords(m![1], r, e, c),
 	},
 	{
 		method: "GET",
@@ -1261,7 +1261,7 @@ const ROUTES: RouteSpec[] = [
 			regex: /^\/v1\/users\/([A-Za-z0-9_-]{21})\/stats$/,
 		},
 		route: "GET /v1/users/:user_id/stats",
-		handler: (r, e, m) => handleUserStats(m![1], r, e),
+		handler: (r, e, m, c) => handleUserStats(m![1], r, e, c),
 		// One of two routes with no D1 write anywhere in its call graph:
 		// stats/resolve.ts and stats/aggregate.ts are SELECT-only and the
 		// bundle cache lives in KV (stats/cache.ts), not D1. Its 13 query
@@ -1286,7 +1286,7 @@ const ROUTES: RouteSpec[] = [
 			regex: /^\/v1\/users\/([A-Za-z0-9_-]{21})\/stats\/records$/,
 		},
 		route: "GET /v1/users/:user_id/stats/records",
-		handler: (r, e, m) => handleUserRecords(m![1], r, e),
+		handler: (r, e, m, c) => handleUserRecords(m![1], r, e, c),
 		staleTolerant: true,
 	},
 	// Public recent videos merged across the user's linked channels — feeds

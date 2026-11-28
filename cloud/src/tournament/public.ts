@@ -56,7 +56,7 @@ import {
 } from "./stats";
 import { CURRENT_PARSER_VERSION } from "../schemas/game";
 import { buildChartBundle, chunk, CHUNK_SIZE } from "../stats/aggregate";
-import { getCached, putCached } from "../stats/cache";
+import { deferPutCached, getCached } from "../stats/cache";
 import type { StatsPayload } from "../stats/cache";
 import { resolveTournamentCorpus } from "../stats/resolve";
 import type { ChartBundleCore, RecordsBundle } from "../stats/types";
@@ -491,27 +491,26 @@ export async function handleTournamentDetail(
 			"TOURNAMENT_NOT_FOUND",
 		);
 	}
+	// One aggregate answers both slot counts: the per-phase totals, and the
+	// per-division swiss counts for the signup modal's "Division A (5 players)"
+	// hint. A phase's total is the sum of its division rows. One query rather
+	// than two keeps this read one D1 round trip shorter.
 	const slotCount = await env.SHARE_DB.prepare(
-		"SELECT phase, COUNT(*) AS count FROM tournament_slots WHERE tournament_id = ? GROUP BY phase",
-	)
-		.bind(tournament.tournament_id)
-		.all<{ phase: string; count: number }>();
-	const counts: Record<string, number> = {};
-	for (const row of slotCount.results ?? []) counts[row.phase] = row.count;
-	// Per-division swiss counts for the signup modal's "Division A (5 players)"
-	// hint. Cheap aggregate; cheaper than a second round-trip from the
-	// frontend once we've already loaded the tournament here.
-	const divisionCounts = await env.SHARE_DB.prepare(
-		`SELECT division, COUNT(*) AS count
+		`SELECT phase, division, COUNT(*) AS count
 		 FROM tournament_slots
-		 WHERE tournament_id = ? AND phase = 'swiss'
-		 GROUP BY division`,
+		 WHERE tournament_id = ?
+		 GROUP BY phase, division`,
 	)
 		.bind(tournament.tournament_id)
-		.all<{ division: string; count: number }>();
+		.all<{ phase: string; division: string | null; count: number }>();
+	const counts: Record<string, number> = {};
 	const swissByDivision: { A: number; B: number } = { A: 0, B: 0 };
-	for (const row of divisionCounts.results ?? []) {
-		if (row.division === "A" || row.division === "B") {
+	for (const row of slotCount.results ?? []) {
+		counts[row.phase] = (counts[row.phase] ?? 0) + row.count;
+		if (
+			row.phase === "swiss" &&
+			(row.division === "A" || row.division === "B")
+		) {
 			swissByDivision[row.division] = row.count;
 		}
 	}
@@ -668,14 +667,12 @@ export async function handleTournamentVideoArchive(
 		getPlaylistVideosCached(env, parsed.playlistId, ctx),
 		loadMatchesWithRound(env, tournament.tournament_id),
 	]);
-	const usersByChannel = await loadPlaylistUploaders(env, videos);
-	const attributed = attributePlaylistVideos(videos, usersByChannel);
-
 	// Byes were never played, so they can claim nothing and contribute no roster
 	// entry that a title could match against.
 	const playable = matchesWithRound.filter(
 		({ match }) => match.status !== "bye",
 	);
+	const playableRows = playable.map(({ match }) => match);
 	const partsByMatchId = new Map(
 		playable.map(({ match }) => [match.match_id, parseParts(match)]),
 	);
@@ -684,17 +681,26 @@ export async function handleTournamentVideoArchive(
 		slotIds.add(match.slot_a_id);
 		if (match.slot_b_id) slotIds.add(match.slot_b_id);
 	}
-	// Both halves of the occupant rule: the snapshot identities for decided
-	// matches, the live seat-holders for pending ones. Same two reads, in the
-	// same shapes, as the matches endpoint — matchOccupant picks between them.
-	const [identityByUserId, liveBySlotId] = await Promise.all([
-		loadUserIdentitiesForMatches(
-			env,
-			playable.map(({ match }) => match),
-			partsByMatchId,
-		),
+	// The uploaders key off the videos and the other four off the playable
+	// matches, so all five run as one wave. The identities and the live
+	// seat-holders are both halves of the occupant rule: the snapshot identities
+	// for decided matches, the live seat-holders for pending ones.
+	// handleUserTournaments makes the same two reads in the same shapes. Here
+	// matchOccupant picks between them.
+	const [
+		usersByChannel,
+		identityByUserId,
+		liveBySlotId,
+		turnsByGame,
+		summaryByGamePlayer,
+	] = await Promise.all([
+		loadPlaylistUploaders(env, videos),
+		loadUserIdentitiesForMatches(env, playableRows, partsByMatchId),
 		loadLiveSlotIdentities(env, [...slotIds]),
+		loadTurnsForMatches(env, playableRows),
+		loadPlayerSummaryFieldsForMatches(env, playableRows),
 	]);
+	const attributed = attributePlaylistVideos(videos, usersByChannel);
 	const inputs: ArchiveMatchInput[] = playable.map(({ match }) => {
 		const a = matchOccupant(match, "a", identityByUserId, liveBySlotId);
 		const b = matchOccupant(match, "b", identityByUserId, liveBySlotId);
@@ -732,11 +738,6 @@ export async function handleTournamentVideoArchive(
 	}));
 	const { byMatch, unattributed } = attributeVideos(timed, inputs);
 
-	const playableRows = playable.map(({ match }) => match);
-	const [turnsByGame, summaryByGamePlayer] = await Promise.all([
-		loadTurnsForMatches(env, playableRows),
-		loadPlayerSummaryFieldsForMatches(env, playableRows),
-	]);
 	const inputById = new Map(inputs.map((i) => [i.match_id, i]));
 	const body = playable
 		.map(({ match, round }) => {
@@ -1150,11 +1151,10 @@ export async function computeStandingsResponse(
 	tournament: TournamentRow,
 	viewerIsAdmin: boolean,
 ) {
-	const slotRows = await loadSlots(env, tournament.tournament_id);
-	const matchRowsAll = await loadMatchesWithRound(
-		env,
-		tournament.tournament_id,
-	);
+	const [slotRows, matchRowsAll] = await Promise.all([
+		loadSlots(env, tournament.tournament_id),
+		loadMatchesWithRound(env, tournament.tournament_id),
+	]);
 	const config = tournamentConfig(tournament);
 
 	const swissSlots = slotRows.filter((s) => s.phase === "swiss");
@@ -1416,6 +1416,7 @@ async function handleTournamentGamesPayload(
 	idOrSlug: string,
 	request: Request,
 	env: TournamentPublicEnv,
+	ctx: ExecutionContext,
 	payload: StatsPayload,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
@@ -1455,8 +1456,7 @@ async function handleTournamentGamesPayload(
 		CURRENT_PARSER_VERSION,
 		"humans",
 	);
-	await putCached(env, cacheKey, built.bundle);
-	await putCached(env, cacheKey, built.records, "records");
+	deferPutCached(env, cacheKey, built, ctx);
 	const body = payload === "records" ? built.records : built.bundle;
 	return jsonResponse(body as unknown as Record<string, unknown>, 200, cors);
 }
@@ -1467,8 +1467,9 @@ export function handleTournamentGamesStats(
 	idOrSlug: string,
 	request: Request,
 	env: TournamentPublicEnv,
+	ctx: ExecutionContext,
 ): Promise<Response> {
-	return handleTournamentGamesPayload(idOrSlug, request, env, "bundle");
+	return handleTournamentGamesPayload(idOrSlug, request, env, ctx, "bundle");
 }
 
 // GET /v1/tournaments/:id/stats/records — the same games' record boards, off
@@ -1478,8 +1479,9 @@ export function handleTournamentGamesRecords(
 	idOrSlug: string,
 	request: Request,
 	env: TournamentPublicEnv,
+	ctx: ExecutionContext,
 ): Promise<Response> {
-	return handleTournamentGamesPayload(idOrSlug, request, env, "records");
+	return handleTournamentGamesPayload(idOrSlug, request, env, ctx, "records");
 }
 
 export async function handleTournamentBracket(
@@ -1498,9 +1500,14 @@ export async function handleTournamentBracket(
 	);
 	if (tournament instanceof Response) return tournament;
 
-	const slots = await loadSlots(env, tournament.tournament_id);
-	const rounds = await loadRounds(env, tournament.tournament_id);
-	const matches = await loadMatches(env, tournament.tournament_id);
+	// Two parallel stages, the shape computeCompetitionStats uses. The three
+	// loads below depend only on the tournament. The turn counts, identities
+	// and player summaries all key off the matches.
+	const [slots, rounds, matches] = await Promise.all([
+		loadSlots(env, tournament.tournament_id),
+		loadRounds(env, tournament.tournament_id),
+		loadMatches(env, tournament.tournament_id),
+	]);
 
 	const champSlots = slots.filter((s) => s.phase === "championship");
 	const champRounds = rounds.filter((r) => r.phase === "championship");
@@ -1511,23 +1518,19 @@ export async function handleTournamentBracket(
 		matchesByRound.set(m.round_id, list);
 	}
 
-	// Linked-game turn counts for matches that have a reported game. The
-	// complete-tournament header renders "won the final … in N turns" off the
-	// championship final's count; this covers every match here.
-	const turnsByGame = await loadTurnsForMatches(env, matches);
-
 	const partsByMatchId = new Map(
 		matches.map((m) => [m.match_id, parseParts(m)]),
 	);
-	const identityByUserId = await loadUserIdentitiesForMatches(
-		env,
-		matches,
-		partsByMatchId,
-	);
-	const summaryByGamePlayer = await loadPlayerSummaryFieldsForMatches(
-		env,
-		matches,
-	);
+	// turnsByGame holds linked-game turn counts for matches that have a
+	// reported game. The complete-tournament header renders "won the final …
+	// in N turns" off the championship final's count; this covers every match
+	// here.
+	const [turnsByGame, identityByUserId, summaryByGamePlayer] =
+		await Promise.all([
+			loadTurnsForMatches(env, matches),
+			loadUserIdentitiesForMatches(env, matches, partsByMatchId),
+			loadPlayerSummaryFieldsForMatches(env, matches),
+		]);
 	const viewerIsAdmin = await isTournamentAdmin(
 		env,
 		session?.data ?? null,
@@ -1646,15 +1649,11 @@ export async function handleTournamentMatches(
 	const partsByMatchId = new Map(
 		filtered.map(({ match }) => [match.match_id, parseParts(match)]),
 	);
-	const identityByUserId = await loadUserIdentitiesForMatches(
-		env,
-		filtered.map(({ match }) => match),
-		partsByMatchId,
-	);
-	const summaryByGamePlayer = await loadPlayerSummaryFieldsForMatches(
-		env,
-		filtered.map(({ match }) => match),
-	);
+	const filteredMatches = filtered.map(({ match }) => match);
+	const [identityByUserId, summaryByGamePlayer] = await Promise.all([
+		loadUserIdentitiesForMatches(env, filteredMatches, partsByMatchId),
+		loadPlayerSummaryFieldsForMatches(env, filteredMatches),
+	]);
 	const viewerIsAdmin = await isTournamentAdmin(
 		env,
 		session?.data ?? null,
@@ -1724,13 +1723,9 @@ export async function handleTournamentMatchDetail(
 	}
 	const parts = parseParts(match);
 	const partsByMatchId = new Map([[match.match_id, parts]]);
-	const identityByUserId = await loadUserIdentitiesForMatches(
-		env,
-		[match],
-		partsByMatchId,
-	);
-	const summaryByGamePlayer = await loadPlayerSummaryFieldsForMatches(env, [
-		match,
+	const [identityByUserId, summaryByGamePlayer] = await Promise.all([
+		loadUserIdentitiesForMatches(env, [match], partsByMatchId),
+		loadPlayerSummaryFieldsForMatches(env, [match]),
 	]);
 	const viewerIsAdmin = await isTournamentAdmin(
 		env,
@@ -1947,21 +1942,18 @@ export async function handleUserTournaments(
 	const partsByMatchId = new Map(
 		allMatches.map((m) => [m.match_id, parseParts(m)]),
 	);
-	const identityByUserId = await loadUserIdentitiesForMatches(
-		env,
-		allMatches,
-		partsByMatchId,
-	);
-	const summaryByGamePlayer = await loadPlayerSummaryFieldsForMatches(
-		env,
-		allMatches,
-	);
 	const slotIds = new Set<string>();
 	for (const m of allMatches) {
 		slotIds.add(m.slot_a_id);
 		if (m.slot_b_id) slotIds.add(m.slot_b_id);
 	}
-	const liveBySlotId = await loadLiveSlotIdentities(env, [...slotIds]);
+	// All three key off allMatches only, so they run as one wave.
+	const [identityByUserId, summaryByGamePlayer, liveBySlotId] =
+		await Promise.all([
+			loadUserIdentitiesForMatches(env, allMatches, partsByMatchId),
+			loadPlayerSummaryFieldsForMatches(env, allMatches),
+			loadLiveSlotIdentities(env, [...slotIds]),
+		]);
 
 	// No handleBySlotId argument: the four admin-only slot_a/b_discord_* keys are
 	// then absent from the payload rather than present-and-null, so this public

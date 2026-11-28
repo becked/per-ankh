@@ -27,6 +27,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { nanoid } from "nanoid";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { makeTournament } from "../../helpers/builders";
+import { pollUntil } from "../../helpers/poll";
 import { seedEvents, type ReadEventType } from "../../helpers/rate-limit";
 import {
 	TOURNAMENT_LINK_VIEW_PER_HOUR,
@@ -60,10 +61,7 @@ async function expectEventsToReach(
 	ip: string,
 	expected: number,
 ): Promise<void> {
-	for (let i = 0; i < 50; i++) {
-		if ((await countEvents(eventType, ip)) >= expected) break;
-		await new Promise((resolve) => setTimeout(resolve, 10));
-	}
+	await pollUntil(async () => (await countEvents(eventType, ip)) >= expected);
 	expect(await countEvents(eventType, ip)).toBe(expected);
 }
 

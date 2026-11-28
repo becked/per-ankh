@@ -32,6 +32,7 @@ import {
 	makeUser,
 	type TestUser,
 } from "../../helpers/builders";
+import { pollUntil } from "../../helpers/poll";
 import { postMultipart, request } from "../../helpers/requests";
 import { buildUploadFormData } from "../../helpers/save-blob";
 
@@ -137,6 +138,11 @@ describe("admin reindex", () => {
 		// both are now cached that way.
 		expect(await readUser()).toEqual([]);
 		expect(await readTournament()).toEqual([]);
+		// Both fills run behind ctx.waitUntil, so they land after the responses.
+		const bothCached = (keys: string[]) =>
+			keys.some((k) => k.includes(`:user:${owner.userId}:`)) &&
+			keys.some((k) => k.includes(`:tournament:${t.tournamentId}:`));
+		await pollUntil(async () => bothCached(await statsKeys()));
 		const before = await statsKeys();
 		expect(before.some((k) => k.includes(`:user:${owner.userId}:`))).toBe(true);
 		expect(

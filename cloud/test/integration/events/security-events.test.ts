@@ -20,6 +20,8 @@ import {
 	setRoute,
 	setSecurityReason,
 } from "../../../src/log";
+import { fakeCtx } from "../../../src/fake-ctx";
+import { pollUntil } from "../../helpers/poll";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
@@ -63,18 +65,13 @@ async function emitAndFlush(opts: {
 		headers,
 	});
 	const res = new Response(null, { status: opts.status });
-	const tasks: Promise<unknown>[] = [];
-	const ctx = {
-		waitUntil(p: Promise<unknown>) {
-			tasks.push(p);
-		},
-	} as unknown as ExecutionContext;
+	const { ctx, settled } = fakeCtx();
 	await runWithLogContext(req, async () => {
 		if (opts.route) setRoute(opts.route);
 		if (opts.securityReason) setSecurityReason(opts.securityReason);
 		emitSecurityEvent(req, res, env, ctx);
 	});
-	await Promise.all(tasks);
+	await settled();
 }
 
 // Emit one event and return the row it wrote, asserting exactly one was added.
@@ -279,13 +276,10 @@ describe("security_events tee — end-to-end wiring", () => {
 
 		// The write is deferred via waitUntil; poll until it lands. Rows
 		// accumulate across tests, so identify this one by its unique probe path.
-		let found: SecRow | undefined;
-		for (let i = 0; i < 50; i++) {
-			const rows = await allRows();
-			found = rows.find((r) => r.meta?.includes("probe-me-123"));
-			if (found) break;
-			await new Promise((resolve) => setTimeout(resolve, 10));
-		}
+		const probeRow = async () =>
+			(await allRows()).find((r) => r.meta?.includes("probe-me-123"));
+		await pollUntil(async () => (await probeRow()) !== undefined);
+		const found = await probeRow();
 		expect(
 			found,
 			"expected an admin_probe row from the real fetch path",

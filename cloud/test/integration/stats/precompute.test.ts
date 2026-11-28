@@ -402,11 +402,12 @@ describe("cron dispatch", () => {
 		const added = [...after].filter((k) => !before.has(k));
 		expect(added.every((k) => unfaceted.includes(k))).toBe(true);
 		// Every slice it did build got both payloads. The warm decides on the
-		// bundle key alone, which is the whole check in production because
-		// buildGlobalSelection writes the pair — a case above hand-wrote one
-		// slice's bundle as a sentinel, and that slice is skipped records and
-		// all, which is why this is stated over what was built rather than over
-		// every key.
+		// bundle key alone, because buildGlobalSelection writes the bundle and
+		// the records together. The exception is a records write that failed
+		// while its bundle write succeeded, and a Records tab read then rebuilds
+		// both. A case above hand-wrote one slice's bundle as a sentinel, and
+		// that slice is skipped records and all. That is why this is stated over
+		// what was built rather than over every key.
 		for (const key of added.filter((k) => !k.endsWith(":records"))) {
 			expect(after.has(`${key}:records`), key).toBe(true);
 		}

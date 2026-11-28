@@ -11,6 +11,7 @@ import { nanoid } from "nanoid";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { makeTournament, makeUser } from "../../helpers/builders";
+import { pollUntil } from "../../helpers/poll";
 import { request } from "../../helpers/requests";
 import { TOURNAMENT_VIEW_PER_HOUR } from "../../../src/tournament/limits";
 
@@ -331,14 +332,15 @@ describe("GET /v1/tournaments/:id/stats/games (Plane B1)", () => {
 				}),
 			);
 
-		// First read computes over the linked game and writes the cache.
+		// First read computes over the linked game and writes the cache. The
+		// write runs behind ctx.waitUntil, so it lands after the response.
 		expect((await get()).meta.game_count).toBe(1);
-		const listed = await env.SESSIONS_KV.list({ prefix: "stats:" });
-		expect(
-			listed.keys.some((k) =>
+		const cached = async () =>
+			(await env.SESSIONS_KV.list({ prefix: "stats:" })).keys.some((k) =>
 				k.name.includes(`:tournament:${t.tournamentId}:`),
-			),
-		).toBe(true);
+			);
+		await pollUntil(cached);
+		expect(await cached()).toBe(true);
 
 		// Remove the game link WITHOUT bumping updated_at → the key is unchanged,
 		// so the second read is served stale from cache (proves the read path).
