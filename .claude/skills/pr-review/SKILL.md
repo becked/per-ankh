@@ -34,6 +34,8 @@ The checks derive from `CLAUDE.md` § "Contributing — making PRs that merge cl
 
 5. **Judge alternatives on the app, not the diff.** When weighing whether a contributor's approach or the repo's existing one is better, the tiebreakers are consistency, conceptual coherence, and fewer special cases — never "less work" or "smaller diff".
 
+6. **Batch the searches.** Each turn re-reads the whole conversation, so the number of turns sets the cost of a review. Collect the greps for one check, or for several checks, and run them in a single Bash call.
+
 ## The checks
 
 Ordered by how often they actually fire here, not by the priority order in `CLAUDE.md`.
