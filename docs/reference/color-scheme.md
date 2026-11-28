@@ -56,6 +56,7 @@ ramp goes darkest → lightest, each base with its hover step.
 
 - **Background**: Blue-Gray (`var(--color-blue-gray)`)
 - **Text**: White (`var(--color-white)`)
+- **Native controls**: `color-scheme: dark`, set on `:root` in `src/app.css`. The tokens above color only what the app paints. The declared scheme makes the browser draw its own controls dark, such as a `<progress>` track or the calendar icon in an `<input type="date">`.
 
 ### Using UI Colors
 

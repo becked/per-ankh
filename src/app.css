@@ -85,6 +85,18 @@
  * use of a --color-* var as a CSS value must therefore be wrapped in rgb().
  */
 :root {
+	/*
+	 * The tokens below color only what the app paints. The browser paints its
+	 * own controls, such as a `<progress>` track or the calendar icon in an
+	 * `<input type="date">`. It uses light defaults for them unless the page
+	 * declares a dark scheme (#295 §3).
+	 *
+	 * The ::-webkit-scrollbar rules below still draw the scrollbars. In a
+	 * browser that ignores those rules, this declaration darkens the native
+	 * scrollbar. It does not make that scrollbar narrower.
+	 */
+	color-scheme: dark;
+
 	--color-black: 0 0 0;
 	--color-brown: 165 42 42;
 	--color-dark-brown: 121 38 29;
