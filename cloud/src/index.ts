@@ -456,7 +456,7 @@ const ROUTES: RouteSpec[] = [
 		method: "POST",
 		match: { kind: "path", path: "/v1/games" },
 		route: "POST /v1/games",
-		handler: (r, e) => handleGameUpload(r, e),
+		handler: (r, e, _m, c) => handleGameUpload(r, e, c),
 	},
 	{
 		method: "GET",
@@ -576,13 +576,13 @@ const ROUTES: RouteSpec[] = [
 		method: "PATCH",
 		match: { kind: "regex", regex: /^\/v1\/games\/([A-Za-z0-9_-]{21})$/ },
 		route: "PATCH /v1/games/:id",
-		handler: (r, e, m) => handleGamePatch(m![1], r, e),
+		handler: (r, e, m, c) => handleGamePatch(m![1], r, e, c),
 	},
 	{
 		method: "DELETE",
 		match: { kind: "regex", regex: /^\/v1\/games\/([A-Za-z0-9_-]{21})$/ },
 		route: "DELETE /v1/games/:id",
-		handler: (r, e, m) => handleGameDelete(m![1], r, e),
+		handler: (r, e, m, c) => handleGameDelete(m![1], r, e, c),
 	},
 
 	// A screenshot of a public game, screened by Clef before anything is
@@ -676,7 +676,7 @@ const ROUTES: RouteSpec[] = [
 			regex: /^\/v1\/admin\/games\/([A-Za-z0-9_-]{21})\/reindex$/,
 		},
 		route: "POST /v1/admin/games/:id/reindex",
-		handler: (r, e, m) => handleAdminReindex(m![1], r, e),
+		handler: (r, e, m, c) => handleAdminReindex(m![1], r, e, c),
 	},
 	{
 		method: "GET",
@@ -694,7 +694,7 @@ const ROUTES: RouteSpec[] = [
 			regex: /^\/v1\/admin\/games\/([A-Za-z0-9_-]{21})\/reparse-upload$/,
 		},
 		route: "POST /v1/admin/games/:user_id/reparse-upload",
-		handler: (r, e, m) => handleAdminReparseUpload(m![1], r, e),
+		handler: (r, e, m, c) => handleAdminReparseUpload(m![1], r, e, c),
 	},
 
 	// Site-admin: the curated featured-video set (see cloud/src/featured.ts).

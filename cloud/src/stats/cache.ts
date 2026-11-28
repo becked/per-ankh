@@ -28,6 +28,7 @@
 // `stats:` prefix keeps these distinct from `session:` and `oauth:`
 // keys.
 
+import { logError } from "../log";
 import type { SessionEnv } from "../session";
 import type {
 	GlobalPeriod,
@@ -259,9 +260,20 @@ export async function putCached<T>(
 //
 // We list keys by prefix so we don't have to enumerate every variant
 // manually (and so new scope values Just Work).
+//
+// A failed delete does not reject this call. It is retried on ctx.waitUntil
+// (retryStatsCacheDeletes). Workers KV accepts about one write per second to a
+// key, and a delete counts as one. A bulk upload runs three uploads at once.
+// Two of them finishing within a second both delete the same user's keys, and
+// the second delete gets a 429. That 429 means this delete did not happen. If
+// the write it collided with was a rebuild that read D1 before this caller's
+// commit, the bundle lacks this caller's change for its full TTL, which is what
+// the retry prevents. The first pass stays on the response path, so a caller
+// that reads its own stats straight after usually finds the bundle gone.
 export async function invalidateStatsCache(
 	env: StatsCacheEnv,
 	target: { kind: "user"; user_id: string } | { kind: "all" },
+	ctx: ExecutionContext,
 ): Promise<void> {
 	// Both payloads: the records entry is the bundle's key with ":records"
 	// appended, so it carries the same anchor as its bundle and this walk
@@ -275,14 +287,58 @@ export async function invalidateStatsCache(
 	// Walk the prefix; KV list paginates implicitly via cursor. Volume
 	// here is tiny (one entry per corpus) so we don't worry about cursor
 	// loops in practice.
+	const failed: string[] = [];
 	let cursor: string | undefined;
 	do {
 		const res = await env.SESSIONS_KV.list({ prefix, cursor });
-		await Promise.all(
-			res.keys
-				.filter((k) => matches(k.name))
-				.map((k) => env.SESSIONS_KV.delete(k.name)),
-		);
+		const names = res.keys.map((k) => k.name).filter(matches);
+		failed.push(...(await deleteKeys(env, names)).failed);
 		cursor = res.list_complete ? undefined : res.cursor;
 	} while (cursor);
+
+	if (failed.length > 0) ctx.waitUntil(retryStatsCacheDeletes(env, failed));
+}
+
+// Waits before each retry of the deletes invalidateStatsCache's first pass
+// could not make. The first wait clears KV's one-write-per-second limit on the
+// key. The later ones cover a bulk upload that is still deleting the same keys
+// when the earlier retry runs.
+const DELETE_RETRY_DELAYS_MS = [1000, 2000, 4000];
+
+async function retryStatsCacheDeletes(
+	env: StatsCacheEnv,
+	keys: string[],
+): Promise<void> {
+	let pending = keys;
+	let lastError: unknown = null;
+	for (const delayMs of DELETE_RETRY_DELAYS_MS) {
+		await new Promise((resolve) => setTimeout(resolve, delayMs));
+		const attempt = await deleteKeys(env, pending);
+		pending = attempt.failed;
+		lastError = attempt.lastError;
+		if (pending.length === 0) return;
+	}
+	logError("stats_cache_delete_failed", lastError, {
+		key_count: pending.length,
+	});
+}
+
+// Deletes every key in parallel and reports the ones that failed, rather than
+// rejecting on the first failure the way Promise.all would.
+async function deleteKeys(
+	env: StatsCacheEnv,
+	keys: string[],
+): Promise<{ failed: string[]; lastError: unknown }> {
+	const results = await Promise.allSettled(
+		keys.map((k) => env.SESSIONS_KV.delete(k)),
+	);
+	const failed: string[] = [];
+	let lastError: unknown = null;
+	results.forEach((r, i) => {
+		if (r.status === "rejected") {
+			failed.push(keys[i]);
+			lastError = r.reason;
+		}
+	});
+	return { failed, lastError };
 }

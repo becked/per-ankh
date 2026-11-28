@@ -1406,6 +1406,7 @@ export interface AdminUploadOverride {
 export async function handleGameUpload(
 	request: Request,
 	env: GamesEnv,
+	ctx: ExecutionContext,
 	adminOverride?: AdminUploadOverride,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
@@ -2487,8 +2488,14 @@ export async function handleGameUpload(
 		});
 	}
 
-	// Stats cache invalidation — the uploader's bundle shifts.
-	await invalidateStatsCache(env, { kind: "user", user_id: userId });
+	// Stats cache invalidation — the uploader's bundle shifts. Caught because
+	// the game is already stored: a throw here would report a failed upload
+	// for a save that landed.
+	try {
+		await invalidateStatsCache(env, { kind: "user", user_id: userId }, ctx);
+	} catch (e) {
+		logError("stats_cache_invalidate_failed", e, { game_id: gameId });
+	}
 
 	if (isReimport) {
 		return jsonResponse(
@@ -3384,6 +3391,7 @@ export async function handleGamePatch(
 	gameId: string,
 	request: Request,
 	env: GamesEnv,
+	ctx: ExecutionContext,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
 
@@ -3752,7 +3760,12 @@ export async function handleGamePatch(
 	// shifts the public-scope bundle, but invalidating unconditionally
 	// keeps the call site simple and the KV churn is negligible
 	// (rename/move both delete the bundle and the next read recomputes).
-	await invalidateStatsCache(env, { kind: "user", user_id: userId });
+	// Caught because the patch is already written.
+	try {
+		await invalidateStatsCache(env, { kind: "user", user_id: userId }, ctx);
+	} catch (e) {
+		logError("stats_cache_invalidate_failed", e, { game_id: gameId });
+	}
 
 	return jsonResponse(
 		{
@@ -3777,6 +3790,7 @@ export async function handleGameDelete(
 	gameId: string,
 	request: Request,
 	env: GamesEnv,
+	ctx: ExecutionContext,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
 
@@ -3865,8 +3879,13 @@ export async function handleGameDelete(
 		});
 	}
 
-	// Stats cache invalidation — the owner's bundle drops a game.
-	await invalidateStatsCache(env, { kind: "user", user_id: userId });
+	// Stats cache invalidation — the owner's bundle drops a game. Caught
+	// because the game is already deleted.
+	try {
+		await invalidateStatsCache(env, { kind: "user", user_id: userId }, ctx);
+	} catch (e) {
+		logError("stats_cache_invalidate_failed", e, { game_id: gameId });
+	}
 
 	return new Response(null, { status: 204, headers: cors });
 }
@@ -4229,12 +4248,13 @@ export async function handleAdminReparseUpload(
 	targetUserId: string,
 	request: Request,
 	env: GamesEnv,
+	ctx: ExecutionContext,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
 	const session = await sessionFromRequest(env, request);
 	const actor = await siteAdminActor(env, request, session);
 	if (!actor) return errorResponse("Not found", 404, cors, "NOT_FOUND");
-	return handleGameUpload(request, env, {
+	return handleGameUpload(request, env, ctx, {
 		targetUserId,
 		actingAdminUserId: actor.userId,
 		actingVia: actor.via,
@@ -4296,6 +4316,7 @@ export async function handleAdminReindex(
 	gameId: string,
 	request: Request,
 	env: GamesEnv,
+	ctx: ExecutionContext,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
 	const session = await sessionFromRequest(env, request);
@@ -4429,8 +4450,13 @@ export async function handleAdminReindex(
 	// invalidateStatsCache), so without this a column backfilled by a sweep
 	// stays invisible for the full 24h TTL: the pre-sweep entry keeps being
 	// served, and a band that is all-null only because the sweep hasn't landed
-	// reads as a corpus with nothing to show.
-	await invalidateStatsCache(env, { kind: "all" });
+	// reads as a corpus with nothing to show. Caught because the rebuild is
+	// already committed.
+	try {
+		await invalidateStatsCache(env, { kind: "all" }, ctx);
+	} catch (e) {
+		logError("stats_cache_invalidate_failed", e, { game_id: gameId });
+	}
 
 	return jsonResponse({ reindexed: true }, 200, cors);
 }
