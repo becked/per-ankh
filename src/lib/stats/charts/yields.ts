@@ -245,7 +245,10 @@ export function yieldChartOption(
 			// Confidence band: a transparent P25 baseline plus a stacked,
 			// filled (P75 − P25) area renders the shaded interquartile range.
 			// The stack id is per cohort — a shared one would pile the second
-			// cohort's band on top of the first instead of beside it.
+			// cohort's band on top of the first instead of beside it. Both
+			// band series take `symbol: "none"`: the axis pointer highlights
+			// every series it crosses, and would otherwise draw a hover dot at
+			// each band edge.
 			const stack = `band-${layer.name}`;
 			series.push({
 				name: `${layer.name} p25`,
@@ -254,6 +257,7 @@ export function yieldChartOption(
 				stack,
 				smooth: true,
 				showSymbol: false,
+				symbol: "none",
 				silent: true,
 				lineStyle: { opacity: 0 },
 				z: 1,
@@ -274,6 +278,7 @@ export function yieldChartOption(
 				stackStrategy: "all",
 				smooth: true,
 				showSymbol: false,
+				symbol: "none",
 				silent: true,
 				lineStyle: { opacity: 0 },
 				areaStyle: { color: layer.color, opacity: bandAlpha },

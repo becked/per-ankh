@@ -68,7 +68,6 @@ export const CHART_FONT_PROBE = `12px "${UI_FONT_FAMILY}"`;
  * Provides consistent styling across all charts in the application.
  */
 export const CHART_THEME = {
-	colors: CHART_COLORS,
 	// The page background the chart sits on, so the canvas ground and the
 	// surface around it are one colour (./theme).
 	backgroundColor: PAGE_BACKGROUND,

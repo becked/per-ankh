@@ -143,7 +143,7 @@ const series = getSeriesColor(9); // Wraps to SERIES_COLORS[1] (Wood)
 
 // Apply the theme to chart options (RECOMMENDED)
 const chartOption: EChartsOption = {
-	...CHART_THEME, // Includes colors, title styling, tooltip defaults
+	...CHART_THEME, // Includes background, font, title styling, tooltip defaults
 	title: {
 		...CHART_THEME.title,
 		text: "My Chart Title", // Override specific properties

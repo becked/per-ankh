@@ -642,21 +642,27 @@
 				return `Victory Points (VP)<br/>Turn ${turn}<br/>${rows}`;
 			},
 		},
-		series: (gameData?.player_history ?? []).map((p, i) => ({
-			name: `${p.player_name}${p.nation ? ` (${nationName(p.nation)})` : ""}`,
-			type: "line",
-			showSymbol: false,
-			smooth: true,
-			sampling: "lttb",
-			lineStyle: { width: 1.5, color: playerColor(p.nation, i) },
-			data: withEndStateTotal(
-				p.history.map((pt): [number, number | null] => [
-					pt.turn,
-					pt.points ?? 0,
-				]),
-				victoryPoints?.get(p.player_id),
-			),
-		})),
+		series: (gameData?.player_history ?? []).map((p, i) => {
+			const color = playerColor(p.nation, i);
+			return {
+				name: `${p.player_name}${p.nation ? ` (${nationName(p.nation)})` : ""}`,
+				type: "line",
+				showSymbol: false,
+				smooth: true,
+				sampling: "lttb",
+				lineStyle: { width: 1.5, color },
+				// The tooltip swatch and the hover symbol take the series colour
+				// from `itemStyle`, not `lineStyle`.
+				itemStyle: { color },
+				data: withEndStateTotal(
+					p.history.map((pt): [number, number | null] => [
+						pt.turn,
+						pt.points ?? 0,
+					]),
+					victoryPoints?.get(p.player_id),
+				),
+			};
+		}),
 	});
 
 	// Map-instance dropdown: one option per map_pool entry, labelled with the

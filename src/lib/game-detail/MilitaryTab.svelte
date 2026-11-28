@@ -661,7 +661,7 @@
 					name: rp?.label ?? nationName(player.nation),
 					type: "line" as const,
 					data: player.history.map((h) => [h.turn, h.military_power]),
-					itemStyle: { color: rp?.color },
+					itemStyle: { color: fillColor },
 					...filledLineStyle(fillColor),
 				};
 			}),

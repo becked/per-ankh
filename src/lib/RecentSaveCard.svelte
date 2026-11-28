@@ -108,6 +108,10 @@
 				type: "line" as const,
 				silent: true,
 				showSymbol: false,
+				// The axis pointer highlights every series it crosses, and these
+				// two clamp to 50, so the midline would grow a dot of its own.
+				// `symbol: "none"` is what suppresses it (see MomentumPanel).
+				symbol: "none",
 				lineStyle: { opacity: 0 },
 				areaStyle: {
 					origin: 50,
@@ -129,6 +133,11 @@
 				sampling: "lttb" as const,
 				lineStyle: {
 					width: 1.5,
+					color: getNationChartColor(momentumPlayers[0]?.nation ?? null, 0),
+				},
+				// The tooltip swatch and the hover symbol take the series colour
+				// from `itemStyle`, not `lineStyle`.
+				itemStyle: {
 					color: getNationChartColor(momentumPlayers[0]?.nation ?? null, 0),
 				},
 				data: (momentumPlayers[0]?.momentum_series ?? []).map((pt) => [
@@ -154,6 +163,9 @@
 				// Invisible mirror so the tooltip names both sides; the visual is
 				// the single line + fills above.
 				lineStyle: { opacity: 0 },
+				itemStyle: {
+					color: getNationChartColor(momentumPlayers[1]?.nation ?? null, 1),
+				},
 				data: (momentumPlayers[1]?.momentum_series ?? []).map((pt) => [
 					pt.turn,
 					pt.p * 100,
@@ -193,22 +205,31 @@
 				return `Victory Points (VP)<br/>Turn ${turn}<br/>${rows}`;
 			},
 		},
-		series: orderedPlayers.map((p, i) => ({
-			name: `${p.player_name}${p.nation ? ` (${nationName(p.nation)})` : ""}`,
-			type: "line",
-			showSymbol: false,
-			smooth: true,
-			sampling: "lttb",
-			lineStyle: { width: 1.5, color: getNationChartColor(p.nation, i) },
-			// `final_points` is this seat's end-state total, written at upload
-			// (derive-player-summary.ts). The card has no blob to recompute from,
-			// so a game uploaded before that recomputation shipped keeps the
-			// recorded sample here until an operator reparse.
-			data: withEndStateTotal(
-				p.vp_series.map((pt): [number, number | null] => [pt.turn, pt.vp ?? 0]),
-				p.final_points,
-			),
-		})),
+		series: orderedPlayers.map((p, i) => {
+			const color = getNationChartColor(p.nation, i);
+			return {
+				name: `${p.player_name}${p.nation ? ` (${nationName(p.nation)})` : ""}`,
+				type: "line",
+				showSymbol: false,
+				smooth: true,
+				sampling: "lttb",
+				lineStyle: { width: 1.5, color },
+				// The tooltip swatch and the hover symbol take the series colour
+				// from `itemStyle`, not `lineStyle`.
+				itemStyle: { color },
+				// `final_points` is this seat's end-state total, written at upload
+				// (derive-player-summary.ts). The card has no blob to recompute from,
+				// so a game uploaded before that recomputation shipped keeps the
+				// recorded sample here until an operator reparse.
+				data: withEndStateTotal(
+					p.vp_series.map((pt): [number, number | null] => [
+						pt.turn,
+						pt.vp ?? 0,
+					]),
+					p.final_points,
+				),
+			};
+		}),
 	});
 
 	const hasSparkline = $derived(
