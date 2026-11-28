@@ -33,6 +33,8 @@
 		CHART_THEME,
 		getChartColor,
 		getCivilizationColor,
+		tooltipComparison,
+		tooltipRow,
 	} from "$lib/config";
 	import {
 		archetypeSpriteKey,
@@ -40,8 +42,9 @@
 		formatEnum,
 		formatRelativeToNow,
 		formatScheduledWithLocal,
-		escapeHtml,
+		formatInteger,
 		nationName,
+		turnLabel,
 	} from "$lib/utils/formatting";
 	import { withEndStateTotal } from "$lib/utils/victory-point-series";
 	import {
@@ -628,18 +631,22 @@
 			formatter: (params: unknown) => {
 				const arr = params as Array<{
 					seriesName: string;
-					value: [number, number];
+					value: [number, number | null];
 					color: string;
 				}>;
 				if (!arr.length) return "";
 				const turn = arr[0].value[0];
-				const rows = arr
-					.map(
-						(p) =>
-							`<span style="display:inline-block;width:8px;height:8px;background:${p.color};margin-right:4px;"></span>${escapeHtml(p.seriesName)}: ${p.value[1]}`,
+				// The card has no chart title, so the tooltip names the chart
+				// above the comparison.
+				return (
+					"Victory Points (VP)<br/>" +
+					tooltipComparison(
+						turnLabel(turn),
+						arr.map((p) =>
+							tooltipRow(p.color, p.seriesName, formatInteger(p.value[1])),
+						),
 					)
-					.join("<br/>");
-				return `Victory Points (VP)<br/>Turn ${turn}<br/>${rows}`;
+				);
 			},
 		},
 		series: (gameData?.player_history ?? []).map((p, i) => {

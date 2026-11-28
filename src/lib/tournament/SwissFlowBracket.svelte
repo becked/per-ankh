@@ -20,6 +20,7 @@
 	import {
 		archetypeSpriteKey,
 		formatArchetype,
+		formatRecord,
 		nationName,
 	} from "$lib/utils/formatting";
 	import {
@@ -402,7 +403,9 @@
 						style:grid-column={b.round}
 						style:grid-row={rowForBucket(b.wins, b.losses)}
 					>
-						<div class="record-label font-mono">{b.wins}-{b.losses}</div>
+						<div class="record-label font-mono">
+							{formatRecord(b.wins, b.losses)}
+						</div>
 						<div class="match-list">
 							{#each b.matches as m (m.match_id)}
 								{@const aWon = matchSlotOutcome(m, "a") === "won"}

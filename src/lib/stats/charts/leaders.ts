@@ -14,7 +14,11 @@
 
 import type { ChartOption } from "$lib/echarts";
 import { SPRITE_MANIFEST } from "$lib/generated/sprite-manifest";
-import { archetypeSpriteKey, formatArchetype } from "$lib/utils/formatting";
+import {
+	archetypeSpriteKey,
+	formatArchetype,
+	formatInteger,
+} from "$lib/utils/formatting";
 import type { ChartBundleCore, LeaderArchetypeBand } from "../types";
 import { fmtTrait, winLossStackedOption, type WinLossRow } from "./helpers";
 
@@ -215,19 +219,18 @@ export function leaderBandCountLabel(
 	band: LeaderArchetypeBand,
 	totalGames: number,
 ): string {
-	const n = (v: number) => v.toLocaleString("en-US");
 	const parts = [
-		`${n(band.leaders)} ${band.leaders === 1 ? "Leader" : "Leaders"}`,
+		`${formatInteger(band.leaders)} ${band.leaders === 1 ? "Leader" : "Leaders"}`,
 	];
 	const unattributed = band.leaders - attributedLeaders(band);
 	if (unattributed > 0) {
-		parts.push(`${n(unattributed)} with no recorded archetype`);
+		parts.push(`${formatInteger(unattributed)} with no recorded archetype`);
 	}
 	if (band.games < totalGames) {
 		parts.push(
 			band.to === null
-				? `${n(band.games)} of ${n(totalGames)} games reach turn ${band.from}`
-				: `${n(band.games)} of ${n(totalGames)} games reach these turns`,
+				? `${formatInteger(band.games)} of ${formatInteger(totalGames)} games reach turn ${band.from}`
+				: `${formatInteger(band.games)} of ${formatInteger(totalGames)} games reach these turns`,
 		);
 	}
 	return parts.join(" · ");

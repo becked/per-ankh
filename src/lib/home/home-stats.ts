@@ -11,7 +11,11 @@
 import type { HomeStatsSummary } from "$lib/api-cloud";
 import { familyCrestKey, type SpriteCategory } from "$lib/game-detail/helpers";
 import { fmtClass, fmtNation } from "$lib/stats/charts/helpers";
-import { archetypeSpriteKey, formatArchetype } from "$lib/utils/formatting";
+import {
+	archetypeSpriteKey,
+	formatArchetype,
+	formatPercent,
+} from "$lib/utils/formatting";
 
 // One row of a home stats list.
 export interface StatListRow {
@@ -31,8 +35,6 @@ export interface StatListRow {
 
 // Rows a home stats list keeps.
 const HOME_STAT_ROWS = 7;
-
-const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 // The rank is by GAMES PLAYED, never by rate — for the selection and for the
 // order. A rate off a thin sample would outrank a real finding, and the row
@@ -66,7 +68,7 @@ export function homeNationPickRateRows(
 		label: fmtNation(r.nation),
 		icon: { category: "crests", value: r.nation },
 		value: `${r.games}`,
-		sub: total > 0 ? pct(r.games / total) : "—",
+		sub: total > 0 ? formatPercent(r.games / total) : "—",
 	}));
 }
 
@@ -87,7 +89,7 @@ export function homeCapitalFamilyRows(
 			label: fmtClass(r.family_class),
 			...(crest ? { icon: { category: "crests" as const, value: crest } } : {}),
 			value: `${r.games}`,
-			sub: pct(r.rate),
+			sub: formatPercent(r.rate),
 		};
 	});
 }
@@ -101,6 +103,6 @@ export function homeArchetypeRows(summary: HomeStatsSummary): StatListRow[] {
 		label: formatArchetype(r.archetype),
 		icon: { category: "traits", value: archetypeSpriteKey(r.archetype) },
 		value: `${r.games}`,
-		sub: pct(r.rate),
+		sub: formatPercent(r.rate),
 	}));
 }

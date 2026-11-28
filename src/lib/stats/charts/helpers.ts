@@ -2,12 +2,17 @@
 // existing chart-theme constants from $lib/config.
 
 import type { ChartOption } from "$lib/echarts";
-import { CHART_THEME } from "$lib/config";
+import { CHART_THEME, tooltipHeading } from "$lib/config";
 import {
 	MILITARY_POWER_COLOR,
 	YIELD_COLORS,
 } from "$lib/generated/yield-colors";
-import { formatEnum, nationName, traitName } from "$lib/utils/formatting";
+import {
+	formatEnum,
+	formatFraction,
+	nationName,
+	traitName,
+} from "$lib/utils/formatting";
 
 // Strip leaderless enum prefix for axis labels. The stats SQL returns
 // raw values (NATION_PERSIA, TRAIT_INTELLIGENT, etc.); the chart axes
@@ -217,7 +222,10 @@ export function winLossStackedOption<R extends WinLossRow>(opts: {
 				const row = sorted[p.dataIndex];
 				if (!row) return "";
 				if (tooltipFormatter) return tooltipFormatter(row);
-				return `${label(row.key)}<br/>Wins: ${row.wins} / ${row.games}<br/>Rate: ${Math.round(row.rate * 100)}%`;
+				return (
+					tooltipHeading(label(row.key)) +
+					`Wins: ${formatFraction(row.wins, row.games, row.rate)}`
+				);
 			},
 		},
 		grid: {

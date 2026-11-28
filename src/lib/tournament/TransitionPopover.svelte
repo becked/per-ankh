@@ -2,6 +2,7 @@
 	import type { CombinedQualifier, TournamentDetail } from "$lib/api-cloud";
 	import Checkbox from "$lib/ui/Checkbox.svelte";
 	import Popover from "$lib/ui/Popover.svelte";
+	import { formatRecord } from "$lib/utils/formatting";
 
 	interface Props {
 		tournament: TournamentDetail;
@@ -264,7 +265,7 @@
 									<span class="opacity-50">({c.division ?? "—"})</span>
 								</td>
 								<td class="py-1 pr-2 text-right font-mono">
-									{c.wins}-{c.losses}
+									{formatRecord(c.wins, c.losses)}
 								</td>
 								<td class="py-1 pr-2">
 									{#if c.status === "advanced"}

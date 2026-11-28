@@ -1,8 +1,12 @@
 <script lang="ts">
 	import type { ImprovementData } from "$lib/types/ImprovementData";
 	import type { ChartOption } from "$lib/echarts";
-	import { nationName } from "$lib/utils/formatting";
-	import { CHART_THEME } from "$lib/config";
+	import {
+		formatFraction,
+		formatPercent,
+		nationName,
+	} from "$lib/utils/formatting";
+	import { CHART_THEME, tooltipHeading } from "$lib/config";
 	import SpriteIcon from "./SpriteIcon.svelte";
 	import SegmentedChips from "$lib/ui/SegmentedChips.svelte";
 	import ChartContainer from "$lib/ChartContainer.svelte";
@@ -198,10 +202,6 @@
 		return rows;
 	});
 
-	function coveragePct(coverage: number | null): string {
-		return coverage != null ? `${Math.round(coverage * 100)}%` : "—";
-	}
-
 	// Breadth × depth: stacked specialist counts per player, split rural + the
 	// three urban tiers. Bar height = breadth; stack mix = maturity.
 	const levelStackOption: ChartOption = $derived.by(() => {
@@ -254,9 +254,14 @@
 				const player = displayedPlayers[p.dataIndex];
 				const s = summaries[p.dataIndex];
 				if (!player || !s) return "";
-				const line = (kind: "rural" | "urban", label: string) =>
-					`${label}: ${s.slots[kind].staffed} / ${s.slots[kind].built} (${coveragePct(slotCoverage(s.slots[kind]))})`;
-				return `${player.label}<br/>${line("rural", "Rural")}<br/>${line("urban", "Urban")}`;
+				const line = (kind: "rural" | "urban", label: string) => {
+					const slots = s.slots[kind];
+					return `${label}: ${formatFraction(slots.staffed, slots.built, slotCoverage(slots))}`;
+				};
+				return (
+					tooltipHeading(player.label) +
+					`${line("rural", "Rural")}<br/>${line("urban", "Urban")}`
+				);
 			},
 		},
 		grid: { left: 16, right: 16, top: 56, bottom: 48, containLabel: true },
@@ -364,7 +369,7 @@
 								{summaries[i].slots.rural.staffed}/{summaries[i].slots.rural
 									.built}
 								<span class="opacity-70"
-									>{coveragePct(slotCoverage(summaries[i].slots.rural))}</span
+									>{formatPercent(slotCoverage(summaries[i].slots.rural))}</span
 								>
 							</dd>
 						</div>
@@ -374,7 +379,7 @@
 								{summaries[i].slots.urban.staffed}/{summaries[i].slots.urban
 									.built}
 								<span class="opacity-70"
-									>{coveragePct(slotCoverage(summaries[i].slots.urban))}</span
+									>{formatPercent(slotCoverage(summaries[i].slots.urban))}</span
 								>
 							</dd>
 						</div>

@@ -38,6 +38,7 @@ import {
 import { CanvasRenderer } from "echarts/renderers";
 
 import { TOOLTIP_BORDER, TOOLTIP_SURFACE, TOOLTIP_TEXT } from "$lib/config";
+import { formatInteger } from "$lib/utils/formatting";
 
 import type { ComposeOption } from "echarts/core";
 import type {
@@ -122,11 +123,26 @@ registerTheme("perankh", {
 	// tooltip wider than the pointer's distance from the chart's left edge
 	// runs off it — and off the screen when the chart sits near the window's
 	// edge. The Economy tab's GDP ledger is wide enough to do it mid-chart.
+	//
+	// `valueFormatter` is the number format for every chart that leaves its
+	// rows to ECharts. Left alone, those rows print a value as it arrives,
+	// separators added (`makeValueReadable`, node_modules/echarts/lib/util/
+	// format.js), so a running sum prints its floating-point error and an
+	// even-count median prints its half. ECharts 6 runs this for default rows
+	// (`TooltipView`, node_modules/echarts/lib/component/tooltip/
+	// TooltipView.js), and `merge` copies a function into the option the same
+	// way as the keys above. A formatter function writes its own text and
+	// never calls it.
 	tooltip: {
 		backgroundColor: TOOLTIP_SURFACE,
 		borderColor: TOOLTIP_BORDER,
 		textStyle: { color: TOOLTIP_TEXT, fontWeight: 400, fontSize: 12 },
 		confine: true,
+		valueFormatter: (value: unknown): string => {
+			if (typeof value === "number") return formatInteger(value);
+			if (value == null) return formatInteger(null);
+			return String(value);
+		},
 	},
 });
 

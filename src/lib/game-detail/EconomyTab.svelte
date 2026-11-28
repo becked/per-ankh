@@ -23,11 +23,24 @@
 		YieldPriceEntry,
 	} from "$lib/parser/types";
 	import { IMPROVEMENT_BUILDS } from "$lib/generated/improvement-builds";
-	import { CHART_THEME, TOOLTIP_MUTED, TOOLTIP_TEXT } from "$lib/config";
+	import {
+		CHART_THEME,
+		TOOLTIP_MUTED,
+		TOOLTIP_TEXT,
+		tooltipComparison,
+		tooltipHeading,
+		tooltipRow,
+	} from "$lib/config";
 	import Chart from "$lib/Chart.svelte";
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
-	import { escapeHtml, formatEnum, nationName } from "$lib/utils/formatting";
+	import {
+		escapeHtml,
+		formatEnum,
+		formatInteger,
+		nationName,
+		turnLabel,
+	} from "$lib/utils/formatting";
 	import EventRail, {
 		type RailGroup,
 		type RailMarker,
@@ -218,17 +231,14 @@
 		workers: "Workers",
 	};
 
-	// GDP's tooltip is a small ledger rather than a one-liner: the basket is the
-	// point, so each yield gets a row showing the income itself (+357 food) and
-	// what that income is worth, with money — the unit the rest convert into —
-	// last, then the total.
-	const money = (value: number): string =>
-		Math.round(value).toLocaleString("en-US");
-
 	// Unit prices are single digits to low tens, so rounding them to whole
 	// money would hide most of the movement the curve reacts to.
 	const price = (value: number): string => value.toFixed(1);
 
+	// GDP's tooltip is a small ledger rather than a one-liner: the basket is the
+	// point, so each yield gets a row showing the income itself (+357 food) and
+	// what that income is worth, with money — the unit the rest convert into —
+	// last, then the total.
 	function gdpComposition(playerIndex: number, turn: number): string {
 		const parts = gdp[playerIndex]?.breakdown[turn];
 		if (parts == null || parts.components.length === 0) return "";
@@ -246,7 +256,7 @@
 				const worth =
 					c.price == null
 						? "<td></td><td></td>"
-						: `<td style="padding-left:8px;color:${TOOLTIP_MUTED}">worth ${money(c.value)}</td>` +
+						: `<td style="padding-left:8px;color:${TOOLTIP_MUTED}">worth ${formatInteger(c.value)}</td>` +
 							`<td style="padding-left:6px;color:${TOOLTIP_MUTED}">@ ${price(c.price)} each</td>`;
 				return (
 					`<tr><td style="text-align:right;color:${TOOLTIP_TEXT}">${sign}${Math.round(c.amount)}</td>` +
@@ -257,7 +267,7 @@
 		return (
 			`<table style="font-size:11px;margin:3px 0 0 0;border-collapse:collapse">${rows}` +
 			`<tr><td colspan="4" style="padding-top:3px;color:${TOOLTIP_MUTED}">` +
-			`Total <span style="color:${TOOLTIP_TEXT}">${money(parts.total)}</span></td></tr></table>`
+			`Total <span style="color:${TOOLTIP_TEXT}">${formatInteger(parts.total)}</span></td></tr></table>`
 		);
 	}
 
@@ -285,6 +295,7 @@
 				formatter: (params: unknown) => {
 					const arr = params as {
 						marker: string;
+						color: string;
 						seriesName: string;
 						value: [number, number];
 					}[];
@@ -293,6 +304,7 @@
 					const cells = arr
 						.map((p) => ({
 							marker: p.marker,
+							color: p.color,
 							name: p.seriesName,
 							value: p.value[1],
 							// The series list skips players with a flat-zero curve, so
@@ -315,14 +327,14 @@
 									`<div><div>${r.marker}${escapeHtml(r.name)}</div>${gdpComposition(r.playerIndex, turn)}</div>`,
 							)
 							.join("");
-						return `Turn ${turn}<div style="display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:18px;row-gap:8px">${columns}</div>`;
+						return `${turnLabel(turn)}<div style="display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:18px;row-gap:8px">${columns}</div>`;
 					}
-					const rows = cells
-						.map(
-							(r) => `${r.marker}${escapeHtml(r.name)}: ${Math.round(r.value)}`,
-						)
-						.join("<br/>");
-					return `Turn ${turn}<br/>${rows}`;
+					return tooltipComparison(
+						turnLabel(turn),
+						cells.map((r) =>
+							tooltipRow(r.color, r.name, formatInteger(r.value)),
+						),
+					);
 				},
 			},
 			grid: { left: 60, right: 40, top: 24, bottom: 60 },
@@ -362,9 +374,13 @@
 		return c.convertToPixel({ xAxisIndex: 0 }, h.turn) as number;
 	});
 
-	function tooltip(title: string, sub: string): string {
+	function tooltip(
+		title: string,
+		sub: string,
+		iconUrl?: string | null,
+	): string {
 		return (
-			`<div style="color:${TOOLTIP_TEXT};font-weight:700">${title}</div>` +
+			tooltipHeading(title, TOOLTIP_TEXT, iconUrl) +
 			`<div style="color:${TOOLTIP_MUTED};font-size:11px">${sub}</div>`
 		);
 	}
@@ -402,17 +418,16 @@
 						);
 					}
 					lines.push(`Overall city #${i + 1}`);
-					const crestUrl = crest ? getSpritePath("crests", crest) : null;
-					const title =
-						(crestUrl
-							? `<img src="${crestUrl}" alt="" style="display:inline;width:14px;height:14px;vertical-align:-2px;margin-right:3px"/>`
-							: "") + formatEnum(c.city_name, "CITYNAME_");
 					return {
 						turn: c.founded_turn,
 						iconCategory: "crests" as const,
 						iconValue: crest,
 						color: player.color,
-						tooltipHtml: tooltip(title, lines.join("<br/>")),
+						tooltipHtml: tooltip(
+							formatEnum(c.city_name, "CITYNAME_"),
+							lines.join("<br/>"),
+							crest ? getSpritePath("crests", crest) : null,
+						),
 					};
 				});
 				const wonderMarkers: RailMarker[] = playerWonders
@@ -769,7 +784,9 @@
 						</span>
 						<span class="text-xs text-tan">national wealth</span>
 					</div>
-					<div class="text-2xl font-bold text-white">{money(w.total)}</div>
+					<div class="text-2xl font-bold text-white">
+						{formatInteger(w.total)}
+					</div>
 					<div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-tan">
 						{#each w.components as c (c.yieldType)}
 							<span class="inline-flex items-center gap-1">
@@ -779,8 +796,11 @@
 									size={13}
 									alt={formatEnum(c.yieldType, "YIELD_")}
 								/>
-								<span class="font-bold text-white">{money(c.amount)}</span>
-								{#if c.price != null}<span>({money(c.value)})</span>{/if}
+								<span class="font-bold text-white"
+									>{formatInteger(c.amount)}</span
+								>
+								{#if c.price != null}<span>({formatInteger(c.value)})</span
+									>{/if}
 							</span>
 						{/each}
 					</div>

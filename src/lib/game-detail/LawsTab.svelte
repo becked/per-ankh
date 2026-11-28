@@ -3,8 +3,19 @@
 	import type { PlayerLaw } from "$lib/types/PlayerLaw";
 	import type { ChartOption } from "$lib/echarts";
 	import ChartContainer from "$lib/ChartContainer.svelte";
-	import { formatEnum, nationName } from "$lib/utils/formatting";
-	import { CHART_THEME, getNationChartColor } from "$lib/config";
+	import {
+		formatEnum,
+		formatInteger,
+		nationName,
+		turnLabel,
+	} from "$lib/utils/formatting";
+	import {
+		CHART_THEME,
+		getNationChartColor,
+		tooltipComparison,
+		tooltipDetail,
+		tooltipRow,
+	} from "$lib/config";
 	import { LAW_TO_CLASS } from "$lib/generated/law-classes";
 	import SpriteIcon from "./SpriteIcon.svelte";
 	import TableFilterColumn from "./TableFilterColumn.svelte";
@@ -106,29 +117,32 @@
 							axisPointer: { snap: true },
 							formatter: (params: unknown) => {
 								const arr = params as Array<{
-									marker: string;
+									color: string;
 									seriesName: string;
 									seriesIndex: number;
 									data: [number, number, string | null];
 								}>;
 								if (arr.length === 0) return "";
 								const turn = arr[0].data[0];
-								const rows = arr
-									.map((p) => {
-										const [, count, lawName] = p.data;
-										let detail = "";
-										if (lawName) {
-											const labels =
-												adoptionLabelsBySeries[p.seriesIndex]?.[turn];
-											detail =
-												labels && labels.length > 0
-													? ` — ${labels.join("; ")}`
-													: ` — Adopted ${formatEnum(lawName, "LAW_")}`;
-										}
-										return `${p.marker}${p.seriesName}: ${count}${detail}`;
-									})
-									.join("<br/>");
-								return `Turn ${turn}<br/>${rows}`;
+								const rows = arr.map((p) => {
+									const [, count, lawName] = p.data;
+									const row = tooltipRow(
+										p.color,
+										p.seriesName,
+										formatInteger(count),
+									);
+									if (!lawName) return row;
+									const labels = adoptionLabelsBySeries[p.seriesIndex]?.[turn];
+									return (
+										row +
+										tooltipDetail(
+											labels && labels.length > 0
+												? labels.join("; ")
+												: `Adopted ${formatEnum(lawName, "LAW_")}`,
+										)
+									);
+								});
+								return tooltipComparison(turnLabel(turn), rows);
 							},
 						},
 						grid: {

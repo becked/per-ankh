@@ -18,14 +18,19 @@
 	// (/stats); the panel then renders the cross-nation aggregate, which is the
 	// only reading left once the page has chosen the nation. StatsView decides
 	// it and says why, and passes toolbarFlush on to that selector.
+	//
+	// countLabel — what one opening-law sample is, StatsView's to name (see
+	// openingLawsOption).
 	let {
 		bundle,
 		showNationSelect = true,
 		toolbarFlush = false,
+		countLabel,
 	}: {
 		bundle: ChartBundleCore;
 		showNationSelect?: boolean;
 		toolbarFlush?: boolean;
+		countLabel?: string;
 	} = $props();
 
 	const nations = $derived(lawNations(bundle));
@@ -75,7 +80,7 @@
 		title="Law adoption"
 	/>
 	<ChartContainer
-		option={openingLawsOption(bundle, nation, showNationSelect)}
+		option={openingLawsOption(bundle, nation, showNationSelect, countLabel)}
 		height={sequenceHeight}
 		title={openingLawsTitle(nation, showNationSelect)}
 	/>

@@ -1,7 +1,8 @@
 // Laws tab option builders.
 
 import type { ChartOption } from "$lib/echarts";
-import { getSeriesColor } from "$lib/config";
+import { getSeriesColor, tooltipHeading } from "$lib/config";
+import { formatInteger } from "$lib/utils/formatting";
 import type { ChartBundleCore } from "../types";
 import {
 	ALL_NATIONS,
@@ -42,11 +43,17 @@ export function lawTimingOption(
 				const p = (params as { dataIndex: number }[])[0];
 				const row = rows[p.dataIndex];
 				if (!row) return "";
-				const iqr =
+				const spread =
 					row.p25_turn != null && row.p75_turn != null
-						? ` (IQR ${Math.round(row.p25_turn)}–${Math.round(row.p75_turn)})`
+						? ` (P25–P75: ${formatInteger(row.p25_turn)}–${formatInteger(row.p75_turn)})`
 						: "";
-				return `${fmtLaw(row.law)}<br/>Median turn ${Math.round(row.median_turn)}${iqr}<br/>n = ${row.count}`;
+				// Adoption events by focal seats, not players: a player who
+				// re-adopts a law counts twice (cloud/src/stats/aggregate.ts).
+				return (
+					tooltipHeading(fmtLaw(row.law)) +
+					`Median turn: ${formatInteger(row.median_turn)}${spread}<br/>` +
+					`Adoptions: ${formatInteger(row.count)}`
+				);
 			},
 		},
 		grid: { ...COMMON_GRID, left: 160, top: 64 },
@@ -90,10 +97,16 @@ export function openingLawsTitle(
 // For one nation: the most common order-insensitive four-law openings as
 // horizontal bars, most common at the top. The label is the four law names
 // joined with "+" (order dropped); the tooltip carries the sample size.
+//
+// `countLabel` names that sample. The count is one per focal seat, and the
+// caller knows what a seat is: a game on a profile, whose only focal seat is
+// the owner's, and a player on /stats. StatsView passes it down, as it does
+// for the yields overlay.
 export function openingLawsOption(
 	bundle: ChartBundleCore,
 	nation: string,
 	nationInTitle: boolean,
+	countLabel = "Games",
 ): ChartOption {
 	const isAll = nation === ALL_NATIONS;
 	// "All nations": collapse the same four-law set across nations (order is
@@ -123,7 +136,10 @@ export function openingLawsOption(
 				const p = (params as { dataIndex: number }[])[0];
 				const row = rows[p.dataIndex];
 				if (!row) return "";
-				return `${label(row.laws)}<br/>n = ${row.count}`;
+				return (
+					tooltipHeading(label(row.laws)) +
+					`${countLabel}: ${formatInteger(row.count)}`
+				);
 			},
 		},
 		grid: { ...COMMON_GRID, left: 360, top: 64 },

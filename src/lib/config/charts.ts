@@ -9,6 +9,7 @@
  */
 
 import { YIELD_COLORS } from "../generated/yield-colors";
+import { escapeHtml, turnLabel } from "../utils/formatting";
 import { PAGE_BACKGROUND } from "./theme";
 
 /**
@@ -181,3 +182,104 @@ export const TOOLTIP_TEXT = "#cfc9bd";
 export const TOOLTIP_MUTED = "#9b948a";
 export const TOOLTIP_SURFACE = "#1a1510";
 export const TOOLTIP_BORDER = "#3a352f";
+
+/**
+ * Tooltip markup, for the two kinds of tooltip a chart shows.
+ *
+ * A *comparison* tooltip has one row per series at a turn or category. Charts
+ * that leave the text to ECharts get its default row: marker, name, value
+ * right-aligned. A formatter that lists one row per series builds the same
+ * markup with `tooltipComparison` and `tooltipRow`, so the two look alike, and
+ * puts per-row detail on a `tooltipDetail` line under its row.
+ *
+ * A *fact* tooltip describes one hovered subject. It opens with
+ * `tooltipHeading`, then one `Label: value` line per fact, joined with `<br/>`.
+ *
+ * The row markup copies ECharts 6.1's: `wrapBlockHTML`, `wrapInlineNameHTML`,
+ * `wrapInlineValueHTML` and `buildSection` in
+ * node_modules/echarts/lib/component/tooltip/tooltipMarkup.js, and the item
+ * branch of `getTooltipMarker` in node_modules/echarts/lib/util/format.js.
+ * ECharts also writes a colour, size and weight onto each name and value. The
+ * copies leave those off: the `perankh` theme in $lib/echarts sets the same
+ * three on the tooltip box, and the spans inherit them.
+ *
+ * Text is escaped here, as ECharts escapes its own rows, because series names
+ * carry player names from the save. A `header` is trusted text such as
+ * `turnLabel(turn)`.
+ */
+const TOOLTIP_BLOCK_GAP = 10;
+
+function tooltipBlock(content: string, topGap: number): string {
+	return (
+		`<div style="margin: ${topGap}px 0 0;line-height:1;">` +
+		`${content}<div style="clear:both"></div></div>`
+	);
+}
+
+export function tooltipMarker(color: string): string {
+	return (
+		`<span style="display:inline-block;margin-right:4px;border-radius:10px;` +
+		`width:10px;height:10px;background-color:${escapeHtml(color)};"></span>`
+	);
+}
+
+export function tooltipRow(color: string, name: string, value: string): string {
+	return tooltipBlock(
+		tooltipMarker(color) +
+			`<span style="margin-left:2px">${escapeHtml(name)}</span>` +
+			`<span style="float:right;margin-left:20px">${escapeHtml(value)}</span>`,
+		0,
+	);
+}
+
+export function tooltipComparison(header: string, rows: string[]): string {
+	const body = rows
+		.map((row, i) => tooltipBlock(row, i > 0 ? TOOLTIP_BLOCK_GAP : 0))
+		.join("");
+	return tooltipBlock(
+		`<div style="line-height:1;">${header}</div>` +
+			tooltipBlock(body, TOOLTIP_BLOCK_GAP),
+		0,
+	);
+}
+
+// The 16px indent is the marker's 10px width, its 4px right margin and the
+// name's 2px left margin, so the line starts under the name.
+export function tooltipDetail(text: string): string {
+	return (
+		`<div style="margin: 4px 0 0 16px;line-height:1;color:${TOOLTIP_MUTED}">` +
+		`${escapeHtml(text)}</div>`
+	);
+}
+
+// `iconUrl` puts a 14px image before the text, sized to the 12px tooltip
+// line: the Economy rail heads a city's tip with its family crest.
+export function tooltipHeading(
+	text: string,
+	color?: string,
+	iconUrl?: string | null,
+): string {
+	const tone = color != null ? `;color:${escapeHtml(color)}` : "";
+	const icon =
+		iconUrl != null
+			? `<img src="${escapeHtml(iconUrl)}" alt="" style="display:inline;width:14px;height:14px;vertical-align:-2px;margin-right:3px"/>`
+			: "";
+	return `<div style="font-weight:700${tone}">${icon}${escapeHtml(text)}</div>`;
+}
+
+/**
+ * Heads a turn-axis tooltip with `Turn 45` rather than a bare `45`. On a value
+ * axis the axis-trigger tooltip takes its header from the axis pointer's label
+ * formatter (`getValueLabel` in
+ * node_modules/echarts/lib/component/axisPointer/viewHelper.js). Spread into
+ * `tooltip.axisPointer` per chart rather than set in the theme: on a category
+ * axis the header is the category's name, which a theme-wide formatter would
+ * replace. The label itself stays hidden, as ECharts hides a tooltip-driven
+ * pointer's label by default.
+ */
+export const TURN_AXIS_POINTER = {
+	label: {
+		formatter: ({ value }: { value: unknown }): string =>
+			turnLabel(Math.round(Number(value))),
+	},
+};

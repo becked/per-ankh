@@ -15,7 +15,7 @@
 	// across as values.
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import Panel from "$lib/ui/Panel.svelte";
-	import { formatDate } from "$lib/utils/formatting";
+	import { formatDate, formatPercent } from "$lib/utils/formatting";
 
 	let {
 		displayName,
@@ -77,7 +77,7 @@
 		},
 		{
 			label: "Win rate, all time",
-			value: winRate == null ? "—" : `${Math.round(winRate * 100)}%`,
+			value: formatPercent(winRate),
 		},
 		{ label: "Season ends", value: endsOn },
 	]);

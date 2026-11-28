@@ -16,12 +16,18 @@
 // it: it was enabled in their game, they had a city at its culture level, and
 // no AI had already taken it — are in the tooltip.
 
+import { tooltipHeading } from "$lib/config";
 import type { ChartOption } from "$lib/echarts";
 import { IMPROVEMENT_NAMES } from "$lib/generated/improvement-names";
 import { IMPROVEMENT_ICON } from "$lib/generated/science-yields";
 import { SPRITE_MANIFEST } from "$lib/generated/sprite-manifest";
 import { CULTURE_LEVELS } from "$lib/generated/wonders";
-import { formatEnum } from "$lib/utils/formatting";
+import {
+	formatEnum,
+	formatFraction,
+	formatInteger,
+	formatPercent,
+} from "$lib/utils/formatting";
 import type { ChartBundleCore } from "../types";
 import {
 	AXIS_NAME_X,
@@ -78,8 +84,6 @@ function orderRows(rows: ChartBundleCore["wonderStats"]) {
 		return fmtWonder(b.wonder).localeCompare(fmtWonder(a.wonder));
 	});
 }
-
-const pct = (v: number) => Math.round(v * 100);
 
 // Length a zero-span bar still gets drawn at. Comfortably longer than the bar
 // is thick (BAR_WIDTH of the 34px row pitch barChartHeight allots), so a wonder
@@ -161,21 +165,15 @@ export function wonderOverviewOption(bundle: ChartBundleCore): ChartOption {
 						? "No record of which games offered it"
 						: row.eligible === 0
 							? "No eligible players recorded"
-							: `Built in ${row.built} of ${row.eligible} games (${pct(row.rate ?? 0)}%)`,
+							: `Built: ${formatFraction(row.built, row.eligible, row.rate, "games")}`,
 				);
 				if (row.built > 0) {
 					facts.push(
-						`Median turn ${Math.round(row.median_turn ?? 0)} (P25–P75: ${Math.round(row.p25_turn ?? 0)}–${Math.round(row.p75_turn ?? 0)})`,
-						`Won when built ${row.wins}/${row.built} (${pct(row.win_rate ?? 0)}%)`,
+						`Median turn: ${formatInteger(row.median_turn)} (P25–P75: ${formatInteger(row.p25_turn)}–${formatInteger(row.p75_turn)})`,
+						`Won when built: ${formatFraction(row.wins, row.built, row.win_rate)}`,
 					);
 				}
-				// Name as the heading, every fact under it as a list item. The
-				// margins are inline because ECharts renders the tooltip outside
-				// any stylesheet scope — browser defaults would indent the list
-				// 40px and space it a full line off the name. (Hex/inline styles
-				// inside tooltip HTML are the norm here — see EventRail.)
-				const items = facts.map((f) => `<li>${f}</li>`).join("");
-				return `<b>${fmtWonder(row.wonder)}</b><ul style="margin:4px 0 0;padding-left:18px">${items}</ul>`;
+				return tooltipHeading(fmtWonder(row.wonder)) + facts.join("<br/>");
 			},
 		},
 		// Centered under the plot, matching the specialists-by-level chart. The
@@ -243,7 +241,7 @@ export function wonderOverviewOption(bundle: ChartBundleCore): ChartOption {
 					formatter: (p: { dataIndex: number }) => {
 						const row = rows[p.dataIndex];
 						if (!row || row.built === 0) return "";
-						return `${pct(row.win_rate ?? 0)}% won (${row.wins}/${row.built})`;
+						return `${formatPercent(row.win_rate ?? 0)} won (${row.wins}/${row.built})`;
 					},
 				},
 			})),
