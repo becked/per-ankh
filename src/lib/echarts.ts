@@ -105,10 +105,18 @@ registerTheme("perankh", {
 	// `borderColor`, an axis-trigger tooltip gets the light grey
 	// `defaultBorderColor`, and an item-trigger tooltip (the pie, the
 	// calendar) gets the hovered item's series color.
+	//
+	// The weight and size give every tooltip row one style. ECharts' default
+	// rows pair a 12px weight-400 name with a 14px weight-900 value
+	// (`getTooltipTextStyle`, node_modules/echarts/lib/component/tooltip/
+	// tooltipMarkup.js). A set `fontWeight` or `fontSize` replaces both, and
+	// the header's too. The size is also the box's own font, so a formatter
+	// that writes its own HTML renders at the same 12px. Bold is left to the
+	// headings those formatters write.
 	tooltip: {
 		backgroundColor: TOOLTIP_SURFACE,
 		borderColor: TOOLTIP_BORDER,
-		textStyle: { color: TOOLTIP_TEXT },
+		textStyle: { color: TOOLTIP_TEXT, fontWeight: 400, fontSize: 12 },
 	},
 });
 

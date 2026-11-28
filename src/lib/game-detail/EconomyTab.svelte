@@ -257,7 +257,7 @@
 		return (
 			`<table style="font-size:11px;margin:3px 0 0 0;border-collapse:collapse">${rows}` +
 			`<tr><td colspan="4" style="padding-top:3px;color:${TOOLTIP_MUTED}">` +
-			`Total <b style="color:${TOOLTIP_TEXT}">${money(parts.total)}</b></td></tr></table>`
+			`Total <span style="color:${TOOLTIP_TEXT}">${money(parts.total)}</span></td></tr></table>`
 		);
 	}
 
@@ -315,7 +315,7 @@
 						return `Turn ${turn}<table style="border-collapse:collapse"><tr>${columns}</tr></table>`;
 					}
 					const rows = cells
-						.map((r) => `${r.marker}${r.name}: <b>${Math.round(r.value)}</b>`)
+						.map((r) => `${r.marker}${r.name}: ${Math.round(r.value)}`)
 						.join("<br/>");
 					return `Turn ${turn}<br/>${rows}`;
 				},

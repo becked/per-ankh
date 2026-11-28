@@ -255,7 +255,7 @@
 				const s = summaries[p.dataIndex];
 				if (!player || !s) return "";
 				const line = (kind: "rural" | "urban", label: string) =>
-					`${label}: <b>${s.slots[kind].staffed} / ${s.slots[kind].built}</b> (${coveragePct(slotCoverage(s.slots[kind]))})`;
+					`${label}: ${s.slots[kind].staffed} / ${s.slots[kind].built} (${coveragePct(slotCoverage(s.slots[kind]))})`;
 				return `${player.label}<br/>${line("rural", "Rural")}<br/>${line("urban", "Urban")}`;
 			},
 		},

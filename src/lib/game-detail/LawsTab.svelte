@@ -125,7 +125,7 @@
 													? ` — ${labels.join("; ")}`
 													: ` — Adopted ${formatEnum(lawName, "LAW_")}`;
 										}
-										return `${p.marker}${p.seriesName}: <b>${count}</b>${detail}`;
+										return `${p.marker}${p.seriesName}: ${count}${detail}`;
 									})
 									.join("<br/>");
 								return `Turn ${turn}<br/>${rows}`;

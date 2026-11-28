@@ -297,7 +297,7 @@
 								: `${sign}${b.maintenanceModifier}% upkeep`;
 						return (
 							`<div><span style="color:${BAND_COLORS[b.type]}">■</span> ` +
-							`${bandLabel(b.type)} <b>${n}</b> ` +
+							`${bandLabel(b.type)} ${n} ` +
 							`<span style="color:${TOOLTIP_MUTED}">(${pct(n / row.familyTurns)}, ${effect})</span></div>`
 						);
 					});
@@ -317,7 +317,7 @@
 						lines.join("") +
 						`<div style="margin-top:4px;color:${TOOLTIP_MUTED}">` +
 						`Across ${row.familyTurns} turns: ` +
-						`<b style="color:${TOOLTIP_TEXT}">${upkeepLabel(row.avgMaintenanceModifier)}</b></div>`
+						`<span style="color:${TOOLTIP_TEXT}">${upkeepLabel(row.avgMaintenanceModifier)}</span></div>`
 					);
 				},
 			},

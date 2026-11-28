@@ -190,7 +190,7 @@
 									.map((p) => {
 										const [, count, tech] = p.data;
 										const suffix = tech ? ` — ${techName(tech)}` : "";
-										return `${p.marker}${p.seriesName}: <b>${count}</b>${suffix}`;
+										return `${p.marker}${p.seriesName}: ${count}${suffix}`;
 									})
 									.join("<br/>");
 								return `Turn ${turn}<br/>${rows}`;
