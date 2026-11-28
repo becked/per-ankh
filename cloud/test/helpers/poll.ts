@@ -1,7 +1,7 @@
-// Waits for work a handler hands to ctx.waitUntil, which lands after the
-// response. Checks `done` every 10 ms, up to 50 times. It returns without
-// throwing when time runs out, so the caller's own assertion reports the
-// failure.
+// Waits for work that lands after the response: what a handler hands to
+// ctx.waitUntil, or a write it starts and does not await. Checks `done` every
+// 10 ms, up to 50 times. It returns without throwing when time runs out, so the
+// caller's own assertion reports the failure.
 export async function pollUntil(
 	done: () => boolean | Promise<boolean>,
 ): Promise<void> {

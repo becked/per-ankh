@@ -498,9 +498,7 @@ describe("GET /v1/stats caching", () => {
 		expect(await expectOk(res)).toEqual({ tag: "last night" });
 
 		// The rebuild runs behind ctx.waitUntil, so it lands after the response.
-		for (let i = 0; i < 50 && !(await kvHas(fresh)); i++) {
-			await new Promise((resolve) => setTimeout(resolve, 10));
-		}
+		await pollUntil(() => kvHas(fresh));
 		expect(
 			(await getCached<ChartBundleCore>(env, globalKey("all", [GREECE])))?.meta
 				.parser_version,
@@ -567,10 +565,9 @@ describe("GET /v1/stats rate limit", () => {
 		const ip = "203.0.113.30";
 		await bundle("?slice=duel", ip);
 		// The audit insert is fire-and-forget, so it can land after the response.
-		for (let i = 0; i < 50; i++) {
-			if ((await countEvents("global_stats_view", ip)) >= 1) break;
-			await new Promise((resolve) => setTimeout(resolve, 10));
-		}
+		await pollUntil(
+			async () => (await countEvents("global_stats_view", ip)) >= 1,
+		);
 		expect(await countEvents("global_stats_view", ip)).toBe(1);
 	});
 
