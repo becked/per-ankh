@@ -18,8 +18,14 @@ export {
 	TOOLTIP_MUTED,
 	TOOLTIP_SURFACE,
 	TOOLTIP_BORDER,
+	TURN_AXIS_POINTER,
 	getChartColor,
 	getSeriesColor,
+	tooltipComparison,
+	tooltipDetail,
+	tooltipHeading,
+	tooltipMarker,
+	tooltipRow,
 } from "./charts";
 
 // Re-export nation and tribe colors

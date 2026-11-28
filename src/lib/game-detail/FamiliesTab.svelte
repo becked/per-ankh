@@ -20,6 +20,7 @@
 		CHART_THEME,
 		TOOLTIP_MUTED,
 		TOOLTIP_TEXT,
+		TURN_AXIS_POINTER,
 		getFamilyChartColor,
 	} from "$lib/config";
 	import ChartContainer from "$lib/ChartContainer.svelte";
@@ -166,6 +167,7 @@
 				bottom: 0,
 				textStyle: { color: "#FFFFFF", fontSize: 11 },
 			},
+			tooltip: { ...CHART_THEME.tooltip, axisPointer: TURN_AXIS_POINTER },
 			grid: { left: 56, right: 32, top: 48, bottom: 64 },
 			xAxis: {
 				type: "value",

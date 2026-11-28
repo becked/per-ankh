@@ -263,6 +263,77 @@ export function turnCount(turns: number): string {
 }
 
 /**
+ * A turn as a label, the form every chart tooltip heads its turn with.
+ *
+ * @example
+ * turnLabel(45) // "Turn 45"
+ */
+export function turnLabel(turn: number): string {
+	return `Turn ${turn}`;
+}
+
+/**
+ * A number rounded to a whole one, with thousands separators — the form chart
+ * tooltips print a value in. `—` stands in for a missing value, and for NaN or
+ * Infinity, which ECharts' own rows print as `-`.
+ *
+ * @example
+ * formatInteger(12345.6) // "12,346"
+ * formatInteger(-0.4) // "0"
+ * formatInteger(null) // "—"
+ */
+export function formatInteger(value: number | null | undefined): string {
+	if (value == null || !Number.isFinite(value)) return "—";
+	// Adding 0 turns the -0 that Math.round(-0.4) returns into 0, which
+	// toLocaleString would otherwise print as "-0".
+	return (Math.round(value) + 0).toLocaleString("en-US");
+}
+
+/**
+ * A 0–1 ratio as a whole percentage. A caller holding a 0–100 value divides
+ * it by 100 first.
+ *
+ * @example
+ * formatPercent(0.3) // "30%"
+ * formatPercent(null) // "—"
+ */
+export function formatPercent(ratio: number | null | undefined): string {
+	if (ratio == null || !Number.isFinite(ratio)) return "—";
+	return `${formatInteger(ratio * 100)}%`;
+}
+
+/**
+ * A count out of a total, with its rate. The rate is the caller's rather than
+ * `part / whole`, so a chart can show a rate the server computed and guarded
+ * against a zero denominator (see `WinLossRow` in `$lib/stats/charts/helpers`).
+ * `unit` names what the total counts, when the label beside it doesn't.
+ *
+ * @example
+ * formatFraction(3, 10, 0.3) // "3 / 10 (30%)"
+ * formatFraction(3, 10, 0.3, "games") // "3 / 10 games (30%)"
+ * formatFraction(0, 0, null) // "0 / 0 (—)"
+ */
+export function formatFraction(
+	part: number,
+	whole: number,
+	rate: number | null,
+	unit?: string,
+): string {
+	const total = unit ? `${formatInteger(whole)} ${unit}` : formatInteger(whole);
+	return `${formatInteger(part)} / ${total} (${formatPercent(rate)})`;
+}
+
+/**
+ * A win/loss record, the form the Swiss standings table shows it in.
+ *
+ * @example
+ * formatRecord(3, 2) // "3-2"
+ */
+export function formatRecord(wins: number, losses: number): string {
+	return `${wins}-${losses}`;
+}
+
+/**
  * Formats map class values by removing the MAPCLASS prefix and splitting PascalCase.
  *
  * @param value - The map class value (e.g., "MAPCLASS_MapScriptContinent", "MAPCLASS_AridPlateau")

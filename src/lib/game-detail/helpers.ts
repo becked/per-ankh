@@ -25,6 +25,7 @@ import {
 import { toRgba } from "$lib/utils/color";
 import {
 	CHART_THEME,
+	TURN_AXIS_POINTER,
 	getChartColor,
 	getCivilizationColor,
 	getNationChartColor,
@@ -1638,6 +1639,7 @@ export function createYieldChartOption(
 			data: resolved.map((p) => p.label),
 			selected: selectedNationsState,
 		},
+		tooltip: { ...CHART_THEME.tooltip, axisPointer: TURN_AXIS_POINTER },
 		grid: compact
 			? { top: 44, left: 8, right: 20, bottom: 24, containLabel: true }
 			: { left: 60, right: 40, top: 80, bottom: 60 },
@@ -1710,6 +1712,7 @@ export function createLegitimacyChartOption(
 			data: playerHistory.map(labelOf),
 			selected: selectedPlayersState,
 		},
+		tooltip: { ...CHART_THEME.tooltip, axisPointer: TURN_AXIS_POINTER },
 		grid: { left: 60, right: 40, top: 80, bottom: 60 },
 		xAxis: {
 			type: "value",

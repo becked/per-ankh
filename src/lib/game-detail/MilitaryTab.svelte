@@ -18,6 +18,7 @@
 		CHART_THEME,
 		TOOLTIP_MUTED,
 		TOOLTIP_TEXT,
+		TURN_AXIS_POINTER,
 		getNationChartColor,
 	} from "$lib/config";
 	import { LAW_TO_CLASS } from "$lib/generated/law-classes";
@@ -638,7 +639,7 @@
 				selected: chartFilter,
 			},
 			grid: { top: 44, left: 8, right: 20, bottom: 24, containLabel: true },
-			tooltip: { trigger: "axis" },
+			tooltip: { trigger: "axis", axisPointer: TURN_AXIS_POINTER },
 			xAxis: {
 				type: "value",
 				min: minTurn - pad,
@@ -711,6 +712,10 @@
 			series: [
 				{
 					type: "pie",
+					// Whole percentages, as every other tooltip prints them. ECharts
+					// defaults to two decimals, which reach both the tooltip's
+					// `percent` and the slice label's `{d}`.
+					percentPrecision: 0,
 					radius: ["34%", "62%"],
 					center: ["50%", label != null ? "56%" : "50%"],
 					avoidLabelOverlap: false,
