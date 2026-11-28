@@ -19,7 +19,6 @@
 		class: className = "",
 		title,
 		ariaLabel,
-		onclick,
 		children,
 	}: {
 		userId: string | null;
@@ -35,10 +34,6 @@
 		class?: string;
 		title?: string;
 		ariaLabel?: string;
-		// Row-click surfaces pass `(e) => e.stopPropagation()` so following the
-		// link doesn't also fire the row handler; the header menu passes its close.
-		// eslint-disable-next-line no-unused-vars -- documentary param name
-		onclick?: (e: MouseEvent) => void;
 		children: Snippet;
 	} = $props();
 </script>
@@ -54,7 +49,6 @@
 		class={className}
 		{title}
 		aria-label={ariaLabel}
-		{onclick}
 	>
 		{@render children()}
 	</a>

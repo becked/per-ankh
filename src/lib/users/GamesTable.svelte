@@ -23,6 +23,7 @@
 	import SearchInput from "$lib/SearchInput.svelte";
 	import DateFilter from "./DateFilter.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
+	import { isLinkClick } from "$lib/utils/row-click";
 	import Select from "$lib/ui/Select.svelte";
 	import type { SelectOption } from "$lib/ui/types";
 	import {
@@ -269,7 +270,8 @@
 		return groups;
 	});
 
-	async function navigateToGame(gameId: string) {
+	async function navigateToGame(gameId: string, e: MouseEvent) {
+		if (isLinkClick(e)) return;
 		await goto(resolve("/games/[id]", { id: gameId }));
 	}
 </script>
@@ -391,12 +393,12 @@
 						<!-- The row opens the game, as it did when it was a role="button" div
 						     with a trailing chevron. The second line is its one anchor — the
 						     matchup above it links each seat to a profile — so the row stays
-						     reachable by keyboard and openable in a new tab. Every link in the
-						     cell stopPropagation so following one doesn't also fire the row
-						     handler. -->
+						     reachable by keyboard and openable in a new tab. The row handler
+						     skips a click on any of those links (isLinkClick), so following one
+						     navigates once, through the router. -->
 						<tr
 							class="cursor-pointer {FRAMED_TABLE_ROW}"
-							onclick={() => navigateToGame(game.game_id)}
+							onclick={(e) => navigateToGame(game.game_id, e)}
 						>
 							<td class={FRAMED_TABLE_TD}>
 								<div class="flex flex-col gap-0.5">
@@ -420,7 +422,6 @@
 													userId={selfSeat.user_id}
 													slug={selfSeat.slug}
 													class="flex min-w-0 items-center gap-1 hover:underline"
-													onclick={(e) => e.stopPropagation()}
 												>
 													{#if selfSeat.is_human}
 														<PlayerAvatar
@@ -479,7 +480,6 @@
 													userId={opponent.user_id}
 													slug={opponent.slug}
 													class="flex min-w-0 items-center gap-1 hover:underline"
-													onclick={(e) => e.stopPropagation()}
 												>
 													{#if opponent.is_human}
 														<PlayerAvatar
@@ -509,7 +509,6 @@
 									<a
 										href={resolve("/games/[id]", { id: game.game_id })}
 										class="text-xs opacity-75 hover:underline"
-										onclick={(e) => e.stopPropagation()}
 									>
 										{subtext || "View game"}
 									</a>

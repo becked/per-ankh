@@ -16,6 +16,7 @@
 	} from "$lib/api-cloud";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
+	import { isLinkClick } from "$lib/utils/row-click";
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import CastControls from "$lib/tournament/CastControls.svelte";
 	import SchedulePopover from "$lib/tournament/SchedulePopover.svelte";
@@ -123,7 +124,9 @@
 		// eslint-disable-next-line no-unused-vars -- documentary param name
 		onSort?: (key: string) => void;
 		// When set, rows are clickable and call this (typically to open the match
-		// card). The cast controls stopPropagation so they don't also fire it.
+		// card). The cast controls stopPropagation so they don't also fire it; a
+		// click on a link in the row is skipped by isLinkClick, because the link
+		// is already navigating.
 		// eslint-disable-next-line no-unused-vars -- documentary param names
 		onRowClick?: (match: TournamentMatch, e: MouseEvent) => void;
 		// Opt-in per-row "live now" flag (the Live & Upcoming panel passes it). When
@@ -217,7 +220,6 @@
 				userId={matchSlotUserId(m, side, slotUserIds)}
 				slug={matchSlotSlug(m, side, slotSlugs)}
 				class="inline-flex min-w-0 items-center gap-1 hover:underline"
-				onclick={(e) => e.stopPropagation()}
 			>
 				<PlayerAvatar
 					avatarUrl={matchSlotAvatarUrl(m, side, slotAvatars)}
@@ -238,15 +240,13 @@
      POVs/VODs each keep their own label. -->
 {#snippet streamLink(s: TournamentMatchPartStream)}
 	<!-- External stream URL (youtube/twitch), validated host-side; not an app
-	     route, so resolve() doesn't apply. Stop propagation so the link doesn't
-	     also open the match card. -->
+	     route, so resolve() doesn't apply. -->
 	<!-- eslint-disable svelte/no-navigation-without-resolve -->
 	<a
 		href={s.url}
 		target="_blank"
 		rel="noopener noreferrer"
 		class="inline-flex items-center gap-1 text-tan hover:underline"
-		onclick={(e) => e.stopPropagation()}
 	>
 		<svg
 			xmlns="http://www.w3.org/2000/svg"
@@ -295,7 +295,11 @@
 				{@const m = row.match}
 				<tr
 					class="{onRowClick ? 'cursor-pointer ' : ''}{FRAMED_TABLE_ROW}"
-					onclick={onRowClick ? (e) => onRowClick(m, e) : undefined}
+					onclick={onRowClick
+						? (e) => {
+								if (!isLinkClick(e)) onRowClick(m, e);
+							}
+						: undefined}
 				>
 					{#each columns as column (column.key)}
 						<td class={FRAMED_TABLE_TD}>
@@ -333,15 +337,13 @@
 											{#if entry}
 												{#if bracketLabel}·{/if}
 												{#if mapInAtlas(entry)}
-													<!-- External atlas image, not an app route. Stop
-													     propagation so it doesn't also open the match card. -->
+													<!-- External atlas image, not an app route. -->
 													<!-- eslint-disable svelte/no-navigation-without-resolve -->
 													<a
 														href={atlasMapUrl(entry)}
 														target="_blank"
 														rel="noopener noreferrer"
 														class="hover:text-orange hover:underline"
-														onclick={(e) => e.stopPropagation()}
 													>
 														{mapPoolLabel(entry, distinguishing, true)}
 													</a>
@@ -445,7 +447,6 @@
 															userId={casters[0].user_id}
 															slug={casters[0].slug}
 															class="inline-flex items-center gap-1 hover:underline"
-															onclick={(e) => e.stopPropagation()}
 														>
 															<PlayerAvatar
 																avatarUrl={casters[0].avatar_url}
@@ -465,7 +466,6 @@
 																	userId={c.user_id}
 																	slug={c.slug}
 																	class="inline-flex items-center gap-1 hover:underline"
-																	onclick={(e) => e.stopPropagation()}
 																>
 																	<PlayerAvatar
 																		avatarUrl={c.avatar_url}
@@ -508,7 +508,6 @@
 									<a
 										href={resolve("/games/[id]", { id: m.game_id })}
 										class="inline-flex items-center gap-1 text-tan hover:text-orange hover:underline"
-										onclick={(e) => e.stopPropagation()}
 									>
 										<SpriteIcon
 											category="icons"
