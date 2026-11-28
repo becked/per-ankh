@@ -1,6 +1,6 @@
 {
 	"name": "per-ankh",
-	"version": "2026-11-11-343b158",
+	"version": "2026-11-24-5b068e6",
 	"description": "Web analytics for Old World save files",
 	"type": "module",
 	"scripts": {
@@ -14,6 +14,7 @@
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"eval:screenshots": "tsx scripts/eval-screenshot-classifier.ts",
+		"eval:ask": "tsx scripts/eval-query-ask.ts",
 		"bake:terrain-3d": "tsx scripts/bake-terrain-3d.ts",
 		"bake:improvements": "tsx scripts/bake-improvements.ts",
 		"bake:resources": "tsx scripts/bake-resources.ts",
@@ -39,6 +40,8 @@
 		"bake:owtt": "tsx scripts/bake-owtt.ts",
 		"bake:science-yields": "tsx scripts/bake-science-yields.ts",
 		"bake:starting-techs": "tsx scripts/bake-starting-techs.ts",
+		"bake:tech-tree": "tsx scripts/bake-tech-tree.ts",
+		"bake:family-classes": "tsx scripts/bake-family-classes.ts",
 		"bake:family-colors": "tsx scripts/bake-family-colors.ts",
 		"bake:civilization-colors": "tsx scripts/bake-civilization-colors.ts",
 		"bake:crest-sprites": "tsx scripts/bake-crest-sprites.ts",
@@ -53,12 +56,13 @@
 		"bake:power-tiers": "tsx scripts/bake-power-tiers.ts",
 		"bake:momentum": "tsx scripts/bake-momentum.ts",
 		"bake:cognomens": "tsx scripts/bake-cognomens.ts",
+		"bake:card-fonts": "tsx scripts/bake-card-fonts.ts",
 		"bake:character-opinion": "tsx scripts/bake-character-opinion.ts",
 		"bake:effect-units": "tsx scripts/bake-effect-units.ts",
 		"bake:finalize": "tsx scripts/build-manifests.ts",
 		"bake:favicon": "node scripts/bake-favicon.mjs .",
 		"bake:og": "node scripts/make-og-default.mjs .",
-		"bake:all": "npm run bake:terrain-3d && npm run bake:improvements && npm run bake:resources && npm run bake:sprites && npm run bake:tech-names && npm run bake:improvement-names && npm run bake:improvement-builds && npm run bake:family-opinion && npm run bake:character-opinion && npm run bake:effect-units && npm run bake:game-setup && npm run bake:goal-names && npm run bake:name-text && npm run bake:nation-names && npm run bake:project-icons && npm run bake:project-names && npm run bake:trait-names && npm run bake:victory-ordering && npm run bake:map-options && npm run bake:law-classes && npm run bake:family-pools && npm run bake:atlas-pool && npm run bake:specialists && npm run bake:science-yields && npm run bake:unit-stats && npm run bake:starting-techs && npm run bake:family-colors && npm run bake:civilization-colors && npm run bake:crest-sprites && npm run bake:yield-colors && npm run bake:orders-sources && npm run bake:ping-types && npm run bake:power-tiers && npm run bake:cognomens && npm run bake:wonders && npm run bake:victory-points && npm run bake:dynasty-traits && npm run bake:theology-tiers && npm run bake:challenge-mirror && npm run bake:finalize"
+		"bake:all": "npm run bake:terrain-3d && npm run bake:improvements && npm run bake:resources && npm run bake:sprites && npm run bake:tech-names && npm run bake:improvement-names && npm run bake:improvement-builds && npm run bake:family-opinion && npm run bake:character-opinion && npm run bake:effect-units && npm run bake:game-setup && npm run bake:goal-names && npm run bake:name-text && npm run bake:nation-names && npm run bake:project-icons && npm run bake:project-names && npm run bake:trait-names && npm run bake:victory-ordering && npm run bake:map-options && npm run bake:law-classes && npm run bake:family-pools && npm run bake:atlas-pool && npm run bake:specialists && npm run bake:science-yields && npm run bake:unit-stats && npm run bake:starting-techs && npm run bake:tech-tree && npm run bake:family-classes && npm run bake:family-colors && npm run bake:civilization-colors && npm run bake:crest-sprites && npm run bake:yield-colors && npm run bake:orders-sources && npm run bake:ping-types && npm run bake:power-tiers && npm run bake:cognomens && npm run bake:wonders && npm run bake:victory-points && npm run bake:dynasty-traits && npm run bake:theology-tiers && npm run bake:challenge-mirror && npm run bake:finalize"
 	},
 	"license": "MIT",
 	"dependencies": {
@@ -82,6 +86,7 @@
 		"eslint": "^10.8.0",
 		"eslint-config-prettier": "^10.1.8",
 		"eslint-plugin-svelte": "^3.14.0",
+		"fontkit": "^2.0.4",
 		"globals": "^17.3.0",
 		"playwright": "^1.55.0",
 		"png-to-ico": "^2.1.8",
@@ -90,6 +95,7 @@
 		"prettier-plugin-svelte": "^3.4.1",
 		"prettier-plugin-tailwindcss": "^0.7.2",
 		"sharp": "^0.35.4",
+		"subset-font": "^2.9.0",
 		"svelte": "^5.0.0",
 		"svelte-check": "^4.0.0",
 		"tailwindcss": "^3.4.18",

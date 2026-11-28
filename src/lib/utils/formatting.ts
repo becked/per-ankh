@@ -1,8 +1,8 @@
-import { COGNOMENS } from "$lib/generated/cognomens";
-import { NAME_TEXT } from "$lib/generated/name-text";
-import { NATION_NAMES } from "$lib/generated/nation-names";
-import { TRAIT_NAMES } from "$lib/generated/trait-names";
-import { UNIT_STATS } from "$lib/generated/unit-stats";
+import { COGNOMENS } from "../generated/cognomens";
+import { NAME_TEXT } from "../generated/name-text";
+import { NATION_NAMES } from "../generated/nation-names";
+import { TRAIT_NAMES } from "../generated/trait-names";
+import { UNIT_STATS } from "../generated/unit-stats";
 
 /**
  * Formats enum-style values from the backend by removing prefixes and applying title casing.
@@ -263,6 +263,82 @@ export function turnCount(turns: number): string {
 }
 
 /**
+ * A turn as a label, the form every chart tooltip heads its turn with.
+ *
+ * @example
+ * turnLabel(45) // "Turn 45"
+ */
+export function turnLabel(turn: number): string {
+	return `Turn ${turn}`;
+}
+
+/**
+ * A number rounded to a whole one, with thousands separators — the form chart
+ * tooltips print a value in. `—` stands in for a missing value, and for NaN or
+ * Infinity, which ECharts' own rows print as `-`.
+ *
+ * @example
+ * formatInteger(12345.6) // "12,346"
+ * formatInteger(-0.4) // "0"
+ * formatInteger(null) // "—"
+ */
+export function formatInteger(value: number | null | undefined): string {
+	if (value == null || !Number.isFinite(value)) return "—";
+	// Adding 0 turns the -0 that Math.round(-0.4) returns into 0, which
+	// toLocaleString would otherwise print as "-0".
+	return (Math.round(value) + 0).toLocaleString("en-US");
+}
+
+/**
+ * A 0–1 ratio as a whole percentage. A caller holding a 0–100 value divides
+ * it by 100 first.
+ *
+ * @example
+ * formatPercent(0.3) // "30%"
+ * formatPercent(0.575) // "58%"
+ * formatPercent(null) // "—"
+ */
+export function formatPercent(ratio: number | null | undefined): string {
+	if (ratio == null || !Number.isFinite(ratio)) return "—";
+	// ratio * 100 can land just under a half: 23 / 40 is 0.575, and 0.575 * 100
+	// is 57.49999999999999, which rounds to 57. Cutting the product to 15
+	// significant digits drops that float error, so it rounds to 58 the way
+	// the 0–100 value 57.5 does.
+	return `${formatInteger(Number((ratio * 100).toPrecision(15)))}%`;
+}
+
+/**
+ * A count out of a total, with its rate. The rate is the caller's rather than
+ * `part / whole`, so a chart can show a rate the server computed and guarded
+ * against a zero denominator (see `WinLossRow` in `$lib/stats/charts/helpers`).
+ * `unit` names what the total counts, when the label beside it doesn't.
+ *
+ * @example
+ * formatFraction(3, 10, 0.3) // "3 / 10 (30%)"
+ * formatFraction(3, 10, 0.3, "games") // "3 / 10 games (30%)"
+ * formatFraction(0, 0, null) // "0 / 0 (—)"
+ */
+export function formatFraction(
+	part: number,
+	whole: number,
+	rate: number | null,
+	unit?: string,
+): string {
+	const total = unit ? `${formatInteger(whole)} ${unit}` : formatInteger(whole);
+	return `${formatInteger(part)} / ${total} (${formatPercent(rate)})`;
+}
+
+/**
+ * A win/loss record, the form the Swiss standings table shows it in.
+ *
+ * @example
+ * formatRecord(3, 2) // "3-2"
+ */
+export function formatRecord(wins: number, losses: number): string {
+	return `${wins}-${losses}`;
+}
+
+/**
  * Formats map class values by removing the MAPCLASS prefix and splitting PascalCase.
  *
  * @param value - The map class value (e.g., "MAPCLASS_MapScriptContinent", "MAPCLASS_AridPlateau")
@@ -379,8 +455,13 @@ export function viewerUses12Hour(): boolean {
 	// everyone, including the "2:30 PM UTC" that UTC_CLOCK_OPTIONS exists to
 	// prevent, and including readers whose own clock is 24-hour. The canonical
 	// face is the honest first paint; hydration upgrades the viewers who do read
-	// 12-hour. Same `document` probe the zone cookie uses (zone-preference.ts).
-	if (typeof document === "undefined") return false;
+	// 12-hour. Same `document` probe the zone cookie uses (zone-preference.ts),
+	// spelled through `globalThis` rather than as a bare `typeof document`:
+	// this module is imported by cloud/src/og-card/, and the Worker tsconfig
+	// ships no DOM lib, so the bare form is an error there rather than a
+	// guard. Identical at runtime — `document` is a real object wherever it is
+	// declared at all.
+	if (!("document" in globalThis)) return false;
 	return (cached12Hour ??=
 		new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions()
 			.hour12 === true);

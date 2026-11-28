@@ -11,16 +11,23 @@
 		archetypeSpriteKey,
 		formatArchetype,
 		formatEnum,
+		formatInteger,
 		nationName,
+		turnLabel,
 		unitName,
 	} from "$lib/utils/formatting";
-	import { CHART_THEME, getNationChartColor } from "$lib/config";
+	import {
+		CHART_THEME,
+		TOOLTIP_MUTED,
+		TOOLTIP_TEXT,
+		TURN_AXIS_POINTER,
+		getNationChartColor,
+		tooltipHeading,
+	} from "$lib/config";
 	import { LAW_TO_CLASS } from "$lib/generated/law-classes";
 	import { TECH_BONUS_UNITS, UNIT_STATS } from "$lib/generated/unit-stats";
 	import SpriteIcon from "./SpriteIcon.svelte";
 	import EventRail, {
-		TOOLTIP_TEXT,
-		TOOLTIP_MUTED,
 		type RailGroup,
 		type RailMarker,
 	} from "./EventRail.svelte";
@@ -32,10 +39,6 @@
 		type TableState,
 		type UnitClass,
 		type DetailPlayer,
-		TABLE_FRAME_CLASS,
-		TABLE_CLASS,
-		TABLE_HEADER_TH_CLASS,
-		TABLE_CELL_TD_CLASS,
 		comparisonRowKeys,
 		ownedByPlayer,
 		findByPlayer,
@@ -51,6 +54,12 @@
 		rulerCognomen,
 		rulerName,
 	} from "./helpers";
+	import {
+		TABLE_FRAME_CLASS,
+		TABLE_CLASS,
+		TABLE_HEADER_TH_CLASS,
+		TABLE_CELL_TD_CLASS,
+	} from "$lib/ui/classes";
 	import { standingShiftMarkers, type StandingShift } from "./standings";
 	import { POWER_TIERS } from "$lib/generated/power-tiers";
 
@@ -146,8 +155,6 @@
 		return null;
 	}
 
-	const num = (n: number | null) => (n == null ? "—" : n.toLocaleString());
-
 	// Total military power built = Σ (units built × strength × 10), since a
 	// unit's military power is its displayed strength × 10 (the XML iStrength).
 	const milpowerBuilt = (items: BuildItem[]): number =>
@@ -174,8 +181,8 @@
 					const blocks: BuildBlock[] = [
 						{
 							title: "Military Built",
-							statA: num(milpowerBuilt(milA)),
-							statB: num(milpowerBuilt(milB)),
+							statA: formatInteger(milpowerBuilt(milA)),
+							statB: formatInteger(milpowerBuilt(milB)),
 							a: milA,
 							b: milB,
 							donutA: makeDonut(a.label, a.color, milA),
@@ -192,8 +199,8 @@
 						const armyB = endingArmy(b);
 						blocks.push({
 							title: "Ending Army",
-							statA: num(endingPower(a)),
-							statB: num(endingPower(b)),
+							statA: formatInteger(endingPower(a)),
+							statB: formatInteger(endingPower(b)),
 							a: armyA.items,
 							b: armyB.items,
 							donutA: makeDonut(a.label, a.color, armyA.items),
@@ -245,8 +252,8 @@
 		const arch = c.archetype ? formatArchetype(c.archetype) : null;
 		return (
 			`<div style="font-size:12px;line-height:1.5">` +
-			`<div style="font-weight:700;color:${color}">${name}${cog}</div>` +
-			`<div style="color:${TOOLTIP_TEXT}">${arch ? `${arch} · ` : ""}crowned T${turn}</div>` +
+			tooltipHeading(`${name}${cog}`, color) +
+			`<div style="color:${TOOLTIP_TEXT}">${arch ? `${arch} · ` : ""}crowned turn ${turn}</div>` +
 			ratingChipsRowHtml(c) +
 			`</div>`
 		);
@@ -276,8 +283,8 @@
 			.join("");
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">${header}</div>` +
-			`<div style="color:${TOOLTIP_MUTED}">Law ${count} · T${turn}</div>` +
+			tooltipHeading(header, color) +
+			`<div style="color:${TOOLTIP_MUTED}">Law ${count} · ${turnLabel(turn)}</div>` +
 			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">Laws active</div>` +
 			items +
 			`</div>`
@@ -330,7 +337,7 @@
 	): string {
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">${techName(tech)} · T${turn}</div>` +
+			tooltipHeading(`${techName(tech)} · ${turnLabel(turn)}`, color) +
 			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">Unlocks</div>` +
 			unlocked.map((u) => unitTooltipLine(u)).join("") +
 			`</div>`
@@ -351,7 +358,7 @@
 	): string {
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">${techName(tech)} · T${turn}</div>` +
+			tooltipHeading(`${techName(tech)} · ${turnLabel(turn)}`, color) +
 			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">Bonus card</div>` +
 			granted.map((u) => unitTooltipLine(u, u.count)).join("") +
 			`</div>`
@@ -526,7 +533,10 @@
 	): string {
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">${powerName(m.from)} → ${powerName(m.to)} · T${m.turn}</div>` +
+			tooltipHeading(
+				`${powerName(m.from)} → ${powerName(m.to)} · ${turnLabel(m.turn)}`,
+				color,
+			) +
 			`<div style="color:${TOOLTIP_TEXT}">${m.pct == null ? `${opponent} has no military left` : `Military power at ${m.pct}% of ${opponent}'s`}</div>` +
 			`</div>`
 		);
@@ -633,7 +643,7 @@
 				selected: chartFilter,
 			},
 			grid: { top: 44, left: 8, right: 20, bottom: 24, containLabel: true },
-			tooltip: { trigger: "axis" },
+			tooltip: { ...CHART_THEME.tooltip, axisPointer: TURN_AXIS_POINTER },
 			xAxis: {
 				type: "value",
 				min: minTurn - pad,
@@ -656,7 +666,7 @@
 					name: rp?.label ?? nationName(player.nation),
 					type: "line" as const,
 					data: player.history.map((h) => [h.turn, h.military_power]),
-					itemStyle: { color: rp?.color },
+					itemStyle: { color: fillColor },
 					...filledLineStyle(fillColor),
 				};
 			}),
@@ -706,6 +716,10 @@
 			series: [
 				{
 					type: "pie",
+					// Whole percentages, as every other tooltip prints them. ECharts
+					// defaults to two decimals, which reach both the tooltip's
+					// `percent` and the slice label's `{d}`.
+					percentPrecision: 0,
 					radius: ["34%", "62%"],
 					center: ["50%", label != null ? "56%" : "50%"],
 					avoidLabelOverlap: false,

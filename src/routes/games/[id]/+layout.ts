@@ -1,14 +1,22 @@
 import { error, redirect } from "@sveltejs/kit";
 import {
 	cloudApi,
+	gameCardImageUrl,
 	ApiError,
 	UnauthorizedError,
 	type CollectionInfo,
 } from "$lib/api-cloud";
+import { CARD_HEIGHT, CARD_WIDTH } from "$lib/og-card";
 import type { PageMeta } from "$lib/page-meta";
 import { formatEnum, formatGameTitle, nationName } from "$lib/utils/formatting";
 import { rethrowRateLimit } from "$lib/utils/load-errors";
 import { loginBounce } from "$lib/utils/safe-next";
+import {
+	teamWinNations,
+	winningSeats,
+	type RosterSeat,
+	type WinnerRecord,
+} from "$lib/winning-team";
 import type { LayoutLoad } from "./$types";
 
 // The game's effective title, and the only place it is derived. Hoisted out
@@ -46,11 +54,30 @@ function gameTitle(game: {
 // Build the OG/Twitter description from match metadata. Same shape that
 // used to live inline in +page.svelte's <svelte:head>; moved here so
 // social-link unfurls work without the page mounting.
-function buildMeta(game: {
-	game_details: Record<string, unknown>;
-	display_name?: string | null;
-	user_nation?: string | null;
-}): PageMeta {
+//
+// A team win names every winning nation, as the card image above it does.
+// `winner_civilization` names only the lowest seat on the winning team
+// (#384), so the team form reads the roster through `winningSeats`.
+//
+// The image is this game's own card — the Worker's render of the home feed's
+// RecentSaveCard (cloud/src/og-card/), versioned on `updated_at` so a reindex
+// or a rename is a new URL, and on the renderer's own version so a redraw is
+// too (gameCardImageUrl). It is offered for a game the Worker will actually
+// serve a card for: one that is public, and one whose `updated_at` the
+// payload carried. Everything else falls through to the brand card the root
+// layout supplies, which is what every unfurl got before this.
+function buildMeta(
+	gameId: string,
+	game: {
+		game_details: Record<string, unknown>;
+		display_name?: string | null;
+		user_nation?: string | null;
+		is_public?: boolean;
+		updated_at?: string | null;
+		match_metadata: { winner: WinnerRecord | null };
+		player_roster: readonly (RosterSeat & { nation: string | null })[];
+	},
+): PageMeta {
 	const gd = game.game_details as {
 		winner_civilization?: string | null;
 		winner_name?: string | null;
@@ -58,7 +85,13 @@ function buildMeta(game: {
 		total_turns?: number;
 	};
 	const parts: string[] = [];
-	if (gd.winner_civilization) {
+	const seats = winningSeats(game.match_metadata.winner, game.player_roster);
+	const team = teamWinNations(
+		game.player_roster.filter((p) => seats.has(p.player_index)),
+	);
+	if (team) {
+		parts.push(team);
+	} else if (gd.winner_civilization) {
 		parts.push(nationName(gd.winner_civilization));
 	} else if (gd.winner_name) {
 		parts.push(gd.winner_name);
@@ -72,7 +105,33 @@ function buildMeta(game: {
 		parts.length > 0 ? parts.join(", ") : "An Old World save game on Per-Ankh.";
 	// The same title the page renders above the view, so the <head>/OG title
 	// matches what the user sees.
-	return { title: `${gameTitle(game)} - Per-Ankh`, description };
+	//
+	// Two fields decide whether there is a card to point at, and a missing one
+	// is never a 404 — it is simply no `image`, which the root layout fills
+	// with the brand card, exactly as every unfurl did before this.
+	//
+	// `is_public` is injected only on an OWNER's payload (cloud/src/games.ts),
+	// so its absence means the viewer is not the owner — and a non-owner could
+	// not have loaded this game at all unless it is public. Present and false
+	// is the one case that has to opt out: the owner's own private game, which
+	// the Worker serves no card for.
+	//
+	// `updated_at` is what versions the URL, and a Worker that predates it
+	// returns none. Owner and non-owner alike then fall through to the brand
+	// card rather than to a card URL with nothing to version it.
+	const cardVersion =
+		game.is_public === false ? null : (game.updated_at ?? null);
+	return {
+		title: `${gameTitle(game)} - Per-Ankh`,
+		description,
+		image: cardVersion
+			? {
+					url: gameCardImageUrl(gameId, cardVersion),
+					width: CARD_WIDTH,
+					height: CARD_HEIGHT,
+				}
+			: undefined,
+	};
 }
 
 // Translate the API's `ApiError` into the right SvelteKit response —
@@ -198,6 +257,6 @@ export const load: LayoutLoad = async ({ params, fetch, url }) => {
 		// game fields of their own, and GameHeader reads it off `page.data` for
 		// the breadcrumb on all three views.
 		gameName: gameTitle(game),
-		meta: buildMeta(game),
+		meta: buildMeta(params.id, game),
 	};
 };

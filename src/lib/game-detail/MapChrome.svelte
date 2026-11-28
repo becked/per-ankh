@@ -13,6 +13,7 @@
 		archetypeSpriteKey,
 		formatArchetype,
 		formatEnum,
+		formatInteger,
 		nationName,
 		turnCount,
 	} from "$lib/utils/formatting";
@@ -202,9 +203,6 @@
 	// step above the 12px ratings row under the frame.
 	const RAIL_VALUE_CLASS =
 		"text-sm font-bold leading-none tabular-nums text-bright";
-
-	const value = (n: number | null | undefined): string =>
-		n == null ? "—" : n.toLocaleString("en-US");
 </script>
 
 <div class="pointer-events-none absolute inset-0 z-10 flex flex-col gap-3 p-3">
@@ -406,7 +404,8 @@
 											size={RAIL_ICON_SIZE}
 											alt="Orders"
 										/>
-										<span class={RAIL_VALUE_CLASS}>{value(orders)}</span>
+										<span class={RAIL_VALUE_CLASS}>{formatInteger(orders)}</span
+										>
 									</span>
 									<span class={RAIL_SLOT_CLASS} title="Legitimacy">
 										<SpriteIcon
@@ -416,7 +415,7 @@
 											alt="Legitimacy"
 										/>
 										<span class={RAIL_VALUE_CLASS}>
-											{value(standing?.legitimacy)}
+											{formatInteger(standing?.legitimacy)}
 										</span>
 									</span>
 								</span>

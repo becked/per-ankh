@@ -17,6 +17,7 @@
 	import type { PlayerResourceInfo, YieldPriceEntry } from "$lib/parser/types";
 	import SpriteIcon from "./SpriteIcon.svelte";
 	import type { GameTabId } from "./game-tabs.svelte";
+	import { formatInteger } from "$lib/utils/formatting";
 	import {
 		YIELD_CHART_CONFIG,
 		cumulativeIsGameTotal,
@@ -104,8 +105,6 @@
 	// (buildColorTextOptionalScope(rate, iRate >= 0), ClientUI.cs:9569).
 	const rateColor = (value: number | null): string =>
 		value == null ? "text-tan" : value < 0 ? "text-danger" : "text-success";
-	const amount = (value: number): string =>
-		Math.round(value).toLocaleString("en-US");
 	// Prices sit around 2–100 money, so whole numbers would hide their movement.
 	const price = (value: number): string => value.toFixed(1);
 </script>
@@ -161,7 +160,7 @@
 									{#if slot.total != null}
 										<dt>Total</dt>
 										<dd class="text-right tabular-nums">
-											{amount(slot.total)}
+											{formatInteger(slot.total)}
 										</dd>
 									{/if}
 									{#if slot.price != null}
@@ -173,7 +172,7 @@
 									{#if slot.stockpile != null}
 										<dt>Stockpile, turn {finalTurn}</dt>
 										<dd class="text-right tabular-nums">
-											{amount(slot.stockpile)}
+											{formatInteger(slot.stockpile)}
 										</dd>
 									{/if}
 								</dl>

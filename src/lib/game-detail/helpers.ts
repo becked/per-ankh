@@ -25,6 +25,7 @@ import {
 import { toRgba } from "$lib/utils/color";
 import {
 	CHART_THEME,
+	TURN_AXIS_POINTER,
 	getChartColor,
 	getCivilizationColor,
 	getNationChartColor,
@@ -33,9 +34,8 @@ import {
 import { CREST_SPRITE_NAMES, TRIBE_CRESTS } from "$lib/generated/crest-sprites";
 import { SPRITE_MANIFEST } from "$lib/generated/sprite-manifest";
 import { UNIT_STATS } from "$lib/generated/unit-stats";
-import { TECH_NAMES } from "$lib/generated/tech-names";
-import { IMPROVEMENT_NAMES } from "$lib/generated/improvement-names";
-import { SHRINE_TYPE, IMPROVEMENT_ICON } from "$lib/generated/science-yields";
+import { IMPROVEMENT_ICON } from "$lib/generated/science-yields";
+import { improvementDisplayName, techName } from "$lib/utils/game-names";
 import { PROJECT_ICON } from "$lib/generated/project-icons";
 import { PROJECT_NAMES } from "$lib/generated/project-names";
 import {
@@ -256,18 +256,6 @@ export function cumulativeIsGameTotal(
 			?.cumulative_is_game_total ?? false
 	);
 }
-
-// ─── Shared data-table styling (game-detail data tabs) ───────────────
-// Visual tokens matching the player games table: a dark blue-gray frame
-// holding surface rounded card rows under a surface-sunken toolbar-style header
-// bar. Round the first/last cell of each row inline with
-// `rounded-l-lg border-l` / `rounded-r-lg border-r`.
-export const TABLE_FRAME_CLASS = "flex gap-4 rounded-lg bg-blue-gray p-3";
-export const TABLE_CLASS = "w-full border-separate border-spacing-y-1.5";
-export const TABLE_HEADER_TH_CLASS =
-	"sticky -top-4 z-10 cursor-pointer select-none whitespace-nowrap border-y border-surface bg-surface-sunken px-3 py-2 text-left text-[10px] font-bold uppercase tracking-wide text-gray-100 shadow-lg transition-colors hover:text-orange";
-export const TABLE_CELL_TD_CLASS =
-	"bg-surface p-3 text-left text-tan transition-colors duration-200 group-hover:bg-surface-hover";
 
 // Column order: Nation, Name, Family, Founded, Culture, Specialists, Growth, Population, Tiles Bought
 // Default visible: Nation, Name, Family, Founded, Culture
@@ -514,10 +502,9 @@ const TECH_SPRITE_FIXES: Record<string, string> = {
 const unitSpriteName = (unitType: string): string =>
 	UNIT_STATS[unitType]?.icon ?? unitType;
 
-// Tech display name — the baked override, else the generic formatter. Shared by
-// the Military rail and the Techs tab (comparison table + science rail).
-export const techName = (tech: string): string =>
-	TECH_NAMES[tech] ?? formatEnum(tech, "TECH_");
+// Defined in $lib/utils/game-names, which the Worker can import. Re-exported
+// here so the game-detail call sites keep their import.
+export { techName };
 
 /**
  * Resolve a tech enum value to its (category, filename) in the sprite
@@ -1377,16 +1364,8 @@ export function buildOwttUrl(
 	return `${OWTT_BASE_URL}?${nationParam}o=${encs.join(",")}`;
 }
 
-/**
- * Display name for an improvement zType: the baked IMPROVEMENT_NAMES
- * override (tiers, monasteries, shrine-of-X) with formatEnum as fallback,
- * plus a pagan shrine's domain appended: "Shrine of Nabu (Wisdom)".
- */
-export function improvementDisplayName(zType: string): string {
-	const named = IMPROVEMENT_NAMES[zType] ?? formatEnum(zType, "IMPROVEMENT_");
-	const domain = SHRINE_TYPE[zType];
-	return domain ? `${named} (${domain})` : named;
-}
+// Defined in $lib/utils/game-names, beside techName, for the same reason.
+export { improvementDisplayName };
 
 /**
  * Display name for a project zType: the baked PROJECT_NAMES override with
@@ -1546,9 +1525,8 @@ export interface CityOwner {
  * none omits a tribe. So that case is a player-less city whose tribe went
  * unrecorded, and it resolves to `ANARCHY_TRIBE` — the state 81 of those 82
  * are in. Resolving it HERE is what keeps the card, the Cities tab and the
- * map saying the same thing: a `PARSER_VERSION` bump leaves most stored blobs
- * on the old shape, so this is the common path, and three callers wording it
- * for themselves is three readings that disagree.
+ * map saying the same thing: three callers wording it for themselves is
+ * three readings that disagree.
  *
  * `crestKey`'s nation arm is the nation's own crest, the key the Cities tab
  * has always passed. The hex map resolves that arm further, through the
@@ -1661,6 +1639,7 @@ export function createYieldChartOption(
 			data: resolved.map((p) => p.label),
 			selected: selectedNationsState,
 		},
+		tooltip: { ...CHART_THEME.tooltip, axisPointer: TURN_AXIS_POINTER },
 		grid: compact
 			? { top: 44, left: 8, right: 20, bottom: 24, containLabel: true }
 			: { left: 60, right: 40, top: 80, bottom: 60 },
@@ -1733,6 +1712,7 @@ export function createLegitimacyChartOption(
 			data: playerHistory.map(labelOf),
 			selected: selectedPlayersState,
 		},
+		tooltip: { ...CHART_THEME.tooltip, axisPointer: TURN_AXIS_POINTER },
 		grid: { left: 60, right: 40, top: 80, bottom: 60 },
 		xAxis: {
 			type: "value",

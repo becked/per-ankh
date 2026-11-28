@@ -11,11 +11,14 @@ import * as users from "./commands/users";
 import * as channels from "./commands/channels";
 import * as games from "./commands/games";
 import * as events from "./commands/events";
+import * as onlineIds from "./commands/online-ids";
 import * as security from "./commands/security";
 import * as tournament from "./commands/tournament";
 import * as cache from "./commands/cache";
+import * as askSwitch from "./commands/ask";
 import * as duelEventTitles from "./commands/duel-event-titles";
 import * as reparse from "./commands/reparse";
+import * as reindex from "./commands/reindex";
 import * as saves from "./commands/saves";
 import * as devLogin from "./commands/dev-login";
 
@@ -41,14 +44,28 @@ function printHelp(): void {
 			"  game <game_id>                   Show one game's detail",
 			"  delete-game <game_id>            Delete one game (D1 + R2); account stays",
 			"  purge-games --user <user_id>     Delete all of a user's games; account stays",
+			"  set-uploader <game_id> <player_index | observer>",
+			"                                   Change which seat the owner claimed; clears",
+			"                                   their stats bundles. Locked on a tournament",
+			"                                   save or an open-challenge run.",
 			"  events [--type T] [--user U] [--limit N]               Audit log",
+			"",
+			"Seat attribution (user_online_ids — which account a seat belongs to):",
+			"  online-ids check [--kind K]      Flag links that credit seats to the wrong",
+			"                                   account. Kinds: uncorroborated (no claimed",
+			"                                   seat carries the id), ambiguous (two accounts",
+			"                                   claim it, so it credits nobody), name-mismatch",
+			"                                   (its seats never play under the account's name).",
+			"  online-ids unlink <user_id> <online_id>",
+			"                                   Remove one link; prints the seats it credits",
+			"                                   first and audits as 'unlink_online_id'",
 			"",
 			"Creator video channels:",
 			"  add-channel <user_id> <url|@handle>   Link a user's YouTube channel (resolves + upserts)",
 			"  remove-channel <user_id> <platform>   Unlink a user's channel for a platform",
 			"  list-channels [--limit N]             List all linked creator channels",
 			"",
-			"Corpus sweeps (one wrangler spawn per matching save, hundreds of them):",
+			"Corpus sweeps (remote calls for every matching game, hundreds of them):",
 			"  reparse-all [--dry-run] [--user U] [--limit N] [--from-version V]",
 			"              [--concurrency N] [--cache-dir DIR]",
 			"                                   Rewrite every game whose stored parser_version",
@@ -58,6 +75,13 @@ function printHelp(): void {
 			"                                   tournament links survive). The target is always this",
 			"                                   checkout's PARSER_VERSION; --from-version V narrows",
 			"                                   the sweep to the games stored at exactly V. Needs",
+			"                                   ADMIN_CLI_TOKEN exported (--dry-run doesn't).",
+			"  reindex-all [--dry-run] [--user U] [--limit N] [--concurrency N]",
+			"                                   Rebuild every game's derived D1 rows (summaries,",
+			"                                   turn series, events) from its stored blob, with no",
+			"                                   download or parse: one POST per game to the Worker's",
+			"                                   reindex endpoint. Backfills a column added to those",
+			"                                   tables after a game was uploaded. Needs",
 			"                                   ADMIN_CLI_TOKEN exported (--dry-run doesn't).",
 			"  duel-event-titles [--csv] [--out FILE] [--concurrency N] [--cache-dir DIR]",
 			"                                   Event stories that have fired in a two-player",
@@ -90,9 +114,14 @@ function printHelp(): void {
 			"",
 			"Caches (KV):",
 			"  cache list [--kind K] [--match S] [--limit N]",
-			"                                   Show cached stats bundles / video feeds",
-			"  cache clear <stats|videos|all> [--match S]",
+			"                                   Show cached stats bundles / video feeds /",
+			"                                   ask answers",
+			"  cache clear <stats|videos|ask|all> [--match S]",
 			"                                   Delete cached entries (never session:/oauth:)",
+			"",
+			"Explore ask (the plain-language question input):",
+			"  ask status | off | on            Show or flip its off switch (one SESSIONS_KV",
+			"                                   key; reaches every location within a minute)",
 			"",
 			"Dev (local only):",
 			"  dev-login [--username NAME]      Provision a fake local user + session.",
@@ -175,10 +204,16 @@ export async function main(argv: string[]): Promise<void> {
 			return games.runDelete(subArgs, opts);
 		case "purge-games":
 			return games.runPurge(subArgs, opts);
+		case "set-uploader":
+			return games.runSetUploader(subArgs, opts);
 		case "events":
 			return events.run(subArgs, opts);
+		case "online-ids":
+			return onlineIds.run(subArgs, opts);
 		case "reparse-all":
 			return reparse.run(subArgs, opts);
+		case "reindex-all":
+			return reindex.run(subArgs, opts);
 		case "duel-event-titles":
 			return duelEventTitles.run(subArgs, opts);
 		case "saves":
@@ -189,6 +224,8 @@ export async function main(argv: string[]): Promise<void> {
 			return tournament.run(subArgs, opts);
 		case "cache":
 			return cache.run(subArgs, opts);
+		case "ask":
+			return askSwitch.run(subArgs, opts);
 		case "dev-login":
 			return devLogin.run(subArgs, opts);
 		case undefined:

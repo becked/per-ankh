@@ -5,7 +5,12 @@
 // the shared ChartContainer, reusing the chart theme + grid helpers.
 
 import type { ChartOption } from "$lib/echarts";
-import { CHART_THEME, getNationChartColor, getSeriesColor } from "$lib/config";
+import {
+	CHART_THEME,
+	getNationChartColor,
+	getSeriesColor,
+	tooltipHeading,
+} from "$lib/config";
 import { toRgba } from "$lib/utils/color";
 import {
 	BAR_WIDTH,
@@ -13,7 +18,7 @@ import {
 	crestAxisLabel,
 	fmtNation,
 } from "$lib/stats/charts/helpers";
-import { escapeHtml } from "$lib/utils/formatting";
+import { formatInteger, formatRecord } from "$lib/utils/formatting";
 import type { CasterLeaderboardEntry, PlayerPicksEntry } from "$lib/api-cloud";
 
 // Fields the standings chart reads — the common subset of CombinedQualifier
@@ -117,10 +122,11 @@ export function standingsOption(
 				const status = STATUS_LABEL[row.status] ?? row.status;
 				const withdrawn = row.withdrawn ? " · withdrawn" : "";
 				return (
-					`${escapeHtml(labels[p.dataIndex])} — ${status}${withdrawn}<br/>` +
-					`W ${row.wins} · L ${row.losses}<br/>` +
-					`Buchholz-cut1 ${row.buchholz_cut1} · Opp-Buch ${row.opponents_buchholz}<br/>` +
-					`Cumulative ${row.cumulative} · H2H ${row.h2h}`
+					tooltipHeading(labels[p.dataIndex]) +
+					`Status: ${status}${withdrawn}<br/>` +
+					`Record: ${formatRecord(row.wins, row.losses)}<br/>` +
+					`Buchholz: ${formatInteger(row.buchholz_cut1)} · Opponents Strength: ${formatInteger(row.opponents_buchholz)}<br/>` +
+					`Cumulative: ${formatInteger(row.cumulative)} · H2H: ${formatInteger(row.h2h)}`
 				);
 			},
 		},
@@ -175,8 +181,10 @@ export function casterLeaderboardOption(
 			axisPointer: { type: "shadow" },
 			formatter: (params: unknown) => {
 				const p = (params as { dataIndex: number; value: number }[])[0];
-				const n = p.value;
-				return `${escapeHtml(labels[p.dataIndex])}<br/>${n} appearance${n === 1 ? "" : "s"}`;
+				return (
+					tooltipHeading(labels[p.dataIndex]) +
+					`Appearances: ${formatInteger(p.value)}`
+				);
 			},
 		},
 		grid: { ...COMMON_GRID, left: LABEL_GUTTER },
@@ -236,13 +244,17 @@ export function playerPicksOption(
 				const p = (params as { dataIndex: number }[])[0];
 				const row = players[p.dataIndex];
 				if (!row) return "";
-				const lines = row.picks
-					.map(
-						(pk) =>
-							`${fmtNation(pk.nation)} — ${pk.games} game${pk.games === 1 ? "" : "s"} (${pk.wins}W ${pk.games - pk.wins}L)`,
-					)
-					.join("<br/>");
-				return `${escapeHtml(labels[p.dataIndex])} — ${row.total_wins}W ${row.total_games - row.total_wins}L<br/>${lines}`;
+				const lines = row.picks.map(
+					(pk) =>
+						`${fmtNation(pk.nation)}: ${formatInteger(pk.games)} game${pk.games === 1 ? "" : "s"} (${formatRecord(pk.wins, pk.games - pk.wins)})`,
+				);
+				return (
+					tooltipHeading(labels[p.dataIndex]) +
+					[
+						`Record: ${formatRecord(row.total_wins, row.total_games - row.total_wins)}`,
+						...lines,
+					].join("<br/>")
+				);
 			},
 		},
 		grid: { ...COMMON_GRID, left: LABEL_GUTTER },

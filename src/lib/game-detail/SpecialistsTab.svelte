@@ -1,10 +1,14 @@
 <script lang="ts">
 	import type { ImprovementData } from "$lib/types/ImprovementData";
 	import type { ChartOption } from "$lib/echarts";
-	import { nationName } from "$lib/utils/formatting";
-	import { CHART_THEME } from "$lib/config";
+	import {
+		formatFraction,
+		formatPercent,
+		nationName,
+	} from "$lib/utils/formatting";
+	import { CHART_THEME, tooltipHeading } from "$lib/config";
 	import SpriteIcon from "./SpriteIcon.svelte";
-	import { ToggleGroup } from "bits-ui";
+	import SegmentedChips from "$lib/ui/SegmentedChips.svelte";
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import Checkbox from "$lib/ui/Checkbox.svelte";
 	import TableFilterColumn from "./TableFilterColumn.svelte";
@@ -13,15 +17,17 @@
 		type TableState,
 		type DetailPlayer,
 		type BuildItem,
-		TABLE_FRAME_CLASS,
-		TABLE_CLASS,
-		TABLE_HEADER_TH_CLASS,
-		TABLE_CELL_TD_CLASS,
 		comparisonRowKeys,
 		orderPlayersLeadFirst,
 		ownedByPlayer,
 		toggleSort,
 	} from "./helpers";
+	import {
+		TABLE_FRAME_CLASS,
+		TABLE_CLASS,
+		TABLE_HEADER_TH_CLASS,
+		TABLE_CELL_TD_CLASS,
+	} from "$lib/ui/classes";
 	import {
 		type KindFilter,
 		KIND_LABELS,
@@ -58,10 +64,11 @@
 	let kindFilter = $state<KindFilter>("all");
 	let breakOutByLevel = $state(false);
 
-	// Segmented-control item styling, matching the Yields tab's
-	// Per Turn / Cumulative toggle.
-	const kindItemClass =
-		"px-2.5 py-1 text-xs text-tan transition-colors data-[state=off]:bg-surface data-[state=on]:bg-surface-raised";
+	const KIND_ITEMS: { key: KindFilter; label: string }[] = [
+		{ key: "all", label: "All" },
+		{ key: "urban", label: "Urban" },
+		{ key: "rural", label: "Rural" },
+	];
 
 	// Stacked-bar segment colors: muted brown for rural, a light→dark copper ramp
 	// for the three urban tiers (deeper = more developed).
@@ -195,10 +202,6 @@
 		return rows;
 	});
 
-	function coveragePct(coverage: number | null): string {
-		return coverage != null ? `${Math.round(coverage * 100)}%` : "—";
-	}
-
 	// Breadth × depth: stacked specialist counts per player, split rural + the
 	// three urban tiers. Bar height = breadth; stack mix = maturity.
 	const levelStackOption: ChartOption = $derived.by(() => {
@@ -251,9 +254,14 @@
 				const player = displayedPlayers[p.dataIndex];
 				const s = summaries[p.dataIndex];
 				if (!player || !s) return "";
-				const line = (kind: "rural" | "urban", label: string) =>
-					`${label}: <b>${s.slots[kind].staffed} / ${s.slots[kind].built}</b> (${coveragePct(slotCoverage(s.slots[kind]))})`;
-				return `${player.label}<br/>${line("rural", "Rural")}<br/>${line("urban", "Urban")}`;
+				const line = (kind: "rural" | "urban", label: string) => {
+					const slots = s.slots[kind];
+					return `${label}: ${formatFraction(slots.staffed, slots.built, slotCoverage(slots))}`;
+				};
+				return (
+					tooltipHeading(player.label) +
+					`${line("rural", "Rural")}<br/>${line("urban", "Urban")}`
+				);
 			},
 		},
 		grid: { left: 16, right: 16, top: 56, bottom: 48, containLabel: true },
@@ -361,7 +369,7 @@
 								{summaries[i].slots.rural.staffed}/{summaries[i].slots.rural
 									.built}
 								<span class="opacity-70"
-									>{coveragePct(slotCoverage(summaries[i].slots.rural))}</span
+									>{formatPercent(slotCoverage(summaries[i].slots.rural))}</span
 								>
 							</dd>
 						</div>
@@ -371,7 +379,7 @@
 								{summaries[i].slots.urban.staffed}/{summaries[i].slots.urban
 									.built}
 								<span class="opacity-70"
-									>{coveragePct(slotCoverage(summaries[i].slots.urban))}</span
+									>{formatPercent(slotCoverage(summaries[i].slots.urban))}</span
 								>
 							</dd>
 						</div>
@@ -434,24 +442,17 @@
 					nations={uniqueNations}
 					bind:value={tableState.filters}
 				/>
-				<ToggleGroup.Root
-					type="single"
+				<SegmentedChips
+					items={KIND_ITEMS}
 					value={kindFilter}
-					onValueChange={(v) => {
-						if (v) kindFilter = v as KindFilter;
+					onChange={(k) => {
+						// One kind is always filtered on, so pressing the lit item
+						// again leaves it lit rather than clearing to no filter —
+						// which is what `if (v)` guarded before this was a component.
+						if (k !== null) kindFilter = k;
 					}}
-					class="flex w-fit overflow-hidden rounded border border-black"
-				>
-					<ToggleGroup.Item value="all" class="rounded-l {kindItemClass}">
-						All
-					</ToggleGroup.Item>
-					<ToggleGroup.Item value="urban" class={kindItemClass}>
-						Urban
-					</ToggleGroup.Item>
-					<ToggleGroup.Item value="rural" class="rounded-r {kindItemClass}">
-						Rural
-					</ToggleGroup.Item>
-				</ToggleGroup.Root>
+					ariaLabel="Specialist kind"
+				/>
 				<Checkbox
 					bind:checked={breakOutByLevel}
 					labelClass="gap-1.5 text-xs text-tan"

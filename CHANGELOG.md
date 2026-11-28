@@ -1,5 +1,140 @@
 # Changelog
 
+## [2026-11-24-5b068e6] - 2026-11-24
+
+### Fixes
+
+- credit a team game's win to every seat on the winning team — [c7e1f51](https://github.com/becked/per-ankh/commit/c7e1f51f66bd3ba42b84ed0b1fad19e8b6cf12d3)
+- name the whole winning team on the four surfaces that name a winner — [399ffe2](https://github.com/becked/per-ankh/commit/399ffe23dd43e3d45501b36a69fcff19ef7f09aa)
+- name every winning seat on the remaining winner surfaces — [96369cb](https://github.com/becked/per-ankh/commit/96369cbe108f3cc5232345657071c1645097e674)
+
+### Other
+
+- use placeholder names in the team-win fixtures and comment — [526c4ad](https://github.com/becked/per-ankh/commit/526c4adf6ef40d87b5192a4f3e579d0fdbed4d26)
+
+## [2026-11-24-5e37641] - 2026-11-24
+
+### Features
+
+- add Steam Awards nomination strip under the header — [5e37641](https://github.com/becked/per-ankh/commit/5e376418eeb33b9dedd66fe2f2b05b3814ab64d3)
+
+## [2026-11-19-2602a4b] - 2026-11-19
+
+### Features
+
+- (explore) add average turn reaching 4 and 7 laws — [5da65cc](https://github.com/becked/per-ankh/commit/5da65cc23c9d74ed6464e135145b25051899f9dc)
+- (admin) add reindex-all CLI sweep — [954ddfb](https://github.com/becked/per-ankh/commit/954ddfb67b2894ddb560ca535dd2c33da6e28117)
+
+### Fixes
+
+- (cloud) date law milestones by law count, not adoption events — [019e28d](https://github.com/becked/per-ankh/commit/019e28dbe8d72b0df036dbc1eb9dfa5fde9623ee)
+- (stats) count opening laws by law class — [34750f6](https://github.com/becked/per-ankh/commit/34750f6895e86c76da1381dd9807b2715d7c4f95)
+
+### Other
+
+- (cloud) say what a NULL law milestone stores — [e1d0109](https://github.com/becked/per-ankh/commit/e1d01092fc4d81e87c0af80de7d6d55a695a837b)
+- (explore) add the 7-laws question to the ask eval — [de8b6ee](https://github.com/becked/per-ankh/commit/de8b6ee9a58bfd6dc1b41e3d16e7e9c589484f48)
+- (admin) share sweep helpers and pin the reindex CLI shape — [2497142](https://github.com/becked/per-ankh/commit/249714276151e6252cf58ed3e511bea621d39363)
+
+## [2026-11-18-d0e8d10] - 2026-11-18
+
+### Features
+
+- (admin) find and repair seats credited to the wrong account — [6b56138](https://github.com/becked/per-ankh/commit/6b561384ab88c68891ad0949154390893bf05aa5)
+- (cloud) project the blob's unit production into D1 — [9f12e30](https://github.com/becked/per-ankh/commit/9f12e30cf56119f439b79c10c9f89d662cf009a6)
+- (query) answer "who built the most ballistae" from the catalog — [2a91117](https://github.com/becked/per-ankh/commit/2a91117127c5b61f8512ff5ad4dd1c7ca2f0942b)
+- (query) translate a question into a selection with Workers AI — [f2b57ed](https://github.com/becked/per-ankh/commit/f2b57eda3c1687e97375e2cdfc38e6cd43eb53a2)
+- (query) POST /v1/query/ask — [7b1dc86](https://github.com/becked/per-ankh/commit/7b1dc86132d64ba15d9cf3b2996c514f1559abb8)
+- (admin) ./per-ankh admin ask status|off|on — [7b7d1db](https://github.com/becked/per-ankh/commit/7b7d1dbcc798639c582d325e56495dc420d71245)
+- (explore) ask a question in plain language — [f07390d](https://github.com/becked/per-ankh/commit/f07390dd518b10f2cdf6ada60a814645972dcb40)
+- (explore) put the question in its own panel — [7da5813](https://github.com/becked/per-ankh/commit/7da5813901241efa1512aa27895bde0af3d9f025)
+- (query) ask at temperature 0 and cache answers in KV — [2585311](https://github.com/becked/per-ankh/commit/258531131d4a9f7e1c0310ad138aadd059a84844)
+- (query) limit ask to 10 questions a day and a $5 monthly budget — [027c107](https://github.com/becked/per-ankh/commit/027c107c6da43727ff3cb27ab62fb150bf88c1e5)
+- (explore) describe a linked selection in the question input — [8284cf6](https://github.com/becked/per-ankh/commit/8284cf65687bc42b91900f8853ed25f9a57995bb)
+
+### Fixes
+
+- (admin) give the seat-attribution events a retention policy — [687534a](https://github.com/becked/per-ankh/commit/687534a86cc51b3f210fcfe3efd852f1780bbea1)
+- (query) name the units measure the way the game names it — [e4055c5](https://github.com/becked/per-ankh/commit/e4055c5d06fff01af34c6034676feb1d181939e4)
+- (query) address the review findings on the ask endpoint — [4747ed7](https://github.com/becked/per-ankh/commit/4747ed70a8ebff7c6c84ee4c16fa34c2add1fd8d)
+- (query) drop the last hourly-limits wording from the ask cache — [9cc32aa](https://github.com/becked/per-ankh/commit/9cc32aa9231eda92f32c8de3f57293a42ab77458)
+- (deps) take the in-range advisory fixes and allowlist GHSA-3r8g — [d0e8d10](https://github.com/becked/per-ankh/commit/d0e8d1075cbdb1338f2d533f196c7fa293f5cd46)
+
+### Other
+
+- (api) record the ninth projected table and the sum's narrowing — [9db5b21](https://github.com/becked/per-ankh/commit/9db5b218de09c33059ede24a9276e909174604b9)
+- (query) a unit off the roster is not typable either — [b8f5e84](https://github.com/becked/per-ankh/commit/b8f5e840baf9d02937ed743e770f3ab11863b8a5)
+- (query) share the Explore vocabulary rosters with the Worker — [1c9172d](https://github.com/becked/per-ankh/commit/1c9172dadc7ead4d22a03cb5a1f714881353d3d8)
+- explain how Explore's query builder and ask input work — [258440a](https://github.com/becked/per-ankh/commit/258440ae00eab34f651b9725842615a7914e80dc)
+- format two scripts after the kvPut rename — [bcce007](https://github.com/becked/per-ankh/commit/bcce007b7806f69c85b15542f681e0cf4b40c407)
+
+## [2026-11-14-be01daa] - 2026-11-14
+
+### Features
+
+- (cloud) a semantic layer and query compiler over the projected corpus — [d7520ad](https://github.com/becked/per-ankh/commit/d7520ad564efa1625ed43077b88cee35b3305fe3)
+- (web) ask the corpus a question no chart was built for — [ca56308](https://github.com/becked/per-ankh/commit/ca56308df8ec9b2d5c05404ff6834f22f16334b7)
+- (web) default the explore surface to humans and recent games — [8088054](https://github.com/becked/per-ankh/commit/8088054757eecb066c36a0fa35a41a065946831e)
+- (query) give every filter-value picker a roster and a combobox — [a05fff4](https://github.com/becked/per-ankh/commit/a05fff454745dea650895fd718630860bf01fb57)
+- (query) filter a question by player, and measure total science — [ed81a8c](https://github.com/becked/per-ankh/commit/ed81a8c3c1aae62a2c234b2c75c0ec149d2a2792)
+- (query) lay Explore out as query left, results right — [a7c06d5](https://github.com/becked/per-ankh/commit/a7c06d589455b889686e193d8e974faba11f7e75)
+- (query) give each builder section its own panel inset — [671c19c](https://github.com/becked/per-ankh/commit/671c19c153d43f47443ad921a63b43f5d618ed43)
+- (query) size the Explore panels as equal halves — [38fa2a9](https://github.com/becked/per-ankh/commit/38fa2a97c63be82892b7a40949b052fa146e061f)
+- (query) reset the whole question from the builder's footer — [1ac78cc](https://github.com/becked/per-ankh/commit/1ac78cc3951f57b772b54ca90044c089808391e0)
+- (query) pick the date bound from a window dropdown — [7ac2a3a](https://github.com/becked/per-ankh/commit/7ac2a3a9575fad19c591929cd51fa3a851945ebb)
+- (query) drop the Saves uploaded measure — [4a6abf2](https://github.com/becked/per-ankh/commit/4a6abf27cd4479c9fd545701ff6b2b21cfda9e6b)
+- (query) group the source picker by subject — [8d11b5b](https://github.com/becked/per-ankh/commit/8d11b5ba80e3b96c464143ebfb7b9f4ae34f9c90)
+- (query) filter Explore by game mode, read off the roster — [e9dd007](https://github.com/becked/per-ankh/commit/e9dd007ec605e0d743f69265d956e6243b87fda1)
+- (query) draw the value's own icon in Explore — [c0c1113](https://github.com/becked/per-ankh/commit/c0c111332a45d5ca9d39e45ce886a1c1b95d6622)
+- (query) put the add buttons on their inset's heading row — [c10e789](https://github.com/becked/per-ankh/commit/c10e78939579ab0bdbcf347170373b31fbfcb9ac)
+
+### Fixes
+
+- (query) address the fit review on the ad-hoc query surface — [4da2584](https://github.com/becked/per-ankh/commit/4da258453e3492cc5c5fc3d88c9fd504e515c262)
+- (query) name map, mode and prosperity values in the game's words — [cc1f1a0](https://github.com/becked/per-ankh/commit/cc1f1a019ecd91d1bb61b10518a9daa2deaa4562)
+- (query) drop the hints and placeholders from the question builder — [6444339](https://github.com/becked/per-ankh/commit/6444339daa135d03d6aceb69ca7106d1d186b363)
+- (query) drop the empty-state line and four help notes — [a1e4571](https://github.com/becked/per-ankh/commit/a1e45719f4ac558d32bd3bd408a7f2f932134bb4)
+- (query) build the prosperity roster from the baked order — [1ec5470](https://github.com/becked/per-ankh/commit/1ec54707559a0743825cd0f0698b26e59bdfa039)
+- (query) draw a refused selection inside the results frame — [732d2bf](https://github.com/becked/per-ankh/commit/732d2bf15221a5cba3af6090dcebd13690fa2dee)
+- (query) put the builder's add buttons at the panel edge — [33e4d2a](https://github.com/becked/per-ankh/commit/33e4d2a860c57202b8b54973188580829cacaff9)
+- (query) average over one upload per match — [442cc49](https://github.com/becked/per-ankh/commit/442cc4906b965482b6e73fd650570a5f1e415b45)
+- (query) drop the seats a Player grouping cannot attribute — [c7a722d](https://github.com/becked/per-ankh/commit/c7a722d85aa4c703a72a0dffd4f5d661a501bb75)
+- (query) drop the row-cap notice from the results table — [ebd7904](https://github.com/becked/per-ankh/commit/ebd79041c49739344e9e5d86c2f38295a7ee6808)
+- (query) drop the source grain line, rename two sources — [4c896ca](https://github.com/becked/per-ankh/commit/4c896ca62689bf83ea336eadd8058ebcb25ea48d)
+- (query) address the second fit review's findings — [aa11e0f](https://github.com/becked/per-ankh/commit/aa11e0f2111fdd87f239e94a5b3189ca74c1b38a)
+- (query) put Explore's results frame on the inset surface — [26ae328](https://github.com/becked/per-ankh/commit/26ae328e0d3b11085b66482e0232a50295b4db54)
+
+### Other
+
+- (web) make the ad-hoc query surface a view of Global Stats — [74b2710](https://github.com/becked/per-ankh/commit/74b271099650f2c64b5e452666a2f5a08c6ef2d4)
+- (stats) rename the /stats/query route to /stats/explore — [231fe31](https://github.com/becked/per-ankh/commit/231fe3149a936cdcdad1174da09944767ef58797)
+- (query) drop the measure notes from Explore — [d35ecc2](https://github.com/becked/per-ankh/commit/d35ecc236165d4c147e687a1164f79b73e61f8a2)
+- (query) drop the column help text from Explore — [1995de2](https://github.com/becked/per-ankh/commit/1995de2d8e461dc6d39822d6e5822cfe0563488f)
+- (query) rename the seat labels in Explore — [c77abc0](https://github.com/becked/per-ankh/commit/c77abc0c02a22c64496acc33788ea51a847d8f2f)
+- (query) name the Explore identity dimension Player — [ec88db7](https://github.com/becked/per-ankh/commit/ec88db77bcb97481a2c5178d4872ce4907756b51)
+- (query) resolve a column's vocabulary once per column — [e038fee](https://github.com/becked/per-ankh/commit/e038fee62bafba7fd5a13e72aaee142895f69ab9)
+
+## [2026-11-11-6732ade] - 2026-11-11
+
+### Features
+
+- (cloud) serve a per-game link-preview card at /v1/games/:id/card.png — [f1c5a5c](https://github.com/becked/per-ankh/commit/f1c5a5c329889a91989ce9673f862187ee898951)
+- (web) point a game's og:image at its own card — [d74b034](https://github.com/becked/per-ankh/commit/d74b0346361955faf5ccd85358c6c64ccab931c6)
+
+### Fixes
+
+- (cloud) render the link-preview card only at its canonical URL — [6a40369](https://github.com/becked/per-ankh/commit/6a403699e9fa87fb11d1ee081400a124875610ec)
+- (cloud) let a failed resvg init retry — [a7203b4](https://github.com/becked/per-ankh/commit/a7203b47b93a0f4432f076cd69d7f07fe9e21a60)
+- (cloud) bound how long a withdrawn link-preview card is served — [abe0d08](https://github.com/becked/per-ankh/commit/abe0d08c6c7ddd380208377100b1b4a1c47dbda9)
+- render the link-preview card only at its exact canonical URL — [4996ea5](https://github.com/becked/per-ankh/commit/4996ea516097e57da67715ffcc0b9630788de9ad)
+
+### Other
+
+- drop the $lib alias from the modules the Worker shares — [3edd617](https://github.com/becked/per-ankh/commit/3edd617a1af63f604bf9dcf04f98dce3cb6af813)
+- scope frontend UI conventions to src/CLAUDE.md — [fc05afe](https://github.com/becked/per-ankh/commit/fc05afedb911499799d67f089e1d10f4d66cd9b5)
+- (web) correct what a missing card field falls back to — [9e99ba8](https://github.com/becked/per-ankh/commit/9e99ba8a46c65f00dc11112ae2a85c722eb2ef5b)
+- normalize package-lock after installing the card-font deps — [6732ade](https://github.com/becked/per-ankh/commit/6732ade216c907ef5874d39bb5c4f2bb63a9c20b)
+
 ## [2026-11-11-343b158] - 2026-11-11
 
 ### Features

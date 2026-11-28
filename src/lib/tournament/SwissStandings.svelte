@@ -5,6 +5,7 @@
 	import SlotTimezoneCell from "$lib/tournament/SlotTimezoneCell.svelte";
 	import SlotUsernameCell from "$lib/tournament/SlotUsernameCell.svelte";
 	import SlotPickerPopover from "$lib/tournament/SlotPickerPopover.svelte";
+	import { formatRecord } from "$lib/utils/formatting";
 
 	let {
 		divisionName,
@@ -135,7 +136,7 @@
 				slotId: c.slot_id,
 				label: slotLabel(c),
 				seed: c.swiss_seed,
-				record: `${c.wins}-${c.losses}`,
+				record: formatRecord(c.wins, c.losses),
 				opponentLabel: null,
 			}));
 	}
@@ -344,7 +345,7 @@
 							</td>
 						{/if}
 						<td class="py-1 pr-2 text-right font-mono">
-							{s.wins}-{s.losses}
+							{formatRecord(s.wins, s.losses)}
 						</td>
 						<td class="py-1 pr-2 text-right font-mono">{s.buchholz_cut1}</td>
 						<td class="py-1 pr-2 text-right font-mono"

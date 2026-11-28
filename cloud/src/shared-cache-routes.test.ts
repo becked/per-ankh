@@ -35,6 +35,12 @@ const REVIEWED: Record<string, string> = {
 	// Anonymous, and the board and window are both query parameters, which are
 	// in the cache key.
 	"GET /v1/stats/players": "no session read",
+	// The link-preview image. Reads no session — `is_public = 1` is the whole
+	// visibility rule — so every caller gets the same bytes. Its gate is the
+	// og_card_view read budget, which is on what a caller may spend and not on
+	// what they may see; a crawler, the population this route exists for, is
+	// exempt from it anyway.
+	"GET /v1/games/:id/card.png": "no session read",
 	// The exception to the rule rather than an instance of it: two bodies on
 	// one URL, separated by `Vary: Cookie, Origin`. The cookie-less key can
 	// only ever hold the stripOnlineIds variant, and the owner's body is
@@ -47,6 +53,13 @@ const REVIEWED: Record<string, string> = {
 	// nothing. See the route's comment.
 	"GET /v1/stats": "viewer-independent payload",
 	"GET /v1/stats/records": "viewer-independent payload",
+	// The ad-hoc query surface. The catalog is constant data serialized from a
+	// module — no session, no I/O, one body. The question endpoint is the
+	// `/v1/stats` case again: session-gated on who may spend an aggregation
+	// rather than on what they may see, with the whole selection in the query
+	// string and so in the cache key.
+	"GET /v1/query/catalog": "no session read",
+	"GET /v1/query": "viewer-independent payload",
 	// Public, sessionless, no parameters: one precomputed slice for everyone.
 	"GET /v1/home-summary": "no session read",
 	// Pre-assembled feeds, identical for every caller.
@@ -64,9 +77,12 @@ const REVIEWED: Record<string, string> = {
 // Every source site that hands a client a shared-cache directive, by file.
 // The map is the other direction of the guard: the flags above say which
 // routes a reviewer cleared, and this says no *handler* started serving
-// `public` without one. Counts, not routes, because the mapping isn't 1:1 —
-// `globalStatsResponse` serves two routes from one site, so ten flags stand
-// on nine sites.
+// `public` without one. Counts, not routes, because the mapping isn't 1:1 in
+// either direction: `globalStatsResponse` serves two routes from one site, and
+// the card route has two sites of its own — the image, and the redirect that
+// sends a superseded version pair to the canonical URL. Thirteen flags stand
+// on thirteen sites, which the mismatches make equal by arithmetic rather than
+// by construction.
 const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
 	// handleCreatorVideos.
 	"channels.ts": 1,
@@ -74,11 +90,18 @@ const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
 	"featured.ts": 1,
 	// handlePublicRecentGames, and handleGameDetail's non-owner branch.
 	"games.ts": 2,
+	// handleGameCard — twice: the card itself, and the redirect that sends a
+	// superseded version pair to the canonical URL.
+	"og-card/handler.ts": 2,
 	// handleFeaturedScreenshots.
 	"screenshots/handlers.ts": 1,
 	// globalStatsResponse (both /stats reads), handlePlayerLeaderboard,
 	// handleHomeSummary.
 	"stats/handlers.ts": 3,
+	// The two call sites of queryResponse: the catalog, which moves only on a
+	// deploy and takes the longer edge TTL, and a question, which moves
+	// whenever a game is uploaded.
+	"query/handlers.ts": 2,
 	// handleTournamentVideosFeed.
 	"tournament/public.ts": 1,
 };

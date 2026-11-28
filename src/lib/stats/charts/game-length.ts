@@ -13,7 +13,8 @@
 // bucket is its own cohort with its own rate.
 
 import type { ChartOption } from "$lib/echarts";
-import { getSeriesColor } from "$lib/config";
+import { getSeriesColor, tooltipHeading } from "$lib/config";
+import { formatFraction } from "$lib/utils/formatting";
 import type { TurnLengthStats } from "../types";
 import {
 	AXIS_NAME_X,
@@ -35,9 +36,6 @@ export function gameLengthHistogramOption(
 ): ChartOption {
 	const { histogram, bucket_turns: bucketTurns, games } = turnLength;
 	const labels = histogram.map((b) => bucketLabel(b.start, bucketTurns));
-	// Share of the corpus, so a reader of one surface's mound can compare it
-	// with another's without holding both sample sizes in their head.
-	const share = (count: number) => Math.round((count / games) * 100);
 	return {
 		...CHART_THEME,
 		// Titled in-chart, like every other builder behind a dedicated panel
@@ -52,7 +50,13 @@ export function gameLengthHistogramOption(
 				const p = (params as { dataIndex: number }[])[0];
 				const bucket = histogram[p.dataIndex];
 				if (!bucket) return "";
-				return `${bucketLabel(bucket.start, bucketTurns)} turns<br/>${bucket.count} of ${games} games<br/>${share(bucket.count)}%`;
+				// The rate is the share of the corpus, so a reader of one
+				// surface's mound can compare it with another's without holding
+				// both sample sizes in their head.
+				return (
+					tooltipHeading(`${bucketLabel(bucket.start, bucketTurns)} turns`) +
+					`Games: ${formatFraction(bucket.count, games, bucket.count / games)}`
+				);
 			},
 		},
 		grid: { ...COMMON_GRID, top: 64 },

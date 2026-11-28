@@ -325,6 +325,55 @@ TOURNAMENT_LINK_VIEW_PER_HOUR = "600"
 # across from it.
 GLOBAL_STATS_VIEW_PER_HOUR = "600"
 
+# === Ad-hoc query read limit ===
+# Per-IP hourly ceiling on the two /v1/query routes — the composed question and
+# the catalog the builder composes it from — on the same lever and with the same
+# override caveat as the ceilings above. Its own budget rather than a share of
+# GLOBAL_STATS_VIEW_PER_HOUR: this is the one endpoint whose cost per request
+# the CALLER picks, since a count over wonder_events and an average over
+# game_player_turn are the same request to the ceiling and are not the same
+# query, so its ceiling has to move without moving the stats bundles'.
+#
+# One read for the Explore page's catalog and one per question after it, so 300
+# is a page load and 299 questions an hour. Lower than the 600 above because a
+# question is the most expensive read here rather than the cheapest; the right
+# number depends on a per-request cost nobody has measured yet, which is what
+# the query-shape fields on this route's log line exist to produce.
+AD_HOC_QUERY_PER_HOUR = "300"
+
+# === Explore ask limits ===
+# Limits on POST /v1/query/ask (issue #380), on the same lever and with the
+# same override caveat as the ceilings above. All of them count QUESTIONS that
+# reach the model, as rows in query_asks (cloud/src/query/ask-usage.ts): the
+# retry after a failed check is part of its question, and a question answered
+# from the answer cache (cloud/src/query/ask-cache.ts) makes no call and is not
+# counted. None is shared with AD_HOC_QUERY_PER_HOUR, so a spent one stops the
+# question input and leaves the builder working.
+#
+# Costs, from the eval (npm run eval:ask) on the shipped model, effort and
+# temperature: Flash with no reasoning, at temperature 0. One call reads ~9,750
+# input tokens and writes ~120 output tokens: ~$0.0031 with every input token
+# priced as uncached ($0.30/M), ~$0.0003 at the 96-99% cached share the eval
+# saw ($0.006/M). Workers AI documents no cache lifetime, so the budget charges
+# what each reply reports instead of assuming either. Before it runs, a
+# question is reserved at its worst case, two calls at the 2,048-token output
+# cap with nothing cached: ~$0.012.
+#
+# The monthly budget, in whole USD over the UTC calendar month. The only limit
+# that bounds total spend: Discord accounts are free and IPs rotate. $5 is
+# ~1,600 questions with nothing cached and 15,000-21,000 at the cached share
+# the eval saw.
+ASK_MONTHLY_BUDGET_USD = "5"
+# Per account, questions in the last 24 hours. Shares the budget between
+# accounts: at 10, one account spends at most ~$0.12 a day at worst case.
+PER_USER_QUERY_ASKS_PER_DAY = "10"
+# Per IP, questions in the last hour: one visitor holding several accounts.
+PER_IP_QUERY_ASKS_PER_HOUR = "60"
+# Global, questions in the last hour. Bounds how fast the budget can be spent:
+# at the ceiling, $5 lasts ~5 hours with nothing cached, ~1.4 hours if every
+# question ran at worst case.
+GLOBAL_QUERY_ASKS_PER_HOUR = "300"
+
 # === Public /players read limit ===
 # Per-IP hourly ceiling on GET /v1/stats/players (the played-games
 # leaderboard), on the same lever and with the same override caveat as the
@@ -360,6 +409,15 @@ HOME_SUMMARY_VIEW_PER_HOUR = "600"
 # game-page render calls — the tournament-link split, for the same incident.
 CHALLENGE_VIEW_PER_HOUR = "600"
 CHALLENGE_LINK_VIEW_PER_HOUR = "600"
+
+# === Link-preview card limit ===
+# Per-IP hourly ceiling on GET /v1/games/:id/card.png (cloud/src/og-card/),
+# on the same lever as the read ceilings above. Its own budget rather than a
+# share of anon_read because the populations differ: this meters whatever
+# fetched a link someone pasted into a chat, anon_read meters people reading
+# the game page. On the shared budget a link going round a busy server would
+# decide when the game pages start refusing.
+OG_CARD_VIEW_PER_HOUR = "600"
 
 # === Screenshot upload limits ===
 # Hourly ceiling on screenshot upload ATTEMPTS per user, on the same lever and
@@ -449,16 +507,18 @@ DISCORD_CLIENT_ID = "1500901451034263604"
 # their VOD dates:
 #   npx wrangler secret put YOUTUBE_API_KEY
 #   npx wrangler secret put YOUTUBE_API_KEY --env staging
-# ADMIN_CLI_TOKEN (also a secret, set out-of-band) is the bearer token
-# `./per-ankh admin reparse-all` presents, and the one credential on this
-# Worker that is not a session. The reparse sweep parses saves locally and
-# posts each one to POST /v1/admin/games/:user_id/reparse-upload, which is
-# where the token is checked (siteAdminFromCliToken, src/admin.ts); every other
-# /v1/admin/* route stays session-only, so the token opens one write and no
-# reads. Optional, and no preflight requires it: unset means that endpoint is
-# reachable only by a logged-in admin, which is the state before the sweep
-# existed, so the symptom of a missing secret is the CLI's own 404 rather than
-# anything silent. It also needs ADMIN_DISCORD_ID set in the same environment
+# ADMIN_CLI_TOKEN (also a secret, set out-of-band) is the bearer token the
+# headless corpus sweeps present, and the one credential on this Worker that
+# is not a session. `./per-ankh admin reparse-all` parses saves locally and
+# posts each one to POST /v1/admin/games/:user_id/reparse-upload.
+# `./per-ankh admin reindex-all` posts each game id to POST
+# /v1/admin/games/:id/reindex. Those two handlers are where the token is
+# checked (siteAdminActor, src/admin.ts); every other /v1/admin/* route stays
+# session-only, so the token opens two writes and no reads. Optional, and no
+# preflight requires it: unset means those endpoints are reachable only by a
+# logged-in admin, which is the state before the sweeps existed, so the
+# symptom of a missing secret is the CLI's own 404 rather than anything
+# silent. It also needs ADMIN_DISCORD_ID set in the same environment
 # — the admin's user_id is resolved from it for the audit row — and that
 # account must have signed in at least once. Per-environment:
 #   npx wrangler secret put ADMIN_CLI_TOKEN
@@ -563,10 +623,16 @@ TOURNAMENT_VIEW_PER_HOUR = "2400"
 TOURNAMENT_LIST_VIEW_PER_HOUR = "600"
 TOURNAMENT_LINK_VIEW_PER_HOUR = "600"
 GLOBAL_STATS_VIEW_PER_HOUR = "600"
+AD_HOC_QUERY_PER_HOUR = "300"
+ASK_MONTHLY_BUDGET_USD = "5"
+PER_USER_QUERY_ASKS_PER_DAY = "10"
+PER_IP_QUERY_ASKS_PER_HOUR = "60"
+GLOBAL_QUERY_ASKS_PER_HOUR = "300"
 SEASON_VIEW_PER_HOUR = "600"
 HOME_SUMMARY_VIEW_PER_HOUR = "600"
 CHALLENGE_VIEW_PER_HOUR = "600"
 CHALLENGE_LINK_VIEW_PER_HOUR = "600"
+OG_CARD_VIEW_PER_HOUR = "600"
 PER_USER_SCREENSHOTS_PER_HOUR = "20"
 SCREENSHOT_VIEW_PER_HOUR = "600"
 PER_USER_SCREENSHOT_REPORTS_PER_HOUR = "20"

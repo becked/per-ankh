@@ -6,7 +6,11 @@
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
 	import { formatEnum, stripMarkup, nationName } from "$lib/utils/formatting";
-	import { CHART_THEME, getNationChartColor } from "$lib/config";
+	import {
+		CHART_THEME,
+		TURN_AXIS_POINTER,
+		getNationChartColor,
+	} from "$lib/config";
 	import TableFilterColumn from "./TableFilterColumn.svelte";
 	import TableFilterSelect from "./TableFilterSelect.svelte";
 	import MapPinsView from "./MapPinsView.svelte";
@@ -14,14 +18,16 @@
 	import {
 		type TableState,
 		type DetailPlayer,
-		TABLE_FRAME_CLASS,
-		TABLE_CLASS,
-		TABLE_HEADER_TH_CLASS,
-		TABLE_CELL_TD_CLASS,
 		eventLogOwnedBy,
 		toggleSort,
 		filledLineStyle,
 	} from "./helpers";
+	import {
+		TABLE_FRAME_CLASS,
+		TABLE_CLASS,
+		TABLE_HEADER_TH_CLASS,
+		TABLE_CELL_TD_CLASS,
+	} from "$lib/ui/classes";
 	import { withEndStateTotal } from "$lib/utils/victory-point-series";
 
 	let {
@@ -100,6 +106,7 @@
 				),
 				selected: chartFilter,
 			},
+			tooltip: { ...CHART_THEME.tooltip, axisPointer: TURN_AXIS_POINTER },
 			grid: {
 				left: 60,
 				right: 40,

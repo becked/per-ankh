@@ -10,6 +10,7 @@ import type {
 	Objective,
 } from "$lib/challenges/types";
 import type { FullGameData } from "$lib/parser/types";
+import { OG_CARD_VERSION } from "$lib/og-card";
 import type { ScreenshotReportReason } from "$lib/screenshots/report-reasons";
 import {
 	DEFAULT_GLOBAL_PERIOD,
@@ -24,6 +25,7 @@ import type {
 	RecordsBundle,
 	UserScope,
 } from "$lib/stats/types";
+import type { QueryCatalog, QueryResult } from "$lib/query/types";
 
 const DEFAULT_API_BASE = "https://api.per-ankh.app/v1";
 const API_BASE = (import.meta.env.VITE_API_URL ?? DEFAULT_API_BASE) as string;
@@ -233,6 +235,10 @@ export interface GameListPlayer {
 	player_name: string;
 	nation: string | null;
 	is_human: boolean;
+	// Whether this seat is on the winning team. A team game has more than one,
+	// so the Games table names every winning nation from these rather than
+	// from the row's single `winner_nation`.
+	is_winner: boolean;
 	// The account whose online_id claims this seat, when exactly one does;
 	// null otherwise, including for every AI seat. Hand it to ProfileLink,
 	// which renders its children bare on a null id.
@@ -881,6 +887,35 @@ async function downloadResponse(
 	return { blob, filename };
 }
 
+// The link-preview image for one public game — what a game page's `og:image`
+// points at (src/routes/games/[id]/+layout.ts).
+//
+// A URL rather than a fetch, which is why it sits beside `cloudApi` instead
+// of in it: nothing here requests the bytes. It is here, and not built at the
+// call site, because `API_BASE` is this module's — the Worker's address
+// belongs in one place whether the caller means to read the response or hand
+// the URL to a crawler.
+//
+// The URL carries the two halves of the cache key the Worker's long TTL
+// stands on, because without them a card that changed would keep being served:
+//
+//   - `v`, the game's `updated_at`. Every writer of a *game row* bumps it, the
+//     admin reindex included. It does not move for a change to anything the
+//     card reads from another table — most visibly the uploader's display
+//     name, which `users` refreshes on every Discord login (cloud/src/auth.ts).
+//     A rename reaches an already-stored card only when the game is next
+//     written; that staleness is accepted rather than fixed, since the
+//     alternative is bumping every one of a user's games on every login.
+//   - `c`, the renderer version (`$lib/og-card`), which `v` cannot cover: a
+//     deploy of a changed card-svg.ts purges nothing.
+//
+// The Worker redirects any other pair to this one, so a URL already pasted
+// into a chat keeps answering — see cloud/src/og-card/handler.ts.
+export function gameCardImageUrl(gameId: string, version: string): string {
+	const v = encodeURIComponent(version);
+	return `${API_BASE}/games/${gameId}/card.png?v=${v}&c=${OG_CARD_VERSION}`;
+}
+
 export const cloudApi = {
 	// --- Auth ---
 	discordStart: (redirectUri: string, next: string | null, opts?: CallOpts) =>
@@ -1209,6 +1244,12 @@ export const cloudApi = {
 			// its tournament's slug.
 			user_slug?: string | null;
 			display_name?: string | null;
+			// Bumped by every writer of the game ROW, the admin reindex
+			// included — not by a change to another table the card reads.
+			// One of the two segments that version the link-preview card URL;
+			// see gameCardImageUrl for what the other covers.
+			// Optional for the same legacy/observer safety as the fields above.
+			updated_at?: string | null;
 		}
 	> => {
 		const res = await request(`/games/${id}`, opts);
@@ -1223,6 +1264,7 @@ export const cloudApi = {
 				user_display_name?: string | null;
 				user_slug?: string | null;
 				display_name?: string | null;
+				updated_at?: string | null;
 			}
 		>;
 	},
@@ -1692,6 +1734,59 @@ export const cloudApi = {
 			opts,
 		);
 		return res.json() as Promise<RecordsBundle>;
+	},
+
+	// --- Ad-hoc queries (issue #272) ---
+
+	// The vocabulary a question may be composed from: sources, and the
+	// dimensions, measures and filters each one offers.
+	//
+	// Fetched rather than baked into this bundle. The catalog is the Worker's
+	// column allowlist, so a copy here would drift from the one the compiler
+	// enforces — and the drift would surface as a picker offering a column the
+	// endpoint 400s on. Public and outside every read budget: it reads nothing
+	// and is the same bytes for every caller.
+	getQueryCatalog: async (opts?: CallOpts): Promise<QueryCatalog> => {
+		const res = await request("/query/catalog", opts);
+		return res.json() as Promise<QueryCatalog>;
+	},
+
+	// Run one composed question. `selection` is the canonical query string the
+	// builder already holds (`canonicalQuery`, $lib/query/selection) — passed
+	// through rather than rebuilt, so the URL a person copied, the address bar
+	// and the edge-cache key are one string.
+	//
+	// Session-gated, which is why this goes through the credentialed `request`.
+	// The payload is still the same bytes for every viewer: `is_public = 1` is
+	// the whole visibility rule and the catalog is the whole column allowlist,
+	// so what the session gates is who may spend an ad-hoc aggregation.
+	// An `ApiError` with code `INVALID_QUERY` names the key it refused.
+	runQuery: async (
+		selection: string,
+		opts?: CallOpts,
+	): Promise<QueryResult> => {
+		const res = await request(`/query?${selection}`, opts);
+		return res.json() as Promise<QueryResult>;
+	},
+
+	// Translate a question in plain language into a selection (issue #380).
+	// Answers the canonical query string, which the page navigates to and
+	// runQuery then answers. A refusal is an `ApiError` whose code says which:
+	// ASK_DISABLED (the off switch), RATE_LIMIT_ASK_USER / _IP / _GLOBAL /
+	// _BUDGET, ASK_UNAVAILABLE, ASK_UNSUPPORTED (the question names something
+	// the catalog cannot express, and the message says what) or ASK_UNMATCHED
+	// (a name or value matched nothing, and the message names it).
+	askQuery: async (
+		question: string,
+		opts?: CallOpts,
+	): Promise<{ selection: string }> => {
+		const res = await request("/query/ask", {
+			...opts,
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ question }),
+		});
+		return res.json() as Promise<{ selection: string }>;
 	},
 
 	// The home page's stats panels, over the unfaceted `duel` slice — a public,

@@ -9,12 +9,18 @@
 // reason nationWinLossStackedOption is.
 
 import type { ChartOption, LineSeriesOption } from "$lib/echarts";
-import { getChartColor } from "$lib/config";
+import {
+	getChartColor,
+	tooltipComparison,
+	tooltipDetail,
+	tooltipRow,
+} from "$lib/config";
 import {
 	GDP_COLOR,
 	MILITARY_POWER_COLOR,
 	YIELD_COLORS,
 } from "$lib/generated/yield-colors";
+import { formatInteger, turnLabel } from "$lib/utils/formatting";
 import type { ChartBundleCore, YieldBand } from "../types";
 import {
 	AXIS_NAME_Y,
@@ -245,7 +251,10 @@ export function yieldChartOption(
 			// Confidence band: a transparent P25 baseline plus a stacked,
 			// filled (P75 − P25) area renders the shaded interquartile range.
 			// The stack id is per cohort — a shared one would pile the second
-			// cohort's band on top of the first instead of beside it.
+			// cohort's band on top of the first instead of beside it. Both
+			// band series take `symbol: "none"`: the axis pointer highlights
+			// every series it crosses, and would otherwise draw a hover dot at
+			// each band edge.
 			const stack = `band-${layer.name}`;
 			series.push({
 				name: `${layer.name} p25`,
@@ -254,6 +263,7 @@ export function yieldChartOption(
 				stack,
 				smooth: true,
 				showSymbol: false,
+				symbol: "none",
 				silent: true,
 				lineStyle: { opacity: 0 },
 				z: 1,
@@ -274,6 +284,7 @@ export function yieldChartOption(
 				stackStrategy: "all",
 				smooth: true,
 				showSymbol: false,
+				symbol: "none",
 				silent: true,
 				lineStyle: { opacity: 0 },
 				areaStyle: { color: layer.color, opacity: bandAlpha },
@@ -328,9 +339,6 @@ export function yieldChartOption(
 		}
 	}
 
-	const fmt = (v: number | null | undefined) =>
-		v == null ? "—" : Math.round(v).toString();
-
 	return {
 		...CHART_THEME,
 		title: { ...CHART_THEME.title, text: label },
@@ -345,10 +353,13 @@ export function yieldChartOption(
 					.filter((l) => l.band.p50[i] != null)
 					.map(
 						(l) =>
-							`${l.name}: ${fmt(l.band.p50[i])} (P25–P75: ${fmt(l.band.p25[i])}–${fmt(l.band.p75[i])}, n: ${l.counts[i] ?? 0})`,
+							tooltipRow(l.color, l.name, formatInteger(l.band.p50[i])) +
+							tooltipDetail(
+								`P25–P75: ${formatInteger(l.band.p25[i])}–${formatInteger(l.band.p75[i])} · ${countAxisName}: ${formatInteger(l.counts[i] ?? 0)}`,
+							),
 					);
 				if (rows.length === 0) return "";
-				return `Turn ${turns[i]}<br/>${rows.join("<br/>")}`;
+				return tooltipComparison(turnLabel(turns[i]), rows);
 			},
 		},
 		grid: { ...COMMON_GRID, top: 64 },

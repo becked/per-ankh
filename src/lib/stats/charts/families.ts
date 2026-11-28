@@ -12,7 +12,8 @@ import {
 	nationLabel,
 	winLossStackedOption,
 } from "./helpers";
-import { CHART_THEME } from "$lib/config";
+import { CHART_THEME, tooltipHeading } from "$lib/config";
+import { formatFraction, formatPercent } from "$lib/utils/formatting";
 import type { FamilyKeepRow } from "../types";
 
 // Founding-order slots, in order. A player runs three families; which one
@@ -25,8 +26,6 @@ function classCrestUrl(familyClass: string): string | undefined {
 	const name = familyClass.replace(/^FAMILYCLASS_/, "");
 	return SPRITE_MANIFEST[`crests/CREST_ARCHETYPE_${name}`];
 }
-
-const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 // Nations that have any family-class data, most-played first — drives the
 // selector in FamilyStatsPanel.
@@ -147,12 +146,11 @@ export function familyNationPicksOption(
 		title: familyNationPicksTitle(nation, nationInTitle),
 		tooltipFormatter: (r) => {
 			const lines = [
-				fmtClass(r.key),
-				`Picked in ${r.games} of ${games} games (${pct(r.pickRate)})`,
-				`Wins: ${r.wins} / ${r.games} (${pct(r.rate)})`,
+				`Picked: ${formatFraction(r.games, games, r.pickRate, "games")}`,
+				`Wins: ${formatFraction(r.wins, r.games, r.rate)}`,
 			];
 			if (r.avgShare != null) {
-				lines.push(`Avg share of cities: ${pct(r.avgShare)}`);
+				lines.push(`Avg share of cities: ${formatPercent(r.avgShare)}`);
 			}
 			// Founding order — which of the player's three families this was,
 			// by the turn its first city landed.
@@ -160,16 +158,17 @@ export function familyNationPicksOption(
 			if (slotTotal > 0) {
 				lines.push(
 					SLOT_LABELS.map(
-						(label, i) => `${label} ${pct(r.slots[i] / slotTotal)}`,
+						(label, i) => `${label}: ${formatPercent(r.slots[i] / slotTotal)}`,
 					).join(" · "),
 				);
 			}
-			return lines.join("<br/>");
+			return tooltipHeading(fmtClass(r.key)) + lines.join("<br/>");
 		},
 		// How much of the empire this class ran, at the end of its bar. The
 		// founding-order split is in the tooltip — three percentages would
 		// crowd the axis.
-		barLabel: (r) => (r.avgShare == null ? "" : `${pct(r.avgShare)} of cities`),
+		barLabel: (r) =>
+			r.avgShare == null ? "" : `${formatPercent(r.avgShare)} of cities`,
 	});
 }
 
@@ -234,10 +233,12 @@ export function familyKeepsOption(rows: FamilyKeepRow[]): ChartOption {
 				const p = (params as { dataIndex: number }[])[0];
 				const r = sorted[p.dataIndex];
 				if (!r) return "";
+				// The server's kept_pct is 100 * kept / eligible
+				// (cloud/src/stats/family-keeps.ts).
 				return (
-					`${fmtClass(r.family_class)}<br/>` +
-					`Fielded in ${r.kept} of ${r.eligible} games where it was available<br/>` +
-					`Chance alone: ${r.baseline_pct.toFixed(0)}%<br/>` +
+					tooltipHeading(fmtClass(r.family_class)) +
+					`Fielded: ${formatFraction(r.kept, r.eligible, r.kept_pct / 100, "eligible games")}<br/>` +
+					`Chance alone: ${formatPercent(r.baseline_pct / 100)}<br/>` +
 					(r.significant
 						? "Further from chance than luck explains"
 						: "Not distinguishable from chance")
@@ -298,7 +299,7 @@ export function familyKeepsOption(rows: FamilyKeepRow[]): ChartOption {
 						if (!r) return "";
 						const tone = !r.significant ? "dim" : r.delta >= 0 ? "up" : "down";
 						const sign = r.delta >= 0 ? "+" : "";
-						return `{pct|${r.kept_pct.toFixed(0)}%}{${tone}|${sign}${r.delta.toFixed(0)}}{n|${r.eligible}}`;
+						return `{pct|${formatPercent(r.kept_pct / 100)}}{${tone}|${sign}${r.delta.toFixed(0)}}{n|${r.eligible}}`;
 					},
 					rich: {
 						// Widths are shared with the headings above (nameTextStyle

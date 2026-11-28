@@ -69,6 +69,15 @@ npm run bake:improvement-builds # improvement-builds.ts (src/ AND cloud/src/; wo
                                # cost per improvement, plus the in-place upgrade chains the
                                # challenge scorer reads)
 npm run bake:starting-techs    # starting-techs.ts (each nation's starting techs)
+npm run bake:tech-tree         # tech-tree.ts (the techs ON the tech tree, in column-then-row
+                               # order — the explore surface's tech picker. tech.xml holds the
+                               # bonus/upgrade cards under the same TECH_ prefix, and they are
+                               # separated the way the game does it, `isTechShown`
+                               # (Game.cs:8274) = !bDisable && !bHide, NOT by <iColumn>, which
+                               # defaults to 0 and so cannot tell a card from a column-0 tech)
+npm run bake:family-classes    # family-classes.ts (the ten family classes, in familyClass.xml
+                               # order — the explore surface's family-class pickers. A roster
+                               # only: the names match formatEnum)
 npm run bake:family-colors     # family-colors.ts (each family's in-game colour)
 npm run bake:civilization-colors # civilization-colors.ts (each nation's and tribe's in-game
                                # colour, plus the base nation roster the /stats facet offers,
@@ -83,7 +92,15 @@ npm run bake:game-setup        # game-setup.ts (the display name of every setup 
                                # victory toggles) — two modules so the Settings tab's row
                                # model stays out of the home page's eager chunk. Replaced
                                # bake:difficulty-names and bake:game-option-names, whose
-                               # DIFFICULTY_NAMES and GAME_OPTION_NAMES it subsumes
+                               # DIFFICULTY_NAMES and GAME_OPTION_NAMES it subsumes.
+                               # THIRD module: setup-value-order.ts (every setup value list's
+                               # roster, keyed by formatEnum prefix, in the game's own order
+                               # — SETUP_VALUE_NAMES' sibling, read by the explore surface's
+                               # AI Aggression picker, and split out for the same eager-chunk
+                               # reason the first two are. A reader that indexes it by a
+                               # constant key gets only that roster in its chunk; one that
+                               # iterates it gets all 185 values, which is what the split is
+                               # for)
 npm run bake:crest-sprites     # crest-sprites.ts (tribe → its crest, and crest → the sprite
                                # its art ships under; CREST_TRIBE_ANARCHY draws
                                # CREST_TRIBE_REBELS. Self-contained rather than
@@ -119,6 +136,11 @@ npm run bake:victory-points    # victory-points.ts (every term of `Player.countV
 npm run bake:dynasty-traits    # dynasty-traits.ts (src/ AND cloud/src/; the traits the game
                                # ties to a historical ruler) + leader-traits.ts (frontend only)
 npm run bake:theology-tiers    # theology-tiers.ts (src/ AND cloud/src/; each theology's tier)
+npm run bake:card-fonts        # cloud/src/generated/card-fonts.ts — the two static Inter
+                               # instances the link-preview card's rasterizer needs, from
+                               # static/fonts/InterVariable-latin-opsz.woff2. The ONE baker
+                               # whose source is neither Reference/XML nor pinacotheca, so
+                               # it runs on any checkout; see "Re-bake when" for its trigger
 ```
 
 Not a table baker at all — `bake:challenge-mirror` regenerates the Worker's copy of the challenge scorer from the frontend source, the way `bake:momentum -- --mirror-only` does for momentum. It reads no XML, and it is in `bake:all`, so a full bake leaves no mirror stale; `cloud/src/challenges/mirror.test.ts` fails when an on-disk mirror isn't what the transform produces:
@@ -134,7 +156,7 @@ npm run bake:finalize          # Emits committed manifest TS modules + reconcile
 npm run bake:all               # Every baker above except owtt + momentum, then finalize
 ```
 
-`bake:all` runs 38 of the 40 bakers above, then `finalize`. The fences above group them by route, not by run order — which lives only in the `bake:all` chain in `package.json`, where a new baker goes at the position it needs to run. It deliberately omits `bake:owtt` and `bake:momentum` — rerun those by hand when their sources change. Membership doesn't follow from what a baker reads: `bake:atlas-pool` needs an owtournamentatlas checkout and is in `bake:all`, while `bake:owtt` needs one of its own and isn't — so a new baker records its choice here either way. Separately, `bake:favicon` / `bake:og` generate site icons and OG images, and the UX-review bundle under `docs/ux-review/` is captured by `./per-ankh ux-review` (a CLI command, not an npm script).
+`bake:all` runs 38 of the 41 bakers above, then `finalize`. The fences above group them by route, not by run order — which lives only in the `bake:all` chain in `package.json`, where a new baker goes at the position it needs to run. It deliberately omits `bake:owtt`, `bake:momentum` and `bake:card-fonts` — rerun those by hand when their sources change. Membership doesn't follow from what a baker reads: `bake:atlas-pool` needs an owtournamentatlas checkout and is in `bake:all`, while `bake:owtt` needs one of its own and isn't — so a new baker records its choice here either way. Separately, `bake:favicon` / `bake:og` generate site icons and OG images, and the UX-review bundle under `docs/ux-review/` is captured by `./per-ankh ux-review` (a CLI command, not an npm script).
 
 ## Adding a name-override table
 
@@ -157,7 +179,7 @@ Resolve URLs at runtime via the generated manifests:
 - `TECH_NAMES` from `$lib/generated/tech-names` (tech display-name overrides from `Reference/XML/Infos/text-infos.xml`; use as `TECH_NAMES[t] ?? formatEnum(t, "TECH_")` so non-overridden techs fall through to the generic formatter)
 - `SETUP_VALUE_NAMES` from `$lib/generated/game-setup`, and `GAME_OPTIONS` / `SETUP_PARAMETERS` from `$lib/generated/game-setup-sections` — but reach for them through the helpers that already do the lookup and the `formatEnum` fallback: `setupValueName` / `prosperityName` in `$lib/map-settings`, and `gameSetupSections` in `$lib/game-detail/setup-sections`, which is where the Settings tab's whole row model lives
 
-The XML bakers above also emit committed data tables (not URL manifests) under `src/lib/generated/`: `goal-names.ts`, `improvement-names.ts`, `name-text.ts`, `nation-names.ts`, `project-icons.ts`, `victory-ordering.ts`, `map-option-defs.ts`, `map-script-options.ts`, `law-classes.ts`, `specialists.ts`. `law-classes.ts` and `nation-names.ts` are each emitted twice — to `src/lib/generated/` and `cloud/src/generated/` — from the one sidecar, so never hand-mirror them.
+The XML bakers above also emit committed data tables (not URL manifests) under `src/lib/generated/`: `goal-names.ts`, `improvement-names.ts`, `name-text.ts`, `nation-names.ts`, `project-icons.ts`, `victory-ordering.ts`, `map-option-defs.ts`, `map-script-options.ts`, `law-classes.ts`, `specialists.ts`, `tech-tree.ts`, `family-classes.ts`, `setup-value-order.ts`. `law-classes.ts` and `nation-names.ts` are each emitted twice — to `src/lib/generated/` and `cloud/src/generated/` — from the one sidecar, so never hand-mirror them.
 
 These manifest/data modules are committed to git and regenerated by `npm run bake:finalize` (which also runs reconcile and asserts every referenced atlas/sprite file exists). The intermediate JSON sidecars are gitignored under `.bake/` (one per data baker, plus `{atlas,sprite}-manifest.json`). An empty/missing `{atlas,sprite}-manifest.json` throws, but a **missing data sidecar reads as an empty map and finalize happily emits an empty table** — so run the data baker before finalize, or you'll silently blank a table that was fine a minute ago. Hand-editing the generated TS modules will fail the existence check on the next bake; add a new asset by re-running the appropriate baker.
 
@@ -167,6 +189,7 @@ Hashed paths get `Cache-Control: immutable, max-age=1y` via `_headers` at the re
 
 - Pinacotheca ships refreshed renders.
 - `Reference/XML/` is refreshed against a current Old World install (picks up new DLC `zType`s, nation aliases, and tech display-name changes).
+- `static/fonts/InterVariable-latin-opsz.woff2` changes — `npm run bake:card-fonts` alone, and only then. Neither trigger above touches it, which is why it sits outside `bake:all`: a full bake could never make it produce a different file. What goes stale if it is forgotten is the face the link-preview card renders in, which would then be the old Inter while the site is on the new one.
 
 `zType`s present in saves but absent from `Reference/XML/` silently won't render until Reference is updated. The bake logs any `zType → zIconName` whose target is missing and falls those `zType`s back to a generic city sprite.
 

@@ -33,6 +33,8 @@
 		CHART_THEME,
 		getChartColor,
 		getCivilizationColor,
+		tooltipComparison,
+		tooltipRow,
 	} from "$lib/config";
 	import {
 		archetypeSpriteKey,
@@ -40,8 +42,9 @@
 		formatEnum,
 		formatRelativeToNow,
 		formatScheduledWithLocal,
-		escapeHtml,
+		formatInteger,
 		nationName,
+		turnLabel,
 	} from "$lib/utils/formatting";
 	import { withEndStateTotal } from "$lib/utils/victory-point-series";
 	import {
@@ -628,35 +631,45 @@
 			formatter: (params: unknown) => {
 				const arr = params as Array<{
 					seriesName: string;
-					value: [number, number];
+					value: [number, number | null];
 					color: string;
 				}>;
 				if (!arr.length) return "";
 				const turn = arr[0].value[0];
-				const rows = arr
-					.map(
-						(p) =>
-							`<span style="display:inline-block;width:8px;height:8px;background:${p.color};margin-right:4px;"></span>${escapeHtml(p.seriesName)}: ${p.value[1]}`,
+				// The card has no chart title, so the tooltip names the chart
+				// above the comparison.
+				return (
+					"Victory Points (VP)<br/>" +
+					tooltipComparison(
+						turnLabel(turn),
+						arr.map((p) =>
+							tooltipRow(p.color, p.seriesName, formatInteger(p.value[1])),
+						),
 					)
-					.join("<br/>");
-				return `Victory Points (VP)<br/>Turn ${turn}<br/>${rows}`;
+				);
 			},
 		},
-		series: (gameData?.player_history ?? []).map((p, i) => ({
-			name: `${p.player_name}${p.nation ? ` (${nationName(p.nation)})` : ""}`,
-			type: "line",
-			showSymbol: false,
-			smooth: true,
-			sampling: "lttb",
-			lineStyle: { width: 1.5, color: playerColor(p.nation, i) },
-			data: withEndStateTotal(
-				p.history.map((pt): [number, number | null] => [
-					pt.turn,
-					pt.points ?? 0,
-				]),
-				victoryPoints?.get(p.player_id),
-			),
-		})),
+		series: (gameData?.player_history ?? []).map((p, i) => {
+			const color = playerColor(p.nation, i);
+			return {
+				name: `${p.player_name}${p.nation ? ` (${nationName(p.nation)})` : ""}`,
+				type: "line",
+				showSymbol: false,
+				smooth: true,
+				sampling: "lttb",
+				lineStyle: { width: 1.5, color },
+				// The tooltip swatch and the hover symbol take the series colour
+				// from `itemStyle`, not `lineStyle`.
+				itemStyle: { color },
+				data: withEndStateTotal(
+					p.history.map((pt): [number, number | null] => [
+						pt.turn,
+						pt.points ?? 0,
+					]),
+					victoryPoints?.get(p.player_id),
+				),
+			};
+		}),
 	});
 
 	// Map-instance dropdown: one option per map_pool entry, labelled with the

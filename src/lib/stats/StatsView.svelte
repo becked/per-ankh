@@ -40,7 +40,8 @@
 	// uploader-focal bundle has one seat per game ("Games"); a humans-focal one
 	// has a seat per human player ("Players"), where a one-duel corpus counts 2.
 	// Forwarded to YieldsStatsPanel, which is where the tournament stats page
-	// passes its own.
+	// passes its own, and to LawsStatsPanel, whose opening-law counts are one
+	// per focal seat too.
 	//
 	// loadRecords — the Records tab's own fetch, since its payload is not in the
 	// bundle. The caller owns it because only the caller knows which corpus it
@@ -182,7 +183,7 @@
 			{:else if section.id === "leaders"}
 				<LeadersStatsPanel {bundle} />
 			{:else if section.id === "laws"}
-				<LawsStatsPanel {bundle} {showNationSelect} toolbarFlush />
+				<LawsStatsPanel {bundle} {showNationSelect} {countLabel} toolbarFlush />
 			{:else if section.id === "tech"}
 				<TechStatsPanel {bundle} {showNationSelect} toolbarFlush />
 			{:else}

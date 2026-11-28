@@ -14,8 +14,18 @@ export {
 	CHART_REFERENCE_LINE_COLOR,
 	CHART_ACCENT_COLOR,
 	SERIES_COLORS,
+	TOOLTIP_TEXT,
+	TOOLTIP_MUTED,
+	TOOLTIP_SURFACE,
+	TOOLTIP_BORDER,
+	TURN_AXIS_POINTER,
 	getChartColor,
 	getSeriesColor,
+	tooltipComparison,
+	tooltipDetail,
+	tooltipHeading,
+	tooltipMarker,
+	tooltipRow,
 } from "./charts";
 
 // Re-export nation and tribe colors

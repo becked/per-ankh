@@ -46,6 +46,14 @@ export const RETENTION_BUCKETS: readonly RetentionBucket[] = [
 			// the global stats page starts refusing — and vice versa. Same 1h
 			// counter role, metadata-free.
 			"global_stats_view",
+			// Ad-hoc query reads (query/handlers.ts): its own budget again, and
+			// specifically not a share of global_stats_view's — this is the one
+			// endpoint whose cost per request the caller picks, so its ceiling
+			// has to move without moving the stats bundles'. Same 1h counter
+			// role, metadata-free: what the question *was* is on the access-log
+			// line as a shape (source, measure, grouping and filter keys), never
+			// as values, and never here.
+			"ad_hoc_query_view",
 			// Season leaderboard reads (stats/handlers.ts): its own budget for the
 			// same reason, and not a share of global_stats_view's either — /players
 			// is anonymous where /stats is session-gated, so pooling them would
@@ -93,6 +101,11 @@ export const RETENTION_BUCKETS: readonly RetentionBucket[] = [
 			// than anon_read's for the challenge_link_view reason: the strip
 			// read runs on every /games/[id] render. Metadata-free.
 			"screenshot_view",
+			// Link-preview card reads (og-card/handler.ts). Its own budget
+			// rather than anon_read's because the populations differ — this
+			// meters whatever fetched a pasted link, anon_read meters people
+			// reading the page. Metadata-free.
+			"og_card_view",
 		],
 	},
 	{
@@ -175,6 +188,16 @@ export const KEEP_FOREVER: readonly string[] = [
 	"tournament_export",
 	"delete_game",
 	"nuke_user",
+	// Seat attribution, both written by the admin CLI (scripts/admin): an
+	// operator dropping a user_online_ids link, and an operator changing which
+	// seat a game's owner claimed. Here rather than in general_audit for the
+	// reason delete_game is: the user-facing halves (`online_id_remove`,
+	// `uploader_change`) are a different actor and age out with that bucket,
+	// and these two are the only record that an operator moved a seat's credit
+	// — neither user_online_ids nor player_summaries.is_uploader keeps a
+	// history of its own.
+	"unlink_online_id",
+	"set_uploader",
 	// Screenshot moderation (screenshots/moderation.ts). A report is one
 	// person saying a published image is wrong and a `screenshot_moderate` row
 	// is an admin deciding what to do about it — the two halves of an
@@ -247,6 +270,20 @@ export async function sweepSecurityEvents(db: D1Database): Promise<number> {
 	const result = await db
 		.prepare("DELETE FROM security_events WHERE ts < datetime('now', ?)")
 		.bind(SECURITY_EVENTS_RETENTION)
+		.run();
+	return result.meta.changes;
+}
+
+// The `query_asks` table (cloud/src/query/ask-usage.ts): one row per Explore
+// ask question, with the asker's IP. Its longest reader is the monthly budget,
+// which sums the current calendar month, at most 31 days back. 35 keeps a few
+// days of margin and no more, because of the IP addresses.
+export const QUERY_ASKS_RETENTION = "-35 days";
+
+export async function sweepQueryAsks(db: D1Database): Promise<number> {
+	const result = await db
+		.prepare("DELETE FROM query_asks WHERE created_at < datetime('now', ?)")
+		.bind(QUERY_ASKS_RETENTION)
 		.run();
 	return result.meta.changes;
 }

@@ -25,13 +25,22 @@
 		deathReasonLabel,
 		formatArchetype,
 		formatEnum,
+		formatInteger,
 		nationName,
+		turnLabel,
 	} from "$lib/utils/formatting";
-	import { CHART_THEME, getNationChartColor } from "$lib/config";
+	import {
+		CHART_THEME,
+		TOOLTIP_MUTED,
+		TOOLTIP_TEXT,
+		getNationChartColor,
+		tooltipComparison,
+		tooltipDetail,
+		tooltipHeading,
+		tooltipRow,
+	} from "$lib/config";
 	import SpriteIcon from "./SpriteIcon.svelte";
 	import EventRail, {
-		TOOLTIP_TEXT,
-		TOOLTIP_MUTED,
 		type RailGroup,
 		type RailMarker,
 	} from "./EventRail.svelte";
@@ -177,20 +186,22 @@
 							axisPointer: { snap: true },
 							formatter: (params: unknown) => {
 								const arr = params as Array<{
-									marker: string;
+									color: string;
 									seriesName: string;
 									data: [number, number, string | null];
 								}>;
 								if (arr.length === 0) return "";
 								const turn = arr[0].data[0];
-								const rows = arr
-									.map((p) => {
-										const [, count, tech] = p.data;
-										const suffix = tech ? ` — ${techName(tech)}` : "";
-										return `${p.marker}${p.seriesName}: <b>${count}</b>${suffix}`;
-									})
-									.join("<br/>");
-								return `Turn ${turn}<br/>${rows}`;
+								const rows = arr.map((p) => {
+									const [, count, tech] = p.data;
+									const row = tooltipRow(
+										p.color,
+										p.seriesName,
+										formatInteger(count),
+									);
+									return tech ? row + tooltipDetail(techName(tech)) : row;
+								});
+								return tooltipComparison(turnLabel(turn), rows);
 							},
 						},
 						// No axis-name titles — the title + tooltip carry the meaning,
@@ -340,18 +351,20 @@
 					return out;
 				}
 				if (u.kind === "law")
-					return [`Adopted ${formatEnum(u.law, "LAW_")} on T${u.turn}`];
+					return [`Adopted ${formatEnum(u.law, "LAW_")} on turn ${u.turn}`];
 				if (u.kind === "espionage")
 					return [
-						`Steal Research ×${u.turns.length} (T${u.turns.join(", T")})`,
+						`Steal Research ×${u.turns.length} (${u.turns.length === 1 ? "turn" : "turns"} ${u.turns.join(", ")})`,
 					];
-				return u.events.map((e) => `Expedition: ${e.name} (T${e.turn})`);
+				return u.events.map(
+					(e) => `Expedition: ${e.name} (${turnLabel(e.turn)})`,
+				);
 			})
 			.map((t) => `<div style="color:${TOOLTIP_TEXT}">${t}</div>`)
 			.join("");
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">${techName(m.tech)} · T${m.turn}</div>` +
+			tooltipHeading(`${techName(m.tech)} · ${turnLabel(m.turn)}`, color) +
 			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">Science payoff</div>` +
 			lines +
 			`</div>`
@@ -376,7 +389,7 @@
 			.join("");
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">Free tech · T${m.turn}</div>` +
+			tooltipHeading(`Free tech · ${turnLabel(m.turn)}`, color) +
 			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">${source}</div>` +
 			items +
 			`</div>`
@@ -397,14 +410,14 @@
 				: `<div style="color:${TOOLTIP_MUTED};margin-top:3px">One-off gain (event)</div>`;
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">+${s.amount} science · T${s.turn}</div>` +
+			tooltipHeading(`+${s.amount} science · ${turnLabel(s.turn)}`, color) +
 			sources +
 			`</div>`
 		);
 	}
 
 	// Leader-change tooltip, in the Military rail's leader-marker style: bold
-	// name (+ cognomen) header, "Archetype · <event> T<n>" line, and the full
+	// name (+ cognomen) header, "Archetype · <event> turn <n>" line, and the full
 	// four-rating stat row — one block per ruler, the outgoing one first with
 	// its death/reign detail.
 	function rulerBlockHtml(
@@ -421,7 +434,7 @@
 		// "Unknown" for a character the save left unnamed, as LeaderCard does —
 		// this header names a ruler who existed, not a vacant seat.
 		return (
-			`<div style="font-weight:700;color:${color}">${rulerName(c) ?? "Unknown"}${cog}</div>` +
+			tooltipHeading(`${rulerName(c) ?? "Unknown"}${cog}`, color) +
 			`<div style="color:${TOOLTIP_TEXT}">${arch ? `${arch} · ` : ""}${eventLine}</div>` +
 			ratingChipsRowHtml(c)
 		);
@@ -436,7 +449,7 @@
 				rulerBlockHtml(
 					c,
 					color,
-					`${m.prev.end} T${m.turn}, aged ${m.prev.age} · ${years}`,
+					`${m.prev.end} turn ${m.turn}, aged ${m.prev.age} · ${years}`,
 				),
 			);
 			if (m.prev.end === "died" && c.death_reason) {
@@ -447,7 +460,7 @@
 		}
 		parts.push(
 			m.next
-				? `<div style="margin-top:6px">${rulerBlockHtml(m.next.character, color, `crowned T${m.turn}`)}</div>`
+				? `<div style="margin-top:6px">${rulerBlockHtml(m.next.character, color, `crowned turn ${m.turn}`)}</div>`
 				: `<div style="margin-top:6px;color:${TOOLTIP_TEXT}">No successor took the throne</div>`,
 		);
 		return `<div style="font-size:12px;line-height:1.5">${parts.join("")}</div>`;
@@ -462,7 +475,10 @@
 	): string {
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">${knowledgeName(m.from)} → ${knowledgeName(m.to)} · T${m.turn}</div>` +
+			tooltipHeading(
+				`${knowledgeName(m.from)} → ${knowledgeName(m.to)} · ${turnLabel(m.turn)}`,
+				color,
+			) +
 			`<div style="color:${TOOLTIP_TEXT}">Science total at ${m.pct}% of ${opponent}'s</div>` +
 			`</div>`
 		);
