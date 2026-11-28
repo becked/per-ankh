@@ -109,7 +109,7 @@ describe("GET /v1/users/:user_id/stats cache fill", () => {
 			const failed = () =>
 				log.mock.calls
 					.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>)
-					.filter((l) => l.event === "stats_cache_fill_failed");
+					.filter((l) => l.event === "stats_cache_write_failed");
 			await pollUntil(() => failed().length >= 2);
 			expect(
 				failed()

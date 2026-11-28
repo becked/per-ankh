@@ -280,7 +280,7 @@ export function deferPutCached(
 		).then((results) => {
 			results.forEach((r, i) => {
 				if (r.status === "rejected") {
-					logError("stats_cache_fill_failed", r.reason, {
+					logError("stats_cache_write_failed", r.reason, {
 						kind: key.kind,
 						payload: writes[i][0],
 						...selection,
