@@ -340,9 +340,8 @@
 	// cell's real anchor to handle it with — which is also what keyboard
 	// activation follows, so the row needs no key handler of its own. The row
 	// carries the same slug the anchor does, so both land on one URL rather
-	// than the row taking the permalink's redirect. A click on that anchor is
-	// the anchor's to follow, so the row skips it rather than navigating to the
-	// same profile a second time.
+	// than the row taking the permalink's redirect. The row returns early on a
+	// click inside that anchor, so the profile opens once.
 	function openProfile(u: Row, e: MouseEvent): void {
 		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
 		if (isLinkClick(e)) return;
