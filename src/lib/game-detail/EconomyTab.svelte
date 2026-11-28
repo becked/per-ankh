@@ -23,11 +23,23 @@
 		YieldPriceEntry,
 	} from "$lib/parser/types";
 	import { IMPROVEMENT_BUILDS } from "$lib/generated/improvement-builds";
-	import { CHART_THEME, TOOLTIP_MUTED, TOOLTIP_TEXT } from "$lib/config";
+	import {
+		CHART_THEME,
+		TOOLTIP_MUTED,
+		TOOLTIP_TEXT,
+		tooltipComparison,
+		tooltipRow,
+	} from "$lib/config";
 	import Chart from "$lib/Chart.svelte";
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
-	import { escapeHtml, formatEnum, nationName } from "$lib/utils/formatting";
+	import {
+		escapeHtml,
+		formatEnum,
+		formatInteger,
+		nationName,
+		turnLabel,
+	} from "$lib/utils/formatting";
 	import EventRail, {
 		type RailGroup,
 		type RailMarker,
@@ -285,6 +297,7 @@
 				formatter: (params: unknown) => {
 					const arr = params as {
 						marker: string;
+						color: string;
 						seriesName: string;
 						value: [number, number];
 					}[];
@@ -293,6 +306,7 @@
 					const cells = arr
 						.map((p) => ({
 							marker: p.marker,
+							color: p.color,
 							name: p.seriesName,
 							value: p.value[1],
 							// The series list skips players with a flat-zero curve, so
@@ -317,12 +331,12 @@
 							.join("");
 						return `Turn ${turn}<div style="display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:18px;row-gap:8px">${columns}</div>`;
 					}
-					const rows = cells
-						.map(
-							(r) => `${r.marker}${escapeHtml(r.name)}: ${Math.round(r.value)}`,
-						)
-						.join("<br/>");
-					return `Turn ${turn}<br/>${rows}`;
+					return tooltipComparison(
+						turnLabel(turn),
+						cells.map((r) =>
+							tooltipRow(r.color, r.name, formatInteger(r.value)),
+						),
+					);
 				},
 			},
 			grid: { left: 60, right: 40, top: 24, bottom: 60 },

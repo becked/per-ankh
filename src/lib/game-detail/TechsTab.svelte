@@ -25,13 +25,18 @@
 		deathReasonLabel,
 		formatArchetype,
 		formatEnum,
+		formatInteger,
 		nationName,
+		turnLabel,
 	} from "$lib/utils/formatting";
 	import {
 		CHART_THEME,
 		TOOLTIP_MUTED,
 		TOOLTIP_TEXT,
 		getNationChartColor,
+		tooltipComparison,
+		tooltipDetail,
+		tooltipRow,
 	} from "$lib/config";
 	import SpriteIcon from "./SpriteIcon.svelte";
 	import EventRail, {
@@ -180,20 +185,22 @@
 							axisPointer: { snap: true },
 							formatter: (params: unknown) => {
 								const arr = params as Array<{
-									marker: string;
+									color: string;
 									seriesName: string;
 									data: [number, number, string | null];
 								}>;
 								if (arr.length === 0) return "";
 								const turn = arr[0].data[0];
-								const rows = arr
-									.map((p) => {
-										const [, count, tech] = p.data;
-										const suffix = tech ? ` — ${techName(tech)}` : "";
-										return `${p.marker}${p.seriesName}: ${count}${suffix}`;
-									})
-									.join("<br/>");
-								return `Turn ${turn}<br/>${rows}`;
+								const rows = arr.map((p) => {
+									const [, count, tech] = p.data;
+									const row = tooltipRow(
+										p.color,
+										p.seriesName,
+										formatInteger(count),
+									);
+									return tech ? row + tooltipDetail(techName(tech)) : row;
+								});
+								return tooltipComparison(turnLabel(turn), rows);
 							},
 						},
 						// No axis-name titles — the title + tooltip carry the meaning,
