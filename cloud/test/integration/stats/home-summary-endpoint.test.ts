@@ -15,6 +15,7 @@
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
+import { pollUntil } from "../../helpers/poll";
 import { CURRENT_PARSER_VERSION } from "../../../src/schemas/game";
 import {
 	BUNDLE_SCHEMA_VERSION,
@@ -296,10 +297,9 @@ describe("GET /v1/home-summary rate limit", () => {
 		await putBundle(duelKey(), seedBundle());
 		await summary(ip);
 		// The audit insert is fire-and-forget, so it can land after the response.
-		for (let i = 0; i < 50; i++) {
-			if ((await countEvents("home_summary_view", ip)) >= 1) break;
-			await new Promise((resolve) => setTimeout(resolve, 10));
-		}
+		await pollUntil(
+			async () => (await countEvents("home_summary_view", ip)) >= 1,
+		);
 		expect(await countEvents("home_summary_view", ip)).toBe(1);
 	});
 

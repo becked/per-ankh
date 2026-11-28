@@ -20,6 +20,7 @@ import {
 	setRoute,
 	setSecurityReason,
 } from "../../../src/log";
+import { pollUntil } from "../../helpers/poll";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
@@ -279,13 +280,10 @@ describe("security_events tee — end-to-end wiring", () => {
 
 		// The write is deferred via waitUntil; poll until it lands. Rows
 		// accumulate across tests, so identify this one by its unique probe path.
-		let found: SecRow | undefined;
-		for (let i = 0; i < 50; i++) {
-			const rows = await allRows();
-			found = rows.find((r) => r.meta?.includes("probe-me-123"));
-			if (found) break;
-			await new Promise((resolve) => setTimeout(resolve, 10));
-		}
+		const probeRow = async () =>
+			(await allRows()).find((r) => r.meta?.includes("probe-me-123"));
+		await pollUntil(async () => (await probeRow()) !== undefined);
+		const found = await probeRow();
 		expect(
 			found,
 			"expected an admin_probe row from the real fetch path",

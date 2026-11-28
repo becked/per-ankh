@@ -15,6 +15,7 @@ import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { nanoid } from "nanoid";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
+import { pollUntil } from "../../helpers/poll";
 import {
 	CHALLENGE_LINK_VIEW_PER_HOUR,
 	CHALLENGE_VIEW_PER_HOUR,
@@ -66,10 +67,7 @@ async function expectEventsToReach(
 	ip: string,
 	expected: number,
 ): Promise<void> {
-	for (let i = 0; i < 50; i++) {
-		if ((await countEvents(eventType, ip)) >= expected) break;
-		await new Promise((resolve) => setTimeout(resolve, 10));
-	}
+	await pollUntil(async () => (await countEvents(eventType, ip)) >= expected);
 	expect(await countEvents(eventType, ip)).toBe(expected);
 }
 
