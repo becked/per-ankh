@@ -295,11 +295,16 @@ export function formatInteger(value: number | null | undefined): string {
  *
  * @example
  * formatPercent(0.3) // "30%"
+ * formatPercent(0.575) // "58%"
  * formatPercent(null) // "—"
  */
 export function formatPercent(ratio: number | null | undefined): string {
 	if (ratio == null || !Number.isFinite(ratio)) return "—";
-	return `${formatInteger(ratio * 100)}%`;
+	// ratio * 100 can land just under a half: 23 / 40 is 0.575, and 0.575 * 100
+	// is 57.49999999999999, which rounds to 57. Cutting the product to 15
+	// significant digits drops that float error, so it rounds to 58 the way
+	// the 0–100 value 57.5 does.
+	return `${formatInteger(Number((ratio * 100).toPrecision(15)))}%`;
 }
 
 /**

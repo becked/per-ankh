@@ -125,7 +125,7 @@ export function standingsOption(
 					tooltipHeading(labels[p.dataIndex]) +
 					`Status: ${status}${withdrawn}<br/>` +
 					`Record: ${formatRecord(row.wins, row.losses)}<br/>` +
-					`Buchholz-cut1: ${formatInteger(row.buchholz_cut1)} · Opp-Buch: ${formatInteger(row.opponents_buchholz)}<br/>` +
+					`Buchholz: ${formatInteger(row.buchholz_cut1)} · Opponents Strength: ${formatInteger(row.opponents_buchholz)}<br/>` +
 					`Cumulative: ${formatInteger(row.cumulative)} · H2H: ${formatInteger(row.h2h)}`
 				);
 			},

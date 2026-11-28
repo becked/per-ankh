@@ -11,6 +11,7 @@
 		archetypeSpriteKey,
 		formatArchetype,
 		formatEnum,
+		formatInteger,
 		nationName,
 		turnLabel,
 		unitName,
@@ -154,8 +155,6 @@
 		return null;
 	}
 
-	const num = (n: number | null) => (n == null ? "—" : n.toLocaleString());
-
 	// Total military power built = Σ (units built × strength × 10), since a
 	// unit's military power is its displayed strength × 10 (the XML iStrength).
 	const milpowerBuilt = (items: BuildItem[]): number =>
@@ -182,8 +181,8 @@
 					const blocks: BuildBlock[] = [
 						{
 							title: "Military Built",
-							statA: num(milpowerBuilt(milA)),
-							statB: num(milpowerBuilt(milB)),
+							statA: formatInteger(milpowerBuilt(milA)),
+							statB: formatInteger(milpowerBuilt(milB)),
 							a: milA,
 							b: milB,
 							donutA: makeDonut(a.label, a.color, milA),
@@ -200,8 +199,8 @@
 						const armyB = endingArmy(b);
 						blocks.push({
 							title: "Ending Army",
-							statA: num(endingPower(a)),
-							statB: num(endingPower(b)),
+							statA: formatInteger(endingPower(a)),
+							statB: formatInteger(endingPower(b)),
 							a: armyA.items,
 							b: armyB.items,
 							donutA: makeDonut(a.label, a.color, armyA.items),

@@ -299,7 +299,7 @@ export function familyKeepsOption(rows: FamilyKeepRow[]): ChartOption {
 						if (!r) return "";
 						const tone = !r.significant ? "dim" : r.delta >= 0 ? "up" : "down";
 						const sign = r.delta >= 0 ? "+" : "";
-						return `{pct|${r.kept_pct.toFixed(0)}%}{${tone}|${sign}${r.delta.toFixed(0)}}{n|${r.eligible}}`;
+						return `{pct|${formatPercent(r.kept_pct / 100)}}{${tone}|${sign}${r.delta.toFixed(0)}}{n|${r.eligible}}`;
 					},
 					rich: {
 						// Widths are shared with the headings above (nameTextStyle

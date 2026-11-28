@@ -317,7 +317,7 @@
 						since +
 						lines.join("") +
 						`<div style="margin-top:4px;color:${TOOLTIP_MUTED}">` +
-						`Across ${row.familyTurns} turns: ` +
+						`Across ${turnCount(row.familyTurns)}: ` +
 						`<span style="color:${TOOLTIP_TEXT}">${upkeepLabel(row.avgMaintenanceModifier)}</span></div>`
 					);
 				},
