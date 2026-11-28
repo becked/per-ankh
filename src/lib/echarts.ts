@@ -99,9 +99,12 @@ registerTheme("perankh", {
 	//
 	// The three keys move together. ECharts' default text shade is a mid
 	// grey picked to read on its own white box, so a dark background without
-	// it is grey on near-black; and v6 paints the border in the *nearest
-	// point's* series color unless `borderColor` is set, appending it after
-	// everything else (`TooltipHTMLContent.show`).
+	// it is grey on near-black. The border needs its key too.
+	// `TooltipHTMLContent.show` writes `border-color` after the rest of the
+	// box style, and `TooltipView._getNearestPoint` picks that color. Without
+	// `borderColor`, an axis-trigger tooltip gets the light grey
+	// `defaultBorderColor`, and an item-trigger tooltip (the pie, the
+	// calendar) gets the hovered item's series color.
 	tooltip: {
 		backgroundColor: TOOLTIP_SURFACE,
 		borderColor: TOOLTIP_BORDER,
