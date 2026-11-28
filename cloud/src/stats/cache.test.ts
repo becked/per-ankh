@@ -7,6 +7,7 @@ import {
 	type StatsCacheEnv,
 } from "./cache";
 import type { GlobalPeriod, GlobalSlice } from "./types";
+import { fakeCtx } from "../fake-ctx";
 
 const EGYPT = "NATION_EGYPT";
 const ROME = "NATION_ROME";
@@ -25,20 +26,6 @@ const globalKey = (
 		period,
 		parser_version: PARSER,
 	}) as const;
-
-// Collects what the code under test hands to waitUntil, so a test can await it.
-function fakeCtx(): {
-	ctx: ExecutionContext;
-	settled: () => Promise<unknown>;
-} {
-	const pending: Promise<unknown>[] = [];
-	const ctx = {
-		waitUntil: (p: Promise<unknown>) => {
-			pending.push(p);
-		},
-	} as unknown as ExecutionContext;
-	return { ctx, settled: () => Promise.all(pending) };
-}
 
 describe("the global cache key", () => {
 	it("carries both version segments the other corpora key on", () => {

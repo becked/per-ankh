@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getVideosCached } from "./cache";
 import { UncacheableVideos, type Video, type VideoEnv } from "./types";
+import { fakeCtx } from "../fake-ctx";
 
 const video = (id: string, published_at: string): Video => ({
 	id,
@@ -35,18 +36,6 @@ function fakeEnv(): {
 		},
 	} as unknown as VideoEnv;
 	return { env, store, puts };
-}
-
-// Collects the background refresh the stale path hands to waitUntil, so a test
-// can await it instead of racing it.
-function fakeCtx(): { ctx: ExecutionContext; settled: () => Promise<unknown> } {
-	const pending: Promise<unknown>[] = [];
-	const ctx = {
-		waitUntil: (p: Promise<unknown>) => {
-			pending.push(p);
-		},
-	} as unknown as ExecutionContext;
-	return { ctx, settled: () => Promise.all(pending) };
 }
 
 // Age the single cached entry past the 1h soft TTL. Reads the key back out of
