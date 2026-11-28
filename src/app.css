@@ -86,19 +86,14 @@
  */
 :root {
 	/*
-	 * The theme is dark in CSS only: every surface below is painted from a
-	 * token, but what the browser paints for itself kept its light defaults
-	 * (#295 §3). Measured in headless Chrome, that reaches two controls here —
-	 * the `<progress>` bars in UploadModal and BulkUploadModal, which carry
-	 * `class="w-full"` and nothing else, drew a near-white track across a dark
-	 * modal; and the calendar glyph Chrome draws inside the admin page's two
-	 * `<input type="date">` came out near-black on their `bg-surface-raised`
-	 * box, present but invisible. Both follow the declared scheme instead.
+	 * The tokens below color only what the app paints. The browser paints its
+	 * own controls, such as a `<progress>` track or the calendar icon in an
+	 * `<input type="date">`. It uses light defaults for them unless the page
+	 * declares a dark scheme (#295 §3).
 	 *
-	 * Not the scrollbars: those are painted by the ::-webkit-scrollbar rules
-	 * below, and where a browser ignores those pseudos a scheme recolours its
-	 * native bar without narrowing it — complementary to #192's geometry work,
-	 * not a substitute for it.
+	 * The ::-webkit-scrollbar rules below still draw the scrollbars. In a
+	 * browser that ignores those rules, this declaration darkens the native
+	 * scrollbar. It does not make that scrollbar narrower.
 	 */
 	color-scheme: dark;
 
