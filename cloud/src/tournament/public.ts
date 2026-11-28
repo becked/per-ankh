@@ -444,18 +444,35 @@ async function loadListAggregates(
 	return { slotCounts, activeRounds, champions };
 }
 
+// Setup-phase tournaments are admin-only by default, but also visible to
+// anyone once the admin opens signups — that's the whole point of the toggle.
+// True when that gate applies at all, which is the only case where the
+// viewer's admin role decides whether a read answers 404.
+function setupGated(tournament: TournamentRow): boolean {
+	return tournament.status === "setup" && tournament.signups_open !== 1;
+}
+
+// The preamble of the two reads whose body says whether the viewer administers
+// the tournament: the detail and the page read. Session, rate limit, row — the
+// same three waves loadViewableTournament runs, minus its setup gate. Each
+// caller resolves isTournamentAdmin in the same wave as its own loads and gates
+// on that one answer, where loadViewableTournament resolves it inside
+// setupGateHides and throws it away.
+//
 // The identifier is the id *or* the slug, as it is on every other
-// per-tournament read (loadTournamentByIdOrSlug, data.ts). This handler keeps
-// its own rate-limit/load/404 preamble rather than going through
-// loadViewableTournament, because it needs `is_viewer_admin` for the response
-// body and reuses that one call for the setup gate below — where the shared
-// helper computes the same answer inside setupGateHides and throws it away.
-export async function handleTournamentDetail(
-	idOrSlug: string,
-	request: Request,
+// per-tournament read (loadTournamentByIdOrSlug, data.ts).
+async function loadTournamentForViewer(
 	env: TournamentPublicEnv,
-): Promise<Response> {
-	const cors = cloudCorsHeaders(env, request);
+	request: Request,
+	idOrSlug: string,
+	cors: Record<string, string>,
+): Promise<
+	| {
+			session: { token: string; data: SessionData } | null;
+			tournament: TournamentRow;
+	  }
+	| Response
+> {
 	const session = await sessionFromRequest(env, request);
 	const rl = await enforceTournamentViewRateLimit(env, request, cors);
 	if (rl) return rl;
@@ -468,106 +485,73 @@ export async function handleTournamentDetail(
 			"TOURNAMENT_NOT_FOUND",
 		);
 	}
-	// is_viewer_admin lets the frontend show observer-upload affordances
-	// without a second round-trip. session is null for anonymous viewers
-	// (public reads), so isTournamentAdmin resolves false for them.
-	const is_viewer_admin = await isTournamentAdmin(
-		env,
-		session?.data ?? null,
-		tournament.tournament_id,
-	);
-	// Setup-phase tournaments are admin-only by default, but also visible to
-	// anyone once the admin opens signups — that's the whole point of
-	// the toggle.
-	if (
-		tournament.status === "setup" &&
-		!is_viewer_admin &&
-		tournament.signups_open !== 1
-	) {
-		return errorResponse(
-			"Tournament not found",
-			404,
-			cors,
-			"TOURNAMENT_NOT_FOUND",
-		);
-	}
-	// One aggregate answers both slot counts: the per-phase totals, and the
-	// per-division swiss counts for the signup modal's "Division A (5 players)"
-	// hint. A phase's total is the sum of its division rows. One query rather
-	// than two keeps this read one D1 round trip shorter.
-	const slotCount = await env.SHARE_DB.prepare(
-		`SELECT phase, division, COUNT(*) AS count
-		 FROM tournament_slots
-		 WHERE tournament_id = ?
-		 GROUP BY phase, division`,
-	)
-		.bind(tournament.tournament_id)
-		.all<{ phase: string; division: string | null; count: number }>();
-	const counts: Record<string, number> = {};
-	const swissByDivision: { A: number; B: number } = { A: 0, B: 0 };
-	for (const row of slotCount.results ?? []) {
-		counts[row.phase] = (counts[row.phase] ?? 0) + row.count;
-		if (
-			row.phase === "swiss" &&
-			(row.division === "A" || row.division === "B")
-		) {
-			swissByDivision[row.division] = row.count;
-		}
-	}
-	// Viewer's swiss slot in this tournament (if any). Drives the "you're
-	// signed up — Division A" strip on the detail page and the Sign up /
-	// Withdraw button choice. Skipped when there's no session.
-	const viewerUserId = session?.data.user_id ?? null;
-	let viewer_slot: {
-		slot_id: string;
-		division: "A" | "B";
-		swiss_seed: number;
-	} | null = null;
-	if (viewerUserId) {
-		const vs = await env.SHARE_DB.prepare(
-			`SELECT slot_id, division, swiss_seed
-			 FROM tournament_slots
-			 WHERE tournament_id = ? AND user_id = ? AND phase = 'swiss'
-			 LIMIT 1`,
-		)
-			.bind(tournament.tournament_id, viewerUserId)
-			.first<{
-				slot_id: string;
-				division: "A" | "B" | null;
-				swiss_seed: number | null;
-			}>();
-		if (
-			vs &&
-			(vs.division === "A" || vs.division === "B") &&
-			vs.swiss_seed != null
-		) {
-			viewer_slot = {
-				slot_id: vs.slot_id,
-				division: vs.division,
-				swiss_seed: vs.swiss_seed,
-			};
-		}
-	}
-	// Admin roster for the header's meta strip. The creator is inserted into
-	// tournament_admins at create time, so the earliest granted_at row is the
-	// owner; any later rows are co-admins added afterward. (user_id ASC is a
-	// deterministic tiebreaker for the degenerate same-second case.) Joined to
-	// users for display_name + avatar — both always present (display_name is
-	// NOT NULL; discord_id always yields a buildAvatarUrl result).
-	const adminRows = await env.SHARE_DB.prepare(
+	return { session, tournament };
+}
+
+interface AdminRosterRow {
+	display_name: string;
+	discord_id: string;
+	avatar_hash: string | null;
+}
+
+// Admin roster for the header's meta strip. The creator is inserted into
+// tournament_admins at create time, so the earliest granted_at row is the
+// owner; any later rows are co-admins added afterward. (user_id ASC is a
+// deterministic tiebreaker for the degenerate same-second case.) Joined to
+// users for display_name + avatar — both always present (display_name is
+// NOT NULL; discord_id always yields a buildAvatarUrl result).
+async function loadAdminRoster(
+	env: TournamentEnv,
+	tournamentId: string,
+): Promise<AdminRosterRow[]> {
+	const res = await env.SHARE_DB.prepare(
 		`SELECT ${displayNameSql("u")} AS display_name, u.discord_id, u.avatar_hash
 		 FROM tournament_admins ta
 		 JOIN users u ON u.user_id = ta.user_id
 		 WHERE ta.tournament_id = ?
 		 ORDER BY ta.granted_at ASC, ta.user_id ASC`,
 	)
-		.bind(tournament.tournament_id)
-		.all<{
-			display_name: string;
-			discord_id: string;
-			avatar_hash: string | null;
-		}>();
-	const adminList = (adminRows.results ?? []).map((r) => ({
+		.bind(tournamentId)
+		.all<AdminRosterRow>();
+	return res.results ?? [];
+}
+
+// The detail body. `slots` is every slot row of the tournament (loadSlots), so
+// the slot counts and the viewer's own slot are read off rows the page read
+// loads anyway for standings and the bracket, rather than queried apart.
+function buildTournamentDetail(
+	tournament: TournamentRow,
+	slots: SlotRow[],
+	adminRoster: AdminRosterRow[],
+	viewerUserId: string | null,
+	is_viewer_admin: boolean,
+) {
+	// The per-phase totals, and the per-division swiss counts for the signup
+	// modal's "Division A (5 players)" hint.
+	const counts: Record<string, number> = {};
+	const swissByDivision: { A: number; B: number } = { A: 0, B: 0 };
+	for (const s of slots) {
+		counts[s.phase] = (counts[s.phase] ?? 0) + 1;
+		if (s.phase === "swiss" && (s.division === "A" || s.division === "B")) {
+			swissByDivision[s.division] += 1;
+		}
+	}
+	// Viewer's swiss slot in this tournament (if any). Drives the "you're
+	// signed up — Division A" strip on the detail page and the Sign up /
+	// Withdraw button choice. Null when there's no session.
+	const vs =
+		viewerUserId === null
+			? undefined
+			: slots.find((s) => s.phase === "swiss" && s.user_id === viewerUserId);
+	const viewer_slot =
+		vs && (vs.division === "A" || vs.division === "B") && vs.swiss_seed != null
+			? {
+					slot_id: vs.slot_id,
+					division: vs.division,
+					swiss_seed: vs.swiss_seed,
+				}
+			: null;
+	const adminList = adminRoster.map((r) => ({
 		display_name: r.display_name,
 		avatar_url: buildAvatarUrl(r.discord_id, r.avatar_hash),
 	}));
@@ -577,49 +561,182 @@ export async function handleTournamentDetail(
 	const map_pool = parseMapPoolLenient(tournament);
 	// Links parse leniently (never throws), so no try/catch needed.
 	const links = parseLinks(tournament);
+	return {
+		tournament_id: tournament.tournament_id,
+		slug: tournament.slug,
+		name: tournament.name,
+		description: tournament.description,
+		status: tournament.status,
+		division_a_name: tournament.division_a_name,
+		division_b_name: tournament.division_b_name,
+		swiss_wins_to_advance: tournament.swiss_wins_to_advance,
+		swiss_losses_to_eliminate: tournament.swiss_losses_to_eliminate,
+		swiss_max_rounds: tournament.swiss_max_rounds,
+		map_pool,
+		links,
+		slot_counts: {
+			swiss: counts["swiss"] ?? 0,
+			championship: counts["championship"] ?? 0,
+			swiss_by_division: swissByDivision,
+		},
+		signups_open: tournament.signups_open === 1,
+		signup_question: tournament.signup_question,
+		// Whether the signup form asks the registrant for their timezone.
+		// Public — it describes the form every viewer may be about to fill
+		// in, the same way signup_question does.
+		collect_timezone: tournament.collect_timezone === 1,
+		// The raw admin-set playlist URL (public — it drives a public tab).
+		// Null hides the Videos tab; the videos themselves come from the
+		// separate /videos read.
+		youtube_playlist_url: tournament.youtube_playlist_url,
+		viewer_slot,
+		// Lets the frontend show observer-upload affordances without a second
+		// round-trip. False for anonymous viewers.
+		is_viewer_admin,
+		// Whether the viewer is the tournament's creator. Combined with the
+		// global is_admin flag on the frontend's user object, this gates the
+		// in-app delete button (the server delete handler authorizes the same
+		// creator-or-site-admin pair independently).
+		is_viewer_creator:
+			viewerUserId != null && viewerUserId === tournament.created_by_user_id,
+		owner,
+		admins,
+		starts_at: tournament.starts_at,
+		completed_at: tournament.completed_at,
+		created_at: tournament.created_at,
+		updated_at: tournament.updated_at,
+	};
+}
+
+export async function handleTournamentDetail(
+	idOrSlug: string,
+	request: Request,
+	env: TournamentPublicEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const loaded = await loadTournamentForViewer(env, request, idOrSlug, cors);
+	if (loaded instanceof Response) return loaded;
+	const { session, tournament } = loaded;
+	// session is null for anonymous viewers (public reads), so
+	// isTournamentAdmin resolves false for them.
+	const [is_viewer_admin, slots, adminRoster] = await Promise.all([
+		isTournamentAdmin(env, session?.data ?? null, tournament.tournament_id),
+		loadSlots(env, tournament.tournament_id),
+		loadAdminRoster(env, tournament.tournament_id),
+	]);
+	if (setupGated(tournament) && !is_viewer_admin) {
+		return errorResponse(
+			"Tournament not found",
+			404,
+			cors,
+			"TOURNAMENT_NOT_FOUND",
+		);
+	}
+	return jsonResponse(
+		buildTournamentDetail(
+			tournament,
+			slots,
+			adminRoster,
+			session?.data.user_id ?? null,
+			is_viewer_admin,
+		),
+		200,
+		cors,
+	);
+}
+
+// GET /v1/tournaments/:id/page — what a tournament page loads, in one read: the
+// detail, the standings, the bracket and the unfiltered match list, each the
+// body its own endpoint returns to the same viewer. The tournament layout, the
+// home page's featured tournament and the upload page each make this one read
+// instead of one per part, so the session read, the rate-limit count and the
+// tournament row run once per page, and a page load is one `tournament_view`
+// charge.
+//
+// One URL with no parameter choosing parts, so every caller asks for the same
+// response (issue #364). The home page ignores the bracket and keeps the
+// pending matches itself.
+//
+// Two waves after the preamble: the admin check with every load that keys off
+// the tournament alone, then the lookups that key off the matches. The bracket
+// and the match list serialize from one set of match rows and lookups.
+export async function handleTournamentPage(
+	idOrSlug: string,
+	request: Request,
+	env: TournamentPublicEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const loaded = await loadTournamentForViewer(env, request, idOrSlug, cors);
+	if (loaded instanceof Response) return loaded;
+	const { session, tournament } = loaded;
+	const tournamentId = tournament.tournament_id;
+	const [isViewerAdmin, slots, rounds, matchesWithRound, adminRoster] =
+		await Promise.all([
+			isTournamentAdmin(env, session?.data ?? null, tournamentId),
+			loadSlots(env, tournamentId),
+			loadRounds(env, tournamentId),
+			loadMatchesWithRound(env, tournamentId),
+			loadAdminRoster(env, tournamentId),
+		]);
+	if (setupGated(tournament) && !isViewerAdmin) {
+		return errorResponse(
+			"Tournament not found",
+			404,
+			cors,
+			"TOURNAMENT_NOT_FOUND",
+		);
+	}
+
+	// The rows loadMatches returns, in its order: both reads share the WHERE
+	// and the ORDER BY.
+	const matches = matchesWithRound.map(({ match }) => match);
+	const partsByMatchId = new Map(
+		matches.map((m) => [m.match_id, parseParts(m)]),
+	);
+	const [turnsByGame, identityByUserId, summaryByGamePlayer] =
+		await Promise.all([
+			loadTurnsForMatches(env, matches),
+			loadUserIdentitiesForMatches(env, matches, partsByMatchId),
+			loadPlayerSummaryFieldsForMatches(env, matches),
+		]);
+	const handleBySlotId = isViewerAdmin
+		? adminSlotIdentities(slots)
+		: new Map<string, AdminSlotIdentity>();
+
 	return jsonResponse(
 		{
-			tournament_id: tournament.tournament_id,
-			slug: tournament.slug,
-			name: tournament.name,
-			description: tournament.description,
-			status: tournament.status,
-			division_a_name: tournament.division_a_name,
-			division_b_name: tournament.division_b_name,
-			swiss_wins_to_advance: tournament.swiss_wins_to_advance,
-			swiss_losses_to_eliminate: tournament.swiss_losses_to_eliminate,
-			swiss_max_rounds: tournament.swiss_max_rounds,
-			map_pool,
-			links,
-			slot_counts: {
-				swiss: counts["swiss"] ?? 0,
-				championship: counts["championship"] ?? 0,
-				swiss_by_division: swissByDivision,
-			},
-			signups_open: tournament.signups_open === 1,
-			signup_question: tournament.signup_question,
-			// Whether the signup form asks the registrant for their timezone.
-			// Public — it describes the form every viewer may be about to fill
-			// in, the same way signup_question does.
-			collect_timezone: tournament.collect_timezone === 1,
-			// The raw admin-set playlist URL (public — it drives a public tab).
-			// Null hides the Videos tab; the videos themselves come from the
-			// separate /videos read.
-			youtube_playlist_url: tournament.youtube_playlist_url,
-			viewer_slot,
-			is_viewer_admin,
-			// Whether the viewer is the tournament's creator. Combined with the
-			// global is_admin flag on the frontend's user object, this gates the
-			// in-app delete button (the server delete handler authorizes the same
-			// creator-or-site-admin pair independently).
-			is_viewer_creator:
-				viewerUserId != null && viewerUserId === tournament.created_by_user_id,
-			owner,
-			admins,
-			starts_at: tournament.starts_at,
-			completed_at: tournament.completed_at,
-			created_at: tournament.created_at,
-			updated_at: tournament.updated_at,
+			tournament: buildTournamentDetail(
+				tournament,
+				slots,
+				adminRoster,
+				session?.data.user_id ?? null,
+				isViewerAdmin,
+			),
+			standings: buildStandingsResponse(
+				tournament,
+				slots,
+				matchesWithRound,
+				isViewerAdmin,
+			),
+			bracket: buildBracket(
+				tournament,
+				slots,
+				rounds,
+				matches,
+				partsByMatchId,
+				turnsByGame,
+				identityByUserId,
+				summaryByGamePlayer,
+				handleBySlotId,
+				isViewerAdmin,
+			),
+			matches: serializeMatchList(
+				matchesWithRound,
+				partsByMatchId,
+				identityByUserId,
+				summaryByGamePlayer,
+				handleBySlotId,
+			),
 		},
 		200,
 		cors,
@@ -1065,8 +1182,8 @@ export async function handleTournamentVideosFeed(
 // Exception: when signups_open=1, the tournament is visible to everyone
 // (the whole point of the toggle). The companion endpoints return
 // effectively-empty payloads in setup (no rounds → no standings → no
-// matches), but the page load on /tournaments/[slug] expects them not to
-// 404, so we mirror the detail-endpoint predicate here.
+// matches), and they gate on the detail's predicate (setupGated), so a
+// tournament the detail serves is one they serve too.
 //
 // Callers pass the session they already resolved so the lookup is done
 // once per request.
@@ -1075,8 +1192,7 @@ async function setupGateHides(
 	session: { token: string; data: SessionData } | null,
 	tournament: TournamentRow,
 ): Promise<boolean> {
-	if (tournament.status !== "setup") return false;
-	if (tournament.signups_open === 1) return false;
+	if (!setupGated(tournament)) return false;
 	const isAdmin = await isTournamentAdmin(
 		env,
 		session?.data ?? null,
@@ -1155,6 +1271,23 @@ export async function computeStandingsResponse(
 		loadSlots(env, tournament.tournament_id),
 		loadMatchesWithRound(env, tournament.tournament_id),
 	]);
+	return buildStandingsResponse(
+		tournament,
+		slotRows,
+		matchRowsAll,
+		viewerIsAdmin,
+	);
+}
+
+// The standings body over rows the caller loaded: every slot row and every
+// match with its round. Split from the load so the page read builds it from the
+// same rows it builds the detail, the bracket and the match list from.
+function buildStandingsResponse(
+	tournament: TournamentRow,
+	slotRows: SlotRow[],
+	matchRowsAll: MatchWithRound[],
+	viewerIsAdmin: boolean,
+) {
 	const config = tournamentConfig(tournament);
 
 	const swissSlots = slotRows.filter((s) => s.phase === "swiss");
@@ -1509,22 +1642,9 @@ export async function handleTournamentBracket(
 		loadMatches(env, tournament.tournament_id),
 	]);
 
-	const champSlots = slots.filter((s) => s.phase === "championship");
-	const champRounds = rounds.filter((r) => r.phase === "championship");
-	const matchesByRound = new Map<string, MatchRow[]>();
-	for (const m of matches) {
-		const list = matchesByRound.get(m.round_id) ?? [];
-		list.push(m);
-		matchesByRound.set(m.round_id, list);
-	}
-
 	const partsByMatchId = new Map(
 		matches.map((m) => [m.match_id, parseParts(m)]),
 	);
-	// turnsByGame holds linked-game turn counts for matches that have a
-	// reported game. The complete-tournament header renders "won the final …
-	// in N turns" off the championship final's count; this covers every match
-	// here.
 	const [turnsByGame, identityByUserId, summaryByGamePlayer] =
 		await Promise.all([
 			loadTurnsForMatches(env, matches),
@@ -1537,15 +1657,53 @@ export async function handleTournamentBracket(
 		tournament.tournament_id,
 	);
 	const handleBySlotId = viewerIsAdmin
-		? new Map<string, AdminSlotIdentity>(
-				slots.map((s): [string, AdminSlotIdentity] => [
-					s.slot_id,
-					{ discord_username: s.discord_username, discord_id: s.discord_id },
-				]),
-			)
+		? adminSlotIdentities(slots)
 		: new Map<string, AdminSlotIdentity>();
 
-	const body = {
+	return jsonResponse(
+		buildBracket(
+			tournament,
+			slots,
+			rounds,
+			matches,
+			partsByMatchId,
+			turnsByGame,
+			identityByUserId,
+			summaryByGamePlayer,
+			handleBySlotId,
+			viewerIsAdmin,
+		),
+		200,
+		cors,
+	);
+}
+
+// The bracket body over rows the caller loaded: every slot, round and match of
+// the tournament, of which it keeps the championship's. turnsByGame holds
+// linked-game turn counts for matches that have a reported game. The
+// complete-tournament header renders "won the final … in N turns" off the
+// championship final's count.
+function buildBracket(
+	tournament: TournamentRow,
+	slots: SlotRow[],
+	rounds: RoundRow[],
+	matches: MatchRow[],
+	partsByMatchId: Map<string, MatchPart[]>,
+	turnsByGame: Map<string, number>,
+	identityByUserId: Map<string, UserIdentity>,
+	summaryByGamePlayer: Map<string, PickSummary>,
+	handleBySlotId: Map<string, AdminSlotIdentity>,
+	viewerIsAdmin: boolean,
+) {
+	const champSlots = slots.filter((s) => s.phase === "championship");
+	const champRounds = rounds.filter((r) => r.phase === "championship");
+	const matchesByRound = new Map<string, MatchRow[]>();
+	for (const m of matches) {
+		const list = matchesByRound.get(m.round_id) ?? [];
+		list.push(m);
+		matchesByRound.set(m.round_id, list);
+	}
+	return {
 		tournament_id: tournament.tournament_id,
 		slots: champSlots.map((s) => ({
 			slot_id: s.slot_id,
@@ -1579,7 +1737,6 @@ export async function handleTournamentBracket(
 			})),
 		})),
 	};
-	return jsonResponse(body, 200, cors);
 }
 
 export async function handleTournamentRounds(
@@ -1660,36 +1817,46 @@ export async function handleTournamentMatches(
 		tournament.tournament_id,
 	);
 	const handleBySlotId = viewerIsAdmin
-		? new Map<string, AdminSlotIdentity>(
-				(await loadSlots(env, tournament.tournament_id)).map(
-					(s): [string, AdminSlotIdentity] => [
-						s.slot_id,
-						{ discord_username: s.discord_username, discord_id: s.discord_id },
-					],
-				),
-			)
+		? adminSlotIdentities(await loadSlots(env, tournament.tournament_id))
 		: new Map<string, AdminSlotIdentity>();
 
 	return jsonResponse(
 		{
 			tournament_id: tournament.tournament_id,
-			matches: filtered.map(({ match, round }) => ({
-				...serializeMatch(
-					match,
-					identityByUserId,
-					summaryByGamePlayer,
-					handleBySlotId,
-					partsByMatchId.get(match.match_id),
-				),
-				round_id: round.round_id,
-				round_number: round.round_number,
-				phase: round.phase,
-				division: round.division,
-			})),
+			matches: serializeMatchList(
+				filtered,
+				partsByMatchId,
+				identityByUserId,
+				summaryByGamePlayer,
+				handleBySlotId,
+			),
 		},
 		200,
 		cors,
 	);
+}
+
+// The match list's rows: each match serialized with its round's context.
+function serializeMatchList(
+	rows: MatchWithRound[],
+	partsByMatchId: Map<string, MatchPart[]>,
+	identityByUserId: Map<string, UserIdentity>,
+	summaryByGamePlayer: Map<string, PickSummary>,
+	handleBySlotId: Map<string, AdminSlotIdentity>,
+) {
+	return rows.map(({ match, round }) => ({
+		...serializeMatch(
+			match,
+			identityByUserId,
+			summaryByGamePlayer,
+			handleBySlotId,
+			partsByMatchId.get(match.match_id),
+		),
+		round_id: round.round_id,
+		round_number: round.round_number,
+		phase: round.phase,
+		division: round.division,
+	}));
 }
 
 export async function handleTournamentMatchDetail(
@@ -1733,14 +1900,7 @@ export async function handleTournamentMatchDetail(
 		tournament.tournament_id,
 	);
 	const handleBySlotId = viewerIsAdmin
-		? new Map<string, AdminSlotIdentity>(
-				(await loadSlots(env, tournament.tournament_id)).map(
-					(s): [string, AdminSlotIdentity] => [
-						s.slot_id,
-						{ discord_username: s.discord_username, discord_id: s.discord_id },
-					],
-				),
-			)
+		? adminSlotIdentities(await loadSlots(env, tournament.tournament_id))
 		: new Map<string, AdminSlotIdentity>();
 	return jsonResponse(
 		{
@@ -2459,6 +2619,17 @@ interface AdminSlotIdentity {
 	discord_id: string | null;
 }
 
+// slot_id → AdminSlotIdentity over the live slots, for serializeMatch. Callers
+// build it for an admin viewer only and pass everyone else an empty map.
+function adminSlotIdentities(slots: SlotRow[]): Map<string, AdminSlotIdentity> {
+	return new Map(
+		slots.map((s): [string, AdminSlotIdentity] => [
+			s.slot_id,
+			{ discord_username: s.discord_username, discord_id: s.discord_id },
+		]),
+	);
+}
+
 // The match + round column list every match-with-round read selects, and the
 // row → { match, round } split that goes with it. One definition, because the
 // per-tournament read below and the per-user read (handleUserTournaments) differ
@@ -2519,8 +2690,8 @@ function splitMatchWithRound(row: MatchWithRoundRow): MatchWithRound {
 // match's length. Chunked under D1's 100-param cap like the sibling reads —
 // the list grows with reported matches, so binding it whole fails the read
 // once a tournament passes 100 distinct linked games, and that takes down the
-// whole tournament page: the detail route loads the bracket alongside the
-// other three.
+// whole tournament page: the page read (handleTournamentPage) builds the
+// bracket.
 async function loadTurnsForMatches(
 	env: TournamentPublicEnv,
 	matches: MatchRow[],

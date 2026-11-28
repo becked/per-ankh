@@ -702,7 +702,7 @@ _(Account settings live at [`POST /v1/auth/settings`](#post-v1authsettings).)_
 
 All reads in this section are **Public (owner extras)** unless noted: a session is optional and only unlocks admin/owner fields; anonymous callers see the public shape. Setup-phase tournaments return a `404`-shape to non-admins (unless signups are open). All are per-IP rate-limited via the `tournament_view` bucket (2400 reads/hr; `429 RATE_LIMIT_TOURNAMENT_VIEW`) **except the list**, which has its own — see below.
 
-The identifier segment on these reads accepts **either** the 21-char tournament id or the URL slug — detail, standings, bracket, stats, stats/games, stats/records, rounds, matches, match detail and video-archive alike. (The headings keep whichever spelling the route key carries, `:id` or `:slug`, because that key is what the access log and traces group on.) A caller holding a slug therefore asks for a tournament and its sub-resources in one round of requests instead of resolving the slug first; it costs no extra query, because each of these reads loads the tournament row regardless. Charging is unchanged: one `tournament_view` slot per read, whichever form the identifier took. The exceptions are `/export` and `/admins`, which take the id alone, and every tournament **mutation**.
+The identifier segment on these reads accepts **either** the 21-char tournament id or the URL slug — the page read, detail, standings, bracket, stats, stats/games, stats/records, rounds, matches, match detail and video-archive alike. (The headings keep whichever spelling the route key carries, `:id` or `:slug`, because that key is what the access log and traces group on.) A caller holding a slug therefore asks for a tournament and its sub-resources in one round of requests instead of resolving the slug first; it costs no extra query, because each of these reads loads the tournament row regardless. Charging is unchanged: one `tournament_view` slot per read, whichever form the identifier took. The exceptions are `/export` and `/admins`, which take the id alone, and every tournament **mutation**.
 
 ### `GET /v1/tournaments`
 List tournaments.
@@ -711,6 +711,13 @@ List tournaments.
 - **Response 200:** `{ tournaments: [{ tournament_id, slug, name, status, signups_open, created_at, updated_at, swiss_wins_to_advance, swiss_losses_to_eliminate, swiss_max_rounds, map_pool_size, player_count, active_round: { round_number, matches_total, matches_reported } | null, champion: { display_name, avatar_url } | null }], limit, offset }`.
 - **Errors:** `429 RATE_LIMIT_TOURNAMENT_LIST`.
 - **Notes:** Setup-phase rows appear only to their admins or when `signups_open`. `tournament_list_view` bucket (600/hr per IP), **not** the `tournament_view` one the rest of this section draws on: the home page fetches this list on every render, so a shared budget would let landing-page traffic close the tournament pages.
+
+### `GET /v1/tournaments/:id/page`
+Everything a tournament page loads, in one read: the detail, the standings, the bracket and the match list. The tournament layout (`/tournaments/[slug]`), the home page's Featured Tournament panel and the upload page's tournament mode make this read.
+
+- **Response 200:** `{ tournament: <GET /v1/tournaments/:slug body>, standings: <GET /v1/tournaments/:id/standings body>, bracket: <GET /v1/tournaments/:id/bracket body>, matches: <GET /v1/tournaments/:id/matches body's matches, unfiltered> }`. Each part is what its own endpoint returns to the same viewer, admin-only fields included.
+- **Errors:** `404 TOURNAMENT_NOT_FOUND` (missing, or setup-phase to a non-admin), `429 RATE_LIMIT_TOURNAMENT_VIEW`.
+- **Notes:** One `tournament_view` slot per read. The session, the rate-limit count and the tournament row are resolved once, and the bracket and the match list are serialized from one load of the matches. No query parameter chooses parts, so every caller asks for the same URL; the home page drops the bracket and keeps the pending matches itself.
 
 ### `GET /v1/tournaments/:slug`
 Tournament detail.

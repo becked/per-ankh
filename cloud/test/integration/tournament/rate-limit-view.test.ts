@@ -1,7 +1,8 @@
 // Per-IP read limits on the tournament surface. Three independent budgets:
 //
-//   tournament_view       — a tournament page load: the detail read plus
-//                           standings, bracket, rounds, matches and stats.
+//   tournament_view       — a tournament page load: the page read, the detail
+//                           and its sub-resources (standings, bracket, rounds,
+//                           matches) and stats.
 //                           Ceiling from the TOURNAMENT_VIEW_PER_HOUR var,
 //                           defaulting to the constant of the same name.
 //   tournament_list_view  — GET /v1/tournaments, which the *home page* fetches
@@ -111,6 +112,26 @@ describe("tournament view rate limit", () => {
 		// this IP is over the cap.
 		await expectOk(
 			await get(`/v1/tournaments/${t.slug}`, { ip, ua: "Twitterbot/1.0" }),
+		);
+	});
+
+	it("charges a page read one slot, and refuses it once the limit is reached", async () => {
+		// The page read is a whole tournament page in one request, so it is one
+		// charge — not one per part it carries.
+		const t = await makeTournament({
+			slug: "rl-view-test-page",
+			advanceTo: "swiss-round-1-generated",
+		});
+		const ip = "203.0.113.13";
+
+		await expectOk(await get(`/v1/tournaments/${t.slug}/page`, { ip }));
+		await expectEventsToReach("tournament_view", ip, 1);
+
+		const spent = "203.0.113.14";
+		await seedEvents("tournament_view", spent, TOURNAMENT_VIEW_PER_HOUR);
+		await expectErrorCode(
+			await get(`/v1/tournaments/${t.slug}/page`, { ip: spent }),
+			{ status: 429, code: "RATE_LIMIT_TOURNAMENT_VIEW" },
 		);
 	});
 
