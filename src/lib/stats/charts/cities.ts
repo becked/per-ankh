@@ -1,7 +1,8 @@
 // Cities tab: expansion-speed win-rate for the corpus.
 
 import type { ChartOption } from "$lib/echarts";
-import { getSeriesColor } from "$lib/config";
+import { getSeriesColor, tooltipHeading } from "$lib/config";
+import { formatFraction, formatPercent } from "$lib/utils/formatting";
 import type { ChartBundleCore } from "../types";
 import {
 	AXIS_NAME_X,
@@ -19,7 +20,6 @@ export function expansionWinRateOption(bundle: ChartBundleCore): ChartOption {
 	const rows = order
 		.map((b) => bundle.expansionWinRate.find((x) => x.bucket === b))
 		.filter((x): x is NonNullable<typeof x> => x != null && x.games > 0);
-	const pct = (v: number) => `${Math.round(v * 100)}%`;
 	return {
 		...CHART_THEME,
 		tooltip: {
@@ -29,7 +29,10 @@ export function expansionWinRateOption(bundle: ChartBundleCore): ChartOption {
 				const p = (params as { dataIndex: number }[])[0];
 				const r = rows[p.dataIndex];
 				if (!r) return "";
-				return `5th city: ${r.bucket}<br/>Win rate: ${pct(r.rate)}<br/>${r.wins} / ${r.games} games`;
+				return (
+					tooltipHeading(`5th city: ${r.bucket}`) +
+					`Wins: ${formatFraction(r.wins, r.games, r.rate)}`
+				);
 			},
 		},
 		grid: COMMON_GRID,
@@ -44,7 +47,7 @@ export function expansionWinRateOption(bundle: ChartBundleCore): ChartOption {
 			name: "Win rate",
 			min: 0,
 			max: 1,
-			axisLabel: { formatter: (v: number) => pct(v) },
+			axisLabel: { formatter: (v: number) => formatPercent(v) },
 			...AXIS_NAME_Y,
 		},
 		series: [

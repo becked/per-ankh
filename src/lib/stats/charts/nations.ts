@@ -1,8 +1,9 @@
 // Nations tab option builders.
 
-import { getNationChartColor } from "$lib/config";
+import { getNationChartColor, tooltipHeading } from "$lib/config";
 import type { ChartOption } from "$lib/echarts";
 import { SPRITE_MANIFEST } from "$lib/generated/sprite-manifest";
+import { formatInteger } from "$lib/utils/formatting";
 import type { ChartBundleCore } from "../types";
 import {
 	BAR_WIDTH,
@@ -52,7 +53,10 @@ export function nationAvgPointsOption(bundle: ChartBundleCore): ChartOption {
 				const p = (params as { dataIndex: number }[])[0];
 				const row = rows[p.dataIndex];
 				if (!row) return "";
-				return `${fmtNation(row.nation)}<br/>Avg final points: ${Math.round(row.avg_points)}`;
+				return (
+					tooltipHeading(fmtNation(row.nation)) +
+					`Avg final points: ${formatInteger(row.avg_points)}`
+				);
 			},
 		},
 		grid: { ...COMMON_GRID, left: 140 },
