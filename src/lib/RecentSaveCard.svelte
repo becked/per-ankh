@@ -80,7 +80,6 @@
 		yAxis: { type: "value", show: false, min: 0, max: 100 },
 		tooltip: {
 			trigger: "axis",
-			confine: true,
 			formatter: (params: unknown) => {
 				const arr = params as Array<{
 					seriesName: string;
