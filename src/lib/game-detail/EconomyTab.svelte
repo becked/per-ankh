@@ -303,16 +303,19 @@
 						}))
 						.sort((a, b) => b.value - a.value);
 					// Side by side in GDP: the point is comparing two baskets, and
-					// stacked ledgers put them a scroll apart.
+					// stacked ledgers put them a scroll apart. A wrapping row rather
+					// than a table row: the theme confines the tooltip to the chart,
+					// which only holds if the box fits it, and a six-nation game's
+					// ledgers run ~1100px. The tooltip is absolutely positioned in
+					// the chart's box, so the row wraps at the chart's width.
 					if (empireMode === "gdp") {
 						const columns = cells
 							.map(
 								(r) =>
-									`<td style="vertical-align:top;padding-right:18px">` +
-									`<div>${r.marker}${r.name}</div>${gdpComposition(r.playerIndex, turn)}</td>`,
+									`<div><div>${r.marker}${r.name}</div>${gdpComposition(r.playerIndex, turn)}</div>`,
 							)
 							.join("");
-						return `Turn ${turn}<table style="border-collapse:collapse"><tr>${columns}</tr></table>`;
+						return `Turn ${turn}<div style="display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:18px;row-gap:8px">${columns}</div>`;
 					}
 					const rows = cells
 						.map((r) => `${r.marker}${r.name}: ${Math.round(r.value)}`)
