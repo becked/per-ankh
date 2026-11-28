@@ -32,6 +32,7 @@
 		UserTournamentEntry,
 		UserTournamentsResponse,
 	} from "$lib/api-cloud";
+	import { clockZone } from "$lib/stores/zone-preference.svelte";
 	import { headerStatusMeta } from "$lib/tournament/header-status";
 	import MatchTable from "$lib/tournament/MatchTable.svelte";
 	import {
@@ -50,9 +51,11 @@
 	// is the order a profile wants, and per-group sort state would be noise.
 	const columns = pickColumns(["time", "matchup", "broadcast"]);
 
-	// Profiles have no tournament-page zone toggle to inherit, so times render in
-	// the viewer's own clock.
-	const ZONE = "local" as const;
+	// The viewer's saved UTC/local clock, read from the module singleton because a
+	// profile sits outside the [slug] layout and has no ZoneClock context to
+	// reach. MatchTable reads the 12/24-hour face the same way. There is no
+	// toggle here: the profile reads the preference and never writes it.
+	const zone = $derived(clockZone());
 
 	// One group per tournament, in the payload's order (newest tournament first).
 	interface Group {
@@ -169,7 +172,7 @@
 						<MatchTable
 							{columns}
 							rows={g.rows}
-							zone={ZONE}
+							{zone}
 							tournament={g.tournament}
 							user={null}
 							slotLabels={record.slot_labels}
@@ -194,7 +197,7 @@
 						<MatchTable
 							{columns}
 							rows={g.rows}
-							zone={ZONE}
+							{zone}
 							tournament={g.tournament}
 							user={null}
 							slotLabels={record.slot_labels}
