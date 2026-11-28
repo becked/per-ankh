@@ -5,7 +5,10 @@
 	// in a preference cookie.
 	import { onMount } from "svelte";
 	import { nowMs } from "$lib/stores/now.svelte";
-	import { readPrefCookie, writePrefCookie } from "$lib/utils/pref-cookie";
+	import {
+		readPrefCookie,
+		writePrefCookie,
+	} from "$lib/utils/pref-cookie.svelte";
 
 	// Nominations close November 30, 2026 at 10:00 PST, which is 18:00 UTC.
 	const CLOSES_AT_MS = Date.parse("2026-11-30T18:00:00Z");

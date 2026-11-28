@@ -1,21 +1,25 @@
 // A tournament visit's ?zone= deep-link override, layered over the app-wide
-// clock preference (zone-preference.svelte.ts). The [slug] layout constructs
+// clock preference ($lib/stores/zone-preference). The [slug] layout constructs
 // one instance from the URL and provides it via context; the overview, matches
 // and stats pages read `zone` from it, so switching tabs never re-initialises
 // the clock (no flicker) and the header's top-right toggle stays in lockstep
 // with every time-bearing surface.
 //
 // Only the override lives here. The preference itself is a module singleton any
-// surface can read — which is what the home page's upcoming inset does, having
-// no context to reach — so a flip made on one of these pages re-renders the
-// others too.
+// surface can read — which is what the home page's upcoming inset and the
+// profile's Tournaments tab do, having no context to reach — so a flip made on
+// one of these pages re-renders those too.
 //
 // Init reads the URL but never writes the cookie: that write lives in `set`,
 // which fires only on an explicit toggle, so arriving via a shared ?zone= link
 // forces the clock for the visit without overwriting the visitor's own default.
 import { getContext, setContext } from "svelte";
 import type { ScheduleZone } from "./schedule";
-import { clockZone, parseZone, setClockZone } from "./zone-preference.svelte";
+import {
+	clockZone,
+	parseZone,
+	setClockZone,
+} from "$lib/stores/zone-preference.svelte";
 
 export class ZoneClock {
 	// The clock the link asked for, or null when it asked for none — which is

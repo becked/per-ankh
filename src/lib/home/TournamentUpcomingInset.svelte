@@ -24,6 +24,7 @@
 	import type { TournamentMatch } from "$lib/api-cloud";
 	import { nowMs } from "$lib/stores/now.svelte";
 	import { clockFaceIs12Hour } from "$lib/stores/clock-face.svelte";
+	import { clockZone } from "$lib/stores/zone-preference.svelte";
 	import {
 		matchSlotAvatarUrl,
 		matchSlotDisplayName,
@@ -31,7 +32,6 @@
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import { liveAndUpcoming } from "$lib/tournament/schedule";
 	import type { SlotMaps } from "$lib/tournament/slot-identity";
-	import { clockZone } from "$lib/tournament/zone-preference.svelte";
 	import { formatScheduledInZone } from "$lib/utils/formatting";
 
 	let { matches, slots }: { matches: TournamentMatch[]; slots: SlotMaps } =

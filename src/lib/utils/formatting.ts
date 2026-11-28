@@ -455,7 +455,7 @@ export function viewerUses12Hour(): boolean {
 	// everyone, including the "2:30 PM UTC" that UTC_CLOCK_OPTIONS exists to
 	// prevent, and including readers whose own clock is 24-hour. The canonical
 	// face is the honest first paint; hydration upgrades the viewers who do read
-	// 12-hour. Same `document` probe the zone cookie uses (zone-preference.ts),
+	// 12-hour. Same `document` probe readPrefCookie uses (pref-cookie.svelte.ts),
 	// spelled through `globalThis` rather than as a bare `typeof document`:
 	// this module is imported by cloud/src/og-card/, and the Worker tsconfig
 	// ships no DOM lib, so the bare form is an error there rather than a
