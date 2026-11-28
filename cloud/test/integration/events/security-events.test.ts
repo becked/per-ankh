@@ -20,6 +20,7 @@ import {
 	setRoute,
 	setSecurityReason,
 } from "../../../src/log";
+import { fakeCtx } from "../../../src/fake-ctx";
 import { pollUntil } from "../../helpers/poll";
 
 beforeAll(async () => {
@@ -64,18 +65,13 @@ async function emitAndFlush(opts: {
 		headers,
 	});
 	const res = new Response(null, { status: opts.status });
-	const tasks: Promise<unknown>[] = [];
-	const ctx = {
-		waitUntil(p: Promise<unknown>) {
-			tasks.push(p);
-		},
-	} as unknown as ExecutionContext;
+	const { ctx, settled } = fakeCtx();
 	await runWithLogContext(req, async () => {
 		if (opts.route) setRoute(opts.route);
 		if (opts.securityReason) setSecurityReason(opts.securityReason);
 		emitSecurityEvent(req, res, env, ctx);
 	});
-	await Promise.all(tasks);
+	await settled();
 }
 
 // Emit one event and return the row it wrote, asserting exactly one was added.

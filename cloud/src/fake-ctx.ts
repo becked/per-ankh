@@ -1,9 +1,11 @@
-// An ExecutionContext for unit tests. It collects what the code under test
-// hands to waitUntil, so a test can await that work instead of racing it.
-// stats/cache.test.ts and video/cache.test.ts share it.
+// An ExecutionContext for tests. It collects what the code under test hands
+// to waitUntil, so a test can await that work instead of racing it.
+// stats/cache.test.ts, video/cache.test.ts and the security-events integration
+// test share it.
 //
 // **Not worker code.** Nothing in the dispatch graph imports this. It lives in
-// src/ beside source-files.ts, the other helper the unit tests share.
+// src/ for the reason source-files.ts gives: cloud/tsconfig.json type-checks
+// src/ only.
 export function fakeCtx(): {
 	ctx: ExecutionContext;
 	settled: () => Promise<unknown>;
