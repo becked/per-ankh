@@ -9,6 +9,7 @@ import { nanoid } from "nanoid";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { expectOk } from "../../helpers/assertions";
 import { makeUser } from "../../helpers/builders";
+import { pollUntil } from "../../helpers/poll";
 import { request } from "../../helpers/requests";
 
 beforeAll(async () => {
@@ -109,9 +110,7 @@ describe("GET /v1/users/:user_id/stats cache fill", () => {
 				log.mock.calls
 					.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>)
 					.filter((l) => l.event === "stats_cache_fill_failed");
-			for (let i = 0; i < 50 && failed().length < 2; i++) {
-				await new Promise((resolve) => setTimeout(resolve, 10));
-			}
+			await pollUntil(() => failed().length >= 2);
 			expect(
 				failed()
 					.map((l) => l.payload)

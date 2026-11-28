@@ -251,8 +251,11 @@ export async function putCached<T>(
 // running, and the runtime may then cancel that write. Each failure also gets
 // its own log line.
 //
-// The line carries no corpus id. Its request_id joins it to the access line,
-// whose path names the user or the tournament.
+// A user or tournament line carries no corpus id. Its request_id joins it to
+// the access line, whose path names the user or the tournament. A global
+// selection is in the query string, and the access line logs the pathname
+// only. So a global line carries the selection itself, in the slice, nation
+// and period fields global_stats_refresh_failed uses.
 export function deferPutCached(
 	env: StatsCacheEnv,
 	key: StatsCacheKey,
@@ -263,6 +266,14 @@ export function deferPutCached(
 		["bundle", built.bundle],
 		["records", built.records],
 	];
+	const selection =
+		key.kind === "global"
+			? {
+					slice: key.slice,
+					nation: key.nations.join(","),
+					period: key.period,
+				}
+			: {};
 	ctx.waitUntil(
 		Promise.allSettled(
 			writes.map(([payload, value]) => putCached(env, key, value, payload)),
@@ -272,6 +283,7 @@ export function deferPutCached(
 					logError("stats_cache_fill_failed", r.reason, {
 						kind: key.kind,
 						payload: writes[i][0],
+						...selection,
 					});
 				}
 			});

@@ -38,6 +38,7 @@ import type {
 	RecordsBundle,
 } from "../../../src/stats/types";
 import { makeUser, type TestUser } from "../../helpers/builders";
+import { pollUntil } from "../../helpers/poll";
 import { postMultipart } from "../../helpers/requests";
 import {
 	buildUploadFormData,
@@ -407,9 +408,7 @@ describe("GET /v1/stats recency window", () => {
 		const filled = async () =>
 			(await getCached(env, windowed)) !== null &&
 			(await getCached(env, allTime)) !== null;
-		for (let i = 0; i < 50 && !(await filled()); i++) {
-			await new Promise((resolve) => setTimeout(resolve, 10));
-		}
+		await pollUntil(filled);
 		expect(
 			(await getCached<ChartBundleCore>(env, windowed))?.meta.game_count,
 		).toBe(2);
@@ -452,9 +451,7 @@ describe("GET /v1/stats/records honours the selection", () => {
 		expect(six).not.toBe(allTime);
 		await records("?slice=all&period=6m", "203.0.113.73");
 		// The fill runs behind ctx.waitUntil, so it lands after the response.
-		for (let i = 0; i < 50 && !(await kvHas(six)); i++) {
-			await new Promise((resolve) => setTimeout(resolve, 10));
-		}
+		await pollUntil(() => kvHas(six));
 		expect(await kvHas(six)).toBe(true);
 	});
 });

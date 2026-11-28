@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	BUNDLE_SCHEMA_VERSION,
 	cacheKeyToString,
+	deferPutCached,
 	invalidateStatsCache,
 	type StatsCacheEnv,
 } from "./cache";
@@ -24,6 +25,20 @@ const globalKey = (
 		period,
 		parser_version: PARSER,
 	}) as const;
+
+// Collects what the code under test hands to waitUntil, so a test can await it.
+function fakeCtx(): {
+	ctx: ExecutionContext;
+	settled: () => Promise<unknown>;
+} {
+	const pending: Promise<unknown>[] = [];
+	const ctx = {
+		waitUntil: (p: Promise<unknown>) => {
+			pending.push(p);
+		},
+	} as unknown as ExecutionContext;
+	return { ctx, settled: () => Promise.all(pending) };
+}
 
 describe("the global cache key", () => {
 	it("carries both version segments the other corpora key on", () => {
@@ -128,20 +143,6 @@ describe("invalidateStatsCache", () => {
 		return { env, store, deletes };
 	}
 
-	// Collects what the retry hands to waitUntil, so a test can await it.
-	function fakeCtx(): {
-		ctx: ExecutionContext;
-		settled: () => Promise<unknown>;
-	} {
-		const pending: Promise<unknown>[] = [];
-		const ctx = {
-			waitUntil: (p: Promise<unknown>) => {
-				pending.push(p);
-			},
-		} as unknown as ExecutionContext;
-		return { ctx, settled: () => Promise.all(pending) };
-	}
-
 	beforeEach(() => {
 		vi.useFakeTimers();
 	});
@@ -194,5 +195,74 @@ describe("invalidateStatsCache", () => {
 			key_count: 1,
 			error_message: "KV DELETE failed: 429 Too Many Requests",
 		});
+	});
+});
+
+describe("deferPutCached", () => {
+	const key = globalKey([ROME], "duel", "6m");
+	const built = { bundle: { b: 1 }, records: { r: 1 } };
+	const putFailed = () =>
+		Promise.reject(new Error("KV PUT failed: 429 Too Many Requests"));
+
+	// A KV whose put answers through `put`.
+	const fakeEnv = (put: (k: string) => Promise<void>) =>
+		({ SESSIONS_KV: { put } }) as unknown as StatsCacheEnv;
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("logs each failed write once, with the global selection", async () => {
+		const { ctx, settled } = fakeCtx();
+		const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+		deferPutCached(fakeEnv(putFailed), key, built, ctx);
+		await settled();
+
+		const failed = log.mock.calls
+			.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>)
+			.filter((l) => l.event === "stats_cache_fill_failed");
+		expect(failed.map((l) => l.payload).sort()).toEqual(["bundle", "records"]);
+		for (const line of failed) {
+			expect(line).toMatchObject({
+				kind: "global",
+				slice: "duel",
+				nation: ROME,
+				period: "6m",
+				error_message: "KV PUT failed: 429 Too Many Requests",
+			});
+		}
+	});
+
+	it("holds its one waitUntil promise until both writes settle", async () => {
+		let finishRecords: () => void = () => {};
+		// The bundle write rejects at once and the records write stays pending.
+		const env = fakeEnv((k) =>
+			k.endsWith(":records")
+				? new Promise<void>((resolve) => {
+						finishRecords = resolve;
+					})
+				: putFailed(),
+		);
+		const { ctx, settled } = fakeCtx();
+		const waitUntil = vi.spyOn(ctx, "waitUntil");
+		vi.spyOn(console, "log").mockImplementation(() => {});
+
+		deferPutCached(env, key, built, ctx);
+		expect(waitUntil).toHaveBeenCalledTimes(1);
+
+		// Counts a rejection as settling too, so a Promise.all that rejected on
+		// the bundle write would fail the first check below.
+		let settledYet = false;
+		const markSettled = () => {
+			settledYet = true;
+		};
+		const watched = settled().then(markSettled, markSettled);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(settledYet).toBe(false);
+
+		finishRecords();
+		await watched;
+		expect(settledYet).toBe(true);
 	});
 });

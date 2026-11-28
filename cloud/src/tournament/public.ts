@@ -684,9 +684,9 @@ export async function handleTournamentVideoArchive(
 	// The uploaders key off the videos and the other four off the playable
 	// matches, so all five run as one wave. The identities and the live
 	// seat-holders are both halves of the occupant rule: the snapshot identities
-	// for decided matches, the live seat-holders for pending ones. Same two
-	// reads, in the same shapes, as the matches endpoint — matchOccupant picks
-	// between them.
+	// for decided matches, the live seat-holders for pending ones.
+	// handleUserTournaments makes the same two reads in the same shapes. Here
+	// matchOccupant picks between them.
 	const [
 		usersByChannel,
 		identityByUserId,

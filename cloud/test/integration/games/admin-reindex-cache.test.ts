@@ -32,6 +32,7 @@ import {
 	makeUser,
 	type TestUser,
 } from "../../helpers/builders";
+import { pollUntil } from "../../helpers/poll";
 import { postMultipart, request } from "../../helpers/requests";
 import { buildUploadFormData } from "../../helpers/save-blob";
 
@@ -141,9 +142,7 @@ describe("admin reindex", () => {
 		const bothCached = (keys: string[]) =>
 			keys.some((k) => k.includes(`:user:${owner.userId}:`)) &&
 			keys.some((k) => k.includes(`:tournament:${t.tournamentId}:`));
-		for (let i = 0; i < 50 && !bothCached(await statsKeys()); i++) {
-			await new Promise((resolve) => setTimeout(resolve, 10));
-		}
+		await pollUntil(async () => bothCached(await statsKeys()));
 		const before = await statsKeys();
 		expect(before.some((k) => k.includes(`:user:${owner.userId}:`))).toBe(true);
 		expect(

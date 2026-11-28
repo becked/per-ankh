@@ -11,6 +11,7 @@ import { nanoid } from "nanoid";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { makeTournament, makeUser } from "../../helpers/builders";
+import { pollUntil } from "../../helpers/poll";
 import { request } from "../../helpers/requests";
 import { TOURNAMENT_VIEW_PER_HOUR } from "../../../src/tournament/limits";
 
@@ -338,9 +339,7 @@ describe("GET /v1/tournaments/:id/stats/games (Plane B1)", () => {
 			(await env.SESSIONS_KV.list({ prefix: "stats:" })).keys.some((k) =>
 				k.name.includes(`:tournament:${t.tournamentId}:`),
 			);
-		for (let i = 0; i < 50 && !(await cached()); i++) {
-			await new Promise((resolve) => setTimeout(resolve, 10));
-		}
+		await pollUntil(cached);
 		expect(await cached()).toBe(true);
 
 		// Remove the game link WITHOUT bumping updated_at → the key is unchanged,
