@@ -77,6 +77,7 @@ async function handleUserStatsPayload(
 	userId: string,
 	request: Request,
 	env: UserStatsEnv,
+	ctx: ExecutionContext,
 	payload: StatsPayload,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
@@ -123,8 +124,19 @@ async function handleUserStatsPayload(
 		CURRENT_PARSER_VERSION,
 		"uploader",
 	);
-	await putCached(env, cacheKey, built.bundle);
-	await putCached(env, cacheKey, built.records, "records");
+	// The cache fill runs on waitUntil because the body is already built and
+	// the response does not need the writes. A failed write costs the next
+	// request a rebuild, so it is logged and does not fail this response. The
+	// line needs no user field: its request_id joins it to the access line,
+	// whose path names the user.
+	ctx.waitUntil(
+		Promise.all([
+			putCached(env, cacheKey, built.bundle),
+			putCached(env, cacheKey, built.records, "records"),
+		]).catch((e: unknown) => {
+			logError("user_stats_cache_fill_failed", e);
+		}),
+	);
 	const body = payload === "records" ? built.records : built.bundle;
 	return jsonResponse(body as unknown as Record<string, unknown>, 200, cors);
 }
@@ -134,8 +146,9 @@ export function handleUserStats(
 	userId: string,
 	request: Request,
 	env: UserStatsEnv,
+	ctx: ExecutionContext,
 ): Promise<Response> {
-	return handleUserStatsPayload(userId, request, env, "bundle");
+	return handleUserStatsPayload(userId, request, env, ctx, "bundle");
 }
 
 // GET /v1/users/:user_id/stats/records — the same corpus's record boards, off
@@ -144,8 +157,9 @@ export function handleUserRecords(
 	userId: string,
 	request: Request,
 	env: UserStatsEnv,
+	ctx: ExecutionContext,
 ): Promise<Response> {
-	return handleUserStatsPayload(userId, request, env, "records");
+	return handleUserStatsPayload(userId, request, env, ctx, "records");
 }
 
 // ---------- GET /v1/stats — the global corpus ----------
