@@ -12,6 +12,7 @@
 		formatArchetype,
 		formatEnum,
 		nationName,
+		turnLabel,
 		unitName,
 	} from "$lib/utils/formatting";
 	import {
@@ -252,7 +253,7 @@
 		return (
 			`<div style="font-size:12px;line-height:1.5">` +
 			`<div style="font-weight:700;color:${color}">${name}${cog}</div>` +
-			`<div style="color:${TOOLTIP_TEXT}">${arch ? `${arch} · ` : ""}crowned T${turn}</div>` +
+			`<div style="color:${TOOLTIP_TEXT}">${arch ? `${arch} · ` : ""}crowned turn ${turn}</div>` +
 			ratingChipsRowHtml(c) +
 			`</div>`
 		);
@@ -283,7 +284,7 @@
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
 			`<div style="font-weight:700;color:${color}">${header}</div>` +
-			`<div style="color:${TOOLTIP_MUTED}">Law ${count} · T${turn}</div>` +
+			`<div style="color:${TOOLTIP_MUTED}">Law ${count} · ${turnLabel(turn)}</div>` +
 			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">Laws active</div>` +
 			items +
 			`</div>`
@@ -336,7 +337,7 @@
 	): string {
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">${techName(tech)} · T${turn}</div>` +
+			`<div style="font-weight:700;color:${color}">${techName(tech)} · ${turnLabel(turn)}</div>` +
 			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">Unlocks</div>` +
 			unlocked.map((u) => unitTooltipLine(u)).join("") +
 			`</div>`
@@ -357,7 +358,7 @@
 	): string {
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">${techName(tech)} · T${turn}</div>` +
+			`<div style="font-weight:700;color:${color}">${techName(tech)} · ${turnLabel(turn)}</div>` +
 			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">Bonus card</div>` +
 			granted.map((u) => unitTooltipLine(u, u.count)).join("") +
 			`</div>`
@@ -532,7 +533,7 @@
 	): string {
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
-			`<div style="font-weight:700;color:${color}">${powerName(m.from)} → ${powerName(m.to)} · T${m.turn}</div>` +
+			`<div style="font-weight:700;color:${color}">${powerName(m.from)} → ${powerName(m.to)} · ${turnLabel(m.turn)}</div>` +
 			`<div style="color:${TOOLTIP_TEXT}">${m.pct == null ? `${opponent} has no military left` : `Military power at ${m.pct}% of ${opponent}'s`}</div>` +
 			`</div>`
 		);
