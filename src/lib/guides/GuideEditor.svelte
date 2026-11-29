@@ -58,8 +58,8 @@
 	import { GUIDE_FRAME_CLASS, GUIDE_PAGE_CLASS } from "./classes";
 	import { guideSchemaExtensions } from "./editor-extensions";
 
-	// `guidesHref` is the author's Guides tab, where a deleted guide leaves
-	// them.
+	// `guidesHref` is the author's Guides tab. A draft's line links to it, and
+	// a deleted guide leaves them there.
 	let { guide: initial, guidesHref }: { guide: OwnGuide; guidesHref: string } =
 		$props();
 
@@ -282,8 +282,8 @@
 		try {
 			if (!(await flush())) {
 				// Every time, unlike autosave: the author just asked for this.
-				// An edit that landed mid-save is the one false return left to
-				// the toolbar's status.
+				// An edit that landed mid-save is the one false return with no
+				// dialog. The save it scheduled still runs.
 				if (saveState === "too_long") {
 					alertDialog({
 						title: "Couldn't publish",
@@ -473,13 +473,13 @@
 		editor = null;
 	});
 
-	// Nothing in the saved state: the status only speaks up when there is
-	// something to know.
+	// Nothing while saved or waiting to save: the status speaks up only when
+	// a save can't go through, or an image is uploading.
 	const statusText = $derived(
 		[
 			{
 				saved: null,
-				pending: "Unsaved changes",
+				pending: null,
 				failed: "Not saved",
 				stale: "Changed in another tab. Reload to keep editing.",
 				too_long: "Too long to save",
@@ -537,6 +537,22 @@
 				Delete
 			</button>
 		</div>
+		{#if published == null}
+			<!-- Fixed, not tied to the save state: the draft exists from the
+			     moment New guide is clicked. -->
+			<p class="mt-2 text-sm text-gray-400">
+				Saved as a draft on your
+				<!-- The caller builds guidesHref from profileHref(), a resolve()
+				     result; lint can't see through the prop. -->
+				<!-- eslint-disable svelte/no-navigation-without-resolve -->
+				<a
+					href={guidesHref}
+					class="text-orange transition-colors hover:text-tan">Guides</a
+				>
+				tab.
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			</p>
+		{/if}
 	</PanelInset>
 
 	{#if termsRetry}
