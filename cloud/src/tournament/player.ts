@@ -215,7 +215,7 @@ export async function handleTournamentSignup(
 		.bind(session.data.user_id)
 		.first<{ discord_id: string; display_name: string | null }>();
 	if (!user) {
-		return errorResponse("Not found", 404, cors, "TOURNAMENT_NOT_FOUND");
+		return errorResponse("User not found", 404, cors, "USER_NOT_FOUND");
 	}
 
 	// Compute next swiss_seed for the chosen division. Seeds aren't dense

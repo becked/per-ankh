@@ -461,7 +461,8 @@ interface ViewerTournament {
 
 // The 404 for a tournament that doesn't exist, and for one the setup gate hides
 // from the viewer. One response for both, so a hidden tournament's existence
-// doesn't leak. The admin handlers and the export answer it too.
+// doesn't leak. The admin handlers, the export, and the signup and withdraw
+// handlers answer it too.
 export function tournamentNotFound(cors: Record<string, string>): Response {
 	return errorResponse(
 		"Tournament not found",
@@ -2523,8 +2524,6 @@ export async function loadUserIdentitiesForMatches(
 	return map;
 }
 
-// Admin-only per-slot Discord identity threaded into serializeMatch: the raw
-// handle (substitute editor) plus the numeric id (sesh `<@id>` mentions).
 interface MatchWithRound {
 	match: MatchRow;
 	round: RoundRow;

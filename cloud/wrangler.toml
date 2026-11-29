@@ -398,7 +398,7 @@ SEASON_VIEW_PER_HOUR = "600"
 # meets, so pooling would halve its headroom against itself.
 #
 # One read per home page load, so 600 is 600 loads an hour — this page's own
-# fan-out, not a number copied across. Home also spends 3 tournament_view slots
+# fan-out, not a number copied across. Home also spends 1 tournament_view slot
 # and 1 season_view per load, so anon_read stays what actually bounds it.
 HOME_SUMMARY_VIEW_PER_HOUR = "600"
 

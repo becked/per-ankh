@@ -27,8 +27,9 @@ export const TOURNAMENT_ADMIN_ACTIONS_PER_HOUR = 30;
 export const TOURNAMENT_SCHEDULE_ACTIONS_PER_HOUR = 60;
 
 // Per-IP budget for the tournament page reads: the page read, detail,
-// standings, bracket, rounds, matches, match detail, both stats endpoints, and
-// the profile Tournaments tab. Scraper User-Agents bypass.
+// standings, bracket, rounds, matches, match detail, all three stats
+// endpoints, the video archive, and the profile Tournaments tab. Scraper
+// User-Agents bypass.
 //
 // Counted in *reads*, and every read charges — there is no cheaper class of
 // read and no caller who pays less (see enforceReadRateLimit). A cold

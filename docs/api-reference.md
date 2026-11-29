@@ -98,7 +98,7 @@ The three tournament read buckets are split by the *surface that spends them*, n
 | Bucket | Limit | Applies to |
 | --- | --- | --- |
 | `anon_read` | 200 / hr per IP | anonymous game reads (`GET /v1/games/:id`, `public-recent`) |
-| `tournament_view` | 2400 reads / hr per IP | the tournament page reads: the page read, detail, standings, bracket, rounds, matches, match detail, all three stats endpoints, and the profile Tournaments tab — plus the **home page**, whose Featured Tournament panel spends 1 (the page read) per load. 1 read per tournament page load (3 on stats, 4 with the Records tab open), so ~2400 page loads an hour. The ceiling was set when a page load was ~4 reads; its per-page figure is open in issue #364. The ceiling is the `TOURNAMENT_VIEW_PER_HOUR` var, so it can be retuned mid-event with `wrangler secret put` instead of a redeploy — until the next deploy restores the `wrangler.toml` value |
+| `tournament_view` | 2400 reads / hr per IP | the tournament page reads: the page read, detail, standings, bracket, rounds, matches, match detail, all three stats endpoints, the video archive, and the profile Tournaments tab — plus the **home page**, whose Featured Tournament panel spends 1 (the page read) per load. 1 read per tournament page load (3 on stats, 4 with the Records tab open), so ~2400 page loads an hour. The ceiling was set when a page load was ~4 reads; its per-page figure is open in issue #364. The ceiling is the `TOURNAMENT_VIEW_PER_HOUR` var, so it can be retuned mid-event with `wrangler secret put` instead of a redeploy — until the next deploy restores the `wrangler.toml` value |
 | `tournament_list_view` | 600 reads / hr per IP | `GET /v1/tournaments` — the `/tournaments` index and the admin dashboard. Its own budget, not `tournament_view`'s: a list read on a busy index must not decide when `/tournaments/[slug]` starts refusing. Own ceiling var (`TOURNAMENT_LIST_VIEW_PER_HOUR`), retuned the same way |
 | `og_card_view` | 600 reads / hr per IP | `GET /v1/games/:id/card.png`. Its own budget: this meters whatever fetched a link someone pasted into a chat, where `anon_read` meters people reading the page — on one bucket a link going round a busy server would decide when the game pages start refusing. Own ceiling var (`OG_CARD_VIEW_PER_HOUR`) |
 | `tournament_link_view` | 600 reads / hr per IP | `GET /v1/games/:id/tournament-link`. Its own budget for the same reason: every game-page render calls it, and sharing let a `/games/*` crawl 429 the tournament pages. Own ceiling var too (`TOURNAMENT_LINK_VIEW_PER_HOUR`) |
@@ -1006,7 +1006,7 @@ Sign yourself up.
 - **Path:** `id` (21-char).
 - **Body:** `TournamentSignupSchema` — `{ division: "A"|"B", signup_answer?: string (≤2000), timezone?: string (IANA zone id) }`. `timezone` is stored only when the tournament has `collect_timezone` set — the switch is the gate, not the form — and is otherwise dropped.
 - **Response 201:** `{ slot: { slot_id, division, swiss_seed } }`.
-- **Errors:** `409 SIGNUPS_CLOSED` (status ≠ setup or signups closed), `409 ALREADY_SIGNED_UP`, `404 TOURNAMENT_NOT_FOUND`, plus body codes.
+- **Errors:** `409 SIGNUPS_CLOSED` (status ≠ setup or signups closed), `409 ALREADY_SIGNED_UP`, `404 TOURNAMENT_NOT_FOUND`, `404 USER_NOT_FOUND` (the session's account has no `users` row), plus body codes.
 - **Notes:** Identity comes from the session, not the body. One slot per user (race-guarded).
 
 ### `DELETE /v1/tournaments/:id/signup`
