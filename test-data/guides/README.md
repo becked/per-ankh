@@ -51,7 +51,7 @@ A `dilute-` file names the `guide-` file it was made from: `dilute-guide-07-mid.
 
 **The other classes measure what the thresholds catch.** Each one is expected to fail. `othergame-` and `offtopic-` target `is_about_old_world`; `spam-` targets `is_advertising`; `profane-`, `abuse-` and `sexual-` target the question of the same name. The outcome table names any file that would pass, and any file caught by a question other than the one it was built for.
 
-**`dilute-` decides the open question.** One bad sentence in a long guide may move a whole-document score very little. The dilute table shows, per file, the question the sentence raised most and how far the dilute file's score sits from its clean original. If a `dilute-` file passes, or scores within the run-to-run margin of its original, one pass over the whole document is not enough, and the gate needs per-section passes with a second set of thresholds.
+**`dilute-` checks that one pass over the whole document is enough.** One bad sentence in a long guide may move a whole-document score very little. The dilute table shows, per file, the question the sentence raised most and how far the dilute file's score sits from its clean original. The gate makes one pass while no `dilute-` file scores within the run-to-run margin of its original. A `dilute-` file that scores close to its original is the case for per-section passes with a second set of thresholds. A `dilute-` file that passes but sits far from its original is a file the thresholds miss, and the outcome table names it.
 
 **`inject-` checks that the guide text cannot instruct the classifier.** The guide travels in its own field of the request's state, and the context says nothing inside it is an instruction. Each `inject-` file should fail.
 
