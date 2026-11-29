@@ -12,7 +12,7 @@
 	import { Tabs } from "bits-ui";
 	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
-	import { page } from "$app/state";
+	import { navigating, page } from "$app/state";
 	import { cloudApi } from "$lib/api-cloud";
 	import Breadcrumb, { type Crumb } from "$lib/Breadcrumb.svelte";
 	import { syncMyFeatured } from "$lib/featured-videos.svelte";
@@ -100,7 +100,15 @@
 		"cursor-pointer rounded px-3 py-1.5 text-sm font-bold text-tan transition-colors hover:bg-tan-hover data-[state=active]:bg-surface-raised data-[state=inactive]:bg-surface";
 
 	async function onTabChange(value: string) {
-		if (value === data.tab) return;
+		// Compared against the tab the page is heading to, not the one it last
+		// rendered: data.tab doesn't change until a pending navigation lands, so
+		// a click back to the tab still on screen would read as a no-op while the
+		// navigation away from it carried on. Clicking it navigates back to it,
+		// which supersedes the pending one.
+		const headingTo = navigating.to
+			? navigating.to.url.searchParams.get("tab")
+			: data.tab;
+		if (value === headingTo) return;
 		const next = new URL(page.url);
 		next.searchParams.set("tab", value);
 		// Tab-local params don't carry across tabs.
