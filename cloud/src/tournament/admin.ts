@@ -85,6 +85,7 @@ import {
 	CANONICAL_SCRIPT_OPTIONS,
 } from "./canonical-map-options";
 import { scriptOptionsKey } from "./canonical-maps";
+import { tournamentNotFound } from "./public";
 import type { Division, MapPoolEntry, MatchRef, Phase, SlotRef } from "./types";
 import type { EventsEnv } from "../d1";
 
@@ -299,15 +300,7 @@ async function authedTournament(
 	}
 	const tournament = await loadTournamentById(env, tournamentId);
 	if (!tournament) {
-		return {
-			ok: false,
-			response: errorResponse(
-				"Tournament not found",
-				404,
-				cors,
-				"TOURNAMENT_NOT_FOUND",
-			),
-		};
+		return { ok: false, response: tournamentNotFound(cors) };
 	}
 	return { ok: true, tournament, userId: session.data.user_id };
 }
@@ -989,12 +982,7 @@ export async function handleDeleteTournament(
 
 	const tournament = await loadTournamentById(env, tournamentId);
 	if (!tournament) {
-		return errorResponse(
-			"Tournament not found",
-			404,
-			cors,
-			"TOURNAMENT_NOT_FOUND",
-		);
+		return tournamentNotFound(cors);
 	}
 
 	const siteAdmin = await isSiteAdmin(env, session);

@@ -457,10 +457,10 @@ interface ViewerTournament {
 	tournament: TournamentRow;
 }
 
-// The 404 a per-tournament read answers for a missing tournament and for one
-// the setup gate hides. One response for both, so a hidden tournament's
-// existence doesn't leak.
-function tournamentNotFound(cors: Record<string, string>): Response {
+// The 404 for a tournament that doesn't exist, and for one the setup gate hides
+// from the viewer. One response for both, so a hidden tournament's existence
+// doesn't leak. The admin handlers and the export answer it too.
+export function tournamentNotFound(cors: Record<string, string>): Response {
 	return errorResponse(
 		"Tournament not found",
 		404,
