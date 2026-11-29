@@ -25,7 +25,8 @@
 //
 // Beside the three, the vocabulary they are built from is exported where a
 // second surface has to ask the same question in the same words:
-// COMPOSITION_GAME_IDS_SQL, remoteGameModeSql, and noChallengeRunsSql — the
+// COMPOSITION_GAME_IDS_SQL (and compositionSql, the expression built from
+// it), remoteGameModeSql, and noChallengeRunsSql — the
 // last read by every surface that counts games as games played and so has to
 // leave challenge runs out: the home page's discovery feed
 // (handlePublicRecentGames), the played-games board (stats/handlers.ts) and the
@@ -172,6 +173,19 @@ export const COMPOSITION_GAME_IDS_SQL: Record<GameComposition, string> = {
 	single_player:
 		"SELECT game_id FROM player_summaries GROUP BY game_id HAVING SUM(is_human) = 1",
 };
+
+// Which composition a game is, as a SQL expression over the caller's game_id
+// column — 'duel', 'ffa', 'single_player', or NULL for a game that is none of
+// them. Built from the three fragments above rather than restating them, so a
+// seat grouped by composition and a /stats slice cut by it are the same test.
+// The three are disjoint (one human, two seats both human, three or more
+// humans), so the order of the arms decides nothing.
+export function compositionSql(gameIdColumn: string): string {
+	const arms = (
+		Object.entries(COMPOSITION_GAME_IDS_SQL) as [GameComposition, string][]
+	).map(([name, ids]) => `WHEN ${gameIdColumn} IN (${ids}) THEN '${name}'`);
+	return `CASE ${arms.join(" ")} END`;
+}
 
 // The composition fragment a *caller-supplied* name selects, or null when it
 // names none. The /stats resolver indexes COMPOSITION_GAME_IDS_SQL directly

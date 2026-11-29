@@ -162,6 +162,17 @@ function bundle(over: Partial<ChartBundleCore> = {}): ChartBundleCore {
 			{ bucket: "≤25", games: 40, wins: 26, rate: 0.65 },
 			{ bucket: "never", games: 90, wins: 28, rate: 0.311 },
 		],
+		turnOrder: [
+			{
+				composition: "duel",
+				turn_style: "TURNSTYLE_STRICT",
+				simultaneous_opening: false,
+				position: "first",
+				games: 60,
+				wins: 27,
+				victories: { VICTORY_POINTS: 20, VICTORY_CONQUEST: 7 },
+			},
+		],
 		techFirst: [{ nation: "__all__", tech: "TECH_TRAPPING", count: 150 }],
 		techTiming: [
 			{ nation: "__all__", tech: "TECH_TRAPPING", median_turn: 8, count: 150 },
