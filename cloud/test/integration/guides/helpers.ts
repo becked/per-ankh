@@ -110,10 +110,11 @@ export function publishGuide(
 export function uploadGuideImage(
 	user: TestUser,
 	guideId: string,
+	bytes?: Uint8Array,
 ): Promise<Response> {
 	return postMultipart({
 		path: `/v1/guides/${guideId}/images`,
-		form: screenshotForm(),
+		form: screenshotForm({ bytes }),
 		as: user,
 	});
 }

@@ -36,7 +36,6 @@
 		DownscaleFailure,
 		downscaleToStoredVariant,
 	} from "$lib/screenshots/downscale";
-	import { MIN_LONG_EDGE } from "$lib/screenshots/stored-variant";
 	import Terms from "$lib/terms/Terms.svelte";
 	import {
 		COMPACT_BTN,
@@ -206,10 +205,6 @@
 			uploads++;
 			try {
 				const variant = await downscaleToStoredVariant(file);
-				if (Math.max(variant.width, variant.height) < MIN_LONG_EDGE) {
-					error = `Images need to be at least ${MIN_LONG_EDGE} px on the long edge. That one came out ${variant.width}×${variant.height}.`;
-					continue;
-				}
 				const form = new FormData();
 				form.append("image", variant.webp, "image.webp");
 				const { image } = await cloudApi.uploadGuideImage(guideId, form);

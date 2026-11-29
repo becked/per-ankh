@@ -15,6 +15,7 @@ import {
 } from "../../helpers/assertions";
 import { acceptTerms, makeUser, type TestUser } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
+import { tooSmallScreenshotBytes } from "../../helpers/screenshot-image";
 import {
 	createGuide,
 	installClefStub,
@@ -440,6 +441,16 @@ describe("POST /v1/guides/:id/images", () => {
 			type: "image",
 			attrs: { src: image.url, width: 320, height: 240 },
 		});
+	});
+
+	it("stores an image under the screenshot upload's long-edge floor", async () => {
+		const user = await author();
+		const guide = await createGuide(user);
+		const { image } = await expectOk<UploadedImage>(
+			await uploadGuideImage(user, guide.guide_id, tooSmallScreenshotBytes()),
+		);
+		expect(image).toMatchObject({ width: 320, height: 240 });
+		expect(clef.calls).toHaveLength(1);
 	});
 
 	it("refuses an image src naming no image of this guide", async () => {

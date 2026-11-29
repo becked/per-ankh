@@ -193,6 +193,10 @@ const MAX_PIXELS = Math.floor(CLEF_MAX_DECODED_BYTES / 4);
 // (guides/handlers.ts), which store the same variant behind the same request
 // and the same bands.
 //
+// The long-edge floor is the caller's. A screenshot passes MIN_LONG_EDGE
+// because the strip tile and the thumbnail upscale whatever is stored. A guide
+// image passes null because the article renders it at its own size.
+//
 // The bytes are read once. Everything downstream — the dimensions, the
 // classifier verdict, the stored object — is this same buffer, so the verdict
 // binds what R2 holds rather than a separate copy of it.
@@ -213,6 +217,7 @@ export async function screenImagePart(
 	imagePart: unknown,
 	cors: Record<string, string>,
 	logContext: Record<string, unknown>,
+	minLongEdge: number | null,
 ): Promise<
 	{ ok: true; image: ScreenedImage } | { ok: false; response: Response }
 > {
@@ -235,9 +240,9 @@ export async function screenImagePart(
 	const bytes = new Uint8Array(await imagePart.arrayBuffer());
 	const size = readWebpSize(bytes);
 	if (!size) return refuse("Image must be a WebP", 400, "INVALID_IMAGE");
-	if (Math.max(size.width, size.height) < MIN_LONG_EDGE) {
+	if (minLongEdge != null && Math.max(size.width, size.height) < minLongEdge) {
 		return refuse(
-			`Screenshots must be at least ${MIN_LONG_EDGE} px on the long edge`,
+			`Screenshots must be at least ${minLongEdge} px on the long edge`,
 			400,
 			"IMAGE_TOO_SMALL",
 		);
@@ -414,9 +419,13 @@ export async function handleScreenshotUpload(
 		caption = parsed.output === "" ? null : parsed.output;
 	}
 
-	const screened = await screenImagePart(env, form.get("image"), cors, {
-		game_id: gameId,
-	});
+	const screened = await screenImagePart(
+		env,
+		form.get("image"),
+		cors,
+		{ game_id: gameId },
+		MIN_LONG_EDGE,
+	);
 	if (!screened.ok) return screened.response;
 	const { bytes, size, answers, verdict, tripped } = screened.image;
 

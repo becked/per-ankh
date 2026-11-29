@@ -703,8 +703,10 @@ export async function handleDeleteGuide(
 // POST /v1/guides/:id/images — multipart: an `image` part carrying the WebP
 // the browser re-encoded, the stored variant a game screenshot uses.
 //
-// Screened by the screenshot gate unchanged (screenImagePart). Only an accept
-// is stored. An image in the review band is refused rather than queued:
+// Screened by the screenshot gate (screenImagePart) with no long-edge floor.
+// The floor exists for the screenshot strip's tile, which upscales a small
+// image. The article renders a guide image at its own size, so a small crop
+// is fine there. Only an accept is stored. An image in the review band is refused rather than queued:
 // guide text has no admin review step, and an image waiting on one would be a
 // hole in a published guide.
 export async function handleGuideImageUpload(
@@ -766,9 +768,13 @@ export async function handleGuideImageUpload(
 	} catch {
 		return errorResponse("Invalid multipart body", 400, cors, "INVALID_FORM");
 	}
-	const screened = await screenImagePart(env, form.get("image"), cors, {
-		guide_id: guideId,
-	});
+	const screened = await screenImagePart(
+		env,
+		form.get("image"),
+		cors,
+		{ guide_id: guideId },
+		null,
+	);
 	if (!screened.ok) return screened.response;
 	const { bytes, size, verdict, tripped } = screened.image;
 	if (verdict !== "accept") {
