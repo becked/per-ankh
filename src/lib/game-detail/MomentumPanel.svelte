@@ -7,6 +7,7 @@
 	import { fade } from "svelte/transition";
 	import type { ChartOption, ECharts } from "$lib/echarts";
 	import type { EventLog } from "$lib/types/EventLog";
+	import type { MomentumSummary } from "$lib/api-cloud";
 	import {
 		CHART_THEME,
 		CHART_REFERENCE_LINE_COLOR,
@@ -22,12 +23,15 @@
 		a,
 		b,
 		eventLogs = [],
+		summary = null,
 	}: {
 		curve: MomentumCurve;
 		/** The two duellists, curve orientation: p = P(`a` wins). */
 		a: DetailPlayer;
 		b: DetailPlayer;
 		eventLogs?: EventLog[];
+		/** The Worker's written summary (issue #406); null shows none. */
+		summary?: MomentumSummary | null;
 	} = $props();
 
 	// The card has two sides — the chart and the notes on how it's computed —
@@ -136,6 +140,18 @@
 			},
 		],
 	});
+
+	// A turning point pins the panel on its range's last turn. The Worker
+	// scored the same curve, so the turn is a point of this one; the last point
+	// at or before it covers a blob reparsed since the summary was written,
+	// which nothing regenerates.
+	function pointIndexAt(turn: number): number {
+		let at = 0;
+		curve.points.forEach((pt, i) => {
+			if (pt.turn <= turn) at = i;
+		});
+		return at;
+	}
 
 	function wireChart(chart: ECharts): void {
 		chart.on("updateAxisPointer", (e) => {
@@ -448,6 +464,36 @@
 					</div>
 				{:else}
 					<Chart option={chartOption} height="280px" onReady={wireChart} />
+
+					{#if summary}
+						<div class="mt-2">
+							<p class="text-sm text-bright">{summary.headline}</p>
+							{#if summary.points.length > 0}
+								<div
+									class="mb-1 mt-2 text-[11px] font-bold uppercase tracking-wide text-tan"
+								>
+									Turning points
+								</div>
+								{#each summary.points as point (point.start_turn)}
+									{@const at = pointIndexAt(point.end_turn)}
+									<button
+										type="button"
+										onclick={() => (pinned = at)}
+										aria-pressed={pinned === at}
+										class="flex w-full cursor-pointer items-baseline gap-2 rounded-sm px-1 py-0.5 text-left text-xs transition-colors hover:bg-surface-hover {pinned ===
+										at
+											? 'bg-surface-raised'
+											: ''}"
+									>
+										<span class="w-20 flex-none font-mono tabular-nums text-tan"
+											>T{point.start_turn}–T{point.end_turn}</span
+										>
+										<span class="text-bright">{point.sentence}</span>
+									</button>
+								{/each}
+							{/if}
+						</div>
+					{/if}
 
 					<!-- Detail for the hovered / pinned turn -->
 					<div

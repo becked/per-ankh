@@ -294,6 +294,15 @@ export interface GameListItem {
 	players?: GameListPlayer[];
 }
 
+// A two-human game's momentum summary (issue #406): a headline and up to five
+// turning points, written once by the Worker from the curve's largest swings
+// (cloud/src/momentum-summary/). Each point is a turn range on the curve and
+// one sentence about it, in turn order.
+export interface MomentumSummary {
+	headline: string;
+	points: { start_turn: number; end_turn: number; sentence: string }[];
+}
+
 export interface CollectionInfo {
 	collection_id: number;
 	name: string;
@@ -1406,6 +1415,9 @@ export const cloudApi = {
 			// see gameCardImageUrl for what the other covers.
 			// Optional for the same legacy/observer safety as the fields above.
 			updated_at?: string | null;
+			// The momentum panel's written summary, once the Worker has stored
+			// one (issue #406). Absent until then.
+			momentum_summary?: MomentumSummary;
 		}
 	> => {
 		const res = await request(`/games/${id}`, opts);
@@ -1421,6 +1433,7 @@ export const cloudApi = {
 				user_slug?: string | null;
 				display_name?: string | null;
 				updated_at?: string | null;
+				momentum_summary?: MomentumSummary;
 			}
 		>;
 	},
