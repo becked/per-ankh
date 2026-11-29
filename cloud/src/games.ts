@@ -61,6 +61,20 @@ import {
 } from "./online-ids";
 import { momentumCurve } from "./momentum";
 import { MOMENTUM_MODEL_VERSION } from "./generated/momentum";
+import {
+	generateMomentumSummary,
+	type MomentumSummaryEnv,
+} from "./momentum-summary/generate";
+import {
+	loadMomentumSummaryForGame,
+	momentumSummaryInsert,
+	storedSummary,
+	SUMMARY_COLUMNS_SQL,
+	SUMMARY_JOIN_SQL,
+	summaryMayBeAttempted,
+	type MomentumSummaryRow,
+	type SummaryColumns,
+} from "./momentum-summary/store";
 import { beginR2Op, logError, logWarn, setLogField } from "./log";
 import {
 	gameScreenshotInsert,
@@ -102,7 +116,13 @@ import {
 import type { Verdict } from "./challenges/types";
 import type { QueryableD1, EventsEnv } from "./d1";
 
-export interface GamesEnv extends SessionEnv, EventsEnv, ScreenshotStorageEnv {
+export interface GamesEnv
+	extends
+		SessionEnv,
+		EventsEnv,
+		ScreenshotStorageEnv,
+		// GET /v1/games/:id writes the momentum summary (issue #406).
+		MomentumSummaryEnv {
 	SHARE_BUCKET: R2Bucket;
 	SHARE_DB: QueryableD1;
 	ALLOWED_ORIGINS: string;
@@ -2097,6 +2117,9 @@ export async function handleGameUpload(
 		screenshots: [],
 		reports: [],
 	};
+	// And the momentum summary: the cascade takes it too, and nothing
+	// replaces a stored one, a reparse included (issue #406).
+	let existingMomentumSummary: MomentumSummaryRow | null = null;
 	if (existing) {
 		const cmp = compareSemver(blob.parser_version, existing.parser_version);
 		if (cmp <= 0) {
@@ -2189,6 +2212,10 @@ export async function handleGameUpload(
 
 		existingSubmission = await loadSubmissionForGame(env.SHARE_DB, gameId);
 		existingScreenshots = await loadScreenshotsForGame(env.SHARE_DB, gameId);
+		existingMomentumSummary = await loadMomentumSummaryForGame(
+			env.SHARE_DB,
+			gameId,
+		);
 
 		// The claim itself, read back from the flag that records it. Not
 		// `existing.user_nation`, which is derived from it:
@@ -2428,6 +2455,14 @@ export async function handleGameUpload(
 		allStatements.push(
 			env.SHARE_DB.prepare(screenshotReportInsert.sql).bind(
 				...screenshotReportInsert.bindings(r),
+			),
+		);
+	}
+	// The momentum summary, back verbatim for the same reason.
+	if (existingMomentumSummary) {
+		allStatements.push(
+			env.SHARE_DB.prepare(momentumSummaryInsert.sql).bind(
+				...momentumSummaryInsert.bindings(existingMomentumSummary),
 			),
 		);
 	}
@@ -3239,42 +3274,48 @@ export async function handleGameDetail(
 		            ORDER BY ps.player_index ASC LIMIT 1
 		        )) AS user_nation,
 		        ${displayNameSql("u")} AS user_display_name,
-		        u.slug AS user_slug
+		        u.slug AS user_slug,
+		        ${SUMMARY_COLUMNS_SQL}
 		 FROM games g
 		 JOIN users u ON g.user_id = u.user_id
+		 ${SUMMARY_JOIN_SQL}
 		 WHERE g.game_id = ?`,
 	)
 		.bind(gameId)
-		.first<{
-			user_id: string;
-			is_public: number;
-			display_name: string | null;
-			// Part of the blob cache key — see cacheKey in blob-cache.ts.
-			parser_version: string;
-			// Bumped by every writer of this game's ROW, the admin reindex
-			// included — not by a change to another table the card reads.
-			// Returned below so the page can version its og:image URL — see
-			// buildMeta in src/routes/games/[id]/+layout.ts.
-			updated_at: string;
-			user_nation: string | null;
-			// Raw uploader choice (un-COALESCE'd); null = observer upload.
-			// Distinct from user_nation above, which falls back to the first
-			// human for display. Read by the map view to pick the player the
-			// chrome opens on, NOT by the reparse — that round-trips
-			// uploader_player_index below, which a mirror matchup can't blur.
-			uploader_nation: string | null;
-			// The claimed seat's player_index, from the is_uploader flag the
-			// summaries carry. Null on an observer upload — the nation above
-			// is null for the same reason, but matching a nation back to a
-			// seat can't tell two humans on the same nation apart, so the
-			// index is what a client editing the pick checks against.
-			uploader_player_index: number | null;
-			user_won: number | null;
-			user_display_name: string;
-			// Prefixed: these fields are spread onto the blob, which already
-			// carries the game's own identity (see the transform below).
-			user_slug: string | null;
-		}>();
+		// The momentum summary's columns ride on this read rather than a
+		// query of their own, so serving it adds no round trip.
+		.first<
+			{
+				user_id: string;
+				is_public: number;
+				display_name: string | null;
+				// Part of the blob cache key — see cacheKey in blob-cache.ts.
+				parser_version: string;
+				// Bumped by every writer of this game's ROW, the admin reindex
+				// included — not by a change to another table the card reads.
+				// Returned below so the page can version its og:image URL — see
+				// buildMeta in src/routes/games/[id]/+layout.ts.
+				updated_at: string;
+				user_nation: string | null;
+				// Raw uploader choice (un-COALESCE'd); null = observer upload.
+				// Distinct from user_nation above, which falls back to the first
+				// human for display. Read by the map view to pick the player the
+				// chrome opens on, NOT by the reparse — that round-trips
+				// uploader_player_index below, which a mirror matchup can't blur.
+				uploader_nation: string | null;
+				// The claimed seat's player_index, from the is_uploader flag the
+				// summaries carry. Null on an observer upload — the nation above
+				// is null for the same reason, but matching a nation back to a
+				// seat can't tell two humans on the same nation apart, so the
+				// index is what a client editing the pick checks against.
+				uploader_player_index: number | null;
+				user_won: number | null;
+				user_display_name: string;
+				// Prefixed: these fields are spread onto the blob, which already
+				// carries the game's own identity (see the transform below).
+				user_slug: string | null;
+			} & SummaryColumns
+		>();
 	if (!row) return errorResponse("Not found", 404, cors, "NOT_FOUND");
 
 	const isOwner = session?.data.user_id === row.user_id;
@@ -3359,6 +3400,7 @@ export async function handleGameDetail(
 	// name — no meaningful new PII. FullGameData is a looseObject schema so
 	// the extra top-level fields are non-breaking.
 	const parsed = JSON.parse(new TextDecoder().decode(decompressed)) as unknown;
+	const momentumSummary = storedSummary(row);
 	const baseBlob = isOwner
 		? { ...(parsed as Record<string, unknown>), is_public: isPublic }
 		: (stripOnlineIds(parsed) as Record<string, unknown>);
@@ -3381,8 +3423,26 @@ export async function handleGameDetail(
 		// non-owner alike: the <head> is rendered the same for both, and the
 		// card itself is public.
 		updated_at: row.updated_at,
+		// The momentum panel's written summary, to everyone who can view the
+		// game, once one is stored (issue #406). Absent until then.
+		...(momentumSummary ? { momentum_summary: momentumSummary } : {}),
 	};
 	const bodyText = JSON.stringify(transformed);
+
+	// With no summary stored, a signed-in view starts an attempt after the
+	// response is built, from the blob already in hand. A view served from the
+	// shared cache never reaches here and starts nothing; the owner's response
+	// is never stored and a signed-in non-owner's fills a per-cookie entry, so
+	// both reach it. The view that starts an attempt does not show its result.
+	if (session && summaryMayBeAttempted(row)) {
+		ctx.waitUntil(
+			generateMomentumSummary(env, {
+				gameId,
+				parserVersion: row.parser_version,
+				blob: parsed,
+			}),
+		);
+	}
 
 	// Vary: Cookie keeps the shared-cache key correct, and Workers Cache
 	// honors it with no allowlist (`[cache]`, cloud/wrangler.toml). Scrapers
