@@ -15,9 +15,10 @@
 	// anywhere on the card.
 	//
 	// The home payload carries the author; the profile payload does not, since
-	// every guide there is that one user's. The author row renders when the
-	// guide has one, and the date pill stays right-aligned without it, as on
-	// VideoCard. The excerpt is empty for a guide with no text, only images.
+	// every guide there is that one user's. With an author, the date pill sits
+	// across from the author under the title. Without one, the pill sits alone
+	// above the title, right-aligned, as on VideoCard's profile cards. The
+	// excerpt is empty for a guide with no text, only images.
 	//
 	// A draft, on its author's own tab, has no page and no publish date. Its
 	// card opens the editor, and the date pill reads "Draft".
@@ -37,7 +38,20 @@
 	const draft = $derived("published" in guide ? guide : null);
 	const published = $derived("published" in guide ? null : guide);
 	const title = $derived(draft ? guideDisplayTitle(draft.title) : guide.title);
+	const author = $derived(published?.author ?? null);
 </script>
+
+<!-- "Draft" is a status word, set like the status on TournamentRowCard and
+     ChallengeRowCard; a date stays as written. -->
+{#snippet datePill()}
+	<span
+		class="ml-auto shrink-0 rounded bg-amber-700/40 px-1.5 py-0.5 text-xs text-amber-300 {published
+			? ''
+			: 'uppercase tracking-wide'}"
+	>
+		{published ? formatDate(published.first_published_at) : "Draft"}
+	</span>
+{/snippet}
 
 <div
 	class="relative flex h-full flex-col rounded-lg bg-surface-raised p-3 transition duration-150 hover:-translate-y-0.5 hover:shadow-lg"
@@ -52,31 +66,30 @@
 		class="absolute inset-0 z-10 rounded-lg"
 		aria-label={title}
 	></a>
-	<span class="font-bold text-gray-200">{title}</span>
-	<!-- Author (left) + first-publish date or "Draft" (right), the date pill
-	     RecentSaveCard and VideoCard put at the right of their header. -->
-	<div class="mt-1 flex items-center gap-2 text-xs text-tan">
-		{#if published?.author}
+	{#if author}
+		<span class="font-bold text-gray-200">{title}</span>
+		<!-- Author (left) + first-publish date (right), the date pill
+		     RecentSaveCard and VideoCard put at the right of their header. -->
+		<div class="mt-1 flex items-center gap-2 text-xs text-tan">
 			<ProfileLink
-				userId={published.author.user_id}
-				slug={published.author.slug}
+				userId={author.user_id}
+				slug={author.slug}
 				tab="guides"
 				class="relative z-20 flex items-center gap-1.5 hover:text-orange"
 			>
-				<PlayerAvatar avatarUrl={published.author.avatar_url} size={16} />
-				{published.author.display_name}
+				<PlayerAvatar avatarUrl={author.avatar_url} size={16} />
+				{author.display_name}
 			</ProfileLink>
-		{/if}
-		<!-- "Draft" is a status word, set like the status on TournamentRowCard
-		     and ChallengeRowCard; a date stays as written. -->
-		<span
-			class="ml-auto shrink-0 rounded bg-amber-700/40 px-1.5 py-0.5 text-xs text-amber-300 {published
-				? ''
-				: 'uppercase tracking-wide'}"
-		>
-			{published ? formatDate(published.first_published_at) : "Draft"}
-		</span>
-	</div>
+			{@render datePill()}
+		</div>
+	{:else}
+		<!-- The first-publish date or "Draft" alone, right-aligned above the
+		     title, as VideoCard's header is on a profile's Videos tab. -->
+		<div class="mb-1 flex">
+			{@render datePill()}
+		</div>
+		<span class="font-bold text-gray-200">{title}</span>
+	{/if}
 	{#if guide.excerpt}
 		<p class="mt-2 line-clamp-3 text-sm text-gray-400">
 			{guide.excerpt}
