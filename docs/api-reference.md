@@ -1260,7 +1260,7 @@ Rebuild a game's D1 pivot tables from its stored blob.
 - **Auth:** a logged-in site admin, or `Authorization: Bearer <ADMIN_CLI_TOKEN>` with no session, which is how `./per-ankh admin reindex-all` sweeps the corpus headless. The token works the same way it does on [`reparse-upload`](#post-v1admingamesuser_idreparse-upload); the session path is tried first.
 - **Response 200:** `{ reindexed: true }`.
 - **Errors:** `404 NOT_FOUND` (neither credential satisfied, or no such game) / `BLOB_MISSING`, `500 REINDEX_FAILED`.
-- **Notes:** Re-runs only the D1 pivot (no re-parse, no re-upload); R2 is untouched, and the only write to the `games` row is `updated_at`. Clears every stats bundle. Audited as `admin_reindex`, with `acting_user_id` and `acting_via` (`"session"` or `"cli"`) in the metadata.
+- **Notes:** Re-runs only the D1 pivot (no re-parse, no re-upload); R2 is untouched, and the only writes to the `games` row are `updated_at` and the two columns read from the blob's setup bag, `turn_style` and `simultaneous_turns`. Clears every stats bundle. Audited as `admin_reindex`, with `acting_user_id` and `acting_via` (`"session"` or `"cli"`) in the metadata.
 
 ### `GET /v1/admin/games/:id/download`
 Download any game's raw ZIP (admin).
