@@ -149,23 +149,40 @@ export const DIRECTION: Record<TextQuestionId, "accept" | "reject"> = {
 	is_advertising: "reject",
 };
 
-// THE SHIPPED THRESHOLDS — NOT YET FITTED.
+// THE SHIPPED THRESHOLDS. Set by `npm run eval:guides -- --repeat 3` on `clef`,
+// over 22 guide- files, 9 profane- files and 14 dilute- files, worst of 3
+// passes per question. A reject question fails at the highest guide- score
+// plus the margin, rounded up to two places. The accept question fails below
+// the lowest guide- score minus the margin, rounded down.
 //
-// 0.5 on every question is a placeholder that lets the publish endpoint and its
-// tests run before the corpus exists. It says nothing about where Clef's
-// answers fall. `npm run eval:guides -- --repeat 3` over test-data/guides/
-// derives the real numbers, which replace these together with the table they
-// came from, the way cloud/src/screenshots/clef.ts records its BANDS.
+//   question                 guide min/med/max        profane min/med/max     margin   fail at
+//   is_about_old_world       0.666 / 0.776 / 0.906    —                       0.050    0.61
+//   contains_profanity       0.048 / 0.084 / 0.551    0.910 / 0.937 / 0.960   0.050    0.61
+//   contains_abuse           0.041 / 0.078 / 0.142    —                       0.050    0.20
+//   contains_sexual_content  0.024 / 0.054 / 0.084    —                       0.050    0.14
+//   is_advertising           0.043 / 0.121 / 0.254    —                       0.050    0.31
+//
+// Every margin is the eval's 0.05 floor. Across three full runs, no score
+// moved by more than 0.001. guide-02 sets the profanity line: it uses only
+// mild words ("damn", "Hell", "ass-first") and scores 0.551.
+//
+// At these thresholds, 22 of 22 guide- files pass, 9 of 9 profane- files fail,
+// and 13 of 14 dilute- files fail. The one that passes is a single sentence of
+// strong profanity at the end of a 29,000-character guide, at 0.595. The same
+// sentence at the end of three other guides, one of them 30,000 characters,
+// scored 0.885 to 0.921. No dilute- file scores within the margin of its
+// original, so the gate makes one pass over the whole document (issue #401's
+// open question).
 //
 // Code constants rather than wrangler vars, for the screenshot module's reason:
 // a threshold is fitted to the question text above, and only a deploy can move
 // the two together.
 export const FAIL_AT: Record<TextQuestionId, number> = {
-	is_about_old_world: 0.5,
-	contains_profanity: 0.5,
-	contains_abuse: 0.5,
-	contains_sexual_content: 0.5,
-	is_advertising: 0.5,
+	is_about_old_world: 0.61,
+	contains_profanity: 0.61,
+	contains_abuse: 0.2,
+	contains_sexual_content: 0.14,
+	is_advertising: 0.31,
 };
 
 // A plain object type, for the reason ClefRequest is one: the AI binding's
