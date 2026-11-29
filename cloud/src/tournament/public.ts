@@ -1739,10 +1739,12 @@ export async function handleTournamentMatches(
 	const division = url.searchParams.get("division");
 	const slotId = url.searchParams.get("slot_id");
 	// Match status, for a caller that wants the schedule rather than the record.
-	// `?status=pending` is the one that pays: a tournament mid-Swiss is mostly
+	// `?status=pending` narrows the most: a tournament mid-Swiss is mostly
 	// decided matches, and a decided match carries the heaviest `parts` of all
-	// (every sitting it took, plus its casters and streams). Unvalidated like
-	// the four above — an unknown value filters to nothing rather than 400s.
+	// (every sitting it took, plus its casters and streams). No frontend load
+	// sends it; whether the per-resource reads stay is open in issue #364.
+	// Unvalidated like the four above — an unknown value filters to nothing
+	// rather than 400s.
 	const status = url.searchParams.get("status");
 
 	const matchesWithRound = await loadMatchesWithRound(
