@@ -66,8 +66,15 @@
 		class="absolute inset-0 z-10 rounded-lg"
 		aria-label={title}
 	></a>
+	{#if !author}
+		<!-- The first-publish date or "Draft" alone, right-aligned above the
+		     title, as VideoCard's header is on a profile's Videos tab. -->
+		<div class="mb-2 flex">
+			{@render datePill()}
+		</div>
+	{/if}
+	<span class="font-bold text-gray-200">{title}</span>
 	{#if author}
-		<span class="font-bold text-gray-200">{title}</span>
 		<!-- Author (left) + first-publish date (right), the date pill
 		     RecentSaveCard and VideoCard put at the right of their header. -->
 		<div class="mt-1 flex items-center gap-2 text-xs text-tan">
@@ -82,13 +89,6 @@
 			</ProfileLink>
 			{@render datePill()}
 		</div>
-	{:else}
-		<!-- The first-publish date or "Draft" alone, right-aligned above the
-		     title, as VideoCard's header is on a profile's Videos tab. -->
-		<div class="mb-1 flex">
-			{@render datePill()}
-		</div>
-		<span class="font-bold text-gray-200">{title}</span>
 	{/if}
 	{#if guide.excerpt}
 		<p class="mt-2 line-clamp-3 text-sm text-gray-400">
