@@ -5,6 +5,7 @@ export const ssr = false;
 
 import { cloudApi } from "$lib/api-cloud";
 import type { ChallengeRules } from "$lib/challenges/types";
+import { buildSlotMaps } from "$lib/tournament/slot-identity";
 import { safeNext } from "$lib/utils/safe-next";
 import type { PageLoad } from "./$types";
 
@@ -114,9 +115,11 @@ export const load: PageLoad = async ({ url, fetch }) => {
 	if (tournamentMatchId && returnSlug) {
 		// One read, the page read the tournament layout makes (issue #364). Its
 		// match list is the whole tournament's, so observer mode finds the match
-		// there rather than reading it apart, and its standings label the sides.
-		// A match the list lacks belongs to another tournament or none — the case
-		// the match read answered with a 404 — and keeps the trail's name.
+		// there rather than reading it apart, and its standings and bracket label
+		// the sides. The bracket is what names a championship match's sides:
+		// standings list Swiss slots only. A match the list lacks belongs to
+		// another tournament or none — the case the match read answered with a
+		// 404 — and keeps the trail's name.
 		try {
 			const page = await cloudApi.getTournamentPage(returnSlug, { fetch });
 			tournamentName = page.tournament.name;
@@ -127,12 +130,7 @@ export const load: PageLoad = async ({ url, fetch }) => {
 				if (!match) {
 					tournamentError = "Match not found";
 				} else {
-					const labelById: Record<string, string> = {};
-					for (const div of ["A", "B"] as const) {
-						for (const s of page.standings.divisions[div].standings) {
-							if (s.display_name) labelById[s.slot_id] = s.display_name;
-						}
-					}
+					const labelById = buildSlotMaps(page.standings, page.bracket).labels;
 					slotALabel = labelById[match.slot_a_id] ?? "Slot A";
 					slotBLabel = match.slot_b_id
 						? (labelById[match.slot_b_id] ?? "Slot B")
