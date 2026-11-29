@@ -695,15 +695,8 @@ export async function handleTournamentPage(
 	// The rows loadMatches returns, in its order: both reads share the WHERE
 	// and the ORDER BY.
 	const matches = matchesWithRound.map(({ match }) => match);
-	const partsByMatchId = new Map(
-		matches.map((m) => [m.match_id, parseParts(m)]),
-	);
-	const [turnsByGame, identityByUserId, summaryByGamePlayer] =
-		await Promise.all([
-			loadTurnsForMatches(env, matches),
-			loadUserIdentitiesForMatches(env, matches, partsByMatchId),
-			loadPlayerSummaryFieldsForMatches(env, matches),
-		]);
+	const { partsByMatchId, turnsByGame, identityByUserId, summaryByGamePlayer } =
+		await loadMatchLookups(env, matches);
 	const handleBySlotId = adminSlotIdentities(isViewerAdmin, slots);
 
 	return jsonResponse(
@@ -1599,15 +1592,8 @@ export async function handleTournamentBracket(
 		loadMatches(env, tournament.tournament_id),
 	]);
 
-	const partsByMatchId = new Map(
-		matches.map((m) => [m.match_id, parseParts(m)]),
-	);
-	const [turnsByGame, identityByUserId, summaryByGamePlayer] =
-		await Promise.all([
-			loadTurnsForMatches(env, matches),
-			loadUserIdentitiesForMatches(env, matches, partsByMatchId),
-			loadPlayerSummaryFieldsForMatches(env, matches),
-		]);
+	const { partsByMatchId, turnsByGame, identityByUserId, summaryByGamePlayer } =
+		await loadMatchLookups(env, matches);
 	const viewerIsAdmin = await isTournamentAdmin(
 		env,
 		session?.data ?? null,
@@ -1631,6 +1617,33 @@ export async function handleTournamentBracket(
 		200,
 		cors,
 	);
+}
+
+// What the bracket and the match list read off the matches: each match's
+// parts, the linked games' turn counts, and the occupants' identities and
+// pick summaries. Loaded in one wave. The bracket read and the page read both
+// build from these.
+interface MatchLookups {
+	partsByMatchId: Map<string, MatchPart[]>;
+	turnsByGame: Map<string, number>;
+	identityByUserId: Map<string, UserIdentity>;
+	summaryByGamePlayer: Map<string, PickSummary>;
+}
+
+async function loadMatchLookups(
+	env: TournamentPublicEnv,
+	matches: MatchRow[],
+): Promise<MatchLookups> {
+	const partsByMatchId = new Map(
+		matches.map((m) => [m.match_id, parseParts(m)]),
+	);
+	const [turnsByGame, identityByUserId, summaryByGamePlayer] =
+		await Promise.all([
+			loadTurnsForMatches(env, matches),
+			loadUserIdentitiesForMatches(env, matches, partsByMatchId),
+			loadPlayerSummaryFieldsForMatches(env, matches),
+		]);
+	return { partsByMatchId, turnsByGame, identityByUserId, summaryByGamePlayer };
 }
 
 // The bracket body over rows the caller loaded: every slot, round and match of
