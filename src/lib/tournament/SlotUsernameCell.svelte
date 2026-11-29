@@ -2,6 +2,7 @@
 	import type { UserSearchResult } from "$lib/api-cloud";
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import UserAutocomplete from "$lib/ui/UserAutocomplete.svelte";
+	import PencilMark from "$lib/ui/PencilMark.svelte";
 
 	interface Props {
 		slotId: string;
@@ -176,17 +177,7 @@
 				aria-label="Edit / substitute"
 				title="Edit / substitute"
 			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					class="h-3 w-3"
-					viewBox="0 0 20 20"
-					fill="currentColor"
-					aria-hidden="true"
-				>
-					<path
-						d="M2.695 14.763l-1.262 3.154a.5.5 0 00.65.65l3.155-1.262a4 4 0 001.343-.886L17.5 5.501a2.121 2.121 0 00-3-3L3.58 13.42a4 4 0 00-.885 1.343z"
-					/>
-				</svg>
+				<PencilMark class="h-3 w-3" />
 			</button>
 		</span>
 		{#if editAnswer && answer}

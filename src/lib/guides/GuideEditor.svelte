@@ -49,6 +49,7 @@
 	import { formatLongDate } from "$lib/utils/formatting";
 	import { loginBounce } from "$lib/utils/safe-next";
 	import { GUIDE_TEXT_MAX, GUIDE_TITLE_MAX, isGuideLinkHref } from "./content";
+	import { GUIDE_FRAME_CLASS, GUIDE_PAGE_CLASS } from "./classes";
 	import { guideSchemaExtensions } from "./editor-extensions";
 
 	// `guidesHref` is the author's Guides tab, where a deleted guide leaves
@@ -416,8 +417,7 @@
 			content: initial.doc,
 			editorProps: {
 				attributes: {
-					class:
-						"guide-prose min-h-[40vh] rounded bg-surface-deep p-4 focus:outline-none",
+					class: `guide-prose min-h-[40vh] ${GUIDE_PAGE_CLASS} focus:outline-none`,
 				},
 				// Pasted <img> tags point at other hosts, which a save refuses.
 				// Images come in as files instead, through the handler above.
@@ -674,7 +674,7 @@
 		</div>
 	{/if}
 
-	<div bind:this={host}></div>
+	<div bind:this={host} class={GUIDE_FRAME_CLASS}></div>
 
 	<div class="flex justify-end">
 		<button

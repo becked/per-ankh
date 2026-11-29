@@ -25,6 +25,7 @@
 	import CopyButton from "$lib/tournament/CopyButton.svelte";
 	import CopyMark from "$lib/ui/CopyMark.svelte";
 	import CheckMark from "$lib/ui/CheckMark.svelte";
+	import PencilMark from "$lib/ui/PencilMark.svelte";
 	import UserAutocomplete from "$lib/ui/UserAutocomplete.svelte";
 	import SchedulePopover from "$lib/tournament/SchedulePopover.svelte";
 	import { SPRITE_MANIFEST } from "$lib/generated/sprite-manifest";
@@ -821,17 +822,7 @@
 					aria-label="Substitute player"
 					title="Substitute player"
 				>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						class="h-3.5 w-3.5"
-						viewBox="0 0 20 20"
-						fill="currentColor"
-						aria-hidden="true"
-					>
-						<path
-							d="M2.695 14.763l-1.262 3.154a.5.5 0 00.65.65l3.155-1.262a4 4 0 001.343-.886L17.5 5.501a2.121 2.121 0 00-3-3L3.58 13.42a4 4 0 00-.885 1.343z"
-						/>
-					</svg>
+					<PencilMark />
 				</button>
 			{/if}
 		</span>
@@ -1141,21 +1132,7 @@
 						aria-label="Change map"
 						title="Change map"
 					>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							class="h-3.5 w-3.5"
-							fill="none"
-							viewBox="0 0 24 24"
-							stroke="currentColor"
-							stroke-width="2"
-							aria-hidden="true"
-						>
-							<path
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-							/>
-						</svg>
+						<PencilMark />
 					</button>
 				{/if}
 			</div>
@@ -1486,21 +1463,7 @@
 						onclick={openRetroEdit}
 						disabled={busy}
 					>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							class="h-3.5 w-3.5"
-							fill="none"
-							viewBox="0 0 24 24"
-							stroke="currentColor"
-							stroke-width="2"
-							aria-hidden="true"
-						>
-							<path
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-							/>
-						</svg>
+						<PencilMark />
 						{retroEditLabel}
 					</button>
 				{/if}
