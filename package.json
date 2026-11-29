@@ -1,6 +1,6 @@
 {
 	"name": "per-ankh",
-	"version": "2026-11-24-5b068e6",
+	"version": "2026-11-28-ef439cb",
 	"description": "Web analytics for Old World save files",
 	"type": "module",
 	"scripts": {

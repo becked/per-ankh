@@ -1,5 +1,83 @@
 # Changelog
 
+## [2026-11-28-ef439cb] - 2026-11-28
+
+### Features
+
+- (charts) add shared tooltip formatters and round default-row values — [503a050](https://github.com/becked/per-ankh/commit/503a0501a0d166800d50ea5577d6fd6628495cfe)
+- (charts) build per-series tooltips from the shared comparison row — [66be5fc](https://github.com/becked/per-ankh/commit/66be5fcc38b8279f9578c01d1d51c68020f5aada)
+- (stats) give /stats fact tooltips a heading and Label: value lines — [004520e](https://github.com/becked/per-ankh/commit/004520e5c697378ff09969de758ff76b57e50b19)
+- (tournament) give the stats-chart tooltips a heading and Label: value lines — [7d8977a](https://github.com/becked/per-ankh/commit/7d8977ae5464c1d6698687f250baed364808fbfc)
+- (game-detail) give the fact tooltips the shared heading and lines — [4db64e1](https://github.com/becked/per-ankh/commit/4db64e173f52fe5bcd000f7cecda1001a4c7e16b)
+- (game-detail) spell the turn out in the EventRail marker tips — [a363bf1](https://github.com/becked/per-ankh/commit/a363bf1b41b2d0e416b059a84824387854f885af)
+
+### Fixes
+
+- (home) read the saved UTC/local clock in the upcoming inset — [8ea8d4a](https://github.com/becked/per-ankh/commit/8ea8d4adc7cc826fe872edff66c49772ea7f7ec5)
+- (charts) every chart tooltip takes the app's dark surface — [7ca37cd](https://github.com/becked/per-ankh/commit/7ca37cdfc52d0ed033d70543df4f0b4f9627462e)
+- (charts) give every series an explicit color, drop the inert palette key — [74b19d0](https://github.com/becked/per-ankh/commit/74b19d005d454ca0e970346efa97e77991e9162f)
+- (charts) every tooltip row takes one weight and size — [faa5d70](https://github.com/becked/per-ankh/commit/faa5d7030bf55d5ff82e4dfbba07b055ea68283c)
+- (charts) confine every chart tooltip to its chart — [ca85602](https://github.com/becked/per-ankh/commit/ca85602b755b34776f886d3b621394036821c605)
+- (game-detail) wrap the GDP tooltip's ledgers at the chart's width — [7a1e8f1](https://github.com/becked/per-ankh/commit/7a1e8f1df934a7436a71aa3c1a081b107ba67277)
+- (game-detail) escape player names in the empire tooltip — [25413a9](https://github.com/becked/per-ankh/commit/25413a9bc977a60be9eeb7cb0ca1ce5cd1916047)
+- (ui) declare the dark color scheme so native controls follow it — [a9a1245](https://github.com/becked/per-ankh/commit/a9a1245577d5ba998435cb7febd4ad7c58b39fb3)
+- (ui) use font-mono for the bracket record labels — [c2cdbfd](https://github.com/becked/per-ankh/commit/c2cdbfde2ce79021baff9c36157a9e169e56d71d)
+- (cloud) restore the @emnapi entries npm 10 needs in the lockfile — [d4de440](https://github.com/becked/per-ankh/commit/d4de440f8fc8d0215b1ef4e93bb5afd86a19b1be)
+- (tournaments) read the saved clock on the profile tab and share the preference state — [db92f0e](https://github.com/becked/per-ankh/commit/db92f0e652502cd070108705f34338682c93ff5b)
+- (cloud) a failed stats cache delete no longer fails the upload — [10f4b89](https://github.com/becked/per-ankh/commit/10f4b890a0d95897110310ee06e5143fe10663b9)
+- links inside clickable rows navigate through the router — [60dcde5](https://github.com/becked/per-ankh/commit/60dcde59528441772b167b1aeb8aa41b8134d5fe)
+- (cloud) name the selection on a failed global stats fill — [5f70bc6](https://github.com/becked/per-ankh/commit/5f70bc670b0decac3bd11fc712752341f0df4c35)
+- (upload) name a championship match's sides in observer mode — [345fadc](https://github.com/becked/per-ankh/commit/345fadc311cfef9acfe20174389ec006183306db)
+- (home) name a pending championship match's sides in the Upcoming inset — [3f82508](https://github.com/becked/per-ankh/commit/3f82508333fe32b407e7bda478b67e25b77a0005)
+- (cloud) answer signup's missing-user 404 with USER_NOT_FOUND — [ca748c9](https://github.com/becked/per-ankh/commit/ca748c919fd456f5824008843d988cbdecd9d7f7)
+
+### Performance
+
+- (cloud) run independent tournament read loads in one wave — [db6557e](https://github.com/becked/per-ankh/commit/db6557e224131ecb0f045c757a5b878dacc055fd)
+- (cloud) fill the user stats cache after the response — [d36cec8](https://github.com/becked/per-ankh/commit/d36cec890012e7a036c38b1cc73929a6a2e8b171)
+- (cloud) defer every stats cache fill and merge the remaining load waves — [806cb41](https://github.com/becked/per-ankh/commit/806cb41a826681283033fa8199e6588f49ff7a5b)
+- (cloud) add GET /v1/tournaments/:id/page, one read per tournament page — [f5b60fc](https://github.com/becked/per-ankh/commit/f5b60fce27bec6d1703e6195f76eda160c85ccf0)
+- load tournament pages through the page read — [0fe92c3](https://github.com/becked/per-ankh/commit/0fe92c31129968b5deaaef30ed0d0d5616d06ade)
+
+### Other
+
+- drop the claim that most stored blobs are on an old parser — [6fb3ac2](https://github.com/becked/per-ankh/commit/6fb3ac293b4a35eaa9d6548dbe2bfa93e08140a2)
+- record the identity issue work order and the measurements behind it — [b399947](https://github.com/becked/per-ankh/commit/b39994722af2b09245270be9c988241d97e67b56)
+- say the ask retry carries the names a failed match listed — [b39dd0a](https://github.com/becked/per-ankh/commit/b39dd0abddb82f8cd63532cbc49c4e82a350a7eb)
+- (charts) the tooltip shades live with the chart config, not on the rail — [314c8a6](https://github.com/becked/per-ankh/commit/314c8a6ee45013c8a0e8593944cb23318624e879)
+- (charts) say which tooltips take a series-colored border — [73e7da1](https://github.com/becked/per-ankh/commit/73e7da1e14be6ec121220665843d8267da4e15c5)
+- tidy two tooltip comments — [028654b](https://github.com/becked/per-ankh/commit/028654b6b39d7f17342091c2e61928f1cd782178)
+- say why the color scheme is dark without listing call sites — [28e4511](https://github.com/becked/per-ankh/commit/28e451184e2cc21814fba9182c103c5d86d9c8a1)
+- (charts) route the remaining sites through the shared tooltip helpers — [0753acc](https://github.com/becked/per-ankh/commit/0753acc352a1bbd7d45ace32fcdba64e77e0eecb)
+- (charts) replace the remaining local number formatters — [11159c1](https://github.com/becked/per-ankh/commit/11159c10af32571313569b63e3b7575fd03944f0)
+- drop derivable and duplicated CLAUDE.md blocks — [d6d1c34](https://github.com/becked/per-ankh/commit/d6d1c343a1fd2a726882c5d197df864be7d43e56)
+- (skills) batch pr-review searches into fewer Bash calls — [1995715](https://github.com/becked/per-ankh/commit/199571555d746c535822f267a5a1f6f5547838a1)
+- plain wording for the players row link-click comment — [7c3f353](https://github.com/becked/per-ankh/commit/7c3f3535ab8ec2cd6bd9237fe175cffda3ea1f00)
+- (cloud) say the warm's two stats writes are not ordered on every path — [aa8cca4](https://github.com/becked/per-ankh/commit/aa8cca4e98e4871f74c6feba0fade96e2d8b4c5d)
+- say a global records write can fail while its bundle write succeeds — [2d67dea](https://github.com/becked/per-ankh/commit/2d67dea7cd34f9319a0ebdcee5a1e6f57033a745)
+- (cloud) poll through pollUntil in the global stats endpoint tests — [7ccb0c6](https://github.com/becked/per-ankh/commit/7ccb0c6bfae1d47eecbd0c4c91d4d44b4ef9e2a4)
+- (cloud) name the failed stats cache write like the ask cache's — [f2f70e9](https://github.com/becked/per-ankh/commit/f2f70e9bebaf8202568a368b77cdf657bbc920ac)
+- (cloud) share one fakeCtx between the stats and video cache tests — [3e55b36](https://github.com/becked/per-ankh/commit/3e55b362ddf40471287d064161b39993b4c950f5)
+- (skills) review fix commits first and label findings by origin in pr-review — [9c82cd1](https://github.com/becked/per-ankh/commit/9c82cd18650f418e478a8ed73dcf70b0fb912ee5)
+- (cloud) poll through pollUntil in the remaining integration tests — [fba7aa1](https://github.com/becked/per-ankh/commit/fba7aa191992ec4b47a6df6d0ff507eb81c41fd0)
+- (cloud) collect the security-events waitUntil work through fakeCtx — [e36094c](https://github.com/becked/per-ankh/commit/e36094c4947f9f462d0850c086c05b08dba029b9)
+- say the warm's bundle-key check misses a failed records write — [9fd473f](https://github.com/becked/per-ankh/commit/9fd473f6f4d3b81367c9d3f65306a3b87164d40e)
+- (cloud) parse captured log lines through one helper — [0dbffeb](https://github.com/becked/per-ankh/commit/0dbffeb5283d92c53c53e5828f2849ed876a048b)
+- (cloud) build loadViewableTournament on loadTournamentForViewer — [e77fce7](https://github.com/becked/per-ankh/commit/e77fce7f0820b2ffd617faf396834f4e58679224)
+- (cloud) apply the admin check inside adminSlotIdentities — [0c02850](https://github.com/becked/per-ankh/commit/0c028508eebfcb90512b367155eaaffc8d0a2cfb)
+- say the home page carries the whole page read — [ea6ceb2](https://github.com/becked/per-ankh/commit/ea6ceb23007e52cf8ffb8d0b38c9e355785c3a1a)
+- update a read count and wrapper names the page read changed — [730196f](https://github.com/becked/per-ankh/commit/730196fabf542fa084ca01e9dc27e05cd84d18f3)
+- (home) pass the featured tournament's whole match list — [1ee4bff](https://github.com/becked/per-ankh/commit/1ee4bff8c1bf9b1247d563d7fce22c62195d608d)
+- (cloud) answer every tournament 404 through tournamentNotFound — [1b6b4f1](https://github.com/becked/per-ankh/commit/1b6b4f119d02a812a4d3fbd4b15a0fd9791be55a)
+- (cloud) load the bracket's match lookups through one helper — [5e3441d](https://github.com/becked/per-ankh/commit/5e3441d9d4ab27eba3865068e6871c26b0abbac1)
+- (cloud) say no frontend load sends /matches?status= — [ec7a92a](https://github.com/becked/per-ankh/commit/ec7a92ac33c0e8df95398bb13cf3db542251e16c)
+- name setupGated as the setup gate — [05c1eb5](https://github.com/becked/per-ankh/commit/05c1eb5dd1acdb958c013d3257d1577a37a108a1)
+- (cloud) answer the admin and export 404s through tournamentNotFound — [5e06a2c](https://github.com/becked/per-ankh/commit/5e06a2cff9bf376cfb2800dd4fb5ad54eab5d14f)
+- state the tournament page's one-read fan-out in the budget notes — [67492c6](https://github.com/becked/per-ankh/commit/67492c69bcbaba6a6deeab48a1cdae9633468439)
+- (cloud) answer the signup and withdraw 404s through tournamentNotFound — [49e5ba4](https://github.com/becked/per-ankh/commit/49e5ba454925e004d1f54a2c7b865d57af9c8a78)
+- (cloud) share the admin roster load and the video archive's lookups — [dbec6d0](https://github.com/becked/per-ankh/commit/dbec6d0d915f9d8a7d70a8731ce444441dfee9d7)
+- reflow two comments — [5604759](https://github.com/becked/per-ankh/commit/5604759d169497c0d98065358c5faa2beb9fcffc)
+
 ## [2026-11-24-5b068e6] - 2026-11-24
 
 ### Fixes
