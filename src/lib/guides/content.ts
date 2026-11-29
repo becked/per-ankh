@@ -72,6 +72,10 @@ export const GUIDE_TITLE_MAX = 100;
 // the title are not counted.
 export const GUIDE_TEXT_MAX = 30_000;
 
+// The refusal for a guide over GUIDE_TEXT_MAX. The Worker's save sends it,
+// and the editor's Publish shows it without a round trip.
+export const GUIDE_TOO_LONG_MESSAGE = `A guide is ${GUIDE_TEXT_MAX.toLocaleString("en-US")} characters or fewer`;
+
 // Counted over stored image rows, which includes an image the author removed
 // from the document until the nightly sweep deletes it.
 export const GUIDE_IMAGES_MAX = 20;

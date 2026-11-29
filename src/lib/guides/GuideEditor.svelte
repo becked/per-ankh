@@ -37,6 +37,7 @@
 		downscaleToStoredVariant,
 	} from "$lib/screenshots/downscale";
 	import Terms from "$lib/terms/Terms.svelte";
+	import { alertDialog } from "$lib/ui/confirm";
 	import {
 		COMPACT_BTN,
 		INPUT_CLASS,
@@ -46,7 +47,12 @@
 	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import { formatLongDate } from "$lib/utils/formatting";
 	import { loginBounce } from "$lib/utils/safe-next";
-	import { GUIDE_TEXT_MAX, GUIDE_TITLE_MAX, isGuideLinkHref } from "./content";
+	import {
+		GUIDE_TEXT_MAX,
+		GUIDE_TITLE_MAX,
+		GUIDE_TOO_LONG_MESSAGE,
+		isGuideLinkHref,
+	} from "./content";
 	import { GUIDE_FRAME_CLASS, GUIDE_PAGE_CLASS } from "./classes";
 	import { guideSchemaExtensions } from "./editor-extensions";
 
@@ -70,17 +76,15 @@
 	type SaveState =
 		"saved" | "pending" | "saving" | "failed" | "stale" | "too_long";
 	let saveState = $state<SaveState>("saved");
-	// Why the last save failed. Separate from `error`, which a publish or an
-	// upload sets: a later save that succeeds clears this one, and must not
-	// clear a publish refusal the author is still fixing.
-	let saveError = $state<string | null>(null);
-	let error = $state<string | null>(null);
+	// Why the last save failed, until a save succeeds. Not reactive: nothing
+	// renders it. autosave compares it across a save, and publish reports it.
+	let saveFailure: string | null = null;
 	let publishing = $state(false);
 	let uploads = $state(0);
 
 	// The action TERMS_NOT_ACCEPTED refused, run again once the account
 	// accepts. Prompted once per action: a second refusal after accepting is
-	// not a terms problem, so it falls through to the error line. `action`
+	// not a terms problem, so it falls through to the error dialog. `action`
 	// names it in the panel's heading.
 	let termsRetry = $state<{
 		action: "upload" | "publish";
@@ -118,7 +122,21 @@
 		hasUnpublished = true;
 		if (saveState !== "stale") saveState = "pending";
 		if (saveTimer) clearTimeout(saveTimer);
-		saveTimer = setTimeout(() => void flush(), SAVE_DELAY_MS);
+		saveTimer = setTimeout(() => void autosave(), SAVE_DELAY_MS);
+	}
+
+	const SAVE_FAILED_TITLE = "Couldn't save the guide";
+
+	// The timer's save. It reports a failure when saving starts to fail, or
+	// fails for a new reason, and not on every retry after that: an outage
+	// would otherwise open a dialog at each pause in typing. The toolbar's
+	// status says "Not saved" in between.
+	async function autosave(): Promise<void> {
+		const before = saveFailure;
+		await flush();
+		if (saveFailure != null && saveFailure !== before) {
+			alertDialog({ title: SAVE_FAILED_TITLE, message: saveFailure });
+		}
 	}
 
 	// Save now if anything is unsaved. True when the working copy on the
@@ -154,21 +172,23 @@
 				}
 				if (err instanceof ApiError && err.code === "STALE_DRAFT") {
 					saveState = "stale";
-					saveError = err.message;
+					saveFailure = err.message;
 					return;
 				}
 				saveState = "failed";
-				saveError =
-					err instanceof ApiError ? err.message : "Couldn't save the guide";
+				saveFailure =
+					err instanceof ApiError
+						? err.message
+						: "The guide saves again after your next edit.";
 			}
 		})();
 		await inFlight;
 		inFlight = null;
 		if (!ok) return false;
-		saveError = null;
+		saveFailure = null;
 		if (dirty) {
 			saveState = "pending";
-			saveTimer = setTimeout(() => void flush(), SAVE_DELAY_MS);
+			saveTimer = setTimeout(() => void autosave(), SAVE_DELAY_MS);
 			return false;
 		}
 		saveState = "saved";
@@ -229,10 +249,13 @@
 					};
 					return;
 				}
-				error =
-					err instanceof DownscaleFailure || err instanceof ApiError
-						? err.message
-						: "Couldn't upload that image";
+				alertDialog({
+					title: "Couldn't upload that image",
+					message:
+						err instanceof DownscaleFailure || err instanceof ApiError
+							? err.message
+							: "Try again.",
+				});
 			} finally {
 				uploads--;
 			}
@@ -251,10 +274,22 @@
 
 	async function publish(): Promise<void> {
 		if (publishing) return;
-		error = null;
 		publishing = true;
 		try {
-			if (!(await flush())) return;
+			if (!(await flush())) {
+				// Every time, unlike autosave: the author just asked for this.
+				// An edit that landed mid-save is the one false return left to
+				// the toolbar's status.
+				if (saveState === "too_long") {
+					alertDialog({
+						title: "Couldn't publish",
+						message: GUIDE_TOO_LONG_MESSAGE,
+					});
+				} else if (saveFailure != null) {
+					alertDialog({ title: SAVE_FAILED_TITLE, message: saveFailure });
+				}
+				return;
+			}
 			const res = await cloudApi.publishGuide(guideId, rev);
 			await goto(resolve("/guides/[slug]", { slug: res.guide.slug }));
 		} catch (err) {
@@ -276,7 +311,10 @@
 			// Every refusal carries a message written for the author — the
 			// question that tripped, the cap, the rate limit — so it is shown
 			// as it came.
-			error = err instanceof ApiError ? err.message : "Couldn't publish";
+			alertDialog({
+				title: "Couldn't publish",
+				message: err instanceof ApiError ? err.message : "Try again.",
+			});
 		} finally {
 			publishing = false;
 		}
@@ -286,7 +324,6 @@
 		const retry = termsRetry;
 		if (!retry) return;
 		accepting = true;
-		error = null;
 		try {
 			await cloudApi.acceptTerms();
 		} catch (err) {
@@ -294,10 +331,10 @@
 				await bounceToLogin();
 				return;
 			}
-			error =
-				err instanceof ApiError
-					? err.message
-					: "Couldn't record that you agreed";
+			alertDialog({
+				title: "Couldn't record that you agreed",
+				message: err instanceof ApiError ? err.message : "Try again.",
+			});
 			return;
 		} finally {
 			accepting = false;
@@ -333,10 +370,12 @@
 		if (!editor) return;
 		const href = linkHref.trim();
 		if (!isGuideLinkHref(href)) {
-			error = "Links must start with http:// or https://";
+			alertDialog({
+				title: "Couldn't add that link",
+				message: "Links must start with http:// or https://",
+			});
 			return;
 		}
-		error = null;
 		editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
 		linkOpen = false;
 	}
@@ -394,15 +433,24 @@
 		editor = null;
 	});
 
+	// Nothing in the saved state: the status only speaks up when there is
+	// something to know.
 	const statusText = $derived(
-		{
-			saved: "Saved",
-			pending: "Unsaved changes",
-			saving: "Saving…",
-			failed: "Not saved",
-			stale: "Changed in another tab. Reload to keep editing.",
-			too_long: "Too long to save",
-		}[saveState],
+		[
+			{
+				saved: null,
+				pending: "Unsaved changes",
+				saving: "Saving…",
+				failed: "Not saved",
+				stale: "Changed in another tab. Reload to keep editing.",
+				too_long: "Too long to save",
+			}[saveState],
+			uploads > 0
+				? `Uploading ${uploads === 1 ? "an image" : `${uploads} images`}…`
+				: null,
+		]
+			.filter((part) => part != null)
+			.join(" · "),
 	);
 
 	const canPublish = $derived(
@@ -416,38 +464,39 @@
 		`${COMPACT_BTN} ${on ? "bg-surface-raised-hover text-orange" : ""}`;
 </script>
 
-<div class="space-y-3">
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<p class="text-sm text-tan" aria-live="polite">
-			{statusText}
-			{#if uploads > 0}
-				· Uploading {uploads === 1 ? "an image" : `${uploads} images`}…
-			{/if}
-		</p>
-		<button
-			type="button"
-			class={PRIMARY_BTN}
-			disabled={!canPublish}
-			onclick={publish}
-		>
-			{publishing ? "Publishing…" : published ? "Publish changes" : "Publish"}
-		</button>
-	</div>
-
-	{#if saveError}
-		<p class="text-sm font-bold text-danger">{saveError}</p>
-	{/if}
-	{#if error}
-		<p class="text-sm font-bold text-danger">{error}</p>
-	{/if}
-	{#if published && hasUnpublished}
-		<p class="text-sm text-gray-400">
-			Readers see the version published {formatLongDate(
-				published.published_at,
-				"UTC",
-			)}. Publish to replace it with this one.
-		</p>
-	{/if}
+<!-- The published page's frame, with the title and the toolbar as insets
+     above the page the author writes in. -->
+<div class="{GUIDE_FRAME_CLASS} space-y-3">
+	<PanelInset>
+		<div class="flex flex-wrap items-end gap-3">
+			<label class="block min-w-0 flex-1">
+				<span class="mb-1 block text-sm font-bold text-tan">Title</span>
+				<input
+					type="text"
+					class="{INPUT_CLASS} w-full text-lg text-gray-200"
+					maxlength={GUIDE_TITLE_MAX}
+					bind:value={title}
+					oninput={onTitleInput}
+				/>
+			</label>
+			<button
+				type="button"
+				class={PRIMARY_BTN}
+				disabled={!canPublish}
+				onclick={publish}
+			>
+				{publishing ? "Publishing…" : published ? "Publish changes" : "Publish"}
+			</button>
+		</div>
+		{#if published && hasUnpublished}
+			<p class="mt-2 text-sm text-gray-400">
+				Readers see the version published {formatLongDate(
+					published.published_at,
+					"UTC",
+				)}. Publish to replace it with this one.
+			</p>
+		{/if}
+	</PanelInset>
 
 	{#if termsRetry}
 		<PanelInset>
@@ -479,137 +528,127 @@
 		</PanelInset>
 	{/if}
 
-	<label class="block">
-		<span class="mb-1 block text-sm font-bold text-tan">Title</span>
-		<input
-			type="text"
-			class="{INPUT_CLASS} w-full text-lg text-gray-200"
-			maxlength={GUIDE_TITLE_MAX}
-			bind:value={title}
-			oninput={onTitleInput}
-		/>
-	</label>
-
-	<div
-		class="flex flex-wrap items-center gap-1"
-		role="toolbar"
-		aria-label="Formatting"
-	>
-		<button
-			type="button"
-			class={toolbarBtn(active("bold"))}
-			aria-pressed={active("bold")}
-			onclick={() => run((e) => e.chain().focus().toggleBold().run())}
-			><strong>B</strong></button
-		>
-		<button
-			type="button"
-			class={toolbarBtn(active("italic"))}
-			aria-pressed={active("italic")}
-			onclick={() => run((e) => e.chain().focus().toggleItalic().run())}
-			><em>I</em></button
-		>
-		<button
-			type="button"
-			class={toolbarBtn(active("heading", { level: 2 }))}
-			aria-pressed={active("heading", { level: 2 })}
-			onclick={() =>
-				run((e) => e.chain().focus().toggleHeading({ level: 2 }).run())}
-			>Heading</button
-		>
-		<button
-			type="button"
-			class={toolbarBtn(active("heading", { level: 3 }))}
-			aria-pressed={active("heading", { level: 3 })}
-			onclick={() =>
-				run((e) => e.chain().focus().toggleHeading({ level: 3 }).run())}
-			>Subheading</button
-		>
-		<button
-			type="button"
-			class={toolbarBtn(active("bulletList"))}
-			aria-pressed={active("bulletList")}
-			onclick={() => run((e) => e.chain().focus().toggleBulletList().run())}
-			>Bullets</button
-		>
-		<button
-			type="button"
-			class={toolbarBtn(active("orderedList"))}
-			aria-pressed={active("orderedList")}
-			onclick={() => run((e) => e.chain().focus().toggleOrderedList().run())}
-			>Numbers</button
-		>
-		<button
-			type="button"
-			class={toolbarBtn(active("blockquote"))}
-			aria-pressed={active("blockquote")}
-			onclick={() => run((e) => e.chain().focus().toggleBlockquote().run())}
-			>Quote</button
-		>
-		<button
-			type="button"
-			class={COMPACT_BTN}
-			onclick={() => run((e) => e.chain().focus().setHorizontalRule().run())}
-			>Divider</button
-		>
-		<button
-			type="button"
-			class={toolbarBtn(active("link") || linkOpen)}
-			aria-pressed={active("link")}
-			onclick={openLink}>Link</button
-		>
-		<label class="{COMPACT_BTN} cursor-pointer">
-			Image
-			<input
-				type="file"
-				accept="image/*"
-				multiple
-				class="sr-only"
-				onchange={onPickImage}
-			/>
-		</label>
-		<span
-			class="ml-auto text-xs {textLength > GUIDE_TEXT_MAX
-				? 'font-bold text-danger'
-				: 'text-gray-400'}"
-		>
-			{textLength.toLocaleString("en-US")} / {GUIDE_TEXT_MAX.toLocaleString(
-				"en-US",
-			)} characters
-		</span>
-	</div>
-
-	{#if linkOpen}
-		<div class="flex flex-wrap items-center gap-2">
-			<label class="flex min-w-0 flex-1 items-center gap-2 text-sm text-tan">
-				Address
-				<input
-					type="url"
-					class="{INPUT_CLASS} min-w-0 flex-1 text-sm text-gray-200"
-					bind:value={linkHref}
-					onkeydown={(e) => {
-						if (e.key === "Enter") {
-							e.preventDefault();
-							applyLink();
-						}
-					}}
-				/>
-			</label>
-			<button type="button" class={COMPACT_BTN} onclick={applyLink}
-				>Apply</button
+	<!-- Sticky in the route's scroll pane, so the controls stay in reach down
+	     a long guide. The link row is inside it for the same reason: Link
+	     opens it under the toolbar wherever the author has scrolled to. -->
+	<PanelInset class="sticky top-0 z-10">
+		<div class="flex flex-wrap items-center gap-1">
+			<div
+				class="flex flex-wrap items-center gap-1"
+				role="toolbar"
+				aria-label="Formatting"
 			>
-			{#if active("link")}
-				<button type="button" class={COMPACT_BTN} onclick={removeLink}
-					>Remove link</button
+				<button
+					type="button"
+					class={toolbarBtn(active("bold"))}
+					aria-pressed={active("bold")}
+					onclick={() => run((e) => e.chain().focus().toggleBold().run())}
+					><strong>B</strong></button
 				>
-			{/if}
-			<button
-				type="button"
-				class={COMPACT_BTN}
-				onclick={() => (linkOpen = false)}>Cancel</button
-			>
+				<button
+					type="button"
+					class={toolbarBtn(active("italic"))}
+					aria-pressed={active("italic")}
+					onclick={() => run((e) => e.chain().focus().toggleItalic().run())}
+					><em>I</em></button
+				>
+				<button
+					type="button"
+					class={toolbarBtn(active("heading", { level: 2 }))}
+					aria-pressed={active("heading", { level: 2 })}
+					onclick={() =>
+						run((e) => e.chain().focus().toggleHeading({ level: 2 }).run())}
+					>Heading</button
+				>
+				<button
+					type="button"
+					class={toolbarBtn(active("heading", { level: 3 }))}
+					aria-pressed={active("heading", { level: 3 })}
+					onclick={() =>
+						run((e) => e.chain().focus().toggleHeading({ level: 3 }).run())}
+					>Subheading</button
+				>
+				<button
+					type="button"
+					class={toolbarBtn(active("bulletList"))}
+					aria-pressed={active("bulletList")}
+					onclick={() => run((e) => e.chain().focus().toggleBulletList().run())}
+					>Bullets</button
+				>
+				<button
+					type="button"
+					class={toolbarBtn(active("orderedList"))}
+					aria-pressed={active("orderedList")}
+					onclick={() =>
+						run((e) => e.chain().focus().toggleOrderedList().run())}
+					>Numbers</button
+				>
+				<button
+					type="button"
+					class={toolbarBtn(active("blockquote"))}
+					aria-pressed={active("blockquote")}
+					onclick={() => run((e) => e.chain().focus().toggleBlockquote().run())}
+					>Quote</button
+				>
+				<button
+					type="button"
+					class={COMPACT_BTN}
+					onclick={() =>
+						run((e) => e.chain().focus().setHorizontalRule().run())}
+					>Divider</button
+				>
+				<button
+					type="button"
+					class={toolbarBtn(active("link") || linkOpen)}
+					aria-pressed={active("link")}
+					onclick={openLink}>Link</button
+				>
+				<label class="{COMPACT_BTN} cursor-pointer">
+					Image
+					<input
+						type="file"
+						accept="image/*"
+						multiple
+						class="sr-only"
+						onchange={onPickImage}
+					/>
+				</label>
+			</div>
+			<p class="ml-auto text-xs text-tan" aria-live="polite">{statusText}</p>
 		</div>
-	{/if}
 
-	<div bind:this={host} class={GUIDE_FRAME_CLASS}></div>
+		{#if linkOpen}
+			<div class="mt-2 flex flex-wrap items-center gap-2">
+				<label class="flex min-w-0 flex-1 items-center gap-2 text-sm text-tan">
+					Address
+					<input
+						type="url"
+						class="{INPUT_CLASS} min-w-0 flex-1 text-sm text-gray-200"
+						bind:value={linkHref}
+						onkeydown={(e) => {
+							if (e.key === "Enter") {
+								e.preventDefault();
+								applyLink();
+							}
+						}}
+					/>
+				</label>
+				<button type="button" class={COMPACT_BTN} onclick={applyLink}
+					>Apply</button
+				>
+				{#if active("link")}
+					<button type="button" class={COMPACT_BTN} onclick={removeLink}
+						>Remove link</button
+					>
+				{/if}
+				<button
+					type="button"
+					class={COMPACT_BTN}
+					onclick={() => (linkOpen = false)}>Cancel</button
+				>
+			</div>
+		{/if}
+	</PanelInset>
+
+	<div bind:this={host}></div>
 </div>

@@ -1,7 +1,8 @@
 <script lang="ts">
 	// Singleton confirm-dialog renderer. Mounted once in the root layout. Reads
 	// the active request from the confirm store, drives a bits-ui AlertDialog,
-	// and resolves the promise on confirm / cancel / dismiss. Modal chrome
+	// and resolves the promise on confirm / cancel / dismiss. An alertDialog
+	// request renders the same dialog without the Cancel button. Modal chrome
 	// mirrors AboutModal (blue-gray surface, orange heading divider).
 	import { AlertDialog } from "bits-ui";
 	import { confirmRequest } from "$lib/ui/confirm";
@@ -37,12 +38,14 @@
 					{$confirmRequest.message}
 				</AlertDialog.Description>
 				<div class="flex justify-end gap-2">
-					<AlertDialog.Cancel
-						onclick={() => settle(false)}
-						class="rounded border border-tan px-3 py-1.5 text-xs text-tan transition-colors hover:border-orange hover:text-orange"
-					>
-						{$confirmRequest.cancelLabel ?? "Cancel"}
-					</AlertDialog.Cancel>
+					{#if !$confirmRequest.alert}
+						<AlertDialog.Cancel
+							onclick={() => settle(false)}
+							class="rounded border border-tan px-3 py-1.5 text-xs text-tan transition-colors hover:border-orange hover:text-orange"
+						>
+							{$confirmRequest.cancelLabel ?? "Cancel"}
+						</AlertDialog.Cancel>
+					{/if}
 					<AlertDialog.Action
 						onclick={() => settle(true)}
 						class={$confirmRequest.destructive

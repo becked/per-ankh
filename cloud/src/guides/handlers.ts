@@ -61,6 +61,7 @@ import {
 	GUIDE_DRAFTS_MAX,
 	GUIDE_IMAGES_MAX,
 	GUIDE_TEXT_MAX,
+	GUIDE_TOO_LONG_MESSAGE,
 	guideImageSources,
 	guideTextLength,
 	type GuideDoc,
@@ -342,10 +343,7 @@ async function validateDoc(
 	}
 	const doc = parsed.output;
 	if (guideTextLength(doc) > GUIDE_TEXT_MAX) {
-		return refuse(
-			`A guide is ${GUIDE_TEXT_MAX.toLocaleString("en-US")} characters or fewer`,
-			"GUIDE_TOO_LONG",
-		);
+		return refuse(GUIDE_TOO_LONG_MESSAGE, "GUIDE_TOO_LONG");
 	}
 	const pattern = guideImageSrcPattern(prefix);
 	const referenced = new Set(
