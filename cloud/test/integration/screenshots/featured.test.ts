@@ -102,7 +102,7 @@ async function readyUser(
 	);
 	await expectOk(
 		await request.post({
-			path: "/v1/users/me/screenshot-terms",
+			path: "/v1/users/me/terms",
 			as: user,
 			body: { accepted: true },
 		}),

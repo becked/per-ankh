@@ -72,17 +72,22 @@ const REVIEWED: Record<string, string> = {
 	// above it, and ordered `featured_at DESC, rowid DESC` so the body a
 	// stored entry holds is the one the origin would have built.
 	"GET /v1/featured-screenshots": "no session read",
+	// The guide page and the home panel's guide list. Neither reads a session:
+	// a published guide is one document for every reader, and the panel is
+	// ordered `featured_at`, then `first_published_at`, then rowid, so a stored
+	// entry holds the body the origin would have built.
+	"GET /v1/guides": "no session read",
+	"GET /v1/guides/by-slug/:slug": "no session read",
 };
 
 // Every source site that hands a client a shared-cache directive, by file.
 // The map is the other direction of the guard: the flags above say which
 // routes a reviewer cleared, and this says no *handler* started serving
 // `public` without one. Counts, not routes, because the mapping isn't 1:1 in
-// either direction: `globalStatsResponse` serves two routes from one site, and
-// the card route has two sites of its own — the image, and the redirect that
-// sends a superseded version pair to the canonical URL. Thirteen flags stand
-// on thirteen sites, which the mismatches make equal by arithmetic rather than
-// by construction.
+// either direction: `globalStatsResponse` and the guides' `publicHeaders` each
+// serve two routes from one site, and the card route has two sites of its own
+// — the image, and the redirect that sends a superseded version pair to the
+// canonical URL. Fifteen flags stand on fourteen sites.
 const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
 	// handleCreatorVideos.
 	"channels.ts": 1,
@@ -95,6 +100,8 @@ const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
 	"og-card/handler.ts": 2,
 	// handleFeaturedScreenshots.
 	"screenshots/handlers.ts": 1,
+	// publicHeaders, shared by handlePublicGuide and handleHomeGuides.
+	"guides/handlers.ts": 1,
 	// globalStatsResponse (both /stats reads), handlePlayerLeaderboard,
 	// handleHomeSummary.
 	"stats/handlers.ts": 3,

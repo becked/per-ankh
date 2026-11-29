@@ -99,6 +99,11 @@ import {
 	storedDimensions,
 } from "../src/lib/screenshots/stored-variant";
 import {
+	CLEF_PRICE_PER_M_INPUT,
+	CLEF_VARIANTS,
+	type ClefVariant,
+} from "./lib/clef-variants";
+import {
 	flagInt,
 	flagPositiveInt,
 	flagString,
@@ -138,19 +143,12 @@ const CORPUS_DIR = resolve(REPO_ROOT, "test-data/screenshots");
 // the statistics.
 
 // ─── Variants ───────────────────────────────────────────────────────────────
-// The variant lives in two places — the model path and the body's required
-// `model` field, which matches ^\s*(clef|clef-flash)\s*$ — so a swap moves
-// both or the call 400s.
-const VARIANTS = ["clef-flash", "clef"] as const;
-type Variant = (typeof VARIANTS)[number];
-
-// $ per million input tokens, from the model pages, read 2026-10-09. Clef
-// bills input only; output tokens are free. Each image is capped at 1024
-// tokens, so an upload's classification costs a fraction of a cent.
-const PRICE_PER_M_INPUT: Record<Variant, number> = {
-	"clef-flash": 0.038,
-	clef: 0.24,
-};
+// Shared with the guide eval (scripts/lib/clef-variants.ts). Each image is
+// capped at 1024 tokens, so an upload's classification costs a fraction of a
+// cent.
+const VARIANTS = CLEF_VARIANTS;
+type Variant = ClefVariant;
+const PRICE_PER_M_INPUT = CLEF_PRICE_PER_M_INPUT;
 
 // ─── Corpus ─────────────────────────────────────────────────────────────────
 

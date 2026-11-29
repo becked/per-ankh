@@ -4,6 +4,7 @@
 
 import { d1Batch, d1Exec, d1Query, sqlStr } from "../wrangler";
 import { deleteGames } from "./games";
+import { deleteUserGuides } from "./guides";
 import { confirmNuke } from "../../lib/confirm";
 import { info, ok } from "../../lib/format";
 import { type CommandOpts, parseFlags } from "../../lib/cli";
@@ -24,8 +25,9 @@ import { type CommandOpts, parseFlags } from "../../lib/cli";
 // The 0024/0025 slot_a/b_user_id and caster_user_id columns are plain TEXT
 // with no FK, so they don't block and are left as a historical snapshot.
 //
-// Any new table that FK-references users(user_id) has to be added to the batch
-// below, or nuke-user starts failing for everyone who appears in it.
+// Any new table that FK-references users(user_id) has to be cleared before the
+// user delete below, or nuke-user starts failing for everyone who appears in
+// it. The guide tables are cleared by deleteUserGuides (./guides.ts).
 
 export async function runNukeUser(
 	argv: string[],
@@ -59,10 +61,12 @@ export async function runNukeUser(
 			`NUKE USER: ${user.display_name} (${userId})\n` +
 				`  1. Delete ${gameCount} game(s) + their R2 blobs (json.gz + zip) and\n` +
 				`     any screenshots (objects + edge cache)\n` +
-				`  2. Clear tournament references (admin grants, own beta grant, and cast\n` +
+				`  2. Delete their guides + guide images (objects + edge cache), and their\n` +
+				`     reports on other guides\n` +
+				`  3. Clear tournament references (admin grants, own beta grant, and cast\n` +
 				`     appearances removed; slot claims, reported-by, and granted-by nulled)\n` +
-				`  3. Delete the user record + collections + online_ids\n` +
-				`  4. KV sessions are NOT cleared — stale tokens will 401 on next call`,
+				`  4. Delete the user record + collections + online_ids\n` +
+				`  5. KV sessions are NOT cleared — stale tokens will 401 on next call`,
 		);
 		if (!yes) {
 			info("Cancelled.");
@@ -75,6 +79,8 @@ export async function runNukeUser(
 	} else {
 		info("User has no games.");
 	}
+
+	await deleteUserGuides(userId);
 
 	// Clear non-cascading tournament references before the user delete (see the
 	// header comment). Null the nullable references to preserve tournament

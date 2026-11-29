@@ -1,0 +1,1050 @@
+// User guides (issue #401): the author's draft, autosave, publish, delete and
+// image upload, and the two public reads.
+//
+// A guide has two document slots (migration 0059). Autosave writes the working
+// copy and is never classified. Publish runs the text gate (clef.ts) over the
+// working copy and, if it passes, copies that text to the published slot. A
+// refused publish leaves the published slot as it was, so a live guide stays
+// live while its author fixes the refused text.
+//
+// The text gate FAILS CLOSED, for the screenshot gate's reason: Clef returns a
+// probability for anything, so a gate that opened on an error would be a gate
+// only while the model was up.
+
+import { customAlphabet, nanoid } from "nanoid";
+import * as v from "valibot";
+
+import {
+	buildGuideClefRequest,
+	CLEF_MODEL,
+	readGuideAnswers,
+	REFUSAL_MESSAGES,
+	textGateTripped,
+	type TextQuestionId,
+} from "./clef";
+import {
+	deleteGuideImageObject,
+	deleteGuideImages,
+	guideImageAddress,
+	guideImageSrcPrefix,
+} from "./storage";
+import { buildAvatarUrl } from "../auth";
+import { countEventsSince } from "../games";
+import { displayNameSql } from "../identity";
+import { beginR2Op, logError, setLogField } from "../log";
+import { ceilingFrom } from "../read-budget";
+import {
+	CreateGuideSchema,
+	exceedsGuideDepth,
+	guideDocSchema,
+	guideImageSrcPattern,
+	PublishGuideSchema,
+	SaveGuideSchema,
+} from "../schemas/guide";
+import { screenImagePart } from "../screenshots/handlers";
+import type { ScreenshotStorageEnv } from "../screenshots/storage";
+import { sessionFromRequest, type SessionEnv } from "../session";
+import { termsGate } from "../terms";
+import type { EventsEnv, QueryableD1 } from "../d1";
+import {
+	cloudCorsHeaders,
+	errorResponse,
+	getClientIp,
+	isoInstantSql,
+	isUniqueViolation,
+	jsonResponse,
+	parseJsonBody,
+} from "../util";
+import {
+	EMPTY_GUIDE_DOC,
+	GUIDE_DRAFTS_MAX,
+	GUIDE_IMAGES_MAX,
+	GUIDE_TEXT_MAX,
+	guideImageSources,
+	guideTextLength,
+	type GuideDoc,
+} from "../../../src/lib/guides/content";
+import { flattenGuide } from "../../../src/lib/guides/flatten";
+import { guideImageKey } from "../../../src/lib/guides/public-urls";
+import { slugify } from "../../../src/lib/utils/slug";
+
+export interface GuidesEnv extends SessionEnv, EventsEnv, ScreenshotStorageEnv {
+	SHARE_DB: QueryableD1;
+	// Workers AI: the text gate on publish, and the screenshot gate on an image
+	// upload.
+	AI: Ai;
+	ALLOWED_ORIGINS: string;
+	NEW_GUIDES_PER_DAY?: string;
+	NEW_GUIDES_PER_30_DAYS?: string;
+	GUIDE_UPDATES_PER_DAY?: string;
+	GUIDE_PUBLISH_ATTEMPTS_PER_HOUR?: string;
+	PER_USER_GUIDE_IMAGES_PER_HOUR?: string;
+}
+
+// ---------- Caps ----------
+//
+// Starting values from the issue, expected to change, so each one is a
+// wrangler var with this default (cloud/wrangler.toml). The storage caps
+// (drafts, text, images, title) are code constants in
+// src/lib/guides/content.ts, because the editor enforces them too.
+
+// First publishes, per account.
+const NEW_GUIDES_PER_DAY = 1;
+const NEW_GUIDES_PER_30_DAYS = 5;
+// Publishes of changes to an already-published guide, per account.
+const GUIDE_UPDATES_PER_DAY = 10;
+// Publish attempts that reach the classifier, refused ones included, per
+// account. The two caps above count publishes that landed; this is what bounds
+// classifier spend on an author retrying refused text.
+const GUIDE_PUBLISH_ATTEMPTS_PER_HOUR = 20;
+// Image uploads that reach the classifier, per account. Its own counter rather
+// than the screenshot upload's, because one guide can hold 20 images and a
+// shared budget would let a guide lock its author out of game screenshots.
+const PER_USER_GUIDE_IMAGES_PER_HOUR = 40;
+
+function cap(env: GuidesEnv, name: keyof GuidesEnv, fallback: number): number {
+	return ceilingFrom(env[name] as string | undefined, fallback, name);
+}
+
+// The largest request body an autosave accepts. A 30,000-character guide with
+// heavy formatting is well under 1 MiB of JSON; the cap stops a body built to
+// make the JSON parse itself the cost.
+const SAVE_BODY_MAX_BYTES = 1024 * 1024;
+
+// How many guides the home panel carries. Featured ones fill it first.
+const HOME_GUIDES = 6;
+
+// The excerpt a home card shows under its title.
+const EXCERPT_CHARS = 180;
+
+// ---------- Rows ----------
+
+// Every column the author's own reads need, from one place.
+const OWNER_COLUMNS = `
+	g.guide_id, g.slug, g.working_title, g.working_doc, g.working_rev,
+	${isoInstantSql("g.working_updated_at")} AS working_updated_at,
+	g.published_title, g.published_rev,
+	${isoInstantSql("g.published_at")} AS published_at,
+	${isoInstantSql("g.first_published_at")} AS first_published_at`;
+
+interface OwnerGuideRow {
+	guide_id: string;
+	slug: string | null;
+	working_title: string;
+	working_doc: string;
+	working_rev: number;
+	working_updated_at: string;
+	published_title: string | null;
+	published_rev: number | null;
+	published_at: string | null;
+	first_published_at: string | null;
+}
+
+function ownerSummary(row: Omit<OwnerGuideRow, "working_doc">) {
+	return {
+		guide_id: row.guide_id,
+		slug: row.slug,
+		title: row.working_title,
+		rev: row.working_rev,
+		updated_at: row.working_updated_at,
+		published:
+			row.published_at == null
+				? null
+				: {
+						title: row.published_title,
+						published_at: row.published_at,
+						first_published_at: row.first_published_at,
+					},
+		// True for a draft, and for a published guide whose working copy has
+		// been saved since the copy that was published.
+		has_unpublished_changes:
+			row.published_rev == null || row.working_rev > row.published_rev,
+	};
+}
+
+function serializeOwnerGuide(row: OwnerGuideRow) {
+	return {
+		...ownerSummary(row),
+		doc: JSON.parse(row.working_doc) as GuideDoc,
+	};
+}
+
+// The author's own guide, or null for "no such guide", "not yours" and "taken
+// down" alike. A taken-down guide is not returned to its author.
+async function loadOwnGuide(
+	env: GuidesEnv,
+	guideId: string,
+	userId: string,
+): Promise<OwnerGuideRow | null> {
+	return env.SHARE_DB.prepare(
+		`SELECT ${OWNER_COLUMNS} FROM guides g
+		 WHERE g.guide_id = ? AND g.user_id = ? AND g.taken_down_at IS NULL`,
+	)
+		.bind(guideId, userId)
+		.first<OwnerGuideRow>();
+}
+
+function notFound(cors: Record<string, string>): Response {
+	return errorResponse(
+		"That guide is gone, or it isn't yours",
+		404,
+		cors,
+		"NOT_FOUND",
+	);
+}
+
+// ---------- Create ----------
+
+// POST /v1/guides — a new draft with an empty working copy.
+//
+// The drafts cap is in the INSERT, the screenshot caps' shape: a separate
+// COUNT(*) guard would let two concurrent creates past it.
+export async function handleCreateGuide(
+	request: Request,
+	env: GuidesEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const session = await sessionFromRequest(env, request);
+	if (!session) return errorResponse("Unauthorized", 401, cors, "UNAUTHORIZED");
+	const userId = session.data.user_id;
+
+	const body = await parseJsonBody(request, CreateGuideSchema, cors);
+	if (!body.ok) return body.response;
+
+	const guideId = nanoid(21);
+	const inserted = await env.SHARE_DB.prepare(
+		`INSERT INTO guides (guide_id, user_id, working_title, working_doc)
+		 SELECT ?, ?, ?, ?
+		 WHERE (SELECT COUNT(*) FROM guides
+		         WHERE user_id = ? AND first_published_at IS NULL
+		           AND taken_down_at IS NULL) < ?
+		 RETURNING guide_id`,
+	)
+		.bind(
+			guideId,
+			userId,
+			body.body.title,
+			JSON.stringify(EMPTY_GUIDE_DOC),
+			userId,
+			GUIDE_DRAFTS_MAX,
+		)
+		.first<{ guide_id: string }>();
+	if (!inserted) {
+		return errorResponse(
+			`You have ${GUIDE_DRAFTS_MAX} unpublished drafts. Publish or delete one first.`,
+			409,
+			cors,
+			"GUIDE_DRAFT_LIMIT",
+		);
+	}
+
+	const row = await loadOwnGuide(env, guideId, userId);
+	if (!row) return notFound(cors);
+	return jsonResponse({ guide: serializeOwnerGuide(row) }, 201, cors);
+}
+
+// ---------- The author's reads ----------
+
+// GET /v1/guides/:id — the editor's load: the working copy, and whether and
+// when the guide is published.
+export async function handleGetOwnGuide(
+	guideId: string,
+	request: Request,
+	env: GuidesEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const session = await sessionFromRequest(env, request);
+	if (!session) return errorResponse("Unauthorized", 401, cors, "UNAUTHORIZED");
+
+	const row = await loadOwnGuide(env, guideId, session.data.user_id);
+	if (!row) return notFound(cors);
+	return jsonResponse({ guide: serializeOwnerGuide(row) }, 200, cors);
+}
+
+// GET /v1/users/me/guides — every guide of the signed-in author, drafts and
+// published, most recently edited first. No LIMIT: the drafts cap and the
+// publish caps bound it.
+export async function handleMyGuides(
+	request: Request,
+	env: GuidesEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const session = await sessionFromRequest(env, request);
+	if (!session) return errorResponse("Unauthorized", 401, cors, "UNAUTHORIZED");
+
+	const rows = await env.SHARE_DB.prepare(
+		`SELECT g.guide_id, g.slug, g.working_title, g.working_rev,
+		        ${isoInstantSql("g.working_updated_at")} AS working_updated_at,
+		        g.published_title, g.published_rev,
+		        ${isoInstantSql("g.published_at")} AS published_at,
+		        ${isoInstantSql("g.first_published_at")} AS first_published_at
+		 FROM guides g
+		 WHERE g.user_id = ? AND g.taken_down_at IS NULL
+		 ORDER BY g.working_updated_at DESC, g.rowid DESC`,
+	)
+		.bind(session.data.user_id)
+		.all<Omit<OwnerGuideRow, "working_doc">>();
+
+	return jsonResponse(
+		{ guides: (rows.results ?? []).map(ownerSummary) },
+		200,
+		cors,
+	);
+}
+
+// ---------- Autosave ----------
+
+type ValidDoc = { ok: true; doc: GuideDoc } | { ok: false; response: Response };
+
+// The working copy's whole validation: nesting depth, the schema, the text
+// cap, and that every image `src` names an image row of this guide. The stored
+// document is the schema's output, so attributes the schema does not name are
+// dropped here.
+async function validateDoc(
+	env: GuidesEnv,
+	guideId: string,
+	raw: unknown,
+	cors: Record<string, string>,
+): Promise<ValidDoc> {
+	const refuse = (message: string, code: string): ValidDoc => ({
+		ok: false,
+		response: errorResponse(message, 400, cors, code),
+	});
+	if (exceedsGuideDepth(raw)) {
+		return refuse("The guide is nested too deeply", "INVALID_GUIDE");
+	}
+	const prefix = guideImageSrcPrefix(env, guideId);
+	const parsed = v.safeParse(guideDocSchema(prefix), raw);
+	if (!parsed.success) {
+		return refuse(
+			`Invalid guide: ${parsed.issues[0]?.message ?? "unknown"}`,
+			"INVALID_GUIDE",
+		);
+	}
+	const doc = parsed.output;
+	if (guideTextLength(doc) > GUIDE_TEXT_MAX) {
+		return refuse(
+			`A guide is ${GUIDE_TEXT_MAX.toLocaleString("en-US")} characters or fewer`,
+			"GUIDE_TOO_LONG",
+		);
+	}
+	const pattern = guideImageSrcPattern(prefix);
+	const referenced = new Set(
+		guideImageSources(doc).map((src) => pattern.exec(src)?.[1] as string),
+	);
+	if (referenced.size > 0) {
+		const stored = await env.SHARE_DB.prepare(
+			"SELECT image_id FROM guide_images WHERE guide_id = ?",
+		)
+			.bind(guideId)
+			.all<{ image_id: string }>();
+		const have = new Set((stored.results ?? []).map((r) => r.image_id));
+		for (const id of referenced) {
+			if (!have.has(id)) {
+				return refuse(
+					"An image in the guide was not uploaded to it",
+					"UNKNOWN_IMAGE",
+				);
+			}
+		}
+	}
+	return { ok: true, doc };
+}
+
+// PATCH /v1/guides/:id — save the working copy. Never classified: drafts are
+// the author's own, and the gate runs on publish.
+//
+// `rev` is the working revision the edit was made from. The UPDATE requires
+// it, so a save from a second tab that loaded an older revision is refused
+// with STALE_DRAFT rather than overwriting the newer text.
+export async function handleSaveGuide(
+	guideId: string,
+	request: Request,
+	env: GuidesEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const session = await sessionFromRequest(env, request);
+	if (!session) return errorResponse("Unauthorized", 401, cors, "UNAUTHORIZED");
+	const userId = session.data.user_id;
+
+	const length = Number(request.headers.get("Content-Length") ?? "0");
+	if (length > SAVE_BODY_MAX_BYTES) {
+		return errorResponse("Guide too large", 413, cors, "GUIDE_TOO_LARGE");
+	}
+	const body = await parseJsonBody(request, SaveGuideSchema, cors);
+	if (!body.ok) return body.response;
+
+	const row = await loadOwnGuide(env, guideId, userId);
+	if (!row) return notFound(cors);
+
+	const valid = await validateDoc(env, guideId, body.body.doc, cors);
+	if (!valid.ok) return valid.response;
+
+	const saved = await env.SHARE_DB.prepare(
+		`UPDATE guides
+		    SET working_title = ?, working_doc = ?,
+		        working_rev = working_rev + 1,
+		        working_updated_at = datetime('now')
+		  WHERE guide_id = ? AND user_id = ? AND working_rev = ?
+		    AND taken_down_at IS NULL
+		 RETURNING working_rev,
+		           ${isoInstantSql("working_updated_at")} AS working_updated_at`,
+	)
+		.bind(
+			body.body.title,
+			JSON.stringify(valid.doc),
+			guideId,
+			userId,
+			body.body.rev,
+		)
+		.first<{ working_rev: number; working_updated_at: string }>();
+	if (!saved) {
+		return errorResponse(
+			"This guide was changed somewhere else. Reload it to get the latest version.",
+			409,
+			cors,
+			"STALE_DRAFT",
+		);
+	}
+
+	return jsonResponse(
+		{ rev: saved.working_rev, updated_at: saved.working_updated_at },
+		200,
+		cors,
+	);
+}
+
+// ---------- Publish ----------
+
+// The publish counters read guide_publishes. A real D1Database, as
+// countEventsSince takes: EVENTS_DB is the primary binding, and a replica
+// session could under-count a publish that just landed (cloud/src/d1.ts).
+async function countPublishes(
+	db: D1Database,
+	userId: string,
+	window: "-1 hour" | "-24 hours" | "-30 days",
+	filter: "attempts" | "first" | "changes",
+): Promise<number> {
+	const where =
+		filter === "attempts"
+			? ""
+			: filter === "first"
+				? "AND first = 1 AND published = 1"
+				: "AND first = 0 AND published = 1";
+	const row = await db
+		.prepare(
+			`SELECT COUNT(*) AS n FROM guide_publishes
+			 WHERE user_id = ? AND created_at > datetime('now', ?) ${where}`,
+		)
+		.bind(userId, window)
+		.first<{ n: number }>();
+	return row?.n ?? 0;
+}
+
+// Words the guide routes use as path segments next to /guides/[slug], which a
+// slug must not shadow.
+const RESERVED_SLUGS = new Set(["mine", "edit", "new"]);
+
+const SLUG_BASE_MAX = 60;
+
+const slugSuffix = customAlphabet("0123456789abcdefghijklmnopqrstuvwxyz", 6);
+
+// The slugs a first publish tries, in order. The title's own slug first, then
+// numbered variants, then a random suffix that a collision cannot repeat.
+function slugCandidates(title: string): string[] {
+	let base = slugify(title).slice(0, SLUG_BASE_MAX).replace(/-+$/, "");
+	if (base === "") base = "guide";
+	if (RESERVED_SLUGS.has(base)) base = `${base}-guide`;
+	return [
+		base,
+		...[2, 3, 4, 5].map((n) => `${base}-${n}`),
+		`${base}-${slugSuffix()}`,
+	];
+}
+
+// POST /v1/guides/:id/publish — run the text gate over the working copy and,
+// if it passes, make that text the published version.
+//
+// Order: the terms, the guide and its revision, the caps, then the classifier.
+// Every refusal before the classifier costs a D1 read, against a Clef call
+// that costs money.
+export async function handlePublishGuide(
+	guideId: string,
+	request: Request,
+	env: GuidesEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const session = await sessionFromRequest(env, request);
+	if (!session) return errorResponse("Unauthorized", 401, cors, "UNAUTHORIZED");
+	const userId = session.data.user_id;
+
+	const termsRefusal = await termsGate(env, userId, cors);
+	if (termsRefusal) return termsRefusal;
+
+	const body = await parseJsonBody(request, PublishGuideSchema, cors);
+	if (!body.ok) return body.response;
+
+	const row = await loadOwnGuide(env, guideId, userId);
+	if (!row) return notFound(cors);
+	if (row.working_rev !== body.body.rev) {
+		return errorResponse(
+			"This guide was changed somewhere else. Reload it to get the latest version.",
+			409,
+			cors,
+			"STALE_DRAFT",
+		);
+	}
+	const title = row.working_title.trim();
+	if (title === "") {
+		return errorResponse(
+			"Give the guide a title first",
+			400,
+			cors,
+			"TITLE_REQUIRED",
+		);
+	}
+	const doc = JSON.parse(row.working_doc) as GuideDoc;
+	if (guideTextLength(doc) === 0) {
+		return errorResponse("The guide has no text yet", 400, cors, "EMPTY_GUIDE");
+	}
+
+	const first = row.first_published_at == null;
+	const db = env.EVENTS_DB;
+	if (
+		(await countPublishes(db, userId, "-1 hour", "attempts")) >=
+		cap(env, "GUIDE_PUBLISH_ATTEMPTS_PER_HOUR", GUIDE_PUBLISH_ATTEMPTS_PER_HOUR)
+	) {
+		return errorResponse(
+			"You've tried to publish a lot this hour. Try again later.",
+			429,
+			cors,
+			"RATE_LIMIT_GUIDE_PUBLISH",
+		);
+	}
+	if (first) {
+		const perDay = cap(env, "NEW_GUIDES_PER_DAY", NEW_GUIDES_PER_DAY);
+		if ((await countPublishes(db, userId, "-24 hours", "first")) >= perDay) {
+			return errorResponse(
+				`You can publish ${perDay} new guide${perDay === 1 ? "" : "s"} a day. Try again tomorrow.`,
+				429,
+				cors,
+				"GUIDE_DAILY_LIMIT",
+			);
+		}
+		const per30 = cap(env, "NEW_GUIDES_PER_30_DAYS", NEW_GUIDES_PER_30_DAYS);
+		if ((await countPublishes(db, userId, "-30 days", "first")) >= per30) {
+			return errorResponse(
+				`You can publish ${per30} new guides in 30 days. Try again later.`,
+				429,
+				cors,
+				"GUIDE_MONTHLY_LIMIT",
+			);
+		}
+	} else {
+		const perDay = cap(env, "GUIDE_UPDATES_PER_DAY", GUIDE_UPDATES_PER_DAY);
+		if ((await countPublishes(db, userId, "-24 hours", "changes")) >= perDay) {
+			return errorResponse(
+				`You can publish changes ${perDay} times a day. Try again tomorrow.`,
+				429,
+				cors,
+				"GUIDE_UPDATE_LIMIT",
+			);
+		}
+	}
+
+	// Charged before the classifier runs, so a refused publish still counts
+	// against the hourly attempt ceiling.
+	const attempt = await db
+		.prepare(
+			`INSERT INTO guide_publishes (guide_id, user_id, first)
+			 VALUES (?, ?, ?) RETURNING id`,
+		)
+		.bind(guideId, userId, first ? 1 : 0)
+		.first<{ id: number }>();
+
+	let nouls: Record<TextQuestionId, number>;
+	try {
+		const answers = readGuideAnswers(
+			await env.AI.run(
+				CLEF_MODEL,
+				buildGuideClefRequest(flattenGuide(title, doc)),
+			),
+		);
+		nouls = answers.nouls;
+		setLogField("clef_input_tokens", answers.inputTokens);
+	} catch (e) {
+		logError("guide_classify_failed", e, { guide_id: guideId });
+		return errorResponse(
+			"Guide screening is unavailable. Try again later.",
+			503,
+			cors,
+			"CLASSIFIER_UNAVAILABLE",
+		);
+	}
+	const tripped = textGateTripped(nouls);
+	setLogField("guide_verdict", tripped.length === 0 ? "pass" : "fail");
+	if (tripped.length > 0) {
+		setLogField("guide_tripped", tripped.join(","));
+		return errorResponse(
+			`This guide can't be published. ${tripped.map((id) => REFUSAL_MESSAGES[id]).join(" ")} Edit it and publish again.`,
+			422,
+			cors,
+			"GUIDE_REJECTED",
+			{ questions: tripped },
+		);
+	}
+
+	// The text that was classified is the text that is published: the copy
+	// binds the title and document read above, not a re-read of the working
+	// slot, which an autosave may have moved since.
+	const publishedDoc = JSON.stringify(doc);
+	const publish = (slug: string | null) =>
+		env.SHARE_DB.prepare(
+			`UPDATE guides
+			    SET published_title = ?, published_doc = ?, published_rev = ?,
+			        published_at = datetime('now'),
+			        first_published_at = COALESCE(first_published_at, datetime('now')),
+			        slug = COALESCE(slug, ?)
+			  WHERE guide_id = ? AND user_id = ? AND taken_down_at IS NULL
+			 RETURNING guide_id`,
+		)
+			.bind(title, publishedDoc, row.working_rev, slug, guideId, userId)
+			.first<{ guide_id: string }>();
+
+	let landed: { guide_id: string } | null = null;
+	if (row.slug != null) {
+		landed = await publish(null);
+	} else {
+		for (const candidate of slugCandidates(title)) {
+			try {
+				landed = await publish(candidate);
+				break;
+			} catch (e) {
+				if (!isUniqueViolation(e, "guides.slug")) throw e;
+			}
+		}
+	}
+	if (!landed) return notFound(cors);
+
+	if (attempt) {
+		await db
+			.prepare("UPDATE guide_publishes SET published = 1 WHERE id = ?")
+			.bind(attempt.id)
+			.run();
+	}
+	await recordGuideEvent(env, "guide_publish", userId, request, {
+		guide_id: guideId,
+		first,
+	});
+
+	const published = await loadOwnGuide(env, guideId, userId);
+	if (!published) return notFound(cors);
+	return jsonResponse({ guide: serializeOwnerGuide(published) }, 200, cors);
+}
+
+// ---------- Delete ----------
+
+// DELETE /v1/guides/:id — the author removes their guide, published or not.
+// Permanent. The row goes first, then the images out of the bucket and the
+// edge: a reader consults the row, so images that outlive it render nowhere.
+export async function handleDeleteGuide(
+	guideId: string,
+	request: Request,
+	env: GuidesEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const session = await sessionFromRequest(env, request);
+	if (!session) return errorResponse("Unauthorized", 401, cors, "UNAUTHORIZED");
+	const userId = session.data.user_id;
+
+	const deleted = await env.SHARE_DB.prepare(
+		`DELETE FROM guides
+		  WHERE guide_id = ? AND user_id = ? AND taken_down_at IS NULL
+		 RETURNING guide_id`,
+	)
+		.bind(guideId, userId)
+		.first<{ guide_id: string }>();
+	if (!deleted) return notFound(cors);
+
+	await deleteGuideImages(env, guideId);
+	await recordGuideEvent(env, "guide_delete", userId, request, {
+		guide_id: guideId,
+	});
+	return jsonResponse({ ok: true }, 200, cors);
+}
+
+// ---------- Images ----------
+
+// POST /v1/guides/:id/images — multipart: an `image` part carrying the WebP
+// the browser re-encoded, the stored variant a game screenshot uses.
+//
+// Screened by the screenshot gate unchanged (screenImagePart). Only an accept
+// is stored. An image in the review band is refused rather than queued:
+// guide text has no admin review step, and an image waiting on one would be a
+// hole in a published guide.
+export async function handleGuideImageUpload(
+	guideId: string,
+	request: Request,
+	env: GuidesEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const session = await sessionFromRequest(env, request);
+	if (!session) return errorResponse("Unauthorized", 401, cors, "UNAUTHORIZED");
+	const userId = session.data.user_id;
+
+	const termsRefusal = await termsGate(env, userId, cors);
+	if (termsRefusal) return termsRefusal;
+
+	const guide = await env.SHARE_DB.prepare(
+		`SELECT guide_id FROM guides
+		 WHERE guide_id = ? AND user_id = ? AND taken_down_at IS NULL`,
+	)
+		.bind(guideId, userId)
+		.first<{ guide_id: string }>();
+	if (!guide) return notFound(cors);
+
+	const stored = await env.SHARE_DB.prepare(
+		"SELECT COUNT(*) AS n FROM guide_images WHERE guide_id = ?",
+	)
+		.bind(guideId)
+		.first<{ n: number }>();
+	if ((stored?.n ?? 0) >= GUIDE_IMAGES_MAX) {
+		return errorResponse(
+			`A guide holds ${GUIDE_IMAGES_MAX} images. Images removed from it free their slots overnight.`,
+			409,
+			cors,
+			"GUIDE_IMAGE_LIMIT",
+		);
+	}
+
+	const attempts = await countEventsSince(
+		env.EVENTS_DB,
+		"guide_image_upload_attempt",
+		"user_id",
+		userId,
+	);
+	if (
+		attempts >=
+		cap(env, "PER_USER_GUIDE_IMAGES_PER_HOUR", PER_USER_GUIDE_IMAGES_PER_HOUR)
+	) {
+		return errorResponse(
+			"You've uploaded a lot of images this hour. Try again later.",
+			429,
+			cors,
+			"RATE_LIMIT_GUIDE_IMAGE_UPLOAD",
+		);
+	}
+	await recordGuideEvent(
+		env,
+		"guide_image_upload_attempt",
+		userId,
+		request,
+		null,
+	);
+
+	let form: FormData;
+	try {
+		form = await request.formData();
+	} catch {
+		return errorResponse("Invalid multipart body", 400, cors, "INVALID_FORM");
+	}
+	const screened = await screenImagePart(env, form.get("image"), cors, {
+		guide_id: guideId,
+	});
+	if (!screened.ok) return screened.response;
+	const { bytes, size, verdict, tripped } = screened.image;
+	if (verdict !== "accept") {
+		return errorResponse(
+			verdict === "reject"
+				? "That image doesn't look like an Old World screenshot"
+				: "The automatic screening couldn't clear that image, so it can't go in a guide",
+			422,
+			cors,
+			"GUIDE_IMAGE_REJECTED",
+			{ questions: tripped },
+		);
+	}
+
+	const imageId = nanoid(21);
+	const r2Key = guideImageKey(guideId, imageId);
+	const endPut = beginR2Op();
+	try {
+		await env.SCREENSHOT_BUCKET.put(r2Key, bytes, {
+			httpMetadata: { contentType: "image/webp" },
+		});
+	} catch (e) {
+		logError("r2_put_failed", e, { image_id: imageId });
+		return errorResponse(
+			"Couldn't store that image. Try again.",
+			500,
+			cors,
+			"R2_FAILED",
+		);
+	} finally {
+		endPut();
+	}
+
+	// The cap is in the statement, for the race the screenshot INSERT names.
+	let inserted: { image_id: string } | null = null;
+	try {
+		inserted = await env.SHARE_DB.prepare(
+			`INSERT INTO guide_images
+			   (image_id, guide_id, user_id, r2_key, width, height, size_bytes)
+			 SELECT ?, ?, ?, ?, ?, ?, ?
+			 WHERE (SELECT COUNT(*) FROM guide_images WHERE guide_id = ?) < ?
+			   AND EXISTS (SELECT 1 FROM guides
+			               WHERE guide_id = ? AND taken_down_at IS NULL)
+			 RETURNING image_id`,
+		)
+			.bind(
+				imageId,
+				guideId,
+				userId,
+				r2Key,
+				size.width,
+				size.height,
+				bytes.byteLength,
+				guideId,
+				GUIDE_IMAGES_MAX,
+				guideId,
+			)
+			.first<{ image_id: string }>();
+	} catch (e) {
+		logError("d1_insert_failed", e, { image_id: imageId });
+		await deleteGuideImageObject(env, r2Key, imageId);
+		return errorResponse(
+			"Couldn't save that image. Try again.",
+			500,
+			cors,
+			"D1_FAILED",
+		);
+	}
+	if (!inserted) {
+		await deleteGuideImageObject(env, r2Key, imageId);
+		return errorResponse(
+			`A guide holds ${GUIDE_IMAGES_MAX} images`,
+			409,
+			cors,
+			"GUIDE_IMAGE_LIMIT",
+		);
+	}
+
+	return jsonResponse(
+		{
+			image: {
+				image_id: imageId,
+				url: guideImageAddress(env, r2Key),
+				width: size.width,
+				height: size.height,
+			},
+		},
+		201,
+		cors,
+	);
+}
+
+// ---------- Public reads ----------
+
+// The two public reads need no session, no bucket and no classifier. Narrow
+// on purpose, the shape handleFeaturedScreenshots takes: the env type says a
+// session read would break the shared cache in front of these routes.
+export interface PublicGuidesEnv {
+	SHARE_DB: QueryableD1;
+	ALLOWED_ORIGINS: string;
+}
+
+// A published guide that no takedown has closed. For a query that aliased
+// guides as `g`. Shared by both public reads and the report target
+// (moderation.ts), so a reader and the report endpoint agree on which guides
+// a viewer can see.
+export const PUBLISHED_WHERE =
+	"g.published_doc IS NOT NULL AND g.taken_down_at IS NULL";
+
+const AUTHOR_COLUMNS = `
+	g.user_id, ${displayNameSql("u")} AS author_name, u.slug AS author_slug,
+	u.discord_id, u.avatar_hash`;
+
+interface AuthorColumns {
+	user_id: string;
+	author_name: string;
+	author_slug: string | null;
+	discord_id: string;
+	avatar_hash: string | null;
+}
+
+function serializeAuthor(row: AuthorColumns) {
+	return {
+		user_id: row.user_id,
+		display_name: row.author_name,
+		slug: row.author_slug,
+		avatar_url: buildAvatarUrl(row.discord_id, row.avatar_hash),
+	};
+}
+
+// The headers both public reads send on success: shared-cacheable for a
+// minute, no browser cache so an author's republish shows on reload, and
+// Vary: Origin because the CORS headers are origin-specific on a shared
+// response (handleFeaturedScreenshots has the reasoning). A minute is also how
+// long a taken-down guide can still be served from the edge.
+function publicHeaders(cors: Record<string, string>, failed: boolean) {
+	return {
+		"Content-Type": "application/json",
+		"Cache-Control": failed
+			? "private, no-store"
+			: "public, max-age=0, s-maxage=60",
+		...cors,
+		Vary: "Origin",
+	};
+}
+
+interface PublicGuideRow extends AuthorColumns {
+	guide_id: string;
+	slug: string;
+	published_title: string;
+	published_doc: string;
+	published_at: string;
+	first_published_at: string;
+	featured_at: string | null;
+}
+
+// GET /v1/guides/by-slug/:slug — one published guide, as the guide page
+// renders it. Viewer-independent, so it is shared-cacheable.
+export async function handlePublicGuide(
+	slug: string,
+	request: Request,
+	env: PublicGuidesEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const row = await env.SHARE_DB.prepare(
+		`SELECT g.guide_id, g.slug, g.published_title, g.published_doc,
+		        ${isoInstantSql("g.published_at")} AS published_at,
+		        ${isoInstantSql("g.first_published_at")} AS first_published_at,
+		        g.featured_at, ${AUTHOR_COLUMNS}
+		 FROM guides g
+		 JOIN users u ON u.user_id = g.user_id
+		 WHERE g.slug = ? AND ${PUBLISHED_WHERE}`,
+	)
+		.bind(slug)
+		.first<PublicGuideRow>();
+	if (!row) {
+		return errorResponse("That guide is gone", 404, cors, "NOT_FOUND");
+	}
+	return new Response(
+		JSON.stringify({
+			guide: {
+				guide_id: row.guide_id,
+				slug: row.slug,
+				title: row.published_title,
+				doc: JSON.parse(row.published_doc) as GuideDoc,
+				published_at: row.published_at,
+				first_published_at: row.first_published_at,
+				// Whether the guide leads the home panel, for the admin control on
+				// its page. Sent to every viewer, as the screenshot payloads send
+				// `featured`: it is a fact about the row, and the home page already
+				// shows it.
+				featured: row.featured_at != null,
+				author: serializeAuthor(row),
+			},
+		}),
+		{ status: 200, headers: publicHeaders(cors, false) },
+	);
+}
+
+interface HomeGuideRow extends AuthorColumns {
+	guide_id: string;
+	slug: string;
+	published_title: string;
+	published_doc: string;
+	first_published_at: string;
+	featured_at: string | null;
+}
+
+// The first EXCERPT_CHARS of a guide's text, without its title, cut at a word.
+function excerptOf(doc: GuideDoc): string {
+	const body = flattenGuide("", doc).replace(/\s+/g, " ").trim();
+	if (body.length <= EXCERPT_CHARS) return body;
+	const cut = body.slice(0, EXCERPT_CHARS);
+	const space = cut.lastIndexOf(" ");
+	return `${(space > EXCERPT_CHARS / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+// GET /v1/guides — the home panel: featured guides first, newest star first,
+// then the newest guides by first publish. By first publish rather than by
+// latest, so republishing a guide does not move it to the top.
+//
+// Viewer-independent and shared-cacheable, and best-effort for the featured
+// strip's reason: a D1 hiccup drops the panel rather than failing the home
+// page, and the failure is not stored for other visitors.
+export async function handleHomeGuides(
+	request: Request,
+	env: PublicGuidesEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	let guides: unknown[] = [];
+	let failed = false;
+	try {
+		const rows = await env.SHARE_DB.prepare(
+			`SELECT g.guide_id, g.slug, g.published_title, g.published_doc,
+			        ${isoInstantSql("g.first_published_at")} AS first_published_at,
+			        g.featured_at, ${AUTHOR_COLUMNS}
+			 FROM guides g
+			 JOIN users u ON u.user_id = g.user_id
+			 WHERE ${PUBLISHED_WHERE}
+			 ORDER BY (g.featured_at IS NULL), g.featured_at DESC,
+			          g.first_published_at DESC, g.rowid DESC
+			 LIMIT ?`,
+		)
+			.bind(HOME_GUIDES)
+			.all<HomeGuideRow>();
+		guides = (rows.results ?? []).map((row) => ({
+			guide_id: row.guide_id,
+			slug: row.slug,
+			title: row.published_title,
+			excerpt: excerptOf(JSON.parse(row.published_doc) as GuideDoc),
+			first_published_at: row.first_published_at,
+			featured: row.featured_at != null,
+			author: serializeAuthor(row),
+		}));
+	} catch (e) {
+		logError("home_guides_fetch_failed", e);
+		failed = true;
+	}
+	return new Response(JSON.stringify({ guides }), {
+		status: 200,
+		headers: publicHeaders(cors, failed),
+	});
+}
+
+// ---------- Audit ----------
+
+// The feature's own insert, the recordScreenshotEvent shape: a closed
+// event-type union, and a failure logged rather than thrown. Exported for
+// moderation.ts, the second writer.
+export async function recordGuideEvent(
+	env: EventsEnv,
+	eventType:
+		| "guide_publish"
+		| "guide_delete"
+		| "guide_image_upload_attempt"
+		| "guide_report"
+		| "guide_moderate",
+	userId: string,
+	request: Request,
+	metadata: Record<string, unknown> | null,
+): Promise<void> {
+	try {
+		await env.EVENTS_DB.prepare(
+			`INSERT INTO events (event_type, user_id, ip_address, metadata)
+			 VALUES (?, ?, ?, ?)`,
+		)
+			.bind(
+				eventType,
+				userId,
+				getClientIp(request),
+				metadata == null ? null : JSON.stringify(metadata),
+			)
+			.run();
+	} catch (e) {
+		logError("audit_event_log_failed", e, { event_type: eventType });
+	}
+}

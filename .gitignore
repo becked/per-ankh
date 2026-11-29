@@ -81,6 +81,12 @@ test-data/saves/*
 test-data/screenshots/*
 !test-data/screenshots/README.md
 
+# Guide text classifier eval corpus (issue #401). Other people's guides and
+# deliberately offensive text, none of it ours to redistribute. Local-only: the
+# eval's output is the thresholds table, not the text.
+test-data/guides/*
+!test-data/guides/README.md
+
 # Cross-OS screenshot runs (`./per-ankh screenshot capture`, and the CI
 # artifacts `gh run download` unpacks). Download-and-discard, unlike
 # docs/ux-review/, whose bundle is deliberately committed. Leading slash

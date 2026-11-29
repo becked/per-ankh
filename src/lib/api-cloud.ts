@@ -12,6 +12,8 @@ import type {
 import type { FullGameData } from "$lib/parser/types";
 import { OG_CARD_VERSION } from "$lib/og-card";
 import type { ScreenshotReportReason } from "$lib/screenshots/report-reasons";
+import type { GuideDoc } from "$lib/guides/content";
+import type { GuideReportReason } from "$lib/guides/report-reasons";
 import {
 	DEFAULT_GLOBAL_PERIOD,
 	DEFAULT_GLOBAL_SLICE,
@@ -219,12 +221,13 @@ export interface UserMe {
 	// so it follows the player into a seat they're substituted into. Read by
 	// the Preferences dropdown to tell a saved zone from the detected one.
 	timezone: string | null;
-	// ISO instant the account agreed to the screenshot terms, null if it never
-	// has. Read by the account page's terms section to say which it is. Not a
-	// gate anywhere on the client: the uploader prompts off the endpoint's
-	// 403 TERMS_NOT_ACCEPTED rather than off this value, so the agreement is
-	// still collected by the one surface that can act on it.
-	screenshot_terms_accepted_at: string | null;
+	// ISO instant the account last accepted the rules text, null if it never
+	// has. Read by the account page's terms section, which compares it with
+	// TERMS_EFFECTIVE_AT ($lib/terms/effective) to say whether the acceptance
+	// covers the current text. Not a gate anywhere on the client: the uploader
+	// and the guide editor prompt off the endpoints' 403 TERMS_NOT_ACCEPTED,
+	// so the agreement is collected by the surface that can act on it.
+	terms_accepted_at: string | null;
 }
 
 // One seat of a save's roster on a games-list row. Present only when the
@@ -677,6 +680,113 @@ export interface ScreenshotModerationLists {
 	queue: ModerationScreenshot[];
 	featured: ModerationScreenshot[];
 }
+
+// ---------- Guides (issue #401) ----------
+
+// Who wrote a guide, joined live, so a rename follows.
+export interface GuideAuthor {
+	user_id: string;
+	display_name: string;
+	slug: string | null;
+	avatar_url: string;
+}
+
+// One of the signed-in author's guides, as their list and the editor read it.
+// `title` and `rev` are the working copy's. `published` is null for a draft.
+export interface OwnGuideSummary {
+	guide_id: string;
+	// Set at first publish, then fixed. Null for a draft.
+	slug: string | null;
+	title: string;
+	rev: number;
+	updated_at: string;
+	published: {
+		title: string;
+		published_at: string;
+		first_published_at: string;
+	} | null;
+	// True for a draft, and for a published guide edited since it was
+	// published.
+	has_unpublished_changes: boolean;
+}
+
+// The editor's load: the summary plus the working document.
+export interface OwnGuide extends OwnGuideSummary {
+	doc: GuideDoc;
+}
+
+// A published guide, as its page renders it.
+export interface PublicGuide {
+	guide_id: string;
+	slug: string;
+	title: string;
+	doc: GuideDoc;
+	published_at: string;
+	first_published_at: string;
+	// Whether it leads the home panel. For the site admin's control on the
+	// page; every viewer is sent it.
+	featured: boolean;
+	author: GuideAuthor;
+}
+
+// One card of the home page's guides panel.
+export interface HomeGuide {
+	guide_id: string;
+	slug: string;
+	title: string;
+	excerpt: string;
+	first_published_at: string;
+	featured: boolean;
+	author: GuideAuthor;
+}
+
+// The 201 from POST /v1/guides/:id/images: the stored image and the address
+// the editor inserts as the image node's `src`.
+export interface UploadedGuideImage {
+	image_id: string;
+	url: string;
+	width: number;
+	height: number;
+}
+
+// One open report on a guide, as the admin queue reads it. `reason` is one of
+// GUIDE_REPORT_REASONS, typed as string for the reason ScreenshotReport gives.
+export interface GuideReport {
+	reason: string;
+	created_at: string;
+	reporter: {
+		user_id: string;
+		display_name: string | null;
+		slug: string | null;
+	};
+}
+
+export interface ModerationGuide {
+	guide_id: string;
+	slug: string;
+	title: string;
+	published_at: string;
+	first_published_at: string;
+	featured: boolean;
+	author: {
+		user_id: string;
+		display_name: string | null;
+		slug: string | null;
+	};
+	reports: GuideReport[];
+}
+
+// The guide moderation tab: published guides with an open report, oldest
+// report first, and the featured set, newest star first.
+export interface GuideModerationLists {
+	queue: ModerationGuide[];
+	featured: ModerationGuide[];
+}
+
+// The decisions POST /v1/admin/guides/:id/moderate takes. `takedown` is
+// terminal: it deletes the guide's images and closes the row.
+export type GuideModerationAction =
+	"takedown" | "feature" | "unfeature" | "resolve_reports";
 
 // The decisions POST /v1/admin/screenshots/:id/moderate takes. `takedown` and
 // `approve` are not symmetric: a takedown deletes the stored object, so only a
@@ -1511,19 +1621,126 @@ export const cloudApi = {
 		);
 	},
 
-	// Accept the one-time screenshot terms that uploadScreenshot refuses
-	// without. Set-once server-side: a second call returns the original
-	// acceptance rather than recording a new one, since a re-POST is not a
-	// second agreement. There is no revoke — removing the screenshots is the
+	// Accept the current rules text, which screenshot uploads, guide image
+	// uploads and guide publishing refuse without (403 TERMS_NOT_ACCEPTED).
+	// Idempotent per text: a second call returns the original acceptance,
+	// since a re-POST is not a second agreement. An acceptance of an earlier
+	// text is replaced. There is no revoke — removing the content is the
 	// reversible act.
-	acceptScreenshotTerms: (
-		opts?: CallOpts,
-	): Promise<{ screenshot_terms_accepted_at: string }> =>
-		postJson<{ screenshot_terms_accepted_at: string }>(
-			"/users/me/screenshot-terms",
+	acceptTerms: (opts?: CallOpts): Promise<{ terms_accepted_at: string }> =>
+		postJson<{ terms_accepted_at: string }>(
+			"/users/me/terms",
 			{ accepted: true },
 			opts,
 		),
+
+	// --- Guides (issue #401) ---
+
+	// A new draft with an empty working copy. 409 GUIDE_DRAFT_LIMIT past the
+	// unpublished-drafts cap.
+	createGuide: async (
+		title: string,
+		opts?: CallOpts,
+	): Promise<{ guide: OwnGuide }> =>
+		postJson<{ guide: OwnGuide }>("/guides", { title }, opts),
+
+	// The author's own guide, for the editor. 404 for anyone else's.
+	getOwnGuide: async (
+		guideId: string,
+		opts?: CallOpts,
+	): Promise<{ guide: OwnGuide }> => {
+		const res = await request(`/guides/${guideId}`, opts);
+		return res.json() as Promise<{ guide: OwnGuide }>;
+	},
+
+	// The signed-in author's guides, drafts included, most recently edited
+	// first.
+	getMyGuides: async (opts?: CallOpts): Promise<OwnGuideSummary[]> => {
+		const res = await request("/users/me/guides", opts);
+		return (await (res.json() as Promise<{ guides: OwnGuideSummary[] }>))
+			.guides;
+	},
+
+	// Autosave the working copy. `rev` is the revision the edit was made from;
+	// 409 STALE_DRAFT means another tab saved since, and the editor reloads
+	// rather than overwrite it. Not classified.
+	saveGuide: async (
+		guideId: string,
+		body: { title: string; doc: unknown; rev: number },
+		opts?: CallOpts,
+	): Promise<{ rev: number; updated_at: string }> => {
+		const res = await request(`/guides/${guideId}`, {
+			...opts,
+			method: "PATCH",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(body),
+		});
+		return res.json() as Promise<{ rev: number; updated_at: string }>;
+	},
+
+	// Run the text gate and publish the working copy. 422 GUIDE_REJECTED
+	// carries `{ questions }` and a message naming what tripped, written to be
+	// shown; the published version, if any, stays live. 403
+	// TERMS_NOT_ACCEPTED is the terms prompt, as on a screenshot upload.
+	publishGuide: async (
+		guideId: string,
+		rev: number,
+		opts?: CallOpts,
+	): Promise<{ guide: OwnGuide }> =>
+		postJson<{ guide: OwnGuide }>(`/guides/${guideId}/publish`, { rev }, opts),
+
+	// Delete one of the caller's guides, published or not, with its images.
+	deleteGuide: async (guideId: string, opts?: CallOpts): Promise<void> => {
+		await request(`/guides/${guideId}`, { ...opts, method: "DELETE" });
+	},
+
+	// Upload an image into a guide. Multipart, an `image` part carrying the
+	// stored WebP variant ($lib/screenshots/downscale), so don't set
+	// Content-Type. Screened like a game screenshot; only an accept is stored.
+	uploadGuideImage: async (
+		guideId: string,
+		formData: FormData,
+		opts?: CallOpts,
+	): Promise<{ image: UploadedGuideImage }> => {
+		const res = await request(`/guides/${guideId}/images`, {
+			...opts,
+			method: "POST",
+			body: formData,
+		});
+		return res.json() as Promise<{ image: UploadedGuideImage }>;
+	},
+
+	// A published guide by its slug. Public, viewer-independent, edge-cached
+	// for a minute.
+	getPublicGuide: async (
+		slug: string,
+		opts?: CallOpts,
+	): Promise<PublicGuide> => {
+		const res = await request(
+			`/guides/by-slug/${encodeURIComponent(slug)}`,
+			opts,
+		);
+		return (await (res.json() as Promise<{ guide: PublicGuide }>)).guide;
+	},
+
+	// The home panel: featured guides first, then the newest. Public and
+	// edge-cached; answers an empty list rather than an error when the read
+	// fails.
+	getHomeGuides: async (opts?: CallOpts): Promise<HomeGuide[]> => {
+		const res = await request("/guides", opts);
+		return (await (res.json() as Promise<{ guides: HomeGuide[] }>)).guides;
+	},
+
+	// Report a published guide. Signed-in only; 409 OWN_GUIDE on the caller's
+	// own. The answer does not say whether the report was filed, corrected or
+	// dropped, for the reason reportScreenshot gives.
+	reportGuide: async (
+		guideId: string,
+		reason: GuideReportReason,
+		opts?: CallOpts,
+	): Promise<void> => {
+		await postJson<{ ok: true }>(`/guides/${guideId}/report`, { reason }, opts);
+	},
 
 	// --- Admin (site-admin only; non-admin requests get 404) ---
 
@@ -1589,6 +1806,27 @@ export const cloudApi = {
 			method: "POST",
 		});
 		return res.json() as Promise<{ reindexed: boolean }>;
+	},
+
+	// --- Guide moderation (site admin) ---
+
+	adminListGuides: async (opts?: CallOpts): Promise<GuideModerationLists> => {
+		const res = await request("/admin/guides", opts);
+		return res.json() as Promise<GuideModerationLists>;
+	},
+
+	// One decision on one guide. `takedown` is terminal, so the caller
+	// confirms first.
+	adminModerateGuide: async (
+		guideId: string,
+		action: GuideModerationAction,
+		opts?: CallOpts,
+	): Promise<void> => {
+		await postJson<{ ok: true }>(
+			`/admin/guides/${guideId}/moderate`,
+			{ action },
+			opts,
+		);
 	},
 
 	// --- Featured videos (site admin) ---

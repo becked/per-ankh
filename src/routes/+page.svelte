@@ -9,6 +9,7 @@
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import FeaturedScreenshotStrip from "$lib/screenshots/FeaturedScreenshotStrip.svelte";
 	import FeaturedTournamentPanel from "$lib/home/FeaturedTournamentPanel.svelte";
+	import GuidesPanel from "$lib/home/GuidesPanel.svelte";
 	import CommunityToolsPanel from "$lib/home/CommunityToolsPanel.svelte";
 	import HomeStatsPanel from "$lib/home/HomeStatsPanel.svelte";
 	import SeasonStandingsPanel from "$lib/home/SeasonStandingsPanel.svelte";
@@ -277,6 +278,15 @@
 				-->
 				<CommunityToolsPanel />
 			</div>
+
+			<!--
+			Guides, on a full-width row: featured first, then the newest. Signed in,
+			the panel is also the way into the author's own guides, so it shows with
+			nothing published; signed out it drops out when empty.
+			-->
+			{#if data.guides.length > 0 || user}
+				<GuidesPanel guides={data.guides} signedIn={!!user} class="mb-4" />
+			{/if}
 
 			<!--
 			The curated screenshots, on a full-width row of their own immediately

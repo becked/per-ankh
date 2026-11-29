@@ -283,3 +283,106 @@ body {
 	line-height: 1.3;
 	color: rgb(var(--color-bright));
 }
+
+/*
+ * A guide's body (issue #401). One set of rules for the editor's ProseMirror
+ * surface and for the page that renders the published guide
+ * ($lib/guides/GuideContent.svelte), so an author sees the page they are
+ * writing. Both emit plain semantic tags under this class; Tailwind's
+ * preflight strips those tags' default styles, which is why each one is set
+ * here.
+ */
+.guide-prose {
+	color: rgb(var(--color-gray-200));
+	font-size: 15px;
+	line-height: 1.65;
+}
+.guide-prose > * + * {
+	margin-top: 0.85em;
+}
+.guide-prose h2 {
+	margin-top: 1.6em;
+	font-size: 1.25rem;
+	font-weight: 700;
+	line-height: 1.3;
+	color: rgb(var(--color-tan));
+}
+.guide-prose h3 {
+	margin-top: 1.3em;
+	font-size: 1.05rem;
+	font-weight: 700;
+	line-height: 1.35;
+	color: rgb(var(--color-tan));
+}
+.guide-prose ul {
+	list-style-type: disc;
+	padding-left: 1.5em;
+}
+.guide-prose ol {
+	list-style-type: decimal;
+	padding-left: 1.5em;
+}
+.guide-prose li > * + *,
+.guide-prose blockquote > * + * {
+	margin-top: 0.35em;
+}
+.guide-prose li + li {
+	margin-top: 0.25em;
+}
+.guide-prose blockquote {
+	border-left: 3px solid rgb(var(--color-tan) / 0.4);
+	padding-left: 1em;
+	color: rgb(var(--color-tan));
+}
+.guide-prose hr {
+	border: 0;
+	border-top: 1px solid rgb(var(--color-tan) / 0.3);
+	margin-top: 1.5em;
+	margin-bottom: 1.5em;
+}
+.guide-prose a {
+	color: rgb(var(--color-orange));
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+.guide-prose strong {
+	font-weight: 700;
+}
+.guide-prose em {
+	font-style: italic;
+}
+.guide-prose img {
+	max-width: 100%;
+	height: auto;
+	border-radius: 4px;
+}
+
+/*
+ * The editor's own affordances on that surface: the resize handles Tiptap's
+ * image node view draws (they arrive positioned but unsized), and the outline
+ * on a selected image. The published page has neither.
+ */
+.guide-prose [data-resize-handle] {
+	width: 10px;
+	height: 10px;
+	margin: -5px;
+	border-radius: 2px;
+	background-color: rgb(var(--color-orange));
+	opacity: 0;
+	transition: opacity 120ms ease;
+}
+.guide-prose [data-resize-wrapper]:hover [data-resize-handle],
+.guide-prose .ProseMirror-selectednode [data-resize-handle] {
+	opacity: 1;
+}
+.guide-prose [data-resize-handle="top-left"],
+.guide-prose [data-resize-handle="bottom-right"] {
+	cursor: nwse-resize;
+}
+.guide-prose [data-resize-handle="top-right"],
+.guide-prose [data-resize-handle="bottom-left"] {
+	cursor: nesw-resize;
+}
+.guide-prose .ProseMirror-selectednode img {
+	outline: 2px solid rgb(var(--color-orange));
+}

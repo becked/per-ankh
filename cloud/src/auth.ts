@@ -774,14 +774,14 @@ export async function handleMe(
 		return errorResponse("Unauthorized", 401, cors, "UNAUTHORIZED");
 	}
 
-	// `screenshot_terms_accepted_at` is written as D1's datetime('now') text,
+	// `terms_accepted_at` is written as D1's datetime('now') text,
 	// which the Date parser reads as local time and shifts by the runtime's
 	// offset — the reason `cooldownMessage` (users.ts) reassembles the same
 	// column shape by hand. Normalised in SQL instead, because what the client
 	// helpers document taking is an ISO instant; isoInstantSql (util.ts) holds
 	// the shape and the full reasoning.
 	const row = await env.SHARE_DB.prepare(
-		`SELECT user_id, discord_id, ${displayNameSql("users")} AS display_name, avatar_hash, slug, default_game_public, stream_url, open_to_matches, timezone, ${isoInstantSql("screenshot_terms_accepted_at")} AS screenshot_terms_accepted_at FROM users WHERE user_id = ?`,
+		`SELECT user_id, discord_id, ${displayNameSql("users")} AS display_name, avatar_hash, slug, default_game_public, stream_url, open_to_matches, timezone, ${isoInstantSql("terms_accepted_at")} AS terms_accepted_at FROM users WHERE user_id = ?`,
 	)
 		.bind(session.data.user_id)
 		.first<
@@ -790,7 +790,7 @@ export async function handleMe(
 				stream_url: string | null;
 				open_to_matches: number;
 				timezone: string | null;
-				screenshot_terms_accepted_at: string | null;
+				terms_accepted_at: string | null;
 			}
 		>();
 
@@ -879,11 +879,11 @@ export async function handleMe(
 			// into; the account page reads it to decide whether its dropdown is
 			// showing a saved zone or the browser-detected one.
 			timezone: row.timezone,
-			// When this account agreed to the screenshot terms, null if it
-			// never has. Display only: the upload endpoint reads the column
-			// itself (screenshots/handlers.ts) and is the gate, so a client
-			// that ignores this still cannot upload without agreeing.
-			screenshot_terms_accepted_at: row.screenshot_terms_accepted_at,
+			// When this account last accepted the rules text, null if it never
+			// has. Display only: the upload and publish endpoints read the
+			// column themselves (terms.ts) and are the gate, so a client that
+			// ignores this still cannot upload or publish without agreeing.
+			terms_accepted_at: row.terms_accepted_at,
 		},
 		200,
 		cors,

@@ -94,6 +94,10 @@ export const RETENTION_BUCKETS: readonly RetentionBucket[] = [
 			// The screenshots that landed are recorded by screenshot_upload in
 			// the bucket below. Metadata-free.
 			"screenshot_upload_attempt",
+			// Guide image upload attempts (guides/handlers.ts), the screenshot
+			// attempt counter's twin: one per request that reaches the
+			// classifier. Metadata-free.
+			"guide_image_upload_attempt",
 			// Screenshot gallery reads (screenshots/handlers.ts): the game
 			// strip and the profile tab, on one budget rather than two — they
 			// have the same one-read-per-gallery-view shape, so there is
@@ -164,6 +168,12 @@ export const RETENTION_BUCKETS: readonly RetentionBucket[] = [
 			// that it existed. A report and a moderation decision are a
 			// different weight and are KEEP_FOREVER below.
 			"screenshot_delete",
+			// A guide published (guides/handlers.ts), first publish or a
+			// publish of changes. The guides row is the durable record; the
+			// publish caps read guide_publishes, not these.
+			"guide_publish",
+			// An author deleting their own guide, the screenshot_delete role.
+			"guide_delete",
 		],
 	},
 ];
@@ -210,6 +220,11 @@ export const KEEP_FOREVER: readonly string[] = [
 	// a row per refused attempt would accumulate in a list nothing prunes.
 	"screenshot_report",
 	"screenshot_moderate",
+	// Guide moderation (guides/moderation.ts), the two halves of the same
+	// accountability record. `guide_report` is also the counter behind the
+	// per-account report ceiling, charged on success only.
+	"guide_report",
+	"guide_moderate",
 ];
 
 export interface RetentionSweepResult {
@@ -284,6 +299,21 @@ export async function sweepQueryAsks(db: D1Database): Promise<number> {
 	const result = await db
 		.prepare("DELETE FROM query_asks WHERE created_at < datetime('now', ?)")
 		.bind(QUERY_ASKS_RETENTION)
+		.run();
+	return result.meta.changes;
+}
+
+// The `guide_publishes` table (migration 0059): one row per publish attempt
+// that reached the text gate. Its longest reader is the 30-day new-guide cap
+// (guides/handlers.ts). 35 days keeps a few days of margin.
+export const GUIDE_PUBLISHES_RETENTION = "-35 days";
+
+export async function sweepGuidePublishes(db: D1Database): Promise<number> {
+	const result = await db
+		.prepare(
+			"DELETE FROM guide_publishes WHERE created_at < datetime('now', ?)",
+		)
+		.bind(GUIDE_PUBLISHES_RETENTION)
 		.run();
 	return result.meta.changes;
 }

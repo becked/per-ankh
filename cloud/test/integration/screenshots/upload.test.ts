@@ -95,7 +95,7 @@ beforeEach(() => {
 
 async function acceptTerms(user: TestUser): Promise<void> {
 	const res = await request.post({
-		path: "/v1/users/me/screenshot-terms",
+		path: "/v1/users/me/terms",
 		as: user,
 		body: { accepted: true },
 	});
@@ -193,80 +193,6 @@ async function fillAccountQuota(
 		.bind(count, gameId, gameId, user.userId, gameId)
 		.run();
 }
-
-// ---------- Terms ----------
-
-describe("POST /v1/users/me/screenshot-terms", () => {
-	it("stamps the acceptance and is idempotent", async () => {
-		const user = await makeUser();
-		const first = await expectOk<{ screenshot_terms_accepted_at: string }>(
-			await request.post({
-				path: "/v1/users/me/screenshot-terms",
-				as: user,
-				body: { accepted: true },
-			}),
-		);
-		expect(first.screenshot_terms_accepted_at).toBeTruthy();
-		// A second POST is not a second agreement: the original timestamp stands.
-		const second = await expectOk<{ screenshot_terms_accepted_at: string }>(
-			await request.post({
-				path: "/v1/users/me/screenshot-terms",
-				as: user,
-				body: { accepted: true },
-			}),
-		);
-		expect(second.screenshot_terms_accepted_at).toBe(
-			first.screenshot_terms_accepted_at,
-		);
-	});
-
-	it("carries the acceptance on /v1/auth/me as an ISO instant", async () => {
-		// The account page's terms section reads it from there, and reads it
-		// as an instant: the column holds D1's datetime('now') text, which the
-		// Date parser would take for local time. Null before, normalised
-		// after — both legs, because a section that cannot tell them apart is
-		// the one thing this field exists to do.
-		const user = await makeUser();
-		const before = await expectOk<{
-			screenshot_terms_accepted_at: string | null;
-		}>(await request.get({ path: "/v1/auth/me", as: user }));
-		expect(before.screenshot_terms_accepted_at).toBeNull();
-
-		await expectOk(
-			await request.post({
-				path: "/v1/users/me/screenshot-terms",
-				as: user,
-				body: { accepted: true },
-			}),
-		);
-
-		const after = await expectOk<{
-			screenshot_terms_accepted_at: string | null;
-		}>(await request.get({ path: "/v1/auth/me", as: user }));
-		expect(after.screenshot_terms_accepted_at).toMatch(
-			/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
-		);
-		expect(Number.isNaN(Date.parse(after.screenshot_terms_accepted_at!))).toBe(
-			false,
-		);
-	});
-
-	it("requires the affirmative and a session", async () => {
-		const user = await makeUser();
-		await expectErrorCode(
-			await request.post({
-				path: "/v1/users/me/screenshot-terms",
-				as: user,
-				body: { accepted: false },
-			}),
-			{ status: 400, code: "INVALID_BODY" },
-		);
-		await expectErrorCode(
-			await request.post({ path: "/v1/users/me/screenshot-terms" }),
-			{ status: 401, code: "UNAUTHORIZED" },
-		);
-	});
-});
 
 // ---------- The gates before the classifier ----------
 

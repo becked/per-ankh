@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	KEEP_FOREVER,
+	GUIDE_PUBLISHES_RETENTION,
 	QUERY_ASKS_RETENTION,
 	RETENTION_BUCKETS,
 } from "./retention";
@@ -83,5 +84,10 @@ describe("retention windows", () => {
 		expect(QUERY_ASKS_RETENTION).toMatch(WINDOW_SHAPE);
 		// The monthly budget reads back to the 1st, at most 31 days.
 		expect(windowInHours(QUERY_ASKS_RETENTION)).toBeGreaterThan(31 * 24);
+	});
+
+	it("guide_publishes keeps the 30 days the new-guide cap reads", () => {
+		expect(GUIDE_PUBLISHES_RETENTION).toMatch(WINDOW_SHAPE);
+		expect(windowInHours(GUIDE_PUBLISHES_RETENTION)).toBeGreaterThan(30 * 24);
 	});
 });

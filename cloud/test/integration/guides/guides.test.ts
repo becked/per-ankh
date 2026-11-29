@@ -1,0 +1,790 @@
+// The guide endpoints end to end (issue #401): drafts, autosave validation,
+// the publish gate, the public reads, image uploads, delete and the sweep.
+//
+// Clef is stubbed (helpers.ts). The thresholds themselves are the eval's
+// output; what is pinned here is the request the gate sends, what each outcome
+// does to the two document slots, and which gates refuse before any inference
+// is spent.
+
+import { applyD1Migrations, env } from "cloudflare:test";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+	expectErrorCode,
+	expectOk,
+	expectStatus,
+} from "../../helpers/assertions";
+import { makeUser, type TestUser } from "../../helpers/builders";
+import { request } from "../../helpers/requests";
+import {
+	acceptTerms,
+	createGuide,
+	installClefStub,
+	paragraphDoc,
+	publishedGuide,
+	publishGuide,
+	saveGuide,
+	uploadGuideImage,
+	writtenGuide,
+	type ClefStub,
+	type OwnerGuide,
+} from "./helpers";
+import { CONTEXT, QUESTIONS } from "../../../src/guides/clef";
+import { sweepGuideImages } from "../../../src/guides/sweep";
+import {
+	GUIDE_DRAFTS_MAX,
+	GUIDE_TEXT_MAX,
+} from "../../../../src/lib/guides/content";
+import { guideImagePrefix } from "../../../../src/lib/guides/public-urls";
+
+beforeAll(async () => {
+	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
+});
+
+let clef: ClefStub;
+beforeEach(() => {
+	clef = installClefStub();
+});
+
+async function author(): Promise<TestUser> {
+	const user = await makeUser();
+	await acceptTerms(user);
+	return user;
+}
+
+function imageSrc(guideId: string, imageId: string): string {
+	return `${env.SCREENSHOT_BASE_URL}/${guideImagePrefix(guideId)}${imageId}.webp`;
+}
+
+interface UploadedImage {
+	image: { image_id: string; url: string; width: number; height: number };
+}
+
+// ---------- Drafts ----------
+
+describe("POST /v1/guides", () => {
+	it("creates a draft with an empty working copy", async () => {
+		const user = await makeUser();
+		const guide = await createGuide(user, "  My guide  ");
+		expect(guide.title).toBe("My guide");
+		expect(guide.slug).toBeNull();
+		expect(guide.published).toBeNull();
+		expect(guide.has_unpublished_changes).toBe(true);
+		expect(guide.doc).toEqual({
+			type: "doc",
+			content: [{ type: "paragraph" }],
+		});
+	});
+
+	it("refuses a draft past the unpublished-drafts cap", async () => {
+		const user = await makeUser();
+		for (let i = 0; i < GUIDE_DRAFTS_MAX; i++) await createGuide(user);
+		await expectErrorCode(
+			await request.post({ path: "/v1/guides", as: user, body: {} }),
+			{ status: 409, code: "GUIDE_DRAFT_LIMIT" },
+		);
+	});
+
+	it("requires a session", async () => {
+		await expectErrorCode(
+			await request.post({ path: "/v1/guides", body: {} }),
+			{
+				status: 401,
+				code: "UNAUTHORIZED",
+			},
+		);
+	});
+});
+
+describe("GET /v1/guides/:id", () => {
+	it("is the author's alone", async () => {
+		const user = await makeUser();
+		const other = await makeUser();
+		const guide = await createGuide(user);
+		await expectOk(
+			await request.get({ path: `/v1/guides/${guide.guide_id}`, as: user }),
+		);
+		await expectErrorCode(
+			await request.get({ path: `/v1/guides/${guide.guide_id}`, as: other }),
+			{ status: 404, code: "NOT_FOUND" },
+		);
+	});
+});
+
+// ---------- Autosave ----------
+
+describe("PATCH /v1/guides/:id", () => {
+	it("stores the schema's output, dropping attributes it does not name", async () => {
+		const user = await makeUser();
+		const guide = await createGuide(user);
+		const doc = {
+			type: "doc",
+			content: [
+				{
+					type: "paragraph",
+					content: [
+						{
+							type: "text",
+							text: "the wiki",
+							marks: [
+								{
+									type: "link",
+									attrs: {
+										href: "https://example.org/page",
+										target: "_blank",
+										rel: "noopener",
+										class: "evil",
+									},
+								},
+							],
+						},
+					],
+				},
+				{
+					type: "heading",
+					attrs: { level: 2 },
+					content: [{ type: "text", text: "Opening" }],
+				},
+				{
+					type: "orderedList",
+					content: [
+						{
+							type: "listItem",
+							content: [
+								{
+									type: "paragraph",
+									content: [{ type: "text", text: "Scout" }],
+								},
+							],
+						},
+					],
+				},
+			],
+		};
+		const saved = await expectOk<{ rev: number }>(
+			await saveGuide(user, guide.guide_id, {
+				title: "T",
+				doc,
+				rev: guide.rev,
+			}),
+		);
+		expect(saved.rev).toBe(guide.rev + 1);
+
+		const { guide: loaded } = await expectOk<{ guide: OwnerGuide }>(
+			await request.get({ path: `/v1/guides/${guide.guide_id}`, as: user }),
+		);
+		expect(loaded.doc).toEqual({
+			type: "doc",
+			content: [
+				{
+					type: "paragraph",
+					content: [
+						{
+							type: "text",
+							text: "the wiki",
+							marks: [
+								{ type: "link", attrs: { href: "https://example.org/page" } },
+							],
+						},
+					],
+				},
+				{
+					type: "heading",
+					attrs: { level: 2 },
+					content: [{ type: "text", text: "Opening" }],
+				},
+				{
+					type: "orderedList",
+					attrs: { start: 1, type: null },
+					content: [
+						{
+							type: "listItem",
+							content: [
+								{
+									type: "paragraph",
+									content: [{ type: "text", text: "Scout" }],
+								},
+							],
+						},
+					],
+				},
+			],
+		});
+	});
+
+	it.each([
+		[
+			"a javascript: link",
+			{
+				type: "doc",
+				content: [
+					{
+						type: "paragraph",
+						content: [
+							{
+								type: "text",
+								text: "x",
+								marks: [
+									{ type: "link", attrs: { href: "javascript:alert(1)" } },
+								],
+							},
+						],
+					},
+				],
+			},
+		],
+		["an unknown node", { type: "doc", content: [{ type: "codeBlock" }] }],
+		[
+			"an unknown mark",
+			{
+				type: "doc",
+				content: [
+					{
+						type: "paragraph",
+						content: [{ type: "text", text: "x", marks: [{ type: "strike" }] }],
+					},
+				],
+			},
+		],
+		[
+			"an h1",
+			{
+				type: "doc",
+				content: [
+					{
+						type: "heading",
+						attrs: { level: 1 },
+						content: [{ type: "text", text: "x" }],
+					},
+				],
+			},
+		],
+		[
+			"an image from another host",
+			{
+				type: "doc",
+				content: [
+					{ type: "image", attrs: { src: "https://evil.example/x.webp" } },
+				],
+			},
+		],
+		[
+			"a list item that does not start with a paragraph",
+			{
+				type: "doc",
+				content: [
+					{
+						type: "bulletList",
+						content: [
+							{ type: "listItem", content: [{ type: "horizontalRule" }] },
+						],
+					},
+				],
+			},
+		],
+	])("refuses %s", async (_label, doc) => {
+		const user = await makeUser();
+		const guide = await createGuide(user);
+		await expectErrorCode(
+			await saveGuide(user, guide.guide_id, {
+				title: "T",
+				doc,
+				rev: guide.rev,
+			}),
+			{ status: 400, code: "INVALID_GUIDE" },
+		);
+	});
+
+	it("refuses nesting past the depth limit", async () => {
+		const user = await makeUser();
+		const guide = await createGuide(user);
+		let node: unknown = {
+			type: "paragraph",
+			content: [{ type: "text", text: "deep" }],
+		};
+		for (let i = 0; i < 40; i++) node = { type: "blockquote", content: [node] };
+		await expectErrorCode(
+			await saveGuide(user, guide.guide_id, {
+				title: "T",
+				doc: { type: "doc", content: [node] },
+				rev: guide.rev,
+			}),
+			{ status: 400, code: "INVALID_GUIDE" },
+		);
+	});
+
+	it("refuses text over the cap", async () => {
+		const user = await makeUser();
+		const guide = await createGuide(user);
+		await expectErrorCode(
+			await saveGuide(user, guide.guide_id, {
+				title: "T",
+				doc: paragraphDoc("x".repeat(GUIDE_TEXT_MAX + 1)),
+				rev: guide.rev,
+			}),
+			{ status: 400, code: "GUIDE_TOO_LONG" },
+		);
+	});
+
+	it("refuses a save made from a stale revision", async () => {
+		const user = await makeUser();
+		const guide = await createGuide(user);
+		await expectOk(
+			await saveGuide(user, guide.guide_id, {
+				title: "A",
+				doc: paragraphDoc("a"),
+				rev: guide.rev,
+			}),
+		);
+		await expectErrorCode(
+			await saveGuide(user, guide.guide_id, {
+				title: "B",
+				doc: paragraphDoc("b"),
+				rev: guide.rev,
+			}),
+			{ status: 409, code: "STALE_DRAFT" },
+		);
+	});
+
+	it("is not classified", async () => {
+		const user = await makeUser();
+		await writtenGuide(user);
+		expect(clef.calls).toHaveLength(0);
+	});
+
+	it("404s another user's guide", async () => {
+		const user = await makeUser();
+		const other = await makeUser();
+		const guide = await createGuide(user);
+		await expectErrorCode(
+			await saveGuide(other, guide.guide_id, {
+				title: "T",
+				doc: paragraphDoc("x"),
+				rev: guide.rev,
+			}),
+			{ status: 404, code: "NOT_FOUND" },
+		);
+	});
+});
+
+// ---------- Images ----------
+
+describe("POST /v1/guides/:id/images", () => {
+	it("stores an accepted image that a save can then reference", async () => {
+		const user = await author();
+		const guide = await createGuide(user, "Pics");
+		const { image } = await expectOk<UploadedImage>(
+			await uploadGuideImage(user, guide.guide_id),
+		);
+		expect(image.url).toBe(imageSrc(guide.guide_id, image.image_id));
+		const stored = await env.SCREENSHOT_BUCKET.get(
+			`${guideImagePrefix(guide.guide_id)}${image.image_id}.webp`,
+		);
+		expect(stored).not.toBeNull();
+
+		await expectOk(
+			await saveGuide(user, guide.guide_id, {
+				title: "Pics",
+				doc: {
+					type: "doc",
+					content: [
+						{
+							type: "image",
+							attrs: {
+								src: image.url,
+								alt: "dropped",
+								width: 320,
+								height: 240,
+							},
+						},
+					],
+				},
+				rev: guide.rev,
+			}),
+		);
+		const { guide: loaded } = await expectOk<{ guide: OwnerGuide }>(
+			await request.get({ path: `/v1/guides/${guide.guide_id}`, as: user }),
+		);
+		expect(loaded.doc.content[0]).toEqual({
+			type: "image",
+			attrs: { src: image.url, width: 320, height: 240 },
+		});
+	});
+
+	it("refuses an image src naming no image of this guide", async () => {
+		const user = await makeUser();
+		const guide = await createGuide(user);
+		await expectErrorCode(
+			await saveGuide(user, guide.guide_id, {
+				title: "T",
+				doc: {
+					type: "doc",
+					content: [
+						{
+							type: "image",
+							attrs: { src: imageSrc(guide.guide_id, "a".repeat(21)) },
+						},
+					],
+				},
+				rev: guide.rev,
+			}),
+			{ status: 400, code: "UNKNOWN_IMAGE" },
+		);
+	});
+
+	it("refuses an image in the classifier's review band rather than queueing it", async () => {
+		const user = await author();
+		const guide = await createGuide(user);
+		clef.image = { ...clef.image, contains_nsfw: 0.5 };
+		await expectErrorCode(await uploadGuideImage(user, guide.guide_id), {
+			status: 422,
+			code: "GUIDE_IMAGE_REJECTED",
+		});
+		const rows = await env.SHARE_DB.prepare(
+			"SELECT COUNT(*) AS n FROM guide_images WHERE guide_id = ?",
+		)
+			.bind(guide.guide_id)
+			.first<{ n: number }>();
+		expect(rows?.n).toBe(0);
+	});
+
+	it("refuses without accepted terms, before spending a Clef call", async () => {
+		const user = await makeUser();
+		const guide = await createGuide(user);
+		await expectErrorCode(await uploadGuideImage(user, guide.guide_id), {
+			status: 403,
+			code: "TERMS_NOT_ACCEPTED",
+		});
+		expect(clef.calls).toHaveLength(0);
+	});
+});
+
+// ---------- Publish ----------
+
+describe("POST /v1/guides/:id/publish", () => {
+	it("sends the flattened guide in the state, beside the context", async () => {
+		const user = await author();
+		const { guide, rev } = await writtenGuide(
+			user,
+			"Opening",
+			"Settle on the river.",
+		);
+		await expectOk(await publishGuide(user, guide.guide_id, rev));
+		expect(clef.calls).toHaveLength(1);
+		expect(clef.calls[0].body).toEqual({
+			model: "clef",
+			state: { context: CONTEXT, guide: "Opening\n\nSettle on the river." },
+			questions: QUESTIONS,
+		});
+	});
+
+	it("publishes the working copy and fixes the slug at first publish", async () => {
+		const user = await author();
+		const published = await publishedGuide(user, "Rome: The Opening!");
+		expect(published.slug).toBe("rome-the-opening");
+		expect(published.published?.title).toBe("Rome: The Opening!");
+		expect(published.has_unpublished_changes).toBe(false);
+
+		// A title edit and a republish keep the slug.
+		const { rev } = await expectOk<{ rev: number }>(
+			await saveGuide(user, published.guide_id, {
+				title: "Rome, revisited",
+				doc: paragraphDoc("New text."),
+				rev: published.rev,
+			}),
+		);
+		const { guide: again } = await expectOk<{ guide: OwnerGuide }>(
+			await publishGuide(user, published.guide_id, rev),
+		);
+		expect(again.slug).toBe("rome-the-opening");
+		expect(again.published?.title).toBe("Rome, revisited");
+	});
+
+	it("gives a colliding title a numbered slug", async () => {
+		const a = await author();
+		const b = await author();
+		const first = await publishedGuide(a, "Same Title");
+		const second = await publishedGuide(b, "Same Title");
+		expect(first.slug).toBe("same-title");
+		expect(second.slug).toBe("same-title-2");
+	});
+
+	it("does not let a slug shadow a guides route", async () => {
+		const user = await author();
+		const published = await publishedGuide(user, "Mine");
+		expect(published.slug).toBe("mine-guide");
+	});
+
+	it("refuses a failing guide and names the question", async () => {
+		const user = await author();
+		const { guide, rev } = await writtenGuide(user);
+		clef.text = { ...clef.text, contains_profanity: 0.9 };
+		const res = await publishGuide(user, guide.guide_id, rev);
+		expect(res.status).toBe(422);
+		const body = (await res.json()) as {
+			code: string;
+			questions: string[];
+			error: string;
+		};
+		expect(body.code).toBe("GUIDE_REJECTED");
+		expect(body.questions).toEqual(["contains_profanity"]);
+		expect(body.error).toContain("strong profanity");
+
+		const { guide: loaded } = await expectOk<{ guide: OwnerGuide }>(
+			await request.get({ path: `/v1/guides/${guide.guide_id}`, as: user }),
+		);
+		expect(loaded.published).toBeNull();
+		expect(loaded.slug).toBeNull();
+	});
+
+	it("leaves the published version live when a publish of changes is refused", async () => {
+		const user = await author();
+		const published = await publishedGuide(user, "Live guide");
+		const { rev } = await expectOk<{ rev: number }>(
+			await saveGuide(user, published.guide_id, {
+				title: "Live guide",
+				doc: paragraphDoc("Something refused."),
+				rev: published.rev,
+			}),
+		);
+		clef.text = { ...clef.text, is_advertising: 0.95 };
+		await expectErrorCode(await publishGuide(user, published.guide_id, rev), {
+			status: 422,
+			code: "GUIDE_REJECTED",
+		});
+
+		const { guide: live } = await expectOk<{ guide: { doc: unknown } }>(
+			await request.get({ path: `/v1/guides/by-slug/${published.slug}` }),
+		);
+		expect(live.doc).toEqual(paragraphDoc("Settle on the river."));
+		const { guide: own } = await expectOk<{ guide: OwnerGuide }>(
+			await request.get({ path: `/v1/guides/${published.guide_id}`, as: user }),
+		);
+		expect(own.doc).toEqual(paragraphDoc("Something refused."));
+		expect(own.has_unpublished_changes).toBe(true);
+	});
+
+	it("refuses when the classifier is unavailable, and changes nothing", async () => {
+		const user = await author();
+		const { guide, rev } = await writtenGuide(user);
+		clef.fail = true;
+		await expectErrorCode(await publishGuide(user, guide.guide_id, rev), {
+			status: 503,
+			code: "CLASSIFIER_UNAVAILABLE",
+		});
+		const { guide: loaded } = await expectOk<{ guide: OwnerGuide }>(
+			await request.get({ path: `/v1/guides/${guide.guide_id}`, as: user }),
+		);
+		expect(loaded.published).toBeNull();
+	});
+
+	it("refuses before the classifier without terms, a title, text or the current revision", async () => {
+		const noTerms = await makeUser();
+		const draft = await writtenGuide(noTerms);
+		await expectErrorCode(
+			await publishGuide(noTerms, draft.guide.guide_id, draft.rev),
+			{
+				status: 403,
+				code: "TERMS_NOT_ACCEPTED",
+			},
+		);
+
+		const user = await author();
+		const untitled = await writtenGuide(user, "");
+		await expectErrorCode(
+			await publishGuide(user, untitled.guide.guide_id, untitled.rev),
+			{
+				status: 400,
+				code: "TITLE_REQUIRED",
+			},
+		);
+
+		const empty = await createGuide(user, "Empty");
+		await expectErrorCode(await publishGuide(user, empty.guide_id, empty.rev), {
+			status: 400,
+			code: "EMPTY_GUIDE",
+		});
+
+		const stale = await writtenGuide(user);
+		await expectErrorCode(
+			await publishGuide(user, stale.guide.guide_id, stale.rev - 1),
+			{
+				status: 409,
+				code: "STALE_DRAFT",
+			},
+		);
+
+		expect(clef.calls).toHaveLength(0);
+	});
+
+	it("holds an account to one new guide a day", async () => {
+		const user = await author();
+		await publishedGuide(user, "First");
+		const { guide, rev } = await writtenGuide(user, "Second");
+		await expectErrorCode(await publishGuide(user, guide.guide_id, rev), {
+			status: 429,
+			code: "GUIDE_DAILY_LIMIT",
+		});
+	});
+
+	it("counts a refused first publish against attempts, not against new guides", async () => {
+		const user = await author();
+		const { guide, rev } = await writtenGuide(user);
+		clef.text = { ...clef.text, contains_abuse: 0.9 };
+		await expectErrorCode(await publishGuide(user, guide.guide_id, rev), {
+			status: 422,
+			code: "GUIDE_REJECTED",
+		});
+		clef.text = { ...clef.text, contains_abuse: 0.02 };
+		await expectOk(await publishGuide(user, guide.guide_id, rev));
+	});
+});
+
+// ---------- Public reads ----------
+
+describe("GET /v1/guides/by-slug/:slug", () => {
+	it("serves the published copy, shared-cacheable", async () => {
+		const user = await author();
+		const published = await publishedGuide(user, "Public one");
+		const res = await request.get({
+			path: `/v1/guides/by-slug/${published.slug}`,
+		});
+		await expectStatus(res, 200);
+		expect(res.headers.get("Cache-Control")).toBe(
+			"public, max-age=0, s-maxage=60",
+		);
+		const { guide } = (await res.json()) as {
+			guide: { title: string; author: { user_id: string } };
+		};
+		expect(guide.title).toBe("Public one");
+		expect(guide.author.user_id).toBe(user.userId);
+	});
+
+	it("404s a slug no published guide holds", async () => {
+		await expectErrorCode(
+			await request.get({ path: "/v1/guides/by-slug/no-such-guide" }),
+			{
+				status: 404,
+				code: "NOT_FOUND",
+			},
+		);
+	});
+});
+
+describe("GET /v1/guides", () => {
+	it("lists published guides only, featured first", async () => {
+		const a = await author();
+		const b = await author();
+		const older = await publishedGuide(a, "Older home guide");
+		const newer = await publishedGuide(b, "Newer home guide");
+		await writtenGuide(a, "Unpublished draft");
+		await env.SHARE_DB.prepare(
+			"UPDATE guides SET featured_at = datetime('now') WHERE guide_id = ?",
+		)
+			.bind(older.guide_id)
+			.run();
+
+		const res = await request.get({ path: "/v1/guides" });
+		expect(res.headers.get("Cache-Control")).toBe(
+			"public, max-age=0, s-maxage=60",
+		);
+		const { guides } = (await res.json()) as {
+			guides: {
+				guide_id: string;
+				title: string;
+				featured: boolean;
+				excerpt: string;
+			}[];
+		};
+		expect(guides[0].guide_id).toBe(older.guide_id);
+		expect(guides[0].featured).toBe(true);
+		expect(guides.some((g) => g.guide_id === newer.guide_id)).toBe(true);
+		expect(guides.some((g) => g.title === "Unpublished draft")).toBe(false);
+		expect(guides[0].excerpt).toBe("Settle on the river.");
+	});
+});
+
+describe("GET /v1/users/me/guides", () => {
+	it("lists the author's drafts and published guides", async () => {
+		const user = await author();
+		await publishedGuide(user, "Published");
+		await createGuide(user, "Draft");
+		const { guides } = await expectOk<{
+			guides: { title: string; published: unknown }[];
+		}>(await request.get({ path: "/v1/users/me/guides", as: user }));
+		expect(guides.map((g) => g.title).sort()).toEqual(["Draft", "Published"]);
+	});
+});
+
+// ---------- Delete and sweep ----------
+
+describe("DELETE /v1/guides/:id", () => {
+	it("removes the guide and its images", async () => {
+		const user = await author();
+		const published = await publishedGuide(user, "Doomed");
+		await expectOk(await uploadGuideImage(user, published.guide_id));
+
+		await expectOk(
+			await request.delete({
+				path: `/v1/guides/${published.guide_id}`,
+				as: user,
+			}),
+		);
+		await expectErrorCode(
+			await request.get({ path: `/v1/guides/by-slug/${published.slug}` }),
+			{
+				status: 404,
+				code: "NOT_FOUND",
+			},
+		);
+		const listed = await env.SCREENSHOT_BUCKET.list({
+			prefix: guideImagePrefix(published.guide_id),
+		});
+		expect(listed.objects).toHaveLength(0);
+	});
+});
+
+describe("sweepGuideImages", () => {
+	it("deletes a day-old image no document references and keeps referenced ones", async () => {
+		const user = await author();
+		const guide = await createGuide(user, "Sweep");
+		const kept = await expectOk<UploadedImage>(
+			await uploadGuideImage(user, guide.guide_id),
+		);
+		const dropped = await expectOk<UploadedImage>(
+			await uploadGuideImage(user, guide.guide_id),
+		);
+		await expectOk(
+			await saveGuide(user, guide.guide_id, {
+				title: "Sweep",
+				doc: {
+					type: "doc",
+					content: [{ type: "image", attrs: { src: kept.image.url } }],
+				},
+				rev: guide.rev,
+			}),
+		);
+		await env.SHARE_DB.prepare(
+			"UPDATE guide_images SET created_at = datetime('now', '-2 days') WHERE guide_id = ?",
+		)
+			.bind(guide.guide_id)
+			.run();
+
+		await sweepGuideImages(
+			env as unknown as Parameters<typeof sweepGuideImages>[0],
+		);
+
+		const ids = await env.SHARE_DB.prepare(
+			"SELECT image_id FROM guide_images WHERE guide_id = ?",
+		)
+			.bind(guide.guide_id)
+			.all<{ image_id: string }>();
+		expect((ids.results ?? []).map((r) => r.image_id)).toEqual([
+			kept.image.image_id,
+		]);
+		expect(
+			await env.SCREENSHOT_BUCKET.get(
+				`${guideImagePrefix(guide.guide_id)}${dropped.image.image_id}.webp`,
+			),
+		).toBeNull();
+	});
+});

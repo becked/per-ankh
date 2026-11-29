@@ -11,8 +11,8 @@
 	// something nobody keeps.
 	//
 	// The terms are prompted by the endpoint, not by this component's own
-	// knowledge: there is no read of `screenshot_terms_accepted_at`, so the
-	// first upload of an account that hasn't agreed comes back
+	// knowledge: there is no read of `terms_accepted_at`, so the first upload
+	// of an account that hasn't agreed to the current rules comes back
 	// 403 TERMS_NOT_ACCEPTED and the agreement is collected then. That refusal
 	// is the first gate on the endpoint, ahead of both the classifier call and
 	// the rate-limit charge, so the round trip costs the user nothing.
@@ -33,7 +33,7 @@
 		type StoredVariant,
 	} from "./downscale";
 	import { SCREENSHOT_CAPTION_MAX } from "./limits";
-	import ScreenshotTerms from "./ScreenshotTerms.svelte";
+	import Terms from "$lib/terms/Terms.svelte";
 	import { MIN_LONG_EDGE } from "./stored-variant";
 
 	let {
@@ -185,7 +185,7 @@
 		error = null;
 		accepting = true;
 		try {
-			await cloudApi.acceptScreenshotTerms();
+			await cloudApi.acceptTerms();
 		} catch (err) {
 			if (err instanceof UnauthorizedError) {
 				await bounceToLogin();
@@ -260,10 +260,8 @@
 
 			<div class="min-w-0">
 				{#if phase === "terms"}
-					<h3 class="mb-2 text-sm font-bold text-tan">
-						Before your first screenshot
-					</h3>
-					<ScreenshotTerms />
+					<h3 class="mb-2 text-sm font-bold text-tan">Before you upload</h3>
+					<Terms />
 					<!-- The line that makes the rules above an agreement, and the
 					     reason they are shared as rules: the account page renders
 					     the same text under a date instead. -->

@@ -11,11 +11,12 @@ This reference is drift-guarded: `cloud/src/routes-doc.test.ts` asserts it docum
 - [Conventions](#conventions) — base URL, auth tiers, error envelope, identifiers, rate limits, CORS, caching, PII
 - [Authentication](#authentication----v1auth) — `/v1/auth/*`
 - [Games](#games----v1games) — `/v1/games/*`
+- [Guides](#guides----v1guides) — `/v1/guides/*`
 - [Collections](#collections----v1collections) — `/v1/collections`
 - [Users & profiles](#users--profiles) — `/v1/users/*` (public)
 - [Global stats](#global-stats----v1stats) — `/v1/stats`
 - [Ad-hoc queries](#ad-hoc-queries----v1query) — `/v1/query`
-- [Account](#account) — `/v1/users/me/online-ids`, profile URL, screenshot terms, settings
+- [Account](#account) — `/v1/users/me/online-ids`, profile URL, rules acceptance, your guides, settings
 - [Tournaments — reads](#tournaments--reads)
 - [Tournaments — lifecycle & configuration](#tournaments--lifecycle--configuration)
 - [Tournaments — slots](#tournaments--slots)
@@ -26,6 +27,7 @@ This reference is drift-guarded: `cloud/src/routes-doc.test.ts` asserts it docum
 - [Challenge maps](#challenge-maps----v1challenges) — `/v1/challenges/*`
 - [Site admin: games](#site-admin-games) — `/v1/admin/games/*`
 - [Site admin: featured videos](#site-admin-featured-videos) — `/v1/admin/featured-videos*`
+- [Site admin: guide moderation](#site-admin-guide-moderation----v1adminguides) — `/v1/admin/guides*`
 - [Diagnostics](#diagnostics) — `/v1/csp-report`
 
 ---
@@ -183,9 +185,9 @@ Exchange the OAuth code for a session.
 Current session's user profile.
 
 - **Auth:** Session.
-- **Response 200:** `{ user_id, discord_id, display_name, discord_username, avatar_url, slug: string|null, is_beta: boolean, is_admin: boolean, default_game_public: boolean, stream_url: string|null, open_to_matches: boolean, timezone: string|null, screenshot_terms_accepted_at: string|null }`.
+- **Response 200:** `{ user_id, discord_id, display_name, discord_username, avatar_url, slug: string|null, is_beta: boolean, is_admin: boolean, default_game_public: boolean, stream_url: string|null, open_to_matches: boolean, timezone: string|null, terms_accepted_at: string|null }`.
 - **Errors:** `401 UNAUTHORIZED` (also if the session points at a deleted user, which clears the cookie).
-- **Notes:** Re-claims pre-linked tournament slots on every call. `slug` is the caller's profile URL, null when they have none — carried here so the account page has it without a second fetch. `is_beta`/`is_admin` are advisory (frontend gating); the server re-checks per endpoint. `screenshot_terms_accepted_at` is an ISO instant (normalised from the column's `datetime('now')` text) or null, read by the account page's terms section; the upload endpoint gates on the column itself, so it is advisory here too.
+- **Notes:** Re-claims pre-linked tournament slots on every call. `slug` is the caller's profile URL, null when they have none — carried here so the account page has it without a second fetch. `is_beta`/`is_admin` are advisory (frontend gating); the server re-checks per endpoint. `terms_accepted_at` is when the account last accepted the rules text, an ISO instant (normalised from the column's `datetime('now')` text) or null. The account page compares it with `TERMS_EFFECTIVE_AT` (`src/lib/terms/effective.ts`) to say whether it covers the current text; the upload and publish endpoints gate on the column themselves, so it is advisory here too.
 
 ### `GET /v1/auth/dev/login`
 Local-only login bypass (no Discord).
@@ -406,16 +408,16 @@ Attach a screenshot to a public game, screened by a classifier before anything i
 - **Path:** `id` (21-char).
 - **Body:** `multipart/form-data` — `image` (the WebP the browser re-encoded: ≤ 4 MiB, ≤ 2,097,152 px, ≥ 400 px on the long edge), optional `caption` (trimmed, ≤ 200 chars; empty is stored as null).
 - **Response 201:** `{ screenshot: { screenshot_id, game_id, url, thumb_url, width, height, size_bytes, caption, status, created_at } }` — the two public URLs built from the object key, as the reads above return them, so an accepted upload can become a strip tile with no second request; `created_at` is normalised to ISO the same way the reads normalise it, since that tile states the upload date and must not be the one on screen parsed as local time; `status` is `published`, or `in_review` when the classifier put it in the admin queue — in which case the row still goes on the uploader's own strip, badged, because the reads above send it to them and nobody else.
-- **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED` (the code the UI turns into the terms prompt — see [`POST /v1/users/me/screenshot-terms`](#post-v1usersmescreenshot-terms)), `404 NOT_FOUND`, `409` (`GAME_NOT_PUBLIC`, `GAME_SCREENSHOT_LIMIT` 5 per game, `ACCOUNT_SCREENSHOT_LIMIT` 100 per account), `429 RATE_LIMIT_SCREENSHOT_UPLOAD` (`PER_USER_SCREENSHOTS_PER_HOUR`, 20), `400` (`INVALID_FORM`, `MISSING_IMAGE`, `EMPTY_IMAGE`, `INVALID_IMAGE`, `IMAGE_TOO_SMALL`, `INVALID_CAPTION`), `413 IMAGE_TOO_LARGE`, `422 SCREENSHOT_REJECTED` — carries `{ questions: string[] }`, the classifier questions that refused it, `503 CLASSIFIER_UNAVAILABLE`, `500` (`R2_FAILED`, `D1_FAILED`).
+- **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED` (the code the UI turns into the terms prompt — see [`POST /v1/users/me/terms`](#post-v1usersmeterms)), `404 NOT_FOUND`, `409` (`GAME_NOT_PUBLIC`, `GAME_SCREENSHOT_LIMIT` 5 per game, `ACCOUNT_SCREENSHOT_LIMIT` 100 per account), `429 RATE_LIMIT_SCREENSHOT_UPLOAD` (`PER_USER_SCREENSHOTS_PER_HOUR`, 20), `400` (`INVALID_FORM`, `MISSING_IMAGE`, `EMPTY_IMAGE`, `INVALID_IMAGE`, `IMAGE_TOO_SMALL`, `INVALID_CAPTION`), `413 IMAGE_TOO_LARGE`, `422 SCREENSHOT_REJECTED` — carries `{ questions: string[] }`, the classifier questions that refused it, `503 CLASSIFIER_UNAVAILABLE`, `500` (`R2_FAILED`, `D1_FAILED`).
 - **Notes:** Order is load-bearing — terms, ownership and visibility, the two caps, then the hourly budget, all before the free 400 px pre-filter and the paid classifier, so nothing certain to be refused costs an inference call. The `TERMS_NOT_ACCEPTED` 403 is tagged `setSecurityReason("terms_gate")`, so the `security_events` tee records it as what it is rather than as `auth_fail` ([security-events.md](security-events.md)). The dimensions are read from the WebP container itself, not from what the client claims. Clef is asked five questions in one forward pass (`cloud/src/screenshots/clef.ts`) against bands fitted by `npm run eval:screenshots`; they are conjunctive, so any one question rejecting refuses the upload and any one flagging stores the row with `hidden_at` set for the admin queue. The gate **fails closed**: a classifier error or an unreadable answer is a `503` and nothing is stored. The object goes to R2 at `screenshots/{game_id}/{screenshot_id}.webp` before the D1 insert, which carries both caps as a `WHERE` so two concurrent uploads can't race past one (the loser's object is deleted again). The hourly budget counts `screenshot_upload_attempt` rows — one per request that reaches the classifier, refused or not, since the caps bound storage and only this bounds inference spend — and a stored screenshot additionally writes a `screenshot_upload` audit event (90-day retention).
 
 ### `GET /v1/dev/images/:key`
 Local-only image server for screenshots. Dark in production.
 
 - **Auth:** Local only — `404 NOT_FOUND` unless `DEV_LOGIN` is set **and** the request is non-HTTPS, the same gate as [`GET /v1/auth/dev/login`](#get-v1authdevlogin).
-- **Path:** the R2 object key, optionally preceded by a thumbnail's `cdn-cgi/image/<options>/` segment. Confined to the `screenshots/` prefix.
+- **Path:** the R2 object key, optionally preceded by a thumbnail's `cdn-cgi/image/<options>/` segment. Confined to the `screenshots/` and `guides/` prefixes, the two roots the bucket's images live under.
 - **Response:** the object's bytes, `Content-Type` from its R2 metadata, `Cache-Control: no-store`.
-- **Errors:** `404 NOT_FOUND` (gate closed, key outside the prefix, or no such object).
+- **Errors:** `404 NOT_FOUND` (gate closed, key outside both prefixes, or no such object).
 - **Notes:** Production has **no Worker in the image path** — the R2 custom domain binds `img.per-ankh.app` to the bucket and the zone's transformation layer makes the tile — so that path has no local implementation, because it has no code. `wrangler dev` simulates the R2 binding, so a local upload stores real bytes and then hands the browser a correct *production* URL for an object only that machine holds. `./per-ankh dev` therefore points `SCREENSHOT_BASE_URL` here, and `src/hooks.server.ts` admits the API origin to `img-src` in dev. It does **not** transform: a thumbnail URL gets the original bytes, the options parsed off and discarded, since the tile's shape comes from the grid's CSS box either way. What stays unverifiable locally is the transformation itself, the Cache Rule, and purge-by-URL — all three are zone configuration. `no-store` rather than an imitation of the Cache Rule's TTLs, so a cached dev image can't outlive a delete and make the gallery disagree with local D1.
 
 ### `DELETE /v1/games/:id/screenshots/:screenshot_id`
@@ -436,6 +438,92 @@ Report a screenshot — moderation layer 2's entry point, feeding the same admin
 - **Response 200:** `{ ok: true }`.
 - **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND` (no such screenshot, not on that game, or already hidden — does not distinguish), `409 OWN_SCREENSHOT`, `429 RATE_LIMIT_SCREENSHOT_REPORT` (`PER_USER_SCREENSHOT_REPORTS_PER_HOUR`, 20), `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
 - **Notes:** `hidden_at IS NULL` is part of the target: a hidden screenshot is one no reader can see, so a report on one is a stale client. The uploader is refused (`OWN_SCREENSHOT`) because they have a delete instead, which is faster and permanent. Upserts on `(screenshot_id, reporter_user_id)`: a repeat **while the report is open** corrects the reason, and a repeat **after an admin resolved it** does nothing — the image has not changed, so re-reporting is re-litigating a closed decision, which is the reporter-side half of "no appeal path". The response is identical in all three cases, deliberately: a caller who could tell them apart could read a moderation decision off it. The hourly ceiling is charged **on reports that landed**, unlike the upload attempt counter — these rows *are* the reports' accountability record and are `KEEP_FOREVER`, so a row per attempt that wrote nothing would accumulate in a list nothing prunes and would read as a report that was never filed. Writes a `screenshot_report` audit event (`KEEP_FOREVER`) only when the upsert wrote, so the dropped repeat above records nothing and spends no slot — which the response still does not reveal.
+
+---
+
+## Guides — `/v1/guides/*`
+
+User guides (issue #401): formatted text with inline screenshots, written by any signed-in user and published publicly after an automatic text gate. Handlers in `cloud/src/guides/`; schema in migration `0059`.
+
+A guide has two document slots. Autosave writes the **working** copy and is never classified. Publishing runs the text gate over the working copy and, if it passes, copies that text to the **published** slot. A refused publish of changes leaves the published version live. Documents are Tiptap JSON, validated by a hand-written valibot schema keyed by the shared node and mark list in `src/lib/guides/content.ts`; the stored document is the schema's output, so attributes it does not name (a link's `target`/`rel`/`class`, an image's `alt`/`title`) are dropped.
+
+Allowed content: paragraphs, headings (levels 2 and 3), bullet and ordered lists, blockquotes, horizontal rules, hard breaks and images; bold, italic and links. A link `href` must be `http` or `https`. An image `src` must be `{SCREENSHOT_BASE_URL}/guides/{guide_id}/{image_id}.webp` and name an image row of that guide. Limits: title ≤ 100 characters, text ≤ 30,000 characters (text nodes only), 20 images per guide, 10 unpublished drafts per account, nesting ≤ 24 levels, autosave body ≤ 1 MiB.
+
+### `POST /v1/guides`
+Start a draft with an empty working copy.
+
+- **Auth:** Session.
+- **Body:** JSON `{ title? }` (trimmed, ≤ 100 characters; may be empty).
+- **Response 201:** `{ guide: OwnGuide }` — `{ guide_id, slug: null, title, rev, updated_at, doc, published: null, has_unpublished_changes: true }`.
+- **Errors:** `401 UNAUTHORIZED`, `409 GUIDE_DRAFT_LIMIT` (10 unpublished drafts), `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
+- **Notes:** The drafts cap is a `WHERE` on the INSERT, so two concurrent creates can't race past it.
+
+### `GET /v1/guides`
+The home page's guides panel.
+
+- **Auth:** None, and no session is read.
+- **Response 200:** `{ guides: [{ guide_id, slug, title, excerpt, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }` — at most 6.
+- **Notes:** Featured guides first, newest star first, then the newest by **first** publish, so republishing a guide does not move it to the top. `excerpt` is the first ~180 characters of the published text without the title. Outside every read budget, edge-cached 60s (`s-maxage`), no browser cache. Best-effort: a D1 failure answers an empty list with `private, no-store`, so the failure is not stored for other visitors.
+
+### `GET /v1/guides/by-slug/:slug`
+One published guide, as its page renders it.
+
+- **Auth:** None, and no session is read.
+- **Path:** `slug` — set at first publish from the title and never changed after.
+- **Response 200:** `{ guide: { guide_id, slug, title, doc, published_at, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } } }` — the published slot only.
+- **Errors:** `404 NOT_FOUND` (no such slug, a draft, or taken down).
+- **Notes:** Edge-cached 60s, which is also how long a taken-down or deleted guide can still be served from the edge. `featured` is sent to every viewer, like the screenshot payloads' `featured`, for the site admin's control on the page.
+
+### `GET /v1/guides/:id`
+The author's own guide, for the editor: the working copy and whether and when it is published.
+
+- **Auth:** Session + author. Anyone else, no such guide, or taken down → `404` (does not distinguish).
+- **Response 200:** `{ guide: OwnGuide }` — `{ guide_id, slug, title, rev, updated_at, doc, published, has_unpublished_changes }`.
+- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`.
+
+### `PATCH /v1/guides/:id`
+Autosave the working copy.
+
+- **Auth:** Session + author.
+- **Body:** JSON `{ title, doc, rev }` — `rev` is the working revision the edit was made from.
+- **Response 200:** `{ rev, updated_at }`.
+- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 STALE_DRAFT` (the working copy was saved since `rev`, from another tab or device), `400` (`INVALID_GUIDE`, `GUIDE_TOO_LONG`, `UNKNOWN_IMAGE`, `INVALID_BODY`, `INVALID_JSON`), `413 GUIDE_TOO_LARGE`, `415 UNSUPPORTED_MEDIA_TYPE`.
+- **Notes:** Never classified: drafts are the author's own and the gate runs on publish. The `rev` check is in the UPDATE, so a stale tab is refused rather than overwriting newer text.
+
+### `DELETE /v1/guides/:id`
+The author removes their guide, published or not. Permanent.
+
+- **Auth:** Session + author.
+- **Response 200:** `{ ok: true }`.
+- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND` (including a taken-down guide).
+- **Notes:** The row first, then every object under `guides/{guide_id}/` out of R2 and purged from the edge. Writes a `guide_delete` audit event (90-day retention). The guide's rows in `guide_publishes` stay, so a deleted guide's publishes still count against the author's caps.
+
+### `POST /v1/guides/:id/publish`
+Run the text gate over the working copy and, if it passes, publish it.
+
+- **Auth:** Session + author.
+- **Body:** JSON `{ rev }` — the working revision the author is looking at.
+- **Response 200:** `{ guide: OwnGuide }`, with `slug` set and `published` filled.
+- **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED`, `404 NOT_FOUND`, `409 STALE_DRAFT`, `400` (`TITLE_REQUIRED`, `EMPTY_GUIDE`, `INVALID_BODY`), `429` (`RATE_LIMIT_GUIDE_PUBLISH` attempts per hour, `GUIDE_DAILY_LIMIT` and `GUIDE_MONTHLY_LIMIT` for new guides, `GUIDE_UPDATE_LIMIT` for publishes of changes), `422 GUIDE_REJECTED` — carries `{ questions: string[] }`, the questions that tripped, and a message naming them for the author, `503 CLASSIFIER_UNAVAILABLE`.
+- **Notes:** Order: terms, the guide and its revision, title and text, the caps, then the classifier. Clef is asked five nouls in one pass over the guide flattened to plain text (`src/lib/guides/flatten.ts`: title, text nodes, link URLs), sent as `state: { context, guide }` (`cloud/src/guides/clef.ts`). They are conjunctive and there are two outcomes: pass publishes, any failing question refuses. There is no review band and no admin queue for text. The gate **fails closed**: a classifier error is a `503` and nothing changes. The text that was classified is the text that is published, so an autosave landing during the call does not reach readers unclassified. A first publish sets `slug` from the title (`-2`…`-5`, then a random suffix, on collision; `mine`, `edit` and `new` are reserved) and it never changes after. Caps, each a wrangler var: `NEW_GUIDES_PER_DAY` (1) and `NEW_GUIDES_PER_30_DAYS` (5) count first publishes that landed, `GUIDE_UPDATES_PER_DAY` (10) publishes of changes that landed, and `GUIDE_PUBLISH_ATTEMPTS_PER_HOUR` (20) every attempt that reached the classifier, which is what bounds classifier spend on refused text. All four read `guide_publishes` (pruned at 35 days). A publish writes a `guide_publish` audit event (90-day retention).
+
+### `POST /v1/guides/:id/images`
+Upload an image into a guide.
+
+- **Auth:** Session + author.
+- **Body:** `multipart/form-data` — `image`, the stored WebP variant game screenshots use (≤ 4 MiB, ≤ 2,097,152 px, ≥ 400 px on the long edge).
+- **Response 201:** `{ image: { image_id, url, width, height } }` — `url` is the `src` the editor inserts.
+- **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED`, `404 NOT_FOUND`, `409 GUIDE_IMAGE_LIMIT` (20 per guide), `429 RATE_LIMIT_GUIDE_IMAGE_UPLOAD` (`PER_USER_GUIDE_IMAGES_PER_HOUR`, 40), `400` (`INVALID_FORM`, `MISSING_IMAGE`, `EMPTY_IMAGE`, `INVALID_IMAGE`, `IMAGE_TOO_SMALL`), `413 IMAGE_TOO_LARGE`, `422 GUIDE_IMAGE_REJECTED` — carries `{ questions }`, `503 CLASSIFIER_UNAVAILABLE`, `500` (`R2_FAILED`, `D1_FAILED`).
+- **Notes:** Screened by the screenshot gate unchanged (`cloud/src/screenshots/clef.ts`, `screenImagePart`). Only an accept is stored: an image in the review band is refused rather than queued, because guide text has no review step and an image waiting on one would be a hole in a published guide. Stored at `guides/{guide_id}/{image_id}.webp` in `SCREENSHOT_BUCKET` and served from the same image host as screenshots, with no thumbnail transformation. The cap counts stored rows, including an image the author removed from the text: the nightly sweep (`cloud/src/guides/sweep.ts`) deletes and purges images a day old that neither document references, which frees the slot.
+
+### `POST /v1/guides/:id/report`
+A signed-in viewer reports a published guide.
+
+- **Auth:** Session.
+- **Body:** JSON `{ reason }`, one of `not_old_world`, `profanity`, `abuse`, `sexual_content`, `advertising`, `personal_information`, `other` (`src/lib/guides/report-reasons.ts`).
+- **Response 200:** `{ ok: true }`.
+- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND` (no such guide, a draft, or taken down), `409 OWN_GUIDE`, `429 RATE_LIMIT_GUIDE_REPORT` (`PER_USER_GUIDE_REPORTS_PER_HOUR`, 20), `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
+- **Notes:** The screenshot report's shape: one open report per reporter per guide, a repeat while open corrects the reason, a repeat after resolution does nothing, and the response is the same in every case. Writes a `guide_report` event (`KEEP_FOREVER`) only when the upsert wrote, which is also what the hourly ceiling counts.
 
 ---
 
@@ -685,14 +773,22 @@ Release the caller's profile URL, leaving them on the `/users/<user_id>` permali
 - **Errors:** `401 UNAUTHORIZED`, `429 RATE_LIMIT_SLUG_CLAIM` (the same 15/hr attempts bucket as the POST).
 - **Notes:** Deliberately **not** gated by the rename cooldown — taking your name back out of a public URL always works — but it does *stamp* it, so release-then-claim isn't a way around the gate. The released name returns to the pool immediately and anyone may claim it, so an old `/u/<name>` link can end up resolving to a different person; `/users/<user_id>` is the permalink that doesn't move. Writes a `slug_release` audit event with `{ previous_slug }` (awaited; 90-day retention) only when a slug was actually held.
 
-### `POST /v1/users/me/screenshot-terms`
-Accept the screenshot upload terms. One-time; `POST /v1/games/:id/screenshots` refuses until it is done.
+### `POST /v1/users/me/terms`
+Accept the current rules text for screenshots and guides. `POST /v1/games/:id/screenshots`, `POST /v1/guides/:id/images` and `POST /v1/guides/:id/publish` refuse with `403 TERMS_NOT_ACCEPTED` until it is done.
 
 - **Auth:** Session.
 - **Body:** JSON `{ accepted: true }` — the affirmative is in the body rather than implied by the route, because what this records is that a person agreed to something.
-- **Response 200:** `{ screenshot_terms_accepted_at }` (SQLite `datetime('now')` text).
+- **Response 200:** `{ terms_accepted_at }`, an ISO instant.
 - **Errors:** `401 UNAUTHORIZED`, `415 UNSUPPORTED_MEDIA_TYPE`, `400 INVALID_BODY` (including `accepted: false`), `404 NOT_FOUND` (no `users` row behind a live session).
-- **Notes:** Set-once in the statement — `COALESCE(screenshot_terms_accepted_at, datetime('now'))` — so a second POST is idempotent and returns the original timestamp: a re-POST is not a second agreement. Not a field on `POST /v1/auth/settings`, which is for reversible preferences. There is no endpoint to revoke it; removing the screenshots is the reversible act.
+- **Notes:** `users.terms_accepted_at` is when the account last accepted the rules. An acceptance older than `TERMS_EFFECTIVE_AT` (`src/lib/terms/effective.ts`) is an agreement to an earlier text, so the three gates refuse it and this endpoint replaces it with now. An acceptance that already covers the current text is kept, so a second POST is idempotent and returns the original timestamp: a re-POST is not a second agreement. A rules edit and a new `TERMS_EFFECTIVE_AT` ship in the same deploy. Not a field on `POST /v1/auth/settings`, which is for reversible preferences. There is no endpoint to revoke it; removing the content is the reversible act.
+
+### `GET /v1/users/me/guides`
+The signed-in author's guides, drafts and published, most recently edited first.
+
+- **Auth:** Session.
+- **Response 200:** `{ guides: [{ guide_id, slug, title, rev, updated_at, published: { title, published_at, first_published_at } | null, has_unpublished_changes }] }` — `title` and `rev` are the working copy's; `published` is null for a draft.
+- **Errors:** `401 UNAUTHORIZED`.
+- **Notes:** A taken-down guide is not listed: a takedown is not returned to its author. Uncapped; the drafts cap and the publish caps bound it.
 
 _(Account settings live at [`POST /v1/auth/settings`](#post-v1authsettings).)_
 
@@ -1244,6 +1340,34 @@ One decision on one screenshot.
   - **`resolve_reports`** means the reports were read and the image stays up.
 
   Writes a `screenshot_moderate` audit event carrying the action (`KEEP_FOREVER` — a moderation decision is an accountability record).
+
+## Site admin: guide moderation — `/v1/admin/guides*`
+
+All **Site admin** (`ADMIN_DISCORD_ID`). Non-admins receive `404 NOT_FOUND` (existence hidden).
+
+Guide text is screened on every publish and has no admin review before publication. This is what follows: a viewer's report opens a queue row, and an admin resolves it or takes the guide down. A takedown **closes the row**: the guide is not returned to its author as a draft, and its images are deleted and purged.
+
+### `GET /v1/admin/guides`
+The Guides tab's payload.
+
+- **Auth:** Session + **site admin**.
+- **Response 200:** `{ queue: ModerationGuide[], featured: ModerationGuide[] }`, each row `{ guide_id, slug, title, published_at, first_published_at, featured, author: { user_id, display_name, slug }, reports: [{ reason, created_at, reporter: { user_id, display_name, slug } }] }`.
+- **Errors:** `404 NOT_FOUND`.
+- **Notes:** `queue` is published guides with an open report, oldest report first; `featured` is the home panel's featured set, newest star first. A featured guide with an open report is in both.
+
+### `POST /v1/admin/guides/:id/moderate`
+One decision on one guide.
+
+- **Auth:** Session + **site admin**.
+- **Body:** JSON `{ action }`, one of `takedown`, `feature`, `unfeature`, `resolve_reports`.
+- **Response 200:** `{ ok: true }`.
+- **Errors:** `404 NOT_FOUND` (non-admin, or no such guide), `409 GUIDE_NOT_PUBLISHED` (`feature` on a draft or a taken-down guide), `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
+- **Notes:**
+  - **`takedown`** sets `taken_down_at` + `taken_down_by` (`COALESCE`, so a repeat keeps the first decision), clears the star, deletes the `guide_images` rows, deletes and purges every object under `guides/{guide_id}/`, and resolves the open reports. Not reversible. Re-running it re-deletes and re-purges, which is the recovery for a half-failed purge.
+  - **`feature`/`unfeature`** are the home panel's curation. `feature` uses `COALESCE`, so pressing it twice keeps the timestamp the panel orders by. Reached from the Guides tab and from the control on the guide's own page.
+  - **`resolve_reports`** means the reports were read and the guide stays up.
+
+  Writes a `guide_moderate` audit event carrying the action (`KEEP_FOREVER`).
 
 ### `POST /v1/admin/ratings/rebuild`
 Rebuild the rating cache and every player's suggested-opponent list now, instead of waiting for the nightly cron.

@@ -1,6 +1,6 @@
-// User-uploaded game screenshots: the upload gate and the terms acceptance it
-// refuses without (issue #289, step 3), the two public reads the galleries
-// render from, and the owner's delete (step 5).
+// User-uploaded game screenshots: the upload gate (issue #289, step 3), the
+// two public reads the galleries render from, and the owner's delete (step 5).
+// The terms acceptance the upload refuses without is cloud/src/terms.ts.
 //
 // One module because they are one resource: the gates below decide what a row
 // may be, the reads decide which rows a viewer sees, and all three build their
@@ -31,6 +31,7 @@ import {
 	readClefAnswers,
 	trippedQuestions,
 	type ClefAnswers,
+	type GateVerdict,
 } from "./clef";
 import { OBJECT_STORED_WHERE, VISIBLE_TO_VIEWER_WHERE } from "./scope";
 import {
@@ -46,17 +47,15 @@ import { readWebpSize } from "./webp";
 import { buildAvatarUrl } from "../auth";
 import { countEventsSince, isBlobLike } from "../games";
 import { displayNameSql } from "../identity";
-import { beginR2Op, logError, setLogField, setSecurityReason } from "../log";
+import { beginR2Op, logError, setLogField } from "../log";
 import {
 	ceilingFrom,
 	enforceReadRateLimit,
 	type ReadBudget,
 } from "../read-budget";
-import {
-	AcceptScreenshotTermsSchema,
-	ScreenshotCaptionSchema,
-} from "../schemas/screenshot";
+import { ScreenshotCaptionSchema } from "../schemas/screenshot";
 import { sessionFromRequest, type SessionEnv } from "../session";
+import { termsGate } from "../terms";
 import type { EventsEnv, QueryableD1 } from "../d1";
 import { MIN_LONG_EDGE } from "../../../src/lib/screenshots/stored-variant";
 import {
@@ -66,7 +65,6 @@ import {
 	getClientIp,
 	isoInstantSql,
 	jsonResponse,
-	parseJsonBody,
 } from "../util";
 
 export interface ScreenshotsEnv
@@ -188,11 +186,92 @@ const VIEW_BUDGET: ReadBudget = {
 // target buy no classifier detail and the bands transfer regardless.
 const MAX_PIXELS = Math.floor(CLEF_MAX_DECODED_BYTES / 4);
 
+// ---------- Screening ----------
+
+// One upload's image, read once, measured from its own container, and
+// classified. Shared by the screenshot upload and the guide image upload
+// (guides/handlers.ts), which store the same variant behind the same request
+// and the same bands.
+//
+// The bytes are read once. Everything downstream — the dimensions, the
+// classifier verdict, the stored object — is this same buffer, so the verdict
+// binds what R2 holds rather than a separate copy of it.
+//
+// The messages for INVALID_FORM, MISSING_IMAGE, EMPTY_IMAGE and INVALID_IMAGE
+// stay API-shaped on purpose: a client that re-encodes before posting cannot
+// reach them, so they are for whoever is holding the endpoint wrong.
+export interface ScreenedImage {
+	bytes: Uint8Array;
+	size: { width: number; height: number };
+	answers: ClefAnswers;
+	verdict: GateVerdict;
+	tripped: string[];
+}
+
+export async function screenImagePart(
+	env: { AI: Ai },
+	imagePart: unknown,
+	cors: Record<string, string>,
+	logContext: Record<string, unknown>,
+): Promise<
+	{ ok: true; image: ScreenedImage } | { ok: false; response: Response }
+> {
+	const refuse = (
+		message: string,
+		status: number,
+		code: string,
+	): { ok: false; response: Response } => ({
+		ok: false,
+		response: errorResponse(message, status, cors, code),
+	});
+	if (!isBlobLike(imagePart)) {
+		return refuse("Missing 'image' part", 400, "MISSING_IMAGE");
+	}
+	if (imagePart.size === 0) return refuse("Empty image", 400, "EMPTY_IMAGE");
+	if (imagePart.size > CLEF_MAX_IMAGE_BYTES) {
+		return refuse("Image too large", 413, "IMAGE_TOO_LARGE");
+	}
+
+	const bytes = new Uint8Array(await imagePart.arrayBuffer());
+	const size = readWebpSize(bytes);
+	if (!size) return refuse("Image must be a WebP", 400, "INVALID_IMAGE");
+	if (Math.max(size.width, size.height) < MIN_LONG_EDGE) {
+		return refuse(
+			`Screenshots must be at least ${MIN_LONG_EDGE} px on the long edge`,
+			400,
+			"IMAGE_TOO_SMALL",
+		);
+	}
+	if (size.width * size.height > MAX_PIXELS) {
+		return refuse("Image too large", 413, "IMAGE_TOO_LARGE");
+	}
+
+	let answers: ClefAnswers;
+	try {
+		answers = readClefAnswers(
+			await env.AI.run(CLEF_MODEL, buildClefRequest(base64Encode(bytes))),
+		);
+	} catch (e) {
+		// Fail closed, loudly. A gate that fails open is not a gate, and the
+		// human queue carries the same weight as the classifier rather than
+		// less, so there is nowhere to route an unclassified image.
+		logError("screenshot_classify_failed", e, logContext);
+		return refuse(
+			"Screenshot screening is unavailable — try again later",
+			503,
+			"CLASSIFIER_UNAVAILABLE",
+		);
+	}
+	const verdict = gateVerdict(answers.nouls, BANDS);
+	const tripped = trippedQuestions(answers.nouls, BANDS, verdict);
+	setLogField("screenshot_verdict", verdict);
+	setLogField("clef_input_tokens", answers.inputTokens);
+	if (tripped.length > 0) setLogField("screenshot_tripped", tripped.join(","));
+	return { ok: true, image: { bytes, size, answers, verdict, tripped } };
+}
+
 // ---------- Upload ----------
 
-interface TermsRow {
-	screenshot_terms_accepted_at: string | null;
-}
 interface GameOwnerRow {
 	user_id: string;
 	is_public: number;
@@ -218,29 +297,11 @@ export async function handleScreenshotUpload(
 	if (!session) return errorResponse("Unauthorized", 401, cors, "UNAUTHORIZED");
 	const userId = session.data.user_id;
 
-	// Gate 1 — the terms. The error code is what the UI turns into the terms
-	// prompt, so it has to be distinguishable from every other refusal.
-	const terms = await env.SHARE_DB.prepare(
-		"SELECT screenshot_terms_accepted_at FROM users WHERE user_id = ?",
-	)
-		.bind(userId)
-		.first<TermsRow>();
-	if (!terms || terms.screenshot_terms_accepted_at == null) {
-		// The security tee classifies by status, so this 403 would otherwise
-		// be teed to Skiff as `auth_fail` — a false positive by construction,
-		// since it is the designed first step of the upload flow rather than
-		// anything going wrong, and one that fires on every account's first
-		// screenshot. resolveSecurityEvent honours a handler-set reason ahead
-		// of status (which is why `signup` is in the vocabulary), so the row
-		// is still emitted and is simply labelled truthfully.
-		setSecurityReason("terms_gate");
-		return errorResponse(
-			"Accept the screenshot terms before uploading",
-			403,
-			cors,
-			"TERMS_NOT_ACCEPTED",
-		);
-	}
+	// Gate 1 — the terms (cloud/src/terms.ts). The error code is what the UI
+	// turns into the terms prompt, so it has to be distinguishable from every
+	// other refusal.
+	const refused = await termsGate(env, userId, cors);
+	if (refused) return refused;
 
 	// Gate 2 — the game is this user's, and public. A screenshot requires a
 	// public game: that is what lets every stored object be served from a
@@ -256,10 +317,8 @@ export async function handleScreenshotUpload(
 	//
 	// Written for the uploader, like every message below it: the picker shows
 	// `error` verbatim rather than restating the rule in a second place, so
-	// each of these is the copy a person reads. The remaining ones in this
-	// handler (INVALID_FORM, MISSING_IMAGE, EMPTY_IMAGE, INVALID_IMAGE) stay
-	// API-shaped on purpose — a client that re-encodes before posting cannot
-	// reach them, so they are for whoever is holding the endpoint wrong.
+	// each of these is the copy a person reads. The exceptions are the
+	// API-shaped ones screenImagePart and INVALID_FORM return.
 	if (!game || game.user_id !== userId) {
 		return errorResponse(
 			"That game is gone, or it isn't yours",
@@ -340,16 +399,6 @@ export async function handleScreenshotUpload(
 	} catch {
 		return errorResponse("Invalid multipart body", 400, cors, "INVALID_FORM");
 	}
-	const imagePart = form.get("image");
-	if (!isBlobLike(imagePart)) {
-		return errorResponse("Missing 'image' part", 400, cors, "MISSING_IMAGE");
-	}
-	if (imagePart.size === 0) {
-		return errorResponse("Empty image", 400, cors, "EMPTY_IMAGE");
-	}
-	if (imagePart.size > CLEF_MAX_IMAGE_BYTES) {
-		return errorResponse("Image too large", 413, cors, "IMAGE_TOO_LARGE");
-	}
 	const captionRaw = form.get("caption");
 	let caption: string | null = null;
 	if (typeof captionRaw === "string") {
@@ -365,48 +414,11 @@ export async function handleScreenshotUpload(
 		caption = parsed.output === "" ? null : parsed.output;
 	}
 
-	// The bytes, once. Everything downstream — the dimensions, the classifier
-	// verdict, the stored object — is this same buffer, so the verdict binds
-	// what R2 holds rather than a separate copy of it.
-	const bytes = new Uint8Array(await imagePart.arrayBuffer());
-	const size = readWebpSize(bytes);
-	if (!size) {
-		return errorResponse("Image must be a WebP", 400, cors, "INVALID_IMAGE");
-	}
-	if (Math.max(size.width, size.height) < MIN_LONG_EDGE) {
-		return errorResponse(
-			`Screenshots must be at least ${MIN_LONG_EDGE} px on the long edge`,
-			400,
-			cors,
-			"IMAGE_TOO_SMALL",
-		);
-	}
-	if (size.width * size.height > MAX_PIXELS) {
-		return errorResponse("Image too large", 413, cors, "IMAGE_TOO_LARGE");
-	}
-
-	let answers: ClefAnswers;
-	try {
-		answers = readClefAnswers(
-			await env.AI.run(CLEF_MODEL, buildClefRequest(base64Encode(bytes))),
-		);
-	} catch (e) {
-		// Fail closed, loudly. A gate that fails open is not a gate, and the
-		// human queue carries the same weight as the classifier rather than
-		// less, so there is nowhere to route an unclassified image.
-		logError("screenshot_classify_failed", e, { game_id: gameId });
-		return errorResponse(
-			"Screenshot screening is unavailable — try again later",
-			503,
-			cors,
-			"CLASSIFIER_UNAVAILABLE",
-		);
-	}
-	const verdict = gateVerdict(answers.nouls, BANDS);
-	const tripped = trippedQuestions(answers.nouls, BANDS, verdict);
-	setLogField("screenshot_verdict", verdict);
-	setLogField("clef_input_tokens", answers.inputTokens);
-	if (tripped.length > 0) setLogField("screenshot_tripped", tripped.join(","));
+	const screened = await screenImagePart(env, form.get("image"), cors, {
+		game_id: gameId,
+	});
+	if (!screened.ok) return screened.response;
+	const { bytes, size, answers, verdict, tripped } = screened.image;
 
 	if (verdict === "reject") {
 		// One message for both reject-capable bands, and true of either: a
@@ -971,48 +983,6 @@ export async function handleScreenshotDelete(
 	});
 
 	return jsonResponse({ ok: true }, 200, cors);
-}
-
-// ---------- Terms ----------
-
-// POST /v1/users/me/screenshot-terms — the one-time acceptance the upload
-// endpoint refuses without.
-//
-// Set-once in the statement rather than by a read-then-write: COALESCE keeps
-// the original timestamp, so a second POST is idempotent and the RETURNING
-// value is the acceptance either way. What the column records is when the
-// user agreed, and a re-POST is not a second agreement.
-export async function handleAcceptScreenshotTerms(
-	request: Request,
-	env: ScreenshotsEnv,
-): Promise<Response> {
-	const cors = cloudCorsHeaders(env, request);
-
-	const session = await sessionFromRequest(env, request);
-	if (!session) return errorResponse("Unauthorized", 401, cors, "UNAUTHORIZED");
-
-	const body = await parseJsonBody(request, AcceptScreenshotTermsSchema, cors);
-	if (!body.ok) return body.response;
-
-	const row = await env.SHARE_DB.prepare(
-		`UPDATE users
-		    SET screenshot_terms_accepted_at =
-		          COALESCE(screenshot_terms_accepted_at, datetime('now'))
-		  WHERE user_id = ?
-		 RETURNING screenshot_terms_accepted_at`,
-	)
-		.bind(session.data.user_id)
-		.first<TermsRow>();
-	if (!row || row.screenshot_terms_accepted_at == null) {
-		// No users row behind a live session: the session outlived the account.
-		return errorResponse("Not found", 404, cors, "NOT_FOUND");
-	}
-
-	return jsonResponse(
-		{ screenshot_terms_accepted_at: row.screenshot_terms_accepted_at },
-		200,
-		cors,
-	);
 }
 
 // ---------- Audit ----------

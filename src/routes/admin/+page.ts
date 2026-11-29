@@ -46,7 +46,8 @@ export const load: PageLoad = async ({ fetch, url }) => {
 	// The featured set is the Featured tab's whole content, and is unaffected by
 	// the section filters — it's a curated list, not a slice of the corpus. The
 	// screenshot queue is the same: moderation spans every game, so a section
-	// filter would hide rows that still need a decision.
+	// filter would hide rows that still need a decision. So is the guide queue,
+	// for the same reason.
 	const [
 		{ games: outOfDateGames },
 		{ games: allGames },
@@ -54,6 +55,7 @@ export const load: PageLoad = async ({ fetch, url }) => {
 		owner,
 		featuredVideos,
 		screenshots,
+		guides,
 	] = await Promise.all([
 		cloudApi.adminListOutOfDate(PARSER_VERSION, { fetch, filter }),
 		cloudApi.adminListAllGames({ fetch, filter }),
@@ -65,6 +67,7 @@ export const load: PageLoad = async ({ fetch, url }) => {
 			: Promise.resolve(null),
 		cloudApi.listFeaturedVideos({ fetch }),
 		cloudApi.adminListScreenshots({ fetch }),
+		cloudApi.adminListGuides({ fetch }),
 	]);
 	return {
 		user,
@@ -75,6 +78,7 @@ export const load: PageLoad = async ({ fetch, url }) => {
 		ownerName: owner?.display_name ?? null,
 		featuredVideos,
 		screenshots,
+		guides,
 		meta: {
 			title: "Admin - Per-Ankh",
 			description: "Per-Ankh site administration.",

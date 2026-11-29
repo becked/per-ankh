@@ -16,6 +16,7 @@
 		syncFeatured,
 	} from "$lib/featured-videos.svelte";
 	import ScreenshotModerationTable from "$lib/screenshots/ScreenshotModerationTable.svelte";
+	import GuideModerationTable from "$lib/guides/GuideModerationTable.svelte";
 	import Select from "$lib/ui/Select.svelte";
 	import { toast } from "$lib/ui/toast";
 	import UserAutocomplete from "$lib/ui/UserAutocomplete.svelte";
@@ -180,6 +181,7 @@
 				<Tabs.Trigger value="screenshots" class={triggerClass}
 					>Screenshots</Tabs.Trigger
 				>
+				<Tabs.Trigger value="guides" class={triggerClass}>Guides</Tabs.Trigger>
 			</Tabs.List>
 
 			<Tabs.Content value="reparse">
@@ -380,6 +382,10 @@
 
 			<Tabs.Content value="screenshots">
 				<ScreenshotModerationTable screenshots={data.screenshots} />
+			</Tabs.Content>
+
+			<Tabs.Content value="guides">
+				<GuideModerationTable guides={data.guides} />
 			</Tabs.Content>
 		</Tabs.Root>
 	</div>
