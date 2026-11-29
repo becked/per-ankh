@@ -7,14 +7,11 @@
 
 	let { data }: { data: PageData } = $props();
 
-	// Home › the author › their Guides tab › this guide: the guide page's
-	// trail, with the author being whoever is signed in. profileHref decides
-	// slug-vs-permalink; the tab is a search param on whichever it picks.
-	const guidesHref = $derived(`${profileHref(data.user)}?tab=guides`);
+	// Home › the author › this guide: the guide page's trail, with the author
+	// being whoever is signed in.
 	const crumbs = $derived([
 		{ label: "Home", href: resolve("/") },
 		{ label: data.user.display_name, href: profileHref(data.user) },
-		{ label: "Guides", href: guidesHref },
 		{ label: data.guide.title || "Untitled guide" },
 	]);
 </script>

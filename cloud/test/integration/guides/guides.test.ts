@@ -784,6 +784,7 @@ describe("GET /v1/users/:user_id/guides", () => {
 				guide_id: string;
 				slug: string;
 				title: string;
+				excerpt: string;
 				first_published_at: string;
 			}[];
 		}>(res);
@@ -792,6 +793,7 @@ describe("GET /v1/users/:user_id/guides", () => {
 				guide_id: published.guide_id,
 				slug: published.slug,
 				title: "Listed",
+				excerpt: "Settle on the river.",
 				first_published_at: expect.any(String),
 			},
 		]);

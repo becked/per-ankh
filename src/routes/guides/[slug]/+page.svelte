@@ -30,14 +30,11 @@
 	const user = $derived(page.data.user);
 	const isAuthor = $derived(user?.user_id === guide.author.user_id);
 
-	// Home › the author › their Guides tab › this guide. A guide's parent is
-	// its author, the way an uploaded game's is its uploader (GameHeader).
-	// profileHref decides slug-vs-permalink; the tab is a search param on
-	// whichever it picks.
+	// Home › the author › this guide. A guide's parent is its author, the way
+	// an uploaded game's is its uploader (GameHeader).
 	const crumbs = $derived([
 		{ label: "Home", href: resolve("/") },
 		{ label: guide.author.display_name, href: profileHref(guide.author) },
-		{ label: "Guides", href: `${profileHref(guide.author)}?tab=guides` },
 		{ label: guide.title },
 	]);
 
@@ -231,6 +228,10 @@
 									>
 										<StarMark class="block h-3.5 w-3.5" filled={featured} />
 									</button>
+								{/if}
+								{#if user?.is_admin && !isAuthor}
+									<!-- Not on an admin's own guide: Delete is beside it with the
+									     same glyph, and an author removes their guide with that. -->
 									<button
 										type="button"
 										onclick={takeDown}

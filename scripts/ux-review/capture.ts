@@ -91,14 +91,14 @@ const REDIRECT_ROUTES = [
 
 // The home page's cold-start branches. Every home feed degrades to an empty
 // list on failure (see +page.ts), and +page.svelte reshapes around what's
-// left: with no videos the Recent Videos panel drops and the games feed
-// widens to the full row with its cards two-up; with no featured video the
-// hero loses its video tile and the tournament panel stands alone; with no
-// starred screenshots the Screenshots strip drops out of the row above the
-// discovery grid; with no published guides the Guides panel drops for a
-// visitor and shows its empty-state copy to a signed-in user; with no public
-// games the feed swaps in its empty-state copy. Live local feeds never produce
-// any of that, so we stub the endpoints backing them.
+// left: with no published guides the Guides panel drops, and with no videos
+// the Recent Videos panel drops; with both gone the games feed widens to the
+// full row with its cards two-up; with no featured video the hero loses its
+// video tile and the tournament panel stands alone; with no starred
+// screenshots the Screenshots strip drops out of the row above the discovery
+// grid; with no public games the feed swaps in its empty-state copy. Live
+// local feeds never produce any of that, so we stub the endpoints backing
+// them.
 const COLD_HOME_FEEDS: Record<string, unknown> = {
 	"**/v1/creator-videos*": { videos: [] },
 	"**/v1/tournament-videos*": { videos: [] },

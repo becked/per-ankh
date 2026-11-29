@@ -115,8 +115,14 @@ const SAVE_BODY_MAX_BYTES = 1024 * 1024;
 // How many guides the home panel carries. Featured ones fill it first.
 const HOME_GUIDES = 6;
 
-// The excerpt a home card shows under its title.
+// The excerpt a guide card shows under its title, on the home panel and a
+// profile's Guides tab.
 const EXCERPT_CHARS = 180;
+
+// That excerpt, from a stored published document.
+function cardExcerpt(publishedDoc: string): string {
+	return guideExcerpt(JSON.parse(publishedDoc) as GuideDoc, EXCERPT_CHARS);
+}
 
 // ---------- Rows ----------
 
@@ -1024,10 +1030,7 @@ export async function handleHomeGuides(
 			guide_id: row.guide_id,
 			slug: row.slug,
 			title: row.published_title,
-			excerpt: guideExcerpt(
-				JSON.parse(row.published_doc) as GuideDoc,
-				EXCERPT_CHARS,
-			),
+			excerpt: cardExcerpt(row.published_doc),
 			first_published_at: row.first_published_at,
 			featured: row.featured_at != null,
 			author: serializeAuthor(row),
@@ -1046,6 +1049,7 @@ interface UserGuideRow {
 	guide_id: string;
 	slug: string;
 	published_title: string;
+	published_doc: string;
 	first_published_at: string;
 }
 
@@ -1065,7 +1069,7 @@ export async function handleUserGuides(
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
 	const rows = await env.SHARE_DB.prepare(
-		`SELECT g.guide_id, g.slug, g.published_title,
+		`SELECT g.guide_id, g.slug, g.published_title, g.published_doc,
 		        ${isoInstantSql("g.first_published_at")} AS first_published_at
 		 FROM guides g
 		 WHERE g.user_id = ? AND ${PUBLISHED_WHERE}
@@ -1079,6 +1083,7 @@ export async function handleUserGuides(
 				guide_id: row.guide_id,
 				slug: row.slug,
 				title: row.published_title,
+				excerpt: cardExcerpt(row.published_doc),
 				first_published_at: row.first_published_at,
 			})),
 		}),

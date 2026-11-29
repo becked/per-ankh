@@ -4,7 +4,7 @@
 	// the editor, with "New guide" above the list. A draft is deleted from its
 	// card here, since it has no page; a published guide is deleted from its
 	// page. A visitor's view is the published guides, newest first publish
-	// first, each opening its page.
+	// first, on the home panel's GuideCard.
 	//
 	// The page load fills exactly one of the two lists, by viewer (see
 	// profile-load), lazily with the tab. The rows are raised cards in a
@@ -21,6 +21,7 @@
 		type ProfileGuide,
 	} from "$lib/api-cloud";
 	import { GUIDE_DRAFTS_MAX } from "$lib/guides/content";
+	import GuideCard from "$lib/guides/GuideCard.svelte";
 	import { startGuide } from "$lib/guides/start-guide";
 	import { PRIMARY_BTN } from "$lib/ui/classes";
 	import { confirmDialog } from "$lib/ui/confirm";
@@ -114,7 +115,7 @@
 				You haven't started a guide yet.
 			</div>
 		{:else}
-			<ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+			<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 				{#each myGuides as guide (guide.guide_id)}
 					<li
 						class="flex h-full flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-raised p-3"
@@ -164,18 +165,10 @@
 	{:else if guides.length === 0}
 		<div class="py-8 text-center text-sm text-gray-400">No guides.</div>
 	{:else}
-		<ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+		<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 			{#each guides as guide (guide.guide_id)}
-				<li class="h-full rounded-lg bg-surface-raised p-3">
-					<a
-						href={resolve("/guides/[slug]", { slug: guide.slug })}
-						class="font-bold text-gray-200 hover:text-orange"
-					>
-						{guide.title}
-					</a>
-					<p class="text-xs text-gray-400">
-						Published {formatLongDate(guide.first_published_at, "UTC")}
-					</p>
+				<li>
+					<GuideCard {guide} />
 				</li>
 			{/each}
 		</ul>

@@ -481,7 +481,7 @@ One author's published guides, newest first publish first — the profile **Guid
 
 - **Auth:** None, and no session is read.
 - **Path:** `user_id` (21-char).
-- **Response 200:** `{ guides: [{ guide_id, slug, title, first_published_at }] }` — the published slot's title.
+- **Response 200:** `{ guides: [{ guide_id, slug, title, excerpt, first_published_at }] }` — the published slot's title, and `excerpt` as on [`GET /v1/guides`](#get-v1guides).
 - **Notes:** Ordered by **first** publish, the home panel's order. Outside every read budget, edge-cached 60s (`s-maxage`), no browser cache. Uncapped; the publish caps bound it. An unknown user id answers an empty list rather than `404`. Whether a visitor sees the tab at all is [`GET /v1/users/:user_id`](#get-v1usersuser_id)'s `has_guides`, which applies this same rule.
 
 ### `GET /v1/guides/:id`

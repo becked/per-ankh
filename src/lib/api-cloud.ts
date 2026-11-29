@@ -738,6 +738,7 @@ export interface ProfileGuide {
 	guide_id: string;
 	slug: string;
 	title: string;
+	excerpt: string;
 	first_published_at: string;
 }
 
