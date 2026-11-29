@@ -79,10 +79,10 @@ export interface ReadBudget {
 // the reads a page issues as one wave all see the same pre-burst count: the
 // ceiling is soft by the width of the widest wave rather than exact — three on
 // the tournament stats page, the layout's page read beside its own two (issue
-// #292). Deliberately left that way. Inserting
-// before counting would charge a request that then 429s and still race inside
-// a simultaneous wave; making it exact means moving the counter into a Durable
-// Object. The slack is single digits against a 2400/hr ceiling.
+// #292). Deliberately left that way. Inserting before counting would charge a
+// request that then 429s and still race inside a simultaneous wave; making it
+// exact means moving the counter into a Durable Object. The slack is single
+// digits against a 2400/hr ceiling.
 //
 // `eventType` is interpolated into the INSERT rather than bound: event_type
 // is part of the statement's structure, not a value. RateLimitedEventType is a
