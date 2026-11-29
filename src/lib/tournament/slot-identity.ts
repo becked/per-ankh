@@ -44,18 +44,9 @@ function schedulingZone(slot: {
 	return answer != null && answer.length > 0 ? answer : null;
 }
 
-// The standings half of the maps, on its own — everything the Swiss standings
-// know about who holds each slot.
-//
-// Separate from buildSlotMaps because a caller that has no bracket to overlay
-// still needs the names: a pending match comes back from
-// GET /tournaments/:id/matches with slot_a_display_name / slot_b_display_name
-// NULL (the payload snapshots those at report time), so any surface listing
-// upcoming sittings has to look the occupants up. The home page's Upcoming
-// panel is one, and it reads this rather than passing an empty bracket in —
-// a synthetic `{ slots: [] }` would be a shape the API never returns, and
-// re-walking the divisions locally would be the same loop twice.
-export function slotMapsFromStandings(standings: StandingsResponse): SlotMaps {
+// The standings half of the maps: everything the Swiss standings know about
+// who holds each slot. buildSlotMaps overlays the bracket on it.
+function slotMapsFromStandings(standings: StandingsResponse): SlotMaps {
 	const labels: Record<string, string> = {};
 	const userIds: Record<string, string | null> = {};
 	const slugs: Record<string, string | null> = {};

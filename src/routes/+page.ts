@@ -5,6 +5,7 @@
 import { redirect } from "@sveltejs/kit";
 import { cloudApi } from "$lib/api-cloud";
 import type {
+	BracketResponse,
 	CreatorVideo,
 	FeaturedVideo,
 	PlayedGamesRow,
@@ -40,16 +41,17 @@ const SEASON_STANDINGS_ROWS = 8;
 export interface FeaturedTournament {
 	tournament: TournamentDetail;
 	standings: StandingsResponse;
+	bracket: BracketResponse;
 	matches: TournamentMatch[];
 }
 
-// The featured tournament, its standings and its match list.
+// The featured tournament, its standings, its bracket and its match list.
 //
 // The page read, the one /tournaments/[slug]'s layout load makes: same URL, no
 // parameter choosing parts, so home and the layout ask for the same response
 // (issue #364). One read on the tournament_view budget — home is a spender of
 // it, which is the exception cloud/src/tournament/limits.ts names. The bracket
-// is in the response and unused here.
+// names the championship slots, which the standings don't list.
 //
 // The match list goes to the Upcoming inset whole, as the overview's
 // TournamentUpNextPanel gets it: liveAndUpcoming keeps the pending matches
@@ -66,11 +68,9 @@ async function loadFeaturedTournament(
 	fetch: typeof globalThis.fetch,
 ): Promise<FeaturedTournament | null> {
 	try {
-		const { tournament, standings, matches } = await cloudApi.getTournamentPage(
-			FEATURED_TOURNAMENT_SLUG,
-			{ fetch },
-		);
-		return { tournament, standings, matches };
+		const { tournament, standings, bracket, matches } =
+			await cloudApi.getTournamentPage(FEATURED_TOURNAMENT_SLUG, { fetch });
+		return { tournament, standings, bracket, matches };
 	} catch {
 		return null;
 	}
