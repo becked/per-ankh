@@ -57,6 +57,7 @@ import {
 	loadMatch,
 	loadMatches,
 	loadRound,
+	loadAdminRoster,
 	loadRounds,
 	loadSlot,
 	loadSlotInTournament,
@@ -830,22 +831,8 @@ export async function handleListTournamentAdmins(
 	const a = await authedTournament(tournamentId, request, env);
 	if (!a.ok) return a.response;
 
-	const rows = await env.SHARE_DB.prepare(
-		`SELECT ta.user_id, ${displayNameSql("u")} AS display_name, u.slug, u.discord_id, u.avatar_hash
-		 FROM tournament_admins ta
-		 JOIN users u ON u.user_id = ta.user_id
-		 WHERE ta.tournament_id = ?
-		 ORDER BY ta.granted_at ASC, ta.user_id ASC`,
-	)
-		.bind(tournamentId)
-		.all<{
-			user_id: string;
-			display_name: string;
-			slug: string | null;
-			discord_id: string;
-			avatar_hash: string | null;
-		}>();
-	const admins = (rows.results ?? []).map((r) => ({
+	const roster = await loadAdminRoster(env, tournamentId);
+	const admins = roster.map((r) => ({
 		user_id: r.user_id,
 		display_name: r.display_name,
 		// Bare `slug` — an admin row is user-shaped (Decision 1, #186). The grant

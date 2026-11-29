@@ -15,6 +15,7 @@ import { enforceReadRateLimit, type ReadBudget } from "../read-budget";
 import { logError } from "../log";
 import { isTournamentAdmin } from "./authz";
 import {
+	loadAdminRoster,
 	loadMatch,
 	loadMatches,
 	loadRounds,
@@ -32,6 +33,7 @@ import {
 	slotTimezone,
 	tournamentConfig,
 	USER_MATCHES_WHERE,
+	type AdminRosterRow,
 	type MatchPart,
 	type MatchRow,
 	type RoundRow,
@@ -504,34 +506,6 @@ async function loadTournamentForViewer(
 	return { session, tournament };
 }
 
-interface AdminRosterRow {
-	display_name: string;
-	discord_id: string;
-	avatar_hash: string | null;
-}
-
-// Admin roster for the header's meta strip. The creator is inserted into
-// tournament_admins at create time, so the earliest granted_at row is the
-// owner; any later rows are co-admins added afterward. (user_id ASC is a
-// deterministic tiebreaker for the degenerate same-second case.) Joined to
-// users for display_name + avatar — both always present (display_name is
-// NOT NULL; discord_id always yields a buildAvatarUrl result).
-async function loadAdminRoster(
-	env: TournamentEnv,
-	tournamentId: string,
-): Promise<AdminRosterRow[]> {
-	const res = await env.SHARE_DB.prepare(
-		`SELECT ${displayNameSql("u")} AS display_name, u.discord_id, u.avatar_hash
-		 FROM tournament_admins ta
-		 JOIN users u ON u.user_id = ta.user_id
-		 WHERE ta.tournament_id = ?
-		 ORDER BY ta.granted_at ASC, ta.user_id ASC`,
-	)
-		.bind(tournamentId)
-		.all<AdminRosterRow>();
-	return res.results ?? [];
-}
-
 // The detail body. `slots` is every slot row of the tournament (loadSlots), so
 // the slot counts and the viewer's own slot are read off rows the page read
 // loads anyway for standings and the bracket, rather than queried apart.
@@ -780,33 +754,24 @@ export async function handleTournamentVideoArchive(
 		({ match }) => match.status !== "bye",
 	);
 	const playableRows = playable.map(({ match }) => match);
-	const partsByMatchId = new Map(
-		playable.map(({ match }) => [match.match_id, parseParts(match)]),
-	);
 	const slotIds = new Set<string>();
 	for (const { match } of playable) {
 		slotIds.add(match.slot_a_id);
 		if (match.slot_b_id) slotIds.add(match.slot_b_id);
 	}
-	// The uploaders key off the videos and the other four off the playable
-	// matches, so all five run as one wave. The identities and the live
-	// seat-holders are both halves of the occupant rule: the snapshot identities
-	// for decided matches, the live seat-holders for pending ones.
-	// handleUserTournaments makes the same two reads in the same shapes. Here
-	// matchOccupant picks between them.
-	const [
-		usersByChannel,
-		identityByUserId,
-		liveBySlotId,
-		turnsByGame,
-		summaryByGamePlayer,
-	] = await Promise.all([
+	// The uploaders key off the videos and the rest off the playable matches,
+	// so all of them run as one wave. The identities and the live seat-holders
+	// are both halves of the occupant rule: the snapshot identities for decided
+	// matches, the live seat-holders for pending ones. handleUserTournaments
+	// makes the same two reads in the same shapes. Here matchOccupant picks
+	// between them.
+	const [usersByChannel, lookups, liveBySlotId] = await Promise.all([
 		loadPlaylistUploaders(env, videos),
-		loadUserIdentitiesForMatches(env, playableRows, partsByMatchId),
+		loadMatchLookups(env, playableRows),
 		loadLiveSlotIdentities(env, [...slotIds]),
-		loadTurnsForMatches(env, playableRows),
-		loadPlayerSummaryFieldsForMatches(env, playableRows),
 	]);
+	const { partsByMatchId, turnsByGame, identityByUserId, summaryByGamePlayer } =
+		lookups;
 	const attributed = attributePlaylistVideos(videos, usersByChannel);
 	const inputs: ArchiveMatchInput[] = playable.map(({ match }) => {
 		const a = matchOccupant(match, "a", identityByUserId, liveBySlotId);
@@ -1621,8 +1586,8 @@ export async function handleTournamentBracket(
 
 // What the bracket and the match list read off the matches: each match's
 // parts, the linked games' turn counts, and the occupants' identities and
-// pick summaries. Loaded in one wave. The bracket read and the page read both
-// build from these.
+// pick summaries. Loaded in one wave. The bracket read, the page read and the
+// video archive build from these.
 interface MatchLookups {
 	partsByMatchId: Map<string, MatchPart[]>;
 	turnsByGame: Map<string, number>;

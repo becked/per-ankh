@@ -274,6 +274,39 @@ export async function loadSlots(
 	return res.results ?? [];
 }
 
+export interface AdminRosterRow {
+	user_id: string;
+	display_name: string;
+	slug: string | null;
+	discord_id: string;
+	avatar_hash: string | null;
+}
+
+// A tournament's admins, for the detail header's meta strip and the admin
+// management list. The creator is inserted into tournament_admins at create
+// time, so the earliest granted_at row is the owner; any later rows are
+// co-admins added afterward. (user_id ASC is a deterministic tiebreaker for the
+// degenerate same-second case.) Joined to users for display_name + avatar —
+// both always present (display_name is NOT NULL; discord_id always yields a
+// buildAvatarUrl result). user_id and slug are for the admin list only: the
+// public detail maps each row to its name and avatar.
+export async function loadAdminRoster(
+	env: TournamentEnv,
+	tournamentId: string,
+): Promise<AdminRosterRow[]> {
+	const res = await env.SHARE_DB.prepare(
+		`SELECT ta.user_id, ${displayNameSql("u")} AS display_name, u.slug,
+		        u.discord_id, u.avatar_hash
+		 FROM tournament_admins ta
+		 JOIN users u ON u.user_id = ta.user_id
+		 WHERE ta.tournament_id = ?
+		 ORDER BY ta.granted_at ASC, ta.user_id ASC`,
+	)
+		.bind(tournamentId)
+		.all<AdminRosterRow>();
+	return res.results ?? [];
+}
+
 export async function loadRounds(
 	env: TournamentEnv,
 	tournamentId: string,
