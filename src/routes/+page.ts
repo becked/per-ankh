@@ -55,9 +55,12 @@ export interface FeaturedTournament {
 // Pending matches only: that is the whole schedule the Upcoming panel can ever
 // draw — partitionSchedule keeps pending matches and nothing else, so this is
 // that filter applied once in the load rather than a second, looser definition
-// of what counts. Filtering here keeps the decided matches out of the page
-// data SvelteKit serializes into the document; mid-Swiss, most of a tournament
-// is decided matches, and a decided match hauls the heaviest `parts` of all.
+// of what counts. It does not shrink the document. SvelteKit serializes a
+// universal load's fetch responses into the server-rendered HTML, not what the
+// load returns, so the home page carries the page read's whole body: the
+// bracket and every decided match, and a decided match hauls the heaviest
+// `parts` of all. Issue #364 takes that cost for one URL shared with the
+// layout.
 //
 // Best-effort. A tournament that 404s (renamed, deleted, not yet created) and a
 // worker hiccup are the same answer here — the panel is absent and the row

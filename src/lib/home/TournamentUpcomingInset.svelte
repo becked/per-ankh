@@ -10,9 +10,7 @@
 	//
 	// `matches` arrives already narrowed to pending (+page.ts filters the page
 	// read's match list to that status), which is a no-op for liveAndUpcoming —
-	// partitionSchedule drops every other status itself — and is why the
-	// landing page's data doesn't carry the tournament's decided matches across
-	// to throw them away here.
+	// partitionSchedule drops every other status itself.
 	//
 	// No horizon: the next few by time, however far out they are,
 	// because "nothing scheduled" and "nothing scheduled this week" are different
