@@ -457,11 +457,24 @@ interface ViewerTournament {
 	tournament: TournamentRow;
 }
 
+// The 404 a per-tournament read answers for a missing tournament and for one
+// the setup gate hides. One response for both, so a hidden tournament's
+// existence doesn't leak.
+function tournamentNotFound(cors: Record<string, string>): Response {
+	return errorResponse(
+		"Tournament not found",
+		404,
+		cors,
+		"TOURNAMENT_NOT_FOUND",
+	);
+}
+
 // The preamble every per-tournament read runs: session, rate limit, row, and a
 // 404 for a missing row. Returns the session and the row, or a Response to
 // return as-is (429 over the view limit, 404 when missing) — the same
 // short-circuit idiom enforceTournamentViewRateLimit uses. A change to the rate
-// limit or the 404 shape lands here once and covers every per-tournament read.
+// limit lands here once and covers every per-tournament read. The 404 is
+// tournamentNotFound, the response the setup gate answers too.
 //
 // The detail and the page read call it directly: their body says whether the
 // viewer administers the tournament, so each resolves isTournamentAdmin in the
@@ -486,12 +499,7 @@ async function loadTournamentForViewer(
 	if (rl) return rl;
 	const tournament = await loadTournamentByIdOrSlug(env, idOrSlug);
 	if (!tournament) {
-		return errorResponse(
-			"Tournament not found",
-			404,
-			cors,
-			"TOURNAMENT_NOT_FOUND",
-		);
+		return tournamentNotFound(cors);
 	}
 	return { session, tournament };
 }
@@ -633,12 +641,7 @@ export async function handleTournamentDetail(
 		loadAdminRoster(env, tournament.tournament_id),
 	]);
 	if (setupGated(tournament) && !is_viewer_admin) {
-		return errorResponse(
-			"Tournament not found",
-			404,
-			cors,
-			"TOURNAMENT_NOT_FOUND",
-		);
+		return tournamentNotFound(cors);
 	}
 	return jsonResponse(
 		buildTournamentDetail(
@@ -686,12 +689,7 @@ export async function handleTournamentPage(
 			loadAdminRoster(env, tournamentId),
 		]);
 	if (setupGated(tournament) && !isViewerAdmin) {
-		return errorResponse(
-			"Tournament not found",
-			404,
-			cors,
-			"TOURNAMENT_NOT_FOUND",
-		);
+		return tournamentNotFound(cors);
 	}
 
 	// The rows loadMatches returns, in its order: both reads share the WHERE
@@ -1214,12 +1212,7 @@ async function loadViewableTournament(
 	const loaded = await loadTournamentForViewer(env, request, idOrSlug, cors);
 	if (loaded instanceof Response) return loaded;
 	if (await setupGateHides(env, loaded.session, loaded.tournament)) {
-		return errorResponse(
-			"Tournament not found",
-			404,
-			cors,
-			"TOURNAMENT_NOT_FOUND",
-		);
+		return tournamentNotFound(cors);
 	}
 	return loaded;
 }
