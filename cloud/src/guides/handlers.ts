@@ -1,5 +1,5 @@
 // User guides (issue #401): the author's draft, autosave, publish, delete and
-// image upload, and the two public reads.
+// image upload, and the three public reads.
 //
 // A guide has two document slots (migration 0059). Autosave writes the working
 // copy and is never classified. Publish runs the text gate (clef.ts) over the
@@ -852,7 +852,7 @@ export async function handleGuideImageUpload(
 
 // ---------- Public reads ----------
 
-// The two public reads need no session, no bucket and no classifier. Narrow
+// The three public reads need no session, no bucket and no classifier. Narrow
 // on purpose, the shape handleFeaturedScreenshots takes: the env type says a
 // session read would break the shared cache in front of these routes.
 export interface PublicGuidesEnv {
@@ -861,9 +861,9 @@ export interface PublicGuidesEnv {
 }
 
 // A published guide that no takedown has closed. For a query that aliased
-// guides as `g`. Shared by both public reads and the report target
-// (moderation.ts), so a reader and the report endpoint agree on which guides
-// a viewer can see.
+// guides as `g`. Shared by the public reads, the profile's has_guides flag
+// (users.ts) and the report target (moderation.ts), so a reader and the
+// report endpoint agree on which guides a viewer can see.
 export const PUBLISHED_WHERE =
 	"g.published_doc IS NOT NULL AND g.taken_down_at IS NULL";
 
@@ -888,7 +888,7 @@ function serializeAuthor(row: AuthorColumns) {
 	};
 }
 
-// The headers both public reads send on success: shared-cacheable for a
+// The headers the public reads send on success: shared-cacheable for a
 // minute, no browser cache so an author's republish shows on reload, and
 // Vary: Origin because the CORS headers are origin-specific on a shared
 // response (handleFeaturedScreenshots has the reasoning). A minute is also how
@@ -1014,6 +1014,50 @@ export async function handleHomeGuides(
 		status: 200,
 		headers: publicHeaders(cors, failed),
 	});
+}
+
+interface UserGuideRow {
+	guide_id: string;
+	slug: string;
+	published_title: string;
+	first_published_at: string;
+}
+
+// GET /v1/users/:user_id/guides — one author's published guides, for the
+// Guides tab a visitor sees on their profile. The author's own tab reads
+// GET /v1/users/me/guides instead, which carries the drafts. Newest first
+// publish first, the home panel's order and for its reason.
+//
+// Viewer-independent and shared-cacheable, like the other two public reads.
+// An id that names no user is an empty list rather than a 404: the profile
+// read is where "no such user" is answered, and this route never runs
+// without it.
+export async function handleUserGuides(
+	userId: string,
+	request: Request,
+	env: PublicGuidesEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const rows = await env.SHARE_DB.prepare(
+		`SELECT g.guide_id, g.slug, g.published_title,
+		        ${isoInstantSql("g.first_published_at")} AS first_published_at
+		 FROM guides g
+		 WHERE g.user_id = ? AND ${PUBLISHED_WHERE}
+		 ORDER BY g.first_published_at DESC, g.rowid DESC`,
+	)
+		.bind(userId)
+		.all<UserGuideRow>();
+	return new Response(
+		JSON.stringify({
+			guides: (rows.results ?? []).map((row) => ({
+				guide_id: row.guide_id,
+				slug: row.slug,
+				title: row.published_title,
+				first_published_at: row.first_published_at,
+			})),
+		}),
+		{ status: 200, headers: publicHeaders(cors, false) },
+	);
 }
 
 // ---------- Audit ----------

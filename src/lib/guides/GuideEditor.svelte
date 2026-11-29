@@ -51,7 +51,10 @@
 	import { GUIDE_TEXT_MAX, GUIDE_TITLE_MAX, isGuideLinkHref } from "./content";
 	import { guideSchemaExtensions } from "./editor-extensions";
 
-	let { guide: initial }: { guide: OwnGuide } = $props();
+	// `guidesHref` is the author's Guides tab, where a deleted guide leaves
+	// them.
+	let { guide: initial, guidesHref }: { guide: OwnGuide; guidesHref: string } =
+		$props();
 
 	// The guide's id and the revision the editor last saved. Not reactive:
 	// nothing renders them.
@@ -338,7 +341,8 @@
 		try {
 			dirty = false;
 			await cloudApi.deleteGuide(guideId);
-			await goto(resolve("/guides/mine"));
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller builds it from profileHref(), a resolve() result; lint can't see through the prop
+			await goto(guidesHref);
 		} catch (err) {
 			if (err instanceof UnauthorizedError) {
 				await bounceToLogin();

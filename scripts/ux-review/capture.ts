@@ -60,14 +60,17 @@ const GAME_TABS: GameTab[] = [
 // the owner's own.
 //
 // `optional` is GAME_TABS' flag for GAME_TABS' reason — a profile without
-// screenshots is a fact about that user, not a capture failure. It matters
-// more here than a skip usually would: profile-load falls a stale
-// ?tab=screenshots back to the default tab, so without the check the shot
-// would be a second copy of Overview filed under the Screenshots name.
+// screenshots, or a visitor's view of one without a published guide, is a
+// fact about that user, not a capture failure. It matters more here than a
+// skip usually would: profile-load falls a stale ?tab=screenshots or
+// ?tab=guides back to the default tab, so without the check the shot would be
+// a second copy of Overview filed under that tab's name. The owner pass always
+// has Guides, since it is where the owner starts one.
 const USER_TABS: { label: string; param: string; optional?: boolean }[] = [
 	{ label: "Overview", param: "overview" },
 	{ label: "Games", param: "games" },
 	{ label: "Screenshots", param: "screenshots", optional: true },
+	{ label: "Guides", param: "guides", optional: true },
 	{ label: "Stats", param: "stats" },
 ];
 
@@ -663,18 +666,6 @@ export async function captureAuth(
 			),
 		);
 	}
-	recs.push(
-		await captureSingle(page, baseUrl, {
-			id: "auth__guides-mine",
-			pass: "auth",
-			page: "guides-mine",
-			tab: null,
-			title: "Your guides",
-			route: "/guides/mine",
-			state: "owner",
-			errorHint: "Your guides redirected — session may not have been picked up",
-		}),
-	);
 	if (ids.ownGuideId) {
 		recs.push(
 			await captureSingle(page, baseUrl, {

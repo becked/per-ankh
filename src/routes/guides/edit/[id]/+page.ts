@@ -14,6 +14,9 @@ export const load: PageLoad = async ({ fetch, params, parent, url }) => {
 		const { guide } = await cloudApi.getOwnGuide(params.id, { fetch });
 		return {
 			guide,
+			// The layout's user, narrowed by the redirect above, for the trail
+			// through the author's profile.
+			user,
 			meta: {
 				title: `Edit ${guide.title || "guide"} - Per-Ankh`,
 				description: "Edit an Old World guide on Per-Ankh.",

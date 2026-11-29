@@ -176,6 +176,10 @@ export interface UserProfile {
 	// trigger, the role `channels` plays for Videos. The shots themselves load
 	// lazily via GET /v1/users/:id/screenshots when the tab opens.
 	has_screenshots: boolean;
+	// Whether this user has a published guide — the Guides tab's trigger for a
+	// visitor. The owner gets the tab regardless, since it is where they start
+	// a guide. The list loads lazily via GET /v1/users/:id/guides.
+	has_guides: boolean;
 }
 
 export interface UserMe {
@@ -727,6 +731,14 @@ export interface PublicGuide {
 	// page; every viewer is sent it.
 	featured: boolean;
 	author: GuideAuthor;
+}
+
+// One row of the Guides tab a visitor sees on an author's profile.
+export interface ProfileGuide {
+	guide_id: string;
+	slug: string;
+	title: string;
+	first_published_at: string;
 }
 
 // One card of the home page's guides panel.
@@ -1722,6 +1734,16 @@ export const cloudApi = {
 			opts,
 		);
 		return (await (res.json() as Promise<{ guide: PublicGuide }>)).guide;
+	},
+
+	// One author's published guides, newest first publish first, for the
+	// Guides tab on their profile. Public and edge-cached.
+	getUserGuides: async (
+		userId: string,
+		opts?: CallOpts,
+	): Promise<ProfileGuide[]> => {
+		const res = await request(`/users/${userId}/guides`, opts);
+		return (await (res.json() as Promise<{ guides: ProfileGuide[] }>)).guides;
 	},
 
 	// The home panel: featured guides first, then the newest. Public and

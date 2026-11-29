@@ -17,6 +17,7 @@
 	import { confirmDialog } from "$lib/ui/confirm";
 	import { toast } from "$lib/ui/toast";
 	import { formatLongDate } from "$lib/utils/formatting";
+	import { profileHref } from "$lib/utils/profile-href";
 	import { loginBounce } from "$lib/utils/safe-next";
 	import type { PageData } from "./$types";
 
@@ -26,8 +27,14 @@
 	const user = $derived(page.data.user);
 	const isAuthor = $derived(user?.user_id === guide.author.user_id);
 
+	// Home › the author › their Guides tab › this guide. A guide's parent is
+	// its author, the way an uploaded game's is its uploader (GameHeader).
+	// profileHref decides slug-vs-permalink; the tab is a search param on
+	// whichever it picks.
 	const crumbs = $derived([
 		{ label: "Home", href: resolve("/") },
+		{ label: guide.author.display_name, href: profileHref(guide.author) },
+		{ label: "Guides", href: `${profileHref(guide.author)}?tab=guides` },
 		{ label: guide.title },
 	]);
 

@@ -27,6 +27,7 @@ import * as v from "valibot";
 import { buildAvatarUrl } from "./auth";
 import { countEventsSince } from "./games";
 import { noChallengeRunsSql } from "./games-scope";
+import { PUBLISHED_WHERE } from "./guides/handlers";
 import { displayNameSql } from "./identity";
 import { logError } from "./log";
 import { UserSearchQuerySchema } from "./schemas/tournament";
@@ -471,6 +472,7 @@ async function buildUserProfile(
 		channelsRes,
 		participationRow,
 		screenshotsRow,
+		guidesRow,
 	] = await Promise.all([
 		env.SHARE_DB.prepare(
 			`SELECT COUNT(*) AS total,
@@ -573,6 +575,21 @@ async function buildUserProfile(
 		)
 			.bind(userId, session?.data.user_id ?? null)
 			.first<{ has_screenshots: number }>(),
+		// Does this user have a published guide — the Guides tab's trigger for
+		// a visitor. The owner gets the tab whatever this says, because it is
+		// where they start a guide (profile-load.ts), so unlike
+		// has_screenshots it does not vary by viewer: PUBLISHED_WHERE is the
+		// rule GET /v1/users/:id/guides applies, shared so the flag can't
+		// disagree with that payload. Index-backed on idx_guides_user (0059),
+		// and an EXISTS for the screenshot flag's reason.
+		env.SHARE_DB.prepare(
+			`SELECT EXISTS (
+			          SELECT 1 FROM guides g
+			          WHERE g.user_id = ? AND ${PUBLISHED_WHERE}
+			        ) AS has_guides`,
+		)
+			.bind(userId)
+			.first<{ has_guides: number }>(),
 	]);
 
 	return {
@@ -593,6 +610,7 @@ async function buildUserProfile(
 		channels: channelsRes.results ?? [],
 		tournament_participant: (participationRow?.participates ?? 0) === 1,
 		has_screenshots: (screenshotsRow?.has_screenshots ?? 0) === 1,
+		has_guides: (guidesRow?.has_guides ?? 0) === 1,
 	};
 }
 

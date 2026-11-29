@@ -747,6 +747,59 @@ describe("GET /v1/users/me/guides", () => {
 	});
 });
 
+describe("GET /v1/users/:user_id/guides", () => {
+	it("lists one author's published guides, shared-cacheable", async () => {
+		const user = await author();
+		const other = await author();
+		const published = await publishedGuide(user, "Listed");
+		await createGuide(user, "Draft");
+		await publishedGuide(other, "Someone else's");
+
+		const res = await request.get({ path: `/v1/users/${user.userId}/guides` });
+		expect(res.headers.get("Cache-Control")).toBe(
+			"public, max-age=0, s-maxage=60",
+		);
+		const { guides } = await expectOk<{
+			guides: {
+				guide_id: string;
+				slug: string;
+				title: string;
+				first_published_at: string;
+			}[];
+		}>(res);
+		expect(guides).toEqual([
+			{
+				guide_id: published.guide_id,
+				slug: published.slug,
+				title: "Listed",
+				first_published_at: expect.any(String),
+			},
+		]);
+	});
+
+	it("drives the profile's has_guides flag off the same rule", async () => {
+		const user = await author();
+		const flag = async (): Promise<boolean> => {
+			const body = await expectOk<{ has_guides: boolean }>(
+				await request.get({ path: `/v1/users/${user.userId}` }),
+			);
+			return body.has_guides;
+		};
+		await createGuide(user, "Draft");
+		expect(await flag()).toBe(false);
+
+		const published = await publishedGuide(user, "Live");
+		expect(await flag()).toBe(true);
+
+		await env.SHARE_DB.prepare(
+			"UPDATE guides SET taken_down_at = datetime('now') WHERE guide_id = ?",
+		)
+			.bind(published.guide_id)
+			.run();
+		expect(await flag()).toBe(false);
+	});
+});
+
 // ---------- Delete and sweep ----------
 
 describe("DELETE /v1/guides/:id", () => {

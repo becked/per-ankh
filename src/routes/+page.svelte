@@ -281,8 +281,8 @@
 
 			<!--
 			Guides, on a full-width row: featured first, then the newest. Signed in,
-			the panel is also the way into the author's own guides, so it shows with
-			nothing published; signed out it drops out when empty.
+			the panel is also where a new guide starts, so it shows with nothing
+			published; signed out it drops out when empty.
 			-->
 			{#if data.guides.length > 0 || user}
 				<GuidesPanel guides={data.guides} signedIn={!!user} class="mb-4" />

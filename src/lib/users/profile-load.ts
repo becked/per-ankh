@@ -24,6 +24,7 @@ const TABS = new Set([
 	"games",
 	"videos",
 	"screenshots",
+	"guides",
 	"tournaments",
 	"suggested",
 ]);
@@ -69,7 +70,7 @@ export async function buildProfilePage(args: {
 
 	const tabRaw = url.searchParams.get("tab");
 
-	// Which tabs exist at all. All three are profile-level facts, so they also
+	// Which tabs exist at all. All four are profile-level facts, so they also
 	// decide where a visitor lands, not just what renders — hence read before
 	// the tab.
 	const hasChannels = profile.channels.length > 0;
@@ -81,6 +82,10 @@ export async function buildProfilePage(args: {
 	// The flag is "holds a match OR has cast", so a dedicated caster who never
 	// plays still gets the tab.
 	const isTournamentParticipant = profile.tournament_participant;
+	// The owner always gets the tab, empty or not, because it is where they
+	// start a guide and find their drafts. A visitor gets it once there is a
+	// published guide to read.
+	const hasGuides = isOwner || profile.has_guides;
 
 	// A player whose tournament record is their whole presence here — every
 	// save of their matches was uploaded by the opponent — would otherwise land
@@ -99,6 +104,7 @@ export async function buildProfilePage(args: {
 	// "tournaments" when that tab exists.
 	if (tab === "videos" && !hasChannels) tab = defaultTab;
 	if (tab === "screenshots" && !hasScreenshots) tab = defaultTab;
+	if (tab === "guides" && !hasGuides) tab = defaultTab;
 	if (tab === "tournaments" && !isTournamentParticipant) tab = defaultTab;
 	// ?tab=suggested on someone else's profile — a shared link, or a guess —
 	// lands on their Overview rather than on a tab that isn't theirs to see.
@@ -137,6 +143,18 @@ export async function buildProfilePage(args: {
 		tab === "screenshots" && hasScreenshots
 			? await cloudApi.getUserScreenshots(targetUserId, { fetch })
 			: [];
+
+	// And for the guides. The owner reads their own list, drafts included
+	// (GET /v1/users/me/guides); a visitor reads the published ones. Only one
+	// of the two is ever fetched.
+	const [myGuides, guides] = await Promise.all([
+		tab === "guides" && isOwner
+			? cloudApi.getMyGuides({ fetch })
+			: Promise.resolve([]),
+		tab === "guides" && !isOwner
+			? cloudApi.getUserGuides(targetUserId, { fetch })
+			: Promise.resolve([]),
+	]);
 
 	// Same lazy load for the tournament record — one request covering
 	// matches and casts, only when that tab is open.
@@ -188,6 +206,9 @@ export async function buildProfilePage(args: {
 		myFeaturedVideos,
 		hasScreenshots,
 		screenshots,
+		hasGuides,
+		myGuides,
+		guides,
 		isTournamentParticipant,
 		tournamentRecord,
 		suggestions,

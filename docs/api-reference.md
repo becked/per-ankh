@@ -150,6 +150,7 @@ So the default is closed, and applied rather than merely conventional: a respons
 | `GET /v1/home-summary` | `public, max-age=0, s-maxage=60` | anonymous, no parameters |
 | `GET /v1/creator-videos`, `GET /v1/tournament-videos`, `GET /v1/featured-videos` | `public, max-age=0, s-maxage=60` | pre-assembled feeds, identical for every caller |
 | `GET /v1/featured-screenshots` | `public, max-age=0, s-maxage=60` | reads no session; the admin-starred strip is the same bytes for every visitor |
+| `GET /v1/guides`, `GET /v1/guides/by-slug/:slug`, `GET /v1/users/:user_id/guides` | `public, max-age=0, s-maxage=60` | read no session; a published guide is the same document for every reader |
 
 The `s-maxage` values on those were inert before this cache existed — they constrained browsers and intermediaries only, since a Worker-generated response never reached Cloudflare's cache. They are live now, which is what makes the "edge-cached 60s" notes on the video, screenshot and stats endpoints below descriptions rather than intentions.
 
@@ -474,6 +475,14 @@ One published guide, as its page renders it.
 - **Errors:** `404 NOT_FOUND` (no such slug, a draft, or taken down).
 - **Notes:** Edge-cached 60s, which is also how long a taken-down or deleted guide can still be served from the edge. `featured` is sent to every viewer, like the screenshot payloads' `featured`, for the site admin's control on the page.
 
+### `GET /v1/users/:user_id/guides`
+One author's published guides, newest first publish first — the profile **Guides** tab as a visitor sees it. The author's own tab reads [`GET /v1/users/me/guides`](#get-v1usersmeguides), which includes drafts.
+
+- **Auth:** None, and no session is read.
+- **Path:** `user_id` (21-char).
+- **Response 200:** `{ guides: [{ guide_id, slug, title, first_published_at }] }` — the published slot's title.
+- **Notes:** Ordered by **first** publish, the home panel's order. Outside every read budget, edge-cached 60s (`s-maxage`), no browser cache. Uncapped; the publish caps bound it. An unknown user id answers an empty list rather than `404`. Whether a visitor sees the tab at all is [`GET /v1/users/:user_id`](#get-v1usersuser_id)'s `has_guides`, which applies this same rule.
+
 ### `GET /v1/guides/:id`
 The author's own guide, for the editor: the working copy and whether and when it is published.
 
@@ -572,9 +581,9 @@ Public profile + all-time summary.
 
 - **Auth:** Public (owner extras) — the owner's summary includes private games; others/anon see public-only.
 - **Path:** `user_id` (21-char).
-- **Response 200:** `{ user_id, display_name, avatar_url, slug: string|null, summary: { total_games, win_rate: number|null, favorite_nation: string|null, favorite_day_of_week: number|null }, channels: { platform, channel_url }[], tournament_participant: boolean, has_screenshots: boolean }`.
+- **Response 200:** `{ user_id, display_name, avatar_url, slug: string|null, summary: { total_games, win_rate: number|null, favorite_nation: string|null, favorite_day_of_week: number|null }, channels: { platform, channel_url }[], tournament_participant: boolean, has_screenshots: boolean, has_guides: boolean }`.
 - **Errors:** `404 NOT_FOUND`.
-- **Notes:** `slug` is the user's profile URL (`/u/<slug>`), null when they have none — see [Profile slugs](#profile-slugs). Summary is all-time over all saves (ignores any scope selector). `channels` are the user's linked video/stream channels (public) — drives whether the profile shows the "Videos" tab. `tournament_participant` plays the same role for the "Tournaments" tab: true when the user has a match attributable to them (same rule `GET /v1/users/:user_id/tournaments` uses — report-time snapshot for a decided match, live slot per side otherwise, byes excluded) **or** has cast a match sitting, so a dedicated caster who never plays still gets the tab. Holding a slot is deliberately not the test: a seat before round one renders nothing, and a substituted-out player holds no slot yet keeps every match they played. `has_screenshots` is the third of these, for the "Screenshots" tab: an `EXISTS` over the screenshots **this viewer** can see, applying the same rule that [`GET /v1/users/:user_id/screenshots`](#get-v1usersuser_idscreenshots) does — so an account whose only upload is sitting in the classifier's review band gets the tab when it is reading its own profile, and nobody else gets an empty one. It costs no extra session read, since the owner comparison above has already made one. All three are flags only; the tabs' payloads load lazily from their own endpoints.
+- **Notes:** `slug` is the user's profile URL (`/u/<slug>`), null when they have none — see [Profile slugs](#profile-slugs). Summary is all-time over all saves (ignores any scope selector). `channels` are the user's linked video/stream channels (public) — drives whether the profile shows the "Videos" tab. `tournament_participant` plays the same role for the "Tournaments" tab: true when the user has a match attributable to them (same rule `GET /v1/users/:user_id/tournaments` uses — report-time snapshot for a decided match, live slot per side otherwise, byes excluded) **or** has cast a match sitting, so a dedicated caster who never plays still gets the tab. Holding a slot is deliberately not the test: a seat before round one renders nothing, and a substituted-out player holds no slot yet keeps every match they played. `has_screenshots` is the third of these, for the "Screenshots" tab: an `EXISTS` over the screenshots **this viewer** can see, applying the same rule that [`GET /v1/users/:user_id/screenshots`](#get-v1usersuser_idscreenshots) does — so an account whose only upload is sitting in the classifier's review band gets the tab when it is reading its own profile, and nobody else gets an empty one. It costs no extra session read, since the owner comparison above has already made one. `has_guides` is the fourth, for the "Guides" tab: an `EXISTS` over the user's published guides, applying the same rule that [`GET /v1/users/:user_id/guides`](#get-v1usersuser_idguides) does. It does not vary by viewer, because the owner gets the tab whatever it says: the tab is where they start a guide. All four are flags only; the tabs' payloads load lazily from their own endpoints.
 
 ### `GET /v1/users/by-slug/:slug`
 The same public profile, resolved by the user's slug — what `/u/<slug>` reads.

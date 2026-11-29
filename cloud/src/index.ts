@@ -104,6 +104,7 @@ import {
 	handlePublicGuide,
 	handlePublishGuide,
 	handleSaveGuide,
+	handleUserGuides,
 } from "./guides/handlers";
 import type { GuidesEnv } from "./guides/handlers";
 import {
@@ -664,9 +665,11 @@ const ROUTES: RouteSpec[] = [
 	},
 
 	// User guides (cloud/src/guides/). The author's draft, autosave, publish,
-	// delete and image upload, nested under the guide; the two public reads,
-	// which are viewer-independent and shared-cacheable; and the viewer's
-	// report. The admin end is under /v1/admin/guides.
+	// delete and image upload, nested under the guide; two of the three public
+	// reads, which are viewer-independent and shared-cacheable; and the
+	// viewer's report. The third public read, one author's guides, sits with
+	// the profile reads under /v1/users/:user_id. The admin end is under
+	// /v1/admin/guides.
 	{
 		method: "POST",
 		match: { kind: "path", path: "/v1/guides" },
@@ -1452,6 +1455,22 @@ const ROUTES: RouteSpec[] = [
 		},
 		route: "GET /v1/users/:user_id/screenshots",
 		handler: (r, e, m) => handleUserScreenshots(m![1], r, e),
+	},
+	// One author's published guides — the profile "Guides" tab's lazy payload
+	// for a visitor (guides/handlers.ts). The author's own tab reads
+	// /v1/users/me/guides, registered further down, which the 21-char user_id
+	// can't collide with.
+	{
+		method: "GET",
+		match: {
+			kind: "regex",
+			regex: /^\/v1\/users\/([A-Za-z0-9_-]{21})\/guides$/,
+		},
+		route: "GET /v1/users/:user_id/guides",
+		handler: (r, e, m) => handleUserGuides(m![1], r, e),
+		// Reads no session: a published guide list is the same for every
+		// reader.
+		sharedCache: true,
 	},
 	// Public tournament record for one player — enrollment + played/upcoming
 	// matches + cast appearances, in one lazy fetch for the profile's

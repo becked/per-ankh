@@ -16,18 +16,19 @@
 //   Anonymous  — the signed-out surface. Only six routes render real
 //                content without a session: / , /games/[id] (14 tabs),
 //                /games/[id]/map, /games/[id]/screenshots, /users/[user_id]
-//                (3 tabs, plus Screenshots on a profile that has one),
-//                /guides/[slug]. Everything else redirects to /?next=… .
+//                (3 tabs, plus Screenshots and Guides on a profile that has
+//                them), /guides/[slug]. Everything else redirects to
+//                /?next=… .
 //
 //   Signed in  — the same browser with a real session cookie minted for a
 //                local user (the local ADMIN_DISCORD_ID user by default, so
 //                the gated surfaces stay captured however the random game's
 //                ownership falls). Unlocks the authenticated surface: / ,
-//                /users/[user_id] (owner), /account, /games/[id] and
-//                /games/[id]/map (owner only when that user owns the game
-//                picked), /games/[id]/screenshots, /guides/[slug],
-//                /guides/mine, /guides/edit/[id] (when that user has a
-//                guide), /tournaments, /tournaments/[slug], /admin (5 tabs,
+//                /users/[user_id] (owner, Guides included), /account,
+//                /games/[id] and /games/[id]/map (owner only when that user
+//                owns the game picked), /games/[id]/screenshots, /guides/[slug],
+//                /guides/edit/[id] (when that user has a guide),
+//                /tournaments, /tournaments/[slug], /admin (5 tabs,
 //                when the auth user is the local ADMIN_DISCORD_ID), plus a
 //                redirect-verification note for /dashboard, /games,
 //                /auth/callback.
