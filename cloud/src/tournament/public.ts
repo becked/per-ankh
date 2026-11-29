@@ -707,9 +707,7 @@ export async function handleTournamentPage(
 			loadUserIdentitiesForMatches(env, matches, partsByMatchId),
 			loadPlayerSummaryFieldsForMatches(env, matches),
 		]);
-	const handleBySlotId = isViewerAdmin
-		? adminSlotIdentities(slots)
-		: new Map<string, AdminSlotIdentity>();
+	const handleBySlotId = adminSlotIdentities(isViewerAdmin, slots);
 
 	return jsonResponse(
 		{
@@ -1623,9 +1621,7 @@ export async function handleTournamentBracket(
 		session?.data ?? null,
 		tournament.tournament_id,
 	);
-	const handleBySlotId = viewerIsAdmin
-		? adminSlotIdentities(slots)
-		: new Map<string, AdminSlotIdentity>();
+	const handleBySlotId = adminSlotIdentities(viewerIsAdmin, slots);
 
 	return jsonResponse(
 		buildBracket(
@@ -1771,9 +1767,11 @@ export async function handleTournamentMatches(
 		session?.data ?? null,
 		tournament.tournament_id,
 	);
-	const handleBySlotId = viewerIsAdmin
-		? adminSlotIdentities(await loadSlots(env, tournament.tournament_id))
-		: new Map<string, AdminSlotIdentity>();
+	// The slot rows are loaded for an admin only, the one viewer they serve.
+	const handleBySlotId = adminSlotIdentities(
+		viewerIsAdmin,
+		viewerIsAdmin ? await loadSlots(env, tournament.tournament_id) : [],
+	);
 
 	return jsonResponse(
 		{
@@ -1848,9 +1846,11 @@ export async function handleTournamentMatchDetail(
 		session?.data ?? null,
 		tournament.tournament_id,
 	);
-	const handleBySlotId = viewerIsAdmin
-		? adminSlotIdentities(await loadSlots(env, tournament.tournament_id))
-		: new Map<string, AdminSlotIdentity>();
+	// The slot rows are loaded for an admin only, the one viewer they serve.
+	const handleBySlotId = adminSlotIdentities(
+		viewerIsAdmin,
+		viewerIsAdmin ? await loadSlots(env, tournament.tournament_id) : [],
+	);
 	return jsonResponse(
 		{
 			...serializeMatch(
@@ -2568,9 +2568,14 @@ interface AdminSlotIdentity {
 	discord_id: string | null;
 }
 
-// slot_id → AdminSlotIdentity over the live slots, for serializeMatch. Callers
-// build it for an admin viewer only and pass everyone else an empty map.
-function adminSlotIdentities(slots: SlotRow[]): Map<string, AdminSlotIdentity> {
+// slot_id → AdminSlotIdentity over the live slots, for serializeMatch: the
+// handles for an admin viewer, an empty map for everyone else. The admin check
+// is here rather than at each call site because the handles are admin-only.
+function adminSlotIdentities(
+	viewerIsAdmin: boolean,
+	slots: SlotRow[],
+): Map<string, AdminSlotIdentity> {
+	if (!viewerIsAdmin) return new Map();
 	return new Map(
 		slots.map((s): [string, AdminSlotIdentity] => [
 			s.slot_id,
