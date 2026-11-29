@@ -1,13 +1,15 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
-	import { ApiError, cloudApi } from "$lib/api-cloud";
+	import { page } from "$app/state";
+	import { ApiError, cloudApi, UnauthorizedError } from "$lib/api-cloud";
 	import Breadcrumb from "$lib/Breadcrumb.svelte";
 	import { GUIDE_DRAFTS_MAX } from "$lib/guides/content";
 	import { PRIMARY_BTN } from "$lib/ui/classes";
 	import Panel from "$lib/ui/Panel.svelte";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import { formatLongDate } from "$lib/utils/formatting";
+	import { loginBounce } from "$lib/utils/safe-next";
 	import type { PageData } from "./$types";
 
 	let { data }: { data: PageData } = $props();
@@ -31,6 +33,11 @@
 			const { guide } = await cloudApi.createGuide("");
 			await goto(resolve("/guides/edit/[id]", { id: guide.guide_id }));
 		} catch (err) {
+			if (err instanceof UnauthorizedError) {
+				// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic next-query construction; resolve()'s branded types don't admit dynamic search strings
+				await goto(loginBounce(page.url));
+				return;
+			}
 			error = err instanceof ApiError ? err.message : "Couldn't start a guide";
 		} finally {
 			creating = false;

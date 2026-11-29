@@ -200,6 +200,17 @@ function notFound(cors: Record<string, string>): Response {
 	);
 }
 
+// The refusal at the per-guide image cap. The upload's pre-check and the
+// INSERT's own guard both answer it, so the author reads one message.
+function imageLimit(cors: Record<string, string>): Response {
+	return errorResponse(
+		`A guide holds ${GUIDE_IMAGES_MAX} images. An image removed from it frees its slot within two days.`,
+		409,
+		cors,
+		"GUIDE_IMAGE_LIMIT",
+	);
+}
+
 // ---------- Create ----------
 
 // POST /v1/guides — a new draft with an empty working copy.
@@ -716,14 +727,7 @@ export async function handleGuideImageUpload(
 	)
 		.bind(guideId)
 		.first<{ n: number }>();
-	if ((stored?.n ?? 0) >= GUIDE_IMAGES_MAX) {
-		return errorResponse(
-			`A guide holds ${GUIDE_IMAGES_MAX} images. An image removed from it frees its slot within two days.`,
-			409,
-			cors,
-			"GUIDE_IMAGE_LIMIT",
-		);
-	}
+	if ((stored?.n ?? 0) >= GUIDE_IMAGES_MAX) return imageLimit(cors);
 
 	const attempts = await countEventsSince(
 		env.EVENTS_DB,
@@ -829,12 +833,7 @@ export async function handleGuideImageUpload(
 	}
 	if (!inserted) {
 		await deleteGuideImageObject(env, r2Key, imageId);
-		return errorResponse(
-			`A guide holds ${GUIDE_IMAGES_MAX} images`,
-			409,
-			cors,
-			"GUIDE_IMAGE_LIMIT",
-		);
+		return imageLimit(cors);
 	}
 
 	return jsonResponse(

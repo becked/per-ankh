@@ -2,7 +2,7 @@
 	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
-	import { ApiError, cloudApi } from "$lib/api-cloud";
+	import { ApiError, cloudApi, UnauthorizedError } from "$lib/api-cloud";
 	import Breadcrumb from "$lib/Breadcrumb.svelte";
 	import GuideContent from "$lib/guides/GuideContent.svelte";
 	import {
@@ -17,6 +17,7 @@
 	import { confirmDialog } from "$lib/ui/confirm";
 	import { toast } from "$lib/ui/toast";
 	import { formatLongDate } from "$lib/utils/formatting";
+	import { loginBounce } from "$lib/utils/safe-next";
 	import type { PageData } from "./$types";
 
 	let { data }: { data: PageData } = $props();
@@ -114,6 +115,13 @@
 			reported = true;
 			reporting = false;
 		} catch (err) {
+			if (err instanceof UnauthorizedError) {
+				// Signed out, or the session expired under the form. The bounce
+				// the screenshot report takes.
+				// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic next-query construction; resolve()'s branded types don't admit dynamic search strings
+				await goto(loginBounce(page.url));
+				return;
+			}
 			reportError =
 				err instanceof ApiError ? err.message : "Couldn't send that report";
 		} finally {

@@ -340,6 +340,10 @@
 			await cloudApi.deleteGuide(guideId);
 			await goto(resolve("/guides/mine"));
 		} catch (err) {
+			if (err instanceof UnauthorizedError) {
+				await bounceToLogin();
+				return;
+			}
 			error =
 				err instanceof ApiError ? err.message : "Couldn't delete the guide";
 		} finally {

@@ -1662,8 +1662,9 @@ export const cloudApi = {
 	},
 
 	// Autosave the working copy. `rev` is the revision the edit was made from;
-	// 409 STALE_DRAFT means another tab saved since, and the editor reloads
-	// rather than overwrite it. Not classified.
+	// 409 STALE_DRAFT means another tab saved since. The editor then stops
+	// saving and asks the author to reload, rather than overwrite it. Not
+	// classified.
 	saveGuide: async (
 		guideId: string,
 		body: { title: string; doc: unknown; rev: number },
