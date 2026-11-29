@@ -162,8 +162,9 @@ export function handleUserRecords(
 //
 // 600 arrived through the fan-out, not by copying a number across: /stats is
 // one read per page load, so 600 is 600 page loads an hour — the same headroom
-// TOURNAMENT_LIST_VIEW_PER_HOUR buys at the same number, and the same headroom
-// TOURNAMENT_VIEW_PER_HOUR needs 2400 to reach on its four-to-six reads a page.
+// TOURNAMENT_LIST_VIEW_PER_HOUR buys at the same number. TOURNAMENT_VIEW_PER_HOUR
+// is 2400 at one read a tournament page; it was set when a page was four reads,
+// and its per-page figure is open in issue #364.
 //
 // The default only — read the effective ceiling with globalStatsViewPerHour().
 export const GLOBAL_STATS_VIEW_PER_HOUR = 600;

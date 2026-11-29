@@ -170,11 +170,7 @@ Eight migrations applied locally; not yet remote.
   Observer mode swaps the "which player are you?" picker for a single
   slot-A picker; slot B is inferred from the other human in the roster
   (tournament matches require exactly 2 humans).
-- `src/routes/upload/+page.svelte` — reads `tournament_match_id`,
-  `return_slug`, `observer` query params; resolves slot labels via
-  `getTournament` + `getTournamentStandings` for the observer picker;
-  passes the match URL as `doneRedirect` so the Done button returns to the
-  match page.
+- `src/routes/upload/+page.{ts,svelte}` — reads `tournament_match_id`, `return_slug`, `observer` query params; resolves slot labels from the tournament page read (`getTournamentPage`) for the observer picker; passes the match URL as `doneRedirect` so the Done button returns to the match page.
 - `src/routes/games/[id]/+page.{ts,svelte}` — fetches
   `getGameTournamentLink` (anonymous, cheap) and renders a "Linked to
   match in X" banner via the `preTabs` snippet
