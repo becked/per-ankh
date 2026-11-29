@@ -16,6 +16,7 @@
 		"eval:screenshots": "tsx scripts/eval-screenshot-classifier.ts",
 		"eval:guides": "tsx scripts/eval-guide-classifier.ts",
 		"eval:ask": "tsx scripts/eval-query-ask.ts",
+		"eval:momentum-summary": "tsx scripts/eval-momentum-summary.ts",
 		"bake:terrain-3d": "tsx scripts/bake-terrain-3d.ts",
 		"bake:improvements": "tsx scripts/bake-improvements.ts",
 		"bake:resources": "tsx scripts/bake-resources.ts",
