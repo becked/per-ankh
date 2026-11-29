@@ -14,11 +14,12 @@
 	// be one link to the tournament.
 	import { resolve } from "$app/paths";
 	import type {
+		BracketResponse,
 		StandingsResponse,
 		TournamentDetail,
 		TournamentMatch,
 	} from "$lib/api-cloud";
-	import { slotMapsFromStandings } from "$lib/tournament/slot-identity";
+	import { buildSlotMaps } from "$lib/tournament/slot-identity";
 	import Panel from "$lib/ui/Panel.svelte";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import TournamentStandingsInset from "./TournamentStandingsInset.svelte";
@@ -27,10 +28,12 @@
 	let {
 		tournament,
 		standings,
+		bracket,
 		matches,
 	}: {
 		tournament: TournamentDetail;
 		standings: StandingsResponse;
+		bracket: BracketResponse;
 		matches: TournamentMatch[];
 	} = $props();
 
@@ -49,9 +52,9 @@
 		(standings.combined_qualifier_ranking ?? []).slice(0, STANDINGS_ROWS),
 	);
 
-	// The bracket is empty through the whole Swiss phase, so the names here come
-	// from the standings alone — see slotMapsFromStandings.
-	const slots = $derived(slotMapsFromStandings(standings));
+	// The standings list the Swiss slots only. A pending championship match's
+	// sides are championship slots, which only the bracket names.
+	const slots = $derived(buildSlotMaps(standings, bracket));
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- href is a resolve() result; not traceable through the local var -->

@@ -57,6 +57,7 @@ import {
 	loadMatch,
 	loadMatches,
 	loadRound,
+	loadAdminRoster,
 	loadRounds,
 	loadSlot,
 	loadSlotInTournament,
@@ -85,6 +86,7 @@ import {
 	CANONICAL_SCRIPT_OPTIONS,
 } from "./canonical-map-options";
 import { scriptOptionsKey } from "./canonical-maps";
+import { tournamentNotFound } from "./public";
 import type { Division, MapPoolEntry, MatchRef, Phase, SlotRef } from "./types";
 import type { EventsEnv } from "../d1";
 
@@ -299,15 +301,7 @@ async function authedTournament(
 	}
 	const tournament = await loadTournamentById(env, tournamentId);
 	if (!tournament) {
-		return {
-			ok: false,
-			response: errorResponse(
-				"Tournament not found",
-				404,
-				cors,
-				"TOURNAMENT_NOT_FOUND",
-			),
-		};
+		return { ok: false, response: tournamentNotFound(cors) };
 	}
 	return { ok: true, tournament, userId: session.data.user_id };
 }
@@ -837,22 +831,8 @@ export async function handleListTournamentAdmins(
 	const a = await authedTournament(tournamentId, request, env);
 	if (!a.ok) return a.response;
 
-	const rows = await env.SHARE_DB.prepare(
-		`SELECT ta.user_id, ${displayNameSql("u")} AS display_name, u.slug, u.discord_id, u.avatar_hash
-		 FROM tournament_admins ta
-		 JOIN users u ON u.user_id = ta.user_id
-		 WHERE ta.tournament_id = ?
-		 ORDER BY ta.granted_at ASC, ta.user_id ASC`,
-	)
-		.bind(tournamentId)
-		.all<{
-			user_id: string;
-			display_name: string;
-			slug: string | null;
-			discord_id: string;
-			avatar_hash: string | null;
-		}>();
-	const admins = (rows.results ?? []).map((r) => ({
+	const roster = await loadAdminRoster(env, tournamentId);
+	const admins = roster.map((r) => ({
 		user_id: r.user_id,
 		display_name: r.display_name,
 		// Bare `slug` — an admin row is user-shaped (Decision 1, #186). The grant
@@ -989,12 +969,7 @@ export async function handleDeleteTournament(
 
 	const tournament = await loadTournamentById(env, tournamentId);
 	if (!tournament) {
-		return errorResponse(
-			"Tournament not found",
-			404,
-			cors,
-			"TOURNAMENT_NOT_FOUND",
-		);
+		return tournamentNotFound(cors);
 	}
 
 	const siteAdmin = await isSiteAdmin(env, session);

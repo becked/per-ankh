@@ -38,6 +38,7 @@ import {
 	type TournamentEnv,
 } from "./data";
 import { TOURNAMENT_SCHEDULE_ACTIONS_PER_HOUR } from "./limits";
+import { tournamentNotFound } from "./public";
 import type { EventsEnv } from "../d1";
 
 // Wraps the session lookup for the authenticated player endpoints. Returns
@@ -188,7 +189,7 @@ export async function handleTournamentSignup(
 
 	const tournament = await loadTournamentById(env, tournamentId);
 	if (!tournament) {
-		return errorResponse("Not found", 404, cors, "TOURNAMENT_NOT_FOUND");
+		return tournamentNotFound(cors);
 	}
 	// The per-tournament switch is the gate, not the form: a tournament that
 	// didn't ask for a zone stores none, whatever the body carried.
@@ -214,7 +215,7 @@ export async function handleTournamentSignup(
 		.bind(session.data.user_id)
 		.first<{ discord_id: string; display_name: string | null }>();
 	if (!user) {
-		return errorResponse("Not found", 404, cors, "TOURNAMENT_NOT_FOUND");
+		return errorResponse("User not found", 404, cors, "USER_NOT_FOUND");
 	}
 
 	// Compute next swiss_seed for the chosen division. Seeds aren't dense
@@ -329,7 +330,7 @@ export async function handleTournamentWithdraw(
 
 	const tournament = await loadTournamentById(env, tournamentId);
 	if (!tournament) {
-		return errorResponse("Not found", 404, cors, "TOURNAMENT_NOT_FOUND");
+		return tournamentNotFound(cors);
 	}
 	if (tournament.status !== "setup") {
 		return errorResponse(

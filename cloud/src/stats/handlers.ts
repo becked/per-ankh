@@ -162,8 +162,9 @@ export function handleUserRecords(
 //
 // 600 arrived through the fan-out, not by copying a number across: /stats is
 // one read per page load, so 600 is 600 page loads an hour — the same headroom
-// TOURNAMENT_LIST_VIEW_PER_HOUR buys at the same number, and the same headroom
-// TOURNAMENT_VIEW_PER_HOUR needs 2400 to reach on its four-to-six reads a page.
+// TOURNAMENT_LIST_VIEW_PER_HOUR buys at the same number. TOURNAMENT_VIEW_PER_HOUR
+// is 2400 at one read a tournament page; it was set when a page was four reads,
+// and its per-page figure is open in issue #364.
 //
 // The default only — read the effective ceiling with globalStatsViewPerHour().
 export const GLOBAL_STATS_VIEW_PER_HOUR = 600;
@@ -451,12 +452,13 @@ export interface PlayerLeaderboardEnv {
 // let a crawl of the public board decide when signed-in visitors stop getting
 // charts.
 //
-// 1200 arrived through the fan-out, not by copying a number across: the
-// /players page fetches two boards per load — all-time plus the selected
-// season (src/routes/players/+page.ts) — and each step through the archive
-// costs another two. So 1200 is ~600 page loads an hour, the same headroom
-// GLOBAL_STATS_VIEW_PER_HOUR buys at 600 on one read a load and
-// TOURNAMENT_VIEW_PER_HOUR at 2400 on four to six.
+// 600 arrived through the fan-out, not by copying a number across: the
+// /players page fetches one board per load, the board named in the URL
+// (src/routes/players/+page.ts), and each step through the archive costs
+// another read. So 600 is 600 page loads an hour, the same headroom
+// GLOBAL_STATS_VIEW_PER_HOUR buys at 600 on one read a load.
+// TOURNAMENT_VIEW_PER_HOUR is 2400 at one read a tournament page; it was set
+// when a page was four reads, and its per-page figure is open in issue #364.
 //
 // The default only — read the effective ceiling with seasonViewPerHour().
 export const SEASON_VIEW_PER_HOUR = 600;

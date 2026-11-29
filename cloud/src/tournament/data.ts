@@ -232,7 +232,7 @@ export async function loadTournamentById(
 
 // Resolve a path identifier that may be either form: the 21-char nanoid id or
 // the URL slug. What makes this free is that every public sub-resource read
-// loads the whole tournament row anyway (loadViewableTournament, public.ts) —
+// loads the whole tournament row anyway (loadTournamentForViewer, public.ts) —
 // so accepting a slug is a different WHERE, not an extra query. That is what
 // lets the frontend ask for a tournament's detail and its sub-resources in one
 // wave instead of resolving the slug to an id first (issue #292, Class B).
@@ -271,6 +271,39 @@ export async function loadSlots(
 	)
 		.bind(tournamentId)
 		.all<SlotRow>();
+	return res.results ?? [];
+}
+
+export interface AdminRosterRow {
+	user_id: string;
+	display_name: string;
+	slug: string | null;
+	discord_id: string;
+	avatar_hash: string | null;
+}
+
+// A tournament's admins, for the detail header's meta strip and the admin
+// management list. The creator is inserted into tournament_admins at create
+// time, so the earliest granted_at row is the owner; any later rows are
+// co-admins added afterward. (user_id ASC is a deterministic tiebreaker for the
+// degenerate same-second case.) Joined to users for display_name + avatar —
+// both always present (display_name is NOT NULL; discord_id always yields a
+// buildAvatarUrl result). user_id and slug are for the admin list only: the
+// public detail maps each row to its name and avatar.
+export async function loadAdminRoster(
+	env: TournamentEnv,
+	tournamentId: string,
+): Promise<AdminRosterRow[]> {
+	const res = await env.SHARE_DB.prepare(
+		`SELECT ta.user_id, ${displayNameSql("u")} AS display_name, u.slug,
+		        u.discord_id, u.avatar_hash
+		 FROM tournament_admins ta
+		 JOIN users u ON u.user_id = ta.user_id
+		 WHERE ta.tournament_id = ?
+		 ORDER BY ta.granted_at ASC, ta.user_id ASC`,
+	)
+		.bind(tournamentId)
+		.all<AdminRosterRow>();
 	return res.results ?? [];
 }
 

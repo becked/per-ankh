@@ -1,4 +1,4 @@
-// Response-shape assertions for the 8 public-shaped tournament handlers
+// Response-shape assertions for the 9 public-shaped tournament handlers
 // in cloud/src/tournament/public.ts and the game-tournament-link helper.
 // The current suite hits some of these for rate-limit/ordering side
 // effects but never asserts the body shape — a refactor that drops a
@@ -16,7 +16,9 @@ import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import {
 	makeTournament,
 	makeUser,
+	type MakeTournamentOpts,
 	type TestTournament,
+	type TestUser,
 } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 
@@ -800,11 +802,144 @@ describe("public reads addressed by either identifier form", () => {
 	});
 });
 
+// The page read is the four reads a tournament page used to make, in one:
+// each part must be byte-for-byte the body its own endpoint returns to the
+// same viewer. Compared against those endpoints rather than against a
+// restated shape, so a field added to one of them and not threaded through
+// the shared builder fails here.
+describe("GET /v1/tournaments/:id/page", () => {
+	type Page = {
+		tournament: unknown;
+		standings: unknown;
+		bracket: unknown;
+		matches: unknown;
+	};
+
+	async function partsFor(
+		ref: string,
+		as: TestUser | undefined,
+	): Promise<Page> {
+		const read = async (suffix: string) =>
+			expectOk<Record<string, unknown>>(
+				await request.get({ path: `/v1/tournaments/${ref}${suffix}`, as }),
+			);
+		const [tournament, standings, bracket, matches] = await Promise.all([
+			read(""),
+			read("/standings"),
+			read("/bracket"),
+			read("/matches"),
+		]);
+		return { tournament, standings, bracket, matches: matches.matches };
+	}
+
+	it("returns each part as its own endpoint returns it, to every viewer", async () => {
+		// Championship phase, so the bracket has rounds and the match list has
+		// decided matches; one claimed slot, so the admin-only discord fields
+		// and the viewer's own slot have something to show.
+		const player = await makeUser();
+		const t = await driveToChampionship({ slotOwners: { A: [player] } });
+
+		for (const as of [t.admin, player, undefined]) {
+			const page = await expectOk<Page>(
+				await request.get({
+					path: `/v1/tournaments/${t.slug}/page`,
+					as,
+				}),
+			);
+			expect(page).toEqual(await partsFor(t.slug, as));
+		}
+	});
+
+	it("carries the viewer-dependent fields the parts carry", async () => {
+		// The equality above holds just as well if every viewer got the public
+		// shape, so pin that the viewer reaches the parts at all.
+		const player = await makeUser();
+		const t = await driveToChampionship({ slotOwners: { A: [player] } });
+		const slotId = t.slotsByDivision.A.find(
+			(s) => s.owner?.userId === player.userId,
+		)?.slotId;
+		type ViewerPage = {
+			tournament: {
+				is_viewer_admin: boolean;
+				viewer_slot: { slot_id: string } | null;
+			};
+			matches: Array<{
+				slot_a_id: string;
+				slot_a_discord_id: string | null;
+				slot_b_id: string | null;
+				slot_b_discord_id: string | null;
+			}>;
+		};
+		const pageAs = async (as: TestUser) =>
+			expectOk<ViewerPage>(
+				await request.get({ path: `/v1/tournaments/${t.slug}/page`, as }),
+			);
+		const discordIdOf = (page: ViewerPage) => {
+			const m = page.matches.find(
+				(m) => m.slot_a_id === slotId || m.slot_b_id === slotId,
+			)!;
+			return m.slot_a_id === slotId ? m.slot_a_discord_id : m.slot_b_discord_id;
+		};
+
+		const asAdmin = await pageAs(t.admin);
+		expect(asAdmin.tournament.is_viewer_admin).toBe(true);
+		expect(discordIdOf(asAdmin)).toBe(player.discordId);
+
+		const asPlayer = await pageAs(player);
+		expect(asPlayer.tournament.is_viewer_admin).toBe(false);
+		expect(asPlayer.tournament.viewer_slot?.slot_id).toBe(slotId);
+		expect(discordIdOf(asPlayer)).toBeNull();
+	});
+
+	it("serves the same page by id as by slug", async () => {
+		const t = await makeTournament({ advanceTo: "swiss-round-1-generated" });
+
+		const bySlug = await expectOk(
+			await request.get({
+				path: `/v1/tournaments/${t.slug}/page`,
+				as: t.admin,
+			}),
+		);
+		const byId = await expectOk(
+			await request.get({
+				path: `/v1/tournaments/${t.tournamentId}/page`,
+				as: t.admin,
+			}),
+		);
+		expect(byId).toEqual(bySlug);
+	});
+
+	it("404s a setup-gated tournament to a non-admin, but serves its admin", async () => {
+		const t = await makeTournament(); // setup, signups closed
+		const stranger = await makeUser();
+		const path = `/v1/tournaments/${t.slug}/page`;
+
+		await expectErrorCode(await request.get({ path, as: stranger }), {
+			status: 404,
+			code: "TOURNAMENT_NOT_FOUND",
+		});
+		await expectErrorCode(await request.get({ path }), {
+			status: 404,
+			code: "TOURNAMENT_NOT_FOUND",
+		});
+		await expectOk(await request.get({ path, as: t.admin }));
+	});
+
+	it("404s a tournament that does not exist", async () => {
+		await expectErrorCode(
+			await request.get({ path: `/v1/tournaments/no-such-cup/page` }),
+			{ status: 404, code: "TOURNAMENT_NOT_FOUND" },
+		);
+	});
+});
+
 // Drives the smallest possible 4v4 swiss to championship — used by the
-// bracket-shape case. Mirrors flow.test.ts but local to keep the
-// builder API minimal.
-async function driveToChampionship(): Promise<TestTournament> {
-	const t = await makeTournament({ slotsPerDivision: 4 });
+// bracket-shape and page-read cases. Mirrors flow.test.ts but local to keep
+// the builder API minimal.
+async function driveToChampionship(
+	opts: Pick<MakeTournamentOpts, "slotOwners"> = {},
+): Promise<TestTournament> {
+	const t = await makeTournament({ slotsPerDivision: 4, ...opts });
 	await expectOk(
 		await request.patch({
 			path: `/v1/tournaments/${t.tournamentId}`,

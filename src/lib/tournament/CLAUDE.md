@@ -34,4 +34,4 @@ npx wrangler d1 execute $DB --local --command \
    WHERE tournament_id='<id>' AND phase='swiss' ORDER BY division, swiss_seed;"
 ```
 
-**Setup-gate 404 gotcha:** `public.ts` (`setupGateHides`) hides setup-phase tournaments with signups closed from non-admins — this is why a freshly-seeded tournament can "404 unexpectedly" in local dev. To act as a specific account (slot claims, admin), use the local Discord-free login bypass — see `docs/dev-login.md` — or `./per-ankh admin --local dev-login`.
+**Setup-gate 404 gotcha:** `public.ts` (`setupGated`) hides setup-phase tournaments with signups closed from non-admins — this is why a freshly-seeded tournament can "404 unexpectedly" in local dev. To act as a specific account (slot claims, admin), use the local Discord-free login bypass — see `docs/dev-login.md` — or `./per-ankh admin --local dev-login`.

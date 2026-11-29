@@ -107,6 +107,7 @@ import {
 	handleTournamentList,
 	handleTournamentMatchDetail,
 	handleTournamentMatches,
+	handleTournamentPage,
 	handleTournamentVideoArchive,
 	handleTournamentRounds,
 	handleTournamentStandings,
@@ -259,7 +260,7 @@ type RawBindings = Omit<Env, "SHARE_DB" | "EVENTS_DB"> & {
 
 // A tournament identifier in a path segment: either the 21-char nanoid id or
 // the URL slug. Every public per-tournament read accepts both, because each one
-// loads the whole tournament row anyway — see loadViewableTournament
+// loads the whole tournament row anyway — see loadTournamentForViewer
 // (tournament/public.ts) for why that makes it free, and issue #292 for the
 // load waterfall it removes from the frontend.
 //
@@ -280,8 +281,9 @@ type RawBindings = Omit<Env, "SHARE_DB" | "EVENTS_DB"> & {
 // no tie-break at all, which is right where the slug form is one route. A
 // widened segment pays for the overlap twice instead, once in table order and
 // once in SQL (`ORDER BY (tournament_id = ?) DESC`, tournament/data.ts), and is
-// right here because the identifier appears on ten routes, where a `by-slug/`
-// twin of each would double them. Both are deliberate; the count is the rule.
+// right here because the identifier appears on eleven routes, where a
+// `by-slug/` twin of each would double them. Both are deliberate; the count is
+// the rule.
 const TOURNAMENT_REF = "(?:[A-Za-z0-9_-]{21}|[a-z0-9][a-z0-9-]{0,63})";
 
 function tournamentPath(suffix: string): RegExp {
@@ -870,6 +872,19 @@ const ROUTES: RouteSpec[] = [
 		match: { kind: "path", path: "/v1/tournaments" },
 		route: "POST /v1/tournaments",
 		handler: (r, e) => handleCreateTournament(r, e),
+	},
+	// Everything a tournament page loads — detail, standings, bracket and the
+	// match list — in one read, so a page load spends one `tournament_view`
+	// slot and resolves the session and the tournament row once
+	// (handleTournamentPage, tournament/public.ts).
+	{
+		method: "GET",
+		match: {
+			kind: "regex",
+			regex: tournamentPath("/page"),
+		},
+		route: "GET /v1/tournaments/:id/page",
+		handler: (r, e, m) => handleTournamentPage(m![1], r, e),
 	},
 	{
 		method: "GET",

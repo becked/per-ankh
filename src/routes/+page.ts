@@ -5,6 +5,7 @@
 import { redirect } from "@sveltejs/kit";
 import { cloudApi } from "$lib/api-cloud";
 import type {
+	BracketResponse,
 	CreatorVideo,
 	FeaturedVideo,
 	PlayedGamesRow,
@@ -40,50 +41,36 @@ const SEASON_STANDINGS_ROWS = 8;
 export interface FeaturedTournament {
 	tournament: TournamentDetail;
 	standings: StandingsResponse;
+	bracket: BracketResponse;
 	matches: TournamentMatch[];
 }
 
-// The featured tournament, its standings and the still-unplayed half of its
-// match schedule.
+// The featured tournament, its standings, its bracket and its match list.
 //
-// One wave, the same shape /tournaments/[slug]'s layout load uses: all three
-// reads take the slug, so none of them waits on the detail response for an id.
-// Three reads, all on the tournament_view budget — home is a spender of it now,
-// which is the exception cloud/src/tournament/limits.ts names.
+// The page read, the one /tournaments/[slug]'s layout load makes: same URL, no
+// parameter choosing parts, so home and the layout ask for the same response
+// (issue #364). One read on the tournament_view budget — home is a spender of
+// it, which is the exception cloud/src/tournament/limits.ts names. The bracket
+// names the championship slots, which the standings don't list.
 //
-// The count is unchanged while the panel renders and goes 1 → 3 while it
-// cannot: the slug below is a constant, so between events — renamed, deleted,
-// not yet created — every home load now spends three slots to learn what one
-// used to. Accepted, with the number in view: the ceiling is 2400/hr per IP,
-// which is ~800 home loads an hour in that state against ~2400 before, and the
-// alternative is a serial wave on every load for the sake of the loads that
-// show nothing.
+// The match list goes to the Upcoming inset whole, as the overview's
+// TournamentUpNextPanel gets it: liveAndUpcoming keeps the pending matches
+// through partitionSchedule, the one definition of what the schedule holds.
+// The home page carries the page read's whole body in its server-rendered
+// HTML, the bracket and every decided match included, because SvelteKit
+// serializes a universal load's fetch responses rather than what the load
+// returns. Issue #364 takes that cost for one URL shared with the layout.
 //
-// `status: "pending"` is the whole schedule the Upcoming panel can ever draw:
-// partitionSchedule keeps pending matches and nothing else, so this is that
-// filter moved to the Worker rather than a second, looser definition of what
-// counts. It is the difference between the landing page carrying an event's
-// whole record and carrying what is still to come — mid-Swiss, most of a
-// tournament is decided matches, and a decided match hauls the heaviest
-// `parts` of all.
-//
-// Best-effort as a unit. A tournament that 404s (renamed, deleted, not yet
-// created) and a worker hiccup are the same answer here — the panel is absent
-// and the row closes up — so nothing is gained by distinguishing them.
+// Best-effort. A tournament that 404s (renamed, deleted, not yet created) and a
+// worker hiccup are the same answer here — the panel is absent and the row
+// closes up — so nothing is gained by distinguishing them.
 async function loadFeaturedTournament(
 	fetch: typeof globalThis.fetch,
 ): Promise<FeaturedTournament | null> {
 	try {
-		const [tournament, standings, matches] = await Promise.all([
-			cloudApi.getTournament(FEATURED_TOURNAMENT_SLUG, { fetch }),
-			cloudApi.getTournamentStandings(FEATURED_TOURNAMENT_SLUG, { fetch }),
-			cloudApi.getTournamentMatches(
-				FEATURED_TOURNAMENT_SLUG,
-				{ status: "pending" },
-				{ fetch },
-			),
-		]);
-		return { tournament, standings, matches: matches.matches };
+		const { tournament, standings, bracket, matches } =
+			await cloudApi.getTournamentPage(FEATURED_TOURNAMENT_SLUG, { fetch });
+		return { tournament, standings, bracket, matches };
 	} catch {
 		return null;
 	}

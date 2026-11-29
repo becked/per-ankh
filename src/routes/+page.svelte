@@ -214,6 +214,7 @@
 					<FeaturedTournamentPanel
 						tournament={data.featured.tournament}
 						standings={data.featured.standings}
+						bracket={data.featured.bracket}
 						matches={data.featured.matches}
 					/>
 				{/if}

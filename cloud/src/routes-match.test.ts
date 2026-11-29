@@ -24,6 +24,7 @@ const MATCH_ID = "Mch3_xyzXYZ012345678-";
 
 // Every read widened to accept both forms, with the route key it must reach.
 const ID_OR_SLUG: Record<string, string> = {
+	"/page": "GET /v1/tournaments/:id/page",
 	"/standings": "GET /v1/tournaments/:id/standings",
 	"/bracket": "GET /v1/tournaments/:id/bracket",
 	"/stats": "GET /v1/tournaments/:id/stats",

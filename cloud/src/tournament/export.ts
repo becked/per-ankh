@@ -29,6 +29,7 @@ import {
 	loadMatchesWithRound,
 	loadUserIdentitiesForMatches,
 	matchOccupant,
+	tournamentNotFound,
 	type UserIdentity,
 } from "./public";
 import type { EventsEnv } from "../d1";
@@ -221,12 +222,7 @@ export async function handleTournamentExport(
 
 	const tournament = await loadTournamentById(env, tournamentId);
 	if (!tournament) {
-		return errorResponse(
-			"Tournament not found",
-			404,
-			cors,
-			"TOURNAMENT_NOT_FOUND",
-		);
+		return tournamentNotFound(cors);
 	}
 
 	const [standingsResp, matchesWithRound, slotRows] = await Promise.all([

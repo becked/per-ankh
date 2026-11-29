@@ -91,14 +91,14 @@ Counters live in the D1 `events` table and are keyed per-user, per-IP, or global
 Two things shape what "per IP" means for traffic that arrives through `per-ankh.app`'s server-side rendering, since those subrequests leave Cloudflare's SSR egress rather than the visitor's connection:
 
 - **The visitor is the bucket.** The frontend Worker forwards the visitor's edge address and authenticates itself with the `SSR_TRUSTED_KEY` shared secret; `adoptTrustedFrontend` (`cloud/src/util.ts`) verifies it once at the Worker's entry and swaps the address in before any handler reads it. Without a valid key those headers are stripped, so a caller can't claim an address it doesn't have — and with the secret unset on either Worker, nothing is forwarded and every counter behaves as it did before. The address is all that travels: the visitor's User-Agent is deliberately **not** forwarded, because it would extend the scraper exemption below to anyone who types `Discordbot/2.0` into a header.
-- **The address is the only thing the key buys.** Every read is gated and charged the same for every caller — there is no cheaper class of read and no discount for being our own SSR Worker. A cold `/tournaments/[slug]` costs four slots (the tournament, then standings, bracket and matches) whether it was server-rendered or reached by a hydrated navigation, and the stats page costs six, or seven once its Records tab is opened. That is why the ceilings below are stated in **reads**, and why the tournament-page one is four times the others: converting to page loads is the operator's job, and the fan-out is the conversion factor.
+- **The address is the only thing the key buys.** Every read is gated and charged the same for every caller — there is no cheaper class of read and no discount for being our own SSR Worker. A cold `/tournaments/[slug]` costs one slot (the page read) whether it was server-rendered or reached by a hydrated navigation, and the stats page costs three, or four once its Records tab is opened. That is why the ceilings below are stated in **reads**: converting to page loads is the operator's job, and the fan-out is the conversion factor. The tournament-page ceiling is four times the others because it was set when a page was four reads; its per-page figure is open in issue #364.
 
 The three tournament read buckets are split by the *surface that spends them*, not by feature: a read a busy page makes on every render must not share a budget with the pages it could otherwise take down (see `cloud/src/tournament/limits.ts`).
 
 | Bucket | Limit | Applies to |
 | --- | --- | --- |
 | `anon_read` | 200 / hr per IP | anonymous game reads (`GET /v1/games/:id`, `public-recent`) |
-| `tournament_view` | 2400 reads / hr per IP | the tournament page reads: detail, standings, bracket, rounds, matches, match detail, all three stats endpoints, and the profile Tournaments tab — plus the **home page**, whose Featured Tournament panel spends 3 (detail, standings, matches) per load. ~4 reads per page load (6 on stats, 7 with the Records tab open), so ~600 page loads an hour. The ceiling is the `TOURNAMENT_VIEW_PER_HOUR` var, so it can be retuned mid-event with `wrangler secret put` instead of a redeploy — until the next deploy restores the `wrangler.toml` value |
+| `tournament_view` | 2400 reads / hr per IP | the tournament page reads: the page read, detail, standings, bracket, rounds, matches, match detail, all three stats endpoints, the video archive, and the profile Tournaments tab — plus the **home page**, whose Featured Tournament panel spends 1 (the page read) per load. 1 read per tournament page load (3 on stats, 4 with the Records tab open), so ~2400 page loads an hour. The ceiling was set when a page load was ~4 reads; its per-page figure is open in issue #364. The ceiling is the `TOURNAMENT_VIEW_PER_HOUR` var, so it can be retuned mid-event with `wrangler secret put` instead of a redeploy — until the next deploy restores the `wrangler.toml` value |
 | `tournament_list_view` | 600 reads / hr per IP | `GET /v1/tournaments` — the `/tournaments` index and the admin dashboard. Its own budget, not `tournament_view`'s: a list read on a busy index must not decide when `/tournaments/[slug]` starts refusing. Own ceiling var (`TOURNAMENT_LIST_VIEW_PER_HOUR`), retuned the same way |
 | `og_card_view` | 600 reads / hr per IP | `GET /v1/games/:id/card.png`. Its own budget: this meters whatever fetched a link someone pasted into a chat, where `anon_read` meters people reading the page — on one bucket a link going round a busy server would decide when the game pages start refusing. Own ceiling var (`OG_CARD_VIEW_PER_HOUR`) |
 | `tournament_link_view` | 600 reads / hr per IP | `GET /v1/games/:id/tournament-link`. Its own budget for the same reason: every game-page render calls it, and sharing let a `/games/*` crawl 429 the tournament pages. Own ceiling var too (`TOURNAMENT_LINK_VIEW_PER_HOUR`) |
@@ -702,7 +702,7 @@ _(Account settings live at [`POST /v1/auth/settings`](#post-v1authsettings).)_
 
 All reads in this section are **Public (owner extras)** unless noted: a session is optional and only unlocks admin/owner fields; anonymous callers see the public shape. Setup-phase tournaments return a `404`-shape to non-admins (unless signups are open). All are per-IP rate-limited via the `tournament_view` bucket (2400 reads/hr; `429 RATE_LIMIT_TOURNAMENT_VIEW`) **except the list**, which has its own — see below.
 
-The identifier segment on these reads accepts **either** the 21-char tournament id or the URL slug — detail, standings, bracket, stats, stats/games, stats/records, rounds, matches, match detail and video-archive alike. (The headings keep whichever spelling the route key carries, `:id` or `:slug`, because that key is what the access log and traces group on.) A caller holding a slug therefore asks for a tournament and its sub-resources in one round of requests instead of resolving the slug first; it costs no extra query, because each of these reads loads the tournament row regardless. Charging is unchanged: one `tournament_view` slot per read, whichever form the identifier took. The exceptions are `/export` and `/admins`, which take the id alone, and every tournament **mutation**.
+The identifier segment on these reads accepts **either** the 21-char tournament id or the URL slug — the page read, detail, standings, bracket, stats, stats/games, stats/records, rounds, matches, match detail and video-archive alike. (The headings keep whichever spelling the route key carries, `:id` or `:slug`, because that key is what the access log and traces group on.) A caller holding a slug therefore asks for a tournament and its sub-resources in one round of requests instead of resolving the slug first; it costs no extra query, because each of these reads loads the tournament row regardless. Charging is unchanged: one `tournament_view` slot per read, whichever form the identifier took. The exceptions are `/export` and `/admins`, which take the id alone, and every tournament **mutation**.
 
 ### `GET /v1/tournaments`
 List tournaments.
@@ -711,6 +711,13 @@ List tournaments.
 - **Response 200:** `{ tournaments: [{ tournament_id, slug, name, status, signups_open, created_at, updated_at, swiss_wins_to_advance, swiss_losses_to_eliminate, swiss_max_rounds, map_pool_size, player_count, active_round: { round_number, matches_total, matches_reported } | null, champion: { display_name, avatar_url } | null }], limit, offset }`.
 - **Errors:** `429 RATE_LIMIT_TOURNAMENT_LIST`.
 - **Notes:** Setup-phase rows appear only to their admins or when `signups_open`. `tournament_list_view` bucket (600/hr per IP), **not** the `tournament_view` one the rest of this section draws on: the home page fetches this list on every render, so a shared budget would let landing-page traffic close the tournament pages.
+
+### `GET /v1/tournaments/:id/page`
+Everything a tournament page loads, in one read: the detail, the standings, the bracket and the match list. The tournament layout (`/tournaments/[slug]`), the home page's Featured Tournament panel and the upload page's tournament mode make this read.
+
+- **Response 200:** `{ tournament: <GET /v1/tournaments/:slug body>, standings: <GET /v1/tournaments/:id/standings body>, bracket: <GET /v1/tournaments/:id/bracket body>, matches: <GET /v1/tournaments/:id/matches body's matches, unfiltered> }`. Each part is what its own endpoint returns to the same viewer, admin-only fields included.
+- **Errors:** `404 TOURNAMENT_NOT_FOUND` (missing, or setup-phase to a non-admin), `429 RATE_LIMIT_TOURNAMENT_VIEW`.
+- **Notes:** One `tournament_view` slot per read. The session, the rate-limit count and the tournament row are resolved once, and the bracket and the match list are serialized from one load of the matches. No query parameter chooses parts, so every caller asks for the same URL.
 
 ### `GET /v1/tournaments/:slug`
 Tournament detail.
@@ -763,7 +770,7 @@ Round structure.
 ### `GET /v1/tournaments/:id/matches`
 Matches, with optional filters — the source for upcoming/scheduled games.
 
-- **Query:** `round_id`, `phase`, `division`, `slot_id`, `status` (all optional, in-memory filters; an unknown value filters to nothing rather than erroring). `?status=pending` is the schedule read — the home page's Featured Tournament panel uses it so a landing page carries what is still to come rather than an event's whole record.
+- **Query:** `round_id`, `phase`, `division`, `slot_id`, `status` (all optional, in-memory filters; an unknown value filters to nothing rather than erroring). `?status=pending` is the schedule read: what is still to come rather than an event's whole record.
 - **Response 200:** `{ tournament_id, matches: [<serializeMatch> & { round_id, round_number, phase, division }] }`. Each match carries `status` (e.g. `pending`), `match_number`, both slots' display names/nations/avatars plus each occupant's `slot_a/b_user_id` and `slot_a/b_slug`, `map_script`, `winner_slot_id`/`game_id`/`reported_at`, and a `parts[]` array of scheduled sittings — each part `{ id, scheduled_at, casters[], streams }`, each caster `{ user_id, name, display_name, slug, avatar_url }`.
 - **Errors:** `404 TOURNAMENT_NOT_FOUND`, `429 RATE_LIMIT_TOURNAMENT_VIEW`.
 - **Notes:** "Upcoming" = `status: "pending"` and/or a future `parts[].scheduled_at`. Admin-only discord fields are null for public viewers.
@@ -999,7 +1006,7 @@ Sign yourself up.
 - **Path:** `id` (21-char).
 - **Body:** `TournamentSignupSchema` — `{ division: "A"|"B", signup_answer?: string (≤2000), timezone?: string (IANA zone id) }`. `timezone` is stored only when the tournament has `collect_timezone` set — the switch is the gate, not the form — and is otherwise dropped.
 - **Response 201:** `{ slot: { slot_id, division, swiss_seed } }`.
-- **Errors:** `409 SIGNUPS_CLOSED` (status ≠ setup or signups closed), `409 ALREADY_SIGNED_UP`, `404 TOURNAMENT_NOT_FOUND`, plus body codes.
+- **Errors:** `409 SIGNUPS_CLOSED` (status ≠ setup or signups closed), `409 ALREADY_SIGNED_UP`, `404 TOURNAMENT_NOT_FOUND`, `404 USER_NOT_FOUND` (the session's account has no `users` row), plus body codes.
 - **Notes:** Identity comes from the session, not the body. One slot per user (race-guarded).
 
 ### `DELETE /v1/tournaments/:id/signup`

@@ -8,10 +8,8 @@
 	// can't drift between the two. A match split across days contributes one row
 	// per sitting.
 	//
-	// `matches` arrives already narrowed to pending (+page.ts asks the Worker
-	// for that status), which is a no-op for liveAndUpcoming — partitionSchedule
-	// drops every other status itself — and is why the landing page doesn't
-	// carry the tournament's decided matches across to throw them away here.
+	// `matches` is the tournament's whole match list; partitionSchedule, inside
+	// liveAndUpcoming, keeps the pending ones.
 	//
 	// No horizon: the next few by time, however far out they are,
 	// because "nothing scheduled" and "nothing scheduled this week" are different

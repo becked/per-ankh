@@ -5,6 +5,7 @@ export const ssr = false;
 
 import { cloudApi } from "$lib/api-cloud";
 import type { ChallengeRules } from "$lib/challenges/types";
+import { buildSlotMaps } from "$lib/tournament/slot-identity";
 import { safeNext } from "$lib/utils/safe-next";
 import type { PageLoad } from "./$types";
 
@@ -112,49 +113,29 @@ export const load: PageLoad = async ({ url, fetch }) => {
 	let slotBLabel: string | null = null;
 	let tournamentError: string | null = null;
 	if (tournamentMatchId && returnSlug) {
-		// All three start together — the match and standings reads take the slug,
-		// so neither waits on the detail response for an id (issue #292). The
-		// detail is still awaited *first*, which is what keeps the degradation
-		// steps distinct: a trail that lost only the picker labels still says
-		// which tournament it belongs to, where awaiting all three as a group
-		// would drop the name over a failure in either of the other two.
-		//
-		// The no-op .catch keeps an abandoned rejection — observerMode's pair
-		// when getTournament throws — from surfacing as an unhandled rejection.
-		// It handles a *derived* promise, so awaiting the originals below still
-		// propagates their failures into the catch block. Same idiom as
-		// src/routes/users/[user_id]/+page.ts.
-		//
-		// What starting them together costs is on the 404 path, the same cost
-		// home and tournaments/[slug]/+layout.ts record: in observer mode a dead
-		// or setup-hidden returnSlug now spends three `tournament_view` slots
-		// instead of one, because the match and standings reads are in flight
-		// before the detail's 404 lands. Accepted on the same terms — a
-		// reachable page spent three already, and the ceiling is 2400/hr per IP.
-		const tournamentP = cloudApi.getTournament(returnSlug, { fetch });
-		const matchP = observerMode
-			? cloudApi.getTournamentMatch(returnSlug, tournamentMatchId, { fetch })
-			: null;
-		const standingsP = observerMode
-			? cloudApi.getTournamentStandings(returnSlug, { fetch })
-			: null;
-		matchP?.catch(() => {});
-		standingsP?.catch(() => {});
+		// One read, the page read the tournament layout makes (issue #364). Its
+		// match list is the whole tournament's, so observer mode finds the match
+		// there rather than reading it apart, and its standings and bracket label
+		// the sides. The bracket is what names a championship match's sides:
+		// standings list Swiss slots only. A match the list lacks belongs to
+		// another tournament or none — the case the match read answered with a
+		// 404 — and keeps the trail's name.
 		try {
-			const tournament = await tournamentP;
-			tournamentName = tournament.name;
-			if (matchP && standingsP) {
-				const [match, standings] = await Promise.all([matchP, standingsP]);
-				const labelById: Record<string, string> = {};
-				for (const div of ["A", "B"] as const) {
-					for (const s of standings.divisions[div].standings) {
-						if (s.display_name) labelById[s.slot_id] = s.display_name;
-					}
+			const page = await cloudApi.getTournamentPage(returnSlug, { fetch });
+			tournamentName = page.tournament.name;
+			if (observerMode) {
+				const match = page.matches.find(
+					(m) => m.match_id === tournamentMatchId,
+				);
+				if (!match) {
+					tournamentError = "Match not found";
+				} else {
+					const labelById = buildSlotMaps(page.standings, page.bracket).labels;
+					slotALabel = labelById[match.slot_a_id] ?? "Slot A";
+					slotBLabel = match.slot_b_id
+						? (labelById[match.slot_b_id] ?? "Slot B")
+						: "BYE";
 				}
-				slotALabel = labelById[match.slot_a_id] ?? "Slot A";
-				slotBLabel = match.slot_b_id
-					? (labelById[match.slot_b_id] ?? "Slot B")
-					: "BYE";
 			}
 		} catch (err) {
 			tournamentError =
