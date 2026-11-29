@@ -1,5 +1,5 @@
-// Start a new draft and open it in the editor: what "New guide" does, on the
-// owner's Guides tab and on the home panel alike. Resolves to the message to
+// Start a new draft and open it in the editor: what "New guide" does on the
+// owner's Guides tab. Resolves to the message to
 // show when no draft was made, or null once it has navigated away. A
 // signed-out caller is sent to sign in and back to `from`.
 
