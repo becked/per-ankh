@@ -67,7 +67,7 @@ export interface LeaderArchetypeBand {
 
 // A seat's place in the turn order, as the Turn order tab and Explore read it:
 // first and last exist in every game, and every seat between them is one
-// value. turnOrderPositionSql (cloud/src/derive-turn-order.ts) spells it.
+// value. turnOrderPositionSql (cloud/src/games-scope.ts) spells it.
 export type TurnOrderPosition = "first" | "between" | "last";
 
 // One cell of the turn-order outcome table: the focal seats of decided games

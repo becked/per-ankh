@@ -11,10 +11,20 @@
 	// The selection is local state, not URL params, for the reason
 	// LeaderArchetypesPanel gives: it is a reading of one chart, and ?category
 	// already owns the part of the URL this tab is addressed by.
+	//
+	// The composition switch shows only when the bundle has more than one
+	// composition. A /stats slice already fixes it, and a switch of one item
+	// would repeat that page-level facet, which is why StatsView's
+	// showNationSelect drops the per-nation dropdowns there.
+	//
+	// toolbarFlush pulls the sticky chip toolbar out of a container's px-4, as
+	// it does on the sibling panels: StatsView pads its tab content and opts
+	// in, and the unpadded tournament stats page leaves it off.
 
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import SegmentedChips from "$lib/ui/SegmentedChips.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
+	import { barChartHeight } from "./charts/helpers";
 	import {
 		openingChips,
 		TURN_ORDER_TITLE,
@@ -35,9 +45,11 @@
 	let {
 		bundle,
 		countLabel,
+		toolbarFlush = false,
 	}: {
 		bundle: ChartBundleCore;
 		countLabel?: string;
+		toolbarFlush?: boolean;
 	} = $props();
 
 	const cells = $derived(bundle.turnOrder);
@@ -76,9 +88,9 @@
 
 	// Sized for every position whatever the selection holds, so switching
 	// from a duel's two rows to an FFA's three doesn't resize the panel under
-	// the pointer: barChartHeight's 34px a row and 90px of margins, plus the
-	// in-chart title's 24 and the legend's 12 under the axis.
-	const HEIGHT = `${TURN_ORDER_POSITIONS.length * 34 + 90 + 24 + 12}px`;
+	// the pointer: barChartHeight's rows and margins, plus the in-chart
+	// title's 24px and the legend's 12px under the axis.
+	const HEIGHT = `calc(${barChartHeight(TURN_ORDER_POSITIONS.length)} + 36px)`;
 </script>
 
 {#if composition === null}
@@ -86,15 +98,21 @@
 		No decided games with a recorded turn order.
 	</p>
 {:else}
-	<SegmentedSwitch
-		items={compositions.map((c) => ({ key: c, label: compositionLabel(c) }))}
-		value={composition}
-		onChange={(key) => (chosenComposition = key)}
-		ariaLabel="Game mode"
-		class="mb-3 w-fit"
-	/>
+	{#if compositions.length > 1}
+		<SegmentedSwitch
+			items={compositions.map((c) => ({ key: c, label: compositionLabel(c) }))}
+			value={composition}
+			onChange={(key) => (chosenComposition = key)}
+			ariaLabel="Game mode"
+			class="mb-3 w-fit"
+		/>
+	{/if}
 
-	<div class="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+	<div
+		class="sticky top-1 z-10 mb-4 flex w-fit flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg {toolbarFlush
+			? '-ml-4'
+			: ''}"
+	>
 		<div class="flex items-center gap-2">
 			<span class="text-xs text-tan">Turn style</span>
 			<SegmentedChips
@@ -105,12 +123,12 @@
 			/>
 		</div>
 		<div class="flex items-center gap-2">
-			<span class="text-xs text-tan">Simultaneous opening</span>
+			<span class="text-xs text-tan">Simultaneous turns</span>
 			<SegmentedChips
 				items={openings}
 				value={opening}
 				onChange={(key) => (chosenOpening = key)}
-				ariaLabel="Simultaneous opening"
+				ariaLabel="Simultaneous turns"
 			/>
 		</div>
 	</div>

@@ -24,9 +24,11 @@ import { winLossStackedOption, type WinLossRow } from "./helpers";
 export type TurnOrderComposition = TurnOrderCell["composition"];
 
 // The chip key for a cell whose style or opening the blob could not record.
-// "Unknown" is a value of its own on both chip groups, and the chips need a
-// string for it; no TURNSTYLE_ token is spelled this way.
+// It is a value of its own on both chip groups, and the chips need a string
+// for it; no TURNSTYLE_ token is spelled this way. Its label is Explore's for
+// the same NULL (QueryResults.svelte).
 const UNKNOWN = "unknown";
+const NOT_RECORDED = "Not recorded";
 
 export type OpeningKey = "yes" | "no" | typeof UNKNOWN;
 
@@ -51,7 +53,7 @@ const openingKey = (opening: boolean | null): OpeningKey =>
 const OPENING_CHIPS: readonly TurnOrderChip<OpeningKey>[] = [
 	{ key: "yes", label: "Yes" },
 	{ key: "no", label: "No" },
-	{ key: UNKNOWN, label: "Unknown" },
+	{ key: UNKNOWN, label: NOT_RECORDED },
 ];
 
 // The compositions the bundle has cells for, widest first — the /stats slice
@@ -66,7 +68,7 @@ export function turnOrderCompositions(
 
 // The turn styles one composition's cells carry, in the setup screen's order
 // and under the game's names for them ("Strict (Players)", not "Strict").
-// Unknown goes last.
+// Not recorded goes last.
 export function turnStyleChips(
 	cells: readonly TurnOrderCell[],
 	composition: TurnOrderComposition,
@@ -87,7 +89,7 @@ export function turnStyleChips(
 		.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
 		.map((key) => ({
 			key,
-			label: key === UNKNOWN ? "Unknown" : setupValueName(key, "TURNSTYLE_"),
+			label: key === UNKNOWN ? NOT_RECORDED : setupValueName(key, "TURNSTYLE_"),
 		}));
 }
 

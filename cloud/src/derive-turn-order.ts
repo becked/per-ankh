@@ -10,23 +10,26 @@
 // How the game orders turns, from `Reference/Source`:
 //
 //   * Turns are sequential except while they are simultaneous, and they are
-//     simultaneous only in a network game. `Game.isSimultaneous` is false
-//     unless `Game.isNetwork()` holds (NETWORK, LAN or SERVER —
-//     `InfoHelpers.isNetworkGameMode`); then it is true while
+//     simultaneous only in a network game. `Game.isSimultaneous`
+//     (`Game.cs:3550`) is false unless `Game.isNetwork` (`Game.cs:4815`)
+//     holds (NETWORK, LAN or SERVER — `InfoHelpers.isNetworkGameMode`,
+//     `InfoHelpers.cs:2916`); then it is true while
 //     `getTurn() <= getSimultaneousTurns()`, and on every turn under a style
 //     with `bSimultaneous` (TURNSTYLE_SIMULTANEOUS). During those turns
-//     `Game.isTeamTurn` is true for every team, so nobody moves first.
+//     `Game.isTeamTurn` (`Game.cs:4196`) is true for every team, so nobody
+//     moves first.
 //   * A game moves seat by seat, upward from seat 0 among the playing seats
-//     (`Game.getNextPlayerInTurn`), AI seats included, when
-//     `Game.isSplitTeamTurnStyle` holds: the style has `bTeamSplit`
-//     (TURNSTYLE_STRICT), or the game is not a team game. Otherwise it moves
-//     team by team in team order, every seat of a team at once
-//     (`Game.getNextTeamAlive`). `Game.nextTeamTurn` chooses between the two.
-//   * `Game.isTeamGame` is `getNumTeamsInt() != getNumPlayersInt()`: fewer
-//     teams than seats.
+//     (`Game.getNextPlayerInTurn`, `Game.cs:4289`), AI seats included, when
+//     `Game.isSplitTeamTurnStyle` (`Game.cs:4897`) holds: the style has
+//     `bTeamSplit` (TURNSTYLE_STRICT), or the game is not a team game.
+//     Otherwise it moves team by team in team order, every seat of a team at
+//     once (`Game.getNextTeamAlive`, `Game.cs:4278`). `Game.nextTeamTurn`
+//     (`Game.cs:4316`) chooses between the two.
+//   * `Game.isTeamGame` (`Game.cs:4066`) is
+//     `getNumTeamsInt() != getNumPlayersInt()`: fewer teams than seats.
 //   * A dead seat leaves the order in a network game and keeps its turn in
-//     Play-by-Cloud and hotseat (`Player.isPlaying`). A save records final
-//     state, so the position stored here is the turn-1 order.
+//     Play-by-Cloud and hotseat (`Player.isPlaying`, `Player.cs:6713`). A save
+//     records final state, so the position stored here is the turn-1 order.
 
 import type { FullGameData } from "./schemas/game";
 
@@ -145,17 +148,4 @@ export function simultaneousOpening(
 	if (simultaneousTurns === 0) return false;
 	if (gameMode === null) return null;
 	return NETWORK_GAME_MODES.has(gameMode);
-}
-
-/**
- * A seat's turn position as the three values the stats chart and Explore
- * group by — first, in between, last — over the `player_summaries` alias
- * given. NULL where the seat has no position.
- *
- * Shared by the stats bundle's base read and the Explore `turn_order`
- * dimension, so the two cannot disagree about which seat moved last. A game
- * with one place reads as `first`, which is checked before `last`.
- */
-export function turnOrderPositionSql(alias: string): string {
-	return `CASE WHEN ${alias}.turn_position IS NULL THEN NULL WHEN ${alias}.turn_position = 1 THEN 'first' WHEN ${alias}.turn_position = ${alias}.turn_position_count THEN 'last' ELSE 'between' END`;
 }

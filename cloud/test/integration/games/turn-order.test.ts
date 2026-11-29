@@ -4,10 +4,12 @@
 //
 // The rule itself is derive-turn-order.test.ts's. These cases pin that it
 // reaches D1 on each path, under the two shapes that differ — a team game
-// that moves by team, and one whose style splits it seat by seat.
+// that moves by team, and one whose style splits it seat by seat — and that
+// the stats bundle reads the columns back by composition and position.
 
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
+import { buildChartBundle } from "../../../src/stats/aggregate";
 import { expectOk } from "../../helpers/assertions";
 import { makeSiteAdmin, makeUser, type TestUser } from "../../helpers/builders";
 import { postMultipart, request } from "../../helpers/requests";
@@ -160,6 +162,38 @@ describe("turn order on reindex", () => {
 			[2, 2],
 			[1, 2],
 			[2, 2],
+		]);
+	});
+});
+
+describe("turn order in the stats bundle", () => {
+	it("tallies a duel and an FFA apart, with the FFA's middle seat between", async () => {
+		const owner = await makeUser({ discordUsername: "turn-order-bundle" });
+		// Seat 0 wins both. The duel carries no team data, which a two-seat
+		// game does not need; the FFA's three seats are three teams, so it is
+		// not a team game and its seats move in index order.
+		const duel = await upload(owner, { TurnStyle: "TURNSTYLE_STRICT" });
+		const ffa = await upload(
+			owner,
+			{ TurnStyle: "TURNSTYLE_STRICT" },
+			[0, 1, 2],
+		);
+
+		const { bundle } = await buildChartBundle(
+			env,
+			{ gameIds: [duel, ffa] },
+			"2.31.0",
+			"humans",
+		);
+		const cells = bundle.turnOrder
+			.map((c) => [c.composition, c.position, c.games, c.wins])
+			.sort((a, b) => String(a).localeCompare(String(b)));
+		expect(cells).toEqual([
+			["duel", "first", 1, 1],
+			["duel", "last", 1, 0],
+			["ffa", "between", 1, 0],
+			["ffa", "first", 1, 1],
+			["ffa", "last", 1, 0],
 		]);
 	});
 });

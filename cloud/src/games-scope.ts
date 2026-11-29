@@ -25,12 +25,15 @@
 //
 // Beside the three, the vocabulary they are built from is exported where a
 // second surface has to ask the same question in the same words:
-// COMPOSITION_GAME_IDS_SQL (and compositionSql, the expression built from
-// it), remoteGameModeSql, and noChallengeRunsSql — the
+// COMPOSITION_GAME_IDS_SQL, remoteGameModeSql, and noChallengeRunsSql — the
 // last read by every surface that counts games as games played and so has to
 // leave challenge runs out: the home page's discovery feed
 // (handlePublicRecentGames), the played-games board (stats/handlers.ts) and the
 // profile header (users.ts), none of which narrows by game type otherwise.
+//
+// A seat's turn-order position (turnOrderPositionSql) is here for that same
+// reason. The stats bundle and the Explore `turn_order` dimension both group a
+// seat by it.
 //
 // The uploader's seat, at the foot of the file, is here for that same reason,
 // and is a projection rather than a predicate: five readers across two trees
@@ -173,19 +176,6 @@ export const COMPOSITION_GAME_IDS_SQL: Record<GameComposition, string> = {
 	single_player:
 		"SELECT game_id FROM player_summaries GROUP BY game_id HAVING SUM(is_human) = 1",
 };
-
-// Which composition a game is, as a SQL expression over the caller's game_id
-// column — 'duel', 'ffa', 'single_player', or NULL for a game that is none of
-// them. Built from the three fragments above rather than restating them, so a
-// seat grouped by composition and a /stats slice cut by it are the same test.
-// The three are disjoint (one human, two seats both human, three or more
-// humans), so the order of the arms decides nothing.
-export function compositionSql(gameIdColumn: string): string {
-	const arms = (
-		Object.entries(COMPOSITION_GAME_IDS_SQL) as [GameComposition, string][]
-	).map(([name, ids]) => `WHEN ${gameIdColumn} IN (${ids}) THEN '${name}'`);
-	return `CASE ${arms.join(" ")} END`;
-}
 
 // The composition fragment a *caller-supplied* name selects, or null when it
 // names none. The /stats resolver indexes COMPOSITION_GAME_IDS_SQL directly
@@ -337,8 +327,9 @@ export function periodCutoff(
 // column. status='complete' matches resolveTournamentCorpus (which imports
 // this), so a tournament sweep and that tournament's stats bundle act on the
 // same set of saves.
-// What makes a match one of them, interpolated into both statements below so
-// the roster and the predicate cannot disagree about which matches count.
+// What makes a match one of them, interpolated into the three statements below
+// so the roster and the two predicates cannot disagree about which matches
+// count.
 const PLAYED_MATCH_SQL = `m.game_id IS NOT NULL AND m.status = 'complete'`;
 
 export const TOURNAMENT_GAME_IDS_SQL = `SELECT DISTINCT m.game_id FROM tournament_matches m
@@ -466,6 +457,22 @@ export function buildAdminGameFilterWhere(filter: AdminGameFilter): {
 		where: parts.length > 0 ? `WHERE ${joined}` : "",
 		binds,
 	};
+}
+
+// ---------- A seat's turn-order position ----------
+
+/**
+ * A seat's turn position as the three values the stats chart and Explore
+ * group by — first, in between, last — over the `player_summaries` alias
+ * given. NULL where the seat has no position. derive-turn-order.ts writes the
+ * two columns it reads and cites the game rules behind them.
+ *
+ * Shared by the stats bundle's base read and the Explore `turn_order`
+ * dimension, so the two cannot disagree about which seat moved last. A game
+ * with one place reads as `first`, which is checked before `last`.
+ */
+export function turnOrderPositionSql(alias: string): string {
+	return `CASE WHEN ${alias}.turn_position IS NULL THEN NULL WHEN ${alias}.turn_position = 1 THEN 'first' WHEN ${alias}.turn_position = ${alias}.turn_position_count THEN 'last' ELSE 'between' END`;
 }
 
 // ---------- The uploader's seat ----------

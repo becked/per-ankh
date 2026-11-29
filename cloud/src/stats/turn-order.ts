@@ -18,9 +18,7 @@ import type { TurnOrderCell, TurnOrderPosition } from "./types";
 export interface TurnOrderSeatRow {
 	game_id: string;
 	is_winner: number;
-	// compositionSql (games-scope.ts) over the seat's game.
-	composition: GameComposition | null;
-	// turnOrderPositionSql (derive-turn-order.ts) over the seat.
+	// turnOrderPositionSql (games-scope.ts) over the seat.
 	turn_order: TurnOrderPosition | null;
 	// The game's victory type. Set on every game with a winner: the upload
 	// schema requires `victory_type` on the blob's winner (WinnerInfo,
@@ -31,20 +29,24 @@ export interface TurnOrderSeatRow {
 	game_mode: string | null;
 }
 
+// `compositions` maps a game to its roster composition
+// (COMPOSITION_GAME_IDS_SQL, games-scope.ts). A game it lacks is in no cell.
 export function buildTurnOrder(
 	rows: readonly TurnOrderSeatRow[],
 	decided: ReadonlySet<string>,
+	compositions: ReadonlyMap<string, GameComposition>,
 ): TurnOrderCell[] {
 	const cells = new Map<string, TurnOrderCell>();
 	for (const r of rows) {
 		if (!decided.has(r.game_id)) continue;
-		if (r.composition === null || r.turn_order === null) continue;
+		const composition = compositions.get(r.game_id);
+		if (composition === undefined || r.turn_order === null) continue;
 		const opening = simultaneousOpening(r.simultaneous_turns, r.game_mode);
-		const key = [r.composition, r.turn_style, opening, r.turn_order].join("|");
+		const key = [composition, r.turn_style, opening, r.turn_order].join("|");
 		let cell = cells.get(key);
 		if (!cell) {
 			cell = {
-				composition: r.composition,
+				composition,
 				turn_style: r.turn_style,
 				simultaneous_opening: opening,
 				position: r.turn_order,

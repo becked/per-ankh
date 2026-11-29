@@ -171,7 +171,7 @@
 			{:else if section.id === "length"}
 				<GameLengthPanel {bundle} />
 			{:else if section.id === "turn-order"}
-				<TurnOrderPanel {bundle} {countLabel} />
+				<TurnOrderPanel {bundle} {countLabel} toolbarFlush />
 			{:else if section.id === "records"}
 				<RecordsPanel
 					load={loadRecords}

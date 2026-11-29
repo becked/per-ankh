@@ -31,13 +31,13 @@
 // nobody can read; what is here is the subset that answers questions people
 // actually ask, and adding to it is a one-line change with a label attached.
 
-import { turnOrderPositionSql } from "../derive-turn-order";
 import {
 	compositionGameIdsSql,
 	noChallengeRunsSql,
 	TOURNAMENT_GAME_IDS_SQL,
 	TOURNAMENT_PHASE_GAME_IDS_SQL,
 	TOURNAMENT_ROSTER_SQL,
+	turnOrderPositionSql,
 } from "../games-scope";
 import { UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL } from "../online-ids";
 import { displayNameSql } from "../identity";
@@ -176,6 +176,17 @@ export const PLAYER_ROSTER_SQL = `SELECT ud.user_id, ${displayNameSql("ud")} AS 
 // `game_mode` filter, which compiles to a predicate over the roster rather
 // than to a column and both uploads of a match carry the same roster. A seat's
 // columns follow the pick, because it is made per match.
+//
+// The game-grain filters issue #390 added disagree too. In the 2026-11-29
+// snapshot, 178 of 910 public matches have more than one upload.
+// `turn_style` and `simultaneous_turns` disagree the parser-version way: on
+// 19 of those matches one upload is below PARSER_VERSION 2.28.0, which carries
+// no setup bag and stores NULL, and another is at or above it and stores the
+// value. On 9 of the 19 the pick is the NULL upload. `tournament_phase`, like
+// `tournament`, selects the one upload a tournament match links. Of the 122
+// games linked to completed matches, 10 lost the pick to another upload of the
+// same match, so an average or a sum narrowed to a tournament leaves those 10
+// matches out.
 //
 // ROW_NUMBER rather than a self-join on `games`: the NOT EXISTS spelling reads
 // the table once per candidate upload, and over the November snapshot the same

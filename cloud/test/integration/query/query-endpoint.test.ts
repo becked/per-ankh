@@ -478,15 +478,23 @@ describe("turn order questions", () => {
 	// tournament's playoff matches. Each case uploads its own match and
 	// narrows to it by game length, because this file's corpus grows across
 	// its cases. A duel with no team data ranks its seats by player index, so
-	// seat 0 moved first.
-	async function uploadMatch(xmlGameId: string, totalTurns: number) {
+	// seat 0 moved first. `teams` gives one team per seat, and a seat per
+	// human; without it the match is a duel.
+	async function uploadMatch(
+		xmlGameId: string,
+		totalTurns: number,
+		teams?: readonly number[],
+	) {
 		const res = await postMultipart({
 			path: "/v1/games",
 			form: await buildUploadFormData({
-				// The seat that moved last wins, so the answer can't be the
-				// fixture's default of seat 0 winning.
+				// Seat 1 wins, so the answer can't be the fixture's default of
+				// seat 0 winning.
 				winnerIndex: 1,
 				match: { xmlGameId, totalTurns },
+				...(teams
+					? { humans: teams.length, teams, parserVersion: "2.31.0" }
+					: {}),
 			}),
 			as: alice,
 		});
@@ -503,6 +511,21 @@ describe("turn order questions", () => {
 		expect(rows).toEqual([
 			{ turn_order: "last", value: 1 },
 			{ turn_order: "first", value: 0 },
+		]);
+	});
+
+	it("puts an FFA's middle seat between its first and last", async () => {
+		// Three seats on three teams is not a team game, so the seats move in
+		// index order and seat 1, the winner, moved between the other two.
+		await uploadMatch("MATCH-TURN-ORDER-FFA", 450, [0, 1, 2]);
+		const rows = await rowsOf(
+			"source=player_summaries&dim=turn_order&measure=wins" +
+				"&f=game_mode:in:ffa&f=total_turns:gte:445&f=total_turns:lte:455",
+		);
+		expect(rows).toEqual([
+			{ turn_order: "between", value: 1 },
+			{ turn_order: "first", value: 0 },
+			{ turn_order: "last", value: 0 },
 		]);
 	});
 

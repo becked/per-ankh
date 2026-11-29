@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
+import type { GameComposition } from "../games-scope";
 import { buildTurnOrder, type TurnOrderSeatRow } from "./turn-order";
 
 const row = (over: Partial<TurnOrderSeatRow>): TurnOrderSeatRow => ({
 	game_id: "g1",
 	is_winner: 0,
-	composition: "duel",
 	turn_order: "first",
 	victory_type: "VICTORY_POINTS",
 	turn_style: "TURNSTYLE_STRICT",
@@ -12,6 +12,13 @@ const row = (over: Partial<TurnOrderSeatRow>): TurnOrderSeatRow => ({
 	game_mode: "NETWORK",
 	...over,
 });
+
+// Every fixture game is a duel unless a case says otherwise.
+const DUELS: ReadonlyMap<string, GameComposition> = new Map([
+	["g1", "duel"],
+	["g2", "duel"],
+	["g3", "duel"],
+]);
 
 describe("buildTurnOrder", () => {
 	it("tallies each position's seats and wins, split by victory type", () => {
@@ -34,6 +41,7 @@ describe("buildTurnOrder", () => {
 				row({ game_id: "g3", turn_order: "last" }),
 			],
 			new Set(["g1", "g2", "g3"]),
+			DUELS,
 		);
 		expect(cells).toEqual([
 			{
@@ -61,6 +69,7 @@ describe("buildTurnOrder", () => {
 		const cells = buildTurnOrder(
 			[row({ game_id: "g1" }), row({ game_id: "g2", is_winner: 1 })],
 			new Set(["g2"]),
+			DUELS,
 		);
 		expect(cells.map((c) => [c.games, c.wins])).toEqual([[1, 1]]);
 	});
@@ -69,9 +78,10 @@ describe("buildTurnOrder", () => {
 		const cells = buildTurnOrder(
 			[
 				row({ turn_order: null, is_winner: 1 }),
-				row({ composition: null, is_winner: 1 }),
+				row({ game_id: "g4", is_winner: 1 }),
 			],
-			new Set(["g1"]),
+			new Set(["g1", "g4"]),
+			DUELS,
 		);
 		expect(cells).toEqual([]);
 	});
@@ -84,6 +94,7 @@ describe("buildTurnOrder", () => {
 				row({ simultaneous_turns: 10, game_mode: "PLAY_BY_CLOUD" }),
 			],
 			new Set(["g1"]),
+			DUELS,
 		);
 		expect(
 			cells.map((c) => [c.turn_style, c.simultaneous_opening, c.games]),
