@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from "$app/paths";
 	import Breadcrumb from "$lib/Breadcrumb.svelte";
+	import { guideDisplayTitle } from "$lib/guides/content";
 	import GuideEditor from "$lib/guides/GuideEditor.svelte";
 	import { profileHref } from "$lib/utils/profile-href";
 	import type { PageData } from "./$types";
@@ -9,14 +10,14 @@
 
 	// The author's Guides tab. The author crumb opens it, and the editor links
 	// to it from a draft and returns there after a delete.
-	const guidesHref = $derived(`${profileHref(data.user)}?tab=guides`);
+	const guidesHref = $derived(profileHref(data.user, { tab: "guides" }));
 
 	// Home › the author › this guide: the guide page's trail, with the author
 	// being whoever is signed in.
 	const crumbs = $derived([
 		{ label: "Home", href: resolve("/") },
 		{ label: data.user.display_name, href: guidesHref },
-		{ label: data.guide.title || "Untitled guide" },
+		{ label: guideDisplayTitle(data.guide.title) },
 	]);
 </script>
 

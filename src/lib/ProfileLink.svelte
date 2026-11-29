@@ -40,19 +40,17 @@
 		ariaLabel?: string;
 		children: Snippet;
 	} = $props();
-
-	const query = $derived(tab != null ? `?tab=${tab}` : "");
 </script>
 
 {#if userId === null}
 	{@render children()}
 {:else}
-	<!-- profileHref() returns a resolve() result, and the tab is a search param
-	     on it; the rule can't see through the call, and this is the one place
-	     the app builds a profile anchor. -->
+	<!-- profileHref() returns a resolve() result, with the tab as a search
+	     param on it; the rule can't see through the call, and this is the one
+	     place the app builds a profile anchor. -->
 	<!-- eslint-disable svelte/no-navigation-without-resolve -->
 	<a
-		href={profileHref({ user_id: userId, slug }) + query}
+		href={profileHref({ user_id: userId, slug }, { tab })}
 		class={className}
 		{title}
 		aria-label={ariaLabel}

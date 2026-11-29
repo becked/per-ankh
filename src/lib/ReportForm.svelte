@@ -63,7 +63,7 @@
 			disabled={sending}
 			class="cursor-pointer rounded bg-orange px-3 py-1 font-bold text-white hover:bg-orange/80 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-orange"
 		>
-			{sending ? "Sending…" : "Send report"}
+			Send report
 		</button>
 		<button
 			type="button"

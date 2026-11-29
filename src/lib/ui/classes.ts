@@ -8,6 +8,12 @@
 export const PRIMARY_BTN =
 	"rounded bg-surface-raised px-4 py-2 text-sm font-bold text-tan transition-colors hover:bg-surface-raised-hover disabled:cursor-not-allowed disabled:opacity-50";
 
+// PRIMARY_BTN on the sunken step, for a surface whose own background is
+// PRIMARY_BTN's raised one and would show no fill: the profile Guides tab's
+// New guide.
+export const PRIMARY_SUNKEN_BTN =
+	"rounded bg-surface-sunken px-4 py-2 text-sm font-bold text-tan transition-colors hover:bg-surface-sunken-hover disabled:cursor-not-allowed disabled:opacity-50";
+
 export const SECONDARY_BTN =
 	"whitespace-nowrap rounded border border-tan px-3 py-1.5 text-xs text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-50";
 
@@ -16,6 +22,12 @@ export const SECONDARY_BTN =
 // defines as the eliminate/loss status colour.
 export const DESTRUCTIVE_BTN =
 	"whitespace-nowrap rounded border border-red-400 px-3 py-1.5 text-xs text-red-400 transition-colors hover:bg-red-400 hover:text-black disabled:opacity-50";
+
+// PRIMARY_BTN's shape filled with --color-brown, the colour the confirm
+// dialog's destructive action uses: an irreversible action that sits beside a
+// PRIMARY_BTN at the same size. The guide editor's Delete, beside Publish.
+export const DESTRUCTIVE_FILLED_BTN =
+	"rounded bg-brown px-4 py-2 text-sm font-bold text-tan transition-colors hover:bg-brown/80 disabled:cursor-not-allowed disabled:opacity-50";
 
 export const INPUT_CLASS =
 	"rounded border border-input bg-surface-raised p-1.5 focus:border-input-focus focus:outline-none";
@@ -40,6 +52,12 @@ export const ROW_ACTION_BTN =
 
 export const ROW_QUIET_ACTION_BTN =
 	"cursor-pointer rounded border border-black bg-surface px-2 py-0.5 text-xs font-bold text-tan hover:bg-tan-hover disabled:cursor-not-allowed disabled:opacity-50";
+
+// The heading of a sunken panel on a profile tab that holds more than one: the
+// Tournaments tab's Matches and Casts, and the Guides tab's Drafts and
+// Published.
+export const PROFILE_PANEL_HEADING_CLASS =
+	"mb-3 text-sm font-bold uppercase tracking-wide text-tan";
 
 // One item of a thumbless segmented group: off sits at the panel's surface, on
 // fills to the step above it. `SegmentedChips` ($lib/ui/SegmentedChips.svelte)

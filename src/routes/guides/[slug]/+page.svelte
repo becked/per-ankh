@@ -14,6 +14,7 @@
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import ReportForm from "$lib/ReportForm.svelte";
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
+	import FlagMark from "$lib/ui/FlagMark.svelte";
 	import PencilMark from "$lib/ui/PencilMark.svelte";
 	import StarMark from "$lib/ui/StarMark.svelte";
 	import TrashMark from "$lib/ui/TrashMark.svelte";
@@ -37,7 +38,7 @@
 		{ label: "Home", href: resolve("/") },
 		{
 			label: guide.author.display_name,
-			href: `${profileHref(guide.author)}?tab=guides`,
+			href: profileHref(guide.author, { tab: "guides" }),
 		},
 		{ label: guide.title },
 	]);
@@ -229,21 +230,7 @@
 											? 'text-orange'
 											: 'text-tan'}"
 									>
-										<svg
-											xmlns="http://www.w3.org/2000/svg"
-											class="block h-5 w-5"
-											fill="none"
-											viewBox="0 0 24 24"
-											stroke="currentColor"
-											stroke-width="2"
-											aria-hidden="true"
-										>
-											<path
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												d="M3 3v1.5M3 21v-6m0 0 2.77-.693a9 9 0 0 1 6.208.682l.108.054a9 9 0 0 0 6.086.71l3.114-.732a48.524 48.524 0 0 1-.005-10.499l-3.11.732a9 9 0 0 1-6.085-.711l-.108-.054a9 9 0 0 0-6.208-.682L3 4.5M3 15V4.5"
-											/>
-										</svg>
+										<FlagMark class="block h-5 w-5" />
 									</button>
 								{/if}
 							</div>

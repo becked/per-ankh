@@ -43,6 +43,7 @@
 	import { alertDialog, confirmDialog } from "$lib/ui/confirm";
 	import {
 		COMPACT_BTN,
+		DESTRUCTIVE_FILLED_BTN,
 		INPUT_CLASS,
 		PRIMARY_BTN,
 		SECONDARY_BTN,
@@ -526,11 +527,9 @@
 			>
 				{published ? "Publish changes" : "Publish"}
 			</button>
-			<!-- PRIMARY_BTN's shape, filled with the red the confirm dialog's
-			     destructive action uses. -->
 			<button
 				type="button"
-				class="rounded bg-brown px-4 py-2 text-sm font-bold text-tan transition-colors hover:bg-brown/80 disabled:cursor-not-allowed disabled:opacity-50"
+				class={DESTRUCTIVE_FILLED_BTN}
 				disabled={deleting || publishing}
 				onclick={remove}
 			>

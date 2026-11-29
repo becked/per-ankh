@@ -23,6 +23,7 @@
 	// card opens the editor, and the date pill reads "Draft".
 	import { resolve } from "$app/paths";
 	import type { HomeGuide, ProfileGuide } from "$lib/api-cloud";
+	import { guideDisplayTitle } from "$lib/guides/content";
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import { formatDate } from "$lib/utils/formatting";
@@ -35,7 +36,7 @@
 
 	const draft = $derived("published" in guide ? guide : null);
 	const published = $derived("published" in guide ? null : guide);
-	const title = $derived(draft ? draft.title || "Untitled guide" : guide.title);
+	const title = $derived(draft ? guideDisplayTitle(draft.title) : guide.title);
 </script>
 
 <div
@@ -66,8 +67,12 @@
 				{published.author.display_name}
 			</ProfileLink>
 		{/if}
+		<!-- "Draft" is a status word, set like the status on TournamentRowCard
+		     and ChallengeRowCard; a date stays as written. -->
 		<span
-			class="ml-auto shrink-0 rounded bg-amber-700/40 px-1.5 py-0.5 text-xs text-amber-300"
+			class="ml-auto shrink-0 rounded bg-amber-700/40 px-1.5 py-0.5 text-xs text-amber-300 {published
+				? ''
+				: 'uppercase tracking-wide'}"
 		>
 			{published ? formatDate(published.first_published_at) : "Draft"}
 		</span>

@@ -715,9 +715,9 @@ export async function handleDeleteGuide(
 // Screened by the screenshot gate (screenImagePart) with no long-edge floor.
 // The floor exists for the screenshot strip's tile, which upscales a small
 // image. The article renders a guide image at its own size, so a small crop
-// is fine there. Only an accept is stored. An image in the review band is refused rather than queued:
-// guide text has no admin review step, and an image waiting on one would be a
-// hole in a published guide.
+// is fine there. Only an accept is stored. An image in the review band is
+// refused rather than queued: guide text has no admin review step, and an
+// image waiting on one would be a hole in a published guide.
 export async function handleGuideImageUpload(
 	guideId: string,
 	request: Request,

@@ -40,10 +40,13 @@
 	let reparseGames = $state<GameListItem[] | null>(null);
 
 	// The reader's own Suggested tab, so "their Suggested tab" below links to
-	// the thing it names. profileHref decides slug-vs-permalink; the tab is a
-	// search param on whichever it picks.
+	// the thing it names. profileHref decides slug-vs-permalink, and puts the
+	// tab on whichever it picks.
 	const suggestedHref = $derived(
-		`${profileHref({ user_id: data.user.user_id, slug: data.user.slug })}?tab=suggested`,
+		profileHref(
+			{ user_id: data.user.user_id, slug: data.user.slug },
+			{ tab: "suggested" },
+		),
 	);
 
 	// The day the rules were last accepted, or null if they never were. UTC
@@ -363,8 +366,8 @@
 
 {#snippet openToMatchesCopy()}
 	Other players looking for a game may see you suggested as an opponent on their
-	<!-- profileHref returns a resolve() result, and the tab is a search param on
-	     it; the rule can't see through the call. -->
+	<!-- profileHref returns a resolve() result, with the tab as a search param
+	     on it; the rule can't see through the call. -->
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 	<a href={suggestedHref} class="text-orange transition-colors hover:text-tan"
 		>Suggested</a

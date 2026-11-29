@@ -17,6 +17,11 @@
 	import { GUIDE_DRAFTS_MAX } from "$lib/guides/content";
 	import GuideCard, { type DraftGuide } from "$lib/guides/GuideCard.svelte";
 	import { startGuide } from "$lib/guides/start-guide";
+	import {
+		PRIMARY_SUNKEN_BTN,
+		PROFILE_PANEL_HEADING_CLASS,
+	} from "$lib/ui/classes";
+	import { toast } from "$lib/ui/toast";
 
 	let {
 		isOwner,
@@ -60,14 +65,14 @@
 	);
 
 	let creating = $state(false);
-	let error = $state<string | null>(null);
 
+	// A failure toasts, as the guide page's star and take-down do.
 	async function create(): Promise<void> {
 		if (creating) return;
 		creating = true;
-		error = null;
 		try {
-			error = await startGuide(page.url);
+			const error = await startGuide(page.url);
+			if (error) toast.error(error);
 		} finally {
 			creating = false;
 		}
@@ -76,62 +81,62 @@
 
 {#if isOwner}
 	<div class="mb-3 flex flex-wrap items-center justify-end gap-3">
-		{#if error}
-			<p class="text-sm font-bold text-danger">{error}</p>
-		{:else if atDraftCap}
+		{#if atDraftCap}
 			<p class="text-sm text-gray-400">
 				You have {GUIDE_DRAFTS_MAX} unpublished drafts. Publish or delete one to start
 				another.
 			</p>
 		{/if}
-		<!-- PRIMARY_BTN's shape on the sunken step, the guide panels' colour:
-		     the tab's own background is PRIMARY_BTN's raised surface, so that
-		     button would show no fill here. -->
+		<!-- The sunken step, the guide panels' colour: the tab's own background
+		     is PRIMARY_BTN's raised surface. -->
 		<button
 			type="button"
-			class="rounded bg-surface-sunken px-4 py-2 text-sm font-bold text-tan transition-colors hover:bg-surface-sunken-hover disabled:cursor-not-allowed disabled:opacity-50"
+			class={PRIMARY_SUNKEN_BTN}
 			disabled={creating || atDraftCap}
 			onclick={create}
 		>
-			{creating ? "Starting…" : "New guide"}
+			New guide
 		</button>
 	</div>
 {/if}
 
-<!-- The headings name the two panels apart. A visitor, or an owner with no
-     drafts, has the one panel, which the tab's label already names. -->
-{#if drafts.length > 0}
-	<div
-		class="mb-4 rounded-lg p-4"
+<!-- The headings name the two panels apart, in the panel heading
+     UserTournamentsTab gives its Matches and Casts. A visitor, or an owner
+     with no drafts, has the one panel, which the tab's label already names. -->
+<div class="flex flex-col gap-4">
+	{#if drafts.length > 0}
+		<section
+			class="rounded-lg p-4"
+			style="background-color: rgb(var(--color-surface-sunken));"
+		>
+			<h3 class={PROFILE_PANEL_HEADING_CLASS}>Drafts</h3>
+			<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+				{#each drafts as draft (draft.guide_id)}
+					<li>
+						<GuideCard guide={draft} />
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
+	<section
+		class="rounded-lg p-4"
 		style="background-color: rgb(var(--color-surface-sunken));"
 	>
-		<h2 class="mb-3 text-base font-bold text-tan">Drafts</h2>
-		<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-			{#each drafts as draft (draft.guide_id)}
-				<li>
-					<GuideCard guide={draft} />
-				</li>
-			{/each}
-		</ul>
-	</div>
-{/if}
-
-<div
-	class="rounded-lg p-4"
-	style="background-color: rgb(var(--color-surface-sunken));"
->
-	{#if drafts.length > 0}
-		<h2 class="mb-3 text-base font-bold text-tan">Published</h2>
-	{/if}
-	{#if published.length === 0}
-		<div class="py-8 text-center text-sm text-gray-400">No guides.</div>
-	{:else}
-		<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-			{#each published as guide (guide.guide_id)}
-				<li>
-					<GuideCard {guide} />
-				</li>
-			{/each}
-		</ul>
-	{/if}
+		{#if drafts.length > 0}
+			<h3 class={PROFILE_PANEL_HEADING_CLASS}>Published</h3>
+		{/if}
+		{#if published.length === 0}
+			<div class="py-8 text-center text-sm text-gray-400">No guides.</div>
+		{:else}
+			<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+				{#each published as guide (guide.guide_id)}
+					<li>
+						<GuideCard {guide} />
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</section>
 </div>

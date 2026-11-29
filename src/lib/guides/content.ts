@@ -68,6 +68,13 @@ export const GUIDE_ORDERED_LIST_TYPES = ["1", "a", "A", "i", "I"] as const;
 
 export const GUIDE_TITLE_MAX = 100;
 
+// What a guide is called where its title shows before it has one: its draft
+// card and the editor's breadcrumb. Only a draft can be untitled, since
+// publishing needs a title.
+export function guideDisplayTitle(title: string): string {
+	return title || "Untitled guide";
+}
+
 // Counted over text nodes only: the characters the author typed. Link URLs and
 // the title are not counted.
 export const GUIDE_TEXT_MAX = 30_000;
