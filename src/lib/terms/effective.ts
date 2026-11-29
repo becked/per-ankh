@@ -11,7 +11,7 @@
 //
 // Shared because the Worker gates on it (cloud/src/terms.ts) and the account
 // page states whether the account's acceptance is current. No browser APIs.
-export const TERMS_EFFECTIVE_AT = "2026-11-28T00:00:00Z";
+export const TERMS_EFFECTIVE_AT = "2026-11-29T00:00:00Z";
 
 // Whether an acceptance instant (ISO, from GET /v1/auth/me) covers the current
 // rules text.
