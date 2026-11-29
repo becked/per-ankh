@@ -72,15 +72,18 @@ const REVIEWED: Record<string, string> = {
 	// above it, and ordered `featured_at DESC, rowid DESC` so the body a
 	// stored entry holds is the one the origin would have built.
 	"GET /v1/featured-screenshots": "no session read",
-	// The guide page, the home panel's guide list and one author's guides on
-	// their profile. None reads a session: a published guide is one document
-	// for every reader, the panel is ordered `featured_at`, then
+	// The home panel's guide list and one author's guides on their profile.
+	// Neither reads a session: the panel is ordered `featured_at`, then
 	// `first_published_at`, then rowid, and the author's list
 	// `first_published_at`, then rowid, so a stored entry holds the body the
 	// origin would have built.
 	"GET /v1/guides": "no session read",
-	"GET /v1/guides/by-slug/:slug": "no session read",
 	"GET /v1/users/:user_id/guides": "no session read",
+	// The guide page. One body for every reader. The session is read only to
+	// send the author `private, no-store`, so a publish lands them on what they
+	// published; `Vary: Cookie, Origin` keeps the author's request off the
+	// entry other readers fill.
+	"GET /v1/guides/by-slug/:slug": "one body, author uncached via Vary: Cookie",
 };
 
 // Every source site that hands a client a shared-cache directive, by file.

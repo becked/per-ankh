@@ -4,7 +4,7 @@ import { guideExcerpt } from "$lib/guides/flatten";
 import type { PageLoad } from "./$types";
 
 // A published guide, server-rendered so a shared link unfurls with its title
-// and opening text. Public: the read is viewer-independent and edge-cached.
+// and opening text. Public and edge-cached, except for the author's own read.
 const DESCRIPTION_CHARS = 200;
 
 export const load: PageLoad = async ({ fetch, params }) => {

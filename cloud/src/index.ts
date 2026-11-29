@@ -692,8 +692,9 @@ const ROUTES: RouteSpec[] = [
 		},
 		route: "GET /v1/guides/by-slug/:slug",
 		handler: (r, e, m) => handlePublicGuide(m![1], r, e),
-		// The guide page. Reads no session: a published guide is the same
-		// document for every reader.
+		// The guide page. A published guide is the same document for every
+		// reader. The session is read only to answer the author uncached, and
+		// `Vary: Cookie` keeps that answer out of the shared key.
 		sharedCache: true,
 	},
 	{

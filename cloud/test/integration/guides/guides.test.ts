@@ -684,11 +684,31 @@ describe("GET /v1/guides/by-slug/:slug", () => {
 		expect(res.headers.get("Cache-Control")).toBe(
 			"public, max-age=0, s-maxage=60",
 		);
+		expect(res.headers.get("Vary")).toBe("Cookie, Origin");
 		const { guide } = (await res.json()) as {
 			guide: { title: string; author: { user_id: string } };
 		};
 		expect(guide.title).toBe("Public one");
 		expect(guide.author.user_id).toBe(user.userId);
+	});
+
+	it("serves the author's own read uncached, and another reader's shared", async () => {
+		const user = await author();
+		const reader = await makeUser();
+		const published = await publishedGuide(user, "Author's own");
+		const path = `/v1/guides/by-slug/${published.slug}`;
+
+		const own = await request.get({ path, as: user });
+		await expectStatus(own, 200);
+		expect(own.headers.get("Cache-Control")).toBe("private, no-store");
+		expect(own.headers.get("Vary")).toBe("Cookie, Origin");
+
+		const other = await request.get({ path, as: reader });
+		await expectStatus(other, 200);
+		expect(other.headers.get("Cache-Control")).toBe(
+			"public, max-age=0, s-maxage=60",
+		);
+		expect(other.headers.get("Vary")).toBe("Cookie, Origin");
 	});
 
 	it("404s a slug no published guide holds", async () => {

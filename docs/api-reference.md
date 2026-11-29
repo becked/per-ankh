@@ -150,7 +150,8 @@ So the default is closed, and applied rather than merely conventional: a respons
 | `GET /v1/home-summary` | `public, max-age=0, s-maxage=60` | anonymous, no parameters |
 | `GET /v1/creator-videos`, `GET /v1/tournament-videos`, `GET /v1/featured-videos` | `public, max-age=0, s-maxage=60` | pre-assembled feeds, identical for every caller |
 | `GET /v1/featured-screenshots` | `public, max-age=0, s-maxage=60` | reads no session; the admin-starred strip is the same bytes for every visitor |
-| `GET /v1/guides`, `GET /v1/guides/by-slug/:slug`, `GET /v1/users/:user_id/guides` | `public, max-age=0, s-maxage=60` | read no session; a published guide is the same document for every reader |
+| `GET /v1/guides`, `GET /v1/users/:user_id/guides` | `public, max-age=0, s-maxage=60` | read no session |
+| `GET /v1/guides/by-slug/:slug` | `public, max-age=0, s-maxage=60` (non-author) | one body for every reader; the author's response is `private, no-store`, kept out of the shared key by `Vary: Cookie, Origin` |
 
 The `s-maxage` values on those were inert before this cache existed — they constrained browsers and intermediaries only, since a Worker-generated response never reached Cloudflare's cache. They are live now, which is what makes the "edge-cached 60s" notes on the video, screenshot and stats endpoints below descriptions rather than intentions.
 
@@ -469,11 +470,11 @@ The home page's guides panel.
 ### `GET /v1/guides/by-slug/:slug`
 One published guide, as its page renders it.
 
-- **Auth:** None, and no session is read.
+- **Auth:** None. The session is read only to tell the author apart.
 - **Path:** `slug` — set at first publish from the title and never changed after.
 - **Response 200:** `{ guide: { guide_id, slug, title, doc, published_at, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } } }` — the published slot only.
 - **Errors:** `404 NOT_FOUND` (no such slug, a draft, or taken down).
-- **Notes:** Edge-cached 60s, which is also how long a taken-down or deleted guide can still be served from the edge. `featured` is sent to every viewer, like the screenshot payloads' `featured`, for the site admin's control on the page.
+- **Notes:** Edge-cached 60s, which is also how long a taken-down or deleted guide can still be served from the edge. The author's own read is `private, no-store` with `Vary: Cookie, Origin`, so a publish shows them the version they just published. `featured` is sent to every viewer, like the screenshot payloads' `featured`, for the site admin's control on the page.
 
 ### `GET /v1/users/:user_id/guides`
 One author's published guides, newest first publish first — the profile **Guides** tab as a visitor sees it. The author's own tab reads [`GET /v1/users/me/guides`](#get-v1usersmeguides), which includes drafts.

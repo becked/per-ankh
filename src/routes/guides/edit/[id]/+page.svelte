@@ -9,8 +9,7 @@
 
 	// Home › the author › their Guides tab › this guide: the guide page's
 	// trail, with the author being whoever is signed in. profileHref decides
-	// slug-vs-permalink; the tab is a search param on whichever it picks. The
-	// editor lands a deleted guide's author on the same tab.
+	// slug-vs-permalink; the tab is a search param on whichever it picks.
 	const guidesHref = $derived(`${profileHref(data.user)}?tab=guides`);
 	const crumbs = $derived([
 		{ label: "Home", href: resolve("/") },
@@ -27,7 +26,7 @@
 			<!-- Keyed on the guide, so moving between two guides' editors mounts a
 			     fresh editor rather than carrying one guide's state into the next. -->
 			{#key data.guide.guide_id}
-				<GuideEditor guide={data.guide} {guidesHref} />
+				<GuideEditor guide={data.guide} />
 			{/key}
 		</div>
 	</div>

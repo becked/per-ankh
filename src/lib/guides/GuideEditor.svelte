@@ -10,8 +10,9 @@
 	//     Worker refuses a stale one (STALE_DRAFT) rather than let a second
 	//     tab overwrite newer text.
 	//   - publish, which flushes any pending save first, then runs the text
-	//     gate over the working copy. A refusal names what tripped, and the
-	//     published version, if there is one, stays live.
+	//     gate over the working copy. An accept opens the published guide. A
+	//     refusal names what tripped, and the published version, if there is
+	//     one, stays live.
 	//   - an image upload, on paste, drop or the toolbar's picker. The file is
 	//     downscaled to the stored variant game screenshots use, screened by
 	//     the same gate, and inserted with the address the Worker returns.
@@ -37,10 +38,8 @@
 	} from "$lib/screenshots/downscale";
 	import { MIN_LONG_EDGE } from "$lib/screenshots/stored-variant";
 	import Terms from "$lib/terms/Terms.svelte";
-	import { confirmDialog } from "$lib/ui/confirm";
 	import {
 		COMPACT_BTN,
-		DESTRUCTIVE_BTN,
 		INPUT_CLASS,
 		PRIMARY_BTN,
 		SECONDARY_BTN,
@@ -52,10 +51,7 @@
 	import { GUIDE_FRAME_CLASS, GUIDE_PAGE_CLASS } from "./classes";
 	import { guideSchemaExtensions } from "./editor-extensions";
 
-	// `guidesHref` is the author's Guides tab, where a deleted guide leaves
-	// them.
-	let { guide: initial, guidesHref }: { guide: OwnGuide; guidesHref: string } =
-		$props();
+	let { guide: initial }: { guide: OwnGuide } = $props();
 
 	// The guide's id and the revision the editor last saved. Not reactive:
 	// nothing renders them.
@@ -67,9 +63,7 @@
 	// svelte-ignore state_referenced_locally
 	let title = $state(initial.title);
 	// svelte-ignore state_referenced_locally
-	let slug = $state(initial.slug);
-	// svelte-ignore state_referenced_locally
-	let published = $state(initial.published);
+	const published = initial.published;
 	// svelte-ignore state_referenced_locally
 	let hasUnpublished = $state(initial.has_unpublished_changes);
 	let textLength = $state(0);
@@ -82,10 +76,8 @@
 	// clear a publish refusal the author is still fixing.
 	let saveError = $state<string | null>(null);
 	let error = $state<string | null>(null);
-	let notice = $state<string | null>(null);
 	let publishing = $state(false);
 	let uploads = $state(0);
-	let deleting = $state(false);
 
 	// The action TERMS_NOT_ACCEPTED refused, run again once the account
 	// accepts. Prompted once per action: a second refusal after accepting is
@@ -125,7 +117,6 @@
 	function changed(): void {
 		dirty = true;
 		hasUnpublished = true;
-		notice = null;
 		if (saveState !== "stale") saveState = "pending";
 		if (saveTimer) clearTimeout(saveTimer);
 		saveTimer = setTimeout(() => void flush(), SAVE_DELAY_MS);
@@ -266,16 +257,11 @@
 	async function publish(): Promise<void> {
 		if (publishing) return;
 		error = null;
-		notice = null;
 		publishing = true;
 		try {
 			if (!(await flush())) return;
 			const res = await cloudApi.publishGuide(guideId, rev);
-			slug = res.guide.slug;
-			published = res.guide.published;
-			hasUnpublished = res.guide.has_unpublished_changes;
-			rev = res.guide.rev;
-			notice = "Published.";
+			await goto(resolve("/guides/[slug]", { slug: res.guide.slug }));
 		} catch (err) {
 			if (err instanceof UnauthorizedError) {
 				await bounceToLogin();
@@ -323,37 +309,6 @@
 		}
 		await retry.run();
 		termsRetry = null;
-	}
-
-	// ---------- Delete ----------
-
-	async function remove(): Promise<void> {
-		if (deleting) return;
-		const ok = await confirmDialog({
-			title: "Delete this guide?",
-			message: published
-				? "The guide, its page and its images are removed for good. Its address stops working."
-				: "The draft and its images are removed for good.",
-			confirmLabel: "Delete",
-			destructive: true,
-		});
-		if (!ok) return;
-		deleting = true;
-		try {
-			dirty = false;
-			await cloudApi.deleteGuide(guideId);
-			// eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller builds it from profileHref(), a resolve() result; lint can't see through the prop
-			await goto(guidesHref);
-		} catch (err) {
-			if (err instanceof UnauthorizedError) {
-				await bounceToLogin();
-				return;
-			}
-			error =
-				err instanceof ApiError ? err.message : "Couldn't delete the guide";
-		} finally {
-			deleting = false;
-		}
 	}
 
 	async function bounceToLogin(): Promise<void> {
@@ -474,24 +429,14 @@
 				· Uploading {uploads === 1 ? "an image" : `${uploads} images`}…
 			{/if}
 		</p>
-		<div class="flex flex-wrap items-center gap-2">
-			{#if published && slug}
-				<a
-					href={resolve("/guides/[slug]", { slug })}
-					class="text-sm text-orange hover:underline"
-				>
-					View published guide
-				</a>
-			{/if}
-			<button
-				type="button"
-				class={PRIMARY_BTN}
-				disabled={!canPublish}
-				onclick={publish}
-			>
-				{publishing ? "Publishing…" : published ? "Publish changes" : "Publish"}
-			</button>
-		</div>
+		<button
+			type="button"
+			class={PRIMARY_BTN}
+			disabled={!canPublish}
+			onclick={publish}
+		>
+			{publishing ? "Publishing…" : published ? "Publish changes" : "Publish"}
+		</button>
 	</div>
 
 	{#if saveError}
@@ -499,9 +444,6 @@
 	{/if}
 	{#if error}
 		<p class="text-sm font-bold text-danger">{error}</p>
-	{/if}
-	{#if notice}
-		<p class="text-sm text-success">{notice}</p>
 	{/if}
 	{#if published && hasUnpublished}
 		<p class="text-sm text-gray-400">
@@ -675,15 +617,4 @@
 	{/if}
 
 	<div bind:this={host} class={GUIDE_FRAME_CLASS}></div>
-
-	<div class="flex justify-end">
-		<button
-			type="button"
-			class={DESTRUCTIVE_BTN}
-			disabled={deleting}
-			onclick={remove}
-		>
-			{deleting ? "Deleting…" : "Delete guide"}
-		</button>
-	</div>
 </div>

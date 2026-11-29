@@ -1694,13 +1694,18 @@ export const cloudApi = {
 	// Run the text gate and publish the working copy. 422 GUIDE_REJECTED
 	// carries `{ questions }` and a message naming what tripped, written to be
 	// shown; the published version, if any, stays live. 403
-	// TERMS_NOT_ACCEPTED is the terms prompt, as on a screenshot upload.
+	// TERMS_NOT_ACCEPTED is the terms prompt, as on a screenshot upload. A
+	// published guide always has its slug: the publish sets it if unset.
 	publishGuide: async (
 		guideId: string,
 		rev: number,
 		opts?: CallOpts,
-	): Promise<{ guide: OwnGuide }> =>
-		postJson<{ guide: OwnGuide }>(`/guides/${guideId}/publish`, { rev }, opts),
+	): Promise<{ guide: OwnGuide & { slug: string } }> =>
+		postJson<{ guide: OwnGuide & { slug: string } }>(
+			`/guides/${guideId}/publish`,
+			{ rev },
+			opts,
+		),
 
 	// Delete one of the caller's guides, published or not, with its images.
 	deleteGuide: async (guideId: string, opts?: CallOpts): Promise<void> => {
@@ -1723,8 +1728,8 @@ export const cloudApi = {
 		return res.json() as Promise<{ image: UploadedGuideImage }>;
 	},
 
-	// A published guide by its slug. Public, viewer-independent, edge-cached
-	// for a minute.
+	// A published guide by its slug. Public and edge-cached for a minute,
+	// except for its author, whose read is never cached.
 	getPublicGuide: async (
 		slug: string,
 		opts?: CallOpts,

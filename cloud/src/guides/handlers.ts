@@ -852,13 +852,18 @@ export async function handleGuideImageUpload(
 
 // ---------- Public reads ----------
 
-// The three public reads need no session, no bucket and no classifier. Narrow
-// on purpose, the shape handleFeaturedScreenshots takes: the env type says a
-// session read would break the shared cache in front of these routes.
+// The three public reads need no bucket and no classifier. The home panel and
+// the profile list need no session either. Narrow on purpose, the shape
+// handleFeaturedScreenshots takes: the env type says a session read would
+// break the shared cache in front of those routes.
 export interface PublicGuidesEnv {
 	SHARE_DB: QueryableD1;
 	ALLOWED_ORIGINS: string;
 }
+
+// The guide page's read also takes the session, to tell its author apart
+// (handlePublicGuide).
+export interface GuidePageEnv extends PublicGuidesEnv, SessionEnv {}
 
 // A published guide that no takedown has closed. For a query that aliased
 // guides as `g`. Shared by the public reads, the profile's has_guides flag
@@ -888,19 +893,25 @@ function serializeAuthor(row: AuthorColumns) {
 	};
 }
 
-// The headers the public reads send on success: shared-cacheable for a
-// minute, no browser cache so an author's republish shows on reload, and
-// Vary: Origin because the CORS headers are origin-specific on a shared
-// response (handleFeaturedScreenshots has the reasoning). A minute is also how
-// long a taken-down guide can still be served from the edge.
-function publicHeaders(cors: Record<string, string>, failed: boolean) {
+// The headers the public reads send. A `shared` response is shared-cacheable
+// for a minute, with no browser cache so an author's republish shows on
+// reload; anything else is `private, no-store`. Vary always names Origin,
+// because the CORS headers are origin-specific on a shared response
+// (handleFeaturedScreenshots has the reasoning). The guide page's read adds
+// Cookie (handlePublicGuide). A minute is also how long a taken-down guide
+// can still be served from the edge.
+function publicHeaders(
+	cors: Record<string, string>,
+	shared: boolean,
+	vary = "Origin",
+) {
 	return {
 		"Content-Type": "application/json",
-		"Cache-Control": failed
-			? "private, no-store"
-			: "public, max-age=0, s-maxage=60",
+		"Cache-Control": shared
+			? "public, max-age=0, s-maxage=60"
+			: "private, no-store",
 		...cors,
-		Vary: "Origin",
+		Vary: vary,
 	};
 }
 
@@ -915,24 +926,32 @@ interface PublicGuideRow extends AuthorColumns {
 }
 
 // GET /v1/guides/by-slug/:slug — one published guide, as the guide page
-// renders it. Viewer-independent, so it is shared-cacheable.
+// renders it. The body is the same for every reader. Only the author's
+// response differs: it is `private, no-store`, so a publish lands them on
+// the version they just published rather than a stored copy of the last
+// one. Everyone else's is shared-cacheable. `Vary: Cookie` is what keeps
+// the author off a stored entry, as on GET /v1/games/:id: no entry is ever
+// stored under the author's cookie, because their response is never stored.
 export async function handlePublicGuide(
 	slug: string,
 	request: Request,
-	env: PublicGuidesEnv,
+	env: GuidePageEnv,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
-	const row = await env.SHARE_DB.prepare(
-		`SELECT g.guide_id, g.slug, g.published_title, g.published_doc,
-		        ${isoInstantSql("g.published_at")} AS published_at,
-		        ${isoInstantSql("g.first_published_at")} AS first_published_at,
-		        g.featured_at, ${AUTHOR_COLUMNS}
-		 FROM guides g
-		 JOIN users u ON u.user_id = g.user_id
-		 WHERE g.slug = ? AND ${PUBLISHED_WHERE}`,
-	)
-		.bind(slug)
-		.first<PublicGuideRow>();
+	const [session, row] = await Promise.all([
+		sessionFromRequest(env, request),
+		env.SHARE_DB.prepare(
+			`SELECT g.guide_id, g.slug, g.published_title, g.published_doc,
+			        ${isoInstantSql("g.published_at")} AS published_at,
+			        ${isoInstantSql("g.first_published_at")} AS first_published_at,
+			        g.featured_at, ${AUTHOR_COLUMNS}
+			 FROM guides g
+			 JOIN users u ON u.user_id = g.user_id
+			 WHERE g.slug = ? AND ${PUBLISHED_WHERE}`,
+		)
+			.bind(slug)
+			.first<PublicGuideRow>(),
+	]);
 	if (!row) {
 		return errorResponse("That guide is gone", 404, cors, "NOT_FOUND");
 	}
@@ -953,7 +972,14 @@ export async function handlePublicGuide(
 				author: serializeAuthor(row),
 			},
 		}),
-		{ status: 200, headers: publicHeaders(cors, false) },
+		{
+			status: 200,
+			headers: publicHeaders(
+				cors,
+				session?.data.user_id !== row.user_id,
+				"Cookie, Origin",
+			),
+		},
 	);
 }
 
@@ -1012,7 +1038,7 @@ export async function handleHomeGuides(
 	}
 	return new Response(JSON.stringify({ guides }), {
 		status: 200,
-		headers: publicHeaders(cors, failed),
+		headers: publicHeaders(cors, !failed),
 	});
 }
 
@@ -1056,7 +1082,7 @@ export async function handleUserGuides(
 				first_published_at: row.first_published_at,
 			})),
 		}),
-		{ status: 200, headers: publicHeaders(cors, false) },
+		{ status: 200, headers: publicHeaders(cors, true) },
 	);
 }
 
