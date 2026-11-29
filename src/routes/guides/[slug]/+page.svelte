@@ -169,7 +169,7 @@
 										title="Edit"
 										class="text-tan transition-colors hover:text-orange"
 									>
-										<PencilMark class="block h-3.5 w-3.5" />
+										<PencilMark class="block h-5 w-5" />
 									</a>
 								{/if}
 								{#if user?.is_admin}
@@ -189,7 +189,7 @@
 											? 'text-orange'
 											: 'text-tan'}"
 									>
-										<StarMark class="block h-3.5 w-3.5" filled={featured} />
+										<StarMark class="block h-5 w-5" filled={featured} />
 									</button>
 								{/if}
 								{#if user?.is_admin && !isAuthor}
@@ -203,7 +203,7 @@
 										title="Take down"
 										class="cursor-pointer text-red-400 transition-colors hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
 									>
-										<TrashMark class="block h-3.5 w-3.5" />
+										<TrashMark class="block h-5 w-5" />
 									</button>
 								{/if}
 								{#if user && !isAuthor}
@@ -231,7 +231,7 @@
 									>
 										<svg
 											xmlns="http://www.w3.org/2000/svg"
-											class="block h-3.5 w-3.5"
+											class="block h-5 w-5"
 											fill="none"
 											viewBox="0 0 24 24"
 											stroke="currentColor"
