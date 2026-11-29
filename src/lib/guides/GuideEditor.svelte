@@ -85,8 +85,12 @@
 
 	// The action TERMS_NOT_ACCEPTED refused, run again once the account
 	// accepts. Prompted once per action: a second refusal after accepting is
-	// not a terms problem, so it falls through to the error line.
-	let termsRetry = $state<(() => Promise<void>) | null>(null);
+	// not a terms problem, so it falls through to the error line. `action`
+	// names it in the panel's heading.
+	let termsRetry = $state<{
+		action: "upload" | "publish";
+		run: () => Promise<void>;
+	} | null>(null);
 	let accepting = $state(false);
 
 	// Toolbar state. `version` moves on every transaction, which is what makes
@@ -194,6 +198,10 @@
 
 	// ---------- Images ----------
 
+	function isImage(file: File): boolean {
+		return file.type.startsWith("image/");
+	}
+
 	async function uploadImages(
 		files: File[],
 		pos: number | null,
@@ -225,7 +233,10 @@
 					termsRetry == null
 				) {
 					const rest = files.slice(i);
-					termsRetry = () => uploadImages(rest, pos);
+					termsRetry = {
+						action: "upload",
+						run: () => uploadImages(rest, pos),
+					};
 					return;
 				}
 				error =
@@ -271,7 +282,7 @@
 				err.code === "TERMS_NOT_ACCEPTED" &&
 				termsRetry == null
 			) {
-				termsRetry = publish;
+				termsRetry = { action: "publish", run: publish };
 				return;
 			}
 			if (err instanceof ApiError && err.code === "STALE_DRAFT") {
@@ -306,7 +317,7 @@
 		} finally {
 			accepting = false;
 		}
-		await retry();
+		await retry.run();
 		termsRetry = null;
 	}
 
@@ -383,16 +394,15 @@
 			element: host,
 			extensions: [
 				...guideSchemaExtensions,
+				// Any image type, as the picker below and the screenshot uploader
+				// accept: the downscaler re-encodes whatever the browser can
+				// decode. allowedMimeTypes matches exact types only, so paste and
+				// drop filter here instead.
 				FileHandler.configure({
-					allowedMimeTypes: [
-						"image/png",
-						"image/jpeg",
-						"image/webp",
-						"image/gif",
-					],
 					onPaste: (ed, files) =>
-						void uploadImages(files, ed.state.selection.anchor),
-					onDrop: (_ed, files, pos) => void uploadImages(files, pos),
+						void uploadImages(files.filter(isImage), ed.state.selection.anchor),
+					onDrop: (_ed, files, pos) =>
+						void uploadImages(files.filter(isImage), pos),
 				}),
 			],
 			content: initial.doc,
@@ -496,7 +506,9 @@
 
 	{#if termsRetry}
 		<PanelInset>
-			<h3 class="mb-2 text-sm font-bold text-tan">Before you publish</h3>
+			<h3 class="mb-2 text-sm font-bold text-tan">
+				Before you {termsRetry.action}
+			</h3>
 			<Terms />
 			<p class="mb-3 mt-2 text-sm leading-relaxed text-gray-400">
 				Uploading or publishing constitutes agreement to these rules.
@@ -605,7 +617,7 @@
 			Image
 			<input
 				type="file"
-				accept="image/png,image/jpeg,image/webp,image/gif"
+				accept="image/*"
 				multiple
 				class="sr-only"
 				onchange={onPickImage}

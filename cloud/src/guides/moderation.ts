@@ -308,10 +308,10 @@ export async function handleGuideModerate(
 			await resolveOpenReports(env, guideId, adminUserId);
 			break;
 		}
-		case "feature": {
+		case "star": {
 			if (row.published !== 1 || row.taken_down_at != null) {
 				return errorResponse(
-					"Only a published guide can be featured",
+					"Only a published guide can be starred",
 					409,
 					cors,
 					"GUIDE_NOT_PUBLISHED",
@@ -331,7 +331,7 @@ export async function handleGuideModerate(
 				.run();
 			break;
 		}
-		case "unfeature": {
+		case "unstar": {
 			await env.SHARE_DB.prepare(
 				"UPDATE guides SET featured_at = NULL, featured_by = NULL WHERE guide_id = ?",
 			)

@@ -14,7 +14,8 @@ import {
 	expectOk,
 	expectStatus,
 } from "../../helpers/assertions";
-import { makeUser, type TestUser } from "../../helpers/builders";
+import { acceptTerms, makeUser, type TestUser } from "../../helpers/builders";
+import { CLEAN_IMAGE, clefImageResponse } from "../../helpers/clef";
 import { seedGame } from "../../helpers/games";
 import { postMultipart, request } from "../../helpers/requests";
 import {
@@ -50,39 +51,15 @@ interface ClefCall {
 
 type Nouls = Record<string, number>;
 
-// A clean accept under the shipped bands: well inside is_old_world's floor and
-// well under all three reject-direction floors.
-const CLEAN: Nouls = {
-	is_old_world: 0.8,
-	contains_nsfw: 0.02,
-	contains_gore: 0.03,
-	is_a_photograph: 0.03,
-};
-
 let clefCalls: ClefCall[] = [];
-let answer: () => unknown = () => clefResponse(CLEAN);
-
-function clefResponse(nouls: Nouls): Record<string, unknown> {
-	const answers: Record<string, unknown> = {};
-	for (const [id, noul] of Object.entries(nouls)) {
-		answers[id] = { type: "noul", noul };
-	}
-	answers[SCORE_ID] = {
-		type: "score",
-		score: 3.6,
-		legend: {},
-		probabilities: { "0": 0.01, "1": 0.02, "2": 0.07, "3": 0.3, "4": 0.6 },
-		confidence: 0.9,
-	};
-	return { model: "clef", answers, usage: { input_tokens: 1742 } };
-}
+let answer: () => unknown = () => clefImageResponse(CLEAN_IMAGE);
 
 // env.AI is the Workers AI binding, which in a local isolate proxies to the
 // real service — so every test replaces it. Restored per test rather than
 // once, because a test that makes it throw must not leak that.
 beforeEach(() => {
 	clefCalls = [];
-	answer = () => clefResponse(CLEAN);
+	answer = () => clefImageResponse(CLEAN_IMAGE);
 	(env as unknown as { AI: unknown }).AI = {
 		run: async (model: string, body: ClefCall["body"]) => {
 			clefCalls.push({ model, body });
@@ -92,15 +69,6 @@ beforeEach(() => {
 });
 
 // ---------- Fixtures ----------
-
-async function acceptTerms(user: TestUser): Promise<void> {
-	const res = await request.post({
-		path: "/v1/users/me/terms",
-		as: user,
-		body: { accepted: true },
-	});
-	await expectOk(res);
-}
 
 async function readyUser(): Promise<{ user: TestUser; gameId: string }> {
 	const user = await makeUser();
@@ -255,9 +223,10 @@ describe("upload gates", () => {
 			const { user, gameId } = await readyUser();
 			// A refusal after the gate still spends a slot — it is the refused
 			// uploads that need bounding, since each one costs a Clef call.
-			answer = () => clefResponse({ ...CLEAN, is_a_photograph: 0.95 });
+			answer = () =>
+				clefImageResponse({ ...CLEAN_IMAGE, is_a_photograph: 0.95 });
 			await expectStatus(await upload(user, gameId), 422);
-			answer = () => clefResponse(CLEAN);
+			answer = () => clefImageResponse(CLEAN_IMAGE);
 			await expectErrorCode(await upload(user, gameId), {
 				status: 429,
 				code: "RATE_LIMIT_SCREENSHOT_UPLOAD",
@@ -365,7 +334,7 @@ describe("the Clef call", () => {
 		const { user, gameId } = await readyUser();
 		// Under the nsfw review floor of 0.09 nothing is refused outright —
 		// that question has no auto-reject bound, by design.
-		answer = () => clefResponse({ ...CLEAN, contains_nsfw: 0.4 });
+		answer = () => clefImageResponse({ ...CLEAN_IMAGE, contains_nsfw: 0.4 });
 		const body = await expectOk<UploadBody>(await upload(user, gameId));
 		expect(body.screenshot.status).toBe("in_review");
 		const [row] = await rowsFor(gameId);
@@ -376,7 +345,7 @@ describe("the Clef call", () => {
 
 	it("refuses the reject band and stores nothing", async () => {
 		const { user, gameId } = await readyUser();
-		answer = () => clefResponse({ ...CLEAN, is_a_photograph: 0.95 });
+		answer = () => clefImageResponse({ ...CLEAN_IMAGE, is_a_photograph: 0.95 });
 		const res = await upload(user, gameId);
 		await expectErrorCode(res, { status: 422, code: "SCREENSHOT_REJECTED" });
 		expect(await rowsFor(gameId)).toHaveLength(0);
@@ -385,7 +354,7 @@ describe("the Clef call", () => {
 
 	it("rejects on a low is_old_world — the allowlist runs the other way", async () => {
 		const { user, gameId } = await readyUser();
-		answer = () => clefResponse({ ...CLEAN, is_old_world: 0.04 });
+		answer = () => clefImageResponse({ ...CLEAN_IMAGE, is_old_world: 0.04 });
 		const res = await upload(user, gameId);
 		await expectErrorCode(res, { status: 422, code: "SCREENSHOT_REJECTED" });
 		expect(await rowsFor(gameId)).toHaveLength(0);
@@ -396,7 +365,11 @@ describe("the Clef call", () => {
 		// Bands are conjunctive, never compensatory: the gate screens for
 		// inappropriate content rather than identifying the game.
 		answer = () =>
-			clefResponse({ ...CLEAN, is_old_world: 0.99, contains_gore: 0.6 });
+			clefImageResponse({
+				...CLEAN_IMAGE,
+				is_old_world: 0.99,
+				contains_gore: 0.6,
+			});
 		const body = await expectOk<UploadBody>(await upload(user, gameId));
 		expect(body.screenshot.status).toBe("in_review");
 	});

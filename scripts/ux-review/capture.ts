@@ -76,7 +76,7 @@ const USER_TABS: { label: string; param: string; optional?: boolean }[] = [
 // (`activeTab`) and never puts it in the URL — the game-detail shape. None is
 // conditional: the whole page is behind the site-admin gate that the capture
 // itself is gated on.
-const ADMIN_TABS = ["Reparse", "Featured", "Ratings", "Screenshots"];
+const ADMIN_TABS = ["Reparse", "Featured", "Ratings", "Screenshots", "Guides"];
 
 // Redirect-only routes — verified (not screenshotted). `note` documents the
 // intended destination.
@@ -92,14 +92,16 @@ const REDIRECT_ROUTES = [
 // widens to the full row with its cards two-up; with no featured video the
 // hero loses its video tile and the tournament panel stands alone; with no
 // starred screenshots the Screenshots strip drops out of the row above the
-// discovery grid; with no public games the feed swaps in its empty-state copy.
-// Live local feeds never produce any of that, so we stub the endpoints backing
-// them.
+// discovery grid; with no published guides the Guides panel drops for a
+// visitor and shows its empty-state copy to a signed-in user; with no public
+// games the feed swaps in its empty-state copy. Live local feeds never produce
+// any of that, so we stub the endpoints backing them.
 const COLD_HOME_FEEDS: Record<string, unknown> = {
 	"**/v1/creator-videos*": { videos: [] },
 	"**/v1/tournament-videos*": { videos: [] },
 	"**/v1/featured-videos*": { videos: [] },
 	"**/v1/featured-screenshots*": { screenshots: [] },
+	"**/v1/guides*": { guides: [] },
 };
 const COLD_GAME_FEED: Record<string, unknown> = {
 	"**/v1/games/public-recent*": { games: [] },
@@ -356,6 +358,29 @@ async function captureGameScreenshots(
 	});
 }
 
+// A published guide's page, one shot, in both passes. What differs between
+// them is the controls under the title: the author's Edit link, an admin's
+// star and Take down button, and the Report button for everyone else signed
+// in.
+async function captureGuidePage(
+	page: Page,
+	baseUrl: string,
+	pass: Pass,
+	slug: string,
+	state: string,
+): Promise<CaptureRecord> {
+	return captureSingle(page, baseUrl, {
+		id: `${pass}__guide`,
+		pass,
+		page: "guide",
+		tab: null,
+		title: "Guide",
+		route: `/guides/${slug}`,
+		state,
+		errorHint: "Guide page failed — guide may have been taken down",
+	});
+}
+
 // User profile — URL-driven tabs (?tab=…). Yields one record per tab.
 async function captureUserProfile(
 	page: Page,
@@ -528,6 +553,11 @@ export async function captureAnon(
 	recs.push(
 		...(await captureUserProfile(page, baseUrl, "anon", ids.userId, "visitor")),
 	);
+	if (ids.guideSlug) {
+		recs.push(
+			await captureGuidePage(page, baseUrl, "anon", ids.guideSlug, "visitor"),
+		);
+	}
 	return recs;
 }
 
@@ -542,6 +572,9 @@ export interface AuthOpts {
 	// The same question for the game the screenshots view is captured on, which
 	// is a second game: the gallery's delete control is the owner's.
 	ownsScreenshotGame: boolean;
+	// Whether the signed-in user wrote the guide the guide page is captured on:
+	// the author gets an Edit link where everyone else gets Report.
+	ownsGuide: boolean;
 }
 
 // Run the signed-in pass at the current viewport. Returns records.
@@ -617,6 +650,43 @@ export async function captureAuth(
 				ids.screenshotGameId,
 				opts.ownsScreenshotGame ? "owner" : "signed in",
 			),
+		);
+	}
+	if (ids.guideSlug) {
+		recs.push(
+			await captureGuidePage(
+				page,
+				baseUrl,
+				"auth",
+				ids.guideSlug,
+				opts.ownsGuide ? "owner" : "signed in",
+			),
+		);
+	}
+	recs.push(
+		await captureSingle(page, baseUrl, {
+			id: "auth__guides-mine",
+			pass: "auth",
+			page: "guides-mine",
+			tab: null,
+			title: "Your guides",
+			route: "/guides/mine",
+			state: "owner",
+			errorHint: "Your guides redirected — session may not have been picked up",
+		}),
+	);
+	if (ids.ownGuideId) {
+		recs.push(
+			await captureSingle(page, baseUrl, {
+				id: "auth__guide-editor",
+				pass: "auth",
+				page: "guide-editor",
+				tab: null,
+				title: "Guide editor",
+				route: `/guides/edit/${ids.ownGuideId}`,
+				state: "owner",
+				errorHint: "Guide editor failed — the guide may be gone",
+			}),
 		);
 	}
 	recs.push(

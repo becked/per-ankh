@@ -117,6 +117,18 @@ export async function makeSiteAdmin(opts?: {
 	});
 }
 
+// Accept the screenshot and guide terms, which every upload and publish
+// requires (cloud/src/terms.ts).
+export async function acceptTerms(user: TestUser): Promise<void> {
+	await expectOk(
+		await request.post({
+			path: "/v1/users/me/terms",
+			as: user,
+			body: { accepted: true },
+		}),
+	);
+}
+
 // Insert a tournament_beta_users row for the user. The allowlist now gates
 // only tournament creation (see handleCreateTournament); reads, signup, and
 // admin actions don't require it. `makeUser` seeds it by default so created

@@ -6,6 +6,7 @@
 	import { GUIDE_DRAFTS_MAX } from "$lib/guides/content";
 	import { PRIMARY_BTN } from "$lib/ui/classes";
 	import Panel from "$lib/ui/Panel.svelte";
+	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import { formatLongDate } from "$lib/utils/formatting";
 	import type { PageData } from "./$types";
 
@@ -68,37 +69,41 @@
 				{:else}
 					<ul class="space-y-2">
 						{#each data.guides as guide (guide.guide_id)}
-							<li
-								class="flex flex-wrap items-center justify-between gap-2 rounded bg-surface-raised px-3 py-2"
-							>
-								<div class="min-w-0">
-									<a
-										href={resolve("/guides/edit/[id]", { id: guide.guide_id })}
-										class="font-bold text-gray-200 hover:text-orange"
-									>
-										{guide.title || "Untitled guide"}
-									</a>
-									<p class="text-xs text-gray-400">
-										{#if guide.published}
-											Published {formatLongDate(
-												guide.published.published_at,
-												"UTC",
-											)}{guide.has_unpublished_changes
-												? " · unpublished changes"
-												: ""}
-										{:else}
-											Draft · edited {formatLongDate(guide.updated_at, "UTC")}
-										{/if}
-									</p>
-								</div>
-								{#if guide.published && guide.slug}
-									<a
-										href={resolve("/guides/[slug]", { slug: guide.slug })}
-										class="text-sm text-orange hover:underline"
-									>
-										View
-									</a>
-								{/if}
+							<li>
+								<PanelInset
+									class="flex flex-wrap items-center justify-between gap-2"
+								>
+									<div class="min-w-0">
+										<a
+											href={resolve("/guides/edit/[id]", {
+												id: guide.guide_id,
+											})}
+											class="font-bold text-gray-200 hover:text-orange"
+										>
+											{guide.title || "Untitled guide"}
+										</a>
+										<p class="text-xs text-gray-400">
+											{#if guide.published}
+												Published {formatLongDate(
+													guide.published.published_at,
+													"UTC",
+												)}{guide.has_unpublished_changes
+													? " · unpublished changes"
+													: ""}
+											{:else}
+												Draft · edited {formatLongDate(guide.updated_at, "UTC")}
+											{/if}
+										</p>
+									</div>
+									{#if guide.published && guide.slug}
+										<a
+											href={resolve("/guides/[slug]", { slug: guide.slug })}
+											class="text-sm text-orange hover:underline"
+										>
+											View
+										</a>
+									{/if}
+								</PanelInset>
 							</li>
 						{/each}
 					</ul>

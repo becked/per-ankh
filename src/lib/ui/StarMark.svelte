@@ -1,7 +1,8 @@
 <script lang="ts">
 	// The "featured" star, in its two states — the glyph behind every control
-	// that puts something on the home page: FeaturedStar (a video) and the
-	// admin star on a screenshot tile (ScreenshotGallery). Shared for
+	// that puts something on the home page: FeaturedStar (a video), the admin
+	// star on a screenshot tile (ScreenshotGallery) and the one on a guide's
+	// page (routes/guides/[slug]). Shared for
 	// CheckMark's and CopyMark's reason: two hand-pasted copies of one path,
 	// which happened to agree and had nothing keeping them that way.
 	//

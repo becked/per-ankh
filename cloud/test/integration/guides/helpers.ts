@@ -8,9 +8,13 @@
 import { env } from "cloudflare:test";
 import { expectOk } from "../../helpers/assertions";
 import type { TestUser } from "../../helpers/builders";
+import {
+	CLEAN_IMAGE,
+	clefImageResponse,
+	noulAnswers,
+} from "../../helpers/clef";
 import { postMultipart, request } from "../../helpers/requests";
 import { screenshotForm } from "../../helpers/screenshot-image";
-import { SCORE_ID } from "../../../src/screenshots/clef";
 import type { TextQuestionId } from "../../../src/guides/clef";
 import type { GuideDoc } from "../../../../src/lib/guides/content";
 
@@ -24,8 +28,8 @@ export interface ClefCall {
 	};
 }
 
-// Passes the placeholder thresholds in cloud/src/guides/clef.ts with room to
-// spare on every question.
+// Passes FAIL_AT in cloud/src/guides/clef.ts with room to spare on every
+// question.
 export const CLEAN_TEXT: Record<TextQuestionId, number> = {
 	is_about_old_world: 0.9,
 	contains_profanity: 0.02,
@@ -34,25 +38,11 @@ export const CLEAN_TEXT: Record<TextQuestionId, number> = {
 	is_advertising: 0.03,
 };
 
-// A clean accept under the shipped screenshot bands.
-export const CLEAN_IMAGE: Record<string, number> = {
-	is_old_world: 0.8,
-	contains_nsfw: 0.02,
-	contains_gore: 0.03,
-	is_a_photograph: 0.03,
-};
-
 export interface ClefStub {
 	calls: ClefCall[];
 	text: Record<TextQuestionId, number>;
 	image: Record<string, number>;
 	fail: boolean;
-}
-
-function nouls(values: Record<string, number>): Record<string, unknown> {
-	return Object.fromEntries(
-		Object.entries(values).map(([id, noul]) => [id, { type: "noul", noul }]),
-	);
 }
 
 export function installClefStub(): ClefStub {
@@ -66,46 +56,15 @@ export function installClefStub(): ClefStub {
 		run: async (model: string, body: ClefCall["body"]) => {
 			stub.calls.push({ model, body });
 			if (stub.fail) throw new Error("clef unavailable");
-			if (body.images) {
-				return {
-					model: "clef",
-					answers: {
-						...nouls(stub.image),
-						[SCORE_ID]: {
-							type: "score",
-							score: 3.6,
-							legend: {},
-							probabilities: {
-								"0": 0.01,
-								"1": 0.02,
-								"2": 0.07,
-								"3": 0.3,
-								"4": 0.6,
-							},
-							confidence: 0.9,
-						},
-					},
-					usage: { input_tokens: 1742 },
-				};
-			}
+			if (body.images) return clefImageResponse(stub.image);
 			return {
 				model: "clef",
-				answers: nouls(stub.text),
+				answers: noulAnswers(stub.text),
 				usage: { input_tokens: 812 },
 			};
 		},
 	};
 	return stub;
-}
-
-export async function acceptTerms(user: TestUser): Promise<void> {
-	await expectOk(
-		await request.post({
-			path: "/v1/users/me/terms",
-			as: user,
-			body: { accepted: true },
-		}),
-	);
 }
 
 export interface OwnerGuide {

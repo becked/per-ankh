@@ -42,6 +42,9 @@ export function renderReadme({ meta, screens }: Bundle): string {
 			(meta.ids.screenshotGameId
 				? ` · screenshots view on game \`${meta.ids.screenshotGameId}\``
 				: "") +
+			(meta.ids.guideSlug
+				? ` · guide page on \`/guides/${meta.ids.guideSlug}\``
+				: "") +
 			".\n",
 	);
 	lines.push("## How to review\n");

@@ -6,17 +6,16 @@
 // does to the two document slots, and which gates refuse before any inference
 // is spent.
 
-import { applyD1Migrations, env } from "cloudflare:test";
+import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
 	expectErrorCode,
 	expectOk,
 	expectStatus,
 } from "../../helpers/assertions";
-import { makeUser, type TestUser } from "../../helpers/builders";
+import { acceptTerms, makeUser, type TestUser } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 import {
-	acceptTerms,
 	createGuide,
 	installClefStub,
 	paragraphDoc,
@@ -323,6 +322,39 @@ describe("PATCH /v1/guides/:id", () => {
 			}),
 			{ status: 400, code: "GUIDE_TOO_LONG" },
 		);
+	});
+
+	it("refuses a body over the cap that declares no Content-Length", async () => {
+		const user = await makeUser();
+		const guide = await createGuide(user);
+		const bytes = new TextEncoder().encode(
+			JSON.stringify({
+				title: "T",
+				doc: paragraphDoc("x".repeat(1024 * 1024)),
+				rev: guide.rev,
+			}),
+		);
+		// A stream body goes out chunked, with no Content-Length to check.
+		const body = new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(bytes);
+				controller.close();
+			},
+		});
+		const req = new Request(`http://test/v1/guides/${guide.guide_id}`, {
+			method: "PATCH",
+			headers: {
+				Origin: "http://localhost:1420",
+				Cookie: `session=${user.sessionToken}`,
+				"Content-Type": "application/json",
+			},
+			body,
+		});
+		expect(req.headers.get("Content-Length")).toBeNull();
+		await expectErrorCode(await SELF.fetch(req), {
+			status: 413,
+			code: "BODY_TOO_LARGE",
+		});
 	});
 
 	it("refuses a save made from a stale revision", async () => {

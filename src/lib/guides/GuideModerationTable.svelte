@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The Guides tab on /admin (issue #401): published guides a viewer has
-	// reported, oldest report first, and the featured set that leads the home
+	// reported, oldest report first, and the starred set that leads the home
 	// panel. Guide text has no review queue before publication, so this is the
 	// only human step.
 	//
@@ -16,6 +16,7 @@
 		type ModerationGuide,
 	} from "$lib/api-cloud";
 	import ProfileLink from "$lib/ProfileLink.svelte";
+	import { ROW_ACTION_BTN, ROW_QUIET_ACTION_BTN } from "$lib/ui/classes";
 	import { confirmDialog } from "$lib/ui/confirm";
 	import StarMark from "$lib/ui/StarMark.svelte";
 	import { toast } from "$lib/ui/toast";
@@ -28,8 +29,8 @@
 
 	const ACTION_VERB: Record<GuideModerationAction, string> = {
 		takedown: "take down",
-		feature: "feature",
-		unfeature: "unfeature",
+		star: "star",
+		unstar: "unstar",
 		resolve_reports: "dismiss the reports on",
 	};
 
@@ -62,11 +63,6 @@
 			busy = null;
 		}
 	}
-
-	const actionClass =
-		"cursor-pointer rounded bg-orange px-2 py-0.5 text-xs font-bold text-white hover:bg-orange/80 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-orange";
-	const quietActionClass =
-		"cursor-pointer rounded border border-black bg-surface px-2 py-0.5 text-xs font-bold text-tan hover:bg-tan-hover disabled:cursor-not-allowed disabled:opacity-50";
 </script>
 
 {#snippet card(guide: ModerationGuide)}
@@ -122,7 +118,7 @@
 				type="button"
 				onclick={() => act(guide, "takedown")}
 				disabled={busy !== null}
-				class={actionClass}
+				class={ROW_ACTION_BTN}
 			>
 				Take down
 			</button>
@@ -131,7 +127,7 @@
 					type="button"
 					onclick={() => act(guide, "resolve_reports")}
 					disabled={busy !== null}
-					class={quietActionClass}
+					class={ROW_QUIET_ACTION_BTN}
 				>
 					Dismiss {guide.reports.length === 1
 						? "report"
@@ -140,11 +136,11 @@
 			{/if}
 			<button
 				type="button"
-				onclick={() => act(guide, guide.featured ? "unfeature" : "feature")}
+				onclick={() => act(guide, guide.featured ? "unstar" : "star")}
 				disabled={busy !== null}
-				class={quietActionClass}
+				class={ROW_QUIET_ACTION_BTN}
 			>
-				{guide.featured ? "Unfeature" : "Feature on home"}
+				{guide.featured ? "Unstar" : "Star for home"}
 			</button>
 		</div>
 	</div>
@@ -182,18 +178,18 @@
 		class="rounded-lg p-4"
 		style="background-color: rgb(var(--color-surface));"
 	>
-		<h3 class="mb-3 text-base font-bold text-tan">Admin — Featured guides</h3>
+		<h3 class="mb-3 text-base font-bold text-tan">Admin — Home panel</h3>
 		<div
 			class="rounded-lg p-3"
 			style="background-color: rgb(var(--color-surface-raised));"
 		>
 			<p class="mb-3 text-xs text-tan">
-				Featured guides, newest first. They lead the home panel, ahead of the
-				newest guides. Feature a guide from its own page.
+				Starred guides, newest first. They lead the home panel, ahead of the
+				newest guides. Star a guide from its own page.
 			</p>
 			{#if guides.featured.length === 0}
 				<div class="py-6 text-center text-sm text-gray-400">
-					No featured guides.
+					No starred guides.
 				</div>
 			{:else}
 				{#each guides.featured as guide (guide.guide_id)}

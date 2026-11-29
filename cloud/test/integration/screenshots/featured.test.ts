@@ -20,11 +20,16 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { expectOk } from "../../helpers/assertions";
-import { makeSiteAdmin, makeUser, type TestUser } from "../../helpers/builders";
+import {
+	acceptTerms,
+	makeSiteAdmin,
+	makeUser,
+	type TestUser,
+} from "../../helpers/builders";
+import { CLEAN_IMAGE, clefImageResponse } from "../../helpers/clef";
 import { seedGame } from "../../helpers/games";
 import { postMultipart, request } from "../../helpers/requests";
 import { screenshotForm } from "../../helpers/screenshot-image";
-import { SCORE_ID } from "../../../src/screenshots/clef";
 import { MAX_FEATURED_SCREENSHOTS } from "../../../src/screenshots/handlers";
 
 beforeAll(async () => {
@@ -38,31 +43,9 @@ let admin: TestUser;
 
 // ---------- The stubbed classifier ----------
 
-const CLEAN: Record<string, number> = {
-	is_old_world: 0.8,
-	contains_nsfw: 0.02,
-	contains_gore: 0.03,
-	is_a_photograph: 0.03,
-};
-
-function clefResponse(nouls: Record<string, number>): Record<string, unknown> {
-	const answers: Record<string, unknown> = {};
-	for (const [id, noul] of Object.entries(nouls)) {
-		answers[id] = { type: "noul", noul };
-	}
-	answers[SCORE_ID] = {
-		type: "score",
-		score: 3.6,
-		legend: {},
-		probabilities: { "3": 0.3, "4": 0.6 },
-		confidence: 0.9,
-	};
-	return { model: "clef", answers, usage: { input_tokens: 1742 } };
-}
-
 beforeEach(async () => {
 	(env as unknown as { AI: unknown }).AI = {
-		run: async () => clefResponse(CLEAN),
+		run: async () => clefImageResponse(CLEAN_IMAGE),
 	};
 	// Every case asserts on the whole strip, so each starts from an empty one.
 	await env.SHARE_DB.prepare("DELETE FROM game_screenshots").run();
@@ -100,13 +83,7 @@ async function readyUser(
 	const user = await makeUser(
 		displayName === undefined ? undefined : { displayName },
 	);
-	await expectOk(
-		await request.post({
-			path: "/v1/users/me/terms",
-			as: user,
-			body: { accepted: true },
-		}),
-	);
+	await acceptTerms(user);
 	const gameId = await seedGame(user, { isPublic: true });
 	return { user, gameId };
 }

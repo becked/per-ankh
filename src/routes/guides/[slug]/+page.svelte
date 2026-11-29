@@ -2,11 +2,7 @@
 	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
-	import {
-		ApiError,
-		cloudApi,
-		type GuideModerationAction,
-	} from "$lib/api-cloud";
+	import { ApiError, cloudApi } from "$lib/api-cloud";
 	import Breadcrumb from "$lib/Breadcrumb.svelte";
 	import GuideContent from "$lib/guides/GuideContent.svelte";
 	import {
@@ -15,10 +11,9 @@
 		type GuideReportReason,
 	} from "$lib/guides/report-reasons";
 	import ProfileLink from "$lib/ProfileLink.svelte";
+	import ReportForm from "$lib/ReportForm.svelte";
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
-	import PanelInset from "$lib/ui/PanelInset.svelte";
-	import RadioGroup from "$lib/ui/RadioGroup.svelte";
-	import RadioItem from "$lib/ui/RadioItem.svelte";
+	import StarMark from "$lib/ui/StarMark.svelte";
 	import { confirmDialog } from "$lib/ui/confirm";
 	import { toast } from "$lib/ui/toast";
 	import { formatLongDate } from "$lib/utils/formatting";
@@ -47,38 +42,56 @@
 	);
 
 	// --- Site admin ---
-	// Featuring is done here, where the guide can be read, the way a
-	// screenshot is starred from its tile. The page's read is edge-cached for a
-	// minute, so the control keeps its own state after a write rather than
-	// re-reading.
+	// The star is here, where the guide can be read, the way a screenshot is
+	// starred from its tile. The page's read is edge-cached for a minute, so
+	// the control keeps its own state after a write rather than re-reading.
 	// svelte-ignore state_referenced_locally
 	let featured = $state(data.guide.featured);
-	let moderating = $state(false);
+	let starring = $state(false);
+	let takingDown = $state(false);
 
-	async function moderate(action: GuideModerationAction): Promise<void> {
-		if (moderating) return;
-		if (action === "takedown") {
-			const ok = await confirmDialog({
-				title: "Take this guide down?",
-				message:
-					"This removes the guide and deletes its images. It can't be undone, and the guide is not returned to its author.",
-				confirmLabel: "Take down",
-				destructive: true,
-			});
-			if (!ok) return;
-		}
-		moderating = true;
+	async function toggleStar(): Promise<void> {
+		if (starring) return;
+		const next = !featured;
+		// Optimistic, like the screenshot star: the star fills on the press and
+		// goes back on failure.
+		featured = next;
+		starring = true;
 		try {
-			await cloudApi.adminModerateGuide(guide.guide_id, action);
-			if (action === "takedown") {
-				await goto(resolve("/"));
-				return;
-			}
-			featured = action === "feature";
+			await cloudApi.adminModerateGuide(
+				guide.guide_id,
+				next ? "star" : "unstar",
+			);
+		} catch (err) {
+			featured = !next;
+			toast.error(
+				`Couldn't ${next ? "star" : "unstar"} that guide: ${
+					err instanceof Error ? err.message : err
+				}`,
+			);
+		} finally {
+			starring = false;
+		}
+	}
+
+	async function takeDown(): Promise<void> {
+		if (takingDown) return;
+		const ok = await confirmDialog({
+			title: "Take this guide down?",
+			message:
+				"This removes the guide and deletes its images. It can't be undone, and the guide is not returned to its author.",
+			confirmLabel: "Take down",
+			destructive: true,
+		});
+		if (!ok) return;
+		takingDown = true;
+		try {
+			await cloudApi.adminModerateGuide(guide.guide_id, "takedown");
+			await goto(resolve("/"));
 		} catch (err) {
 			toast.error(err instanceof Error ? err.message : "That didn't work");
 		} finally {
-			moderating = false;
+			takingDown = false;
 		}
 	}
 
@@ -141,19 +154,29 @@
 						</a>
 					{/if}
 					{#if user?.is_admin}
+						<!-- Filled = on the home panel. The screenshot tile's star. -->
 						<button
 							type="button"
-							class="cursor-pointer text-orange hover:underline disabled:opacity-50"
-							disabled={moderating}
-							onclick={() => moderate(featured ? "unfeature" : "feature")}
+							onclick={toggleStar}
+							disabled={starring || takingDown}
+							aria-pressed={featured}
+							aria-label={featured
+								? "Remove from the home panel"
+								: "Star for the home panel"}
+							title={featured
+								? "Remove from the home panel"
+								: "Star for the home panel"}
+							class="cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-50 {featured
+								? 'text-orange'
+								: 'text-tan'}"
 						>
-							{featured ? "Unfeature" : "Feature on home"}
+							<StarMark class="block h-3.5 w-3.5" filled={featured} />
 						</button>
 						<button
 							type="button"
 							class="cursor-pointer text-red-400 hover:underline disabled:opacity-50"
-							disabled={moderating}
-							onclick={() => moderate("takedown")}
+							disabled={starring || takingDown}
+							onclick={takeDown}
 						>
 							Take down
 						</button>
@@ -168,47 +191,17 @@
 					{#if reported}
 						<p class="text-tan">Reported. An admin will review it.</p>
 					{:else if reporting}
-						<PanelInset class="max-w-sm">
-							<p class="mb-2 font-bold text-tan">
-								What's wrong with this guide?
-							</p>
-							<RadioGroup
-								value={reportReason}
-								onChange={(v) => (reportReason = v as GuideReportReason)}
-								disabled={reportSending}
-								ariaLabel="Reason"
-								class="space-y-1.5"
-							>
-								{#each GUIDE_REPORT_REASONS as reason (reason)}
-									<label
-										class="flex cursor-pointer items-center gap-2 text-tan"
-									>
-										<RadioItem value={reason} />
-										<span>{GUIDE_REPORT_REASON_LABELS[reason]}</span>
-									</label>
-								{/each}
-							</RadioGroup>
-							{#if reportError}
-								<p class="mt-2 font-bold text-danger">{reportError}</p>
-							{/if}
-							<div class="mt-3 flex items-center gap-2">
-								<button
-									type="button"
-									onclick={sendReport}
-									disabled={reportSending}
-									class="cursor-pointer rounded bg-orange px-3 py-1 font-bold text-white hover:bg-orange/80 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-orange"
-								>
-									{reportSending ? "Sending…" : "Send report"}
-								</button>
-								<button
-									type="button"
-									onclick={() => (reporting = false)}
-									class="cursor-pointer rounded px-3 py-1 font-bold text-tan hover:bg-tan-hover"
-								>
-									Cancel
-								</button>
-							</div>
-						</PanelInset>
+						<ReportForm
+							question="What's wrong with this guide?"
+							reasons={GUIDE_REPORT_REASONS}
+							labels={GUIDE_REPORT_REASON_LABELS}
+							bind:reason={reportReason}
+							sending={reportSending}
+							error={reportError}
+							onSend={sendReport}
+							onCancel={() => (reporting = false)}
+							class="max-w-sm"
+						/>
 					{:else}
 						<button
 							type="button"

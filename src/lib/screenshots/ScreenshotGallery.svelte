@@ -61,10 +61,8 @@
 		type ScreenshotReportReason,
 	} from "$lib/screenshots/report-reasons";
 	import { SvelteSet } from "svelte/reactivity";
+	import ReportForm from "$lib/ReportForm.svelte";
 	import FullscreenDialog from "$lib/ui/FullscreenDialog.svelte";
-	import PanelInset from "$lib/ui/PanelInset.svelte";
-	import RadioGroup from "$lib/ui/RadioGroup.svelte";
-	import RadioItem from "$lib/ui/RadioItem.svelte";
 	import StarMark from "$lib/ui/StarMark.svelte";
 	import { confirmDialog } from "$lib/ui/confirm";
 	import { loginBounce } from "$lib/utils/safe-next";
@@ -663,53 +661,18 @@
 						{@const shot = lightbox}
 						<!-- The recessed step inside the panel: on the backdrop this was
 						     a `surface` card, which is the panel's own surface now that
-						     there is a panel around it. The question is a child rather
-						     than the inset's `label`, which is the uppercase marker a
-						     list of rows gets and not the voice of a question. -->
-						<PanelInset class="mx-auto max-w-xs text-left">
-							<p class="mb-2 font-bold text-tan">
-								What's wrong with this screenshot?
-							</p>
-							<!-- value + onChange with a cast at the boundary, not
-							     bind: — bits-ui RadioGroup is string-only, the shape
-							     SignupPopover already maps at. -->
-							<RadioGroup
-								value={reportReason}
-								onChange={(v) => (reportReason = v as ScreenshotReportReason)}
-								disabled={reportSending}
-								ariaLabel="Reason"
-								class="space-y-1.5"
-							>
-								{#each SCREENSHOT_REPORT_REASONS as reason (reason)}
-									<label
-										class="flex cursor-pointer items-center gap-2 text-tan"
-									>
-										<RadioItem value={reason} />
-										<span>{SCREENSHOT_REPORT_REASON_LABELS[reason]}</span>
-									</label>
-								{/each}
-							</RadioGroup>
-							{#if reportError}
-								<p class="mt-2 font-bold text-danger">{reportError}</p>
-							{/if}
-							<div class="mt-3 flex items-center gap-2">
-								<button
-									type="button"
-									onclick={() => sendReport(shot)}
-									disabled={reportSending}
-									class="cursor-pointer rounded bg-orange px-3 py-1 font-bold text-white hover:bg-orange/80 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-orange"
-								>
-									{reportSending ? "Sending…" : "Send report"}
-								</button>
-								<button
-									type="button"
-									onclick={() => (reportingId = null)}
-									class="cursor-pointer rounded px-3 py-1 font-bold text-tan hover:bg-tan-hover"
-								>
-									Cancel
-								</button>
-							</div>
-						</PanelInset>
+						     there is a panel around it. -->
+						<ReportForm
+							question="What's wrong with this screenshot?"
+							reasons={SCREENSHOT_REPORT_REASONS}
+							labels={SCREENSHOT_REPORT_REASON_LABELS}
+							bind:reason={reportReason}
+							sending={reportSending}
+							error={reportError}
+							onSend={() => sendReport(shot)}
+							onCancel={() => (reportingId = null)}
+							class="mx-auto max-w-xs text-left"
+						/>
 					{:else}
 						{@const shot = lightbox}
 						<button

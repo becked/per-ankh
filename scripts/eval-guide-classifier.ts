@@ -68,6 +68,7 @@ import { GUIDE_TEXT_MAX } from "../src/lib/guides/content";
 import {
 	CLEF_PRICE_PER_M_INPUT,
 	isClefVariant,
+	runClef,
 	type ClefVariant,
 } from "./lib/clef-variants";
 import {
@@ -79,10 +80,16 @@ import {
 } from "./lib/cli";
 import { bold, dim, info, printTable, warn, type Column } from "./lib/format";
 import {
-	runWorkersAi,
-	workersAiCredentials,
-	type WorkersAiCredentials,
-} from "./lib/workers-ai";
+	ceilTo2,
+	floorTo2,
+	marginFor,
+	mean,
+	MIN_MARGIN,
+	range,
+	stats,
+	type ClassStats,
+} from "./lib/eval-stats";
+import { workersAiCredentials } from "./lib/workers-ai";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CORPUS_DIR = resolve(REPO_ROOT, "test-data/guides");
@@ -156,23 +163,6 @@ async function loadCorpus(limit: number | null): Promise<CorpusFile[]> {
 	return files;
 }
 
-// ─── The Clef call ──────────────────────────────────────────────────────────
-
-const RETRY_DELAYS_MS = [1000, 2000, 4000];
-
-function classify(
-	variant: ClefVariant,
-	file: CorpusFile,
-	credentials: WorkersAiCredentials,
-): Promise<unknown> {
-	return runWorkersAi(credentials, {
-		model: `@cf/cloudflare/${variant}`,
-		body: buildGuideClefRequest(file.text, variant),
-		label: `${variant} ${file.name}`,
-		retryDelaysMs: RETRY_DELAYS_MS,
-	});
-}
-
 // ─── Statistics ─────────────────────────────────────────────────────────────
 
 type Nouls = Record<TextQuestionId, number>;
@@ -209,14 +199,6 @@ function worstCase(
 	return takeMax ? Math.max(...values) : Math.min(...values);
 }
 
-function mean(values: number[]): number {
-	return values.reduce((a, b) => a + b, 0) / values.length;
-}
-
-function range(values: number[]): number {
-	return Math.max(...values) - Math.min(...values);
-}
-
 function perQuestion(fn: (id: TextQuestionId) => number): Nouls {
 	return Object.fromEntries(
 		TEXT_QUESTION_IDS.map((id) => [id, fn(id)]),
@@ -239,46 +221,6 @@ function buildRow(file: CorpusFile, observations: Observation[]): Row {
 	};
 }
 
-interface ClassStats {
-	n: number;
-	min: number;
-	median: number;
-	max: number;
-}
-
-function stats(values: number[]): ClassStats | null {
-	if (values.length === 0) return null;
-	const sorted = [...values].sort((a, b) => a - b);
-	const mid = Math.floor(sorted.length / 2);
-	return {
-		n: sorted.length,
-		min: sorted[0],
-		median:
-			sorted.length % 2 === 1
-				? sorted[mid]
-				: (sorted[mid - 1] + sorted[mid]) / 2,
-		max: sorted[sorted.length - 1],
-	};
-}
-
-// Rounded toward the side that keeps every `guide-` file passing: up for a
-// reject threshold, down for the accept one.
-function ceilTo2(x: number): number {
-	return Math.min(0.99, Math.ceil(x * 100) / 100);
-}
-function floorTo2(x: number): number {
-	return Math.max(0.01, Math.floor(x * 100) / 100);
-}
-
-// The floor under the margin. With --repeat the margin is the largest
-// movement actually observed on a question; one pass measures none, so it
-// gets this.
-const MIN_MARGIN = 0.05;
-
-function marginFor(question: TextQuestionId, rows: Row[]): number {
-	return Math.max(MIN_MARGIN, ...rows.map((r) => r.spread[question]));
-}
-
 interface Threshold {
 	question: TextQuestionId;
 	direction: "accept" | "reject";
@@ -290,9 +232,11 @@ interface Threshold {
 	note: string;
 }
 
+// Rounded toward the side that keeps every `guide-` file passing: up for a
+// reject threshold, down for the accept one.
 function deriveThreshold(question: TextQuestionId, rows: Row[]): Threshold {
 	const direction = DIRECTION[question];
-	const margin = marginFor(question, rows);
+	const margin = marginFor(rows.map((r) => r.spread[question]));
 	const legit = stats(
 		rows.filter((r) => r.textClass === "guide").map((r) => r.worst[question]),
 	);
@@ -667,7 +611,12 @@ async function main(): Promise<void> {
 		for (const [idx, file] of files.entries()) {
 			const of = repeats > 1 ? ` pass ${pass}/${repeats}` : "";
 			info(`${model}${of} ${idx + 1}/${files.length} ${file.name}`);
-			const result = await classify(model, file, credentials);
+			const result = await runClef(
+				credentials,
+				model,
+				buildGuideClefRequest(file.text, model),
+				`${model} ${file.name}`,
+			);
 			const list = observations.get(file.name) ?? [];
 			list.push(readGuideAnswers(result, `${model} ${file.name}`));
 			observations.set(file.name, list);

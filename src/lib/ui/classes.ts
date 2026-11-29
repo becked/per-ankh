@@ -32,6 +32,15 @@ export const COMPACT_BTN =
 export const ASK_BTN =
 	"rounded bg-orange px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-orange/80 disabled:opacity-40";
 
+// The two buttons a row of a list or table acts with: the filled orange one for
+// the row's main action, and the quiet outlined one for the rest. The
+// moderation queues and the featured-video tables use them.
+export const ROW_ACTION_BTN =
+	"cursor-pointer rounded bg-orange px-2 py-0.5 text-xs font-bold text-white hover:bg-orange/80 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-orange";
+
+export const ROW_QUIET_ACTION_BTN =
+	"cursor-pointer rounded border border-black bg-surface px-2 py-0.5 text-xs font-bold text-tan hover:bg-tan-hover disabled:cursor-not-allowed disabled:opacity-50";
+
 // One item of a thumbless segmented group: off sits at the panel's surface, on
 // fills to the step above it. `SegmentedChips` ($lib/ui/SegmentedChips.svelte)
 // is the component form, and the two Yields mode toggles

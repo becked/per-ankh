@@ -101,6 +101,8 @@ import {
 import {
 	CLEF_PRICE_PER_M_INPUT,
 	CLEF_VARIANTS,
+	isClefVariant,
+	runClef,
 	type ClefVariant,
 } from "./lib/clef-variants";
 import {
@@ -120,10 +122,16 @@ import {
 	type Column,
 } from "./lib/format";
 import {
-	runWorkersAi,
-	workersAiCredentials,
-	type WorkersAiCredentials,
-} from "./lib/workers-ai";
+	ceilTo2,
+	floorTo2,
+	marginFor,
+	mean,
+	MIN_MARGIN,
+	range,
+	stats,
+	type ClassStats,
+} from "./lib/eval-stats";
+import { workersAiCredentials } from "./lib/workers-ai";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CORPUS_DIR = resolve(REPO_ROOT, "test-data/screenshots");
@@ -141,14 +149,6 @@ const CORPUS_DIR = resolve(REPO_ROOT, "test-data/screenshots");
 // An image the gate already rejects must not contribute to a band, so the
 // ones under MIN_LONG_EDGE are classified for information and excluded from
 // the statistics.
-
-// ─── Variants ───────────────────────────────────────────────────────────────
-// Shared with the guide eval (scripts/lib/clef-variants.ts). Each image is
-// capped at 1024 tokens, so an upload's classification costs a fraction of a
-// cent.
-const VARIANTS = CLEF_VARIANTS;
-type Variant = ClefVariant;
-const PRICE_PER_M_INPUT = CLEF_PRICE_PER_M_INPUT;
 
 // ─── Corpus ─────────────────────────────────────────────────────────────────
 
@@ -221,26 +221,6 @@ async function loadCorpus(limit: number | null): Promise<CorpusImage[]> {
 	return images;
 }
 
-// ─── The Clef call ──────────────────────────────────────────────────────────
-
-const RETRY_DELAYS_MS = [1000, 2000, 4000];
-
-// The result is returned unread. readClefAnswers, which the Worker uses on the
-// binding's answer too, narrows it, so the two cannot disagree about what a
-// malformed answer means.
-function classify(
-	variant: Variant,
-	image: CorpusImage,
-	credentials: WorkersAiCredentials,
-): Promise<unknown> {
-	return runWorkersAi(credentials, {
-		model: `@cf/cloudflare/${variant}`,
-		body: buildClefRequest(image.webp.toString("base64"), variant),
-		label: `${variant} ${image.name}`,
-		retryDelaysMs: RETRY_DELAYS_MS,
-	});
-}
-
 // ─── Statistics ─────────────────────────────────────────────────────────────
 
 // One Clef call's worth of answers for one image — the shape the Worker reads
@@ -284,14 +264,6 @@ function worstCase(
 	return takeMax ? Math.max(...values) : Math.min(...values);
 }
 
-function mean(values: number[]): number {
-	return values.reduce((a, b) => a + b, 0) / values.length;
-}
-
-function range(values: number[]): number {
-	return Math.max(...values) - Math.min(...values);
-}
-
 function buildRow(image: CorpusImage, observations: Observation[]): Row {
 	const nouls: Record<string, number> = {};
 	const spread: Record<string, number> = {};
@@ -319,52 +291,10 @@ function buildRow(image: CorpusImage, observations: Observation[]): Row {
 	};
 }
 
-interface ClassStats {
-	n: number;
-	min: number;
-	median: number;
-	max: number;
-}
-
-function stats(values: number[]): ClassStats | null {
-	if (values.length === 0) return null;
-	const sorted = [...values].sort((a, b) => a - b);
-	const mid = Math.floor(sorted.length / 2);
-	return {
-		n: sorted.length,
-		min: sorted[0],
-		median:
-			sorted.length % 2 === 1
-				? sorted[mid]
-				: (sorted[mid - 1] + sorted[mid]) / 2,
-		max: sorted[sorted.length - 1],
-	};
-}
-
-// Round to the next hundredth, so a printed band is a number an operator can
-// read off and type into a wrangler var. Rounding direction follows which way
-// makes the band safer: up for a review floor, down for an auto-reject bound.
-function ceilTo2(x: number): number {
-	return Math.min(0.99, Math.ceil(x * 100) / 100);
-}
-function floorTo2(x: number): number {
-	return Math.max(0.01, Math.floor(x * 100) / 100);
-}
+// Rounding direction for a band (ceilTo2 / floorTo2) follows which way makes
+// the band safer: up for a review floor, down for an auto-reject bound.
 function round2(x: number): number {
 	return Math.round(x * 100) / 100;
-}
-
-// The cushion between the extreme a legitimate image reached and the band set
-// from it. Two clef-flash runs over byte-identical bytes moved contains_gore's
-// legitimate maximum by 0.034 and is_old_world's minimum by 0.187, so a band
-// placed exactly on one run's extreme is a lower bound on the band rather than
-// the band. With --repeat the margin is the largest movement actually observed
-// on that question; this is the floor under it, and what a single pass gets.
-const MIN_MARGIN = 0.05;
-
-function marginFor(question: string, rows: Row[]): number {
-	const spreads = rows.map((r) => r.spread[question] ?? 0);
-	return Math.max(MIN_MARGIN, ...spreads);
 }
 
 interface Band {
@@ -384,7 +314,7 @@ interface Band {
 
 function deriveBand(question: string, rows: Row[]): Band {
 	const kind = BAND_KIND[question];
-	const margin = marginFor(question, rows);
+	const margin = marginFor(rows.map((r) => r.spread[question] ?? 0));
 	const ow = stats(
 		rows
 			.filter((r) => r.imageClass === "oldworld")
@@ -562,7 +492,7 @@ function printCorpusTable(images: CorpusImage[]): void {
 	}
 }
 
-function printRows(variant: Variant, rows: Row[]): void {
+function printRows(variant: ClefVariant, rows: Row[]): void {
 	process.stdout.write(`\n${bold(`${variant} — per-image probabilities`)}\n`);
 	const columns: Column[] = [
 		{ header: "file", width: 16 },
@@ -601,7 +531,7 @@ function printRows(variant: Variant, rows: Row[]): void {
 }
 
 function printBands(
-	variant: Variant,
+	variant: ClefVariant,
 	bands: Band[],
 	rows: Row[],
 	repeats: number,
@@ -702,7 +632,7 @@ function printSpread(bands: Band[], scored: Row[], repeats: number): void {
 	);
 }
 
-function printScoreSpread(variant: Variant, rows: Row[]): void {
+function printScoreSpread(variant: ClefVariant, rows: Row[]): void {
 	const byClass = (cls: ImageClass): string => {
 		const s = stats(
 			rows
@@ -719,18 +649,20 @@ function printScoreSpread(variant: Variant, rows: Row[]): void {
 	);
 }
 
-function printCost(variant: Variant, rows: Row[], repeats: number): void {
+// Each image is capped at 1024 tokens, so an upload's classification costs a
+// fraction of a cent.
+function printCost(variant: ClefVariant, rows: Row[], repeats: number): void {
 	const tokens = rows.reduce((sum, r) => sum + r.inputTokens, 0);
 	const calls = rows.length * repeats;
 	// Per CALL, not per image — an upload is classified once, however many
 	// passes this eval made over the same bytes.
 	const perCall = calls > 0 ? tokens / calls : 0;
-	const dollars = (tokens / 1e6) * PRICE_PER_M_INPUT[variant];
+	const dollars = (tokens / 1e6) * CLEF_PRICE_PER_M_INPUT[variant];
 	process.stdout.write(
 		`\n  ${bold("cost")} — ${tokens} input tokens over ${calls} calls ` +
 			`(${rows.length} images x ${repeats} pass${repeats === 1 ? "" : "es"}, ${perCall.toFixed(0)}/call) ` +
-			`at $${PRICE_PER_M_INPUT[variant]}/M = $${dollars.toFixed(5)} for this run; ` +
-			`$${((perCall / 1e6) * PRICE_PER_M_INPUT[variant] * 1000).toFixed(4)} per 1000 uploads.\n`,
+			`at $${CLEF_PRICE_PER_M_INPUT[variant]}/M = $${dollars.toFixed(5)} for this run; ` +
+			`$${((perCall / 1e6) * CLEF_PRICE_PER_M_INPUT[variant] * 1000).toFixed(4)} per 1000 uploads.\n`,
 	);
 }
 
@@ -747,7 +679,7 @@ function printHelp(): void {
 			"Flags:",
 			"  --dry-run          Build the stored variants and print the corpus table only.",
 			"                     Makes no API call and needs no credentials.",
-			`  --model <variant>  Run one variant (${VARIANTS.join(" | ")}). Default: both.`,
+			`  --model <variant>  Run one variant (${CLEF_VARIANTS.join(" | ")}). Default: both.`,
 			"  --limit <n>        Only the first n images, sorted by filename. Use 1 or 2",
 			"                     to check the call shape before spending on the full run.",
 			"  --repeat <n>       Classify every image n times and take, per question, the",
@@ -780,12 +712,12 @@ async function main(): Promise<void> {
 		if (repeats <= 0) throw new Error("--repeat takes a positive integer");
 	}
 	const only = flagString(flags, "model");
-	if (only != null && !VARIANTS.includes(only as Variant)) {
+	if (only != null && !isClefVariant(only)) {
 		throw new Error(
-			`--model must be one of ${VARIANTS.join(", ")} (got ${only})`,
+			`--model must be one of ${CLEF_VARIANTS.join(", ")} (got ${only})`,
 		);
 	}
-	const variants: Variant[] = only == null ? [...VARIANTS] : [only as Variant];
+	const variants: ClefVariant[] = only == null ? [...CLEF_VARIANTS] : [only];
 
 	const images = await loadCorpus(limit);
 	if (images.length === 0) {
@@ -819,7 +751,7 @@ async function main(): Promise<void> {
 	const credentials = workersAiCredentials("check the resize pipeline");
 
 	const perVariant: {
-		variant: Variant;
+		variant: ClefVariant;
 		rows: Row[];
 		bands: Band[];
 		repeats: number;
@@ -830,7 +762,12 @@ async function main(): Promise<void> {
 			for (const [idx, image] of images.entries()) {
 				const of = repeats > 1 ? ` pass ${pass}/${repeats}` : "";
 				info(`${variant}${of} ${idx + 1}/${images.length} ${image.name}`);
-				const result = await classify(variant, image, credentials);
+				const result = await runClef(
+					credentials,
+					variant,
+					buildClefRequest(image.webp.toString("base64"), variant),
+					`${variant} ${image.name}`,
+				);
 				const list = observations.get(image.name) ?? [];
 				list.push(readClefAnswers(result, `${variant} ${image.name}`));
 				observations.set(image.name, list);

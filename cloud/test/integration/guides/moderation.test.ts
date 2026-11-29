@@ -4,10 +4,14 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
-import { makeSiteAdmin, makeUser, type TestUser } from "../../helpers/builders";
-import { request } from "../../helpers/requests";
 import {
 	acceptTerms,
+	makeSiteAdmin,
+	makeUser,
+	type TestUser,
+} from "../../helpers/builders";
+import { request } from "../../helpers/requests";
+import {
 	installClefStub,
 	publishedGuide,
 	uploadGuideImage,
@@ -150,20 +154,20 @@ describe("POST /v1/admin/guides/:id/moderate", () => {
 		);
 	});
 
-	it("features a published guide and refuses a draft", async () => {
+	it("stars a published guide and refuses a draft", async () => {
 		const writer = await author();
 		const guide = await publishedGuide(writer, "Starred");
-		await expectOk(await moderate(guide.guide_id, "feature"));
+		await expectOk(await moderate(guide.guide_id, "star"));
 		const { featured } = await adminList();
 		expect(featured.some((r) => r.guide_id === guide.guide_id)).toBe(true);
 
 		const { guide: draft } = await writtenGuide(writer, "Draft");
-		await expectErrorCode(await moderate(draft.guide_id, "feature"), {
+		await expectErrorCode(await moderate(draft.guide_id, "star"), {
 			status: 409,
 			code: "GUIDE_NOT_PUBLISHED",
 		});
 
-		await expectOk(await moderate(guide.guide_id, "unfeature"));
+		await expectOk(await moderate(guide.guide_id, "unstar"));
 		const after = await adminList();
 		expect(after.featured.some((r) => r.guide_id === guide.guide_id)).toBe(
 			false,

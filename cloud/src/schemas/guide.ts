@@ -57,9 +57,10 @@ const DimensionSchema = v.nullable(
 	),
 );
 
-// An image's `src`, given the address prefix this guide's images live under
-// (guideImagePrefix in cloud/src/guides/storage.ts). The image id is the
-// capture group, which the handler reads back out with guideImageIdFromSrc.
+// An image's `src`, given the address prefix this guide's images are served
+// under (guideImageSrcPrefix in cloud/src/guides/storage.ts). The image id is
+// the capture group, which validateDoc in cloud/src/guides/handlers.ts reads
+// back out.
 export function guideImageSrcPattern(prefix: string): RegExp {
 	const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 	return new RegExp(`^${escaped}([A-Za-z0-9_-]{21})\\.webp$`);
@@ -216,12 +217,12 @@ export const ReportGuideSchema = v.object({
 
 //   takedown         close the row: images deleted and purged, the star and
 //                    open reports cleared. Not reversible.
-//   feature/unfeature the home panel's curation.
+//   star/unstar      the home panel's curation.
 //   resolve_reports  the reports were read and the guide stays up.
 export const GUIDE_MODERATION_ACTIONS = [
 	"takedown",
-	"feature",
-	"unfeature",
+	"star",
+	"unstar",
 	"resolve_reports",
 ] as const;
 

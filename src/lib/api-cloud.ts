@@ -786,7 +786,7 @@ export interface GuideModerationLists {
 // The decisions POST /v1/admin/guides/:id/moderate takes. `takedown` is
 // terminal: it deletes the guide's images and closes the row.
 export type GuideModerationAction =
-	"takedown" | "feature" | "unfeature" | "resolve_reports";
+	"takedown" | "star" | "unstar" | "resolve_reports";
 
 // The decisions POST /v1/admin/screenshots/:id/moderate takes. `takedown` and
 // `approve` are not symmetric: a takedown deletes the stored object, so only a

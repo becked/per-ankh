@@ -65,7 +65,7 @@ import {
 	guideTextLength,
 	type GuideDoc,
 } from "../../../src/lib/guides/content";
-import { flattenGuide } from "../../../src/lib/guides/flatten";
+import { flattenGuide, guideExcerpt } from "../../../src/lib/guides/flatten";
 import { guideImageKey } from "../../../src/lib/guides/public-urls";
 import { slugify } from "../../../src/lib/utils/slug";
 
@@ -120,19 +120,21 @@ const EXCERPT_CHARS = 180;
 
 // ---------- Rows ----------
 
-// Every column the author's own reads need, from one place.
-const OWNER_COLUMNS = `
-	g.guide_id, g.slug, g.working_title, g.working_doc, g.working_rev,
+// Every column the author's own reads need, from one place. The list of the
+// author's guides reads the summary columns; the reads of one guide add the
+// working document.
+const OWNER_SUMMARY_COLUMNS = `
+	g.guide_id, g.slug, g.working_title, g.working_rev,
 	${isoInstantSql("g.working_updated_at")} AS working_updated_at,
 	g.published_title, g.published_rev,
 	${isoInstantSql("g.published_at")} AS published_at,
 	${isoInstantSql("g.first_published_at")} AS first_published_at`;
+const OWNER_COLUMNS = `${OWNER_SUMMARY_COLUMNS}, g.working_doc`;
 
-interface OwnerGuideRow {
+interface OwnerSummaryRow {
 	guide_id: string;
 	slug: string | null;
 	working_title: string;
-	working_doc: string;
 	working_rev: number;
 	working_updated_at: string;
 	published_title: string | null;
@@ -141,7 +143,11 @@ interface OwnerGuideRow {
 	first_published_at: string | null;
 }
 
-function ownerSummary(row: Omit<OwnerGuideRow, "working_doc">) {
+interface OwnerGuideRow extends OwnerSummaryRow {
+	working_doc: string;
+}
+
+function ownerSummary(row: OwnerSummaryRow) {
 	return {
 		guide_id: row.guide_id,
 		slug: row.slug,
@@ -274,17 +280,12 @@ export async function handleMyGuides(
 	if (!session) return errorResponse("Unauthorized", 401, cors, "UNAUTHORIZED");
 
 	const rows = await env.SHARE_DB.prepare(
-		`SELECT g.guide_id, g.slug, g.working_title, g.working_rev,
-		        ${isoInstantSql("g.working_updated_at")} AS working_updated_at,
-		        g.published_title, g.published_rev,
-		        ${isoInstantSql("g.published_at")} AS published_at,
-		        ${isoInstantSql("g.first_published_at")} AS first_published_at
-		 FROM guides g
+		`SELECT ${OWNER_SUMMARY_COLUMNS} FROM guides g
 		 WHERE g.user_id = ? AND g.taken_down_at IS NULL
 		 ORDER BY g.working_updated_at DESC, g.rowid DESC`,
 	)
 		.bind(session.data.user_id)
-		.all<Omit<OwnerGuideRow, "working_doc">>();
+		.all<OwnerSummaryRow>();
 
 	return jsonResponse(
 		{ guides: (rows.results ?? []).map(ownerSummary) },
@@ -368,11 +369,12 @@ export async function handleSaveGuide(
 	if (!session) return errorResponse("Unauthorized", 401, cors, "UNAUTHORIZED");
 	const userId = session.data.user_id;
 
-	const length = Number(request.headers.get("Content-Length") ?? "0");
-	if (length > SAVE_BODY_MAX_BYTES) {
-		return errorResponse("Guide too large", 413, cors, "GUIDE_TOO_LARGE");
-	}
-	const body = await parseJsonBody(request, SaveGuideSchema, cors);
+	const body = await parseJsonBody(
+		request,
+		SaveGuideSchema,
+		cors,
+		SAVE_BODY_MAX_BYTES,
+	);
 	if (!body.ok) return body.response;
 
 	const row = await loadOwnGuide(env, guideId, userId);
@@ -716,7 +718,7 @@ export async function handleGuideImageUpload(
 		.first<{ n: number }>();
 	if ((stored?.n ?? 0) >= GUIDE_IMAGES_MAX) {
 		return errorResponse(
-			`A guide holds ${GUIDE_IMAGES_MAX} images. Images removed from it free their slots overnight.`,
+			`A guide holds ${GUIDE_IMAGES_MAX} images. An image removed from it frees its slot within two days.`,
 			409,
 			cors,
 			"GUIDE_IMAGE_LIMIT",
@@ -965,15 +967,6 @@ interface HomeGuideRow extends AuthorColumns {
 	featured_at: string | null;
 }
 
-// The first EXCERPT_CHARS of a guide's text, without its title, cut at a word.
-function excerptOf(doc: GuideDoc): string {
-	const body = flattenGuide("", doc).replace(/\s+/g, " ").trim();
-	if (body.length <= EXCERPT_CHARS) return body;
-	const cut = body.slice(0, EXCERPT_CHARS);
-	const space = cut.lastIndexOf(" ");
-	return `${(space > EXCERPT_CHARS / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
-}
-
 // GET /v1/guides — the home panel: featured guides first, newest star first,
 // then the newest guides by first publish. By first publish rather than by
 // latest, so republishing a guide does not move it to the top.
@@ -1006,7 +999,10 @@ export async function handleHomeGuides(
 			guide_id: row.guide_id,
 			slug: row.slug,
 			title: row.published_title,
-			excerpt: excerptOf(JSON.parse(row.published_doc) as GuideDoc),
+			excerpt: guideExcerpt(
+				JSON.parse(row.published_doc) as GuideDoc,
+				EXCERPT_CHARS,
+			),
 			first_published_at: row.first_published_at,
 			featured: row.featured_at != null,
 			author: serializeAuthor(row),

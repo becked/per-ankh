@@ -42,8 +42,8 @@
 	<p>
 		Per Ankh may remove any screenshot or guide at any time. A guide that Per
 		Ankh removes is not returned to its author. An uploader may delete their own
-		screenshots and guides at any time. A game may not be made private while any
-		screenshot remains attached to it.
+		screenshots, and an author their own guides, at any time. A game may not be
+		made private while any screenshot remains attached to it.
 	</p>
 	<p>
 		When these rules change, they must be accepted again before the next upload

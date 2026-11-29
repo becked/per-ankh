@@ -13,11 +13,11 @@
 // The walkthrough runs across three viewports (desktop / tablet / mobile) and
 // two auth states:
 //
-//   Anonymous  — the signed-out surface. Only five routes render real
+//   Anonymous  — the signed-out surface. Only six routes render real
 //                content without a session: / , /games/[id] (14 tabs),
 //                /games/[id]/map, /games/[id]/screenshots, /users/[user_id]
-//                (3 tabs, plus Screenshots on a profile that has one).
-//                Everything else redirects to /?next=… .
+//                (3 tabs, plus Screenshots on a profile that has one),
+//                /guides/[slug]. Everything else redirects to /?next=… .
 //
 //   Signed in  — the same browser with a real session cookie minted for a
 //                local user (the local ADMIN_DISCORD_ID user by default, so
@@ -25,10 +25,12 @@
 //                ownership falls). Unlocks the authenticated surface: / ,
 //                /users/[user_id] (owner), /account, /games/[id] and
 //                /games/[id]/map (owner only when that user owns the game
-//                picked), /games/[id]/screenshots, /tournaments,
-//                /tournaments/[slug], /admin (4 tabs, when the auth user is
-//                the local ADMIN_DISCORD_ID), plus a redirect-verification
-//                note for /dashboard, /games, /auth/callback.
+//                picked), /games/[id]/screenshots, /guides/[slug],
+//                /guides/mine, /guides/edit/[id] (when that user has a
+//                guide), /tournaments, /tournaments/[slug], /admin (5 tabs,
+//                when the auth user is the local ADMIN_DISCORD_ID), plus a
+//                redirect-verification note for /dashboard, /games,
+//                /auth/callback.
 //
 // Auth mechanism: a session is just a `session` cookie carrying an opaque
 // token mapping in SESSIONS_KV to {user_id, discord_username} (see
@@ -45,7 +47,8 @@
 //      discovers one (wrangler --local, no prod access); override with
 //      --game-id / --user-id / --auth-user-id. The screenshots view needs a
 //      second such game that also holds a screenshot, which is discovered the
-//      same way and simply absent from the bundle when local D1 has none.
+//      same way and simply absent from the bundle when local D1 has none. The
+//      guide page needs a published guide, and is absent the same way.
 
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -59,11 +62,13 @@ import { BREAKPOINTS, captureAnon, captureAuth } from "./capture";
 import {
 	deleteLocalSession,
 	discoverGame,
+	discoverGuide,
 	discoverScreenshotGame,
 	discoverTournamentSlug,
 	lookupAdminUserId,
 	lookupAuthUser,
 	lookupGameOwner,
+	lookupOwnGuideId,
 	mintLocalSession,
 } from "./discover";
 import { renderIndexHtml, renderReadme } from "./render";
@@ -177,15 +182,21 @@ export async function main(argv: string[]): Promise<void> {
 	// captured empty every run.
 	info("Looking for a public game that holds a screenshot…");
 	const screenshotGame = await discoverScreenshotGame();
+	info("Looking for a published guide…");
+	const guide = await discoverGuide();
+	const ownGuideId = await lookupOwnGuideId(authUserId);
 	const ids: ReviewIds = {
 		gameId,
 		userId,
 		authUserId,
 		authLabel: discordUsername || null,
 		screenshotGameId: screenshotGame?.game_id ?? null,
+		guideSlug: guide?.slug ?? null,
+		ownGuideId,
 	};
 	const ownsGame = authUserId === gameOwnerId;
 	const ownsScreenshotGame = screenshotGame?.user_id === authUserId;
+	const ownsGuide = guide?.user_id === authUserId;
 	info(
 		`game_id=${gameId}  user_id=${userId}  auth_user_id=${authUserId}` +
 			` (${discordUsername}${isAdmin ? ", admin" : ""}` +
@@ -199,6 +210,14 @@ export async function main(argv: string[]): Promise<void> {
 			? `screenshots view on game_id=${screenshotGame.game_id}` +
 					`${ownsScreenshotGame ? " (owned)" : ""}`
 			: "No local game holds a visible screenshot — screenshots view skipped.",
+	);
+	info(
+		(guide
+			? `guide page on /guides/${guide.slug}${ownsGuide ? " (owned)" : ""}`
+			: "No published guide in local D1 — guide page skipped.") +
+			(ownGuideId
+				? `; editor on guide_id=${ownGuideId}`
+				: "; the signed-in user has no guide — editor skipped."),
 	);
 
 	info("Minting local session…");
@@ -277,6 +296,7 @@ export async function main(argv: string[]): Promise<void> {
 				tournamentSlug,
 				ownsGame,
 				ownsScreenshotGame,
+				ownsGuide,
 			})) {
 				await mergeRecord(bp.id, rec);
 			}

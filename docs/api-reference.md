@@ -463,7 +463,7 @@ The home page's guides panel.
 
 - **Auth:** None, and no session is read.
 - **Response 200:** `{ guides: [{ guide_id, slug, title, excerpt, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }` — at most 6.
-- **Notes:** Featured guides first, newest star first, then the newest by **first** publish, so republishing a guide does not move it to the top. `excerpt` is the first ~180 characters of the published text without the title. Outside every read budget, edge-cached 60s (`s-maxage`), no browser cache. Best-effort: a D1 failure answers an empty list with `private, no-store`, so the failure is not stored for other visitors.
+- **Notes:** Featured guides first, newest star first, then the newest by **first** publish, so republishing a guide does not move it to the top. `excerpt` is the first ~180 characters of the published text, without the title or link URLs, cut at a word. Outside every read budget, edge-cached 60s (`s-maxage`), no browser cache. Best-effort: a D1 failure answers an empty list with `private, no-store`, so the failure is not stored for other visitors.
 
 ### `GET /v1/guides/by-slug/:slug`
 One published guide, as its page renders it.
@@ -487,7 +487,7 @@ Autosave the working copy.
 - **Auth:** Session + author.
 - **Body:** JSON `{ title, doc, rev }` — `rev` is the working revision the edit was made from.
 - **Response 200:** `{ rev, updated_at }`.
-- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 STALE_DRAFT` (the working copy was saved since `rev`, from another tab or device), `400` (`INVALID_GUIDE`, `GUIDE_TOO_LONG`, `UNKNOWN_IMAGE`, `INVALID_BODY`, `INVALID_JSON`), `413 GUIDE_TOO_LARGE`, `415 UNSUPPORTED_MEDIA_TYPE`.
+- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 STALE_DRAFT` (the working copy was saved since `rev`, from another tab or device), `400` (`INVALID_GUIDE`, `GUIDE_TOO_LONG`, `UNKNOWN_IMAGE`, `INVALID_BODY`, `INVALID_JSON`), `413 BODY_TOO_LARGE` (over 1 MiB, declared or read), `415 UNSUPPORTED_MEDIA_TYPE`.
 - **Notes:** Never classified: drafts are the author's own and the gate runs on publish. The `rev` check is in the UPDATE, so a stale tab is refused rather than overwriting newer text.
 
 ### `DELETE /v1/guides/:id`
@@ -1359,12 +1359,12 @@ The Guides tab's payload.
 One decision on one guide.
 
 - **Auth:** Session + **site admin**.
-- **Body:** JSON `{ action }`, one of `takedown`, `feature`, `unfeature`, `resolve_reports`.
+- **Body:** JSON `{ action }`, one of `takedown`, `star`, `unstar`, `resolve_reports`.
 - **Response 200:** `{ ok: true }`.
-- **Errors:** `404 NOT_FOUND` (non-admin, or no such guide), `409 GUIDE_NOT_PUBLISHED` (`feature` on a draft or a taken-down guide), `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
+- **Errors:** `404 NOT_FOUND` (non-admin, or no such guide), `409 GUIDE_NOT_PUBLISHED` (`star` on a draft or a taken-down guide), `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
 - **Notes:**
   - **`takedown`** sets `taken_down_at` + `taken_down_by` (`COALESCE`, so a repeat keeps the first decision), clears the star, deletes the `guide_images` rows, deletes and purges every object under `guides/{guide_id}/`, and resolves the open reports. Not reversible. Re-running it re-deletes and re-purges, which is the recovery for a half-failed purge.
-  - **`feature`/`unfeature`** are the home panel's curation. `feature` uses `COALESCE`, so pressing it twice keeps the timestamp the panel orders by. Reached from the Guides tab and from the control on the guide's own page.
+  - **`star`/`unstar`** are the home panel's curation. `star` uses `COALESCE`, so pressing it twice keeps the timestamp the panel orders by. Reached from the Guides tab and from the star on the guide's own page.
   - **`resolve_reports`** means the reports were read and the guide stays up.
 
   Writes a `guide_moderate` audit event carrying the action (`KEEP_FOREVER`).

@@ -7,8 +7,10 @@
 	// read, the caller drops it, the way the screenshot strip drops.
 	import { resolve } from "$app/paths";
 	import type { HomeGuide } from "$lib/api-cloud";
+	import ProfileLink from "$lib/ProfileLink.svelte";
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import Panel from "$lib/ui/Panel.svelte";
+	import PanelInset from "$lib/ui/PanelInset.svelte";
 
 	let {
 		guides,
@@ -25,22 +27,30 @@
 	{:else}
 		<ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 			{#each guides as guide (guide.guide_id)}
-				<li class="flex flex-col rounded bg-surface-raised p-3">
-					<a
-						href={resolve("/guides/[slug]", { slug: guide.slug })}
-						class="font-bold text-gray-200 hover:text-orange"
-					>
-						{guide.title}
-					</a>
-					<span class="mt-1 flex items-center gap-1.5 text-xs text-tan">
-						<PlayerAvatar avatarUrl={guide.author.avatar_url} size={16} />
-						{guide.author.display_name}
-					</span>
-					{#if guide.excerpt}
-						<p class="mt-2 line-clamp-3 text-sm text-gray-400">
-							{guide.excerpt}
-						</p>
-					{/if}
+				<li>
+					<PanelInset class="flex h-full flex-col">
+						<a
+							href={resolve("/guides/[slug]", { slug: guide.slug })}
+							class="font-bold text-gray-200 hover:text-orange"
+						>
+							{guide.title}
+						</a>
+						<span class="mt-1 flex text-xs text-tan">
+							<ProfileLink
+								userId={guide.author.user_id}
+								slug={guide.author.slug}
+								class="flex items-center gap-1.5 hover:text-orange"
+							>
+								<PlayerAvatar avatarUrl={guide.author.avatar_url} size={16} />
+								{guide.author.display_name}
+							</ProfileLink>
+						</span>
+						{#if guide.excerpt}
+							<p class="mt-2 line-clamp-3 text-sm text-gray-400">
+								{guide.excerpt}
+							</p>
+						{/if}
+					</PanelInset>
 				</li>
 			{/each}
 		</ul>

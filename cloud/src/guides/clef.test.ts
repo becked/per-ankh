@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DIRECTION, FAIL_AT, TEXT_QUESTION_IDS, textGateTripped } from "./clef";
-import { flattenGuide } from "../../../src/lib/guides/flatten";
+import { flattenGuide, guideExcerpt } from "../../../src/lib/guides/flatten";
 import type { GuideDoc } from "../../../src/lib/guides/content";
 
 describe("flattenGuide", () => {
@@ -67,6 +67,43 @@ describe("flattenGuide", () => {
 		expect(flattenGuide("  A guide ", doc)).toBe(
 			"A guide\n\nOpening\n\nRead the wiki (https://example.org) first.\nThen scout.\n\nOne\n\nTwo",
 		);
+	});
+});
+
+describe("guideExcerpt", () => {
+	const doc: GuideDoc = {
+		type: "doc",
+		content: [
+			{
+				type: "heading",
+				attrs: { level: 2 },
+				content: [{ type: "text", text: "Opening" }],
+			},
+			{
+				type: "paragraph",
+				content: [
+					{ type: "text", text: "Read " },
+					{
+						type: "text",
+						text: "the wiki",
+						marks: [{ type: "link", attrs: { href: "https://example.org" } }],
+					},
+					{ type: "text", text: " first." },
+					{ type: "hardBreak" },
+					{ type: "text", text: "Then scout." },
+				],
+			},
+		],
+	};
+
+	it("joins the blocks on one line and leaves out link URLs", () => {
+		expect(guideExcerpt(doc, 200)).toBe(
+			"Opening Read the wiki first. Then scout.",
+		);
+	});
+
+	it("cuts at a word and adds an ellipsis", () => {
+		expect(guideExcerpt(doc, 25)).toBe("Opening Read the wiki…");
 	});
 });
 

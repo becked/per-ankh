@@ -16,6 +16,7 @@
 	import type { FeaturedVideo } from "$lib/api-cloud";
 	import { videoKey } from "$lib/featured-videos.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
+	import { ROW_ACTION_BTN } from "$lib/ui/classes";
 	import { formatDate, platformLabel } from "$lib/utils/formatting";
 
 	let {
@@ -127,7 +128,7 @@
 									type="button"
 									onclick={() => remove(video)}
 									disabled={removing !== null}
-									class="rounded bg-orange px-2 py-0.5 text-xs font-bold text-white hover:bg-orange/80 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-orange"
+									class={ROW_ACTION_BTN}
 								>
 									Remove
 								</button>
