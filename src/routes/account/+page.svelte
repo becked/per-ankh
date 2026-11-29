@@ -16,7 +16,8 @@
 	import CheckMark from "$lib/ui/CheckMark.svelte";
 	import { PUBLIC_ORIGIN } from "$lib/page-meta";
 	import { PARSER_VERSION } from "$lib/parser/types";
-	import ScreenshotTerms from "$lib/screenshots/ScreenshotTerms.svelte";
+	import Terms from "$lib/terms/Terms.svelte";
+	import { acceptsCurrentTerms } from "$lib/terms/effective";
 	import Select from "$lib/ui/Select.svelte";
 	import { formatGameTitle, formatLongDate } from "$lib/utils/formatting";
 	import { timeZoneOptions } from "$lib/utils/timezones";
@@ -39,18 +40,27 @@
 	let reparseGames = $state<GameListItem[] | null>(null);
 
 	// The reader's own Suggested tab, so "their Suggested tab" below links to
-	// the thing it names. profileHref decides slug-vs-permalink; the tab is a
-	// search param on whichever it picks.
+	// the thing it names. profileHref decides slug-vs-permalink, and puts the
+	// tab on whichever it picks.
 	const suggestedHref = $derived(
-		`${profileHref({ user_id: data.user.user_id, slug: data.user.slug })}?tab=suggested`,
+		profileHref(
+			{ user_id: data.user.user_id, slug: data.user.slug },
+			{ tab: "suggested" },
+		),
 	);
 
-	// The day the screenshot terms were accepted, or null if they never were.
-	// UTC rather than the viewer's clock, because that is the day this line
+	// The day the rules were last accepted, or null if they never were. UTC
+	// rather than the viewer's clock, because that is the day this line
 	// already showed — formatDate, which it replaces, renders an instant's UTC
 	// date — so the long form changes the spelling and not the day.
-	const screenshotTermsAccepted = $derived(
-		formatLongDate(data.user.screenshot_terms_accepted_at, "UTC"),
+	const termsAccepted = $derived(
+		formatLongDate(data.user.terms_accepted_at, "UTC"),
+	);
+	// Whether that acceptance covers the current rules text. An older one is
+	// an agreement to an earlier text, and the next upload or publish asks
+	// again.
+	const termsCurrent = $derived(
+		acceptsCurrentTerms(data.user.terms_accepted_at),
 	);
 
 	// The boolean preferences — optimistic toggles backed by the worker,
@@ -356,8 +366,8 @@
 
 {#snippet openToMatchesCopy()}
 	Other players looking for a game may see you suggested as an opponent on their
-	<!-- profileHref returns a resolve() result, and the tab is a search param on
-	     it; the rule can't see through the call. -->
+	<!-- profileHref returns a resolve() result, with the tab as a search param
+	     on it; the rule can't see through the call. -->
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 	<a href={suggestedHref} class="text-orange transition-colors hover:text-tan"
 		>Suggested</a
@@ -499,31 +509,35 @@
 						{/if}
 					</div>
 
-					<!-- Screenshot terms: the one-time agreement the upload endpoint
-					     gates on. Here because an account otherwise has no way to
-					     re-read it, or to see whether it has agreed at all — the
-					     agreement is collected by the picker off a 403, which is a
-					     moment rather than a surface. Display only: no Agree button,
-					     because accepting early changes nothing about a later upload
-					     (the endpoint's write is set-once and the prompt costs a
-					     round trip, not a classifier attempt), and no withdrawal,
-					     because this is not a toggle — which is also why it isn't one
-					     of the Preferences tab's switch rows. -->
+					<!-- The rules for screenshots and guides: the agreement the upload
+					     and publish endpoints gate on. Here because an account
+					     otherwise has no way to re-read it, or to see whether it has
+					     agreed to the current text — the agreement is collected by the
+					     uploader and the editor off a 403, which is a moment rather
+					     than a surface. Display only: no Agree button, because
+					     accepting early changes nothing about a later upload (the
+					     prompt costs a round trip, not a classifier attempt), and no
+					     withdrawal, because this is not a toggle — which is also why
+					     it isn't one of the Preferences tab's switch rows. -->
 					<div
 						class="mt-3 rounded-lg p-3"
 						style="background-color: rgb(var(--color-surface-raised));"
 					>
-						<div class="text-sm font-bold text-tan">Screenshot terms</div>
+						<div class="text-sm font-bold text-tan">
+							Rules for screenshots and guides
+						</div>
 						<div class="mt-2">
-							<ScreenshotTerms />
+							<Terms />
 						</div>
 						<!-- The acceptance state reads as the panel's signature rather than
 						     its lead: the rules are what the section is for, and this is
 						     the one line about this account's relationship to them. -->
 						<p class="mt-3 text-right text-sm text-gray-400">
-							{screenshotTermsAccepted
-								? `Accepted on ${screenshotTermsAccepted}`
-								: "Not yet accepted. The first screenshot upload will ask for agreement."}
+							{termsCurrent
+								? `Accepted on ${termsAccepted}`
+								: termsAccepted
+									? `An earlier version was accepted on ${termsAccepted}. The next upload or publish will ask for agreement.`
+									: "Not yet accepted. The first upload or publish will ask for agreement."}
 						</p>
 					</div>
 

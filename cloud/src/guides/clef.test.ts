@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import { DIRECTION, FAIL_AT, TEXT_QUESTION_IDS, textGateTripped } from "./clef";
+import { flattenGuide, guideExcerpt } from "../../../src/lib/guides/flatten";
+import type { GuideDoc } from "../../../src/lib/guides/content";
+
+describe("flattenGuide", () => {
+	it("writes the title, blocks separated by blank lines, and links with their URLs", () => {
+		const doc: GuideDoc = {
+			type: "doc",
+			content: [
+				{
+					type: "heading",
+					attrs: { level: 2 },
+					content: [{ type: "text", text: "Opening" }],
+				},
+				{
+					type: "paragraph",
+					content: [
+						{ type: "text", text: "Read " },
+						{
+							type: "text",
+							text: "the ",
+							marks: [{ type: "link", attrs: { href: "https://example.org" } }],
+						},
+						{
+							type: "text",
+							text: "wiki",
+							marks: [
+								{ type: "bold" },
+								{ type: "link", attrs: { href: "https://example.org" } },
+							],
+						},
+						{ type: "text", text: " first." },
+						{ type: "hardBreak" },
+						{ type: "text", text: "Then scout." },
+					],
+				},
+				{
+					type: "bulletList",
+					content: [
+						{
+							type: "listItem",
+							content: [
+								{ type: "paragraph", content: [{ type: "text", text: "One" }] },
+							],
+						},
+						{
+							type: "listItem",
+							content: [
+								{ type: "paragraph", content: [{ type: "text", text: "Two" }] },
+							],
+						},
+					],
+				},
+				{ type: "horizontalRule" },
+				{
+					type: "image",
+					attrs: {
+						src: "https://img.example/x.webp",
+						width: null,
+						height: null,
+					},
+				},
+				{ type: "paragraph" },
+			],
+		};
+		expect(flattenGuide("  A guide ", doc)).toBe(
+			"A guide\n\nOpening\n\nRead the wiki (https://example.org) first.\nThen scout.\n\nOne\n\nTwo",
+		);
+	});
+});
+
+describe("guideExcerpt", () => {
+	const doc: GuideDoc = {
+		type: "doc",
+		content: [
+			{
+				type: "heading",
+				attrs: { level: 2 },
+				content: [{ type: "text", text: "Opening" }],
+			},
+			{
+				type: "paragraph",
+				content: [
+					{ type: "text", text: "Read " },
+					{
+						type: "text",
+						text: "the wiki",
+						marks: [{ type: "link", attrs: { href: "https://example.org" } }],
+					},
+					{ type: "text", text: " first." },
+					{ type: "hardBreak" },
+					{ type: "text", text: "Then scout." },
+				],
+			},
+		],
+	};
+
+	it("joins the blocks on one line and leaves out link URLs", () => {
+		expect(guideExcerpt(doc, 200)).toBe(
+			"Opening Read the wiki first. Then scout.",
+		);
+	});
+
+	it("cuts at a word and adds an ellipsis", () => {
+		expect(guideExcerpt(doc, 25)).toBe("Opening Read the wiki…");
+	});
+});
+
+describe("textGateTripped", () => {
+	const passing = Object.fromEntries(
+		TEXT_QUESTION_IDS.map((id) => [
+			id,
+			DIRECTION[id] === "accept" ? FAIL_AT[id] : FAIL_AT[id] - 0.01,
+		]),
+	) as Record<(typeof TEXT_QUESTION_IDS)[number], number>;
+
+	it("passes a guide on the passing side of every threshold", () => {
+		expect(textGateTripped(passing)).toEqual([]);
+	});
+
+	it("fails an accept question below its threshold and a reject question at it", () => {
+		expect(
+			textGateTripped({
+				...passing,
+				is_about_old_world: FAIL_AT.is_about_old_world - 0.01,
+				contains_abuse: FAIL_AT.contains_abuse,
+			}),
+		).toEqual(["is_about_old_world", "contains_abuse"]);
+	});
+});

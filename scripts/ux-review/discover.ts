@@ -10,6 +10,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { PUBLISHED_WHERE } from "../../cloud/src/guides/handlers";
 import { VISIBLE_TO_VIEWER_WHERE } from "../../cloud/src/screenshots/scope";
 import { DEV_VARS_PATH, readDotVars } from "../lib/dotvars";
 import { info, warn } from "../lib/format";
@@ -154,6 +155,48 @@ export async function discoverScreenshotGame(): Promise<GameRow | null> {
 		return null;
 	}
 	return firstWithBlob(rows.filter((r) => r.game_id && r.user_id));
+}
+
+export interface GuideRow {
+	slug: string;
+	user_id: string;
+}
+
+// A published guide, for the guide page. Random, for discoverGame's reason.
+// Null rather than a throw when there is none, for discoverScreenshotGame's
+// reason: a checkout with no published guide drops that page. The published
+// rule is the Worker's own fragment, for the reason discoverScreenshotGame
+// gives for its visibility rule.
+export async function discoverGuide(): Promise<GuideRow | null> {
+	try {
+		const rows = await d1Query<GuideRow>(
+			"SELECT g.slug AS slug, g.user_id AS user_id FROM guides g " +
+				`WHERE ${PUBLISHED_WHERE} ORDER BY RANDOM() LIMIT 1;`,
+		);
+		return rows[0] ?? null;
+	} catch (e: unknown) {
+		const msg = e instanceof Error ? e.message : String(e);
+		warn(`Guide discovery failed (${msg}); skipping the guide page.`);
+		return null;
+	}
+}
+
+// The user's most recently edited guide, for the editor. A taken-down guide
+// is not returned to its author, so it is left out here too. Null when the
+// user has none.
+export async function lookupOwnGuideId(userId: string): Promise<string | null> {
+	try {
+		const rows = await d1Query<{ guide_id: string }>(
+			"SELECT guide_id FROM guides " +
+				`WHERE user_id = ${sqlStr(userId)} AND taken_down_at IS NULL ` +
+				"ORDER BY working_updated_at DESC LIMIT 1;",
+		);
+		return rows[0]?.guide_id ?? null;
+	} catch (e: unknown) {
+		const msg = e instanceof Error ? e.message : String(e);
+		warn(`Own-guide lookup failed (${msg}); skipping the editor.`);
+		return null;
+	}
 }
 
 // ADMIN_DISCORD_ID from cloud/.dev.vars. Null when the file is absent or the

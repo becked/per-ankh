@@ -17,6 +17,7 @@
 		userId,
 		slug = null,
 		class: className = "",
+		tab,
 		title,
 		ariaLabel,
 		children,
@@ -32,6 +33,9 @@
 		// Applied to the anchor only (see above) — the unlinked branch renders
 		// children unwrapped.
 		class?: string;
+		// The profile tab to open, as its ?tab= value. Omitted, the link opens
+		// the profile's default tab.
+		tab?: string;
 		title?: string;
 		ariaLabel?: string;
 		children: Snippet;
@@ -41,11 +45,12 @@
 {#if userId === null}
 	{@render children()}
 {:else}
-	<!-- profileHref() returns a resolve() result; the rule can't see through the
-	     call, and this is the one place the app builds a profile anchor. -->
+	<!-- profileHref() returns a resolve() result, with the tab as a search
+	     param on it; the rule can't see through the call, and this is the one
+	     place the app builds a profile anchor. -->
 	<!-- eslint-disable svelte/no-navigation-without-resolve -->
 	<a
-		href={profileHref({ user_id: userId, slug })}
+		href={profileHref({ user_id: userId, slug }, { tab })}
 		class={className}
 		{title}
 		aria-label={ariaLabel}

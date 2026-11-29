@@ -34,11 +34,12 @@ export const SECURITY_REASONS = [
 ] as const;
 
 // `terms_gate` is the same "not derivable here" case as `signup`, from the
-// other direction. The screenshot upload endpoint's first gate answers 403
-// TERMS_NOT_ACCEPTED until an account has accepted the terms, which the status
-// rule below would classify as `auth_fail` — and it fires on every account's
-// first screenshot, so the Skiff drain would carry one authentication failure
-// per new uploader. It is a false positive by construction: that 403 is the
+// other direction. The screenshot upload, guide image upload and guide publish
+// endpoints answer 403 TERMS_NOT_ACCEPTED until an account has accepted the
+// current rules (cloud/src/terms.ts), which the status rule below would
+// classify as `auth_fail` — and it fires on every account's first upload and
+// after every rules change, so the Skiff drain would carry one authentication
+// failure per author. It is a false positive by construction: that 403 is the
 // designed first step of the upload flow. The handler tags it instead of the
 // status rule being bent, because moving the status would change the
 // documented API and exempting the code would put a handler-specific

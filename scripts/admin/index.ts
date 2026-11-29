@@ -99,7 +99,7 @@ function printHelp(): void {
 			"                                   the allocation without downloading.",
 			"",
 			"Security:",
-			"  nuke-user <user_id> [reason]     Delete user, their games, and R2 blobs",
+			"  nuke-user <user_id> [reason]     Delete user, their games, guides, and R2 blobs",
 			"",
 			"Tournaments:",
 			"  tournament create <slug> <name> --maps M1,M2,...",

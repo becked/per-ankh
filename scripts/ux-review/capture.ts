@@ -60,14 +60,17 @@ const GAME_TABS: GameTab[] = [
 // the owner's own.
 //
 // `optional` is GAME_TABS' flag for GAME_TABS' reason — a profile without
-// screenshots is a fact about that user, not a capture failure. It matters
-// more here than a skip usually would: profile-load falls a stale
-// ?tab=screenshots back to the default tab, so without the check the shot
-// would be a second copy of Overview filed under the Screenshots name.
+// screenshots, or a visitor's view of one without a published guide, is a
+// fact about that user, not a capture failure. It matters more here than a
+// skip usually would: profile-load falls a stale ?tab=screenshots or
+// ?tab=guides back to the default tab, so without the check the shot would be
+// a second copy of Overview filed under that tab's name. The owner pass always
+// has Guides, since it is where the owner starts one.
 const USER_TABS: { label: string; param: string; optional?: boolean }[] = [
 	{ label: "Overview", param: "overview" },
 	{ label: "Games", param: "games" },
 	{ label: "Screenshots", param: "screenshots", optional: true },
+	{ label: "Guides", param: "guides", optional: true },
 	{ label: "Stats", param: "stats" },
 ];
 
@@ -76,7 +79,7 @@ const USER_TABS: { label: string; param: string; optional?: boolean }[] = [
 // (`activeTab`) and never puts it in the URL — the game-detail shape. None is
 // conditional: the whole page is behind the site-admin gate that the capture
 // itself is gated on.
-const ADMIN_TABS = ["Reparse", "Featured", "Ratings", "Screenshots"];
+const ADMIN_TABS = ["Reparse", "Featured", "Ratings", "Screenshots", "Guides"];
 
 // Redirect-only routes — verified (not screenshotted). `note` documents the
 // intended destination.
@@ -88,18 +91,20 @@ const REDIRECT_ROUTES = [
 
 // The home page's cold-start branches. Every home feed degrades to an empty
 // list on failure (see +page.ts), and +page.svelte reshapes around what's
-// left: with no videos the Recent Videos panel drops and the games feed
-// widens to the full row with its cards two-up; with no featured video the
-// hero loses its video tile and the tournament panel stands alone; with no
-// starred screenshots the Screenshots strip drops out of the row above the
-// discovery grid; with no public games the feed swaps in its empty-state copy.
-// Live local feeds never produce any of that, so we stub the endpoints backing
+// left: with no published guides the Guides panel drops, and with no videos
+// the Recent Videos panel drops; with both gone the games feed widens to the
+// full row with its cards two-up; with no featured video the hero loses its
+// video tile and the tournament panel stands alone; with no starred
+// screenshots the Screenshots strip drops out of the row above the discovery
+// grid; with no public games the feed swaps in its empty-state copy. Live
+// local feeds never produce any of that, so we stub the endpoints backing
 // them.
 const COLD_HOME_FEEDS: Record<string, unknown> = {
 	"**/v1/creator-videos*": { videos: [] },
 	"**/v1/tournament-videos*": { videos: [] },
 	"**/v1/featured-videos*": { videos: [] },
 	"**/v1/featured-screenshots*": { screenshots: [] },
+	"**/v1/guides*": { guides: [] },
 };
 const COLD_GAME_FEED: Record<string, unknown> = {
 	"**/v1/games/public-recent*": { games: [] },
@@ -356,6 +361,29 @@ async function captureGameScreenshots(
 	});
 }
 
+// A published guide's page, one shot, in both passes. What differs between
+// them is the controls under the title: the author's Edit link, an admin's
+// star and Take down button, and the Report button for everyone else signed
+// in.
+async function captureGuidePage(
+	page: Page,
+	baseUrl: string,
+	pass: Pass,
+	slug: string,
+	state: string,
+): Promise<CaptureRecord> {
+	return captureSingle(page, baseUrl, {
+		id: `${pass}__guide`,
+		pass,
+		page: "guide",
+		tab: null,
+		title: "Guide",
+		route: `/guides/${slug}`,
+		state,
+		errorHint: "Guide page failed — guide may have been taken down",
+	});
+}
+
 // User profile — URL-driven tabs (?tab=…). Yields one record per tab.
 async function captureUserProfile(
 	page: Page,
@@ -528,6 +556,11 @@ export async function captureAnon(
 	recs.push(
 		...(await captureUserProfile(page, baseUrl, "anon", ids.userId, "visitor")),
 	);
+	if (ids.guideSlug) {
+		recs.push(
+			await captureGuidePage(page, baseUrl, "anon", ids.guideSlug, "visitor"),
+		);
+	}
 	return recs;
 }
 
@@ -542,6 +575,9 @@ export interface AuthOpts {
 	// The same question for the game the screenshots view is captured on, which
 	// is a second game: the gallery's delete control is the owner's.
 	ownsScreenshotGame: boolean;
+	// Whether the signed-in user wrote the guide the guide page is captured on:
+	// the author gets an Edit link where everyone else gets Report.
+	ownsGuide: boolean;
 }
 
 // Run the signed-in pass at the current viewport. Returns records.
@@ -617,6 +653,31 @@ export async function captureAuth(
 				ids.screenshotGameId,
 				opts.ownsScreenshotGame ? "owner" : "signed in",
 			),
+		);
+	}
+	if (ids.guideSlug) {
+		recs.push(
+			await captureGuidePage(
+				page,
+				baseUrl,
+				"auth",
+				ids.guideSlug,
+				opts.ownsGuide ? "owner" : "signed in",
+			),
+		);
+	}
+	if (ids.ownGuideId) {
+		recs.push(
+			await captureSingle(page, baseUrl, {
+				id: "auth__guide-editor",
+				pass: "auth",
+				page: "guide-editor",
+				tab: null,
+				title: "Guide editor",
+				route: `/guides/edit/${ids.ownGuideId}`,
+				state: "owner",
+				errorHint: "Guide editor failed — the guide may be gone",
+			}),
 		);
 	}
 	recs.push(

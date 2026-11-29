@@ -30,6 +30,7 @@
 // the Cache Rule and the purge — all three are zone configuration.
 
 import { SCREENSHOT_KEY_ROOT, type ScreenshotStorageEnv } from "./storage";
+import { GUIDE_IMAGE_KEY_ROOT } from "../../../src/lib/guides/public-urls";
 import { beginR2Op } from "../log";
 import { cloudCorsHeaders, errorResponse, isSecureRequest } from "../util";
 
@@ -66,11 +67,15 @@ export async function handleDevScreenshotImage(
 	} catch {
 		return errorResponse("Not found", 404, cors, "NOT_FOUND");
 	}
-	// Confined to this feature's own prefix. R2 keys are opaque strings with no
+	// Confined to the two roots the bucket's images live under: game
+	// screenshots and guide images. R2 keys are opaque strings with no
 	// traversal semantics, so this is not a path-escape guard — it is a guard
 	// against the route becoming a general reader of whatever else ends up in
 	// the bucket.
-	if (!key.startsWith(SCREENSHOT_KEY_ROOT)) {
+	if (
+		!key.startsWith(SCREENSHOT_KEY_ROOT) &&
+		!key.startsWith(GUIDE_IMAGE_KEY_ROOT)
+	) {
 		return errorResponse("Not found", 404, cors, "NOT_FOUND");
 	}
 

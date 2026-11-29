@@ -42,6 +42,7 @@
 		type MatchRow,
 	} from "$lib/tournament/matches-table";
 	import { matchParts } from "$lib/tournament/parts";
+	import { PROFILE_PANEL_HEADING_CLASS } from "$lib/ui/classes";
 
 	let { record }: { record: UserTournamentsResponse } = $props();
 
@@ -131,8 +132,6 @@
 
 	const panelClass = "rounded-lg p-4";
 	const panelStyle = "background-color: rgb(var(--color-surface-sunken));";
-	const headingClass =
-		"mb-3 text-sm font-bold uppercase tracking-wide text-tan";
 </script>
 
 <!-- The tournament name + status chip that heads each match/cast group. -->
@@ -164,7 +163,7 @@
 
 	{#if matchGroups.length > 0}
 		<section class={panelClass} style={panelStyle}>
-			<h3 class={headingClass}>Matches</h3>
+			<h3 class={PROFILE_PANEL_HEADING_CLASS}>Matches</h3>
 			<div class="flex flex-col gap-4">
 				{#each matchGroups as g (g.tournament.tournament_id)}
 					<div>
@@ -189,7 +188,7 @@
 
 	{#if castGroups.length > 0}
 		<section class={panelClass} style={panelStyle}>
-			<h3 class={headingClass}>Casts</h3>
+			<h3 class={PROFILE_PANEL_HEADING_CLASS}>Casts</h3>
 			<div class="flex flex-col gap-4">
 				{#each castGroups as g (g.tournament.tournament_id)}
 					<div>

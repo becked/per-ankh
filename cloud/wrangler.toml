@@ -453,6 +453,23 @@ SCREENSHOT_VIEW_PER_HOUR = "600"
 # record and are KEEP_FOREVER (cloud/src/retention.ts), so a row per refused
 # attempt would accumulate in a list nothing prunes.
 PER_USER_SCREENSHOT_REPORTS_PER_HOUR = "20"
+# Guide caps (issue #401, cloud/src/guides/). Starting values, expected to
+# change, which is why they are vars rather than code. The first two count
+# first publishes that landed, the third publishes of changes that landed. The
+# fourth counts every publish attempt that reaches the text classifier, refused
+# ones included: it is what bounds classifier spend on an author retrying
+# refused text, the job PER_USER_SCREENSHOTS_PER_HOUR does for images.
+NEW_GUIDES_PER_DAY = "1"
+NEW_GUIDES_PER_30_DAYS = "5"
+GUIDE_UPDATES_PER_DAY = "10"
+GUIDE_PUBLISH_ATTEMPTS_PER_HOUR = "20"
+# Guide image uploads that reach the classifier, per account per hour. Its own
+# counter rather than a share of PER_USER_SCREENSHOTS_PER_HOUR, because one
+# guide holds up to 20 images.
+PER_USER_GUIDE_IMAGES_PER_HOUR = "40"
+# Guide reports per account per hour, charged on success, for the reasons
+# PER_USER_SCREENSHOT_REPORTS_PER_HOUR gives.
+PER_USER_GUIDE_REPORTS_PER_HOUR = "20"
 # Public base of the R2 custom domain in front of SCREENSHOT_BUCKET. The Worker
 # builds screenshot URLs from this plus the object key, so the host is config
 # and the key layout is code. Must stay in step with the hostnames in the
@@ -637,6 +654,12 @@ OG_CARD_VIEW_PER_HOUR = "600"
 PER_USER_SCREENSHOTS_PER_HOUR = "20"
 SCREENSHOT_VIEW_PER_HOUR = "600"
 PER_USER_SCREENSHOT_REPORTS_PER_HOUR = "20"
+NEW_GUIDES_PER_DAY = "1"
+NEW_GUIDES_PER_30_DAYS = "5"
+GUIDE_UPDATES_PER_DAY = "10"
+GUIDE_PUBLISH_ATTEMPTS_PER_HOUR = "20"
+PER_USER_GUIDE_IMAGES_PER_HOUR = "40"
+PER_USER_GUIDE_REPORTS_PER_HOUR = "20"
 SCREENSHOT_BASE_URL = "https://img.staging.per-ankh.app"
 # Same zone as prod — img.staging.per-ankh.app is a hostname in per-ankh.app,
 # which is why one purge token covers both, and why this is the same id. See

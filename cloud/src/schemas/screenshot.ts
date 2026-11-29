@@ -22,13 +22,6 @@ export const ScreenshotCaptionSchema = v.pipe(
 	),
 );
 
-// The screenshot terms acceptance. An explicit affirmative in the body rather
-// than an empty POST: this records that a person agreed to something, so the
-// request carries the agreement instead of the route implying it.
-export const AcceptScreenshotTermsSchema = v.object({
-	accepted: v.literal(true),
-});
-
 // POST /v1/games/:id/screenshots/:screenshot_id/report — a viewer's report.
 //
 // A reason from the shared list rather than free text, so the value is

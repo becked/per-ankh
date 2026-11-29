@@ -16,11 +16,16 @@
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
-import { makeSiteAdmin, makeUser, type TestUser } from "../../helpers/builders";
+import {
+	acceptTerms,
+	makeSiteAdmin,
+	makeUser,
+	type TestUser,
+} from "../../helpers/builders";
+import { CLEAN_IMAGE, clefImageResponse } from "../../helpers/clef";
 import { seedGame } from "../../helpers/games";
 import { postMultipart, request } from "../../helpers/requests";
 import { screenshotForm } from "../../helpers/screenshot-image";
-import { SCORE_ID } from "../../../src/screenshots/clef";
 import { MAX_SCREENSHOTS_PER_GAME } from "../../../src/screenshots/handlers";
 import { PER_USER_SCREENSHOT_REPORTS_PER_HOUR } from "../../../src/screenshots/moderation";
 import { gameScreenshotPrefix } from "../../../src/screenshots/storage";
@@ -38,36 +43,14 @@ let admin: TestUser;
 
 type Nouls = Record<string, number>;
 
-const CLEAN: Nouls = {
-	is_old_world: 0.8,
-	contains_nsfw: 0.02,
-	contains_gore: 0.03,
-	is_a_photograph: 0.03,
-};
-
 // Under the review floor on is_old_world: stored, hidden, object kept — the
 // state the queue exists for.
-const QUEUED: Nouls = { ...CLEAN, is_old_world: 0.15 };
+const QUEUED: Nouls = { ...CLEAN_IMAGE, is_old_world: 0.15 };
 
-let answer: () => unknown = () => clefResponse(CLEAN);
-
-function clefResponse(nouls: Nouls): Record<string, unknown> {
-	const answers: Record<string, unknown> = {};
-	for (const [id, noul] of Object.entries(nouls)) {
-		answers[id] = { type: "noul", noul };
-	}
-	answers[SCORE_ID] = {
-		type: "score",
-		score: 3.6,
-		legend: {},
-		probabilities: { "3": 0.3, "4": 0.6 },
-		confidence: 0.9,
-	};
-	return { model: "clef", answers, usage: { input_tokens: 1742 } };
-}
+let answer: () => unknown = () => clefImageResponse(CLEAN_IMAGE);
 
 beforeEach(async () => {
-	answer = () => clefResponse(CLEAN);
+	answer = () => clefImageResponse(CLEAN_IMAGE);
 	(env as unknown as { AI: unknown }).AI = {
 		run: async () => answer(),
 	};
@@ -127,13 +110,7 @@ interface Lists {
 
 async function readyUser(): Promise<{ user: TestUser; gameId: string }> {
 	const user = await makeUser();
-	await expectOk(
-		await request.post({
-			path: "/v1/users/me/screenshot-terms",
-			as: user,
-			body: { accepted: true },
-		}),
-	);
+	await acceptTerms(user);
 	const gameId = await seedGame(user, { isPublic: true });
 	return { user, gameId };
 }
@@ -149,9 +126,9 @@ async function upload(user: TestUser, gameId: string): Promise<string> {
 }
 
 async function uploadQueued(user: TestUser, gameId: string): Promise<string> {
-	answer = () => clefResponse(QUEUED);
+	answer = () => clefImageResponse(QUEUED);
 	const id = await upload(user, gameId);
-	answer = () => clefResponse(CLEAN);
+	answer = () => clefImageResponse(CLEAN_IMAGE);
 	return id;
 }
 

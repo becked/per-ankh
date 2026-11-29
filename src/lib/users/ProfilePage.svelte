@@ -19,6 +19,7 @@
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import UserTournamentsTab from "$lib/tournament/UserTournamentsTab.svelte";
 	import GamesTable from "$lib/users/GamesTable.svelte";
+	import GuidesTab from "$lib/users/GuidesTab.svelte";
 	import OverviewTab from "$lib/users/OverviewTab.svelte";
 	import ScopeRow from "$lib/users/ScopeRow.svelte";
 	import ScreenshotsTab from "$lib/users/ScreenshotsTab.svelte";
@@ -247,6 +248,11 @@
 									>Screenshots</Tabs.Trigger
 								>
 							{/if}
+							{#if data.hasGuides}
+								<Tabs.Trigger value="guides" class={triggerClass}
+									>Guides</Tabs.Trigger
+								>
+							{/if}
 							<Tabs.Trigger value="stats" class={triggerClass}
 								>Stats</Tabs.Trigger
 							>
@@ -310,6 +316,18 @@
 								<!-- Payload loads lazily with the tab (mirrors Videos), so
 								     it's empty until then. -->
 								<ScreenshotsTab bind:screenshots isOwner={data.isOwner} />
+							</Tabs.Content>
+						{/if}
+
+						{#if data.hasGuides}
+							<Tabs.Content value="guides">
+								<!-- Payload loads lazily with the tab (mirrors Videos), so
+								     both lists are empty until then. -->
+								<GuidesTab
+									isOwner={data.isOwner}
+									myGuides={data.myGuides}
+									guides={data.guides}
+								/>
 							</Tabs.Content>
 						{/if}
 

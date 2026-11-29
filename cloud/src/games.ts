@@ -235,6 +235,8 @@ export type RateLimitedEventType =
 	| "screenshot_upload_attempt"
 	| "screenshot_view"
 	| "screenshot_report"
+	| "guide_image_upload_attempt"
+	| "guide_report"
 	| "og_card_view";
 
 // Upload rate limits cover both first-time uploads and re-imports — both

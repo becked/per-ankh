@@ -1,0 +1,84 @@
+// Where a guide's images live and how they are removed (issue #401).
+//
+// The bytes are in SCREENSHOT_BUCKET under guides/{guide_id}/, served from the
+// same public image host as game screenshots. The key layout and the address
+// are src/lib/guides/public-urls.ts, which the admin CLI reads too.
+//
+// Removal is the screenshot shape (screenshots/storage.ts): the object out of
+// R2, then its address out of the edge cache. The objects are public and
+// edge-cached with no Worker in the read path, so a deleted object that was not
+// purged keeps being served.
+
+import {
+	deleteObjectsUnderPrefix,
+	type ScreenshotStorageEnv,
+	type ScreenshotUrlEnv,
+} from "../screenshots/storage";
+import { purgeUrls } from "../screenshots/purge";
+import { beginR2Op, logError } from "../log";
+import {
+	guideImagePrefix,
+	guideImagePublicUrls,
+	guideImageUrl,
+} from "../../../src/lib/guides/public-urls";
+
+export function guideImageAddress(
+	env: ScreenshotUrlEnv,
+	r2Key: string,
+): string {
+	return guideImageUrl(env.SCREENSHOT_BASE_URL, r2Key);
+}
+
+// The address prefix every image `src` in this guide's documents must carry.
+// The schema (schemas/guide.ts) matches it, and the image id follows it.
+export function guideImageSrcPrefix(
+	env: ScreenshotUrlEnv,
+	guideId: string,
+): string {
+	return guideImageAddress(env, guideImagePrefix(guideId));
+}
+
+// One object, deleted, with no purge: for bytes no reader was ever sent, like
+// the upload whose row insert failed. A failure is logged as `orphaned_blob`,
+// because nothing else will notice the object.
+export async function deleteGuideImageObject(
+	env: ScreenshotStorageEnv,
+	r2Key: string,
+	imageId: string,
+): Promise<void> {
+	const endDelete = beginR2Op();
+	try {
+		await env.SCREENSHOT_BUCKET.delete(r2Key);
+	} catch (e) {
+		logError("orphaned_blob", e, { image_id: imageId });
+	} finally {
+		endDelete();
+	}
+}
+
+// One image, out of the bucket and the edge. The sweep's removal.
+export async function removeGuideImage(
+	env: ScreenshotStorageEnv,
+	r2Key: string,
+	imageId: string,
+): Promise<void> {
+	await deleteGuideImageObject(env, r2Key, imageId);
+	await purgeUrls(env, guideImagePublicUrls(env.SCREENSHOT_BASE_URL, r2Key), {
+		image_id: imageId,
+	});
+}
+
+// Every image of one guide, listed from the bucket rather than read from D1,
+// for the reason deleteGameScreenshots gives: the list also finds an object
+// whose row insert failed. The author's delete and the admin takedown call it.
+export async function deleteGuideImages(
+	env: ScreenshotStorageEnv,
+	guideId: string,
+): Promise<void> {
+	await deleteObjectsUnderPrefix(
+		env,
+		guideImagePrefix(guideId),
+		(key) => guideImagePublicUrls(env.SCREENSHOT_BASE_URL, key),
+		{ guide_id: guideId },
+	);
+}

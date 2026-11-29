@@ -13,18 +13,31 @@ export type ConfirmRequest = {
 	destructive?: boolean;
 };
 
-type ActiveRequest = ConfirmRequest & { resolve: (ok: boolean) => void };
+// `alert` drops the Cancel button: see alertDialog.
+type ActiveRequest = ConfirmRequest & {
+	alert?: boolean;
+	resolve: (ok: boolean) => void;
+};
 
 export const confirmRequest = writable<ActiveRequest | null>(null);
 
-export function confirmDialog(req: ConfirmRequest): Promise<boolean> {
-	return new Promise<boolean>((resolve) => {
-		// Resolve any in-flight request as cancelled before replacing it. In
-		// practice all call sites await, so overlap shouldn't occur — this is
-		// defensive.
-		confirmRequest.update((prev) => {
-			prev?.resolve(false);
-			return { ...req, resolve };
-		});
+function open(req: ActiveRequest): void {
+	// Resolve any in-flight request as cancelled before replacing it. In
+	// practice all call sites await, so overlap shouldn't occur — this is
+	// defensive.
+	confirmRequest.update((prev) => {
+		prev?.resolve(false);
+		return req;
 	});
+}
+
+export function confirmDialog(req: ConfirmRequest): Promise<boolean> {
+	return new Promise<boolean>((resolve) => open({ ...req, resolve }));
+}
+
+// The same dialog with one OK button, for a failure the reader has to see
+// and has no choice to make about. Nothing waits on the acknowledgement, so
+// it returns nothing.
+export function alertDialog(req: { title: string; message: string }): void {
+	open({ ...req, confirmLabel: "OK", alert: true, resolve: () => {} });
 }

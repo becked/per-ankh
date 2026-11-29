@@ -220,11 +220,10 @@ export interface ClefAnswers {
 	inputTokens: number;
 }
 
-// Pull the typed answers out of a response, failing loudly rather than
-// coercing. A missing or wrongly-typed answer means the request and the bands
-// have drifted apart, which is exactly the thing that must not pass silently —
-// and on the upload path a throw here is what makes the gate fail closed.
-export function readClefAnswers(result: unknown, label = "clef"): ClefAnswers {
+function clefEnvelope(
+	result: unknown,
+	label: string,
+): { answers: Record<string, ClefAnswer>; inputTokens: number } {
 	if (result == null || typeof result !== "object") {
 		throw new Error(`${label}: response was not an object`);
 	}
@@ -232,8 +231,20 @@ export function readClefAnswers(result: unknown, label = "clef"): ClefAnswers {
 	if (answers == null || typeof answers !== "object") {
 		throw new Error(`${label}: response carried no answers`);
 	}
+	return { answers, inputTokens: usage?.input_tokens ?? 0 };
+}
+
+// The noul answers for `ids`, narrowed the way readClefAnswers narrows them.
+// The guide text gate (cloud/src/guides/clef.ts) asks nouls only, and reads
+// its answers through this.
+export function readNoulAnswers(
+	result: unknown,
+	ids: readonly string[],
+	label = "clef",
+): { nouls: Record<string, number>; inputTokens: number } {
+	const { answers, inputTokens } = clefEnvelope(result, label);
 	const nouls: Record<string, number> = {};
-	for (const id of NOUL_IDS) {
+	for (const id of ids) {
 		const answer = answers[id];
 		if (
 			answer == null ||
@@ -246,6 +257,16 @@ export function readClefAnswers(result: unknown, label = "clef"): ClefAnswers {
 		}
 		nouls[id] = answer.noul;
 	}
+	return { nouls, inputTokens };
+}
+
+// Pull the typed answers out of a response, failing loudly rather than
+// coercing. A missing or wrongly-typed answer means the request and the bands
+// have drifted apart, which is exactly the thing that must not pass silently —
+// and on the upload path a throw here is what makes the gate fail closed.
+export function readClefAnswers(result: unknown, label = "clef"): ClefAnswers {
+	const { nouls, inputTokens } = readNoulAnswers(result, NOUL_IDS, label);
+	const { answers } = clefEnvelope(result, label);
 	const score = answers[SCORE_ID];
 	if (
 		score == null ||
@@ -262,7 +283,7 @@ export function readClefAnswers(result: unknown, label = "clef"): ClefAnswers {
 		score: score.score,
 		confidence: score.confidence,
 		probabilities: score.probabilities,
-		inputTokens: usage?.input_tokens ?? 0,
+		inputTokens,
 	};
 }
 

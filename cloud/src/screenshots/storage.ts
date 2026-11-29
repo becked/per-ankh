@@ -145,7 +145,24 @@ export async function deleteGameScreenshots(
 	env: ScreenshotStorageEnv,
 	gameId: string,
 ): Promise<void> {
-	const prefix = gameScreenshotPrefix(gameId);
+	await deleteObjectsUnderPrefix(
+		env,
+		gameScreenshotPrefix(gameId),
+		(key) => screenshotPublicUrls(env, key),
+		{ game_id: gameId },
+	);
+}
+
+// Every object under one prefix of SCREENSHOT_BUCKET, out of the bucket and
+// out of the edge. `urlsFor` names an object's cached addresses. Shared by the
+// game delete above and the guide delete and takedown (guides/storage.ts),
+// whose images live under their own root in the same bucket.
+export async function deleteObjectsUnderPrefix(
+	env: ScreenshotStorageEnv,
+	prefix: string,
+	urlsFor: (key: string) => string[],
+	context: Record<string, unknown>,
+): Promise<void> {
 	const purgeable: string[] = [];
 	const endDeletes = beginR2Op();
 	try {
@@ -153,18 +170,18 @@ export async function deleteGameScreenshots(
 		do {
 			const listed = await env.SCREENSHOT_BUCKET.list({ prefix, cursor });
 			const keys = listed.objects.map((o) => o.key);
-			for (const key of keys) purgeable.push(...screenshotPublicUrls(env, key));
+			for (const key of keys) purgeable.push(...urlsFor(key));
 			if (keys.length > 0) await env.SCREENSHOT_BUCKET.delete(keys);
 			cursor = listed.truncated ? listed.cursor : undefined;
 		} while (cursor);
 	} catch (e) {
 		// Same stance as the game blob's own delete: logged, not fatal. The
-		// D1 cascade still runs, so the game goes away either way.
-		logError("r2_delete_failed", e, { game_id: gameId });
+		// D1 delete still runs, so the parent row goes away either way.
+		logError("r2_delete_failed", e, context);
 	} finally {
 		endDeletes();
 	}
 	if (purgeable.length > 0) {
-		await purgeUrls(env, purgeable, { game_id: gameId });
+		await purgeUrls(env, purgeable, context);
 	}
 }

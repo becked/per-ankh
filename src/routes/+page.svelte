@@ -9,6 +9,7 @@
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import FeaturedScreenshotStrip from "$lib/screenshots/FeaturedScreenshotStrip.svelte";
 	import FeaturedTournamentPanel from "$lib/home/FeaturedTournamentPanel.svelte";
+	import GuidesPanel from "$lib/home/GuidesPanel.svelte";
 	import CommunityToolsPanel from "$lib/home/CommunityToolsPanel.svelte";
 	import HomeStatsPanel from "$lib/home/HomeStatsPanel.svelte";
 	import SeasonStandingsPanel from "$lib/home/SeasonStandingsPanel.svelte";
@@ -41,12 +42,15 @@
 		};
 	});
 
-	// The videos column only exists when a creator or a tournament playlist has
-	// recent uploads (empty on a cold feed cache). It's the only thing that
-	// varies the discovery grid below: present, it takes half the row and the
-	// games feed keeps its cards in one column; absent, the feed spans the row
-	// on its own and the cards go two-up.
+	// The discovery grid's right column holds the guides above the videos. The
+	// guides are empty until one is published. The videos are empty until a
+	// creator or a tournament playlist has recent uploads, and on a cold feed
+	// cache. Each drops out on its own. With either present the column takes
+	// half the row and the games feed keeps its cards in one column; with both
+	// empty the feed spans the row on its own and the cards go two-up.
+	const hasGuides = $derived(data.guides.length > 0);
 	const hasVideos = $derived(data.videos.length > 0);
+	const hasRightColumn = $derived(hasGuides || hasVideos);
 
 	// The curated strip is empty until an admin stars something, and a starred
 	// screenshot can stop being one (a takedown clears the star), so the panel
@@ -293,19 +297,19 @@
 			{/if}
 
 			<!--
-			Discovery grid (desktop): recent saves (left) → videos (right). A column
-			with no content drops out and its neighbour widens. Each column is a
-			titled Panel, the same chrome the hero row uses.
+			Discovery grid (desktop): recent saves (left) → guides, then videos
+			(right). A column with no content drops out and its neighbour widens.
+			Each panel is a titled Panel, the same chrome the hero row uses.
 		-->
 			<!--
 				On mobile the grid stacks in DOM order; `order` utilities lift the
-				videos above the long games feed there, while `lg:order-*` restores
-				the desktop left→right (games → videos) arrangement.
+				guides and videos above the long games feed there, while
+				`lg:order-*` restores the desktop left→right arrangement.
 			-->
 			<div class="grid gap-4 lg:grid-cols-2">
 				<Panel
 					title="Recent Games"
-					class={`order-2 lg:order-1 ${hasVideos ? "" : "lg:col-span-2"}`}
+					class={`order-2 lg:order-1 ${hasRightColumn ? "" : "lg:col-span-2"}`}
 				>
 					{#if data.recentGames.length === 0}
 						<p class="text-sm text-tan opacity-70">
@@ -314,7 +318,7 @@
 						</p>
 					{:else}
 						<div
-							class={hasVideos
+							class={hasRightColumn
 								? "grid grid-cols-1 gap-3"
 								: "grid grid-cols-2 gap-3"}
 						>
@@ -326,17 +330,26 @@
 				</Panel>
 
 				<!--
-				Videos: creator uploads and tournament-playlist uploads merged into one
-				strip — right column on desktop, full-width on smaller screens (the
-				component handles the responsive grid). `self-start` keeps it at its
-				content height instead of stretching to the (much taller) games column,
-				so it ends after its last card. Omitted entirely on a cold/empty feed
-				rather than leaving a gap.
-			-->
-				{#if hasVideos}
-					<Panel title="Recent Videos" class="order-1 self-start lg:order-2">
-						<CreatorVideos videos={data.videos} />
-					</Panel>
+				The right column on desktop, full-width on smaller screens. `self-start`
+				keeps it at its content height instead of stretching to the (much
+				taller) games column, so it ends after its last card. Each panel is
+				omitted entirely when empty rather than leaving a gap.
+
+				Guides: featured first, then the newest. Videos: creator uploads and
+				tournament-playlist uploads merged into one strip (the component
+				handles the responsive grid).
+				-->
+				{#if hasRightColumn}
+					<div class="order-1 flex flex-col gap-4 self-start lg:order-2">
+						{#if hasGuides}
+							<GuidesPanel guides={data.guides} />
+						{/if}
+						{#if hasVideos}
+							<Panel title="Recent Videos">
+								<CreatorVideos videos={data.videos} />
+							</Panel>
+						{/if}
+					</div>
 				{/if}
 			</div>
 		</div>

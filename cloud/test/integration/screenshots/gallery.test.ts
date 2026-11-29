@@ -18,12 +18,12 @@ import {
 	expectOk,
 	expectStatus,
 } from "../../helpers/assertions";
-import { makeUser, type TestUser } from "../../helpers/builders";
+import { acceptTerms, makeUser, type TestUser } from "../../helpers/builders";
+import { CLEAN_IMAGE, clefImageResponse } from "../../helpers/clef";
 import { seedGame } from "../../helpers/games";
 import { pollUntil } from "../../helpers/poll";
 import { postMultipart, request } from "../../helpers/requests";
 import { screenshotForm } from "../../helpers/screenshot-image";
-import { SCORE_ID } from "../../../src/screenshots/clef";
 import { SCREENSHOT_VIEW_PER_HOUR } from "../../../src/screenshots/handlers";
 import { gameScreenshotPrefix } from "../../../src/screenshots/storage";
 
@@ -35,36 +35,14 @@ beforeAll(async () => {
 
 type Nouls = Record<string, number>;
 
-const CLEAN: Nouls = {
-	is_old_world: 0.8,
-	contains_nsfw: 0.02,
-	contains_gore: 0.03,
-	is_a_photograph: 0.03,
-};
-
 // The review band on is_old_world: stored, hidden, object kept. What a reader
 // must not show.
-const QUEUED: Nouls = { ...CLEAN, is_old_world: 0.15 };
+const QUEUED: Nouls = { ...CLEAN_IMAGE, is_old_world: 0.15 };
 
-let answer: () => unknown = () => clefResponse(CLEAN);
-
-function clefResponse(nouls: Nouls): Record<string, unknown> {
-	const answers: Record<string, unknown> = {};
-	for (const [id, noul] of Object.entries(nouls)) {
-		answers[id] = { type: "noul", noul };
-	}
-	answers[SCORE_ID] = {
-		type: "score",
-		score: 3.6,
-		legend: {},
-		probabilities: { "3": 0.3, "4": 0.6 },
-		confidence: 0.9,
-	};
-	return { model: "clef", answers, usage: { input_tokens: 1742 } };
-}
+let answer: () => unknown = () => clefImageResponse(CLEAN_IMAGE);
 
 beforeEach(() => {
-	answer = () => clefResponse(CLEAN);
+	answer = () => clefImageResponse(CLEAN_IMAGE);
 	(env as unknown as { AI: unknown }).AI = {
 		run: async () => answer(),
 	};
@@ -92,13 +70,7 @@ interface ReadScreenshot {
 
 async function readyUser(): Promise<{ user: TestUser; gameId: string }> {
 	const user = await makeUser();
-	await expectOk(
-		await request.post({
-			path: "/v1/users/me/screenshot-terms",
-			as: user,
-			body: { accepted: true },
-		}),
-	);
+	await acceptTerms(user);
 	const gameId = await seedGame(user, { isPublic: true });
 	return { user, gameId };
 }
@@ -166,9 +138,9 @@ describe("GET /v1/games/:id/screenshots", () => {
 	it("sends a queued screenshot to its uploader and to nobody else", async () => {
 		const { user, gameId } = await readyUser();
 		const visible = await upload(user, gameId);
-		answer = () => clefResponse(QUEUED);
+		answer = () => clefImageResponse(QUEUED);
 		const queued = await upload(user, gameId);
-		answer = () => clefResponse(CLEAN);
+		answer = () => clefImageResponse(CLEAN_IMAGE);
 
 		// Not deleted — it is waiting on an admin, so the bytes are still there.
 		expect(await objectKeys(gameId)).toHaveLength(2);
@@ -265,9 +237,9 @@ describe("GET /v1/users/:user_id/screenshots", () => {
 	it("leaves another user's shots out, and applies the queued rule too", async () => {
 		const { user, gameId } = await readyUser();
 		await upload(user, gameId);
-		answer = () => clefResponse(QUEUED);
+		answer = () => clefImageResponse(QUEUED);
 		await upload(user, gameId);
-		answer = () => clefResponse(CLEAN);
+		answer = () => clefImageResponse(CLEAN_IMAGE);
 
 		const other = await readyUser();
 		await upload(other.user, other.gameId);
@@ -307,9 +279,9 @@ describe("GET /v1/users/:user_id/screenshots", () => {
 		// the flag applies the predicate the read applies, against the same
 		// viewer, so the trigger can't disagree with the payload in either
 		// direction — an empty tab or a hidden row with nowhere to delete it.
-		answer = () => clefResponse(QUEUED);
+		answer = () => clefImageResponse(QUEUED);
 		await upload(user, gameId);
-		answer = () => clefResponse(CLEAN);
+		answer = () => clefImageResponse(CLEAN_IMAGE);
 		expect(await flag()).toBe(false);
 		expect(await flag(await makeUser())).toBe(false);
 		expect(await flag(user)).toBe(true);
@@ -563,7 +535,7 @@ describe("DELETE /v1/games/:id/screenshots/:screenshot_id", () => {
 		// deletable even though nothing renders it — otherwise an owner could
 		// be held public by a screenshot they cannot see.
 		const { user, gameId } = await readyUser();
-		answer = () => clefResponse(QUEUED);
+		answer = () => clefImageResponse(QUEUED);
 		const id = await upload(user, gameId);
 		expect(await objectKeys(gameId)).toHaveLength(1);
 

@@ -33,6 +33,7 @@ import {
 	type PurgeChunkResult,
 } from "../../src/lib/screenshots/purge-cache";
 import { screenshotPublicUrls } from "../../src/lib/screenshots/public-urls";
+import { guideImagePublicUrls } from "../../src/lib/guides/public-urls";
 import { info, warn } from "../lib/format";
 import { getTarget } from "./wrangler";
 
@@ -48,6 +49,12 @@ function cloudEnv(): CloudEnv {
 export function screenshotUrlsFor(r2Keys: string[]): string[] {
 	const host = cloudEnv().imageHost;
 	return r2Keys.flatMap((key) => screenshotPublicUrls(host, key));
+}
+
+// The cached address of every one of these guide image keys, the same way.
+export function guideImageUrlsFor(r2Keys: string[]): string[] {
+	const host = cloudEnv().imageHost;
+	return r2Keys.flatMap((key) => guideImagePublicUrls(host, key));
 }
 
 // The two failures read differently because they have different fixes: a

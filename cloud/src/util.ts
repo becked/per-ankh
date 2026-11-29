@@ -170,10 +170,16 @@ export function errorResponse(
 // Defense-in-depth against CSRF: SameSite=Lax already blocks cross-origin POST
 // in modern browsers, but an explicit Content-Type check rejects form-encoded
 // submissions that could otherwise reach a JSON endpoint with a non-empty body.
+//
+// `maxBytes` caps the body. It is checked against the declared Content-Length
+// before the read and against the bytes read after it, because a chunked
+// request carries no Content-Length. handleCspReport makes the same two
+// checks.
 export async function parseJsonBody<T>(
 	request: Request,
 	schema: v.GenericSchema<unknown, T>,
 	cors: Record<string, string>,
+	maxBytes?: number,
 ): Promise<{ ok: true; body: T } | { ok: false; response: Response }> {
 	const rawType = request.headers.get("Content-Type") ?? "";
 	const baseType = rawType.split(";", 1)[0].trim().toLowerCase();
@@ -188,9 +194,30 @@ export async function parseJsonBody<T>(
 			),
 		};
 	}
+	const tooLarge = {
+		ok: false as const,
+		response: errorResponse(
+			"Request body too large",
+			413,
+			cors,
+			"BODY_TOO_LARGE",
+		),
+	};
+	if (
+		maxBytes != null &&
+		Number(request.headers.get("Content-Length") ?? "0") > maxBytes
+	) {
+		return tooLarge;
+	}
 	let parsed: unknown;
 	try {
-		parsed = await request.json();
+		if (maxBytes == null) {
+			parsed = await request.json();
+		} else {
+			const bytes = await request.arrayBuffer();
+			if (bytes.byteLength > maxBytes) return tooLarge;
+			parsed = JSON.parse(new TextDecoder().decode(bytes));
+		}
 	} catch {
 		return {
 			ok: false,

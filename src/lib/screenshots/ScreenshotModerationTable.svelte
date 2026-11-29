@@ -24,6 +24,7 @@
 	} from "$lib/api-cloud";
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import { screenshotReportReasonLabel } from "$lib/screenshots/report-reasons";
+	import { ROW_ACTION_BTN, ROW_QUIET_ACTION_BTN } from "$lib/ui/classes";
 	import { confirmDialog } from "$lib/ui/confirm";
 	import StarMark from "$lib/ui/StarMark.svelte";
 	import { toast } from "$lib/ui/toast";
@@ -132,11 +133,6 @@
 			busy = null;
 		}
 	}
-
-	const actionClass =
-		"cursor-pointer rounded bg-orange px-2 py-0.5 text-xs font-bold text-white hover:bg-orange/80 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-orange";
-	const quietActionClass =
-		"cursor-pointer rounded border border-black bg-surface px-2 py-0.5 text-xs font-bold text-tan hover:bg-tan-hover disabled:cursor-not-allowed disabled:opacity-50";
 </script>
 
 {#snippet card(shot: ModerationScreenshot)}
@@ -228,7 +224,7 @@
 						type="button"
 						onclick={() => act(shot, "approve")}
 						disabled={busy !== null}
-						class={actionClass}
+						class={ROW_ACTION_BTN}
 					>
 						Approve
 					</button>
@@ -240,7 +236,7 @@
 					type="button"
 					onclick={() => act(shot, "takedown")}
 					disabled={busy !== null}
-					class={actionClass}
+					class={ROW_ACTION_BTN}
 				>
 					Take down
 				</button>
@@ -249,7 +245,7 @@
 						type="button"
 						onclick={() => act(shot, "resolve_reports")}
 						disabled={busy !== null}
-						class={quietActionClass}
+						class={ROW_QUIET_ACTION_BTN}
 					>
 						Dismiss {shot.reports.length === 1
 							? "report"
@@ -261,7 +257,7 @@
 						type="button"
 						onclick={() => act(shot, shot.featured_at ? "unstar" : "star")}
 						disabled={busy !== null}
-						class={quietActionClass}
+						class={ROW_QUIET_ACTION_BTN}
 					>
 						{shot.featured_at ? "Unstar" : "Star for home"}
 					</button>
