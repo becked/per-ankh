@@ -31,10 +31,14 @@
 	const isAuthor = $derived(user?.user_id === guide.author.user_id);
 
 	// Home › the author › this guide. A guide's parent is its author, the way
-	// an uploaded game's is its uploader (GameHeader).
+	// an uploaded game's is its uploader (GameHeader). The author crumb opens
+	// their Guides tab, where this guide is listed.
 	const crumbs = $derived([
 		{ label: "Home", href: resolve("/") },
-		{ label: guide.author.display_name, href: profileHref(guide.author) },
+		{
+			label: guide.author.display_name,
+			href: `${profileHref(guide.author)}?tab=guides`,
+		},
 		{ label: guide.title },
 	]);
 

@@ -7,11 +7,15 @@
 
 	let { data }: { data: PageData } = $props();
 
+	// The author's Guides tab. The author crumb opens it, and the editor links
+	// to it from a draft and returns there after a delete.
+	const guidesHref = $derived(`${profileHref(data.user)}?tab=guides`);
+
 	// Home › the author › this guide: the guide page's trail, with the author
 	// being whoever is signed in.
 	const crumbs = $derived([
 		{ label: "Home", href: resolve("/") },
-		{ label: data.user.display_name, href: profileHref(data.user) },
+		{ label: data.user.display_name, href: guidesHref },
 		{ label: data.guide.title || "Untitled guide" },
 	]);
 </script>
@@ -23,10 +27,7 @@
 			<!-- Keyed on the guide, so moving between two guides' editors mounts a
 			     fresh editor rather than carrying one guide's state into the next. -->
 			{#key data.guide.guide_id}
-				<GuideEditor
-					guide={data.guide}
-					guidesHref="{profileHref(data.user)}?tab=guides"
-				/>
+				<GuideEditor guide={data.guide} {guidesHref} />
 			{/key}
 		</div>
 	</div>
