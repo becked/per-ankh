@@ -232,7 +232,7 @@ export async function loadTournamentById(
 
 // Resolve a path identifier that may be either form: the 21-char nanoid id or
 // the URL slug. What makes this free is that every public sub-resource read
-// loads the whole tournament row anyway (loadViewableTournament, public.ts) —
+// loads the whole tournament row anyway (loadTournamentForViewer, public.ts) —
 // so accepting a slug is a different WHERE, not an extra query. That is what
 // lets the frontend ask for a tournament's detail and its sub-resources in one
 // wave instead of resolving the slug to an id first (issue #292, Class B).

@@ -452,27 +452,35 @@ function setupGated(tournament: TournamentRow): boolean {
 	return tournament.status === "setup" && tournament.signups_open !== 1;
 }
 
-// The preamble of the two reads whose body says whether the viewer administers
-// the tournament: the detail and the page read. Session, rate limit, row — the
-// same three waves loadViewableTournament runs, minus its setup gate. Each
-// caller resolves isTournamentAdmin in the same wave as its own loads and gates
-// on that one answer, where loadViewableTournament resolves it inside
-// setupGateHides and throws it away.
+interface ViewerTournament {
+	session: { token: string; data: SessionData } | null;
+	tournament: TournamentRow;
+}
+
+// The preamble every per-tournament read runs: session, rate limit, row, and a
+// 404 for a missing row. Returns the session and the row, or a Response to
+// return as-is (429 over the view limit, 404 when missing) — the same
+// short-circuit idiom enforceTournamentViewRateLimit uses. A change to the rate
+// limit or the 404 shape lands here once and covers every per-tournament read.
 //
-// The identifier is the id *or* the slug, as it is on every other
-// per-tournament read (loadTournamentByIdOrSlug, data.ts).
+// The detail and the page read call it directly: their body says whether the
+// viewer administers the tournament, so each resolves isTournamentAdmin in the
+// same wave as its own loads and applies the setup gate on that one answer.
+// Every other read goes through loadViewableTournament, which adds the setup
+// gate.
+//
+// The identifier is the id *or* the slug: this load is unconditional on every
+// one of those reads, so resolving both forms costs nothing and is what lets a
+// caller fetch a tournament and its sub-resources in one wave rather than
+// resolving the slug first (loadTournamentByIdOrSlug, data.ts). The budget is
+// unchanged — the rate limit here still charges one `tournament_view` slot per
+// read, which is the posture read-budget.ts settled on.
 async function loadTournamentForViewer(
 	env: TournamentPublicEnv,
 	request: Request,
 	idOrSlug: string,
 	cors: Record<string, string>,
-): Promise<
-	| {
-			session: { token: string; data: SessionData } | null;
-			tournament: TournamentRow;
-	  }
-	| Response
-> {
+): Promise<ViewerTournament | Response> {
 	const session = await sessionFromRequest(env, request);
 	const rl = await enforceTournamentViewRateLimit(env, request, cors);
 	if (rl) return rl;
@@ -755,15 +763,9 @@ export async function handleTournamentVideoArchive(
 	ctx: ExecutionContext,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
-	const session = await sessionFromRequest(env, request);
-	const tournament = await loadViewableTournament(
-		env,
-		request,
-		idOrSlug,
-		cors,
-		session,
-	);
-	if (tournament instanceof Response) return tournament;
+	const loaded = await loadViewableTournament(env, request, idOrSlug, cors);
+	if (loaded instanceof Response) return loaded;
+	const { tournament } = loaded;
 	const parsed = tournament.youtube_playlist_url
 		? parseYouTubePlaylistUrl(tournament.youtube_playlist_url)
 		: null;
@@ -1201,31 +1203,20 @@ async function setupGateHides(
 	return !isAdmin;
 }
 
-// Shared preamble for every public per-tournament read: rate-limit, load, and
-// setup-gate. Returns the loaded tournament, or a Response to return as-is
-// (429 over the view limit, or 404 when missing / hidden during setup) — the
-// same short-circuit idiom enforceTournamentViewRateLimit uses. A change to
-// public-read gating (visibility rule, 404 shape, rate limit) lands here once
-// and covers standings, bracket, rounds, matches, match detail, and both stats
-// endpoints alike.
-//
-// The identifier is the id *or* the slug: this load is unconditional on every
-// one of those reads, so resolving both forms costs nothing and is what lets a
-// caller fetch a tournament and its sub-resources in one wave rather than
-// resolving the slug first (loadTournamentByIdOrSlug, data.ts). The budget is
-// unchanged — the gate above still charges one `tournament_view` slot per read,
-// which is the posture read-budget.ts settled on.
+// loadTournamentForViewer plus the setup gate: the preamble of every
+// per-tournament read whose body does not say whether the viewer administers
+// the tournament — standings, bracket, rounds, matches, match detail, the
+// stats endpoints and the video archive. A setup-hidden tournament answers the
+// same 404 as a missing one.
 async function loadViewableTournament(
 	env: TournamentPublicEnv,
 	request: Request,
 	idOrSlug: string,
 	cors: Record<string, string>,
-	session: { token: string; data: SessionData } | null,
-): Promise<TournamentRow | Response> {
-	const rl = await enforceTournamentViewRateLimit(env, request, cors);
-	if (rl) return rl;
-	const tournament = await loadTournamentByIdOrSlug(env, idOrSlug);
-	if (!tournament || (await setupGateHides(env, session, tournament))) {
+): Promise<ViewerTournament | Response> {
+	const loaded = await loadTournamentForViewer(env, request, idOrSlug, cors);
+	if (loaded instanceof Response) return loaded;
+	if (await setupGateHides(env, loaded.session, loaded.tournament)) {
 		return errorResponse(
 			"Tournament not found",
 			404,
@@ -1233,7 +1224,7 @@ async function loadViewableTournament(
 			"TOURNAMENT_NOT_FOUND",
 		);
 	}
-	return tournament;
+	return loaded;
 }
 
 export async function handleTournamentStandings(
@@ -1242,15 +1233,9 @@ export async function handleTournamentStandings(
 	env: TournamentPublicEnv,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
-	const session = await sessionFromRequest(env, request);
-	const tournament = await loadViewableTournament(
-		env,
-		request,
-		idOrSlug,
-		cors,
-		session,
-	);
-	if (tournament instanceof Response) return tournament;
+	const loaded = await loadViewableTournament(env, request, idOrSlug, cors);
+	if (loaded instanceof Response) return loaded;
+	const { session, tournament } = loaded;
 	// Signup answers are admin-only — they're collected for the admin's
 	// scheduling use, not for public display alongside the standings.
 	const viewerIsAdmin = await isTournamentAdmin(
@@ -1522,15 +1507,9 @@ export async function handleTournamentStats(
 	env: TournamentPublicEnv,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
-	const session = await sessionFromRequest(env, request);
-	const tournament = await loadViewableTournament(
-		env,
-		request,
-		idOrSlug,
-		cors,
-		session,
-	);
-	if (tournament instanceof Response) return tournament;
+	const loaded = await loadViewableTournament(env, request, idOrSlug, cors);
+	if (loaded instanceof Response) return loaded;
+	const { tournament } = loaded;
 	const body = await computeCompetitionStats(env, tournament);
 	return jsonResponse(body, 200, cors);
 }
@@ -1553,15 +1532,9 @@ async function handleTournamentGamesPayload(
 	payload: StatsPayload,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
-	const session = await sessionFromRequest(env, request);
-	const tournament = await loadViewableTournament(
-		env,
-		request,
-		idOrSlug,
-		cors,
-		session,
-	);
-	if (tournament instanceof Response) return tournament;
+	const loaded = await loadViewableTournament(env, request, idOrSlug, cors);
+	if (loaded instanceof Response) return loaded;
+	const { tournament } = loaded;
 
 	const cacheKey = {
 		kind: "tournament" as const,
@@ -1623,15 +1596,9 @@ export async function handleTournamentBracket(
 	env: TournamentPublicEnv,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
-	const session = await sessionFromRequest(env, request);
-	const tournament = await loadViewableTournament(
-		env,
-		request,
-		idOrSlug,
-		cors,
-		session,
-	);
-	if (tournament instanceof Response) return tournament;
+	const loaded = await loadViewableTournament(env, request, idOrSlug, cors);
+	if (loaded instanceof Response) return loaded;
+	const { session, tournament } = loaded;
 
 	// Two parallel stages, the shape computeCompetitionStats uses. The three
 	// loads below depend only on the tournament. The turn counts, identities
@@ -1745,15 +1712,9 @@ export async function handleTournamentRounds(
 	env: TournamentPublicEnv,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
-	const session = await sessionFromRequest(env, request);
-	const tournament = await loadViewableTournament(
-		env,
-		request,
-		idOrSlug,
-		cors,
-		session,
-	);
-	if (tournament instanceof Response) return tournament;
+	const loaded = await loadViewableTournament(env, request, idOrSlug, cors);
+	if (loaded instanceof Response) return loaded;
+	const { tournament } = loaded;
 	const rounds = await loadRounds(env, tournament.tournament_id);
 	return jsonResponse(
 		{ tournament_id: tournament.tournament_id, rounds },
@@ -1768,15 +1729,9 @@ export async function handleTournamentMatches(
 	env: TournamentPublicEnv,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
-	const session = await sessionFromRequest(env, request);
-	const tournament = await loadViewableTournament(
-		env,
-		request,
-		idOrSlug,
-		cors,
-		session,
-	);
-	if (tournament instanceof Response) return tournament;
+	const loaded = await loadViewableTournament(env, request, idOrSlug, cors);
+	if (loaded instanceof Response) return loaded;
+	const { session, tournament } = loaded;
 	const url = new URL(request.url);
 	const roundId = url.searchParams.get("round_id");
 	const phase = url.searchParams.get("phase");
@@ -1866,15 +1821,9 @@ export async function handleTournamentMatchDetail(
 	env: TournamentPublicEnv,
 ): Promise<Response> {
 	const cors = cloudCorsHeaders(env, request);
-	const session = await sessionFromRequest(env, request);
-	const tournament = await loadViewableTournament(
-		env,
-		request,
-		idOrSlug,
-		cors,
-		session,
-	);
-	if (tournament instanceof Response) return tournament;
+	const loaded = await loadViewableTournament(env, request, idOrSlug, cors);
+	if (loaded instanceof Response) return loaded;
+	const { session, tournament } = loaded;
 	const match = await loadMatch(env, matchId);
 	if (!match) {
 		return errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND");

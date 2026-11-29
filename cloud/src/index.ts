@@ -260,7 +260,7 @@ type RawBindings = Omit<Env, "SHARE_DB" | "EVENTS_DB"> & {
 
 // A tournament identifier in a path segment: either the 21-char nanoid id or
 // the URL slug. Every public per-tournament read accepts both, because each one
-// loads the whole tournament row anyway — see loadViewableTournament
+// loads the whole tournament row anyway — see loadTournamentForViewer
 // (tournament/public.ts) for why that makes it free, and issue #292 for the
 // load waterfall it removes from the frontend.
 //

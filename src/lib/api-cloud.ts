@@ -1879,9 +1879,9 @@ export const cloudApi = {
 
 	// `idOrSlug` here and on every read that names it — the page read, stats,
 	// stats/games, stats/records and video-archive — is the tournament id *or*
-	// its slug. The Worker resolves both forms in its read preambles
-	// (loadTournamentForViewer and loadViewableTournament,
-	// cloud/src/tournament/public.ts). Passing the slug a route already has in
+	// its slug. The Worker resolves both forms in its read preamble
+	// (loadTournamentForViewer, cloud/src/tournament/public.ts). Passing the
+	// slug a route already has in
 	// `params` is what lets the stats page start its two reads in the layout's
 	// wave instead of awaiting the layout for an id first. `exportTournament`
 	// below is the one that still takes the id alone: it goes through its own
