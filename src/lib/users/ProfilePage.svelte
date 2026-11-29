@@ -25,6 +25,7 @@
 	import ScreenshotsTab from "$lib/users/ScreenshotsTab.svelte";
 	import SuggestedOpponentsTab from "$lib/users/SuggestedOpponentsTab.svelte";
 	import VideosTab from "$lib/users/VideosTab.svelte";
+	import { PROFILE_TAB_LABELS } from "$lib/users/profile-tabs";
 	import StatsView from "$lib/stats/StatsView.svelte";
 	import { nationName } from "$lib/utils/formatting";
 	import type { ProfilePageData } from "$lib/users/profile-load";
@@ -228,24 +229,24 @@
 							class="mb-4 flex w-fit flex-wrap items-center gap-1 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
 						>
 							<Tabs.Trigger value="overview" class={triggerClass}
-								>Overview</Tabs.Trigger
+								>{PROFILE_TAB_LABELS.overview}</Tabs.Trigger
 							>
 							<Tabs.Trigger value="games" class={triggerClass}
-								>Games</Tabs.Trigger
+								>{PROFILE_TAB_LABELS.games}</Tabs.Trigger
 							>
 							{#if data.isTournamentParticipant}
 								<Tabs.Trigger value="tournaments" class={triggerClass}
-									>Tournaments</Tabs.Trigger
+									>{PROFILE_TAB_LABELS.tournaments}</Tabs.Trigger
 								>
 							{/if}
 							{#if data.hasChannels}
 								<Tabs.Trigger value="videos" class={triggerClass}
-									>Videos</Tabs.Trigger
+									>{PROFILE_TAB_LABELS.videos}</Tabs.Trigger
 								>
 							{/if}
 							{#if data.hasScreenshots}
 								<Tabs.Trigger value="screenshots" class={triggerClass}
-									>Screenshots</Tabs.Trigger
+									>{PROFILE_TAB_LABELS.screenshots}</Tabs.Trigger
 								>
 							{/if}
 							{#if data.hasGuides}
@@ -254,7 +255,7 @@
 								>
 							{/if}
 							<Tabs.Trigger value="stats" class={triggerClass}
-								>Stats</Tabs.Trigger
+								>{PROFILE_TAB_LABELS.stats}</Tabs.Trigger
 							>
 							<!-- Owner-only — every other tab on this bar is the same for
 						     whoever is looking, so this one owes the owner an answer to
@@ -263,7 +264,7 @@
 						     answer, rather than the bar carrying a mark of its own. -->
 							{#if data.isOwner}
 								<Tabs.Trigger value="suggested" class={triggerClass}
-									>Suggested</Tabs.Trigger
+									>{PROFILE_TAB_LABELS.suggested}</Tabs.Trigger
 								>
 							{/if}
 						</Tabs.List>

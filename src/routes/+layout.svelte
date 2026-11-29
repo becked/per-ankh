@@ -1,7 +1,7 @@
 <script lang="ts">
 	import "../app.css";
 	import type { Snippet } from "svelte";
-	import { page, updated } from "$app/state";
+	import { navigating, page, updated } from "$app/state";
 	import { beforeNavigate } from "$app/navigation";
 	import CloudHeader from "$lib/CloudHeader.svelte";
 	import { syncFeatured } from "$lib/featured-videos.svelte";
@@ -13,8 +13,14 @@
 		THEME_COLOR,
 		type PageMeta,
 	} from "$lib/page-meta";
+	import { pendingSkeleton, SKELETON_DELAY_MS } from "$lib/route-skeletons";
 	import { markScrolling } from "$lib/scroll-activity";
 	import SteamAwardsStrip from "$lib/SteamAwardsStrip.svelte";
+	import ProfileSkeleton from "$lib/users/ProfileSkeleton.svelte";
+	import GameSkeleton from "./games/[id]/GameSkeleton.svelte";
+	import GenericSkeleton from "./GenericSkeleton.svelte";
+	import StatsSkeleton from "./stats/StatsSkeleton.svelte";
+	import TournamentSkeleton from "./tournaments/[slug]/TournamentSkeleton.svelte";
 	import type { LayoutData } from "./$types";
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
@@ -66,6 +72,35 @@
 		if (nav.to.route.id === nav.from?.route.id) return;
 		location.href = nav.to.url.href;
 	});
+
+	// While a slow cross-route navigation is pending, the slot shows a skeleton
+	// of the destination (#397) instead of leaving the outgoing page on screen
+	// with nothing to say the click registered. Every load stays as it is: the
+	// skeleton is chosen from navigating.to.route.id, which SvelteKit sets
+	// before load_route runs, and navigating clears only after the new page
+	// (or an error page) has rendered, so it never outlives the navigation.
+	// navigating is null during SSR and hydration, so a hard load shows the
+	// browser's own progress as before.
+	//
+	// The delay is restarted only by pending going null → non-null. A redirect
+	// re-enters navigate() with a new `to`, and a superseding click replaces
+	// the navigation. While the new one still leaves the page on screen,
+	// pending stays non-null, so the skeleton that is up stays up, swapping to
+	// the new destination's when the key changes. One that ends on the page on
+	// screen clears it. No minimum hold: holding a ready page behind a skeleton
+	// would make it slower.
+	const pending = $derived(pendingSkeleton(navigating));
+	const isPending = $derived(pending !== null);
+	let delayElapsed = $state(false);
+	$effect(() => {
+		if (!isPending) {
+			delayElapsed = false;
+			return;
+		}
+		const timer = setTimeout(() => (delayElapsed = true), SKELETON_DELAY_MS);
+		return () => clearTimeout(timer);
+	});
+	const skeleton = $derived(delayElapsed ? pending : null);
 
 	// Single source of truth for OG / Twitter metadata. Pages override by
 	// returning `{ meta: PageMeta }` from a nested load (their +page.ts, or a
@@ -121,7 +156,51 @@
 	<div class="flex h-screen flex-col overflow-hidden bg-blue-gray">
 		<CloudHeader user={data.user} />
 		<SteamAwardsStrip />
-		{@render children()}
+		<!--
+			The page slot. Both wrappers are flex columns, so a page that fills
+			the slot with flex-1 still does.
+
+			The outgoing page stays mounted under the skeleton, inert and covered,
+			rather than unmounted with an {#if}. A navigation that supersedes the
+			pending one and ends on the page still on screen keeps that page's
+			component, and unmounting it would throw its state away for nothing.
+			`isolate` keeps the page's own z-indexes inside it, so nothing of it
+			paints over the skeleton.
+
+			The skeleton is opaque and fades in over the page, so one that lands
+			just before the new page reads as a fade rather than a flash.
+		-->
+		<div
+			class="relative flex min-h-0 flex-1 flex-col"
+			aria-busy={skeleton !== null}
+		>
+			<div
+				class="isolate flex min-h-0 flex-1 flex-col"
+				inert={skeleton !== null}
+			>
+				{@render children()}
+			</div>
+			{#if skeleton}
+				<div
+					class="route-skeleton absolute inset-0 flex flex-col overflow-hidden bg-blue-gray"
+					aria-hidden="true"
+				>
+					{#if skeleton === "profile"}
+						<ProfileSkeleton
+							tab={navigating.to?.url.searchParams.get("tab") ?? null}
+						/>
+					{:else if skeleton === "stats"}
+						<StatsSkeleton />
+					{:else if skeleton === "game"}
+						<GameSkeleton routeId={navigating.to?.route.id ?? null} />
+					{:else if skeleton === "tournament"}
+						<TournamentSkeleton />
+					{:else}
+						<GenericSkeleton />
+					{/if}
+				</div>
+			{/if}
+		</div>
 	</div>
 {:else}
 	{@render children()}
@@ -130,3 +209,24 @@
 <!-- Always-on global UI hosts (portal / fixed; route-independent) -->
 <Toaster />
 <ConfirmDialogHost />
+
+<style>
+	/* 200ms ease-out, the /stats catalog dim's transition, so the skeleton and
+	   the dims read as one motion. Dropped under reduced motion, as
+	   HieroglyphParade drops its parade. */
+	.route-skeleton {
+		animation: route-skeleton-in 200ms ease-out;
+	}
+
+	@keyframes route-skeleton-in {
+		from {
+			opacity: 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.route-skeleton {
+			animation: none;
+		}
+	}
+</style>
