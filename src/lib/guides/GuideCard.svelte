@@ -59,6 +59,7 @@
 			<ProfileLink
 				userId={published.author.user_id}
 				slug={published.author.slug}
+				tab="guides"
 				class="relative z-20 flex items-center gap-1.5 hover:text-orange"
 			>
 				<PlayerAvatar avatarUrl={published.author.avatar_url} size={16} />

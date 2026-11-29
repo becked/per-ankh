@@ -155,6 +155,7 @@
 							<ProfileLink
 								userId={guide.author.user_id}
 								slug={guide.author.slug}
+								tab="guides"
 								class="inline-flex min-w-0 items-center gap-2 text-tan hover:text-orange"
 							>
 								<PlayerAvatar avatarUrl={guide.author.avatar_url} size={20} />
