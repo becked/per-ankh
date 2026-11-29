@@ -120,9 +120,9 @@ const HOME_GUIDES = 6;
 // profile's Guides tab.
 const EXCERPT_CHARS = 180;
 
-// That excerpt, from a stored published document.
-function cardExcerpt(publishedDoc: string): string {
-	return guideExcerpt(JSON.parse(publishedDoc) as GuideDoc, EXCERPT_CHARS);
+// That excerpt, from a stored document.
+function cardExcerpt(doc: string): string {
+	return guideExcerpt(JSON.parse(doc) as GuideDoc, EXCERPT_CHARS);
 }
 
 // ---------- Rows ----------
@@ -289,6 +289,10 @@ export async function handleGetOwnGuide(
 // GET /v1/users/me/guides — every guide of the signed-in author, drafts and
 // published, most recently edited first. No LIMIT: the drafts cap and the
 // publish caps bound it.
+//
+// Each row carries the excerpt its card on the author's Guides tab shows. A
+// published guide's is the published copy's, the excerpt a visitor's card
+// shows. A draft has only its working copy.
 export async function handleMyGuides(
 	request: Request,
 	env: GuidesEnv,
@@ -298,15 +302,22 @@ export async function handleMyGuides(
 	if (!session) return errorResponse("Unauthorized", 401, cors, "UNAUTHORIZED");
 
 	const rows = await env.SHARE_DB.prepare(
-		`SELECT ${OWNER_SUMMARY_COLUMNS} FROM guides g
+		`SELECT ${OWNER_SUMMARY_COLUMNS},
+		        COALESCE(g.published_doc, g.working_doc) AS card_doc
+		 FROM guides g
 		 WHERE g.user_id = ? AND g.taken_down_at IS NULL
 		 ORDER BY g.working_updated_at DESC, g.rowid DESC`,
 	)
 		.bind(session.data.user_id)
-		.all<OwnerSummaryRow>();
+		.all<OwnerSummaryRow & { card_doc: string }>();
 
 	return jsonResponse(
-		{ guides: (rows.results ?? []).map(ownerSummary) },
+		{
+			guides: (rows.results ?? []).map((row) => ({
+				...ownerSummary(row),
+				excerpt: cardExcerpt(row.card_doc),
+			})),
+		},
 		200,
 		cors,
 	);

@@ -1,7 +1,14 @@
+<script module lang="ts">
+	import type { OwnGuideListItem } from "$lib/api-cloud";
+
+	// A row of the author's own list for a guide never published.
+	export type DraftGuide = OwnGuideListItem & { published: null };
+</script>
+
 <script lang="ts">
-	// One published guide as a discovery card, shared by the home Guides panel
-	// (GuidesPanel) and a visitor's view of a profile Guides tab (GuidesTab), the
-	// way VideoCard serves the home feed and the profile Videos tab.
+	// One guide as a discovery card, shared by the home Guides panel
+	// (GuidesPanel) and a profile Guides tab (GuidesTab), the way VideoCard
+	// serves the home feed and the profile Videos tab.
 	//
 	// A raised card like RecentSaveCard and VideoCard: a guide is an item to
 	// open, like a game or a video. A stretched link opens the guide from
@@ -11,6 +18,9 @@
 	// every guide there is that one user's. The author row renders when the
 	// guide has one, and the date pill stays right-aligned without it, as on
 	// VideoCard. The excerpt is empty for a guide with no text, only images.
+	//
+	// A draft, on its author's own tab, has no page and no publish date. Its
+	// card opens the editor, and the date pill reads "Draft".
 	import { resolve } from "$app/paths";
 	import type { HomeGuide, ProfileGuide } from "$lib/api-cloud";
 	import ProfileLink from "$lib/ProfileLink.svelte";
@@ -20,39 +30,45 @@
 	let {
 		guide,
 	}: {
-		guide: ProfileGuide & Partial<Pick<HomeGuide, "author">>;
+		guide: (ProfileGuide & Partial<Pick<HomeGuide, "author">>) | DraftGuide;
 	} = $props();
+
+	const draft = $derived("published" in guide ? guide : null);
+	const published = $derived("published" in guide ? null : guide);
+	const title = $derived(draft ? draft.title || "Untitled guide" : guide.title);
 </script>
 
 <div
 	class="relative flex h-full flex-col rounded-lg bg-surface-raised p-3 transition duration-150 hover:-translate-y-0.5 hover:shadow-lg"
 >
 	<!-- Stretched-link overlay, as on RecentSaveCard and VideoCard: the whole
-	     card opens the guide, and the author link sits above it (higher z-index)
-	     so it wins clicks on the name/avatar. -->
+	     card opens the guide, and the author link sits above it (higher
+	     z-index) so it wins clicks on the name/avatar. -->
 	<a
-		href={resolve("/guides/[slug]", { slug: guide.slug })}
+		href={published
+			? resolve("/guides/[slug]", { slug: published.slug })
+			: resolve("/guides/edit/[id]", { id: guide.guide_id })}
 		class="absolute inset-0 z-10 rounded-lg"
-		aria-label={guide.title}
+		aria-label={title}
 	></a>
-	<span class="font-bold text-gray-200">{guide.title}</span>
-	<!-- Author (left) + first-publish date (right), the date pill RecentSaveCard
-	     and VideoCard put at the right of their header. -->
+	<span class="font-bold text-gray-200">{title}</span>
+	<!-- Author (left) + first-publish date or "Draft" (right), the date pill
+	     RecentSaveCard and VideoCard put at the right of their header. -->
 	<div class="mt-1 flex items-center gap-2 text-xs text-tan">
-		{#if guide.author}
+		{#if published?.author}
 			<ProfileLink
-				userId={guide.author.user_id}
-				slug={guide.author.slug}
+				userId={published.author.user_id}
+				slug={published.author.slug}
 				class="relative z-20 flex items-center gap-1.5 hover:text-orange"
 			>
-				<PlayerAvatar avatarUrl={guide.author.avatar_url} size={16} />
-				{guide.author.display_name}
+				<PlayerAvatar avatarUrl={published.author.avatar_url} size={16} />
+				{published.author.display_name}
 			</ProfileLink>
 		{/if}
 		<span
 			class="ml-auto shrink-0 rounded bg-amber-700/40 px-1.5 py-0.5 text-xs text-amber-300"
 		>
-			{formatDate(guide.first_published_at)}
+			{published ? formatDate(published.first_published_at) : "Draft"}
 		</span>
 	</div>
 	{#if guide.excerpt}

@@ -714,6 +714,13 @@ export interface OwnGuideSummary {
 	has_unpublished_changes: boolean;
 }
 
+// One row of the author's own list: the summary plus its card's excerpt. A
+// published guide's excerpt is the published copy's; a draft's is the working
+// copy's.
+export interface OwnGuideListItem extends OwnGuideSummary {
+	excerpt: string;
+}
+
 // The editor's load: the summary plus the working document.
 export interface OwnGuide extends OwnGuideSummary {
 	doc: GuideDoc;
@@ -1668,9 +1675,9 @@ export const cloudApi = {
 
 	// The signed-in author's guides, drafts included, most recently edited
 	// first.
-	getMyGuides: async (opts?: CallOpts): Promise<OwnGuideSummary[]> => {
+	getMyGuides: async (opts?: CallOpts): Promise<OwnGuideListItem[]> => {
 		const res = await request("/users/me/guides", opts);
-		return (await (res.json() as Promise<{ guides: OwnGuideSummary[] }>))
+		return (await (res.json() as Promise<{ guides: OwnGuideListItem[] }>))
 			.guides;
 	},
 

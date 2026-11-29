@@ -776,6 +776,27 @@ describe("GET /v1/users/me/guides", () => {
 		}>(await request.get({ path: "/v1/users/me/guides", as: user }));
 		expect(guides.map((g) => g.title).sort()).toEqual(["Draft", "Published"]);
 	});
+
+	it("carries the published copy's excerpt, or a draft's working copy's", async () => {
+		const user = await author();
+		const published = await publishedGuide(user, "Published");
+		// Edited since publish: the card still shows what a visitor reads.
+		await expectOk(
+			await saveGuide(user, published.guide_id, {
+				title: "Published",
+				doc: paragraphDoc("Rush the capital."),
+				rev: published.rev,
+			}),
+		);
+		await writtenGuide(user, "Draft", "Plant the farms.");
+		const { guides } = await expectOk<{
+			guides: { title: string; excerpt: string }[];
+		}>(await request.get({ path: "/v1/users/me/guides", as: user }));
+		expect(guides.map((g) => [g.title, g.excerpt]).sort()).toEqual([
+			["Draft", "Plant the farms."],
+			["Published", "Settle on the river."],
+		]);
+	});
 });
 
 describe("GET /v1/users/:user_id/guides", () => {

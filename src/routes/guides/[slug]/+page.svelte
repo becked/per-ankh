@@ -49,38 +49,6 @@
 			: null,
 	);
 
-	// --- Author ---
-	let deleting = $state(false);
-
-	async function remove(): Promise<void> {
-		if (deleting) return;
-		const ok = await confirmDialog({
-			title: "Delete this guide?",
-			message:
-				"The guide, its page and its images are removed for good. Its address stops working.",
-			confirmLabel: "Delete",
-			destructive: true,
-		});
-		if (!ok) return;
-		deleting = true;
-		try {
-			await cloudApi.deleteGuide(guide.guide_id);
-			// eslint-disable-next-line svelte/no-navigation-without-resolve -- profileHref() returns a resolve() result; the tab is a search param on it
-			await goto(`${profileHref(guide.author)}?tab=guides`);
-		} catch (err) {
-			if (err instanceof UnauthorizedError) {
-				// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic next-query construction; resolve()'s branded types don't admit dynamic search strings
-				await goto(loginBounce(page.url));
-				return;
-			}
-			toast.error(
-				err instanceof ApiError ? err.message : "Couldn't delete the guide",
-			);
-		} finally {
-			deleting = false;
-		}
-	}
-
 	// --- Site admin ---
 	// The star is here, where the guide can be read, the way a screenshot is
 	// starred from its tile. The page's read is edge-cached for a minute, so
@@ -198,16 +166,6 @@
 									>
 										<PencilMark class="block h-3.5 w-3.5" />
 									</a>
-									<button
-										type="button"
-										onclick={remove}
-										disabled={deleting}
-										aria-label="Delete"
-										title="Delete"
-										class="cursor-pointer text-red-400 transition-colors hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
-									>
-										<TrashMark class="block h-3.5 w-3.5" />
-									</button>
 								{/if}
 								{#if user?.is_admin}
 									<!-- Filled = on the home panel. The screenshot tile's star. -->
@@ -230,8 +188,8 @@
 									</button>
 								{/if}
 								{#if user?.is_admin && !isAuthor}
-									<!-- Not on an admin's own guide: Delete is beside it with the
-									     same glyph, and an author removes their guide with that. -->
+									<!-- Not on an admin's own guide: an author removes their guide
+									     with Delete in the editor. -->
 									<button
 										type="button"
 										onclick={takeDown}

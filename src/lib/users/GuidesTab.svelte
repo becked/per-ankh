@@ -1,46 +1,63 @@
 <script lang="ts">
-	// One user's guides. The owner's view is where they write: every guide of
-	// theirs, drafts included and most recently edited first, each opening in
-	// the editor, with "New guide" above the list. A draft is deleted from its
-	// card here, since it has no page; a published guide is deleted from its
-	// page. A visitor's view is the published guides, newest first publish
-	// first, on the home panel's GuideCard.
+	// One user's guides, on the home panel's GuideCard. A visitor sees the
+	// published guides, newest first publish first. The owner sees the same
+	// list with "New guide" above it, and their drafts, most recently edited
+	// first, in a panel of their own above the published ones. A draft's card
+	// opens the editor.
 	//
 	// The page load fills exactly one of the two lists, by viewer (see
-	// profile-load), lazily with the tab. The rows are raised cards in a
+	// profile-load), lazily with the tab. The owner's published guides come
+	// from their own list rather than the public read: that read is
+	// edge-cached, and a guide published a moment ago would be missing from it
+	// and already gone from the drafts. The rows are raised cards in a
 	// recessed (sunken) panel, matching the Videos and Screenshots tabs beside
 	// it.
-	import { goto } from "$app/navigation";
-	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
-	import {
-		ApiError,
-		cloudApi,
-		UnauthorizedError,
-		type OwnGuideSummary,
-		type ProfileGuide,
-	} from "$lib/api-cloud";
+	import type { OwnGuideListItem, ProfileGuide } from "$lib/api-cloud";
 	import { GUIDE_DRAFTS_MAX } from "$lib/guides/content";
-	import GuideCard from "$lib/guides/GuideCard.svelte";
+	import GuideCard, { type DraftGuide } from "$lib/guides/GuideCard.svelte";
 	import { startGuide } from "$lib/guides/start-guide";
-	import { PRIMARY_BTN } from "$lib/ui/classes";
-	import { confirmDialog } from "$lib/ui/confirm";
-	import TrashMark from "$lib/ui/TrashMark.svelte";
-	import { formatLongDate } from "$lib/utils/formatting";
-	import { loginBounce } from "$lib/utils/safe-next";
 
 	let {
 		isOwner,
-		myGuides = $bindable(),
+		myGuides,
 		guides,
 	}: {
 		isOwner: boolean;
-		myGuides: OwnGuideSummary[];
+		myGuides: OwnGuideListItem[];
 		guides: ProfileGuide[];
 	} = $props();
 
-	const drafts = $derived(myGuides.filter((g) => g.published == null));
+	const drafts = $derived(
+		myGuides.filter((g): g is DraftGuide => g.published == null),
+	);
 	const atDraftCap = $derived(drafts.length >= GUIDE_DRAFTS_MAX);
+
+	// The owner's published guides in the shape and order a visitor's list
+	// has: the published title, newest first publish first. A published guide
+	// always has a slug (it is set at first publish); the check narrows the
+	// type.
+	const published = $derived(
+		isOwner
+			? myGuides
+					.flatMap((g): ProfileGuide[] =>
+						g.published && g.slug != null
+							? [
+									{
+										guide_id: g.guide_id,
+										slug: g.slug,
+										title: g.published.title,
+										excerpt: g.excerpt,
+										first_published_at: g.published.first_published_at,
+									},
+								]
+							: [],
+					)
+					.sort((a, b) =>
+						b.first_published_at.localeCompare(a.first_published_at),
+					)
+			: guides,
+	);
 
 	let creating = $state(false);
 	let error = $state<string | null>(null);
@@ -55,118 +72,62 @@
 			creating = false;
 		}
 	}
-
-	async function removeDraft(draft: OwnGuideSummary): Promise<void> {
-		const ok = await confirmDialog({
-			title: "Delete this guide?",
-			message: "The draft and its images are removed for good.",
-			confirmLabel: "Delete",
-			destructive: true,
-		});
-		if (!ok) return;
-
-		error = null;
-		// Optimistic, as the screenshot gallery's delete: off the list now, back
-		// at its own index if the request fails.
-		const index = myGuides.findIndex((g) => g.guide_id === draft.guide_id);
-		if (index === -1) return;
-		myGuides = myGuides.filter((g) => g.guide_id !== draft.guide_id);
-
-		try {
-			await cloudApi.deleteGuide(draft.guide_id);
-		} catch (err) {
-			myGuides = [...myGuides.slice(0, index), draft, ...myGuides.slice(index)];
-			if (err instanceof UnauthorizedError) {
-				// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic next-query construction; resolve()'s branded types don't admit dynamic search strings
-				await goto(loginBounce(page.url));
-				return;
-			}
-			error =
-				err instanceof ApiError ? err.message : "Couldn't delete the guide";
-		}
-	}
 </script>
+
+{#if isOwner}
+	<div class="mb-3 flex flex-wrap items-center justify-end gap-3">
+		{#if error}
+			<p class="text-sm font-bold text-danger">{error}</p>
+		{:else if atDraftCap}
+			<p class="text-sm text-gray-400">
+				You have {GUIDE_DRAFTS_MAX} unpublished drafts. Publish or delete one to start
+				another.
+			</p>
+		{/if}
+		<!-- PRIMARY_BTN's shape on the sunken step, the guide panels' colour:
+		     the tab's own background is PRIMARY_BTN's raised surface, so that
+		     button would show no fill here. -->
+		<button
+			type="button"
+			class="rounded bg-surface-sunken px-4 py-2 text-sm font-bold text-tan transition-colors hover:bg-surface-sunken-hover disabled:cursor-not-allowed disabled:opacity-50"
+			disabled={creating || atDraftCap}
+			onclick={create}
+		>
+			{creating ? "Starting…" : "New guide"}
+		</button>
+	</div>
+{/if}
+
+<!-- The headings name the two panels apart. A visitor, or an owner with no
+     drafts, has the one panel, which the tab's label already names. -->
+{#if drafts.length > 0}
+	<div
+		class="mb-4 rounded-lg p-4"
+		style="background-color: rgb(var(--color-surface-sunken));"
+	>
+		<h2 class="mb-3 text-base font-bold text-tan">Drafts</h2>
+		<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			{#each drafts as draft (draft.guide_id)}
+				<li>
+					<GuideCard guide={draft} />
+				</li>
+			{/each}
+		</ul>
+	</div>
+{/if}
 
 <div
 	class="rounded-lg p-4"
 	style="background-color: rgb(var(--color-surface-sunken));"
 >
-	{#if isOwner}
-		<div class="mb-3 flex flex-wrap items-center justify-end gap-3">
-			{#if error}
-				<p class="text-sm font-bold text-danger">{error}</p>
-			{:else if atDraftCap}
-				<p class="text-sm text-gray-400">
-					You have {GUIDE_DRAFTS_MAX} unpublished drafts. Publish or delete one to
-					start another.
-				</p>
-			{/if}
-			<button
-				type="button"
-				class={PRIMARY_BTN}
-				disabled={creating || atDraftCap}
-				onclick={create}
-			>
-				{creating ? "Starting…" : "New guide"}
-			</button>
-		</div>
-		{#if myGuides.length === 0}
-			<div class="py-8 text-center text-sm text-gray-400">
-				You haven't started a guide yet.
-			</div>
-		{:else}
-			<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-				{#each myGuides as guide (guide.guide_id)}
-					<li
-						class="flex h-full flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-raised p-3"
-					>
-						<div class="min-w-0">
-							<a
-								href={resolve("/guides/edit/[id]", { id: guide.guide_id })}
-								class="font-bold text-gray-200 hover:text-orange"
-							>
-								{guide.title || "Untitled guide"}
-							</a>
-							<p class="text-xs text-gray-400">
-								{#if guide.published}
-									Published {formatLongDate(
-										guide.published.published_at,
-										"UTC",
-									)}{guide.has_unpublished_changes
-										? " · unpublished changes"
-										: ""}
-								{:else}
-									Draft · edited {formatLongDate(guide.updated_at, "UTC")}
-								{/if}
-							</p>
-						</div>
-						{#if guide.published && guide.slug}
-							<a
-								href={resolve("/guides/[slug]", { slug: guide.slug })}
-								class="text-sm text-orange hover:underline"
-							>
-								View
-							</a>
-						{:else if !guide.published}
-							<button
-								type="button"
-								onclick={() => removeDraft(guide)}
-								aria-label="Delete"
-								title="Delete"
-								class="cursor-pointer text-red-400 transition-colors hover:text-red-300"
-							>
-								<TrashMark class="block h-3.5 w-3.5" />
-							</button>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		{/if}
-	{:else if guides.length === 0}
+	{#if drafts.length > 0}
+		<h2 class="mb-3 text-base font-bold text-tan">Published</h2>
+	{/if}
+	{#if published.length === 0}
 		<div class="py-8 text-center text-sm text-gray-400">No guides.</div>
 	{:else}
 		<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-			{#each guides as guide (guide.guide_id)}
+			{#each published as guide (guide.guide_id)}
 				<li>
 					<GuideCard {guide} />
 				</li>

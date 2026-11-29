@@ -23,7 +23,10 @@
 			<!-- Keyed on the guide, so moving between two guides' editors mounts a
 			     fresh editor rather than carrying one guide's state into the next. -->
 			{#key data.guide.guide_id}
-				<GuideEditor guide={data.guide} />
+				<GuideEditor
+					guide={data.guide}
+					guidesHref="{profileHref(data.user)}?tab=guides"
+				/>
 			{/key}
 		</div>
 	</div>

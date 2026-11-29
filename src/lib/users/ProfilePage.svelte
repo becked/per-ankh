@@ -40,9 +40,6 @@
 	// still replaces the list. Which is also what fills it when the tab is
 	// first opened: it arrives empty on every other tab.
 	let screenshots = $derived(data.screenshots);
-	// Writable derived for the same shape: the owner's draft delete takes the
-	// card off the list, and a new load replaces it.
-	let myGuides = $derived(data.myGuides);
 
 	// Seed the shared set the pin on each card reads with the viewer's own
 	// featured videos. Only the owner's Videos tab fetches them (see
@@ -328,7 +325,7 @@
 								     both lists are empty until then. -->
 								<GuidesTab
 									isOwner={data.isOwner}
-									bind:myGuides
+									myGuides={data.myGuides}
 									guides={data.guides}
 								/>
 							</Tabs.Content>

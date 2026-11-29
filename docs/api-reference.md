@@ -796,7 +796,7 @@ Accept the current rules text for screenshots and guides. `POST /v1/games/:id/sc
 The signed-in author's guides, drafts and published, most recently edited first.
 
 - **Auth:** Session.
-- **Response 200:** `{ guides: [{ guide_id, slug, title, rev, updated_at, published: { title, published_at, first_published_at } | null, has_unpublished_changes }] }` — `title` and `rev` are the working copy's; `published` is null for a draft.
+- **Response 200:** `{ guides: [{ guide_id, slug, title, rev, updated_at, published: { title, published_at, first_published_at } | null, has_unpublished_changes, excerpt }] }` — `title` and `rev` are the working copy's; `published` is null for a draft. `excerpt` is the card's, as on [`GET /v1/guides`](#get-v1guides): the published copy's for a published guide, the working copy's for a draft.
 - **Errors:** `401 UNAUTHORIZED`.
 - **Notes:** A taken-down guide is not listed: a takedown is not returned to its author. Uncapped; the drafts cap and the publish caps bound it.
 

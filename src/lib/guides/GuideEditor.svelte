@@ -17,6 +17,9 @@
 	//     downscaled to the stored variant game screenshots use, screened by
 	//     the same gate, and inserted with the address the Worker returns.
 	//
+	// Delete is beside Publish, for a draft or a published guide alike, and
+	// leaves the author on their Guides tab.
+	//
 	// The terms are prompted off the endpoints' 403 TERMS_NOT_ACCEPTED, the
 	// screenshot uploader's shape: the action that was refused runs again once
 	// the account accepts.
@@ -37,7 +40,7 @@
 		downscaleToStoredVariant,
 	} from "$lib/screenshots/downscale";
 	import Terms from "$lib/terms/Terms.svelte";
-	import { alertDialog } from "$lib/ui/confirm";
+	import { alertDialog, confirmDialog } from "$lib/ui/confirm";
 	import {
 		COMPACT_BTN,
 		INPUT_CLASS,
@@ -56,7 +59,10 @@
 	import { GUIDE_FRAME_CLASS, GUIDE_PAGE_CLASS } from "./classes";
 	import { guideSchemaExtensions } from "./editor-extensions";
 
-	let { guide: initial }: { guide: OwnGuide } = $props();
+	// `guidesHref` is the author's Guides tab, where a deleted guide leaves
+	// them.
+	let { guide: initial, guidesHref }: { guide: OwnGuide; guidesHref: string } =
+		$props();
 
 	// The guide's id and the revision the editor last saved. Not reactive:
 	// nothing renders them.
@@ -80,6 +86,7 @@
 	// renders it. autosave compares it across a save, and publish reports it.
 	let saveFailure: string | null = null;
 	let publishing = $state(false);
+	let deleting = $state(false);
 	let uploads = $state(0);
 
 	// The action TERMS_NOT_ACCEPTED refused, run again once the account
@@ -320,6 +327,42 @@
 		}
 	}
 
+	// ---------- Delete ----------
+
+	async function remove(): Promise<void> {
+		if (deleting) return;
+		const ok = await confirmDialog({
+			title: "Delete this guide?",
+			message: published
+				? "The guide, its page and its images are removed for good. Its address stops working."
+				: "The draft and its images are removed for good.",
+			confirmLabel: "Delete",
+			destructive: true,
+		});
+		if (!ok) return;
+		deleting = true;
+		try {
+			await cloudApi.deleteGuide(guideId);
+			// Nothing left to save: without this, leaving would flush unsaved
+			// edits to a guide that is gone.
+			if (saveTimer) clearTimeout(saveTimer);
+			dirty = false;
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller builds it from profileHref(), a resolve() result; lint can't see through the prop
+			await goto(guidesHref);
+		} catch (err) {
+			if (err instanceof UnauthorizedError) {
+				await bounceToLogin();
+				return;
+			}
+			alertDialog({
+				title: "Couldn't delete the guide",
+				message: err instanceof ApiError ? err.message : "Try again.",
+			});
+		} finally {
+			deleting = false;
+		}
+	}
+
 	async function agreeAndContinue(): Promise<void> {
 		const retry = termsRetry;
 		if (!retry) return;
@@ -486,6 +529,16 @@
 				onclick={publish}
 			>
 				{publishing ? "Publishing…" : published ? "Publish changes" : "Publish"}
+			</button>
+			<!-- PRIMARY_BTN's shape, filled with the red the confirm dialog's
+			     destructive action uses. -->
+			<button
+				type="button"
+				class="rounded bg-brown px-4 py-2 text-sm font-bold text-tan transition-colors hover:bg-brown/80 disabled:cursor-not-allowed disabled:opacity-50"
+				disabled={deleting || publishing}
+				onclick={remove}
+			>
+				{deleting ? "Deleting…" : "Delete"}
 			</button>
 		</div>
 		{#if published && hasUnpublished}
