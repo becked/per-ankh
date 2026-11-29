@@ -717,7 +717,7 @@ Everything a tournament page loads, in one read: the detail, the standings, the 
 
 - **Response 200:** `{ tournament: <GET /v1/tournaments/:slug body>, standings: <GET /v1/tournaments/:id/standings body>, bracket: <GET /v1/tournaments/:id/bracket body>, matches: <GET /v1/tournaments/:id/matches body's matches, unfiltered> }`. Each part is what its own endpoint returns to the same viewer, admin-only fields included.
 - **Errors:** `404 TOURNAMENT_NOT_FOUND` (missing, or setup-phase to a non-admin), `429 RATE_LIMIT_TOURNAMENT_VIEW`.
-- **Notes:** One `tournament_view` slot per read. The session, the rate-limit count and the tournament row are resolved once, and the bracket and the match list are serialized from one load of the matches. No query parameter chooses parts, so every caller asks for the same URL; the home page drops the bracket and keeps the pending matches itself.
+- **Notes:** One `tournament_view` slot per read. The session, the rate-limit count and the tournament row are resolved once, and the bracket and the match list are serialized from one load of the matches. No query parameter chooses parts, so every caller asks for the same URL; the home page ignores the bracket.
 
 ### `GET /v1/tournaments/:slug`
 Tournament detail.

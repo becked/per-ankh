@@ -8,9 +8,8 @@
 	// can't drift between the two. A match split across days contributes one row
 	// per sitting.
 	//
-	// `matches` arrives already narrowed to pending (+page.ts filters the page
-	// read's match list to that status), which is a no-op for liveAndUpcoming —
-	// partitionSchedule drops every other status itself.
+	// `matches` is the tournament's whole match list; partitionSchedule, inside
+	// liveAndUpcoming, keeps the pending ones.
 	//
 	// No horizon: the next few by time, however far out they are,
 	// because "nothing scheduled" and "nothing scheduled this week" are different

@@ -662,8 +662,7 @@ export async function handleTournamentDetail(
 // charge.
 //
 // One URL with no parameter choosing parts, so every caller asks for the same
-// response (issue #364). The home page ignores the bracket and keeps the
-// pending matches itself.
+// response (issue #364). The home page ignores the bracket.
 //
 // Two waves after the preamble: the admin check with every load that keys off
 // the tournament alone, then the lookups that key off the matches. The bracket

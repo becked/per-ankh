@@ -43,8 +43,7 @@ export interface FeaturedTournament {
 	matches: TournamentMatch[];
 }
 
-// The featured tournament, its standings and the still-unplayed half of its
-// match schedule.
+// The featured tournament, its standings and its match list.
 //
 // The page read, the one /tournaments/[slug]'s layout load makes: same URL, no
 // parameter choosing parts, so home and the layout ask for the same response
@@ -52,15 +51,13 @@ export interface FeaturedTournament {
 // it, which is the exception cloud/src/tournament/limits.ts names. The bracket
 // is in the response and unused here.
 //
-// Pending matches only: that is the whole schedule the Upcoming panel can ever
-// draw — partitionSchedule keeps pending matches and nothing else, so this is
-// that filter applied once in the load rather than a second, looser definition
-// of what counts. It does not shrink the document. SvelteKit serializes a
-// universal load's fetch responses into the server-rendered HTML, not what the
-// load returns, so the home page carries the page read's whole body: the
-// bracket and every decided match, and a decided match hauls the heaviest
-// `parts` of all. Issue #364 takes that cost for one URL shared with the
-// layout.
+// The match list goes to the Upcoming inset whole, as the overview's
+// TournamentUpNextPanel gets it: liveAndUpcoming keeps the pending matches
+// through partitionSchedule, the one definition of what the schedule holds.
+// The home page carries the page read's whole body in its server-rendered
+// HTML, the bracket and every decided match included, because SvelteKit
+// serializes a universal load's fetch responses rather than what the load
+// returns. Issue #364 takes that cost for one URL shared with the layout.
 //
 // Best-effort. A tournament that 404s (renamed, deleted, not yet created) and a
 // worker hiccup are the same answer here — the panel is absent and the row
@@ -73,11 +70,7 @@ async function loadFeaturedTournament(
 			FEATURED_TOURNAMENT_SLUG,
 			{ fetch },
 		);
-		return {
-			tournament,
-			standings,
-			matches: matches.filter((m) => m.status === "pending"),
-		};
+		return { tournament, standings, matches };
 	} catch {
 		return null;
 	}
