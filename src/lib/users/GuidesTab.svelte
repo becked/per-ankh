@@ -72,10 +72,10 @@
 				You haven't started a guide yet.
 			</div>
 		{:else}
-			<ul class="space-y-2">
+			<ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 				{#each myGuides as guide (guide.guide_id)}
 					<li
-						class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-raised p-3"
+						class="flex h-full flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-raised p-3"
 					>
 						<div class="min-w-0">
 							<a
@@ -112,9 +112,9 @@
 	{:else if guides.length === 0}
 		<div class="py-8 text-center text-sm text-gray-400">No guides.</div>
 	{:else}
-		<ul class="space-y-2">
+		<ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 			{#each guides as guide (guide.guide_id)}
-				<li class="rounded-lg bg-surface-raised p-3">
+				<li class="h-full rounded-lg bg-surface-raised p-3">
 					<a
 						href={resolve("/guides/[slug]", { slug: guide.slug })}
 						class="font-bold text-gray-200 hover:text-orange"
