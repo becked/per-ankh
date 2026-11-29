@@ -29,6 +29,7 @@ import {
 	IDENTITY_JOIN_SQL,
 	ONE_UPLOAD_PER_MATCH_SQL,
 	TOURNAMENT_GAME_IDS_SQL,
+	TOURNAMENT_PHASE_GAME_IDS_SQL,
 	compositionGameIdsSql,
 	dimensionByKey,
 	filterByKey,
@@ -172,6 +173,17 @@ function compileFilter(
 		const arms = filter.values.map((v) => {
 			binds.push(v);
 			return `g.game_id IN (${TOURNAMENT_GAME_IDS_SQL})`;
+		});
+		return arms.length === 1 ? arms[0] : `(${arms.join(" OR ")})`;
+	}
+
+	if (spec.type === "tournament_phase") {
+		// The games of completed matches in one phase, from the same module
+		// as the tournament predicate above and on the same played-match rule.
+		// The phase is bound, so a value naming none selects nothing.
+		const arms = filter.values.map((v) => {
+			binds.push(v);
+			return `g.game_id IN (${TOURNAMENT_PHASE_GAME_IDS_SQL})`;
 		});
 		return arms.length === 1 ? arms[0] : `(${arms.join(" OR ")})`;
 	}

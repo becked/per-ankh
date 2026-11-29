@@ -345,6 +345,16 @@ export const TOURNAMENT_GAME_IDS_SQL = `SELECT DISTINCT m.game_id FROM tournamen
 	 JOIN tournament_rounds r ON r.round_id = m.round_id
 	 WHERE r.tournament_id = ? AND ${PLAYED_MATCH_SQL}`;
 
+// The games of every tournament's completed matches in one phase — `swiss` or
+// `championship`, bound in place of the tournament id. The same played-match
+// rule as TOURNAMENT_GAME_IDS_SQL, so a phase narrows the games a tournament
+// question covers rather than reaching any the tournament filter would not.
+// The phase is the round's (tournament_rounds.phase); a match carries none of
+// its own.
+export const TOURNAMENT_PHASE_GAME_IDS_SQL = `SELECT DISTINCT m.game_id FROM tournament_matches m
+	 JOIN tournament_rounds r ON r.round_id = m.round_id
+	 WHERE r.phase = ? AND ${PLAYED_MATCH_SQL}`;
+
 // The tournaments a question can be asked about: the ones TOURNAMENT_GAME_IDS_SQL
 // would return a game for, newest first. Every other tournament is a filter
 // value that selects nothing — a setup-phase tournament has played no matches

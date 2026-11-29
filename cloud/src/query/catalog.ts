@@ -31,10 +31,12 @@
 // nobody can read; what is here is the subset that answers questions people
 // actually ask, and adding to it is a one-line change with a label attached.
 
+import { turnOrderPositionSql } from "../derive-turn-order";
 import {
 	compositionGameIdsSql,
 	noChallengeRunsSql,
 	TOURNAMENT_GAME_IDS_SQL,
+	TOURNAMENT_PHASE_GAME_IDS_SQL,
 	TOURNAMENT_ROSTER_SQL,
 } from "../games-scope";
 import { UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL } from "../online-ids";
@@ -205,6 +207,9 @@ export type Reach = "games" | "player" | "identity" | "source";
 // baked roster (family classes, opponent levels, techs) and are still zTypes.
 // `text` is the two columns that are genuinely free text: a seat's in-save
 // `player_name`, and the year off a save date.
+//
+// One `enum` column is not a zType: `turn_order`, whose three values are the
+// positions the stats Turn order tab rows are, labelled by its vocabulary.
 export type ValueType =
 	| "enum"
 	| "text"
@@ -213,6 +218,7 @@ export type ValueType =
 	| "date"
 	| "identity"
 	| "tournament"
+	| "tournament_phase"
 	| "game_mode";
 
 export interface CatalogDimension {
@@ -272,8 +278,8 @@ export interface CatalogFilter {
 	reach: Reach;
 	type: ValueType;
 	// The column expression a value is compared against. Absent for
-	// `tournament` and `game_mode`, whose predicates are subqueries rather
-	// than comparisons.
+	// `tournament`, `tournament_phase` and `game_mode`, whose predicates are
+	// subqueries rather than comparisons.
 	sql?: string;
 	vocabulary?: string;
 	ops: readonly FilterOp[];
@@ -355,6 +361,32 @@ const GAME_DIMENSIONS: CatalogDimension[] = [
 		type: "enum",
 		sql: "g.opponent_level",
 		vocabulary: "opponent_level",
+		filterable: true,
+	},
+	{
+		// "Turn Style" is the setup screen's label for the row
+		// (SETUP_PARAMETERS, $lib/generated/game-setup-sections). NULL where the
+		// blob carries no setup bag (below PARSER_VERSION 2.28.0), kept as its
+		// own row the way every value dimension's NULL is.
+		key: "turn_style",
+		label: "Turn style",
+		reach: "games",
+		type: "enum",
+		sql: "g.turn_style",
+		vocabulary: "turn_style",
+		filterable: true,
+	},
+	{
+		// How many turns opened simultaneously, 0 for none; NULL where the blob
+		// has no setup bag. The column is what the setup recorded, and the
+		// setting takes effect only in a network game (`Game.isSimultaneous`
+		// checks `isNetwork()` first). Across the 116 saves in
+		// test-data/saves/, all 16 with a value above zero are network games.
+		key: "simultaneous_turns",
+		label: "Simultaneous turns",
+		reach: "games",
+		type: "number",
+		sql: "g.simultaneous_turns",
 		filterable: true,
 	},
 	{
@@ -467,6 +499,21 @@ const GAME_FILTERS: CatalogFilter[] = [
 		ops: ["in"],
 	},
 	{
+		// Swiss or championship — the phase of the round a game's match was
+		// played in, so a question can be narrowed to playoff matches. A
+		// subquery over completed matches like `tournament` above
+		// (TOURNAMENT_PHASE_GAME_IDS_SQL), with the phase bound: a value naming
+		// no phase selects nothing, the answer any column comparison gives it.
+		// Composes with `tournament` by AND, so the two together are one
+		// event's playoffs.
+		key: "tournament_phase",
+		label: "Tournament phase",
+		reach: "games",
+		type: "tournament_phase",
+		vocabulary: "tournament_phase",
+		ops: ["in"],
+	},
+	{
 		// One key with both bounds rather than a `played_from` and a
 		// `played_to`: the column is the same and the operator is what tells
 		// the bounds apart, which is how `total_turns` already reads. A window
@@ -556,6 +603,20 @@ const PLAYER_DIMENSIONS: CatalogDimension[] = [
 		type: "enum",
 		sql: "ps.best_culture_level",
 		vocabulary: "culture_level",
+		filterable: true,
+	},
+	{
+		// Moved first, in between, or moved last — the stats Turn order tab's
+		// rows, from the same expression (turnOrderPositionSql), so a seat is in
+		// the same row on both surfaces. NULL where the seat has no position: a
+		// simultaneous game, or one whose blob cannot say. Composition is the
+		// `game_mode` filter, not a second grouping here.
+		key: "turn_order",
+		label: "Turn order",
+		reach: "player",
+		type: "enum",
+		sql: turnOrderPositionSql("ps"),
+		vocabulary: "turn_order",
 		filterable: true,
 	},
 	{
@@ -1349,5 +1410,6 @@ export function serializeCatalog(
 export {
 	compositionGameIdsSql,
 	TOURNAMENT_GAME_IDS_SQL,
+	TOURNAMENT_PHASE_GAME_IDS_SQL,
 	TOURNAMENT_ROSTER_SQL,
 };

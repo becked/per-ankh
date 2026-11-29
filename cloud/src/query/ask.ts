@@ -228,6 +228,7 @@ function filterValueNote(f: CatalogFilter): string {
 	switch (f.type) {
 		case "enum":
 		case "game_mode":
+		case "tournament_phase":
 			return `IDs from list ${f.vocabulary}`;
 		case "identity":
 			return "a player's name as the question writes it";
@@ -708,13 +709,15 @@ export async function checkAnswer(
 
 	for (const f of parsed.selection.filters) {
 		const spec = filterByKey(parsed.source, f.key);
-		if (spec?.type !== "enum") continue;
+		// The tournament phase is checked with the enums: its list is a
+		// client-side roster too, and a phase it lacks would select nothing.
+		if (spec?.type !== "enum" && spec?.type !== "tournament_phase") continue;
 		const roster = spec.vocabulary
 			? VOCABULARY_ROSTERS[spec.vocabulary]
 			: undefined;
 		if (!roster) {
-			// Unreachable while every enum filter names a vocabulary the rosters
-			// module defines — pinned in ask.test.ts. Refused rather than passed,
+			// Unreachable while every enum and phase filter names a vocabulary
+			// the rosters module defines — pinned in ask.test.ts. Refused rather than passed,
 			// because an unchecked value is the failure this check exists for.
 			return { ok: false, message: `Filter '${f.key}' has no list to check` };
 		}

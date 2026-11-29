@@ -473,6 +473,72 @@ describe("an average declares what it averages", () => {
 	});
 });
 
+describe("turn order questions", () => {
+	// Issue #390's cross-cuts: win rate by who moved first, narrowed to a
+	// tournament's playoff matches. Each case uploads its own match and
+	// narrows to it by game length, because this file's corpus grows across
+	// its cases. A duel with no team data ranks its seats by player index, so
+	// seat 0 moved first.
+	async function uploadMatch(xmlGameId: string, totalTurns: number) {
+		const res = await postMultipart({
+			path: "/v1/games",
+			form: await buildUploadFormData({
+				// The seat that moved last wins, so the answer can't be the
+				// fixture's default of seat 0 winning.
+				winnerIndex: 1,
+				match: { xmlGameId, totalTurns },
+			}),
+			as: alice,
+		});
+		expect(res.status).toBe(201);
+		return (await res.json<{ game_id: string }>()).game_id;
+	}
+
+	it("groups seats by where they sat in the turn order", async () => {
+		await uploadMatch("MATCH-TURN-ORDER", 410);
+		const rows = await rowsOf(
+			"source=player_summaries&dim=turn_order&measure=wins" +
+				"&f=total_turns:gte:400&f=total_turns:lte:420",
+		);
+		expect(rows).toEqual([
+			{ turn_order: "last", value: 1 },
+			{ turn_order: "first", value: 0 },
+		]);
+	});
+
+	it("narrows to the games of one tournament phase", async () => {
+		const gameId = await uploadMatch("MATCH-PLAYOFF", 430);
+		const t = await makeTournament({ name: "Phase Filter Open" });
+		await env.SHARE_DB.prepare(
+			`INSERT INTO tournament_rounds
+			   (round_id, tournament_id, phase, round_number, status)
+			 VALUES ('phase-r1', ?, 'championship', 1, 'complete')`,
+		)
+			.bind(t.tournamentId)
+			.run();
+		await env.SHARE_DB.prepare(
+			`INSERT INTO tournament_matches
+			   (match_id, round_id, slot_a_id, status, game_id)
+			 VALUES ('phase-m1', 'phase-r1', ?, 'complete', ?)`,
+		)
+			.bind(t.slotsByDivision.A[0].slotId, gameId)
+			.run();
+
+		const thisMatch = "&f=total_turns:gte:425&f=total_turns:lte:435";
+		expect(
+			await rowsOf(
+				"source=games&measure=matches&f=tournament_phase:in:championship" +
+					thisMatch,
+			),
+		).toEqual([{ value: 1 }]);
+		expect(
+			await rowsOf(
+				"source=games&measure=matches&f=tournament_phase:in:swiss" + thisMatch,
+			),
+		).toEqual([{ value: 0 }]);
+	});
+});
+
 describe("the corpus", () => {
 	it("is public games only", async () => {
 		await env.SHARE_DB.prepare("UPDATE games SET is_public = 0").run();
