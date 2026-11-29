@@ -19,6 +19,7 @@ import {
 	CLEF_MODEL,
 	readGuideAnswers,
 	REFUSAL_MESSAGES,
+	TEXT_QUESTION_IDS,
 	textGateTripped,
 	type TextQuestionId,
 } from "./clef";
@@ -580,6 +581,11 @@ export async function handlePublishGuide(
 			cors,
 			"CLASSIFIER_UNAVAILABLE",
 		);
+	}
+	// The scores, beside the verdict, so a refusal can be read against FAIL_AT
+	// without sending the text to Clef again.
+	for (const id of TEXT_QUESTION_IDS) {
+		setLogField(`guide_noul_${id}`, nouls[id]);
 	}
 	const tripped = textGateTripped(nouls);
 	setLogField("guide_verdict", tripped.length === 0 ? "pass" : "fail");
