@@ -366,7 +366,7 @@
 								disabled={saving}
 								onclick={save}
 							>
-								{saving ? "Saving…" : "Save"}
+								Save
 							</button>
 						</div>
 					</Panel>

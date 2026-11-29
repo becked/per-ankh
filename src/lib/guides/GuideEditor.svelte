@@ -48,7 +48,6 @@
 		SECONDARY_BTN,
 	} from "$lib/ui/classes";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
-	import { formatLongDate } from "$lib/utils/formatting";
 	import { loginBounce } from "$lib/utils/safe-next";
 	import {
 		GUIDE_TEXT_MAX,
@@ -79,8 +78,7 @@
 	let hasUnpublished = $state(initial.has_unpublished_changes);
 	let textLength = $state(0);
 
-	type SaveState =
-		"saved" | "pending" | "saving" | "failed" | "stale" | "too_long";
+	type SaveState = "saved" | "pending" | "failed" | "stale" | "too_long";
 	let saveState = $state<SaveState>("saved");
 	// Why the last save failed, until a save succeeds. Not reactive: nothing
 	// renders it. autosave compares it across a save, and publish reports it.
@@ -164,7 +162,6 @@
 		if (!doc) return false;
 		const body = { title, doc, rev };
 		dirty = false;
-		saveState = "saving";
 		let ok = false;
 		inFlight = (async () => {
 			try {
@@ -483,13 +480,12 @@
 			{
 				saved: null,
 				pending: "Unsaved changes",
-				saving: "Saving…",
 				failed: "Not saved",
 				stale: "Changed in another tab. Reload to keep editing.",
 				too_long: "Too long to save",
 			}[saveState],
 			uploads > 0
-				? `Uploading ${uploads === 1 ? "an image" : `${uploads} images`}…`
+				? `Uploading ${uploads === 1 ? "an image" : `${uploads} images`}`
 				: null,
 		]
 			.filter((part) => part != null)
@@ -528,7 +524,7 @@
 				disabled={!canPublish}
 				onclick={publish}
 			>
-				{publishing ? "Publishing…" : published ? "Publish changes" : "Publish"}
+				{published ? "Publish changes" : "Publish"}
 			</button>
 			<!-- PRIMARY_BTN's shape, filled with the red the confirm dialog's
 			     destructive action uses. -->
@@ -538,17 +534,9 @@
 				disabled={deleting || publishing}
 				onclick={remove}
 			>
-				{deleting ? "Deleting…" : "Delete"}
+				Delete
 			</button>
 		</div>
-		{#if published && hasUnpublished}
-			<p class="mt-2 text-sm text-gray-400">
-				Readers see the version published {formatLongDate(
-					published.published_at,
-					"UTC",
-				)}. Publish to replace it with this one.
-			</p>
-		{/if}
 	</PanelInset>
 
 	{#if termsRetry}
@@ -567,7 +555,7 @@
 					disabled={accepting}
 					onclick={agreeAndContinue}
 				>
-					{accepting ? "Continuing…" : "I agree — continue"}
+					I agree — continue
 				</button>
 				<button
 					type="button"
