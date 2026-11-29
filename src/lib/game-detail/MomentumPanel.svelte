@@ -13,8 +13,8 @@
 		CHART_ACCENT_COLOR,
 	} from "$lib/config";
 	import Chart from "$lib/Chart.svelte";
-	import { formatEnum, stripMarkup } from "$lib/utils/formatting";
 	import type { MomentumCurve, MomentumPoint } from "./momentum";
+	import { battlesFor, logRowsFor, type SummaryRow } from "./momentum-rows";
 	import type { DetailPlayer } from "./helpers";
 
 	let {
@@ -219,85 +219,15 @@
 	const fmtStat = (v: number, dp: number): string =>
 		dp ? v.toFixed(1) : Math.round(v).toLocaleString("en-US");
 
-	type SummaryRow = { kind: string; who: string | null; text: string };
-
-	// Battles aren't in the event log — derive them the owglick way, from
-	// military-power drops across the window. Both sides bleeding hard is a
-	// trade (named for who lost less); one side collapsing alone is an army
-	// destroyed.
-	function battlesFor(
-		p: MomentumPoint,
-		before: MomentumPoint | null,
-	): SummaryRow[] {
-		if (!before) return [];
-		const da = p.sa[3] - before.sa[3];
-		const db = p.sb[3] - before.sb[3];
-		const out: SummaryRow[] = [];
-		const f = (v: number): string => `${v > 0 ? "+" : ""}${Math.round(v)}`;
-		if (da < -25 && db < -25) {
-			if (Math.abs(da - db) < 15) {
-				out.push({
-					kind: "battle",
-					who: null,
-					text: `battle, even trade (${a.label} ${f(da)} · ${b.label} ${f(db)} power)`,
-				});
-			} else {
-				const [winner, wl, ll] =
-					da > db ? [a.label, da, db] : [b.label, db, da];
-				out.push({
-					kind: "battle",
-					who: winner,
-					text: `won the trade (${f(wl)} vs ${f(ll)} power)`,
-				});
-			}
-		} else if (da < -60 || db < -60) {
-			out.push({
-				kind: "battle",
-				who: da < db ? a.label : b.label,
-				text: `army destroyed (${f(Math.min(da, db))} power)`,
-			});
-		}
-		return out;
-	}
-
-	// Events logged in the window since the previous scored turn — data, not
-	// attribution.
-	const KIND: Record<string, string> = {
-		CITY_FOUNDED: "city",
-		WONDER_ACTIVITY: "wonder",
-		LAW_ADOPTED: "law",
-		TECH_DISCOVERED: "tech",
-		RELIGION_FOUNDED: "religion",
-		THEOLOGY_ESTABLISHED: "theology",
-		CHARACTER_SUCCESSION: "succession",
-		TEAM_DIPLOMACY: "war",
-		OCCURRENCE: "event",
-	};
-	// The turns these rows cover: everything after the previous scored point, up
-	// to this one. Adjacent points make that a single turn; a gap in the scored
-	// series (featsAt skips a turn when either side is missing power, orders or
-	// science) stretches it.
-	function logRowsFor(
-		p: MomentumPoint,
-		before: MomentumPoint | null,
-	): SummaryRow[] {
-		const from = before ? before.turn : p.turn - 1;
-		return eventLogs
-			.filter(
-				(e) => e.turn > from && e.turn <= p.turn && KIND[e.log_type] != null,
-			)
-			.slice(0, 4)
-			.map((e) => ({
-				kind: KIND[e.log_type],
-				who: e.player_name as string | null,
-				text: stripMarkup(e.description) || formatEnum(e.log_type, ""),
-			}));
-	}
-
+	// The turn summary: the battles, then at most four logged rows for the
+	// window (momentum-rows.ts, which the Worker's summary shares).
 	const summaryFor = (
 		p: MomentumPoint,
 		before: MomentumPoint | null,
-	): SummaryRow[] => [...battlesFor(p, before), ...logRowsFor(p, before)];
+	): SummaryRow[] => [
+		...battlesFor(p, before, { a: a.label, b: b.label }),
+		...logRowsFor(p, before, eventLogs).slice(0, 4),
+	];
 
 	const summaryRows = $derived(summaryFor(pt, prev));
 

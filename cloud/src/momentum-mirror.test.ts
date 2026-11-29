@@ -1,13 +1,17 @@
-// Regeneration test: cloud/src/momentum.ts is GENERATED from the frontend's
-// src/lib/game-detail/momentum.ts by scripts/momentum-mirror.ts — re-run the
-// transform here and assert the on-disk mirror matches byte-for-byte, the
-// same guarantee the generated weights table has. The rest are model
-// invariants the scorer must hold regardless of the fitted numbers.
+// Regeneration test: cloud/src/momentum.ts, momentum-swings.ts and
+// momentum-rows.ts are GENERATED from their frontend sources under
+// src/lib/game-detail/ by scripts/momentum-mirror.ts — re-run the transform
+// here and assert each on-disk mirror matches byte-for-byte, the same
+// guarantee the generated weights table has. The rest are model invariants the
+// scorer must hold regardless of the fitted numbers.
 // (`node:fs` / `import.meta.url` typed by test-node.d.ts — the worker
 // tsconfig has no Node types; this file runs on Vitest's Node pool.)
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { mirrorMomentumSource } from "../../scripts/momentum-mirror";
+import {
+	MOMENTUM_MIRRORS,
+	mirrorMomentumSource,
+} from "../../scripts/momentum-mirror";
 import { momentumCurve as cloudCurve, type MomentumInput } from "./momentum";
 
 function fixture(): MomentumInput {
@@ -103,16 +107,26 @@ function constantLeadFixture(): MomentumInput {
 }
 
 describe("momentum mirror", () => {
-	it("is exactly what the transform produces from the frontend scorer", () => {
-		const front = readFileSync(
-			new URL("../../src/lib/game-detail/momentum.ts", import.meta.url),
-			"utf8",
-		);
-		const mirror = readFileSync(
-			new URL("./momentum.ts", import.meta.url),
-			"utf8",
-		);
-		expect(mirror).toBe(mirrorMomentumSource(front));
+	// The specs carry repo-relative paths; this file is two levels below the
+	// repo root.
+	const repoFile = (path: string): string =>
+		readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+
+	for (const spec of MOMENTUM_MIRRORS) {
+		it(`${spec.mirror} is exactly what the transform produces from ${spec.front}`, () => {
+			expect(repoFile(spec.mirror)).toBe(
+				mirrorMomentumSource(spec, repoFile(spec.front)),
+			);
+		});
+	}
+
+	it("refuses a $lib import it has no rewrite for", () => {
+		const spec = MOMENTUM_MIRRORS.find(
+			(s) => s.front === "src/lib/game-detail/momentum-swings.ts",
+		)!;
+		expect(() =>
+			mirrorMomentumSource(spec, `import { x } from "$lib/config";\n`),
+		).toThrow(/\$lib/);
 	});
 
 	it("is antisymmetric — swapping sides gives 1 − p", () => {

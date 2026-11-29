@@ -41,8 +41,10 @@
 // smoothed SD table, and MOMENTUM_MODEL_VERSION. The scoring code that
 // consumes these lives in src/lib/game-detail/momentum.ts; its Worker mirror
 // cloud/src/momentum.ts is also GENERATED here (scripts/momentum-mirror.ts is
-// the transform), so the two can't drift. `--mirror-only` regenerates just
-// the mirror, no corpus needed.
+// the transform), so the two can't drift — as are the mirrors of the swing
+// selector (momentum-swings.ts) and the panel's turn summary rows
+// (momentum-rows.ts), which the Worker's momentum summary reads. `--mirror-only`
+// regenerates just the mirrors, no corpus needed.
 //
 // The validation suite runs here and FAILS THE BAKE on violation:
 //   - Coverage: the median first scored turn must be early (Gotcha 1 — an
@@ -66,7 +68,7 @@ import { fileURLToPath } from "node:url";
 
 import { format as prettierFormat, resolveConfig } from "prettier";
 
-import { mirrorMomentumSource } from "./momentum-mirror";
+import { MOMENTUM_MIRRORS, mirrorMomentumSource } from "./momentum-mirror";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, "..");
@@ -74,15 +76,15 @@ const OUTPUTS = [
 	resolve(REPO_ROOT, "src/lib/generated/momentum.ts"),
 	resolve(REPO_ROOT, "cloud/src/generated/momentum.ts"),
 ];
-const SCORER = resolve(REPO_ROOT, "src/lib/game-detail/momentum.ts");
-const MIRROR_OUT = resolve(REPO_ROOT, "cloud/src/momentum.ts");
-
 async function emitMirror(): Promise<void> {
-	const front = await readFile(SCORER, "utf-8");
-	await writeFile(MIRROR_OUT, mirrorMomentumSource(front));
-	console.log(
-		`bake-momentum: mirrored ${SCORER.replace(REPO_ROOT + "/", "")} → ${MIRROR_OUT.replace(REPO_ROOT + "/", "")}`,
-	);
+	for (const spec of MOMENTUM_MIRRORS) {
+		const front = await readFile(resolve(REPO_ROOT, spec.front), "utf-8");
+		await writeFile(
+			resolve(REPO_ROOT, spec.mirror),
+			mirrorMomentumSource(spec, front),
+		);
+		console.log(`bake-momentum: mirrored ${spec.front} → ${spec.mirror}`);
+	}
 }
 
 // Bump when the model form changes (dimensions, buckets, standardisation) —

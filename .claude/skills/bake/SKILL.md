@@ -54,7 +54,7 @@ npm run bake:atlas-pool        # atlas-pool.ts (src/ AND cloud/src/; needs an ow
 npm run bake:family-pools      # cloud/src/generated/family-pools.ts — each nation's
                                # family pool, the baseline every cut rate is measured against
 npm run bake:owtt              # owtt.ts (needs a local owtt checkout, OWTT_DIR)
-npm run bake:momentum          # momentum.ts (src/ AND cloud/src/; fits on a local blob corpus)
+npm run bake:momentum          # momentum.ts (src/ AND cloud/src/; fits on a local blob corpus); --mirror-only regenerates the Worker's momentum*.ts mirrors
 npm run bake:family-opinion    # family-opinion.ts (opinion bands + their city-upkeep effect)
 npm run bake:character-opinion # character-opinion.ts (the coefficients a character's opinion
                                # of their own leader is summed from, and the bands that sum

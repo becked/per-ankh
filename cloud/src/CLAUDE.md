@@ -14,7 +14,7 @@ The friction on past contributions was consistency, not correctness. Before addi
 
 ## Generated files
 
-`cloud/src/generated/*` and `cloud/src/momentum.ts` are written by `scripts/bake-*.ts` — never edit them by hand. `momentum.ts` mirrors the frontend scorer `src/lib/game-detail/momentum.ts`; edit that file and regenerate with `npm run bake:momentum -- --mirror-only` (a regeneration test fails on drift).
+`cloud/src/generated/*`, `cloud/src/momentum.ts`, `cloud/src/momentum-swings.ts` and `cloud/src/momentum-rows.ts` are written by `scripts/bake-*.ts` — never edit them by hand. The three `momentum*.ts` files mirror their namesakes under `src/lib/game-detail/` (the scorer, the swing selector and the panel's turn summary rows); edit those and regenerate with `npm run bake:momentum -- --mirror-only` (a regeneration test fails on drift).
 
 ## Link-preview card (`cloud/src/og-card/`)
 

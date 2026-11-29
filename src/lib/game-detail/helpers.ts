@@ -21,6 +21,7 @@ import {
 	toRomanNumeral,
 	characterName,
 	nationName,
+	playerLabels,
 } from "$lib/utils/formatting";
 import { toRgba } from "$lib/utils/color";
 import {
@@ -924,17 +925,16 @@ export function resolvePlayers(
 		const key = byId.get(id)!.nation ?? "";
 		nationCounts.set(key, (nationCounts.get(key) ?? 0) + 1);
 	}
+	const labels = playerLabels(order.map((id) => ({ id, ...byId.get(id)! })));
 
 	return order.map((id, ordinal) => {
 		const { playerName, nation } = byId.get(id)!;
 		const collides = (nationCounts.get(nation ?? "") ?? 0) > 1;
-		const base = nationName(nation);
-		const name = playerName.length > 0 ? playerName : `#${id}`;
 		return {
 			playerId: id,
 			playerName,
 			nation,
-			label: collides ? `${base} (${name})` : base,
+			label: labels[ordinal],
 			color: collides
 				? getChartColor(ordinal)
 				: getNationChartColor(nation, ordinal),
