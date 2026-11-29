@@ -11,6 +11,7 @@ import { WONDER_EMPTY_MESSAGE } from "./wonders";
 export const CATEGORIES: Array<{ id: StatsCategory; label: string }> = [
 	{ id: "yields", label: "Yields" },
 	{ id: "length", label: "Game length" },
+	{ id: "turn-order", label: "Turn order" },
 	{ id: "nations", label: "Nations" },
 	{ id: "leaders", label: "Leaders" },
 	{ id: "wonders", label: "Wonders" },
@@ -105,6 +106,18 @@ export const CHART_SPECS: ChartSpec[] = [
 		// panel-rendered anchors — never reaches. A bundle cached before the field
 		// existed is caught by GameLengthPanel's own null branch instead.
 		hasData: (b) => b.turnLength != null,
+	},
+	// Turn order — category anchor only; rendered by TurnOrderPanel (the
+	// composition switch and the turn-style and opening chips that cut one
+	// outcome chart). A per-seat fact rather than a per-game one, so it is a
+	// category of its own rather than a second chart under Game length.
+	{
+		id: "turn-order",
+		category: "turn-order",
+		title: "Turn order",
+		// Required by ChartSpec but never evaluated, as for the other
+		// panel-rendered anchors: TurnOrderPanel carries its own empty state.
+		hasData: (b) => b.turnOrder.length > 0,
 	},
 	// Laws — category anchor only; rendered by LawsStatsPanel (one nation
 	// selector driving both the law-adoption and opening-sequence charts).

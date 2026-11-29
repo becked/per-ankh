@@ -17,6 +17,25 @@ export interface YieldCohort {
 	series: Record<string, { rate: YieldBand; cumulative: YieldBand }>;
 }
 
+// A seat's place in the turn order: first and last exist in every game, and
+// every seat between them is one value.
+export type TurnOrderPosition = "first" | "between" | "last";
+
+// One cell of the turn-order outcome table: the focal seats of decided games
+// sharing a composition, turn style, opening and position. The Turn order tab
+// sums the cells its selection keeps.
+export interface TurnOrderCell {
+	// A game matching no composition (two humans and any AI) is in no cell.
+	composition: Exclude<GlobalSlice, "all">;
+	turn_style: Nullable<string>;
+	simultaneous_opening: Nullable<boolean>;
+	position: TurnOrderPosition;
+	games: number;
+	wins: number;
+	// `wins` split by the game's victory type; the values sum to `wins`.
+	victories: Record<string, number>;
+}
+
 export interface ChartBundleMeta {
 	// Number of games aggregated (after visibility / scope filtering).
 	game_count: number;
@@ -261,6 +280,9 @@ export interface ChartBundleCore {
 		rate: number;
 	}>;
 
+	// Decided games only; a seat with no turn position is in no cell.
+	turnOrder: TurnOrderCell[];
+
 	techFirst: Array<{ nation: string; tech: string; count: number }>;
 
 	techTiming: Array<{
@@ -355,6 +377,7 @@ export type StatsCategory =
 	| "family-fielded"
 	| "yields"
 	| "length"
+	| "turn-order"
 	| "laws"
 	| "cities"
 	| "tech"

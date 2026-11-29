@@ -18,6 +18,7 @@
 	import LawsStatsPanel from "./LawsStatsPanel.svelte";
 	import LeadersStatsPanel from "./LeadersStatsPanel.svelte";
 	import TechStatsPanel from "./TechStatsPanel.svelte";
+	import TurnOrderPanel from "./TurnOrderPanel.svelte";
 	import { CHART_THEME, COMMON_GRID } from "./charts/helpers";
 	import { CATEGORIES, CHART_SPECS } from "./charts/registry";
 	import {
@@ -40,8 +41,8 @@
 	// uploader-focal bundle has one seat per game ("Games"); a humans-focal one
 	// has a seat per human player ("Players"), where a one-duel corpus counts 2.
 	// Forwarded to YieldsStatsPanel, which is where the tournament stats page
-	// passes its own, and to LawsStatsPanel, whose opening-law counts are one
-	// per focal seat too.
+	// passes its own, and to LawsStatsPanel and TurnOrderPanel, whose counts
+	// are one per focal seat too.
 	//
 	// loadRecords — the Records tab's own fetch, since its payload is not in the
 	// bundle. The caller owns it because only the caller knows which corpus it
@@ -169,6 +170,8 @@
 				<YieldsStatsPanel {bundle} {countLabel} toolbarFlush />
 			{:else if section.id === "length"}
 				<GameLengthPanel {bundle} />
+			{:else if section.id === "turn-order"}
+				<TurnOrderPanel {bundle} {countLabel} />
 			{:else if section.id === "records"}
 				<RecordsPanel
 					load={loadRecords}
