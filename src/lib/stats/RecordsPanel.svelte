@@ -19,7 +19,7 @@
 	import { Toolbar } from "bits-ui";
 	import { resolve } from "$app/paths";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
-	import { TOGGLE_ITEM_CLASS } from "$lib/ui/classes";
+	import { STICKY_TOOLBAR_CLASS, TOGGLE_ITEM_CLASS } from "$lib/ui/classes";
 	import CountRow from "$lib/ui/CountRow.svelte";
 	import { nationName } from "$lib/utils/formatting";
 	import { YIELD_SERIES } from "./charts/yields";
@@ -165,7 +165,7 @@
 {:else}
 	<section class="mb-6">
 		<Toolbar.Root
-			class="sticky top-1 z-10 mb-3 flex w-fit flex-wrap items-center gap-3 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg {toolbarFlush
+			class="{STICKY_TOOLBAR_CLASS} mb-3 flex-wrap gap-3 {toolbarFlush
 				? '-ml-4'
 				: ''}"
 		>

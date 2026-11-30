@@ -53,8 +53,9 @@
 	// hands the panel a new closure and it refetches.
 	//
 	// controls — the caller's corpus controls, rendered under the category
-	// tabs at the right. /stats passes its facet row here. Above the tabs, the row read as
-	// part of the page header rather than as a filter on every category.
+	// tabs at the right. /stats passes its facet row here. Above the tabs, the
+	// row read as part of the page header rather than as a filter on every
+	// category.
 	let {
 		bundle,
 		loadRecords,

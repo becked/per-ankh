@@ -717,8 +717,9 @@ export async function checkAnswer(
 			: undefined;
 		if (!roster) {
 			// Unreachable while every enum and phase filter names a vocabulary
-			// the rosters module defines — pinned in ask.test.ts. Refused rather than passed,
-			// because an unchecked value is the failure this check exists for.
+			// the rosters module defines — pinned in ask.test.ts. Refused rather
+			// than passed, because an unchecked value is the failure this check
+			// exists for.
 			return { ok: false, message: `Filter '${f.key}' has no list to check` };
 		}
 		const unknown = f.values.filter((v) => !roster.options.includes(v));

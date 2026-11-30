@@ -11,6 +11,7 @@
 	// pick. The reset is deferred (tick) so it doesn't fight bits-ui's commit.
 	import { Select } from "bits-ui";
 	import { tick, type Snippet } from "svelte";
+	import { TOGGLE_ITEM_SIZE_CLASS } from "./classes";
 	import {
 		type SelectOption,
 		type SelectOptions,
@@ -60,10 +61,10 @@
 		// order they are written in — `px-2` is emitted after `px-1.5`, so a
 		// caller's override loses to the default it meant to replace.
 		compact?: boolean;
-		// The trigger at TOGGLE_ITEM_CLASS's padding and type ($lib/ui/classes),
-		// for a dropdown that sits beside a toggle group in a toolbar, so the
-		// two stand at one height (the stats Turn order panel). A named size
-		// for the reason `compact` is one.
+		// The trigger at TOGGLE_ITEM_SIZE_CLASS ($lib/ui/classes), the toggle
+		// items' padding and type, for a dropdown that sits beside a toggle
+		// group in a toolbar, so the two stand at one height (the stats Turn
+		// order panel). A named size for the reason `compact` is one.
 		toggleSize?: boolean;
 		// Drops the trigger's black border, for a trigger that sits in a
 		// framed toolbar rather than in a form (the stats Turn order panel).
@@ -111,7 +112,7 @@
 			: 'border border-black'} {compact
 			? 'px-1.5 py-0.5 text-[11px]'
 			: toggleSize
-				? 'px-2.5 py-1 text-xs'
+				? TOGGLE_ITEM_SIZE_CLASS
 				: 'px-2 py-1.5 text-xs'} {klass}"
 	>
 		<span

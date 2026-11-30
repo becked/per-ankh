@@ -108,9 +108,9 @@ export const CHART_SPECS: ChartSpec[] = [
 		hasData: (b) => b.turnLength != null,
 	},
 	// Turn order — category anchor only; rendered by TurnOrderPanel (the
-	// composition switch and the turn-style and opening chips that cut one
-	// outcome chart). A per-seat fact rather than a per-game one, so it is a
-	// category of its own rather than a second chart under Game length.
+	// turn-style dropdown and the game mode toggle that cut one outcome
+	// chart). A per-seat fact rather than a per-game one, so it is a category
+	// of its own rather than a second chart under Game length.
 	{
 		id: "turn-order",
 		category: "turn-order",

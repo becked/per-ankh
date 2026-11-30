@@ -32,9 +32,12 @@ export type TurnOrderComposition = TurnOrderCell["composition"];
 const UNKNOWN = "unknown";
 const NOT_RECORDED = "Not recorded";
 
-// The dropdown's every-style option. Its value is Select's placeholderValue,
-// which the dropdown hands back as null.
-const ALL_STYLES: SelectOption = { value: "", label: "All" };
+// The dropdown's every-style option. It has a value of its own rather than
+// Select's placeholderValue, because the trigger dims the placeholder as if
+// nothing were chosen, and All is a choice. The panel maps it to a null
+// turnStyle. No TURNSTYLE_ token is spelled this way.
+export const ALL_TURN_STYLES = "all";
+const ALL_STYLES: SelectOption = { value: ALL_TURN_STYLES, label: "All" };
 
 export interface TurnOrderSelection {
 	composition: TurnOrderComposition;
@@ -128,9 +131,12 @@ function victoryKeys(rows: readonly TurnOrderRow[]): string[] {
 	return [...known, ...extra.sort()];
 }
 
-// Each victory type's segment colour: a fixed pick from SERIES_COLORS, the
-// law and tech charts' palette, so a type keeps its colour whatever the
-// selection holds. Losses stay LOSS_COLOR, the red every win/loss chart uses.
+// Each victory type's segment colour: a fixed YIELD_COLORS entry, so a type
+// keeps its colour whatever the selection holds. Losses stay LOSS_COLOR, the
+// red every win/loss chart uses. SERIES_COLORS (the law and tech charts'
+// palette) holds these entries too, but they were checked against each
+// other and the loss red on their own, below, so they don't follow a
+// change to that list.
 //
 // Picked by how often each type wins. The four common types (Conquest,
 // Points, Ambition, Double) and the loss red sit at least 0.085 apart in
@@ -186,7 +192,7 @@ export function turnOrderOption(
 		keepOrder: true,
 		winsBy: {
 			keys: victoryKeys(rows),
-			label: (victory) => `${victoryLabel(victory)} Win`,
+			label: (victory) => `${victoryLabel(victory)} Victory`,
 			color: victoryColor,
 			wins: (row, victory) => row.victories[victory] ?? 0,
 		},

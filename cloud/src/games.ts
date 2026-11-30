@@ -4318,9 +4318,8 @@ export async function handleAdminListAllGames(
 // games row's identity and owner state — created_at, is_public, display_name,
 // user_nation/won — untouched: it deletes and rebuilds the derived child rows,
 // and rewrites only the games column derived from the blob alone that a
-// backfill needs (turn_style). Used to backfill columns
-// added after a game was uploaded (e.g. game_player_turn.points). Audited as
-// 'admin_reindex'.
+// backfill needs (turn_style). Used to backfill columns added after a game
+// was uploaded (e.g. game_player_turn.points). Audited as 'admin_reindex'.
 //
 // The other admin endpoint reachable without a session: `./per-ankh admin
 // reindex-all` posts here with ADMIN_CLI_TOKEN (siteAdminActor,

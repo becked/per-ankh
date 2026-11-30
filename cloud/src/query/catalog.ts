@@ -181,10 +181,11 @@ export const PLAYER_ROSTER_SQL = `SELECT ud.user_id, ${displayNameSql("ud")} AS 
 // snapshot, 178 of 910 public matches have more than one upload.
 // `turn_style` disagrees the parser-version way: on 19 of those matches one
 // upload is below PARSER_VERSION 2.28.0, which carries no setup bag and
-// stores NULL, and another is at or above it and stores the value. On 9 of the 19 the pick is the NULL upload. `tournament_phase`, like
-// `tournament`, selects the one upload a tournament match links. Of the 122
-// games linked to completed matches, 10 lost the pick to another upload of the
-// same match, so an average or a sum narrowed to a tournament leaves those 10
+// stores NULL, and another is at or above it and stores the value. On 9 of
+// the 19 the pick is the NULL upload. `tournament_phase`, like `tournament`,
+// selects the one upload a tournament match links. Of the 122 games linked
+// to completed matches, 10 lost the pick to another upload of the same
+// match, so an average or a sum narrowed to a tournament leaves those 10
 // matches out.
 //
 // ROW_NUMBER rather than a self-join on `games`: the NOT EXISTS spelling reads

@@ -27,10 +27,11 @@
 
 	import { Toolbar } from "bits-ui";
 	import ChartContainer from "$lib/ChartContainer.svelte";
-	import { TOGGLE_ITEM_CLASS } from "$lib/ui/classes";
+	import { STICKY_TOOLBAR_CLASS, TOGGLE_ITEM_CLASS } from "$lib/ui/classes";
 	import Select from "$lib/ui/Select.svelte";
 	import { barChartHeight } from "./charts/helpers";
 	import {
+		ALL_TURN_STYLES,
 		TURN_ORDER_TITLE,
 		turnOrderCompositions,
 		turnOrderOption,
@@ -95,15 +96,15 @@
 	</p>
 {:else}
 	<Toolbar.Root
-		class="sticky top-1 z-10 mb-4 flex w-fit flex-wrap items-center gap-3 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg {toolbarFlush
+		class="{STICKY_TOOLBAR_CLASS} mb-4 flex-wrap gap-3 {toolbarFlush
 			? '-ml-4'
 			: ''}"
 	>
 		<span class="flex items-center gap-2">
 			<span class="text-xs text-tan">Turn style</span>
 			<Select
-				value={turnStyle ?? ""}
-				onChange={(v) => (chosenStyle = v)}
+				value={turnStyle ?? ALL_TURN_STYLES}
+				onChange={(v) => (chosenStyle = v === ALL_TURN_STYLES ? null : v)}
 				options={styleOptions}
 				ariaLabel="Turn style"
 				borderless

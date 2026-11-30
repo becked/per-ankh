@@ -59,6 +59,11 @@ export const ROW_QUIET_ACTION_BTN =
 export const PROFILE_PANEL_HEADING_CLASS =
 	"mb-3 text-sm font-bold uppercase tracking-wide text-tan";
 
+// The padding and type size of a TOGGLE_ITEM_CLASS item, on its own so
+// Select's `toggleSize` trigger reads it too and a dropdown in the same
+// toolbar stands at the items' height.
+export const TOGGLE_ITEM_SIZE_CLASS = "px-2.5 py-1 text-xs";
+
 // One item of a thumbless segmented group: off sits at the panel's surface, on
 // fills to the step above it. `SegmentedChips` ($lib/ui/SegmentedChips.svelte)
 // is the component form. The two Yields mode toggles
@@ -66,10 +71,19 @@ export const PROFILE_PANEL_HEADING_CLASS =
 // stats Records toggles ($lib/stats/RecordsPanel.svelte) and the stats Turn
 // order game mode toggle ($lib/stats/TurnOrderPanel.svelte) read the tokens
 // directly because their groups are markup on a Toolbar rather than a
-// ToggleGroup of their own. Select's `toggleSize` matches this padding
-// and type, for a dropdown in the same toolbar.
-export const TOGGLE_ITEM_CLASS =
-	"px-2.5 py-1 text-xs text-tan transition-colors data-[state=off]:bg-surface data-[state=on]:bg-surface-raised";
+// ToggleGroup of their own. Its padding and type are TOGGLE_ITEM_SIZE_CLASS,
+// which Select's `toggleSize` reads too.
+export const TOGGLE_ITEM_CLASS = `${TOGGLE_ITEM_SIZE_CLASS} text-tan transition-colors data-[state=off]:bg-surface data-[state=on]:bg-surface-raised`;
+
+// The frame of a sticky control bar over a chart tab: the stats Yields,
+// Records and Turn order toolbars, the stats nation selector
+// ($lib/stats/NationSelect.svelte) and game detail's Yields toolbar. Each
+// mount adds its own bottom margin, gap and wrapping, and `-ml-4` where it
+// sits flush in a padded container (`toolbarFlush`). Those stay out of this
+// string because a second `mb-*` or `gap-*` competes with this one on
+// emission order rather than replacing it.
+export const STICKY_TOOLBAR_CLASS =
+	"sticky top-1 z-10 flex w-fit items-center rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
 
 // ─── The framed table ────────────────────────────────────────────────
 //

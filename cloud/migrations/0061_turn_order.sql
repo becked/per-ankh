@@ -8,9 +8,11 @@
 -- games.turn_style is the setup bag's `@TurnStyle`, verbatim. It is NULL for
 -- a blob below PARSER_VERSION 2.28.0, which has no bag.
 --
--- player_summaries.turn_position is the seat's 1-based place in the turn-1
--- order and turn_position_count is how many places its game has: its seats,
--- or its teams in a team game that moves team by team. Both are NULL under
+-- player_summaries.turn_position is the seat's 1-based place in the order of
+-- the first turn played in sequence: turn 1, or the first turn after the
+-- simultaneous turns when the Simultaneous Turns setting is on.
+-- turn_position_count is how many places its game has: its seats, or its
+-- teams in a team game that moves team by team. Both are NULL under
 -- TURNSTYLE_SIMULTANEOUS, for a game with more than two seats and no team
 -- data (a blob below 2.31.0), and for a team game with no recorded style.
 --

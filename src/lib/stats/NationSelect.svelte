@@ -15,6 +15,7 @@
 	// below.
 
 	import { Select } from "bits-ui";
+	import { STICKY_TOOLBAR_CLASS } from "$lib/ui/classes";
 	import { nationLabel } from "./charts/helpers";
 
 	let {
@@ -31,11 +32,7 @@
 	} = $props();
 </script>
 
-<div
-	class="sticky top-1 z-10 mb-4 flex w-fit items-center gap-2 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg {toolbarFlush
-		? '-ml-4'
-		: ''}"
->
+<div class="{STICKY_TOOLBAR_CLASS} mb-4 gap-2 {toolbarFlush ? '-ml-4' : ''}">
 	<Select.Root
 		type="single"
 		{value}
