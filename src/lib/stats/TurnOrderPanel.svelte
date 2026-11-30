@@ -110,6 +110,7 @@
 			onChange={(v) => (chosenStyle = v)}
 			options={styleOptions}
 			ariaLabel="Turn style"
+			borderless
 		/>
 	</div>
 

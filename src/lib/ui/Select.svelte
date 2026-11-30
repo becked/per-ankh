@@ -30,6 +30,7 @@
 		icon,
 		matchTriggerWidth = false,
 		compact = false,
+		borderless = false,
 	}: {
 		value: string;
 		// eslint-disable-next-line no-unused-vars -- parameter in callback signature
@@ -58,6 +59,11 @@
 		// order they are written in — `px-2` is emitted after `px-1.5`, so a
 		// caller's override loses to the default it meant to replace.
 		compact?: boolean;
+		// Drops the trigger's black border, for a trigger that sits in a
+		// framed toolbar rather than in a form (the stats Turn order panel).
+		// A named variant for the reason `compact` is one: `border-0` passed
+		// through `class` competes with `border` on emission order.
+		borderless?: boolean;
 	} = $props();
 
 	// Writable derived: tracks the parent's `value`, but stays reassignable so
@@ -94,7 +100,9 @@
 >
 	<Select.Trigger
 		aria-label={ariaLabel}
-		class="flex cursor-pointer items-center justify-between gap-2 rounded border border-black bg-surface-raised text-tan disabled:opacity-50 {compact
+		class="flex cursor-pointer items-center justify-between gap-2 rounded bg-surface-raised text-tan disabled:opacity-50 {borderless
+			? ''
+			: 'border border-black'} {compact
 			? 'px-1.5 py-0.5 text-[11px]'
 			: 'px-2 py-1.5 text-xs'} {klass}"
 	>
