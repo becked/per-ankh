@@ -28,6 +28,7 @@ import { noChallengeRunsSql } from "../games-scope";
 import {
 	IDENTITY_JOIN_SQL,
 	ONE_UPLOAD_PER_MATCH_SQL,
+	SEAT_KEY_SQL,
 	TOURNAMENT_GAME_IDS_SQL,
 	TOURNAMENT_PHASE_GAME_IDS_SQL,
 	compositionGameIdsSql,
@@ -76,7 +77,7 @@ function countSqlFor(measure: CatalogMeasure, source: QuerySource): string {
 		case "match":
 			return "COUNT(DISTINCT g.xml_game_id)";
 		case "seat":
-			return "COUNT(DISTINCT g.xml_game_id || ':' || ps.player_index)";
+			return `COUNT(DISTINCT ${SEAT_KEY_SQL})`;
 		case "event":
 			return `COUNT(DISTINCT ${source.eventKeySql})`;
 		case "save":

@@ -272,8 +272,9 @@ export interface CatalogMeasure {
 	//   both absent ⇒ a count of distinct `unit`s;
 	//   `agg`       ⇒ that aggregate over the expression, with `unit` saying
 	//                 what one contributing row is;
-	//   `countSql`  ⇒ a complete aggregate expression, for the one measure
-	//                 that is a count with a predicate rather than either.
+	//   `countSql`  ⇒ a complete aggregate expression, for the two measures
+	//                 neither other shape expresses: a count with a predicate
+	//                 (`wins`) and a ratio of two counts (`win_rate`).
 	//
 	// Adding a function to this union is a type error in
 	// `needsOneUploadPerMatch` (compile.ts) until it says whether the new
@@ -656,6 +657,13 @@ const PLAYER_DIMENSIONS: CatalogDimension[] = [
 	},
 ];
 
+// One seat of one match, keyed on the save's own id so both uploads of a
+// match are one seat. The `seat` unit counts it (countSqlFor, compile.ts), and
+// `wins` and `win_rate` below count it under a predicate, so the three agree
+// on which seats there are.
+export const SEAT_KEY_SQL = "g.xml_game_id || ':' || ps.player_index";
+const SEATS_WON_SQL = `COUNT(DISTINCT CASE WHEN ps.is_winner = 1 THEN ${SEAT_KEY_SQL} END)`;
+
 const PLAYER_MEASURES: CatalogMeasure[] = [
 	{
 		// Named for what it counts, which is runs and not people: the `seat`
@@ -679,8 +687,22 @@ const PLAYER_MEASURES: CatalogMeasure[] = [
 		// expresses. SUM(ps.is_winner) would be the obvious spelling and is
 		// wrong here for the reason the unit exists: a seat appears twice when
 		// its match was uploaded twice, and summing the flag counts it twice.
-		countSql:
-			"COUNT(DISTINCT CASE WHEN ps.is_winner = 1 THEN g.xml_game_id || ':' || ps.player_index END)",
+		countSql: SEATS_WON_SQL,
+	},
+	{
+		// `wins` over `seats` for the same rows, so a row's rate is those two
+		// measures divided. A percentage rather than a fraction because the
+		// results table prints a non-integer to one decimal place
+		// (formatMeasure, src/lib/query/QueryResults.svelte), which would show
+		// 0.42 as 0.4. Both counts are DISTINCT on the seat key, so a match
+		// uploaded twice is one seat in each and the rate needs no
+		// one-upload-per-match narrowing. The ask prompt names it as the one
+		// ratio a selection can express.
+		key: "win_rate",
+		label: "Win rate (%)",
+		reach: "player",
+		unit: "seat",
+		countSql: `100.0 * ${SEATS_WON_SQL} / COUNT(DISTINCT ${SEAT_KEY_SQL})`,
 	},
 	{
 		key: "avg_points",

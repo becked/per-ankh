@@ -271,6 +271,26 @@ export const QUESTIONS: EvalQuestion[] = [
 			],
 		},
 	},
+	{
+		id: "assyria-win-rate",
+		question: "What's Assyria's win rate?",
+		expected: {
+			selections: [
+				"source=player_summaries&measure=win_rate&f=nation:in:NATION_ASSYRIA",
+			],
+		},
+	},
+	{
+		// Either the rate per position or the first mover's alone answers it.
+		id: "duel-first-mover",
+		question: "Does moving first win duels?",
+		expected: {
+			selections: [
+				"source=player_summaries&dim=turn_order&measure=win_rate&f=game_mode:in:duel",
+				"source=player_summaries&measure=win_rate&f=game_mode:in:duel&f=turn_order:in:first",
+			],
+		},
+	},
 
 	// ── Not expressible ──
 	{
@@ -284,8 +304,9 @@ export const QUESTIONS: EvalQuestion[] = [
 		expected: { unsupported: true },
 	},
 	{
-		id: "assyria-win-rate",
-		question: "What's Assyria's win rate?",
+		// A ratio that is not a win rate: conquests over decided duels.
+		id: "duel-conquest-share",
+		question: "What percentage of duels end in conquest?",
 		expected: { unsupported: true },
 	},
 	{

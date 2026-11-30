@@ -514,6 +514,18 @@ describe("turn order questions", () => {
 		]);
 	});
 
+	it("answers a win rate by turn order as a percentage", async () => {
+		await uploadMatch("MATCH-TURN-ORDER-RATE", 470);
+		const rows = await rowsOf(
+			"source=player_summaries&dim=turn_order&measure=win_rate" +
+				"&f=total_turns:gte:465&f=total_turns:lte:475",
+		);
+		expect(rows).toEqual([
+			{ turn_order: "last", value: 100 },
+			{ turn_order: "first", value: 0 },
+		]);
+	});
+
 	it("puts an FFA's middle seat between its first and last", async () => {
 		// Three seats on three teams is not a team game, so the seats move in
 		// index order and seat 1, the winner, moved between the other two.

@@ -104,4 +104,4 @@ These are checked in this order, before any model call.
 ### Other notes
 
 - The question text goes into the access log, so a player's name can end up there.
-- `npm run eval:ask` runs a 32-question test set. In the 2026-11-17 eval, Flash passed 95 of 96 across three runs, at about $0.003 per question.
+- `npm run eval:ask` runs a 35-question test set. In the 2026-11-29 eval, Flash with no reasoning passed 105 of 105 across three runs, at about $0.0034 per question.

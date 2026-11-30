@@ -211,6 +211,14 @@ describe("measure units", () => {
 		expect(sql).not.toContain("SUM(ps.is_winner)");
 	});
 
+	it("divides the wins count by the seats count for a win rate", () => {
+		const sql = flat(compile("source=player_summaries&measure=win_rate").sql);
+		expect(sql).toContain(
+			"100.0 * COUNT(DISTINCT CASE WHEN ps.is_winner = 1 THEN g.xml_game_id || ':' || ps.player_index END)" +
+				" / COUNT(DISTINCT g.xml_game_id || ':' || ps.player_index)",
+		);
+	});
+
 	it("keys an event on the source's own grain", () => {
 		expect(
 			flat(compile("source=wonder_events&measure=wonders_built").sql),
