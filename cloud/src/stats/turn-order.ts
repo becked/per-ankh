@@ -1,5 +1,5 @@
 // How the corpus's focal seats fared by where they sat in the turn order
-// (issue #390), cut by composition, turn style and simultaneous opening.
+// (issue #390), cut by composition and turn style.
 //
 // The position is stored per seat at upload and reindex
 // (cloud/src/derive-turn-order.ts cites the game rules), so this is a tally:
@@ -11,7 +11,6 @@
 // first and a last mover, so those two rows compare across seat counts, and
 // every seat between them is the third.
 
-import { simultaneousOpening } from "../derive-turn-order";
 import type { GameComposition } from "../games-scope";
 import type { TurnOrderCell, TurnOrderPosition } from "./types";
 
@@ -25,8 +24,6 @@ export interface TurnOrderSeatRow {
 	// cloud/src/schemas/game.ts), and the column is written from it.
 	victory_type: string | null;
 	turn_style: string | null;
-	simultaneous_turns: number | null;
-	game_mode: string | null;
 }
 
 // `compositions` maps a game to its roster composition
@@ -41,14 +38,12 @@ export function buildTurnOrder(
 		if (!decided.has(r.game_id)) continue;
 		const composition = compositions.get(r.game_id);
 		if (composition === undefined || r.turn_order === null) continue;
-		const opening = simultaneousOpening(r.simultaneous_turns, r.game_mode);
-		const key = [composition, r.turn_style, opening, r.turn_order].join("|");
+		const key = [composition, r.turn_style, r.turn_order].join("|");
 		let cell = cells.get(key);
 		if (!cell) {
 			cell = {
 				composition,
 				turn_style: r.turn_style,
-				simultaneous_opening: opening,
 				position: r.turn_order,
 				games: 0,
 				wins: 0,

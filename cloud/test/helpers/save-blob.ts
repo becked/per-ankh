@@ -230,9 +230,8 @@ export interface UploadFixtureOpts {
 	// error.
 	readonly teams?: readonly number[];
 	// Setup attributes merged into both copies of the setup bag over the
-	// default `OpponentLevel` — `TurnStyle` and `SimultaneousTurns` for the
-	// turn-order columns. The default bag carries neither, which models a save
-	// with no simultaneous opening and no recorded style.
+	// default `OpponentLevel` — `TurnStyle` for the turn-order columns. The
+	// default bag carries no style, which models a save that recorded none.
 	readonly setupParameters?: Readonly<Record<string, string>>;
 	// The save's identity and progress, for challenge-map tests: a map is a
 	// turn-1 save that isn't over, and a run of it carries the map's

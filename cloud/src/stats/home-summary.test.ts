@@ -166,7 +166,6 @@ function bundle(over: Partial<ChartBundleCore> = {}): ChartBundleCore {
 			{
 				composition: "duel",
 				turn_style: "TURNSTYLE_STRICT",
-				simultaneous_opening: false,
 				position: "first",
 				games: 60,
 				wins: 27,

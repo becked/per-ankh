@@ -101,8 +101,6 @@ interface BaseRow {
 	turn_order: TurnOrderPosition | null;
 	victory_type: string | null;
 	turn_style: string | null;
-	simultaneous_turns: number | null;
-	game_mode: string | null;
 }
 
 // One raw game_player_turn row (a single game's focal player at one turn),
@@ -333,7 +331,7 @@ async function loadBaseRows(
 			        ps.is_winner,
 			        g.user_nation, g.total_turns,
 			        ${turnOrderPositionSql("ps")} AS turn_order,
-			        g.victory_type, g.turn_style, g.simultaneous_turns, g.game_mode
+			        g.victory_type, g.turn_style
 			 FROM player_summaries ps
 			 JOIN games g ON g.game_id = ps.game_id
 			 WHERE ps.is_human = 1

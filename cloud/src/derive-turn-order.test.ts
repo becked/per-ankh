@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	simultaneousOpening,
-	turnPositions,
-	turnSettings,
-	type TurnOrderSeat,
-} from "./derive-turn-order";
+import { turnPositions, type TurnOrderSeat } from "./derive-turn-order";
 
 const seats = (...teams: Array<number | null | undefined>): TurnOrderSeat[] =>
 	teams.map((team_id, player_index) =>
@@ -13,35 +8,6 @@ const seats = (...teams: Array<number | null | undefined>): TurnOrderSeat[] =>
 
 const asObject = (m: Map<number, { position: number; count: number }>) =>
 	Object.fromEntries(m);
-
-describe("turnSettings", () => {
-	it("reads the style and the opening length from the bag", () => {
-		expect(
-			turnSettings({
-				TurnStyle: "TURNSTYLE_TIGHT",
-				SimultaneousTurns: "10",
-			}),
-		).toEqual({ turnStyle: "TURNSTYLE_TIGHT", simultaneousTurns: 10 });
-	});
-
-	it("reads a bag without SimultaneousTurns as no opening", () => {
-		expect(turnSettings({ TurnStyle: "TURNSTYLE_STRICT" })).toEqual({
-			turnStyle: "TURNSTYLE_STRICT",
-			simultaneousTurns: 0,
-		});
-	});
-
-	it("reads no bag as unknown, not as zero", () => {
-		expect(turnSettings(undefined)).toEqual({
-			turnStyle: null,
-			simultaneousTurns: null,
-		});
-		expect(turnSettings(null)).toEqual({
-			turnStyle: null,
-			simultaneousTurns: null,
-		});
-	});
-});
 
 describe("turnPositions", () => {
 	it("ranks the seats of a duel", () => {
@@ -118,25 +84,5 @@ describe("turnPositions", () => {
 				.size,
 		).toBe(0);
 		expect(turnPositions(seats(0, 1, null), "TURNSTYLE_TIGHT").size).toBe(0);
-	});
-});
-
-describe("simultaneousOpening", () => {
-	it("is an opening only in a network game", () => {
-		expect(simultaneousOpening(10, "NETWORK")).toBe(true);
-		expect(simultaneousOpening(10, "LAN")).toBe(true);
-		expect(simultaneousOpening(10, "SERVER")).toBe(true);
-		expect(simultaneousOpening(10, "PLAY_BY_CLOUD")).toBe(false);
-		expect(simultaneousOpening(10, "HOTSEAT")).toBe(false);
-	});
-
-	it("is no opening at zero turns, whatever the mode", () => {
-		expect(simultaneousOpening(0, "NETWORK")).toBe(false);
-		expect(simultaneousOpening(0, null)).toBe(false);
-	});
-
-	it("is unknown without a turn count, or with a count and no mode", () => {
-		expect(simultaneousOpening(null, "NETWORK")).toBeNull();
-		expect(simultaneousOpening(10, null)).toBeNull();
 	});
 });

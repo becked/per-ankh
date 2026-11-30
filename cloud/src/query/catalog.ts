@@ -179,10 +179,9 @@ export const PLAYER_ROSTER_SQL = `SELECT ud.user_id, ${displayNameSql("ud")} AS 
 //
 // The game-grain filters issue #390 added disagree too. In the 2026-11-29
 // snapshot, 178 of 910 public matches have more than one upload.
-// `turn_style` and `simultaneous_turns` disagree the parser-version way: on
-// 19 of those matches one upload is below PARSER_VERSION 2.28.0, which carries
-// no setup bag and stores NULL, and another is at or above it and stores the
-// value. On 9 of the 19 the pick is the NULL upload. `tournament_phase`, like
+// `turn_style` disagrees the parser-version way: on 19 of those matches one
+// upload is below PARSER_VERSION 2.28.0, which carries no setup bag and
+// stores NULL, and another is at or above it and stores the value. On 9 of the 19 the pick is the NULL upload. `tournament_phase`, like
 // `tournament`, selects the one upload a tournament match links. Of the 122
 // games linked to completed matches, 10 lost the pick to another upload of the
 // same match, so an average or a sum narrowed to a tournament leaves those 10
@@ -386,19 +385,6 @@ const GAME_DIMENSIONS: CatalogDimension[] = [
 		type: "enum",
 		sql: "g.turn_style",
 		vocabulary: "turn_style",
-		filterable: true,
-	},
-	{
-		// How many turns opened simultaneously, 0 for none; NULL where the blob
-		// has no setup bag. The column is what the setup recorded, and the
-		// setting takes effect only in a network game (`Game.isSimultaneous`
-		// checks `isNetwork()` first). Across the 116 saves in
-		// test-data/saves/, all 16 with a value above zero are network games.
-		key: "simultaneous_turns",
-		label: "Simultaneous turns",
-		reach: "games",
-		type: "number",
-		sql: "g.simultaneous_turns",
 		filterable: true,
 	},
 	{

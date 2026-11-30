@@ -46,11 +46,9 @@ async function upload(
 }
 
 async function gameColumns(gameId: string) {
-	return env.SHARE_DB.prepare(
-		"SELECT turn_style, simultaneous_turns FROM games WHERE game_id = ?",
-	)
+	return env.SHARE_DB.prepare("SELECT turn_style FROM games WHERE game_id = ?")
 		.bind(gameId)
-		.first<{ turn_style: string | null; simultaneous_turns: number | null }>();
+		.first<{ turn_style: string | null }>();
 }
 
 // [position, count] per seat, in seat order.
@@ -77,13 +75,12 @@ describe("turn order on upload", () => {
 		const owner = await makeUser({ discordUsername: "turn-order-teams" });
 		const gameId = await upload(
 			owner,
-			{ TurnStyle: "TURNSTYLE_TEAMS", SimultaneousTurns: "10" },
+			{ TurnStyle: "TURNSTYLE_TEAMS" },
 			TEAMS_2V2,
 		);
 
 		expect(await gameColumns(gameId)).toEqual({
 			turn_style: "TURNSTYLE_TEAMS",
-			simultaneous_turns: 10,
 		});
 		expect(await seatPositions(gameId)).toEqual([
 			[1, 2],
@@ -103,7 +100,6 @@ describe("turn order on upload", () => {
 
 		expect(await gameColumns(gameId)).toEqual({
 			turn_style: "TURNSTYLE_STRICT",
-			simultaneous_turns: 0,
 		});
 		expect(await seatPositions(gameId)).toEqual([
 			[1, 4],
@@ -127,18 +123,18 @@ describe("turn order on upload", () => {
 });
 
 describe("turn order on reindex", () => {
-	it("rebuilds all four columns from the blob", async () => {
+	it("rebuilds all three columns from the blob", async () => {
 		const owner = await makeUser({ discordUsername: "turn-order-reindex" });
 		const gameId = await upload(
 			owner,
-			{ TurnStyle: "TURNSTYLE_TEAMS", SimultaneousTurns: "5" },
+			{ TurnStyle: "TURNSTYLE_TEAMS" },
 			TEAMS_2V2,
 		);
 
 		// A game stored before migration 0061: every column NULL.
 		await env.SHARE_DB.batch([
 			env.SHARE_DB.prepare(
-				"UPDATE games SET turn_style = NULL, simultaneous_turns = NULL WHERE game_id = ?",
+				"UPDATE games SET turn_style = NULL WHERE game_id = ?",
 			).bind(gameId),
 			env.SHARE_DB.prepare(
 				`UPDATE player_summaries SET turn_position = NULL,
@@ -155,7 +151,6 @@ describe("turn order on reindex", () => {
 
 		expect(await gameColumns(gameId)).toEqual({
 			turn_style: "TURNSTYLE_TEAMS",
-			simultaneous_turns: 5,
 		});
 		expect(await seatPositions(gameId)).toEqual([
 			[1, 2],

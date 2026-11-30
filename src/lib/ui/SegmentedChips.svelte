@@ -13,8 +13,7 @@
 	// the stats one's toolbar holds two more multi-select groups on the same
 	// tokens. Those tokens are TOGGLE_ITEM_CLASS, read from $lib/ui/classes by
 	// all three, so the shape has one definition even where the markup does
-	// not. The stats Turn order panel's turn-style and simultaneous-turns
-	// chips are the component's other consumer.
+	// not.
 	//
 	// Unlike SegmentedSwitch, the lit item can be toggled back off. bits-ui
 	// reports that as the empty string and this hands back `null`, which is

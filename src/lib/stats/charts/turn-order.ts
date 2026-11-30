@@ -1,16 +1,17 @@
 // Turn order tab: how the focal seats fared by where they sat in the turn
 // order (issue #390), wins split by the victory they were won with.
 //
-// The bundle carries cells — one per composition × turn style × opening ×
-// position — and the panel's selection sums the ones it keeps, so every
-// combination of the composition switch and the two chip groups is answered
-// from the bundle in hand.
+// The bundle carries cells — one per composition × turn style × position —
+// and the panel's selection sums the ones it keeps, so every
+// combination of the composition switch and the turn-style dropdown is
+// answered from the bundle in hand.
 
 import { getSeriesColor, tooltipHeading } from "$lib/config";
 import type { ChartOption } from "$lib/echarts";
 import { SETUP_VALUE_ORDER } from "$lib/generated/setup-value-order";
 import { VICTORY_ORDERING } from "$lib/generated/victory-ordering";
 import { setupValueName } from "$lib/map-settings";
+import type { SelectOption } from "$lib/ui/types";
 import {
 	formatEnum,
 	formatFraction,
@@ -23,38 +24,24 @@ import { winLossStackedOption, type WinLossRow } from "./helpers";
 
 export type TurnOrderComposition = TurnOrderCell["composition"];
 
-// The chip key for a cell whose style or opening the blob could not record.
-// It is a value of its own on both chip groups, and the chips need a string
-// for it; no TURNSTYLE_ token is spelled this way. Its label is Explore's for
-// the same NULL (QueryResults.svelte).
+// The option value for a cell whose style the blob could not record. It is an
+// option of its own in the turn-style dropdown, and the dropdown needs a
+// string for it; no TURNSTYLE_ token is spelled this way. Its label is
+// Explore's for the same NULL (QueryResults.svelte).
 const UNKNOWN = "unknown";
 const NOT_RECORDED = "Not recorded";
 
-export type OpeningKey = "yes" | "no" | typeof UNKNOWN;
+// The dropdown's every-style option. Its value is Select's placeholderValue,
+// which the dropdown hands back as null.
+const ALL_STYLES: SelectOption = { value: "", label: "All" };
 
 export interface TurnOrderSelection {
 	composition: TurnOrderComposition;
-	// A turn-style chip key, or null for every style.
+	// A turn-style option value, or null for every style.
 	turnStyle: string | null;
-	// An opening chip key, or null for every opening.
-	opening: OpeningKey | null;
-}
-
-export interface TurnOrderChip<K extends string> {
-	key: K;
-	label: string;
 }
 
 const styleKey = (style: string | null): string => style ?? UNKNOWN;
-
-const openingKey = (opening: boolean | null): OpeningKey =>
-	opening === null ? UNKNOWN : opening ? "yes" : "no";
-
-const OPENING_CHIPS: readonly TurnOrderChip<OpeningKey>[] = [
-	{ key: "yes", label: "Yes" },
-	{ key: "no", label: "No" },
-	{ key: UNKNOWN, label: NOT_RECORDED },
-];
 
 // The compositions the bundle has cells for, widest first — the /stats slice
 // selector's order.
@@ -66,13 +53,13 @@ export function turnOrderCompositions(
 	);
 }
 
-// The turn styles one composition's cells carry, in the setup screen's order
-// and under the game's names for them ("Strict (Players)", not "Strict").
-// Not recorded goes last.
-export function turnStyleChips(
+// The every-style option, then the turn styles one composition's cells carry,
+// in the setup screen's order and under the game's names for them
+// ("Strict (Players)", not "Strict"). Not recorded goes last.
+export function turnStyleOptions(
 	cells: readonly TurnOrderCell[],
 	composition: TurnOrderComposition,
-): TurnOrderChip<string>[] {
+): SelectOption[] {
 	const present = new Set(
 		cells
 			.filter((c) => c.composition === composition)
@@ -85,24 +72,13 @@ export function turnStyleChips(
 		// A style the bake does not list sorts after the ones it does.
 		return i === -1 ? order.length : i;
 	};
-	return [...present]
+	const styles = [...present]
 		.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
 		.map((key) => ({
-			key,
+			value: key,
 			label: key === UNKNOWN ? NOT_RECORDED : setupValueName(key, "TURNSTYLE_"),
 		}));
-}
-
-export function openingChips(
-	cells: readonly TurnOrderCell[],
-	composition: TurnOrderComposition,
-): TurnOrderChip<OpeningKey>[] {
-	const present = new Set(
-		cells
-			.filter((c) => c.composition === composition)
-			.map((c) => openingKey(c.simultaneous_opening)),
-	);
-	return OPENING_CHIPS.filter((chip) => present.has(chip.key));
+	return [ALL_STYLES, ...styles];
 }
 
 export interface TurnOrderRow extends WinLossRow {
@@ -120,9 +96,7 @@ export function turnOrderRows(
 	const kept = cells.filter(
 		(c) =>
 			c.composition === sel.composition &&
-			(sel.turnStyle === null || styleKey(c.turn_style) === sel.turnStyle) &&
-			(sel.opening === null ||
-				openingKey(c.simultaneous_opening) === sel.opening),
+			(sel.turnStyle === null || styleKey(c.turn_style) === sel.turnStyle),
 	);
 	return TURN_ORDER_POSITIONS.flatMap((position) => {
 		let games = 0;

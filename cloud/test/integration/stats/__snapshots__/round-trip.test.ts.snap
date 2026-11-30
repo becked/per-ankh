@@ -633,7 +633,6 @@ exports[`chart bundle round-trip > builds the all-humans bundle from the same co
       "composition": "duel",
       "games": 2,
       "position": "first",
-      "simultaneous_opening": false,
       "turn_style": null,
       "victories": {
         "VICTORY_AMBITION": 1,
@@ -644,7 +643,6 @@ exports[`chart bundle round-trip > builds the all-humans bundle from the same co
       "composition": "duel",
       "games": 2,
       "position": "last",
-      "simultaneous_opening": false,
       "turn_style": null,
       "victories": {
         "VICTORY_AMBITION": 1,
@@ -4918,7 +4916,6 @@ exports[`chart bundle round-trip > builds the user bundle from the fixture corpu
       "composition": "duel",
       "games": 2,
       "position": "first",
-      "simultaneous_opening": false,
       "turn_style": null,
       "victories": {
         "VICTORY_AMBITION": 1,

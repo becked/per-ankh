@@ -17,22 +17,20 @@
 	// would repeat that page-level facet, which is why StatsView's
 	// showNationSelect drops the per-nation dropdowns there.
 	//
-	// toolbarFlush pulls the sticky chip toolbar out of a container's px-4, as
+	// toolbarFlush pulls the sticky toolbar out of a container's px-4, as
 	// it does on the sibling panels: StatsView pads its tab content and opts
 	// in, and the unpadded tournament stats page leaves it off.
 
 	import ChartContainer from "$lib/ChartContainer.svelte";
-	import SegmentedChips from "$lib/ui/SegmentedChips.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
+	import Select from "$lib/ui/Select.svelte";
 	import { barChartHeight } from "./charts/helpers";
 	import {
-		openingChips,
 		TURN_ORDER_TITLE,
 		turnOrderCompositions,
 		turnOrderOption,
 		turnOrderRows,
-		turnStyleChips,
-		type OpeningKey,
+		turnStyleOptions,
 		type TurnOrderComposition,
 	} from "./charts/turn-order";
 	import { compositionLabel } from "./global-facets";
@@ -60,30 +58,23 @@
 	// rather than lighting nothing.
 	let chosenComposition = $state<TurnOrderComposition | null>(null);
 	let chosenStyle = $state<string | null>(null);
-	let chosenOpening = $state<OpeningKey | null>(null);
 
 	const composition = $derived(
 		chosenComposition !== null && compositions.includes(chosenComposition)
 			? chosenComposition
 			: (compositions[0] ?? null),
 	);
-	const styleChips = $derived(
-		composition === null ? [] : turnStyleChips(cells, composition),
-	);
-	const openings = $derived(
-		composition === null ? [] : openingChips(cells, composition),
+	const styleOptions = $derived(
+		composition === null ? [] : turnStyleOptions(cells, composition),
 	);
 	const turnStyle = $derived(
-		styleChips.some((c) => c.key === chosenStyle) ? chosenStyle : null,
-	);
-	const opening = $derived(
-		openings.some((c) => c.key === chosenOpening) ? chosenOpening : null,
+		styleOptions.some((o) => o.value === chosenStyle) ? chosenStyle : null,
 	);
 
 	const rows = $derived(
 		composition === null
 			? []
-			: turnOrderRows(cells, { composition, turnStyle, opening }),
+			: turnOrderRows(cells, { composition, turnStyle }),
 	);
 
 	// Sized for every position whatever the selection holds, so switching
@@ -109,28 +100,17 @@
 	{/if}
 
 	<div
-		class="sticky top-1 z-10 mb-4 flex w-fit flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg {toolbarFlush
+		class="sticky top-1 z-10 mb-4 flex w-fit items-center gap-2 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg {toolbarFlush
 			? '-ml-4'
 			: ''}"
 	>
-		<div class="flex items-center gap-2">
-			<span class="text-xs text-tan">Turn style</span>
-			<SegmentedChips
-				items={styleChips}
-				value={turnStyle}
-				onChange={(key) => (chosenStyle = key)}
-				ariaLabel="Turn style"
-			/>
-		</div>
-		<div class="flex items-center gap-2">
-			<span class="text-xs text-tan">Simultaneous turns</span>
-			<SegmentedChips
-				items={openings}
-				value={opening}
-				onChange={(key) => (chosenOpening = key)}
-				ariaLabel="Simultaneous turns"
-			/>
-		</div>
+		<span class="text-xs text-tan">Turn style</span>
+		<Select
+			value={turnStyle ?? ""}
+			onChange={(v) => (chosenStyle = v)}
+			options={styleOptions}
+			ariaLabel="Turn style"
+		/>
 	</div>
 
 	{#if rows.length > 0}

@@ -8,8 +8,6 @@ const row = (over: Partial<TurnOrderSeatRow>): TurnOrderSeatRow => ({
 	turn_order: "first",
 	victory_type: "VICTORY_POINTS",
 	turn_style: "TURNSTYLE_STRICT",
-	simultaneous_turns: 0,
-	game_mode: "NETWORK",
 	...over,
 });
 
@@ -47,7 +45,6 @@ describe("buildTurnOrder", () => {
 			{
 				composition: "duel",
 				turn_style: "TURNSTYLE_STRICT",
-				simultaneous_opening: false,
 				position: "first",
 				games: 3,
 				wins: 2,
@@ -56,7 +53,6 @@ describe("buildTurnOrder", () => {
 			{
 				composition: "duel",
 				turn_style: "TURNSTYLE_STRICT",
-				simultaneous_opening: false,
 				position: "last",
 				games: 3,
 				wins: 1,
@@ -86,22 +82,20 @@ describe("buildTurnOrder", () => {
 		expect(cells).toEqual([]);
 	});
 
-	it("keys a cell on style and opening, unknowns included", () => {
+	it("keys a cell on style, an unknown style included", () => {
 		const cells = buildTurnOrder(
 			[
-				row({ turn_style: null, simultaneous_turns: null }),
-				row({ simultaneous_turns: 10 }),
-				row({ simultaneous_turns: 10, game_mode: "PLAY_BY_CLOUD" }),
+				row({ turn_style: null }),
+				row({}),
+				row({ turn_style: "TURNSTYLE_TIGHT" }),
 			],
 			new Set(["g1"]),
 			DUELS,
 		);
-		expect(
-			cells.map((c) => [c.turn_style, c.simultaneous_opening, c.games]),
-		).toEqual([
-			[null, null, 1],
-			["TURNSTYLE_STRICT", true, 1],
-			["TURNSTYLE_STRICT", false, 1],
+		expect(cells.map((c) => [c.turn_style, c.games])).toEqual([
+			[null, 1],
+			["TURNSTYLE_STRICT", 1],
+			["TURNSTYLE_TIGHT", 1],
 		]);
 	});
 });

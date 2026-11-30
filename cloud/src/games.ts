@@ -80,7 +80,7 @@ import {
 	derivePlayerSummary,
 } from "./derive-player-summary";
 import { deriveLeaderReigns } from "./derive-leader-reigns";
-import { blobTurnSettings } from "./derive-turn-order";
+import { blobTurnStyle } from "./derive-turn-order";
 import { invalidateStatsCache } from "./stats/cache";
 import { chunk, CHUNK_SIZE } from "./stats/aggregate";
 import { getBlobCached, invalidateBlob, readBlob } from "./blob-cache";
@@ -505,10 +505,9 @@ function buildGameRow(inp: GameRowInputs): {
 	// a blob below 2.28.0 carries no bag and writes null, the same value it
 	// wrote for a save that never set the attribute.
 	const opponentLevel = md.setup_parameters?.OpponentLevel ?? null;
-	// Turn style and simultaneous opening, from the same bag. The admin
-	// reindex writes them through the same reader, so a backfill and an upload
-	// agree.
-	const { turnStyle, simultaneousTurns } = blobTurnSettings(blob);
+	// Turn style, from the same bag. The admin reindex writes it through the
+	// same reader, so a backfill and an upload agree.
+	const turnStyle = blobTurnStyle(blob);
 
 	const roster = blob.player_roster as PlayerRosterEntry[];
 	const { userNation, userWon } = deriveUploaderColumns(
@@ -535,7 +534,7 @@ function buildGameRow(inp: GameRowInputs): {
 			sql: `INSERT OR REPLACE INTO games (
 				game_id, user_id, xml_game_id, total_turns, file_hash,
 				game_name, save_date, map_size, map_class, game_mode,
-				difficulty, opponent_level, turn_style, simultaneous_turns,
+				difficulty, opponent_level, turn_style,
 				winner_nation, winner_name, victory_type,
 				user_nation, user_won,
 				is_public,
@@ -543,7 +542,7 @@ function buildGameRow(inp: GameRowInputs): {
 				collection_id,
 				display_name,
 				created_at, updated_at
-			) VALUES (?,?,?,?,?, ?,?,?,?,?, ?,?,?,?, ?,?,?, ?,?, ?, ?,?,?, ?, ?, ?, datetime('now'))`,
+			) VALUES (?,?,?,?,?, ?,?,?,?,?, ?,?,?, ?,?,?, ?,?, ?, ?,?,?, ?, ?, ?, datetime('now'))`,
 			bindings: [
 				gameId,
 				userId,
@@ -558,7 +557,6 @@ function buildGameRow(inp: GameRowInputs): {
 				md.difficulty,
 				opponentLevel,
 				turnStyle,
-				simultaneousTurns,
 				gd.winner_civilization,
 				gd.winner_name,
 				victoryType,
@@ -579,13 +577,13 @@ function buildGameRow(inp: GameRowInputs): {
 		sql: `INSERT INTO games (
 			game_id, user_id, xml_game_id, total_turns, file_hash,
 			game_name, save_date, map_size, map_class, game_mode,
-			difficulty, opponent_level, turn_style, simultaneous_turns,
+			difficulty, opponent_level, turn_style,
 			winner_nation, winner_name, victory_type,
 			user_nation, user_won,
 			is_public,
 			blob_version, blob_size_bytes, parser_version,
 			collection_id
-		) VALUES (?,?,?,?,?, ?,?,?,?,?, ?,?,?,?, ?,?,?, ?,?, ?, ?,?,?, ?)`,
+		) VALUES (?,?,?,?,?, ?,?,?,?,?, ?,?,?, ?,?,?, ?,?, ?, ?,?,?, ?)`,
 		bindings: [
 			gameId,
 			userId,
@@ -600,7 +598,6 @@ function buildGameRow(inp: GameRowInputs): {
 			md.difficulty,
 			opponentLevel,
 			turnStyle,
-			simultaneousTurns,
 			gd.winner_civilization,
 			gd.winner_name,
 			victoryType,
@@ -4320,8 +4317,8 @@ export async function handleAdminListAllGames(
 // handleGameUpload + INSERT OR REPLACE on the games row), this leaves the
 // games row's identity and owner state — created_at, is_public, display_name,
 // user_nation/won — untouched: it deletes and rebuilds the derived child rows,
-// and rewrites only the games columns derived from the blob alone that a
-// backfill needs (turn_style, simultaneous_turns). Used to backfill columns
+// and rewrites only the games column derived from the blob alone that a
+// backfill needs (turn_style). Used to backfill columns
 // added after a game was uploaded (e.g. game_player_turn.points). Audited as
 // 'admin_reindex'.
 //
@@ -4382,15 +4379,14 @@ export async function handleAdminReindex(
 	// card is drawn from and what backfills vp_series/momentum_series for an
 	// older game — so the operation most likely to turn "no sparkline" into
 	// "sparkline" is exactly the one a key built on updated_at must not miss.
-	// And the turn style and simultaneous opening are read from the blob the
-	// way buildGameRow reads them, so the sweep that backfills each seat's
-	// turn position backfills the game settings it is read beside.
-	const { turnStyle, simultaneousTurns } = blobTurnSettings(blob);
+	// And the turn style is read from the blob the way buildGameRow reads it,
+	// so the sweep that backfills each seat's turn position backfills the
+	// game setting it is read beside.
 	const statements: D1PreparedStatement[] = [
 		env.SHARE_DB.prepare(
-			`UPDATE games SET updated_at = datetime('now'), turn_style = ?,
-			 simultaneous_turns = ? WHERE game_id = ?`,
-		).bind(turnStyle, simultaneousTurns, gameId),
+			`UPDATE games SET updated_at = datetime('now'), turn_style = ?
+			 WHERE game_id = ?`,
+		).bind(blobTurnStyle(blob), gameId),
 		env.SHARE_DB.prepare("DELETE FROM player_summaries WHERE game_id = ?").bind(
 			gameId,
 		),

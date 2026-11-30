@@ -22,13 +22,12 @@ export interface YieldCohort {
 export type TurnOrderPosition = "first" | "between" | "last";
 
 // One cell of the turn-order outcome table: the focal seats of decided games
-// sharing a composition, turn style, opening and position. The Turn order tab
-// sums the cells its selection keeps.
+// sharing a composition, turn style and position. The Turn order tab sums the
+// cells its selection keeps.
 export interface TurnOrderCell {
 	// A game matching no composition (two humans and any AI) is in no cell.
 	composition: Exclude<GlobalSlice, "all">;
 	turn_style: Nullable<string>;
-	simultaneous_opening: Nullable<boolean>;
 	position: TurnOrderPosition;
 	games: number;
 	wins: number;

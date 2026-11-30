@@ -1,9 +1,9 @@
 // Who moves when, derived from the blob at index time: the game's turn style
-// and simultaneous opening (two `games` columns) and each seat's place in the
-// turn order (two `player_summaries` columns). Migration 0061 adds all four.
+// (a `games` column) and each seat's place in the turn order (two
+// `player_summaries` columns). Migration 0061 adds all three.
 //
 // `cloud/src/games.ts` writes them on upload and on admin reindex, through
-// buildGameRow / handleAdminReindex for the game pair and
+// buildGameRow / handleAdminReindex for the game's style and
 // buildSummaryStatements (via derive-player-summary.ts) for the seat pair, so
 // both paths share one rule.
 //
@@ -42,38 +42,10 @@ import type { FullGameData } from "./schemas/game";
 const SPLIT_TEAM_STYLE = "TURNSTYLE_STRICT";
 const SIMULTANEOUS_STYLE = "TURNSTYLE_SIMULTANEOUS";
 
-// The modes `InfoHelpers.isNetworkGameMode` accepts, the only ones in which
-// `Game.isSimultaneous` can be true.
-const NETWORK_GAME_MODES: ReadonlySet<string> = new Set([
-	"NETWORK",
-	"LAN",
-	"SERVER",
-]);
-
-export interface TurnSettings {
-	// `@TurnStyle`, verbatim. Null when the blob has no setup bag (below
-	// PARSER_VERSION 2.28.0) or the bag carries no style.
-	turnStyle: string | null;
-	// `@SimultaneousTurns`, the length of the simultaneous opening. The parser
-	// writes the attribute only when it is above zero, so a bag without the
-	// key means 0. Null means unknown: no bag at all.
-	simultaneousTurns: number | null;
-}
-
-export function turnSettings(
-	setup: Readonly<Record<string, string>> | null | undefined,
-): TurnSettings {
-	if (setup == null) return { turnStyle: null, simultaneousTurns: null };
-	const raw = setup.SimultaneousTurns;
-	const turns = raw === undefined ? 0 : Number(raw);
-	return {
-		turnStyle: setup.TurnStyle ?? null,
-		simultaneousTurns: Number.isInteger(turns) ? turns : null,
-	};
-}
-
-export function blobTurnSettings(blob: FullGameData): TurnSettings {
-	return turnSettings(blob.match_metadata.setup_parameters);
+// `@TurnStyle`, verbatim. Null when the blob has no setup bag (below
+// PARSER_VERSION 2.28.0) or the bag carries no style.
+export function blobTurnStyle(blob: FullGameData): string | null {
+	return blob.match_metadata.setup_parameters?.TurnStyle ?? null;
 }
 
 export interface TurnPosition {
@@ -136,19 +108,4 @@ export function turnPositions(
 		});
 	}
 	return out;
-}
-
-/**
- * Whether the game opened on simultaneous turns, or null when the blob cannot
- * say. A `SimultaneousTurns` value outside a network game opens nothing,
- * because `Game.isSimultaneous` returns false before reading it.
- */
-export function simultaneousOpening(
-	simultaneousTurns: number | null,
-	gameMode: string | null,
-): boolean | null {
-	if (simultaneousTurns === null) return null;
-	if (simultaneousTurns === 0) return false;
-	if (gameMode === null) return null;
-	return NETWORK_GAME_MODES.has(gameMode);
 }

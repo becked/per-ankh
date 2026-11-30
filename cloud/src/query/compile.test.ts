@@ -172,11 +172,10 @@ describe("the turn-order columns", () => {
 		);
 	});
 
-	it("offers turn style and simultaneous turns at every grain", () => {
+	it("offers turn style at every grain", () => {
 		for (const source of SOURCES) {
 			const keys = source.dimensions.map((d) => d.key);
 			expect(keys, source.key).toContain("turn_style");
-			expect(keys, source.key).toContain("simultaneous_turns");
 		}
 	});
 

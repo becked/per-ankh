@@ -30,7 +30,7 @@ import {
 	type VictoryPointTileLike,
 } from "../../src/lib/game-detail/victory-points";
 import {
-	blobTurnSettings,
+	blobTurnStyle,
 	turnPositions,
 	type TurnPosition,
 } from "./derive-turn-order";
@@ -159,7 +159,7 @@ export function buildSummaryGameContext(
 		totalTurns: blob.match_metadata.total_turns,
 		turnPositions: turnPositions(
 			blob.player_roster as PlayerRosterEntry[],
-			blobTurnSettings(blob).turnStyle,
+			blobTurnStyle(blob),
 		),
 	};
 }
