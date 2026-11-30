@@ -50,6 +50,11 @@ export interface VocabularyRoster {
 	// from, so a name with nothing to offer resolves to none at all.
 	options: string[];
 	label: (value: string) => string;
+	// The label for the column's NULL row, where the results table's own
+	// ("Not recorded") would say something untrue. turn_order is the case: its
+	// NULL row holds the seats of TURNSTYLE_SIMULTANEOUS games, whose style
+	// was recorded and where no seat moved first.
+	nullLabel?: string;
 }
 
 // Sorted by the name they display under, not by zType: a picker is read in the
@@ -227,6 +232,7 @@ export const VOCABULARY_ROSTERS: Readonly<Record<string, VocabularyRoster>> = {
 	turn_order: {
 		options: [...TURN_ORDER_POSITIONS],
 		label: turnOrderPositionLabel,
+		nullLabel: "No turn order",
 	},
 	// Not a zType roster either: the round phases, Swiss first because it is
 	// played first.

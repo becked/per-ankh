@@ -8,14 +8,18 @@
 	// (same chrome as the subtab chip bar), so it stays reachable while
 	// scrolling the panel's chart stack.
 	//
+	// The dropdown is the shared Select at the trigger the Turn order toolbar
+	// uses (borderless, toggleSize), so the sticky stats toolbars draw one
+	// dropdown rather than two.
+	//
 	// toolbarFlush pulls the bar out of a container's px-4 so it lines up with
 	// the tab bar above. Only StatsView pads its tab content, so only it opts
 	// in; a caller that doesn't pad (the tournament stats page) leaves it off,
 	// or the bar hangs a rem left of both the tabs above it and the charts
 	// below.
 
-	import { Select } from "bits-ui";
 	import { STICKY_TOOLBAR_CLASS } from "$lib/ui/classes";
+	import Select from "$lib/ui/Select.svelte";
 	import { nationLabel } from "./charts/helpers";
 
 	let {
@@ -30,40 +34,23 @@
 		onChange: (value: string) => void;
 		toolbarFlush?: boolean;
 	} = $props();
+
+	const selectOptions = $derived(
+		options.map((n) => ({ value: n, label: nationLabel(n) })),
+	);
 </script>
 
 <div class="{STICKY_TOOLBAR_CLASS} mb-4 gap-2 {toolbarFlush ? '-ml-4' : ''}">
-	<Select.Root
-		type="single"
+	<!-- Select reports its placeholder value as null. No option here is the
+	     placeholder (ALL_NATIONS is "__all__", not ""), so null never arrives. -->
+	<Select
 		{value}
-		onValueChange={onChange}
-		items={options.map((n) => ({ value: n, label: nationLabel(n) }))}
-	>
-		<Select.Trigger
-			class="flex items-center gap-2 rounded bg-surface-raised px-2.5 py-1 text-xs font-bold text-tan"
-		>
-			{nationLabel(value)}
-			<span class="text-brown">▼</span>
-		</Select.Trigger>
-		<Select.Portal>
-			<Select.Content
-				class="z-50 max-h-72 overflow-y-auto rounded-lg border border-surface bg-surface-sunken shadow-lg"
-			>
-				<Select.Viewport>
-					{#each options as n (n)}
-						<Select.Item
-							value={n}
-							label={nationLabel(n)}
-							class="flex cursor-pointer items-center justify-between px-3 py-1.5 text-sm text-tan data-[highlighted]:bg-surface-raised"
-						>
-							{#snippet children({ selected })}
-								{nationLabel(n)}
-								{#if selected}<span class="text-orange">✓</span>{/if}
-							{/snippet}
-						</Select.Item>
-					{/each}
-				</Select.Viewport>
-			</Select.Content>
-		</Select.Portal>
-	</Select.Root>
+		onChange={(v) => {
+			if (v !== null) onChange(v);
+		}}
+		options={selectOptions}
+		ariaLabel="Nation"
+		borderless
+		toggleSize
+	/>
 </div>

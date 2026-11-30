@@ -347,9 +347,9 @@ export interface ChartBundleCore {
 	// --- Turn order --------------------------------------------------
 	// How the focal seats fared by where they sat in the turn order, over
 	// decided games only — an undecided game's all-zero is_winner would read as
-	// a clean sweep of losses. A seat with no position (a simultaneous game,
-	// or one whose blob cannot say) is in no cell. Built by buildTurnOrder
-	// (stats/turn-order.ts).
+	// a clean sweep of losses. A seat with no position (a
+	// TURNSTYLE_SIMULTANEOUS game, or one whose blob cannot say) is in no
+	// cell. Built by buildTurnOrder (stats/turn-order.ts).
 	turnOrder: TurnOrderCell[];
 
 	// --- Laws --------------------------------------------------------

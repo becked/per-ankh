@@ -1,8 +1,8 @@
 <script lang="ts">
 	// Shared styled single-select (wraps bits-ui Select). Replaces native
-	// <select>. Styling matches the existing bits-ui Select usages
-	// (NationSelect / NationFilterSelect): dark trigger, portal content, orange
-	// check on the selected item.
+	// <select>. Styling matches the other bits-ui Select usage
+	// (NationFilterSelect): dark trigger, portal content, orange check on the
+	// selected item.
 	//
 	// bits-ui single Select is string-typed, so the empty/placeholder value is
 	// mapped to `null` at the onChange boundary (via `placeholderValue`). For
@@ -64,10 +64,13 @@
 		// The trigger at TOGGLE_ITEM_SIZE_CLASS ($lib/ui/classes), the toggle
 		// items' padding and type, for a dropdown that sits beside a toggle
 		// group in a toolbar, so the two stand at one height (the stats Turn
-		// order panel). A named size for the reason `compact` is one.
+		// order panel). The stats nation selector takes it too, so the sticky
+		// stats toolbars draw one dropdown. A named size for the reason
+		// `compact` is one.
 		toggleSize?: boolean;
 		// Drops the trigger's black border, for a trigger that sits in a
-		// framed toolbar rather than in a form (the stats Turn order panel).
+		// framed toolbar rather than in a form (the stats Turn order panel and
+		// nation selector).
 		// A named variant for the reason `compact` is one: `border-0` passed
 		// through `class` competes with `border` on emission order.
 		borderless?: boolean;

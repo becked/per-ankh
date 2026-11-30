@@ -119,8 +119,11 @@ export function turnOrderRows(
 	});
 }
 
+// A victory type under the game's full name, "Conquest Victory": the third
+// form of TEXT_VICTORY_CONQUEST and its siblings (text-infos.xml). The legend
+// and the tooltip both read it, so the two name a type the same way.
 const victoryLabel = (victory: string): string =>
-	formatEnum(victory, "VICTORY_");
+	`${formatEnum(victory, "VICTORY_")} Victory`;
 
 // Every victory type the rows carry, in the victory screen's order
 // (VICTORY_ORDERING), with any type that list lacks after it.
@@ -192,7 +195,7 @@ export function turnOrderOption(
 		keepOrder: true,
 		winsBy: {
 			keys: victoryKeys(rows),
-			label: (victory) => `${victoryLabel(victory)} Victory`,
+			label: victoryLabel,
 			color: victoryColor,
 			wins: (row, victory) => row.victories[victory] ?? 0,
 		},

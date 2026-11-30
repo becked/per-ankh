@@ -92,7 +92,7 @@
 
 {#if composition === null}
 	<p class="p-8 text-center italic text-tan opacity-60">
-		No decided games with a recorded turn order.
+		No games with a winner and a recorded turn order.
 	</p>
 {:else}
 	<Toolbar.Root
@@ -144,7 +144,7 @@
 		/>
 	{:else}
 		<p class="p-8 text-center italic text-tan opacity-60">
-			No decided games match this selection.
+			No games with a winner match this selection.
 		</p>
 	{/if}
 {/if}

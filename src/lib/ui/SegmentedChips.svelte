@@ -11,9 +11,10 @@
 	// YieldsTab and YieldsStatsPanel, which still carry their own markup — each
 	// is a group inside a wider toolbar rather than a control of its own, and
 	// the stats one's toolbar holds two more multi-select groups on the same
-	// tokens. Those tokens are TOGGLE_ITEM_CLASS, read from $lib/ui/classes by
-	// all three, so the shape has one definition even where the markup does
-	// not.
+	// tokens. Those tokens are TOGGLE_ITEM_CLASS ($lib/ui/classes). This
+	// component reads them, and so does every toolbar group still written as
+	// markup (classes.ts lists them), so the shape has one definition even
+	// where the markup does not.
 	//
 	// Unlike SegmentedSwitch, the lit item can be toggled back off. bits-ui
 	// reports that as the empty string and this hands back `null`, which is
