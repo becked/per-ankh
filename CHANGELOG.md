@@ -1,5 +1,63 @@
 # Changelog
 
+## [2026-11-30-ad89993] - 2026-11-30
+
+### Features
+
+- (guides) user guides with a Clef text gate on publish — [b1ce9cf](https://github.com/becked/per-ankh/commit/b1ce9cf7d413aac6b43b723dcb0263f22d225114)
+- (guides) log the Clef scores on every guide publish — [31d49b7](https://github.com/becked/per-ankh/commit/31d49b73cef36d717af90280f9f320b95a64fcdf)
+- (guides) fit the Clef text-gate thresholds on the guide corpus — [a8f7ff0](https://github.com/becked/per-ankh/commit/a8f7ff0e2e3c73e7bf727865551b3384ab429317)
+- (guides) list a user's guides on a profile Guides tab — [52ff354](https://github.com/becked/per-ankh/commit/52ff3547ecdb3f3c892ee44bb5be694cc41292ad)
+- (guides) lay out the profile Guides tab as a card grid — [76c14ea](https://github.com/becked/per-ankh/commit/76c14ea2712fc86659ee8145467752139508c49f)
+- (guides) move the home Guides panel beside Recent Games — [8b83468](https://github.com/becked/per-ankh/commit/8b8346889bee1955aff82c031e84c39aa02205a6)
+- (guides) frame the guide page and editor, and icon its controls — [84e417f](https://github.com/becked/per-ankh/commit/84e417f537eb4333d1a2f3ea0d1a1247c097c0e1)
+- (guides) open the guide on publish, and move delete off the editor — [a5e67d8](https://github.com/becked/per-ankh/commit/a5e67d87a2d9d4d8eda4f1dd9e51fe7628d38a48)
+- (guides) frame the editor, and show its errors in a dialog — [4dc3efe](https://github.com/becked/per-ankh/commit/4dc3efef5ce49d412a42109b49e502a1e5053d59)
+- (guides) put the owner's Guides tab on GuideCard, and delete from the editor — [3ae993a](https://github.com/becked/per-ankh/commit/3ae993a701c43f7d6a6d2da3e221419a1d41d8fa)
+- (guides) say a new guide is saved as a draft, and drop "Unsaved changes" — [2a790f6](https://github.com/becked/per-ankh/commit/2a790f6184ca1dac63f88a66ea34c1da49a69b15)
+- (guides) open the author's Guides tab from the breadcrumb — [5857b2c](https://github.com/becked/per-ankh/commit/5857b2cb25222550ccb251b66bb4a2654e720578)
+- (guides) open the author's Guides tab from the byline and cards — [6b6ee32](https://github.com/becked/per-ankh/commit/6b6ee3249053a5214ba0a82f4e976f8d1cf33cca)
+- (guides) size the byline's action icons to the avatar — [59fc904](https://github.com/becked/per-ankh/commit/59fc904d4254523c91f66e3da3d1ad502d984ca2)
+- (guides) put the date pill above the title on profile cards — [dfab8d3](https://github.com/becked/per-ankh/commit/dfab8d3a610adc6d55d46fa1aa7adcfbc92d1e45)
+- (cloud) store each seat's turn position and the game's turn style — [046d994](https://github.com/becked/per-ankh/commit/046d994b790ee87160812caca71e2d9d3e19cf92)
+- (stats) tally win rate by turn order in the stats bundle — [352cb5e](https://github.com/becked/per-ankh/commit/352cb5ebf835dc19f1d06750f96d90c7f6aa8273)
+- (stats) Turn order tab on the three stats surfaces — [bbf3097](https://github.com/becked/per-ankh/commit/bbf3097dc3f9277ab795738cfe9956502279ba3c)
+- (query) turn order, turn style and tournament phase in Explore — [c5c458b](https://github.com/becked/per-ankh/commit/c5c458bdbe93030cc29535586e262d419eddc730)
+- (query) win rate measure in Explore — [6152362](https://github.com/becked/per-ankh/commit/615236278b36090d2b89dc2bc596d350c31e7b2d)
+- (ui) borderless Select trigger for the Turn order toolbar — [12a5281](https://github.com/becked/per-ankh/commit/12a528115b60e433cabe2d595b8475427a3ad0e4)
+- (stats) turn order colours, "Win" legend and first-turn labels — [64d9ed3](https://github.com/becked/per-ankh/commit/64d9ed3d82702c31f1a8460af64700b635c29b0b)
+- (stats) move the /stats facet row under the category tabs — [3d6d7a0](https://github.com/becked/per-ankh/commit/3d6d7a02a37079a92d17b3fe855514b3ddb10d99)
+- (stats) game mode toggle beside the Turn order dropdown — [dff7abc](https://github.com/becked/per-ankh/commit/dff7abcb4423ad5bd09cb40a95b0cc5da8c44390)
+- show a destination skeleton while a slow cross-route navigation is pending — [8751318](https://github.com/becked/per-ankh/commit/875131863295780842ef6ef62e357079c72da78e)
+
+### Fixes
+
+- (guides) address the PR #404 fit review — [ebe23c7](https://github.com/becked/per-ankh/commit/ebe23c7cd681533536b60a6c2bf1b1d0058e67d7)
+- (guides) address the second PR #404 fit review — [b7abe21](https://github.com/becked/per-ankh/commit/b7abe21ceac57ab99784677897d5934150888b11)
+- (guides) address the third PR #404 fit review — [5cf27fd](https://github.com/becked/per-ankh/commit/5cf27fd0d741a9cad44e854f27b11db98adc468b)
+- (guides) drop the 400 px floor for guide images — [7a3ece8](https://github.com/becked/per-ankh/commit/7a3ece8d6715de9d134d9b71a74f051c901fa989)
+- keep button labels fixed while their action runs — [d56d38e](https://github.com/becked/per-ankh/commit/d56d38ea5666b3fdca25f469c3713b7b408f01bc)
+- (guides) address the fourth PR #404 fit review — [4fccc5e](https://github.com/becked/per-ankh/commit/4fccc5ef833c4ad00c508d5c9e79f4390b7099ab)
+- (stats) address the turn-order fit review — [396fb01](https://github.com/becked/per-ankh/commit/396fb01f65840577874f90bdfa43db8099701dad)
+- (stats) address the second turn-order fit review — [1cc66c4](https://github.com/becked/per-ankh/commit/1cc66c48952d91da50c8ea9f831c12079114ecb1)
+- (stats) address the third turn-order fit review — [d290ddb](https://github.com/becked/per-ankh/commit/d290ddb43ef21b2df556cfe36ed20e107f8b704a)
+- (profile) keep a tab click made while another tab is loading — [e94c695](https://github.com/becked/per-ankh/commit/e94c69586d84e3c66b16ec893c638dd636c74fc2)
+- address the PR #403 fit review — [138d671](https://github.com/becked/per-ankh/commit/138d67111400c802b3faea981bf8a332fdcd9e80)
+- address the second PR #403 fit review — [7c640a2](https://github.com/becked/per-ankh/commit/7c640a255d6fdbe6f168ebdbb91e01d4f20d1278)
+- address the third PR #403 fit review — [5d54ca9](https://github.com/becked/per-ankh/commit/5d54ca982c867fc03ff245e0131568608da72c51)
+
+### Other
+
+- (guides) state the one-pass dilute criterion in the corpus README — [1251249](https://github.com/becked/per-ankh/commit/1251249e268697427fc6bc36bec2b8d1cf64dd73)
+- (guides) record the 86-file eval in the FAIL_AT comment — [77097ff](https://github.com/becked/per-ankh/commit/77097ff2751378530efb297aa8b4f4d46d8b26f0)
+- (terms) move TERMS_EFFECTIVE_AT to 2026-11-29 — [f13e864](https://github.com/becked/per-ankh/commit/f13e864f0de0afc49af0c6f654997c4ea51142b7)
+- (guides) render the guide card title once — [e4eea96](https://github.com/becked/per-ankh/commit/e4eea967581857be87faa30842d95867c8dc66a6)
+- describe the turn position as the first sequential turn's order — [9f634e9](https://github.com/becked/per-ankh/commit/9f634e92c26e3683bddd6c04209daa02b945cd06)
+- (stats) turn style dropdown; drop simultaneous turns — [91dc692](https://github.com/becked/per-ankh/commit/91dc692466fc283eba95fe657d87c7840bd8874e)
+- (ui) share the tab chip bar's class strings — [5b9edc0](https://github.com/becked/per-ankh/commit/5b9edc0bfa04e655c3861e6e441f43839f1e56b1)
+- remove the same-route pending dims — [fdf71f5](https://github.com/becked/per-ankh/commit/fdf71f5cfbf2d0293e74ff349f5478595459050b)
+- point each page a route skeleton copies at that skeleton — [8a11021](https://github.com/becked/per-ankh/commit/8a11021f2c09f659f05f41bd91d76926734656d5)
+
 ## [2026-11-28-ef439cb] - 2026-11-28
 
 ### Features
