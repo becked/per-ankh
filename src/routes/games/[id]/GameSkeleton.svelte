@@ -5,7 +5,7 @@
 	// while a navigation to a game is pending. It mirrors the three pages beside
 	// it, so a change to one of their outlines belongs here too.
 	import type { RouteId } from "$app/types";
-	import { TAB_BAR_CLASS } from "$lib/ui/classes";
+	import TabBarSkeleton from "$lib/ui/TabBarSkeleton.svelte";
 
 	let { routeId }: { routeId: RouteId | null } = $props();
 </script>
@@ -50,11 +50,7 @@
 						{/each}
 					</div>
 				</div>
-				<div class={TAB_BAR_CLASS}>
-					{#each Array.from({ length: 12 }, (_, i) => i) as i (i)}
-						<span class="h-8 w-20 rounded bg-surface"></span>
-					{/each}
-				</div>
+				<TabBarSkeleton />
 				<div class="h-[400px] rounded-lg bg-surface"></div>
 			{/if}
 		</div>

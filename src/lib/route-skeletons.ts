@@ -61,14 +61,15 @@ const ROUTE_SKELETONS: Record<RouteId, SkeletonKey> = {
 	"/stats": "stats",
 	"/stats/explore": "explore",
 
-	// All three views share games/[id]/+layout.ts, keyed on params.id, so a
-	// switch between them reruns no layout load and keeps the header.
+	// All three views share games/[id]/+layout.ts, keyed on params.id, and none
+	// has a load of its own. A switch between them reruns no load, so there is
+	// nothing to wait for.
 	"/games/[id]": "game",
 	"/games/[id]/map": "game",
 	"/games/[id]/screenshots": "game",
 
 	// The tournament header and view tabs live in the [slug] layout. A sub-tab
-	// switch keeps them; its pending state belongs to that layout.
+	// switch keeps them on screen and shows no skeleton while it loads.
 	"/tournaments/[slug]": "tournament",
 	"/tournaments/[slug]/matches": "tournament",
 	"/tournaments/[slug]/stats": "tournament",

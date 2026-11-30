@@ -12,7 +12,7 @@
 	import { Tabs } from "bits-ui";
 	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
-	import { navigating, page } from "$app/state";
+	import { page } from "$app/state";
 	import { cloudApi } from "$lib/api-cloud";
 	import Breadcrumb, { type Crumb } from "$lib/Breadcrumb.svelte";
 	import { syncMyFeatured } from "$lib/featured-videos.svelte";
@@ -28,6 +28,7 @@
 	import { PROFILE_TAB_LABELS } from "$lib/users/profile-tabs";
 	import StatsView from "$lib/stats/StatsView.svelte";
 	import { nationName } from "$lib/utils/formatting";
+	import { pendingUrlOnThisPath } from "$lib/utils/pending-url";
 	import type { ProfilePageData } from "$lib/users/profile-load";
 	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
 
@@ -105,11 +106,9 @@
 		// which supersedes the pending one. Only a pending navigation on this
 		// profile says where the page is heading: one to another page that
 		// happens to carry the same ?tab= must not swallow the click.
-		const pending = navigating.to;
+		const pending = pendingUrlOnThisPath();
 		const headingTo =
-			pending != null && pending.url.pathname === page.url.pathname
-				? pending.url.searchParams.get("tab")
-				: data.tab;
+			pending != null ? pending.searchParams.get("tab") : data.tab;
 		if (value === headingTo) return;
 		const next = new URL(page.url);
 		next.searchParams.set("tab", value);

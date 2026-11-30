@@ -19,6 +19,7 @@
 	import { profileHref } from "$lib/utils/profile-href";
 	import Breadcrumb, { type Crumb } from "$lib/Breadcrumb.svelte";
 	import SegmentedNav from "$lib/ui/SegmentedNav.svelte";
+	import { SUNKEN_TRAY_CLASS } from "$lib/ui/classes";
 	import ReparseButton from "$lib/ReparseButton.svelte";
 	import GameActions from "$lib/GameActions.svelte";
 	import { getGameScreenshots } from "./screenshots-context.svelte";
@@ -195,9 +196,7 @@
 </div>
 
 {#if challengeLink}
-	<div
-		class="mb-4 flex w-fit flex-wrap items-center gap-3 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
-	>
+	<div class="{SUNKEN_TRAY_CLASS} gap-3">
 		<p class="rounded bg-surface px-2.5 py-1 text-xs text-tan">
 			<a
 				href={resolve("/challenges/[number]", {
@@ -213,9 +212,7 @@
 {/if}
 
 {#if reparse}
-	<div
-		class="mb-4 flex w-fit flex-wrap items-center gap-3 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
-	>
+	<div class="{SUNKEN_TRAY_CLASS} gap-3">
 		<p class="rounded bg-surface px-2.5 py-1 text-xs italic text-tan">
 			This game was parsed with version {game.parser_version}. Reparse to use
 			the latest version ({PARSER_VERSION}).

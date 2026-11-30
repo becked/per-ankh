@@ -1,12 +1,13 @@
 <script lang="ts">
 	// /stats or /stats/explore before its load lands (#397): StatsHeader's title
-	// row and view tabs, then the body of whichever of the two views the
-	// navigation is heading to, at their proportions and with nothing from the
-	// bundle or the query in it. The root layout shows it while a navigation to
-	// either view is pending. It mirrors +page.svelte and explore/+page.svelte,
-	// so a change to one of their outlines belongs here too.
+	// and view tabs, then the body of whichever of the two views the navigation
+	// is heading to, at their proportions and with nothing from the bundle or the
+	// query in it. The root layout shows it while a navigation to either view is
+	// pending. It mirrors +page.svelte and explore/+page.svelte, so a change to
+	// one of their outlines belongs here too.
 	import type { RouteId } from "$app/types";
-	import { TAB_BAR_CLASS } from "$lib/ui/classes";
+	import PanelSkeleton from "$lib/ui/PanelSkeleton.svelte";
+	import TabBarSkeleton from "$lib/ui/TabBarSkeleton.svelte";
 
 	let { routeId }: { routeId: RouteId | null } = $props();
 
@@ -15,17 +16,7 @@
 
 <div class="flex-1 overflow-hidden px-4 pb-8 pt-4">
 	<div class="mx-auto mb-4 flex max-w-screen-2xl flex-col gap-2">
-		<div class="flex flex-wrap items-center justify-between gap-3">
-			<span class="h-8 w-48 rounded bg-surface"></span>
-			<!-- Charts' facet row. Explore passes StatsHeader no controls. -->
-			{#if !explore}
-				<div class="flex flex-wrap items-center gap-2">
-					{#each Array.from({ length: 3 }, (_, i) => i) as i (i)}
-						<span class="h-7 w-28 rounded bg-surface"></span>
-					{/each}
-				</div>
-			{/if}
-		</div>
+		<span class="h-8 w-48 rounded bg-surface"></span>
 		<span class="mx-auto h-8 w-48 rounded-lg bg-surface"></span>
 	</div>
 
@@ -36,32 +27,31 @@
 			class="mx-auto grid max-w-screen-2xl grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
 		>
 			<div class="flex flex-col gap-4">
-				<div class="rounded-lg bg-surface p-3">
-					<span class="mb-3 block h-4 w-32 rounded bg-surface-raised"></span>
+				<PanelSkeleton>
 					<div class="h-24 rounded-lg bg-surface-deep"></div>
-				</div>
-				<div class="rounded-lg bg-surface p-3">
-					<span class="mb-3 block h-4 w-32 rounded bg-surface-raised"></span>
+				</PanelSkeleton>
+				<PanelSkeleton>
 					<div class="flex flex-col gap-3">
 						{#each Array.from({ length: 5 }, (_, i) => i) as i (i)}
 							<div class="h-14 rounded-lg bg-surface-deep"></div>
 						{/each}
 						<span class="h-7"></span>
 					</div>
-				</div>
+				</PanelSkeleton>
 			</div>
-			<div class="flex flex-col rounded-lg bg-surface p-3">
-				<span class="mb-3 block h-4 w-32 rounded bg-surface-raised"></span>
+			<PanelSkeleton class="flex flex-col">
 				<div class="min-h-[16rem] flex-1 rounded-lg bg-surface-deep"></div>
 				<div class="mt-3 h-7"></div>
-			</div>
+			</PanelSkeleton>
 		</div>
 	{:else}
-		<!-- Charts: StatsView's category bar over two chart frames. -->
+		<!-- Charts: StatsView's category bar, the facet row StatsView puts under
+		     it, and two chart frames. -->
 		<div class="mx-auto max-w-screen-2xl">
-			<div class={TAB_BAR_CLASS}>
-				{#each Array.from({ length: 12 }, (_, i) => i) as i (i)}
-					<span class="h-8 w-20 rounded bg-surface"></span>
+			<TabBarSkeleton />
+			<div class="mb-4 flex justify-end gap-2">
+				{#each Array.from({ length: 3 }, (_, i) => i) as i (i)}
+					<span class="h-7 w-28 rounded bg-surface"></span>
 				{/each}
 			</div>
 			<div class="px-4 pb-4">

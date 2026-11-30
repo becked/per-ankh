@@ -1,4 +1,5 @@
 import { resolve } from "$app/paths";
+import type { ProfileTab } from "$lib/users/profile-tabs";
 
 // The one place a player-profile URL is built. Every link site goes through it,
 // so what a profile URL looks like is decided once rather than at each of the
@@ -22,7 +23,7 @@ export function profileHref(
 		user_id: string;
 		slug?: string | null;
 	},
-	opts: { tab?: string } = {},
+	opts: { tab?: ProfileTab } = {},
 ): string {
 	const base =
 		p.slug != null

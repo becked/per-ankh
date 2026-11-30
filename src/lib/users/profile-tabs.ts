@@ -1,7 +1,7 @@
 // The profile's tabs and what each is called, in the order its tab bar shows
-// them. profile-load accepts a ?tab= only if it is one of these, ProfilePage
-// labels its triggers from here, and ProfileSkeleton draws the same bar while a
-// profile is loading.
+// them. profile-load accepts a ?tab= only if it is one of these, and
+// profileHref and ProfileLink write only these. ProfilePage labels its triggers
+// from here, and ProfileSkeleton draws the same bar while a profile is loading.
 export const PROFILE_TAB_LABELS = {
 	overview: "Overview",
 	games: "Games",

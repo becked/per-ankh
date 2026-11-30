@@ -6,6 +6,7 @@
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
 	import { cognomenName } from "$lib/utils/formatting";
+	import { pendingUrlOnThisPath } from "$lib/utils/pending-url";
 	import { profileHref } from "$lib/utils/profile-href";
 	import { isLinkClick } from "$lib/utils/row-click";
 	import { cognomenOf, RUNGS } from "./ladder";
@@ -136,7 +137,7 @@
 	// loading steps a second season rather than recomputing the first — the
 	// stepper sits outside the dimmed `.board` and stays clickable throughout,
 	// which is the point of leaving it live.
-	const liveUrl = $derived(navigating.to?.url ?? page.url);
+	const liveUrl = $derived(pendingUrlOnThisPath() ?? page.url);
 	const live = $derived(resolveSelection(liveUrl, data.seasons));
 	const liveIndex = $derived(
 		data.seasons.findIndex((s) => s.slug === live.selected.slug),
