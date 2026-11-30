@@ -17,12 +17,17 @@
 	// would repeat that page-level facet, which is why StatsView's
 	// showNationSelect drops the per-nation dropdowns there.
 	//
+	// The switch is a toggle group in the toolbar beside the turn-style
+	// dropdown, on the item tokens the Yields and Records toolbars use, and
+	// the dropdown takes the toggle size so the two stand at one height.
+	//
 	// toolbarFlush pulls the sticky toolbar out of a container's px-4, as
 	// it does on the sibling panels: StatsView pads its tab content and opts
 	// in, and the unpadded tournament stats page leaves it off.
 
+	import { Toolbar } from "bits-ui";
 	import ChartContainer from "$lib/ChartContainer.svelte";
-	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
+	import { TOGGLE_ITEM_CLASS } from "$lib/ui/classes";
 	import Select from "$lib/ui/Select.svelte";
 	import { barChartHeight } from "./charts/helpers";
 	import {
@@ -89,30 +94,46 @@
 		No decided games with a recorded turn order.
 	</p>
 {:else}
-	{#if compositions.length > 1}
-		<SegmentedSwitch
-			items={compositions.map((c) => ({ key: c, label: compositionLabel(c) }))}
-			value={composition}
-			onChange={(key) => (chosenComposition = key)}
-			ariaLabel="Game mode"
-			class="mb-3 w-fit"
-		/>
-	{/if}
-
-	<div
-		class="sticky top-1 z-10 mb-4 flex w-fit items-center gap-2 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg {toolbarFlush
+	<Toolbar.Root
+		class="sticky top-1 z-10 mb-4 flex w-fit flex-wrap items-center gap-3 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg {toolbarFlush
 			? '-ml-4'
 			: ''}"
 	>
-		<span class="text-xs text-tan">Turn style</span>
-		<Select
-			value={turnStyle ?? ""}
-			onChange={(v) => (chosenStyle = v)}
-			options={styleOptions}
-			ariaLabel="Turn style"
-			borderless
-		/>
-	</div>
+		<span class="flex items-center gap-2">
+			<span class="text-xs text-tan">Turn style</span>
+			<Select
+				value={turnStyle ?? ""}
+				onChange={(v) => (chosenStyle = v)}
+				options={styleOptions}
+				ariaLabel="Turn style"
+				borderless
+				toggleSize
+			/>
+		</span>
+
+		{#if compositions.length > 1}
+			<Toolbar.Group
+				type="single"
+				value={composition}
+				onValueChange={(v: string) => {
+					if (v) chosenComposition = v as TurnOrderComposition;
+				}}
+				class="flex overflow-hidden rounded"
+				aria-label="Game mode"
+			>
+				{#each compositions as c, i (c)}
+					<Toolbar.GroupItem
+						value={c}
+						class="{i === 0 ? 'rounded-l' : ''} {i === compositions.length - 1
+							? 'rounded-r'
+							: ''} {TOGGLE_ITEM_CLASS}"
+					>
+						{compositionLabel(c)}
+					</Toolbar.GroupItem>
+				{/each}
+			</Toolbar.Group>
+		{/if}
+	</Toolbar.Root>
 
 	{#if rows.length > 0}
 		<ChartContainer

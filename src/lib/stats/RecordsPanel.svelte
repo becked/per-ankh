@@ -19,6 +19,7 @@
 	import { Toolbar } from "bits-ui";
 	import { resolve } from "$app/paths";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
+	import { TOGGLE_ITEM_CLASS } from "$lib/ui/classes";
 	import CountRow from "$lib/ui/CountRow.svelte";
 	import { nationName } from "$lib/utils/formatting";
 	import { YIELD_SERIES } from "./charts/yields";
@@ -84,11 +85,6 @@
 			current = false;
 		};
 	});
-
-	// Same tokens as YieldsStatsPanel's toolbar, which carries the same
-	// per-turn / cumulative choice one tab over.
-	const itemClass =
-		"px-2.5 py-1 text-xs text-tan transition-colors data-[state=off]:bg-surface data-[state=on]:bg-surface-raised";
 
 	const WHENS = [
 		{ key: "peak", label: "Best ever" },
@@ -181,10 +177,10 @@
 				}}
 				class="flex overflow-hidden rounded"
 			>
-				<Toolbar.GroupItem value="rate" class="rounded-l {itemClass}">
+				<Toolbar.GroupItem value="rate" class="rounded-l {TOGGLE_ITEM_CLASS}">
 					Per Turn
 				</Toolbar.GroupItem>
-				<Toolbar.GroupItem value="cum" class="rounded-r {itemClass}">
+				<Toolbar.GroupItem value="cum" class="rounded-r {TOGGLE_ITEM_CLASS}">
 					Cumulative
 				</Toolbar.GroupItem>
 			</Toolbar.Group>
@@ -202,7 +198,7 @@
 						value={w.key}
 						class="{i === 0 ? 'rounded-l' : ''} {i === WHENS.length - 1
 							? 'rounded-r'
-							: ''} {itemClass}"
+							: ''} {TOGGLE_ITEM_CLASS}"
 					>
 						{w.label}
 					</Toolbar.GroupItem>

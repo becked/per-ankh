@@ -30,6 +30,7 @@
 		icon,
 		matchTriggerWidth = false,
 		compact = false,
+		toggleSize = false,
 		borderless = false,
 	}: {
 		value: string;
@@ -59,6 +60,11 @@
 		// order they are written in — `px-2` is emitted after `px-1.5`, so a
 		// caller's override loses to the default it meant to replace.
 		compact?: boolean;
+		// The trigger at TOGGLE_ITEM_CLASS's padding and type ($lib/ui/classes),
+		// for a dropdown that sits beside a toggle group in a toolbar, so the
+		// two stand at one height (the stats Turn order panel). A named size
+		// for the reason `compact` is one.
+		toggleSize?: boolean;
 		// Drops the trigger's black border, for a trigger that sits in a
 		// framed toolbar rather than in a form (the stats Turn order panel).
 		// A named variant for the reason `compact` is one: `border-0` passed
@@ -104,7 +110,9 @@
 			? ''
 			: 'border border-black'} {compact
 			? 'px-1.5 py-0.5 text-[11px]'
-			: 'px-2 py-1.5 text-xs'} {klass}"
+			: toggleSize
+				? 'px-2.5 py-1 text-xs'
+				: 'px-2 py-1.5 text-xs'} {klass}"
 	>
 		<span
 			class="flex min-w-0 items-center gap-1.5 {isPlaceholder

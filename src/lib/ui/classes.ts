@@ -61,10 +61,13 @@ export const PROFILE_PANEL_HEADING_CLASS =
 
 // One item of a thumbless segmented group: off sits at the panel's surface, on
 // fills to the step above it. `SegmentedChips` ($lib/ui/SegmentedChips.svelte)
-// is the component form, and the two Yields mode toggles
-// ($lib/game-detail/YieldsTab.svelte, $lib/stats/YieldsStatsPanel.svelte) read
-// the tokens directly because their groups are markup on a Toolbar rather than
-// a ToggleGroup of their own.
+// is the component form. The two Yields mode toggles
+// ($lib/game-detail/YieldsTab.svelte, $lib/stats/YieldsStatsPanel.svelte), the
+// stats Records toggles ($lib/stats/RecordsPanel.svelte) and the stats Turn
+// order game mode toggle ($lib/stats/TurnOrderPanel.svelte) read the tokens
+// directly because their groups are markup on a Toolbar rather than a
+// ToggleGroup of their own. Select's `toggleSize` matches this padding
+// and type, for a dropdown in the same toolbar.
 export const TOGGLE_ITEM_CLASS =
 	"px-2.5 py-1 text-xs text-tan transition-colors data-[state=off]:bg-surface data-[state=on]:bg-surface-raised";
 
