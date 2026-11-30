@@ -404,6 +404,9 @@
 	const INPUT = `${INPUT_CLASS} text-xs text-tan disabled:opacity-50`;
 </script>
 
+<!-- StatsSkeleton (src/routes/stats/StatsSkeleton.svelte) draws these five boxes
+     and the footer row while a navigation to /stats/explore is pending. Update
+     it when this layout changes. -->
 <div class="flex flex-col gap-3">
 	<PanelInset label="About">
 		<Select

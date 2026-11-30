@@ -979,9 +979,10 @@
 	}
 </script>
 
-<!-- TournamentSkeleton (./TournamentSkeleton.svelte) draws the header card and
-     the cards below it while a navigation into a tournament is pending. Update
-     it when this layout changes. -->
+<!-- TournamentSkeleton (./TournamentSkeleton.svelte) draws the cards below the
+     header card while a navigation into a tournament is pending. Update it when
+     their layout changes. The header card has its own comment in
+     TournamentHeader.svelte. -->
 <TournamentHeader
 	tournament={data.tournament}
 	{statusMeta}

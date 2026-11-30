@@ -4,7 +4,8 @@
 	section cards, with nothing from the tournament in it. The root layout shows
 	it while a navigation into a tournament is pending; a switch between its
 	views keeps the real header and shows none. It mirrors +layout.svelte and
-	+page.svelte beside it, so a change to their outline belongs here too.
+	+page.svelte beside it and $lib/tournament/TournamentHeader.svelte, so a
+	change to their outline belongs here too.
 -->
 <div class="flex-1 overflow-hidden px-4 pb-8 pt-4">
 	<div class="mx-auto max-w-screen-2xl">
@@ -22,7 +23,9 @@
 		<div class="mb-3 h-16 rounded-lg bg-surface"></div>
 		{#each Array.from({ length: 2 }, (_, i) => i) as i (i)}
 			<div class="mb-3 rounded-lg bg-surface p-4">
-				<div class="mb-3 h-10 rounded-lg bg-surface-raised"></div>
+				<!-- 48px: the card's view toggle is 32px tall, and the row adds
+				     py-2 around it. -->
+				<div class="mb-3 h-12 rounded-lg bg-surface-raised"></div>
 				<div class="h-64 rounded-lg bg-surface-raised"></div>
 			</div>
 		{/each}

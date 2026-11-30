@@ -110,7 +110,9 @@
 		const headingTo =
 			pending != null ? pending.searchParams.get("tab") : data.tab;
 		if (value === headingTo) return;
-		const next = new URL(page.url);
+		// Built from the same URL, so a scope change still loading carries into
+		// the tab switch.
+		const next = new URL(pending ?? page.url);
 		next.searchParams.set("tab", value);
 		// Tab-local params don't carry across tabs.
 		if (value !== "stats") next.searchParams.delete("category");

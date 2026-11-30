@@ -17,6 +17,7 @@
 
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
+	import { pendingUrlOnThisPath } from "$lib/utils/pending-url";
 	import { ALL_NATIONS, nationLabel } from "./charts/helpers";
 	import {
 		DEFAULT_GLOBAL_PERIOD,
@@ -101,7 +102,9 @@
 	async function select(menu: FacetMenu, value: string) {
 		openMenu = null;
 		if (value === menu.current) return;
-		const next = new URL(page.url);
+		// Built from the URL a pending facet change is heading to, so a second
+		// pick made while the first is still loading keeps the first.
+		const next = new URL(pendingUrlOnThisPath() ?? page.url);
 		if (value === menu.defaultValue) next.searchParams.delete(menu.facet);
 		else next.searchParams.set(menu.facet, value);
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- search-param-only update on the current route; URL objects are SvelteKit's documented dynamic-nav API

@@ -73,6 +73,8 @@ export const TAB_BAR_CLASS = `${SUNKEN_TRAY_CLASS} gap-1`;
 
 // One chip on a TAB_BAR_CLASS bar, without a state: the shape TAB_TRIGGER_CLASS
 // adds its states to, and the one the profile skeleton lights by hand.
+// TabBarSkeleton ($lib/ui/TabBarSkeleton.svelte) draws its blank chips at this
+// class's height. Update it when the padding or type size changes.
 export const TAB_CHIP_CLASS = "rounded px-3 py-1.5 text-sm font-bold text-tan";
 
 // A Tabs.Trigger on a TAB_BAR_CLASS bar. Off sits at `surface`, on fills to
