@@ -22,7 +22,7 @@
 	// empty answer that drew nothing at all would leave less on screen than
 	// arriving here does.
 
-	import { navigating, page } from "$app/state";
+	import { page } from "$app/state";
 	import StatsHeader from "$lib/stats/StatsHeader.svelte";
 	import Panel from "$lib/ui/Panel.svelte";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
@@ -48,12 +48,6 @@
 			: describeDraft(data.draft, data.catalog),
 	);
 
-	// A new question re-runs the load, so the page keeps showing the outgoing
-	// rows until the new ones land. Dimming for the duration says what is still
-	// on screen belongs to the query you just left — the same move /stats
-	// makes across a facet change.
-	const isAsking = $derived(navigating.to !== null);
-
 	// The rows' own frame. QueryResults draws this frame itself once there are
 	// rows, so the constant is shared rather than restyled here.
 	//
@@ -73,6 +67,9 @@
 	const FOOTER_RESERVE = "mt-3 h-7";
 </script>
 
+<!-- StatsSkeleton (src/routes/stats/StatsSkeleton.svelte) draws this page
+     while a navigation to /stats/explore is pending. Update it when this
+     layout changes. -->
 <div class="flex flex-1 overflow-hidden">
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
@@ -102,23 +99,17 @@
 						</div>
 					{:else if data.result && source}
 						{#if data.result.rows.length > 0}
-							<div class="results" class:asking={isAsking} aria-busy={isAsking}>
-								<QueryResults
-									result={data.result}
-									{source}
-									rosters={data.catalog.rosters}
-								/>
-							</div>
+							<QueryResults
+								result={data.result}
+								{source}
+								rosters={data.catalog.rosters}
+							/>
 						{:else}
 							<!-- An answer with no rows. QueryResults draws a frame only
 							     around a table, so the frame is drawn here instead: a
 							     question that matched nothing lands in the same box as
 							     one that did, rather than emptying the panel. -->
-							<div
-								class="{FRAME} results items-center"
-								class:asking={isAsking}
-								aria-busy={isAsking}
-							>
+							<div class="{FRAME} items-center">
 								<p
 									class="flex-1 text-center text-sm italic text-tan opacity-60"
 								>
@@ -138,17 +129,3 @@
 		</div>
 	</main>
 </div>
-
-<style>
-	/* 200ms to match the view crossfades the stats pages use. */
-	.results {
-		transition: opacity 200ms ease-out;
-	}
-
-	.results.asking {
-		opacity: 0.3;
-		/* What's under the fade is the outgoing query's rows — a click would
-		   follow a link off rows that are about to be replaced. */
-		pointer-events: none;
-	}
-</style>

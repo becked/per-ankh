@@ -29,6 +29,7 @@
 	import { wonderOverviewOption } from "./charts/wonders";
 	import { expansionWinRateOption } from "./charts/cities";
 	import type { ChartBundleCore, RecordsBundle, StatsCategory } from "./types";
+	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
 
 	// showNationSelect — whether the per-nation panels (Families, Laws, Tech)
 	// carry their own nation dropdown. /stats passes false: that page has a
@@ -155,20 +156,18 @@
 			grid: { ...grid, top: spec.subtitle ? 92 : 64 },
 		};
 	}
-
-	// Subtabs styled as rounded chips matching the yields toolbar buttons:
-	// borderless, fill-based state (active = surface-raised "on", inactive =
-	// surface "off"), separated by a gap on the list.
-	const triggerClass =
-		"cursor-pointer rounded px-3 py-1.5 text-sm font-bold text-tan transition-colors hover:bg-tan-hover data-[state=active]:bg-surface-raised data-[state=inactive]:bg-surface";
 </script>
 
+<!-- StatsSkeleton (src/routes/stats/StatsSkeleton.svelte) draws this view as
+     /stats renders it while a navigation to /stats is pending: the category
+     bar, the controls row and the chart frames. Update it when their layout
+     changes. -->
 <Tabs.Root value={activeCategory} onValueChange={onCategoryChange}>
-	<Tabs.List
-		class="mb-4 flex w-fit flex-wrap items-center gap-1 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
-	>
+	<Tabs.List class={TAB_BAR_CLASS}>
 		{#each sections as s (s.id)}
-			<Tabs.Trigger value={s.id} class={triggerClass}>{s.label}</Tabs.Trigger>
+			<Tabs.Trigger value={s.id} class={TAB_TRIGGER_CLASS}
+				>{s.label}</Tabs.Trigger
+			>
 		{/each}
 	</Tabs.List>
 

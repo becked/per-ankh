@@ -59,6 +59,7 @@
 	} from "$lib/tournament/stats-charts";
 	import { loadCircularAvatars } from "$lib/utils/avatars";
 	import type { PageData } from "./$types";
+	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
 
 	let { data }: { data: PageData } = $props();
 
@@ -215,10 +216,6 @@
 		const tournamentId = data.tournament.tournament_id;
 		return () => cloudApi.getTournamentRecords(tournamentId);
 	});
-
-	// Chip-style tab triggers, matching the user-stats subtabs.
-	const triggerClass =
-		"cursor-pointer rounded px-3 py-1.5 text-sm font-bold text-tan transition-colors hover:bg-tan-hover data-[state=active]:bg-surface-raised data-[state=inactive]:bg-surface";
 </script>
 
 <Tabs.Root value={tab} onValueChange={onTabChange}>
@@ -228,28 +225,43 @@
 		class="rounded-lg p-4"
 		style="background-color: rgb(var(--color-surface-raised));"
 	>
-		<Tabs.List
-			class="mb-4 flex w-fit flex-wrap items-center gap-1 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
-		>
-			<Tabs.Trigger value="matches" class={triggerClass}>Matches</Tabs.Trigger>
-			<Tabs.Trigger value="players" class={triggerClass}>Players</Tabs.Trigger>
-			<Tabs.Trigger value="nations" class={triggerClass}>Nations</Tabs.Trigger>
-			<Tabs.Trigger value="leaders" class={triggerClass}>Leaders</Tabs.Trigger>
-			<Tabs.Trigger value="wonders" class={triggerClass}>Wonders</Tabs.Trigger>
-			<Tabs.Trigger value="families" class={triggerClass}>Families</Tabs.Trigger
+		<Tabs.List class={TAB_BAR_CLASS}>
+			<Tabs.Trigger value="matches" class={TAB_TRIGGER_CLASS}
+				>Matches</Tabs.Trigger
 			>
-			<Tabs.Trigger value="family-fielded" class={triggerClass}
+			<Tabs.Trigger value="players" class={TAB_TRIGGER_CLASS}
+				>Players</Tabs.Trigger
+			>
+			<Tabs.Trigger value="nations" class={TAB_TRIGGER_CLASS}
+				>Nations</Tabs.Trigger
+			>
+			<Tabs.Trigger value="leaders" class={TAB_TRIGGER_CLASS}
+				>Leaders</Tabs.Trigger
+			>
+			<Tabs.Trigger value="wonders" class={TAB_TRIGGER_CLASS}
+				>Wonders</Tabs.Trigger
+			>
+			<Tabs.Trigger value="families" class={TAB_TRIGGER_CLASS}
+				>Families</Tabs.Trigger
+			>
+			<Tabs.Trigger value="family-fielded" class={TAB_TRIGGER_CLASS}
 				>Families fielded</Tabs.Trigger
 			>
-			<Tabs.Trigger value="yields" class={triggerClass}>Yields</Tabs.Trigger>
-			<Tabs.Trigger value="length" class={triggerClass}
+			<Tabs.Trigger value="yields" class={TAB_TRIGGER_CLASS}
+				>Yields</Tabs.Trigger
+			>
+			<Tabs.Trigger value="length" class={TAB_TRIGGER_CLASS}
 				>Game length</Tabs.Trigger
 			>
-			<Tabs.Trigger value="turn-order" class={triggerClass}
+			<Tabs.Trigger value="turn-order" class={TAB_TRIGGER_CLASS}
 				>Turn order</Tabs.Trigger
 			>
-			<Tabs.Trigger value="records" class={triggerClass}>Records</Tabs.Trigger>
-			<Tabs.Trigger value="casters" class={triggerClass}>Casters</Tabs.Trigger>
+			<Tabs.Trigger value="records" class={TAB_TRIGGER_CLASS}
+				>Records</Tabs.Trigger
+			>
+			<Tabs.Trigger value="casters" class={TAB_TRIGGER_CLASS}
+				>Casters</Tabs.Trigger
+			>
 		</Tabs.List>
 
 		<!-- Matches — every match as a sortable list (default: match-number

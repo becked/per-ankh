@@ -1,0 +1,33 @@
+<!--
+	A tournament before its load lands (#397): the [slug] layout's header row —
+	trail, view tabs, action cluster — over the overview's header card and two
+	section cards, with nothing from the tournament in it. The root layout shows
+	it while a navigation into a tournament is pending; a switch between its
+	views keeps the real header and shows none. It mirrors +layout.svelte and
+	+page.svelte beside it and $lib/tournament/TournamentHeader.svelte, so a
+	change to their outline belongs here too.
+-->
+<div class="flex-1 overflow-hidden px-4 pb-8 pt-4">
+	<div class="mx-auto max-w-screen-2xl">
+		<div
+			class="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:grid lg:grid-cols-[2fr_auto_1fr]"
+		>
+			<span class="h-5 w-72 rounded bg-surface"></span>
+			<span class="h-8 w-72 rounded-lg bg-surface"></span>
+			<div class="flex items-center gap-2 lg:justify-self-end">
+				<span class="h-7 w-20 rounded bg-surface"></span>
+				<span class="h-7 w-7 rounded bg-surface"></span>
+			</div>
+		</div>
+
+		<div class="mb-3 h-16 rounded-lg bg-surface"></div>
+		{#each Array.from({ length: 2 }, (_, i) => i) as i (i)}
+			<div class="mb-3 rounded-lg bg-surface p-4">
+				<!-- 48px: the card's view toggle is 32px tall, and the row adds
+				     py-2 around it. -->
+				<div class="mb-3 h-12 rounded-lg bg-surface-raised"></div>
+				<div class="h-64 rounded-lg bg-surface-raised"></div>
+			</div>
+		{/each}
+	</div>
+</div>

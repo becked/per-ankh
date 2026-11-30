@@ -139,7 +139,11 @@
 				     tabs (Overview's name-only trail vs. Matches/Stats' longer leafed
 				     trail). Below lg the flex-wrap stack returns, so when space is tight
 				     the toggle/cluster wrap to their own line and the trail keeps the
-				     full width instead of wrapping mid-line. -->
+				     full width instead of wrapping mid-line.
+
+				     TournamentSkeleton (./TournamentSkeleton.svelte) draws this row
+				     while a navigation into a tournament is pending. Update it when
+				     this layout changes. -->
 				<div
 					class="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:grid lg:grid-cols-[2fr_auto_1fr]"
 				>

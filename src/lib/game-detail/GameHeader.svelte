@@ -19,6 +19,7 @@
 	import { profileHref } from "$lib/utils/profile-href";
 	import Breadcrumb, { type Crumb } from "$lib/Breadcrumb.svelte";
 	import SegmentedNav from "$lib/ui/SegmentedNav.svelte";
+	import { SUNKEN_TRAY_CLASS } from "$lib/ui/classes";
 	import ReparseButton from "$lib/ReparseButton.svelte";
 	import GameActions from "$lib/GameActions.svelte";
 	import { getGameScreenshots } from "./screenshots-context.svelte";
@@ -153,7 +154,11 @@
      toggle sits centred on a row of its own beneath. The trail has the full
      width of its row less the cluster, so a long game name doesn't wrap. (The
      tournament header keeps its toggle inline, in the centre column of a
-     three-column grid — tournaments/[slug]/+layout.svelte.) -->
+     three-column grid — tournaments/[slug]/+layout.svelte.)
+
+     GameSkeleton (src/routes/games/[id]/GameSkeleton.svelte) draws these two
+     rows while a navigation to a game is pending. Update it when their layout
+     changes. -->
 <div class="mb-4 flex flex-col gap-2">
 	<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
 		<Breadcrumb {crumbs} class="min-w-0" />
@@ -195,9 +200,7 @@
 </div>
 
 {#if challengeLink}
-	<div
-		class="mb-4 flex w-fit flex-wrap items-center gap-3 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
-	>
+	<div class="{SUNKEN_TRAY_CLASS} gap-3">
 		<p class="rounded bg-surface px-2.5 py-1 text-xs text-tan">
 			<a
 				href={resolve("/challenges/[number]", {
@@ -213,9 +216,7 @@
 {/if}
 
 {#if reparse}
-	<div
-		class="mb-4 flex w-fit flex-wrap items-center gap-3 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
-	>
+	<div class="{SUNKEN_TRAY_CLASS} gap-3">
 		<p class="rounded bg-surface px-2.5 py-1 text-xs italic text-tan">
 			This game was parsed with version {game.parser_version}. Reparse to use
 			the latest version ({PARSER_VERSION}).

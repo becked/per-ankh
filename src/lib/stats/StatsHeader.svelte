@@ -45,6 +45,9 @@
 	);
 </script>
 
+<!-- StatsSkeleton (src/routes/stats/StatsSkeleton.svelte) draws the title and
+     the view toggle while a navigation to /stats or /stats/explore is pending.
+     Update it when their layout changes. -->
 <div class="mx-auto mb-4 flex max-w-screen-2xl flex-col gap-2">
 	<h1 class="text-2xl font-bold text-gray-200">Global Stats</h1>
 

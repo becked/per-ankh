@@ -22,6 +22,9 @@
 	let fullscreen = $state(false);
 </script>
 
+<!-- StatsSkeleton (src/routes/stats/StatsSkeleton.svelte) draws this frame while
+     a navigation to /stats is pending. Update it when this layout changes. -->
+
 <!-- Normal view -->
 <div class="mb-6">
 	{#if controls}

@@ -12,6 +12,7 @@
 	// caller's own wrapper and give this the classes the link itself needs.
 	import type { Snippet } from "svelte";
 	import { profileHref } from "$lib/utils/profile-href";
+	import type { ProfileTab } from "$lib/users/profile-tabs";
 
 	let {
 		userId,
@@ -35,7 +36,7 @@
 		class?: string;
 		// The profile tab to open, as its ?tab= value. Omitted, the link opens
 		// the profile's default tab.
-		tab?: string;
+		tab?: ProfileTab;
 		title?: string;
 		ariaLabel?: string;
 		children: Snippet;

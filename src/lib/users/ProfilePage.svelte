@@ -25,9 +25,12 @@
 	import ScreenshotsTab from "$lib/users/ScreenshotsTab.svelte";
 	import SuggestedOpponentsTab from "$lib/users/SuggestedOpponentsTab.svelte";
 	import VideosTab from "$lib/users/VideosTab.svelte";
+	import { PROFILE_TAB_LABELS } from "$lib/users/profile-tabs";
 	import StatsView from "$lib/stats/StatsView.svelte";
 	import { nationName } from "$lib/utils/formatting";
+	import { pendingUrlOnThisPath } from "$lib/utils/pending-url";
 	import type { ProfilePageData } from "$lib/users/profile-load";
+	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
 
 	let { data }: { data: ProfilePageData } = $props();
 
@@ -95,12 +98,21 @@
 	// a non-empty corpus filtered or aggregated down to nothing.
 	const hasNoGames = $derived(summary.total_games === 0);
 
-	const triggerClass =
-		"cursor-pointer rounded px-3 py-1.5 text-sm font-bold text-tan transition-colors hover:bg-tan-hover data-[state=active]:bg-surface-raised data-[state=inactive]:bg-surface";
-
 	async function onTabChange(value: string) {
-		if (value === data.tab) return;
-		const next = new URL(page.url);
+		// Compared against the tab the page is heading to, not the one it last
+		// rendered: data.tab doesn't change until a pending navigation lands, so
+		// a click back to the tab still on screen would read as a no-op while the
+		// navigation away from it carried on. Clicking it navigates back to it,
+		// which supersedes the pending one. Only a pending navigation on this
+		// profile says where the page is heading: one to another page that
+		// happens to carry the same ?tab= must not swallow the click.
+		const pending = pendingUrlOnThisPath();
+		const headingTo =
+			pending != null ? pending.searchParams.get("tab") : data.tab;
+		if (value === headingTo) return;
+		// Built from the same URL, so a scope change still loading carries into
+		// the tab switch.
+		const next = new URL(pending ?? page.url);
 		next.searchParams.set("tab", value);
 		// Tab-local params don't carry across tabs.
 		if (value !== "stats") next.searchParams.delete("category");
@@ -127,6 +139,9 @@
 	</p>
 {/snippet}
 
+<!-- ProfileSkeleton ($lib/users/ProfileSkeleton.svelte) draws the profile
+     card row and the tab panel while a navigation to a profile is pending.
+     Update it when their layout changes. -->
 <div class="flex flex-1 overflow-hidden">
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="profile-scroll flex-1 overflow-y-auto px-4 pb-8 pt-4">
@@ -224,37 +239,35 @@
 						class="rounded-lg p-4"
 						style="background-color: rgb(var(--color-surface-raised));"
 					>
-						<Tabs.List
-							class="mb-4 flex w-fit flex-wrap items-center gap-1 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
-						>
-							<Tabs.Trigger value="overview" class={triggerClass}
-								>Overview</Tabs.Trigger
+						<Tabs.List class={TAB_BAR_CLASS}>
+							<Tabs.Trigger value="overview" class={TAB_TRIGGER_CLASS}
+								>{PROFILE_TAB_LABELS.overview}</Tabs.Trigger
 							>
-							<Tabs.Trigger value="games" class={triggerClass}
-								>Games</Tabs.Trigger
+							<Tabs.Trigger value="games" class={TAB_TRIGGER_CLASS}
+								>{PROFILE_TAB_LABELS.games}</Tabs.Trigger
 							>
 							{#if data.isTournamentParticipant}
-								<Tabs.Trigger value="tournaments" class={triggerClass}
-									>Tournaments</Tabs.Trigger
+								<Tabs.Trigger value="tournaments" class={TAB_TRIGGER_CLASS}
+									>{PROFILE_TAB_LABELS.tournaments}</Tabs.Trigger
 								>
 							{/if}
 							{#if data.hasChannels}
-								<Tabs.Trigger value="videos" class={triggerClass}
-									>Videos</Tabs.Trigger
+								<Tabs.Trigger value="videos" class={TAB_TRIGGER_CLASS}
+									>{PROFILE_TAB_LABELS.videos}</Tabs.Trigger
 								>
 							{/if}
 							{#if data.hasScreenshots}
-								<Tabs.Trigger value="screenshots" class={triggerClass}
-									>Screenshots</Tabs.Trigger
+								<Tabs.Trigger value="screenshots" class={TAB_TRIGGER_CLASS}
+									>{PROFILE_TAB_LABELS.screenshots}</Tabs.Trigger
 								>
 							{/if}
 							{#if data.hasGuides}
-								<Tabs.Trigger value="guides" class={triggerClass}
-									>Guides</Tabs.Trigger
+								<Tabs.Trigger value="guides" class={TAB_TRIGGER_CLASS}
+									>{PROFILE_TAB_LABELS.guides}</Tabs.Trigger
 								>
 							{/if}
-							<Tabs.Trigger value="stats" class={triggerClass}
-								>Stats</Tabs.Trigger
+							<Tabs.Trigger value="stats" class={TAB_TRIGGER_CLASS}
+								>{PROFILE_TAB_LABELS.stats}</Tabs.Trigger
 							>
 							<!-- Owner-only — every other tab on this bar is the same for
 						     whoever is looking, so this one owes the owner an answer to
@@ -262,8 +275,8 @@
 						     siblings and the note at the foot of the tab gives the
 						     answer, rather than the bar carrying a mark of its own. -->
 							{#if data.isOwner}
-								<Tabs.Trigger value="suggested" class={triggerClass}
-									>Suggested</Tabs.Trigger
+								<Tabs.Trigger value="suggested" class={TAB_TRIGGER_CLASS}
+									>{PROFILE_TAB_LABELS.suggested}</Tabs.Trigger
 								>
 							{/if}
 						</Tabs.List>

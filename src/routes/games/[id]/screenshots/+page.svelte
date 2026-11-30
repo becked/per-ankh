@@ -15,6 +15,9 @@
 	const screenshots = getGameScreenshots();
 </script>
 
+<!-- GameSkeleton (src/routes/games/[id]/GameSkeleton.svelte) draws this page
+     while a navigation to a game's screenshots view is pending. Update it when
+     this layout changes. -->
 <div class="flex flex-1 overflow-hidden">
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">

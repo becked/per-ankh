@@ -311,6 +311,9 @@
 	});
 </script>
 
+<!-- GameSkeleton (src/routes/games/[id]/GameSkeleton.svelte) draws the header
+     strip and the map area while a navigation to a game's map view is pending.
+     Update it when this layout changes. -->
 <main class="isolate flex flex-1 flex-col overflow-hidden">
 	<div class="px-4 pt-4">
 		<div class="mx-auto max-w-screen-2xl">

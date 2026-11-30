@@ -194,6 +194,9 @@
 	{/if}
 {/snippet}
 
+<!-- TournamentSkeleton (src/routes/tournaments/[slug]/TournamentSkeleton.svelte)
+     draws this card while a navigation into a tournament is pending. Update it
+     when this layout changes. -->
 <header class="mb-3">
 	<!-- Meta panel: what the tournament is, then who runs it, on the left; when
 	     and how big on the right. First block of the overview body; the shared

@@ -15,19 +15,10 @@ import {
 } from "$lib/api-cloud";
 import { rethrowRateLimit } from "$lib/utils/load-errors";
 import { loginBounce } from "$lib/utils/safe-next";
+import { isProfileTab, type ProfileTab } from "$lib/users/profile-tabs";
 import type { ChartBundle, UserScope } from "$lib/stats/types";
 
 const FIRST_PAGE_SIZE = 50;
-const TABS = new Set([
-	"overview",
-	"stats",
-	"games",
-	"videos",
-	"screenshots",
-	"guides",
-	"tournaments",
-	"suggested",
-]);
 const SCOPE_KEYWORDS = new Set([
 	"public",
 	"vs_ai",
@@ -93,11 +84,12 @@ export async function buildProfilePage(args: {
 	// only populated surface, so it's the one worth opening on. total_games is
 	// the profile's all-time count (public-only for a visitor), so this reads
 	// the same way the Games tab will.
-	const defaultTab =
+	const defaultTab: ProfileTab =
 		isTournamentParticipant && profile.summary.total_games === 0
 			? "tournaments"
 			: "overview";
-	let tab = tabRaw && TABS.has(tabRaw) ? tabRaw : defaultTab;
+	let tab: ProfileTab =
+		tabRaw != null && isProfileTab(tabRaw) ? tabRaw : defaultTab;
 
 	// A stale link to a tab this profile doesn't have falls back to the same tab
 	// a bare URL opens on — never to a hidden one, since defaultTab is only

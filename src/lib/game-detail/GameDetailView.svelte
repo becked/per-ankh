@@ -12,6 +12,7 @@
 		resolveTabId,
 		setGameTabState,
 	} from "./game-tabs.svelte";
+	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
 
 	let { game }: { game: Awaited<ReturnType<typeof cloudApi.getGame>> } =
 		$props();
@@ -98,13 +99,11 @@
 		if (userWon && userDisplayName) return `${userDisplayName} (${nation})`;
 		return nation;
 	});
-
-	// Tab triggers styled as chip-bar pills, matching the aggregate-stats
-	// subtabs (src/lib/stats/StatsView.svelte): borderless, fill-based state
-	// (active = surface-raised, inactive = surface) inside a floating tray.
-	const triggerClass =
-		"cursor-pointer rounded px-3 py-1.5 text-sm font-bold text-tan transition-colors hover:bg-tan-hover data-[state=active]:bg-surface-raised data-[state=inactive]:bg-surface";
 </script>
+
+<!-- GameSkeleton (src/routes/games/[id]/GameSkeleton.svelte) draws the summary
+     row, the tab bar and the tab pane's height while a navigation to a game's
+     analysis view is pending. Update it when their layout changes. -->
 
 <!-- Summary Section -->
 <div
@@ -215,11 +214,9 @@
 <!-- Tabs -->
 <Tabs.Root bind:value={activeTab}>
 	<!-- Tab Navigation -->
-	<Tabs.List
-		class="mb-4 flex w-fit flex-wrap items-center gap-1 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
-	>
+	<Tabs.List class={TAB_BAR_CLASS}>
 		{#each tabs as tab (tab.id)}
-			<Tabs.Trigger value={tab.id} class={triggerClass}
+			<Tabs.Trigger value={tab.id} class={TAB_TRIGGER_CLASS}
 				>{tab.label}</Tabs.Trigger
 			>
 		{/each}
