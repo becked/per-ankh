@@ -14,6 +14,7 @@ import {
 	expectOk,
 	expectStatus,
 } from "../../helpers/assertions";
+import { aiUsageRows, withAiSpend, withVar } from "../../helpers/ai-usage";
 import { acceptTerms, makeUser, type TestUser } from "../../helpers/builders";
 import { CLEAN_IMAGE, clefImageResponse } from "../../helpers/clef";
 import { seedGame } from "../../helpers/games";
@@ -24,7 +25,13 @@ import {
 	screenshotForm,
 	tooSmallScreenshotBytes,
 } from "../../helpers/screenshot-image";
-import { NOUL_IDS, SCORE_ID, STATE } from "../../../src/screenshots/clef";
+import {
+	buildClefRequest,
+	clefReservedInputTokens,
+	NOUL_IDS,
+	SCORE_ID,
+	STATE,
+} from "../../../src/screenshots/clef";
 import {
 	MAX_SCREENSHOTS_PER_ACCOUNT,
 	MAX_SCREENSHOTS_PER_GAME,
@@ -401,6 +408,77 @@ describe("the Clef call", () => {
 });
 
 // ---------- The public-game invariant ----------
+
+// The AI ledger and its budgets (cloud/src/ai-usage.ts). The stubbed answer
+// reports 1,742 input tokens (helpers/clef.ts).
+describe("the AI budget", () => {
+	it("writes the call to the ledger at the tokens the reply reported", async () => {
+		const { user, gameId } = await readyUser();
+		await expectStatus(await upload(user, gameId), 201);
+		expect(await aiUsageRows(user.userId)).toEqual([
+			{
+				feature: "screenshot",
+				ip_address: null,
+				input_tokens: 1742,
+				cached_input_tokens: 0,
+				output_tokens: 0,
+			},
+		]);
+	});
+
+	it("keeps the reservation when the classifier errors, since its usage is unknown", async () => {
+		const { user, gameId } = await readyUser();
+		answer = () => {
+			throw new Error("inference down");
+		};
+		await expectStatus(await upload(user, gameId), 503);
+		const [row] = await aiUsageRows(user.userId);
+		expect(row.input_tokens).toBe(
+			clefReservedInputTokens(buildClefRequest("")),
+		);
+	});
+
+	it("refuses once the month's budget is spent, before the classifier", async () => {
+		const { user, gameId } = await readyUser();
+		// One pool for every feature. 4M ask input tokens at $0.30/M: $1.20
+		// against a $1 budget.
+		await withAiSpend("ask", "start of month", 4_000_000, async () => {
+			await withVar("AI_MONTHLY_BUDGET_USD", "1", async () => {
+				await expectErrorCode(await upload(user, gameId), {
+					status: 429,
+					code: "RATE_LIMIT_AI_BUDGET",
+				});
+			});
+		});
+		expect(clefCalls).toHaveLength(0);
+		expect(await aiUsageRows(user.userId)).toHaveLength(0);
+		expect(await rowsFor(gameId)).toHaveLength(0);
+	});
+
+	it("refuses once the classifier's daily ceiling is spent, before the classifier", async () => {
+		const { user, gameId } = await readyUser();
+		// Another classifier feature's spend counts. 5M Clef input tokens at
+		// $0.24/M: $1.20 against the 50-cent default.
+		await withAiSpend("guide_text", "start of day", 5_000_000, async () => {
+			await expectErrorCode(await upload(user, gameId), {
+				status: 429,
+				code: "RATE_LIMIT_CLASSIFIER_DAILY",
+			});
+		});
+		expect(clefCalls).toHaveLength(0);
+		expect(await aiUsageRows(user.userId)).toHaveLength(0);
+	});
+
+	it("does not count Explore ask or yesterday against the daily ceiling", async () => {
+		const { user, gameId } = await readyUser();
+		// $1.20 of questions today, and $1.20 of classifier calls a day ago.
+		await withAiSpend("ask", "start of day", 4_000_000, async () => {
+			await withAiSpend("screenshot", "-1 day", 5_000_000, async () => {
+				await expectStatus(await upload(user, gameId), 201);
+			});
+		});
+	});
+});
 
 describe("a screenshot pins its game public", () => {
 	it("refuses to unpublish a game that still has screenshots", async () => {

@@ -81,6 +81,7 @@ import {
 	buildClefRequest,
 	CLEF_MAX_DECODED_BYTES,
 	CLEF_MAX_IMAGE_BYTES,
+	CLEF_PRICE_PER_M_INPUT,
 	gateVerdict,
 	NOUL_IDS,
 	QUESTIONS,
@@ -99,7 +100,6 @@ import {
 	storedDimensions,
 } from "../src/lib/screenshots/stored-variant";
 import {
-	CLEF_PRICE_PER_M_INPUT,
 	CLEF_VARIANTS,
 	isClefVariant,
 	runClef,

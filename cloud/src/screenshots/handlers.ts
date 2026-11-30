@@ -14,6 +14,10 @@
 // neuron allocation. Then the free pre-filter, then the classifier, then R2,
 // then D1.
 //
+// The Clef call runs through the AI ledger (cloud/src/ai-usage.ts), which
+// refuses it once the month's AI budget or the classifier's daily ceiling is
+// spent. The per-account limits here bound one account; those bound the total.
+//
 // The gate FAILS CLOSED. A classifier error refuses the upload: Clef returns
 // a probability for anything rather than declining, so a gate that fell open
 // on an error would be a gate only while the model was up.
@@ -27,6 +31,7 @@ import {
 	CLEF_MAX_IMAGE_BYTES,
 	CLEF_MAX_DECODED_BYTES,
 	CLEF_MODEL,
+	clefReservedInputTokens,
 	gateVerdict,
 	readClefAnswers,
 	trippedQuestions,
@@ -44,6 +49,13 @@ import {
 	type ScreenshotUrlEnv,
 } from "./storage";
 import { readWebpSize } from "./webp";
+import {
+	classifierBudgetResponse,
+	inputOnlyUsage,
+	runMetered,
+	type AiFeature,
+	type AiLedgerEnv,
+} from "../ai-usage";
 import { buildAvatarUrl } from "../auth";
 import { countEventsSince, isBlobLike } from "../games";
 import { displayNameSql } from "../identity";
@@ -67,12 +79,12 @@ import {
 	jsonResponse,
 } from "../util";
 
+// AiLedgerEnv carries the Workers AI binding, for the one Clef call. The
+// binding is the whole access path: remote image URLs are not accepted, so the
+// bytes travel in the call.
 export interface ScreenshotsEnv
-	extends SessionEnv, EventsEnv, ScreenshotStorageEnv {
+	extends SessionEnv, AiLedgerEnv, ScreenshotStorageEnv {
 	SHARE_DB: QueryableD1;
-	// Workers AI, for the one Clef call. The binding is the whole access path:
-	// remote image URLs are not accepted, so the bytes travel in the call.
-	AI: Ai;
 	ALLOWED_ORIGINS: string;
 	PER_USER_SCREENSHOTS_PER_HOUR?: string;
 	SCREENSHOT_VIEW_PER_HOUR?: string;
@@ -99,8 +111,10 @@ export const MAX_SCREENSHOTS_PER_ACCOUNT = 100;
 // The hourly ceiling on upload ATTEMPTS, which is a different job from the
 // caps above: the caps bound what is stored, this bounds what is classified.
 // A refused upload spends a Clef call and no quota, so the caps bound an
-// attacker's storage and only this bounds their inference spend — which is
-// why the counter counts attempts rather than stored screenshots.
+// attacker's storage and this bounds one account's inference spend — which is
+// why the counter counts attempts rather than stored screenshots. Accounts are
+// free, so the total is bounded by the AI ledger's budgets instead
+// (cloud/src/ai-usage.ts).
 //
 // Tighter than PER_USER_UPLOADS_PER_HOUR (100), because the two have opposite
 // shapes: saves get bulk-reuploaded whenever PARSER_VERSION moves, screenshots
@@ -193,6 +207,9 @@ const MAX_PIXELS = Math.floor(CLEF_MAX_DECODED_BYTES / 4);
 // (guides/handlers.ts), which store the same variant behind the same request
 // and the same bands.
 //
+// `charge` is the caller's too: which feature the call is charged to in the AI
+// ledger, and whose account made it.
+//
 // The long-edge floor is the caller's. A screenshot passes MIN_LONG_EDGE
 // because the strip tile and the thumbnail upscale whatever is stored. A guide
 // image passes null because the article renders it at its own size.
@@ -213,7 +230,11 @@ export interface ScreenedImage {
 }
 
 export async function screenImagePart(
-	env: { AI: Ai },
+	env: AiLedgerEnv,
+	charge: {
+		feature: Extract<AiFeature, "screenshot" | "guide_image">;
+		userId: string;
+	},
 	imagePart: unknown,
 	cors: Record<string, string>,
 	logContext: Record<string, unknown>,
@@ -251,22 +272,42 @@ export async function screenImagePart(
 		return refuse("Image too large", 413, "IMAGE_TOO_LARGE");
 	}
 
-	let answers: ClefAnswers;
-	try {
-		answers = readClefAnswers(
-			await env.AI.run(CLEF_MODEL, buildClefRequest(base64Encode(bytes))),
-		);
-	} catch (e) {
-		// Fail closed, loudly. A gate that fails open is not a gate, and the
-		// human queue carries the same weight as the classifier rather than
-		// less, so there is nowhere to route an unclassified image.
-		logError("screenshot_classify_failed", e, logContext);
-		return refuse(
+	// Fail closed, loudly. A gate that fails open is not a gate, and the human
+	// queue carries the same weight as the classifier rather than less, so
+	// there is nowhere to route an unclassified image.
+	const unavailable = (): { ok: false; response: Response } =>
+		refuse(
 			"Screenshot screening is unavailable — try again later",
 			503,
 			"CLASSIFIER_UNAVAILABLE",
 		);
+	const clefRequest = buildClefRequest(base64Encode(bytes));
+	let metered: Awaited<ReturnType<typeof runMetered<ClefAnswers>>>;
+	try {
+		metered = await runMetered(
+			env,
+			{
+				...charge,
+				ip: null,
+				reserved: inputOnlyUsage(clefReservedInputTokens(clefRequest)),
+			},
+			async (ai) => {
+				const value = readClefAnswers(await ai.run(CLEF_MODEL, clefRequest));
+				return { value, usage: inputOnlyUsage(value.inputTokens) };
+			},
+		);
+	} catch (e) {
+		logError("screenshot_classify_failed", e, logContext);
+		return unavailable();
 	}
+	if (!metered.ok) {
+		if (metered.refusal === "ledger_unavailable") return unavailable();
+		return {
+			ok: false,
+			response: classifierBudgetResponse(metered.refusal, "Screenshot", cors),
+		};
+	}
+	const answers = metered.value;
 	const verdict = gateVerdict(answers.nouls, BANDS);
 	const tripped = trippedQuestions(answers.nouls, BANDS, verdict);
 	setLogField("screenshot_verdict", verdict);
@@ -421,6 +462,7 @@ export async function handleScreenshotUpload(
 
 	const screened = await screenImagePart(
 		env,
+		{ feature: "screenshot", userId },
 		form.get("image"),
 		cors,
 		{ game_id: gameId },

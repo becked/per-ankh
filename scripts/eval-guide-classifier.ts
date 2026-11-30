@@ -64,13 +64,9 @@ import {
 	textGateTripped,
 	type TextQuestionId,
 } from "../cloud/src/guides/clef";
+import { CLEF_PRICE_PER_M_INPUT } from "../cloud/src/screenshots/clef";
 import { GUIDE_TEXT_MAX } from "../src/lib/guides/content";
-import {
-	CLEF_PRICE_PER_M_INPUT,
-	isClefVariant,
-	runClef,
-	type ClefVariant,
-} from "./lib/clef-variants";
+import { isClefVariant, runClef, type ClefVariant } from "./lib/clef-variants";
 import {
 	flagInt,
 	flagPositiveInt,

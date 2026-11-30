@@ -29,6 +29,12 @@ import {
 	guideImageAddress,
 	guideImageSrcPrefix,
 } from "./storage";
+import {
+	classifierBudgetResponse,
+	inputOnlyUsage,
+	runMetered,
+	type AiLedgerEnv,
+} from "../ai-usage";
 import { buildAvatarUrl } from "../auth";
 import { countEventsSince } from "../games";
 import { displayNameSql } from "../identity";
@@ -42,6 +48,7 @@ import {
 	PublishGuideSchema,
 	SaveGuideSchema,
 } from "../schemas/guide";
+import { clefReservedInputTokens } from "../screenshots/clef";
 import { screenImagePart } from "../screenshots/handlers";
 import type { ScreenshotStorageEnv } from "../screenshots/storage";
 import { sessionFromRequest, type SessionEnv } from "../session";
@@ -70,11 +77,11 @@ import { flattenGuide, guideExcerpt } from "../../../src/lib/guides/flatten";
 import { guideImageKey } from "../../../src/lib/guides/public-urls";
 import { slugify } from "../../../src/lib/utils/slug";
 
-export interface GuidesEnv extends SessionEnv, EventsEnv, ScreenshotStorageEnv {
+// AiLedgerEnv carries the Workers AI binding: the text gate on publish, and
+// the screenshot gate on an image upload.
+export interface GuidesEnv
+	extends SessionEnv, AiLedgerEnv, ScreenshotStorageEnv {
 	SHARE_DB: QueryableD1;
-	// Workers AI: the text gate on publish, and the screenshot gate on an image
-	// upload.
-	AI: Ai;
 	ALLOWED_ORIGINS: string;
 	NEW_GUIDES_PER_DAY?: string;
 	NEW_GUIDES_PER_30_DAYS?: string;
@@ -97,7 +104,8 @@ const NEW_GUIDES_PER_30_DAYS = 5;
 const GUIDE_UPDATES_PER_DAY = 10;
 // Publish attempts that reach the classifier, refused ones included, per
 // account. The two caps above count publishes that landed; this is what bounds
-// classifier spend on an author retrying refused text.
+// one author's classifier spend on retrying refused text. The total across
+// authors is bounded by the AI ledger's budgets (cloud/src/ai-usage.ts).
 const GUIDE_PUBLISH_ATTEMPTS_PER_HOUR = 20;
 // Image uploads that reach the classifier, per account. Its own counter rather
 // than the screenshot upload's, because one guide can hold 20 images and a
@@ -591,25 +599,42 @@ export async function handlePublishGuide(
 		.bind(guideId, userId, first ? 1 : 0)
 		.first<{ id: number }>();
 
-	let nouls: Record<TextQuestionId, number>;
-	try {
-		const answers = readGuideAnswers(
-			await env.AI.run(
-				CLEF_MODEL,
-				buildGuideClefRequest(flattenGuide(title, doc)),
-			),
-		);
-		nouls = answers.nouls;
-		setLogField("clef_input_tokens", answers.inputTokens);
-	} catch (e) {
-		logError("guide_classify_failed", e, { guide_id: guideId });
-		return errorResponse(
+	const unavailable = (): Response =>
+		errorResponse(
 			"Guide screening is unavailable. Try again later.",
 			503,
 			cors,
 			"CLASSIFIER_UNAVAILABLE",
 		);
+	const clefRequest = buildGuideClefRequest(flattenGuide(title, doc));
+	let metered: Awaited<
+		ReturnType<typeof runMetered<ReturnType<typeof readGuideAnswers>>>
+	>;
+	try {
+		metered = await runMetered(
+			env,
+			{
+				feature: "guide_text",
+				userId,
+				ip: null,
+				reserved: inputOnlyUsage(clefReservedInputTokens(clefRequest)),
+			},
+			async (ai) => {
+				const value = readGuideAnswers(await ai.run(CLEF_MODEL, clefRequest));
+				return { value, usage: inputOnlyUsage(value.inputTokens) };
+			},
+		);
+	} catch (e) {
+		logError("guide_classify_failed", e, { guide_id: guideId });
+		return unavailable();
 	}
+	if (!metered.ok) {
+		return metered.refusal === "ledger_unavailable"
+			? unavailable()
+			: classifierBudgetResponse(metered.refusal, "Guide", cors);
+	}
+	const { nouls } = metered.value;
+	setLogField("clef_input_tokens", metered.value.inputTokens);
 	// The scores, beside the verdict, so a refusal can be read against FAIL_AT
 	// without sending the text to Clef again.
 	for (const id of TEXT_QUESTION_IDS) {
@@ -779,6 +804,7 @@ export async function handleGuideImageUpload(
 	}
 	const screened = await screenImagePart(
 		env,
+		{ feature: "guide_image", userId },
 		form.get("image"),
 		cors,
 		{ guide_id: guideId },

@@ -41,6 +41,7 @@ import {
 	type MeasureUnit,
 	type QuerySource,
 } from "./catalog";
+import type { AiUsage } from "../ai-usage";
 import {
 	SORTS,
 	canonicalSelection,
@@ -61,8 +62,8 @@ export const ASK_MODELS = {
 // USD per million tokens, from the Workers AI pricing page
 // (developers.cloudflare.com/workers-ai/platform/pricing/), read 2026-11-17.
 // Cached input is the share of input the prompt-prefix cache served, which a
-// reply reports as prompt_tokens_details.cached_tokens. The monthly budget
-// (ask-usage.ts) charges the shipped model's tokens at these prices, and the
+// reply reports as prompt_tokens_details.cached_tokens. The AI ledger
+// (cloud/src/ai-usage.ts) charges the shipped model's tokens at these prices, and the
 // eval prices both models from them.
 export interface AskPrices {
 	input: number;
@@ -426,14 +427,8 @@ export function buildAskInputs(
 
 // ---------- The reply ----------
 
-export interface AskUsage {
-	inputTokens: number;
-	cachedInputTokens: number;
-	outputTokens: number;
-}
-
 export type ModelReply = {
-	usage: AskUsage;
+	usage: AiUsage;
 	// The tool call, when the model made one. Absent when it answered in text,
 	// which tool_choice "required" asks it not to do and does not prevent.
 	call: AskToolCall | null;
@@ -446,7 +441,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 		: null;
 }
 
-function readUsage(raw: unknown): AskUsage {
+function readUsage(raw: unknown): AiUsage {
 	const usage = asRecord(raw);
 	const details = asRecord(usage?.prompt_tokens_details);
 	const num = (v: unknown): number => (typeof v === "number" ? v : 0);
@@ -749,7 +744,7 @@ export interface AskDeps {
 
 export type AskOutcome = {
 	attempts: number;
-	usage: AskUsage[];
+	usage: AiUsage[];
 	// The tool arguments of the last reply, verbatim. For the eval's report.
 	lastArguments: string | null;
 } & (
@@ -776,7 +771,7 @@ export async function askQuestion(
 	const temperature =
 		deps.temperature === undefined ? ASK_TEMPERATURE : deps.temperature;
 	const messages = askMessages(question, deps.today);
-	const usage: AskUsage[] = [];
+	const usage: AiUsage[] = [];
 	let lastArguments: string | null = null;
 	let failure = "";
 

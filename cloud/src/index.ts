@@ -39,7 +39,7 @@ import {
 	RETENTION_CRON,
 	sweepEvents,
 	sweepGuidePublishes,
-	sweepQueryAsks,
+	sweepAiUsage,
 	sweepSecurityEvents,
 } from "./retention";
 import { emitSecurityEvent } from "./security-events";
@@ -2099,13 +2099,13 @@ export default {
 			const result = await sweepEvents(env.SHARE_DB);
 			// Safety-floor age-out for the Skiff drain table (separate DB).
 			const securityDeleted = await sweepSecurityEvents(env.SECURITY_DB);
-			const queryAsksDeleted = await sweepQueryAsks(env.SHARE_DB);
+			const aiUsageDeleted = await sweepAiUsage(env.SHARE_DB);
 			const guidePublishesDeleted = await sweepGuidePublishes(env.SHARE_DB);
 			logEvent("info", "retention_sweep_completed", {
 				deleted: result.deleted,
 				unknown_types: result.unknownTypes,
 				security_events_deleted: securityDeleted,
-				query_asks_deleted: queryAsksDeleted,
+				ai_usage_deleted: aiUsageDeleted,
 				guide_publishes_deleted: guidePublishesDeleted,
 			});
 		} catch (err) {
