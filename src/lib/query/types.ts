@@ -19,6 +19,7 @@ export type ValueType =
 	| "date"
 	| "identity"
 	| "tournament"
+	| "tournament_phase"
 	| "game_mode";
 
 export type FilterOp = "in" | "not_in" | "gte" | "lte";

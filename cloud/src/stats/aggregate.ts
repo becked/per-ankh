@@ -16,9 +16,15 @@
 
 import { LAW_CLASSES, LAW_TO_CLASS } from "../generated/law-classes";
 import { WONDER_CULTURE_PREREQ, cultureRank } from "../generated/wonders";
+import {
+	COMPOSITION_GAME_IDS_SQL,
+	turnOrderPositionSql,
+	type GameComposition,
+} from "../games-scope";
 import { buildFamilyKeeps } from "./family-keeps";
 import { buildLeaderArchetypes } from "./leader-reigns";
 import type { StatsCorpus } from "./resolve";
+import { buildTurnOrder } from "./turn-order";
 import { TURN_LENGTH_BUCKET } from "./types";
 import type {
 	ChartBundle,
@@ -26,6 +32,7 @@ import type {
 	Nullable,
 	RecordsBundle,
 	TurnLengthStats,
+	TurnOrderPosition,
 	YieldCohort,
 } from "./types";
 import type { QueryableD1 } from "../d1";
@@ -89,6 +96,11 @@ interface BaseRow {
 	is_winner: number;
 	user_nation: string | null;
 	total_turns: number;
+	// The turn-order tab's inputs (stats/turn-order.ts): the seat's place, and
+	// the game facts it is cut by.
+	turn_order: TurnOrderPosition | null;
+	victory_type: string | null;
+	turn_style: string | null;
 }
 
 // One raw game_player_turn row (a single game's focal player at one turn),
@@ -317,7 +329,9 @@ async function loadBaseRows(
 			        ps.final_points, ps.cities_total,
 			        ps.fifth_city_turn, ps.tenth_city_turn,
 			        ps.is_winner,
-			        g.user_nation, g.total_turns
+			        g.user_nation, g.total_turns,
+			        ${turnOrderPositionSql("ps")} AS turn_order,
+			        g.victory_type, g.turn_style
 			 FROM player_summaries ps
 			 JOIN games g ON g.game_id = ps.game_id
 			 WHERE ps.is_human = 1
@@ -327,6 +341,32 @@ async function loadBaseRows(
 			.all<BaseRow>();
 		out.push(...((res.results ?? []) as BaseRow[]));
 	}
+	return out;
+}
+
+// Each game's roster composition, for the turn-order tally: one query per
+// COMPOSITION_GAME_IDS_SQL fragment for the whole bundle. Each fragment is a
+// GROUP BY over all of player_summaries, so as an uncorrelated IN subquery in
+// loadBaseRows it would rerun once per chunk. Because the fragments read the
+// whole table, the map holds games outside the corpus too, and the tally
+// looks up only its own. A game that matches none — two humans and any AI —
+// is absent. The three are disjoint, so no game is set twice.
+async function loadCompositions(
+	env: AggregateEnv,
+): Promise<Map<string, GameComposition>> {
+	const fragments = Object.entries(COMPOSITION_GAME_IDS_SQL) as [
+		GameComposition,
+		string,
+	][];
+	const results = await Promise.all(
+		fragments.map(([, sql]) =>
+			env.SHARE_DB.prepare(sql).all<{ game_id: string }>(),
+		),
+	);
+	const out = new Map<string, GameComposition>();
+	fragments.forEach(([composition], i) => {
+		for (const r of results[i].results ?? []) out.set(r.game_id, composition);
+	});
 	return out;
 }
 
@@ -705,6 +745,9 @@ async function loadYieldCurves(
 	gameIds: string[],
 	focal: Focal,
 	focalNations: string[] | null,
+	// Shared with the turn-order tally, which reads the same set: one query,
+	// started by the caller beside the other loaders so it adds no depth.
+	decidedGames: Promise<Set<string>>,
 ): Promise<{
 	curves: ChartBundleCore["yieldCurves"];
 	records: RecordsBundle;
@@ -753,7 +796,7 @@ async function loadYieldCurves(
 	const losers: Cohort = new Map();
 	const undecided: Cohort = new Map();
 
-	const decided = await loadDecidedGames(env, gameIds);
+	const decided = await decidedGames;
 	// One accumulator per seat, folded in the same pass as the bands.
 	const bySeat = new Map<string, SeatRecord>();
 	// One row's values, RECORD_KEYS-indexed. Allocated once for the whole pass
@@ -1233,7 +1276,10 @@ export async function buildChartBundle(
 	// nothing".
 	const focalNations = corpus.focalNations?.length ? corpus.focalNations : null;
 
+	const decidedGames = loadDecidedGames(env, corpus.gameIds);
 	const [
+		decided,
+		compositions,
 		baseRows,
 		yieldData,
 		techEvents,
@@ -1244,8 +1290,10 @@ export async function buildChartBundle(
 		leaderReignRows,
 		saveDateRows,
 	] = await Promise.all([
+		decidedGames,
+		loadCompositions(env),
 		loadBaseRows(env, corpus.gameIds),
-		loadYieldCurves(env, corpus.gameIds, focal, focalNations),
+		loadYieldCurves(env, corpus.gameIds, focal, focalNations, decidedGames),
 		loadTechEvents(env, corpus.gameIds),
 		loadLawEvents(env, corpus.gameIds),
 		loadWonderEvents(env, corpus.gameIds),
@@ -1848,6 +1896,12 @@ export async function buildChartBundle(
 		rate: s.games > 0 ? s.wins / s.games : 0,
 	}));
 
+	// --- Turn order ---------------------------------------------------
+	// selfRows, so each section's focal set applies unchanged: every human
+	// seat in a global slice or a tournament, the uploader's seat on a
+	// profile, a nation facet included.
+	const turnOrder = buildTurnOrder(selfRows, decided, compositions);
+
 	// Which families this corpus keeps. selfRows, not baseRows: on a
 	// profile the focal player is the owner, so the table is that player's own
 	// choices rather than their opponents'; on a tournament the focal set is
@@ -1887,6 +1941,7 @@ export async function buildChartBundle(
 		lawTiming,
 		openingLaws,
 		expansionWinRate,
+		turnOrder,
 		techFirst,
 		techTiming,
 	};
@@ -1983,6 +2038,7 @@ function emptyCore(parserVersion: string): ChartBundleCore {
 		lawTiming: [],
 		openingLaws: [],
 		expansionWinRate: [],
+		turnOrder: [],
 		techFirst: [],
 		techTiming: [],
 	};

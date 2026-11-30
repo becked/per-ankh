@@ -6,6 +6,7 @@
 	// in ?category (controlled: value derived from the URL, change → goto).
 
 	import { Tabs } from "bits-ui";
+	import type { Snippet } from "svelte";
 	import type { ChartOption } from "$lib/echarts";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
@@ -18,6 +19,7 @@
 	import LawsStatsPanel from "./LawsStatsPanel.svelte";
 	import LeadersStatsPanel from "./LeadersStatsPanel.svelte";
 	import TechStatsPanel from "./TechStatsPanel.svelte";
+	import TurnOrderPanel from "./TurnOrderPanel.svelte";
 	import { CHART_THEME, COMMON_GRID } from "./charts/helpers";
 	import { CATEGORIES, CHART_SPECS } from "./charts/registry";
 	import {
@@ -40,8 +42,8 @@
 	// uploader-focal bundle has one seat per game ("Games"); a humans-focal one
 	// has a seat per human player ("Players"), where a one-duel corpus counts 2.
 	// Forwarded to YieldsStatsPanel, which is where the tournament stats page
-	// passes its own, and to LawsStatsPanel, whose opening-law counts are one
-	// per focal seat too.
+	// passes its own, and to LawsStatsPanel and TurnOrderPanel, whose counts
+	// are one per focal seat too.
 	//
 	// loadRecords — the Records tab's own fetch, since its payload is not in the
 	// bundle. The caller owns it because only the caller knows which corpus it
@@ -49,16 +51,23 @@
 	// on the profile).
 	// Build it with $derived.by reading that selection eagerly, so a change
 	// hands the panel a new closure and it refetches.
+	//
+	// controls — the caller's corpus controls, rendered under the category
+	// tabs at the right. /stats passes its facet row here. Above the tabs, the
+	// row read as part of the page header rather than as a filter on every
+	// category.
 	let {
 		bundle,
 		loadRecords,
 		showNationSelect = true,
 		countLabel,
+		controls,
 	}: {
 		bundle: ChartBundleCore;
 		loadRecords: () => Promise<RecordsBundle>;
 		showNationSelect?: boolean;
 		countLabel?: string;
+		controls?: Snippet;
 	} = $props();
 
 	// Group CHART_SPECS by category once at module init. Not reactive —
@@ -163,12 +172,18 @@
 		{/each}
 	</Tabs.List>
 
+	{#if controls}
+		<div class="mb-4 flex justify-end">{@render controls()}</div>
+	{/if}
+
 	{#each sections as section (section.id)}
 		<Tabs.Content value={section.id} class="px-4 pb-4">
 			{#if section.id === "yields"}
 				<YieldsStatsPanel {bundle} {countLabel} toolbarFlush />
 			{:else if section.id === "length"}
 				<GameLengthPanel {bundle} />
+			{:else if section.id === "turn-order"}
+				<TurnOrderPanel {bundle} {countLabel} toolbarFlush />
 			{:else if section.id === "records"}
 				<RecordsPanel
 					load={loadRecords}

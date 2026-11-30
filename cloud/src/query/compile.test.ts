@@ -136,6 +136,59 @@ describe("the game mode filter", () => {
 	});
 });
 
+describe("the tournament phase filter", () => {
+	it("compiles to the completed matches of the phase, with the phase bound", () => {
+		const { sql, binds } = compile(
+			"source=games&measure=matches&f=tournament_phase:in:championship",
+		);
+		const flattened = flat(sql);
+		expect(flattened).toContain(
+			"g.game_id IN (SELECT DISTINCT m.game_id FROM tournament_matches m",
+		);
+		expect(flattened).toContain("WHERE r.phase = ?");
+		expect(flattened).toContain("m.status = 'complete'");
+		expect(binds).toEqual(["championship", 50]);
+	});
+
+	it("composes with the tournament filter into one event's phase", () => {
+		const { sql, binds } = compile(
+			"source=games&measure=matches" +
+				"&f=tournament:in:bbbbbbbbbbbbbbbbbbbbb" +
+				"&f=tournament_phase:in:championship",
+		);
+		expect(flat(sql)).toContain("r.tournament_id = ?");
+		expect(flat(sql)).toContain("r.phase = ?");
+		expect(binds).toEqual(["bbbbbbbbbbbbbbbbbbbbb", "championship", 50]);
+	});
+});
+
+describe("the turn-order columns", () => {
+	it("groups a seat by the stats tab's three positions", () => {
+		const sql = flat(
+			compile("source=player_summaries&dim=turn_order&measure=wins").sql,
+		);
+		expect(sql).toContain(
+			"CASE WHEN ps.turn_position IS NULL THEN NULL WHEN ps.turn_position = 1 THEN 'first'",
+		);
+	});
+
+	it("offers turn style at every grain", () => {
+		for (const source of SOURCES) {
+			const keys = source.dimensions.map((d) => d.key);
+			expect(keys, source.key).toContain("turn_style");
+		}
+	});
+
+	it("offers turn order only where a seat can be named", () => {
+		for (const source of SOURCES) {
+			expect(
+				source.dimensions.some((d) => d.key === "turn_order"),
+				source.key,
+			).toBe(source.joinsPlayer);
+		}
+	});
+});
+
 describe("measure units", () => {
 	it("dedupes a match both players uploaded", () => {
 		expect(flat(compile("source=games&measure=matches").sql)).toContain(
@@ -155,6 +208,14 @@ describe("measure units", () => {
 		const sql = flat(compile("source=player_summaries&measure=wins").sql);
 		expect(sql).toContain("COUNT(DISTINCT CASE WHEN ps.is_winner = 1");
 		expect(sql).not.toContain("SUM(ps.is_winner)");
+	});
+
+	it("divides the wins count by the seats count for a win rate", () => {
+		const sql = flat(compile("source=player_summaries&measure=win_rate").sql);
+		expect(sql).toContain(
+			"100.0 * COUNT(DISTINCT CASE WHEN ps.is_winner = 1 THEN g.xml_game_id || ':' || ps.player_index END)" +
+				" / COUNT(DISTINCT g.xml_game_id || ':' || ps.player_index)",
+		);
 	});
 
 	it("keys an event on the source's own grain", () => {

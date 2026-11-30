@@ -126,7 +126,9 @@ export function vocabularyFor(
  *
  * A null is the row a question could not name: a leader whose archetype the
  * save doesn't record, a game with no recorded mode. Those rows are kept
- * rather than dropped, so they need a label that says what they are.
+ * rather than dropped, so they need a label that says what they are. A
+ * vocabulary's own `nullLabel` wins over the caller's, for a column whose NULL
+ * row is not only a gap in the record.
  *
  * An identity dimension has no such row — the Worker drops the seats that
  * resolve to no account (PLAYER_USER_ID_SQL, cloud/src/query/catalog.ts) — so
@@ -143,7 +145,7 @@ export function valueLabel(
 	vocab: Vocabulary | null,
 	nullLabel: string,
 ): string {
-	if (value === null) return nullLabel;
+	if (value === null) return vocab?.nullLabel ?? nullLabel;
 	if (type === "boolean") return value === 1 || value === "1" ? "Yes" : "No";
 	if (typeof value === "number") return String(value);
 	// `text` and `identity` are the columns whose value is somebody's words —

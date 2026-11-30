@@ -120,6 +120,7 @@ function normalizeValue(filter: CatalogFilter, raw: string): string | null {
 		case "enum":
 		case "text":
 		case "identity":
+		case "tournament_phase":
 			// No charset check beyond the separators: a token that names nothing
 			// selects nothing, which is the same answer an unknown value would
 			// get, and `ps.player_name` is free text out of a save file.

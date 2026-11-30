@@ -404,6 +404,7 @@ describe("chart bundle round-trip", () => {
 				"lawTiming",
 				"openingLaws",
 				"expansionWinRate",
+				"turnOrder",
 				"techFirst",
 				"techTiming",
 			] as const) {

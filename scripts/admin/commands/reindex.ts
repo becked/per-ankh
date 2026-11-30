@@ -11,9 +11,9 @@
 // POST to `/v1/admin/games/:id/reindex`, the endpoint the browser sweep posts
 // to, authenticated with ADMIN_CLI_TOKEN (worker-sweep.ts). The rebuild is the
 // Worker's `handleAdminReindex`: it deletes and rebuilds the derived child
-// tables, bumps `games.updated_at`, writes the `admin_reindex` audit row, and
-// clears every stats bundle. So unlike reparse-all, this command has no write
-// of its own.
+// tables, bumps `games.updated_at`, rewrites `games.turn_style` from the
+// blob, writes the `admin_reindex` audit row, and clears every stats bundle.
+// So unlike reparse-all, this command has no write of its own.
 
 import { apiBase, d1Query, getTarget, sqlStr } from "../wrangler";
 import {

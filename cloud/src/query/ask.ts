@@ -228,6 +228,7 @@ function filterValueNote(f: CatalogFilter): string {
 	switch (f.type) {
 		case "enum":
 		case "game_mode":
+		case "tournament_phase":
 			return `IDs from list ${f.vocabulary}`;
 		case "identity":
 			return "a player's name as the question writes it";
@@ -330,7 +331,7 @@ export const ASK_SYSTEM_PROMPT = [
 	"- Boolean values are 1 or 0. Dates are YYYY-MM-DD. The user message gives today's date for questions about recent games.",
 	"- Choose the source whose rows are the things the question counts or measures, then the measure on it.",
 	"- A question asking for the most or the top uses the default sort. One asking for the least or the fewest uses measure_asc. Leave limit unset unless the question asks for a number of results, such as a top 5. A question about who did the most leaves it unset too, so that a tie for first is visible.",
-	"- A selection has one measure, so a rate, a percentage or a ratio of two measures (a win rate) cannot be expressed.",
+	"- A selection has one measure. A win rate is the `win_rate` measure, a percentage of matches played. Any other rate, percentage or ratio of two measures cannot be expressed.",
 	"- Measures aggregate rows and know nothing of their order within a game, so a question about what came first, last or next in each game (the first tech each player researched) cannot be expressed. A turn filter is not a substitute.",
 	`- If no selection expresses the whole question, call the tool with kind "unsupported" and a reason naming the part that cannot be expressed. Never answer a wider or different question instead. A wider answer looks like the right answer and is worse than no answer.`,
 	"",
@@ -708,14 +709,17 @@ export async function checkAnswer(
 
 	for (const f of parsed.selection.filters) {
 		const spec = filterByKey(parsed.source, f.key);
-		if (spec?.type !== "enum") continue;
+		// The tournament phase is checked with the enums: its list is a
+		// client-side roster too, and a phase it lacks would select nothing.
+		if (spec?.type !== "enum" && spec?.type !== "tournament_phase") continue;
 		const roster = spec.vocabulary
 			? VOCABULARY_ROSTERS[spec.vocabulary]
 			: undefined;
 		if (!roster) {
-			// Unreachable while every enum filter names a vocabulary the rosters
-			// module defines — pinned in ask.test.ts. Refused rather than passed,
-			// because an unchecked value is the failure this check exists for.
+			// Unreachable while every enum and phase filter names a vocabulary
+			// the rosters module defines — pinned in ask.test.ts. Refused rather
+			// than passed, because an unchecked value is the failure this check
+			// exists for.
 			return { ok: false, message: `Filter '${f.key}' has no list to check` };
 		}
 		const unknown = f.values.filter((v) => !roster.options.includes(v));

@@ -65,6 +65,33 @@ export interface LeaderArchetypeBand {
 	}>;
 }
 
+// A seat's place in the turn order, as the Turn order tab and Explore read it:
+// first and last exist in every game, and every seat between them is one
+// value. turnOrderPositionSql (cloud/src/games-scope.ts) spells it.
+export type TurnOrderPosition = "first" | "between" | "last";
+
+// One cell of the turn-order outcome table: the focal seats of decided games
+// that share a composition, a turn style and a position.
+//
+// Cells rather than one row per position, because the tab's composition
+// selector and its turn-style dropdown recombine them: a row is the sum of the
+// cells its selection keeps, so every combination is answered from the bundle
+// without a fetch.
+export interface TurnOrderCell {
+	// The roster composition (COMPOSITION_GAME_IDS_SQL, games-scope.ts). A game
+	// that matches none — two humans and any AI — is in no cell.
+	composition: Exclude<GlobalSlice, "all">;
+	// `games.turn_style`, verbatim; null where the blob recorded none.
+	turn_style: Nullable<string>;
+	position: TurnOrderPosition;
+	// Focal seats in the cell — one per game for the uploader corpus, one per
+	// human seat at that position for the others.
+	games: number;
+	wins: number;
+	// `wins` split by the game's victory type, so the keys sum to `wins`.
+	victories: Record<string, number>;
+}
+
 export interface ChartBundleMeta {
 	// Number of games actually aggregated (after visibility / game-type
 	// filtering). The signal for whole-bundle "no data yet" empty states.
@@ -316,6 +343,14 @@ export interface ChartBundleCore {
 			losers: YieldCohort;
 		}>;
 	};
+
+	// --- Turn order --------------------------------------------------
+	// How the focal seats fared by where they sat in the turn order, over
+	// decided games only — an undecided game's all-zero is_winner would read as
+	// a clean sweep of losses. A seat with no position (a
+	// TURNSTYLE_SIMULTANEOUS game, or one whose blob cannot say) is in no
+	// cell. Built by buildTurnOrder (stats/turn-order.ts).
+	turnOrder: TurnOrderCell[];
 
 	// --- Laws --------------------------------------------------------
 	// Per (nation, law) with an extra "__all__" aggregate row per law

@@ -80,6 +80,7 @@ import {
 	derivePlayerSummary,
 } from "./derive-player-summary";
 import { deriveLeaderReigns } from "./derive-leader-reigns";
+import { blobTurnStyle } from "./derive-turn-order";
 import { invalidateStatsCache } from "./stats/cache";
 import { chunk, CHUNK_SIZE } from "./stats/aggregate";
 import { getBlobCached, invalidateBlob, readBlob } from "./blob-cache";
@@ -504,6 +505,9 @@ function buildGameRow(inp: GameRowInputs): {
 	// a blob below 2.28.0 carries no bag and writes null, the same value it
 	// wrote for a save that never set the attribute.
 	const opponentLevel = md.setup_parameters?.OpponentLevel ?? null;
+	// Turn style, from the same bag. The admin reindex writes it through the
+	// same reader, so a backfill and an upload agree.
+	const turnStyle = blobTurnStyle(blob);
 
 	const roster = blob.player_roster as PlayerRosterEntry[];
 	const { userNation, userWon } = deriveUploaderColumns(
@@ -530,7 +534,7 @@ function buildGameRow(inp: GameRowInputs): {
 			sql: `INSERT OR REPLACE INTO games (
 				game_id, user_id, xml_game_id, total_turns, file_hash,
 				game_name, save_date, map_size, map_class, game_mode,
-				difficulty, opponent_level,
+				difficulty, opponent_level, turn_style,
 				winner_nation, winner_name, victory_type,
 				user_nation, user_won,
 				is_public,
@@ -538,7 +542,7 @@ function buildGameRow(inp: GameRowInputs): {
 				collection_id,
 				display_name,
 				created_at, updated_at
-			) VALUES (?,?,?,?,?, ?,?,?,?,?, ?,?, ?,?,?, ?,?, ?, ?,?,?, ?, ?, ?, datetime('now'))`,
+			) VALUES (?,?,?,?,?, ?,?,?,?,?, ?,?,?, ?,?,?, ?,?, ?, ?,?,?, ?, ?, ?, datetime('now'))`,
 			bindings: [
 				gameId,
 				userId,
@@ -552,6 +556,7 @@ function buildGameRow(inp: GameRowInputs): {
 				md.game_mode,
 				md.difficulty,
 				opponentLevel,
+				turnStyle,
 				gd.winner_civilization,
 				gd.winner_name,
 				victoryType,
@@ -572,13 +577,13 @@ function buildGameRow(inp: GameRowInputs): {
 		sql: `INSERT INTO games (
 			game_id, user_id, xml_game_id, total_turns, file_hash,
 			game_name, save_date, map_size, map_class, game_mode,
-			difficulty, opponent_level,
+			difficulty, opponent_level, turn_style,
 			winner_nation, winner_name, victory_type,
 			user_nation, user_won,
 			is_public,
 			blob_version, blob_size_bytes, parser_version,
 			collection_id
-		) VALUES (?,?,?,?,?, ?,?,?,?,?, ?,?, ?,?,?, ?,?, ?, ?,?,?, ?)`,
+		) VALUES (?,?,?,?,?, ?,?,?,?,?, ?,?,?, ?,?,?, ?,?, ?, ?,?,?, ?)`,
 		bindings: [
 			gameId,
 			userId,
@@ -592,6 +597,7 @@ function buildGameRow(inp: GameRowInputs): {
 			md.game_mode,
 			md.difficulty,
 			opponentLevel,
+			turnStyle,
 			gd.winner_civilization,
 			gd.winner_name,
 			victoryType,
@@ -612,7 +618,7 @@ interface SummaryRowInputs {
 	uploaderIndex: number | null;
 }
 
-// Insert one row per roster entry. 24 columns × 1 row = 24 binds per stmt,
+// Insert one row per roster entry. 29 columns × 1 row = 29 binds per stmt,
 // well under D1's 100-param cap. All statements bundle into the same
 // db.batch() call as the rest of the upload writes (single transaction).
 function buildSummaryStatements(
@@ -638,8 +644,9 @@ function buildSummaryStatements(
 			cities_total, cities_founded, best_culture_level,
 			techs_completed, laws_count,
 			fifth_city_turn, tenth_city_turn, fourth_law_turn, seventh_law_turn,
-			is_winner, vp_margin, online_id
-		) VALUES (?,?,?,?,?, ?, ?,?, ?,?,?,?, ?,?,?,?,?,?, ?,?, ?,?,?,?, ?,?, ?)`,
+			is_winner, vp_margin, online_id,
+			turn_position, turn_position_count
+		) VALUES (?,?,?,?,?, ?, ?,?, ?,?,?,?, ?,?,?,?,?,?, ?,?, ?,?,?,?, ?,?, ?, ?,?)`,
 	);
 
 	return roster.map((p) => {
@@ -675,6 +682,8 @@ function buildSummaryStatements(
 			// played-games leaderboard (matched against user_online_ids),
 			// never exposed via any API response.
 			p.online_id ?? null,
+			s.turn_position,
+			s.turn_position_count,
 		);
 	});
 }
@@ -4306,10 +4315,11 @@ export async function handleAdminListAllGames(
 // (player_summaries, game_player_turn, tech_events, law_events) without
 // re-parsing or touching R2. Unlike the reparse path (which goes through
 // handleGameUpload + INSERT OR REPLACE on the games row), this leaves the
-// games row — created_at, is_public, display_name, user_nation/won — entirely
-// untouched: it deletes and rebuilds only the derived child rows. Used to
-// backfill columns added to the child tables after a game was uploaded (e.g.
-// game_player_turn.points). Audited as 'admin_reindex'.
+// games row's identity and owner state — created_at, is_public, display_name,
+// user_nation/won — untouched: it deletes and rebuilds the derived child rows,
+// and rewrites only the games column derived from the blob alone that a
+// backfill needs (turn_style). Used to backfill columns added after a game
+// was uploaded (e.g. game_player_turn.points). Audited as 'admin_reindex'.
 //
 // The other admin endpoint reachable without a session: `./per-ankh admin
 // reindex-all` posts here with ADMIN_CLI_TOKEN (siteAdminActor,
@@ -4361,17 +4371,21 @@ export async function handleAdminReindex(
 	// games row is never INSERT OR REPLACEd, so its ON DELETE CASCADE doesn't
 	// fire — these explicit DELETEs are what clear the prior child rows.
 	//
-	// The games row itself is touched for one reason: `updated_at` means
+	// The games row itself is touched for two reasons. `updated_at` means
 	// "anything about this game changed", the sense `tournaments.updated_at`
 	// already has (bumpTournamentUpdatedAt). A reindex rewrites
 	// player_summaries and game_player_turn, which is what the link-preview
 	// card is drawn from and what backfills vp_series/momentum_series for an
 	// older game — so the operation most likely to turn "no sparkline" into
 	// "sparkline" is exactly the one a key built on updated_at must not miss.
+	// And the turn style is read from the blob the way buildGameRow reads it,
+	// so the sweep that backfills each seat's turn position backfills the
+	// game setting it is read beside.
 	const statements: D1PreparedStatement[] = [
 		env.SHARE_DB.prepare(
-			"UPDATE games SET updated_at = datetime('now') WHERE game_id = ?",
-		).bind(gameId),
+			`UPDATE games SET updated_at = datetime('now'), turn_style = ?
+			 WHERE game_id = ?`,
+		).bind(blobTurnStyle(blob), gameId),
 		env.SHARE_DB.prepare("DELETE FROM player_summaries WHERE game_id = ?").bind(
 			gameId,
 		),

@@ -17,6 +17,7 @@ function blobWith(over: {
 	completed_techs?: Array<Record<string, unknown>>;
 	law_adoption_history?: Array<Record<string, unknown>>;
 	match_metadata?: Record<string, unknown>;
+	player_roster?: Array<Record<string, unknown>>;
 }): FullGameData {
 	return {
 		parser_version: "2.29.0",
@@ -33,6 +34,7 @@ function blobWith(over: {
 		character_traits: [],
 		completed_techs: [],
 		law_adoption_history: [],
+		player_roster: [PLAYER],
 		...over,
 	} as unknown as FullGameData;
 }
@@ -409,5 +411,39 @@ describe("derivePlayerSummary — law milestones", () => {
 		);
 		expect(summary.fourth_law_turn).toBeNull();
 		expect(summary.laws_count).toBeNull();
+	});
+});
+
+describe("derivePlayerSummary — turn position", () => {
+	// The per-game rule is derive-turn-order.test.ts's; this pins that the
+	// seat reads its own entry out of the context.
+	it("reads the seat's place from the game's turn order", () => {
+		const blob = blobWith({
+			match_metadata: {
+				total_turns: 60,
+				victory_conditions: "VICTORY_POINTS",
+				setup_parameters: { TurnStyle: "TURNSTYLE_STRICT" },
+			},
+			player_roster: [
+				{ player_index: 0, nation: "NATION_ROME", team_id: 0 },
+				{ player_index: 1, nation: "NATION_EGYPT", team_id: 1 },
+			],
+		});
+		const s = derive(blob);
+		expect(s.turn_position).toBe(1);
+		expect(s.turn_position_count).toBe(2);
+	});
+
+	it("is null where the game gives the seat no place", () => {
+		const blob = blobWith({
+			match_metadata: {
+				total_turns: 60,
+				victory_conditions: "VICTORY_POINTS",
+				setup_parameters: { TurnStyle: "TURNSTYLE_SIMULTANEOUS" },
+			},
+		});
+		const s = derive(blob);
+		expect(s.turn_position).toBeNull();
+		expect(s.turn_position_count).toBeNull();
 	});
 });

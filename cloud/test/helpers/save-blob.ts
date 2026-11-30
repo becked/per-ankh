@@ -229,6 +229,10 @@ export interface UploadFixtureOpts {
 	// on it a winner. One entry per seat; a shorter list is a fixture-authoring
 	// error.
 	readonly teams?: readonly number[];
+	// Setup attributes merged into both copies of the setup bag over the
+	// default `OpponentLevel` — `TurnStyle` for the turn-order columns. The
+	// default bag carries no style, which models a save that recorded none.
+	readonly setupParameters?: Readonly<Record<string, string>>;
 	// The save's identity and progress, for challenge-map tests: a map is a
 	// turn-1 save that isn't over, and a run of it carries the map's
 	// xml_game_id at a later turn. Defaults model a finished 100-turn match
@@ -394,7 +398,10 @@ function buildMinimalGameBlob(
 			map_class: "MAPCLASS_OPEN",
 			game_mode: "GAMEMODE_NORMAL",
 			difficulty: "LEVEL_THE_GREAT",
-			setup_parameters: { OpponentLevel: "LEVEL_THE_GREAT" },
+			setup_parameters: {
+				OpponentLevel: "LEVEL_THE_GREAT",
+				...opts.setupParameters,
+			},
 			// A points victory is enabled, which is what makes the fixture's
 			// points series mean something: `final_points` is `countVP` over the
 			// end state, and only a game that can be won on points gets one.
@@ -420,7 +427,10 @@ function buildMinimalGameBlob(
 			map_class: "MAPCLASS_OPEN",
 			game_mode: "GAMEMODE_NORMAL",
 			difficulty: "LEVEL_THE_GREAT",
-			setup_parameters: { OpponentLevel: "LEVEL_THE_GREAT" },
+			setup_parameters: {
+				OpponentLevel: "LEVEL_THE_GREAT",
+				...opts.setupParameters,
+			},
 			winner_player_id: winnerIndex,
 			winner_name: winnerIndex === null ? null : "Player " + winnerIndex,
 			winner_civilization: winnerIndex === null ? null : NATIONS[winnerIndex],

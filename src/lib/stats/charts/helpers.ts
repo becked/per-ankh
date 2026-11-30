@@ -181,6 +181,10 @@ export interface WinLossRow {
 // (pick rate, city share, founding-order slots) and read them back in
 // `tooltipFormatter` / `barLabel`. Those callbacks receive the *sorted* row
 // rather than an index, so a caller can't mis-index against the pre-sort order.
+//
+// Two options serve the turn-order chart, whose rows are a sequence rather
+// than a set and whose question is how the wins were won: `keepOrder` draws
+// the rows top to bottom as given, and `winsBy` splits the wins segment.
 export function winLossStackedOption<R extends WinLossRow>(opts: {
 	rows: R[];
 	// Display name for a row key (fmtNation, fmtTrait, …).
@@ -199,6 +203,19 @@ export function winLossStackedOption<R extends WinLossRow>(opts: {
 	tooltipFormatter?: (row: R) => string;
 	// Per-row annotation hung off the end of the bar.
 	barLabel?: (row: R) => string;
+	// Draw the rows top to bottom in the order given, instead of busiest
+	// first — for rows that are a sequence, where moving them by size would
+	// scramble the reading order.
+	keepOrder?: boolean;
+	// One stacked wins segment per key, in key order, instead of the single
+	// Wins segment. Losses stay LOSS_COLOR and last. The segments are no longer
+	// WIN_COLOR, so the legend is turned on to name them.
+	winsBy?: {
+		keys: readonly string[];
+		label: (key: string) => string;
+		color: (key: string) => string;
+		wins: (row: R, key: string) => number;
+	};
 }): ChartOption {
 	const {
 		rows,
@@ -208,9 +225,34 @@ export function winLossStackedOption<R extends WinLossRow>(opts: {
 		title,
 		tooltipFormatter,
 		barLabel,
+		keepOrder = false,
+		winsBy,
 	} = opts;
-	const sorted = [...rows].sort((a, b) => a.games - b.games);
+	// ECharts lays a category axis out bottom-up, so the order given is
+	// reversed to read top-down.
+	const sorted = keepOrder
+		? [...rows].reverse()
+		: [...rows].sort((a, b) => a.games - b.games);
 	const keys = sorted.map((r) => r.key);
+	const winSeries = winsBy
+		? winsBy.keys.map((k) => ({
+				name: winsBy.label(k),
+				type: "bar" as const,
+				stack: "outcome",
+				barWidth: BAR_WIDTH,
+				data: sorted.map((r) => winsBy.wins(r, k)),
+				itemStyle: { color: winsBy.color(k) },
+			}))
+		: [
+				{
+					name: "Wins",
+					type: "bar" as const,
+					stack: "outcome",
+					barWidth: BAR_WIDTH,
+					data: sorted.map((r) => r.wins),
+					itemStyle: { color: WIN_COLOR },
+				},
+			];
 	return {
 		...CHART_THEME,
 		...(title ? { title: { ...CHART_THEME.title, text: title } } : {}),
@@ -228,13 +270,25 @@ export function winLossStackedOption<R extends WinLossRow>(opts: {
 				);
 			},
 		},
+		...(winsBy
+			? {
+					legend: {
+						show: true,
+						bottom: 0,
+						data: [...winSeries.map((w) => w.name), "Losses"],
+						textStyle: { color: CHART_THEME.textStyle.color },
+					},
+				}
+			: {}),
 		grid: {
 			...COMMON_GRID,
 			left: labelWidth,
 			// A title needs headroom (the same 64 the titled charts elsewhere
-			// use), a bar label needs room past the end of the longest bar.
+			// use), a bar label needs room past the end of the longest bar, and a
+			// legend room under the axis.
 			...(title ? { top: 64 } : {}),
 			...(barLabel ? { right: 120 } : {}),
+			...(winsBy ? { bottom: 72 } : {}),
 		},
 		xAxis: { type: "value" },
 		yAxis: {
@@ -254,14 +308,7 @@ export function winLossStackedOption<R extends WinLossRow>(opts: {
 					},
 		},
 		series: [
-			{
-				name: "Wins",
-				type: "bar",
-				stack: "outcome",
-				barWidth: BAR_WIDTH,
-				data: sorted.map((r) => r.wins),
-				itemStyle: { color: WIN_COLOR },
-			},
+			...winSeries,
 			{
 				name: "Losses",
 				type: "bar",

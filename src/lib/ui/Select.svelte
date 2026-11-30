@@ -1,8 +1,8 @@
 <script lang="ts">
 	// Shared styled single-select (wraps bits-ui Select). Replaces native
-	// <select>. Styling matches the existing bits-ui Select usages
-	// (NationSelect / NationFilterSelect): dark trigger, portal content, orange
-	// check on the selected item.
+	// <select>. Styling matches the other bits-ui Select usage
+	// (NationFilterSelect): dark trigger, portal content, orange check on the
+	// selected item.
 	//
 	// bits-ui single Select is string-typed, so the empty/placeholder value is
 	// mapped to `null` at the onChange boundary (via `placeholderValue`). For
@@ -11,6 +11,7 @@
 	// pick. The reset is deferred (tick) so it doesn't fight bits-ui's commit.
 	import { Select } from "bits-ui";
 	import { tick, type Snippet } from "svelte";
+	import { TOGGLE_ITEM_SIZE_CLASS } from "./classes";
 	import {
 		type SelectOption,
 		type SelectOptions,
@@ -30,6 +31,8 @@
 		icon,
 		matchTriggerWidth = false,
 		compact = false,
+		toggleSize = false,
+		borderless = false,
 	}: {
 		value: string;
 		// eslint-disable-next-line no-unused-vars -- parameter in callback signature
@@ -58,6 +61,19 @@
 		// order they are written in — `px-2` is emitted after `px-1.5`, so a
 		// caller's override loses to the default it meant to replace.
 		compact?: boolean;
+		// The trigger at TOGGLE_ITEM_SIZE_CLASS ($lib/ui/classes), the toggle
+		// items' padding and type, for a dropdown that sits beside a toggle
+		// group in a toolbar, so the two stand at one height (the stats Turn
+		// order panel). The stats nation selector takes it too, so the sticky
+		// stats toolbars draw one dropdown. A named size for the reason
+		// `compact` is one.
+		toggleSize?: boolean;
+		// Drops the trigger's black border, for a trigger that sits in a
+		// framed toolbar rather than in a form (the stats Turn order panel and
+		// nation selector).
+		// A named variant for the reason `compact` is one: `border-0` passed
+		// through `class` competes with `border` on emission order.
+		borderless?: boolean;
 	} = $props();
 
 	// Writable derived: tracks the parent's `value`, but stays reassignable so
@@ -94,9 +110,13 @@
 >
 	<Select.Trigger
 		aria-label={ariaLabel}
-		class="flex cursor-pointer items-center justify-between gap-2 rounded border border-black bg-surface-raised text-tan disabled:opacity-50 {compact
+		class="flex cursor-pointer items-center justify-between gap-2 rounded bg-surface-raised text-tan disabled:opacity-50 {borderless
+			? ''
+			: 'border border-black'} {compact
 			? 'px-1.5 py-0.5 text-[11px]'
-			: 'px-2 py-1.5 text-xs'} {klass}"
+			: toggleSize
+				? TOGGLE_ITEM_SIZE_CLASS
+				: 'px-2 py-1.5 text-xs'} {klass}"
 	>
 		<span
 			class="flex min-w-0 items-center gap-1.5 {isPlaceholder

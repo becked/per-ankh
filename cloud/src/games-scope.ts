@@ -31,6 +31,10 @@
 // (handlePublicRecentGames), the played-games board (stats/handlers.ts) and the
 // profile header (users.ts), none of which narrows by game type otherwise.
 //
+// A seat's turn-order position (turnOrderPositionSql) is here for that same
+// reason. The stats bundle and the Explore `turn_order` dimension both group a
+// seat by it.
+//
 // The uploader's seat, at the foot of the file, is here for that same reason,
 // and is a projection rather than a predicate: five readers across two trees
 // take it as correlated SQL (uploaderPlayerIndexSql) and two more read it for
@@ -323,13 +327,24 @@ export function periodCutoff(
 // column. status='complete' matches resolveTournamentCorpus (which imports
 // this), so a tournament sweep and that tournament's stats bundle act on the
 // same set of saves.
-// What makes a match one of them, interpolated into both statements below so
-// the roster and the predicate cannot disagree about which matches count.
+// What makes a match one of them, interpolated into the three statements below
+// so the roster and the two predicates cannot disagree about which matches
+// count.
 const PLAYED_MATCH_SQL = `m.game_id IS NOT NULL AND m.status = 'complete'`;
 
 export const TOURNAMENT_GAME_IDS_SQL = `SELECT DISTINCT m.game_id FROM tournament_matches m
 	 JOIN tournament_rounds r ON r.round_id = m.round_id
 	 WHERE r.tournament_id = ? AND ${PLAYED_MATCH_SQL}`;
+
+// The games of every tournament's completed matches in one phase — `swiss` or
+// `championship`, bound in place of the tournament id. The same played-match
+// rule as TOURNAMENT_GAME_IDS_SQL, so a phase narrows the games a tournament
+// question covers rather than reaching any the tournament filter would not.
+// The phase is the round's (tournament_rounds.phase); a match carries none of
+// its own.
+export const TOURNAMENT_PHASE_GAME_IDS_SQL = `SELECT DISTINCT m.game_id FROM tournament_matches m
+	 JOIN tournament_rounds r ON r.round_id = m.round_id
+	 WHERE r.phase = ? AND ${PLAYED_MATCH_SQL}`;
 
 // The tournaments a question can be asked about: the ones TOURNAMENT_GAME_IDS_SQL
 // would return a game for, newest first. Every other tournament is a filter
@@ -442,6 +457,22 @@ export function buildAdminGameFilterWhere(filter: AdminGameFilter): {
 		where: parts.length > 0 ? `WHERE ${joined}` : "",
 		binds,
 	};
+}
+
+// ---------- A seat's turn-order position ----------
+
+/**
+ * A seat's turn position as the three values the stats chart and Explore
+ * group by — first, in between, last — over the `player_summaries` alias
+ * given. NULL where the seat has no position. derive-turn-order.ts writes the
+ * two columns it reads and cites the game rules behind them.
+ *
+ * Shared by the stats bundle's base read and the Explore `turn_order`
+ * dimension, so the two cannot disagree about which seat moved last. A game
+ * with one place reads as `first`, which is checked before `last`.
+ */
+export function turnOrderPositionSql(alias: string): string {
+	return `CASE WHEN ${alias}.turn_position IS NULL THEN NULL WHEN ${alias}.turn_position = 1 THEN 'first' WHEN ${alias}.turn_position = ${alias}.turn_position_count THEN 'last' ELSE 'between' END`;
 }
 
 // ---------- The uploader's seat ----------

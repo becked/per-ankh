@@ -11,9 +11,9 @@
 // package boundary and has no `$lib` alias. cloud/tsconfig.json typechecks it
 // as Worker code, so nothing reachable from here may need lib.dom.
 //
-// Every vocabulary here is a zType roster except `game_mode`. The tournament
-// and player rosters live in D1 and the Worker serves them with the catalog
-// (`rosters`, cloud/src/query/catalog.ts).
+// Every vocabulary here is a zType roster except `game_mode`, `turn_order` and
+// `tournament_phase`. The tournament and player rosters live in D1 and the
+// Worker serves them with the catalog (`rosters`, cloud/src/query/catalog.ts).
 
 import { BASE_NATIONS } from "../generated/civilization-colors";
 import { FAMILY_CLASSES } from "../generated/family-classes";
@@ -32,6 +32,10 @@ import {
 	setupValueName,
 } from "../map-settings";
 import { compositionLabel, GAME_COMPOSITIONS } from "../stats/global-facets";
+import {
+	TURN_ORDER_POSITIONS,
+	turnOrderPositionLabel,
+} from "../stats/turn-order";
 import { KNOWN_MAP_SCRIPTS } from "../tournament/map-scripts-table";
 import {
 	formatArchetype,
@@ -46,6 +50,11 @@ export interface VocabularyRoster {
 	// from, so a name with nothing to offer resolves to none at all.
 	options: string[];
 	label: (value: string) => string;
+	// The label for the column's NULL row, where the results table's own
+	// ("Not recorded") would say something untrue. turn_order is the case: its
+	// NULL row holds the seats of TURNSTYLE_SIMULTANEOUS games, whose style
+	// was recorded and where no seat moved first.
+	nullLabel?: string;
 }
 
 // Sorted by the name they display under, not by zType: a picker is read in the
@@ -67,6 +76,20 @@ const familyClassLabel = (value: string): string =>
 // a re-bake rather than by an edit here.
 const opponentLevelLabel = (value: string): string =>
 	setupValueName(value, "OPPONENTLEVEL_");
+// The setup screen's name for a turn style, which diverges from the zType for
+// three of the six: NORMAL is "Adaptive", STRICT "Strict (Players)", TEAMS
+// "Strict (Teams)".
+const turnStyleLabel = (value: string): string =>
+	setupValueName(value, "TURNSTYLE_");
+
+// The two phases a tournament round is played in (tournament_rounds.phase),
+// under the names the tournament pages give them.
+const TOURNAMENT_PHASE_LABELS: Readonly<Record<string, string>> = {
+	swiss: "Swiss",
+	championship: "Championship",
+};
+const tournamentPhaseLabel = (value: string): string =>
+	TOURNAMENT_PHASE_LABELS[value] ?? value;
 
 // The map sizes the game declares, in its own ascending order. Narrowed
 // because MapOptionDef is a union and only the `select` arm has choices.
@@ -197,5 +220,24 @@ export const VOCABULARY_ROSTERS: Readonly<Record<string, VocabularyRoster>> = {
 	opponent_level: {
 		options: [...(SETUP_VALUE_ORDER["OPPONENTLEVEL_"] ?? [])],
 		label: opponentLevelLabel,
+	},
+	// The setup screen's order, Simultaneous to Strict.
+	turn_style: {
+		options: [...(SETUP_VALUE_ORDER["TURNSTYLE_"] ?? [])],
+		label: turnStyleLabel,
+	},
+	// Not a zType roster: the three places in the turn order the stats Turn
+	// order tab rows are ($lib/stats/turn-order), in turn order, so a seat
+	// reads the same on both surfaces.
+	turn_order: {
+		options: [...TURN_ORDER_POSITIONS],
+		label: turnOrderPositionLabel,
+		nullLabel: "No turn order",
+	},
+	// Not a zType roster either: the round phases, Swiss first because it is
+	// played first.
+	tournament_phase: {
+		options: Object.keys(TOURNAMENT_PHASE_LABELS),
+		label: tournamentPhaseLabel,
 	},
 };

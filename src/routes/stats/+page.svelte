@@ -75,36 +75,40 @@
 <div class="flex flex-1 overflow-hidden">
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
-			<!-- The facet row belongs to this view, not to the pair: Explore narrows
-			     the corpus from its own builder, so a slice carried across the tabs
-			     would show a filter that view never applied. -->
-			{#snippet facets()}
-				<GlobalFacetRow
-					slice={data.slice}
-					nation={data.nation}
-					period={data.period}
-				/>
-			{/snippet}
-			<StatsHeader controls={facets} />
+			<StatsHeader />
 
 			<div class="mx-auto max-w-screen-2xl">
+				<!-- The facet row belongs to this view, not to the pair: Explore narrows
+				     the corpus from its own builder, so a slice carried across the tabs
+				     would show a filter that view never applied. -->
+				{#snippet facets()}
+					<GlobalFacetRow
+						slice={data.slice}
+						nation={data.nation}
+						period={data.period}
+					/>
+				{/snippet}
 				<div
 					class="stats-catalog"
 					class:swapping={isSwapping}
 					aria-busy={isSwapping}
 				>
 					{#if gameCount === 0}
+						<!-- No tabs to sit under, so the row leads the empty state. It is
+						     the only way out of a selection that matched nothing. -->
+						<div class="mb-4 flex justify-end">{@render facets()}</div>
 						<p class="p-8 text-center italic text-tan opacity-60">
 							No public games match this selection yet.
 						</p>
 					{:else}
-						<!-- The facet row above is this page's nation control, so the
+						<!-- The facet row is this page's nation control, so the
 						     per-nation panels drop their own. -->
 						<StatsView
 							bundle={data.bundle}
 							{loadRecords}
 							showNationSelect={false}
 							countLabel="Players"
+							controls={facets}
 						/>
 					{/if}
 				</div>

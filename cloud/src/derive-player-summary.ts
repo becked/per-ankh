@@ -29,6 +29,11 @@ import {
 	victoryPointsByPlayer,
 	type VictoryPointTileLike,
 } from "../../src/lib/game-detail/victory-points";
+import {
+	blobTurnStyle,
+	turnPositions,
+	type TurnPosition,
+} from "./derive-turn-order";
 import type { FullGameData, PlayerRosterEntry } from "./schemas/game";
 
 // ---------- Wire-shape mirrors (kept in sync with src/lib/parser/types.ts
@@ -100,6 +105,10 @@ export interface SummaryGameContext {
 	firstPlace: number | null;
 	secondPlace: number | null;
 	totalTurns: number;
+	// Each seat's place in the turn order, by player index — a per-game rule
+	// (it ranks every seat, or every team, against the others), so it is
+	// computed once here and read per seat below.
+	turnPositions: Map<number, TurnPosition>;
 }
 
 export function buildSummaryGameContext(
@@ -148,6 +157,10 @@ export function buildSummaryGameContext(
 		firstPlace: sortedFinalPoints[0] ?? null,
 		secondPlace: sortedFinalPoints[1] ?? null,
 		totalTurns: blob.match_metadata.total_turns,
+		turnPositions: turnPositions(
+			blob.player_roster as PlayerRosterEntry[],
+			blobTurnStyle(blob),
+		),
 	};
 }
 
@@ -173,6 +186,10 @@ export interface DerivedSummary {
 	fourth_law_turn: number | null;
 	seventh_law_turn: number | null;
 	vp_margin: number | null;
+	// The seat's place in the turn order and how many places its game has
+	// (derive-turn-order.ts). Both null where the game gives the seat none.
+	turn_position: number | null;
+	turn_position_count: number | null;
 }
 
 export function derivePlayerSummary(
@@ -372,6 +389,8 @@ export function derivePlayerSummary(
 		}
 	}
 
+	const turn = ctx.turnPositions.get(idx);
+
 	return {
 		family_classes,
 		capital_family_class,
@@ -392,6 +411,8 @@ export function derivePlayerSummary(
 		fourth_law_turn,
 		seventh_law_turn,
 		vp_margin,
+		turn_position: turn?.position ?? null,
+		turn_position_count: turn?.count ?? null,
 	};
 }
 

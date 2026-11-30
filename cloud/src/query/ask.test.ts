@@ -74,10 +74,11 @@ describe("the system prompt", () => {
 	it("checks every enum filter against a list the rosters module defines", () => {
 		// checkAnswer refuses an enum filter with no list rather than passing it,
 		// so a vocabulary missing here would make every question on that filter
-		// fail. Pinned so the gap shows up here and not in production.
+		// fail. Pinned so the gap shows up here and not in production. The
+		// tournament phase is checked the same way.
 		for (const source of SOURCES) {
 			for (const f of source.filters) {
-				if (f.type !== "enum") continue;
+				if (f.type !== "enum" && f.type !== "tournament_phase") continue;
 				expect(VOCABULARY_ROSTERS[f.vocabulary ?? ""], f.key).toBeDefined();
 			}
 		}

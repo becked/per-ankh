@@ -1,7 +1,7 @@
 <script lang="ts">
-	// The header both Global Stats views share: the title, the Charts/Explore tab
-	// group centred beneath it, and whatever control the current view hangs on
-	// the title row.
+	// The header both Global Stats views share: the title and the Charts/Explore
+	// tab group centred beneath it. A view's own controls go in its body, not
+	// here: /stats puts its facet row under its category tabs (StatsView).
 	//
 	// One shared component rather than a block on each page, and one with a width
 	// of its own. Both bodies are screen-2xl today, but a header laid out inside
@@ -24,16 +24,10 @@
 	// reason, as the tournament tabs — $lib/tournament/views.ts has the long
 	// version. No views module here: two tabs, and nothing but this header names
 	// them.
-	import type { Snippet } from "svelte";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import type { ResolvedPathname, RouteId } from "$app/types";
 	import SegmentedNav from "$lib/ui/SegmentedNav.svelte";
-
-	// The current view's own controls, at the right of the title row. Charts
-	// passes its facet row; Explore passes nothing, because it narrows the
-	// corpus from its builder instead.
-	let { controls }: { controls?: Snippet } = $props();
 
 	const tabs: { routeId: RouteId; href: ResolvedPathname; label: string }[] = [
 		{ routeId: "/stats", href: resolve("/stats"), label: "Charts" },
@@ -52,10 +46,7 @@
 </script>
 
 <div class="mx-auto mb-4 flex max-w-screen-2xl flex-col gap-2">
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<h1 class="text-2xl font-bold text-gray-200">Global Stats</h1>
-		{@render controls?.()}
-	</div>
+	<h1 class="text-2xl font-bold text-gray-200">Global Stats</h1>
 
 	<div class="mx-auto w-fit">
 		<SegmentedNav

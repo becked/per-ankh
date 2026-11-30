@@ -28,7 +28,9 @@ import { noChallengeRunsSql } from "../games-scope";
 import {
 	IDENTITY_JOIN_SQL,
 	ONE_UPLOAD_PER_MATCH_SQL,
+	SEAT_KEY_SQL,
 	TOURNAMENT_GAME_IDS_SQL,
+	TOURNAMENT_PHASE_GAME_IDS_SQL,
 	compositionGameIdsSql,
 	dimensionByKey,
 	filterByKey,
@@ -75,7 +77,7 @@ function countSqlFor(measure: CatalogMeasure, source: QuerySource): string {
 		case "match":
 			return "COUNT(DISTINCT g.xml_game_id)";
 		case "seat":
-			return "COUNT(DISTINCT g.xml_game_id || ':' || ps.player_index)";
+			return `COUNT(DISTINCT ${SEAT_KEY_SQL})`;
 		case "event":
 			return `COUNT(DISTINCT ${source.eventKeySql})`;
 		case "save":
@@ -164,14 +166,20 @@ function compileFilter(
 		return `(${arms.join(negated ? " AND " : " OR ")})`;
 	}
 
-	if (spec.type === "tournament") {
-		// The games attached to one tournament's completed matches, read from
-		// the one place that defines them (games-scope.ts). `status='complete'`
-		// is part of that definition, so a tournament question here covers the
-		// same saves that tournament's own stats bundle does.
+	if (spec.type === "tournament" || spec.type === "tournament_phase") {
+		// The games attached to completed tournament matches — one
+		// tournament's, or every tournament's in one phase — read from the one
+		// place that defines them (games-scope.ts). `status='complete'` is part
+		// of that definition, so a tournament question here covers the same
+		// saves that tournament's own stats bundle does. The id or phase is
+		// bound, so a value naming none selects nothing.
+		const ids =
+			spec.type === "tournament"
+				? TOURNAMENT_GAME_IDS_SQL
+				: TOURNAMENT_PHASE_GAME_IDS_SQL;
 		const arms = filter.values.map((v) => {
 			binds.push(v);
-			return `g.game_id IN (${TOURNAMENT_GAME_IDS_SQL})`;
+			return `g.game_id IN (${ids})`;
 		});
 		return arms.length === 1 ? arms[0] : `(${arms.join(" OR ")})`;
 	}

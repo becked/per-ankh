@@ -628,6 +628,28 @@ exports[`chart bundle round-trip > builds the all-humans bundle from the same co
     "p25": 100,
     "p75": 100,
   },
+  "turnOrder": [
+    {
+      "composition": "duel",
+      "games": 2,
+      "position": "first",
+      "turn_style": null,
+      "victories": {
+        "VICTORY_AMBITION": 1,
+      },
+      "wins": 1,
+    },
+    {
+      "composition": "duel",
+      "games": 2,
+      "position": "last",
+      "turn_style": null,
+      "victories": {
+        "VICTORY_AMBITION": 1,
+      },
+      "wins": 1,
+    },
+  ],
   "wonderStats": [
     {
       "built": 1,
@@ -4889,6 +4911,18 @@ exports[`chart bundle round-trip > builds the user bundle from the fixture corpu
     "p25": 100,
     "p75": 100,
   },
+  "turnOrder": [
+    {
+      "composition": "duel",
+      "games": 2,
+      "position": "first",
+      "turn_style": null,
+      "victories": {
+        "VICTORY_AMBITION": 1,
+      },
+      "wins": 1,
+    },
+  ],
   "win_rate": 0.3333333333333333,
   "wonderStats": [
     {

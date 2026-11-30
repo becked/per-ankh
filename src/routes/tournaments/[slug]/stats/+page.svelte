@@ -35,6 +35,7 @@
 	import FamilyKeepsPanel from "$lib/stats/FamilyKeepsPanel.svelte";
 	import FamilyStatsPanel from "$lib/stats/FamilyStatsPanel.svelte";
 	import GameLengthPanel from "$lib/stats/GameLengthPanel.svelte";
+	import TurnOrderPanel from "$lib/stats/TurnOrderPanel.svelte";
 	import RecordsPanel from "$lib/stats/RecordsPanel.svelte";
 	import YieldsStatsPanel from "$lib/stats/YieldsStatsPanel.svelte";
 	import { barChartHeight } from "$lib/stats/charts/helpers";
@@ -185,6 +186,7 @@
 		"family-fielded",
 		"yields",
 		"length",
+		"turn-order",
 		"records",
 		"casters",
 	] as const;
@@ -242,6 +244,9 @@
 			<Tabs.Trigger value="yields" class={triggerClass}>Yields</Tabs.Trigger>
 			<Tabs.Trigger value="length" class={triggerClass}
 				>Game length</Tabs.Trigger
+			>
+			<Tabs.Trigger value="turn-order" class={triggerClass}
+				>Turn order</Tabs.Trigger
 			>
 			<Tabs.Trigger value="records" class={triggerClass}>Records</Tabs.Trigger>
 			<Tabs.Trigger value="casters" class={triggerClass}>Casters</Tabs.Trigger>
@@ -434,6 +439,13 @@
 		     the seats this corpus's all-humans focal set admits. -->
 		<Tabs.Content value="length">
 			<GameLengthPanel bundle={data.games} />
+		</Tabs.Content>
+
+		<!-- Turn order — how the field fared by where each player sat in the
+		     turn order. The same panel the stats catalog renders; its counts are
+		     one per human seat, so Players, as on Yields and Records. -->
+		<Tabs.Content value="turn-order">
+			<TurnOrderPanel bundle={data.games} countLabel="Players" />
 		</Tabs.Content>
 
 		<!-- Records — the biggest number on each yield across the tournament's

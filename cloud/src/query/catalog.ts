@@ -35,7 +35,9 @@ import {
 	compositionGameIdsSql,
 	noChallengeRunsSql,
 	TOURNAMENT_GAME_IDS_SQL,
+	TOURNAMENT_PHASE_GAME_IDS_SQL,
 	TOURNAMENT_ROSTER_SQL,
+	turnOrderPositionSql,
 } from "../games-scope";
 import { UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL } from "../online-ids";
 import { displayNameSql } from "../identity";
@@ -175,6 +177,17 @@ export const PLAYER_ROSTER_SQL = `SELECT ud.user_id, ${displayNameSql("ud")} AS 
 // than to a column and both uploads of a match carry the same roster. A seat's
 // columns follow the pick, because it is made per match.
 //
+// The game-grain filters issue #390 added disagree too. In the 2026-11-29
+// snapshot, 178 of 910 public matches have more than one upload.
+// `turn_style` disagrees the parser-version way: on 19 of those matches one
+// upload is below PARSER_VERSION 2.28.0, which carries no setup bag and
+// stores NULL, and another is at or above it and stores the value. On 9 of
+// the 19 the pick is the NULL upload. `tournament_phase`, like `tournament`,
+// selects the one upload a tournament match links. Of the 122 games linked
+// to completed matches, 10 lost the pick to another upload of the same
+// match, so an average or a sum narrowed to a tournament leaves those 10
+// matches out.
+//
 // ROW_NUMBER rather than a self-join on `games`: the NOT EXISTS spelling reads
 // the table once per candidate upload, and over the November snapshot the same
 // per-nation average took 82ms against 6ms for this one.
@@ -205,6 +218,9 @@ export type Reach = "games" | "player" | "identity" | "source";
 // baked roster (family classes, opponent levels, techs) and are still zTypes.
 // `text` is the two columns that are genuinely free text: a seat's in-save
 // `player_name`, and the year off a save date.
+//
+// One `enum` column is not a zType: `turn_order`, whose three values are the
+// positions the stats Turn order tab rows are, labelled by its vocabulary.
 export type ValueType =
 	| "enum"
 	| "text"
@@ -213,6 +229,7 @@ export type ValueType =
 	| "date"
 	| "identity"
 	| "tournament"
+	| "tournament_phase"
 	| "game_mode";
 
 export interface CatalogDimension {
@@ -255,8 +272,9 @@ export interface CatalogMeasure {
 	//   both absent ⇒ a count of distinct `unit`s;
 	//   `agg`       ⇒ that aggregate over the expression, with `unit` saying
 	//                 what one contributing row is;
-	//   `countSql`  ⇒ a complete aggregate expression, for the one measure
-	//                 that is a count with a predicate rather than either.
+	//   `countSql`  ⇒ a complete aggregate expression, for the two measures
+	//                 neither other shape expresses: a count with a predicate
+	//                 (`wins`) and a ratio of two counts (`win_rate`).
 	//
 	// Adding a function to this union is a type error in
 	// `needsOneUploadPerMatch` (compile.ts) until it says whether the new
@@ -272,8 +290,8 @@ export interface CatalogFilter {
 	reach: Reach;
 	type: ValueType;
 	// The column expression a value is compared against. Absent for
-	// `tournament` and `game_mode`, whose predicates are subqueries rather
-	// than comparisons.
+	// `tournament`, `tournament_phase` and `game_mode`, whose predicates are
+	// subqueries rather than comparisons.
 	sql?: string;
 	vocabulary?: string;
 	ops: readonly FilterOp[];
@@ -355,6 +373,19 @@ const GAME_DIMENSIONS: CatalogDimension[] = [
 		type: "enum",
 		sql: "g.opponent_level",
 		vocabulary: "opponent_level",
+		filterable: true,
+	},
+	{
+		// "Turn Style" is the setup screen's label for the row
+		// (SETUP_PARAMETERS, $lib/generated/game-setup-sections). NULL where the
+		// blob carries no setup bag (below PARSER_VERSION 2.28.0), kept as its
+		// own row the way every value dimension's NULL is.
+		key: "turn_style",
+		label: "Turn style",
+		reach: "games",
+		type: "enum",
+		sql: "g.turn_style",
+		vocabulary: "turn_style",
 		filterable: true,
 	},
 	{
@@ -467,6 +498,21 @@ const GAME_FILTERS: CatalogFilter[] = [
 		ops: ["in"],
 	},
 	{
+		// Swiss or championship — the phase of the round a game's match was
+		// played in, so a question can be narrowed to playoff matches. A
+		// subquery over completed matches like `tournament` above
+		// (TOURNAMENT_PHASE_GAME_IDS_SQL), with the phase bound: a value naming
+		// no phase selects nothing, the answer any column comparison gives it.
+		// Composes with `tournament` by AND, so the two together are one
+		// event's playoffs.
+		key: "tournament_phase",
+		label: "Tournament phase",
+		reach: "games",
+		type: "tournament_phase",
+		vocabulary: "tournament_phase",
+		ops: ["in"],
+	},
+	{
 		// One key with both bounds rather than a `played_from` and a
 		// `played_to`: the column is the same and the operator is what tells
 		// the bounds apart, which is how `total_turns` already reads. A window
@@ -559,6 +605,20 @@ const PLAYER_DIMENSIONS: CatalogDimension[] = [
 		filterable: true,
 	},
 	{
+		// First turn, middle turns or last turn — the stats Turn order tab's
+		// rows, from the same expression (turnOrderPositionSql), so a seat is in
+		// the same row on both surfaces. NULL where the seat has no position: a
+		// TURNSTYLE_SIMULTANEOUS game, or one whose blob cannot say. Composition
+		// is the `game_mode` filter, not a second grouping here.
+		key: "turn_order",
+		label: "Turn order",
+		reach: "player",
+		type: "enum",
+		sql: turnOrderPositionSql("ps"),
+		vocabulary: "turn_order",
+		filterable: true,
+	},
+	{
 		key: "is_human",
 		label: "Human",
 		reach: "player",
@@ -584,6 +644,13 @@ const PLAYER_DIMENSIONS: CatalogDimension[] = [
 	},
 ];
 
+// One seat of one match, keyed on the save's own id so both uploads of a
+// match are one seat. The `seat` unit counts it (countSqlFor, compile.ts), and
+// `wins` and `win_rate` below count it under a predicate, so the three agree
+// on which seats there are.
+export const SEAT_KEY_SQL = "g.xml_game_id || ':' || ps.player_index";
+const SEATS_WON_SQL = `COUNT(DISTINCT CASE WHEN ps.is_winner = 1 THEN ${SEAT_KEY_SQL} END)`;
+
 const PLAYER_MEASURES: CatalogMeasure[] = [
 	{
 		// Named for what it counts, which is runs and not people: the `seat`
@@ -607,8 +674,22 @@ const PLAYER_MEASURES: CatalogMeasure[] = [
 		// expresses. SUM(ps.is_winner) would be the obvious spelling and is
 		// wrong here for the reason the unit exists: a seat appears twice when
 		// its match was uploaded twice, and summing the flag counts it twice.
-		countSql:
-			"COUNT(DISTINCT CASE WHEN ps.is_winner = 1 THEN g.xml_game_id || ':' || ps.player_index END)",
+		countSql: SEATS_WON_SQL,
+	},
+	{
+		// `wins` over `seats` for the same rows, so a row's rate is those two
+		// measures divided. A percentage rather than a fraction because the
+		// results table prints a non-integer to one decimal place
+		// (formatMeasure, src/lib/query/QueryResults.svelte), which would show
+		// 0.42 as 0.4. Both counts are DISTINCT on the seat key, so a match
+		// uploaded twice is one seat in each and the rate needs no
+		// one-upload-per-match narrowing. The ask prompt names it as the one
+		// ratio a selection can express.
+		key: "win_rate",
+		label: "Win rate (%)",
+		reach: "player",
+		unit: "seat",
+		countSql: `100.0 * ${SEATS_WON_SQL} / COUNT(DISTINCT ${SEAT_KEY_SQL})`,
 	},
 	{
 		key: "avg_points",
@@ -1349,5 +1430,6 @@ export function serializeCatalog(
 export {
 	compositionGameIdsSql,
 	TOURNAMENT_GAME_IDS_SQL,
+	TOURNAMENT_PHASE_GAME_IDS_SQL,
 	TOURNAMENT_ROSTER_SQL,
 };

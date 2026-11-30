@@ -473,6 +473,107 @@ describe("an average declares what it averages", () => {
 	});
 });
 
+describe("turn order questions", () => {
+	// Issue #390's cross-cuts: win rate by who moved first, narrowed to a
+	// tournament's playoff matches. Each case uploads its own match and
+	// narrows to it by game length, because this file's corpus grows across
+	// its cases. A duel with no team data ranks its seats by player index, so
+	// seat 0 moved first. `teams` gives one team per seat, and a seat per
+	// human; without it the match is a duel.
+	async function uploadMatch(
+		xmlGameId: string,
+		totalTurns: number,
+		teams?: readonly number[],
+	) {
+		const res = await postMultipart({
+			path: "/v1/games",
+			form: await buildUploadFormData({
+				// Seat 1 wins, so the answer can't be the fixture's default of
+				// seat 0 winning.
+				winnerIndex: 1,
+				match: { xmlGameId, totalTurns },
+				...(teams
+					? { humans: teams.length, teams, parserVersion: "2.31.0" }
+					: {}),
+			}),
+			as: alice,
+		});
+		expect(res.status).toBe(201);
+		return (await res.json<{ game_id: string }>()).game_id;
+	}
+
+	it("groups seats by where they sat in the turn order", async () => {
+		await uploadMatch("MATCH-TURN-ORDER", 410);
+		const rows = await rowsOf(
+			"source=player_summaries&dim=turn_order&measure=wins" +
+				"&f=total_turns:gte:400&f=total_turns:lte:420",
+		);
+		expect(rows).toEqual([
+			{ turn_order: "last", value: 1 },
+			{ turn_order: "first", value: 0 },
+		]);
+	});
+
+	it("answers a win rate by turn order as a percentage", async () => {
+		await uploadMatch("MATCH-TURN-ORDER-RATE", 470);
+		const rows = await rowsOf(
+			"source=player_summaries&dim=turn_order&measure=win_rate" +
+				"&f=total_turns:gte:465&f=total_turns:lte:475",
+		);
+		expect(rows).toEqual([
+			{ turn_order: "last", value: 100 },
+			{ turn_order: "first", value: 0 },
+		]);
+	});
+
+	it("puts an FFA's middle seat between its first and last", async () => {
+		// Three seats on three teams is not a team game, so the seats move in
+		// index order and seat 1, the winner, moved between the other two.
+		await uploadMatch("MATCH-TURN-ORDER-FFA", 450, [0, 1, 2]);
+		const rows = await rowsOf(
+			"source=player_summaries&dim=turn_order&measure=wins" +
+				"&f=game_mode:in:ffa&f=total_turns:gte:445&f=total_turns:lte:455",
+		);
+		expect(rows).toEqual([
+			{ turn_order: "between", value: 1 },
+			{ turn_order: "first", value: 0 },
+			{ turn_order: "last", value: 0 },
+		]);
+	});
+
+	it("narrows to the games of one tournament phase", async () => {
+		const gameId = await uploadMatch("MATCH-PLAYOFF", 430);
+		const t = await makeTournament({ name: "Phase Filter Open" });
+		await env.SHARE_DB.prepare(
+			`INSERT INTO tournament_rounds
+			   (round_id, tournament_id, phase, round_number, status)
+			 VALUES ('phase-r1', ?, 'championship', 1, 'complete')`,
+		)
+			.bind(t.tournamentId)
+			.run();
+		await env.SHARE_DB.prepare(
+			`INSERT INTO tournament_matches
+			   (match_id, round_id, slot_a_id, status, game_id)
+			 VALUES ('phase-m1', 'phase-r1', ?, 'complete', ?)`,
+		)
+			.bind(t.slotsByDivision.A[0].slotId, gameId)
+			.run();
+
+		const thisMatch = "&f=total_turns:gte:425&f=total_turns:lte:435";
+		expect(
+			await rowsOf(
+				"source=games&measure=matches&f=tournament_phase:in:championship" +
+					thisMatch,
+			),
+		).toEqual([{ value: 1 }]);
+		expect(
+			await rowsOf(
+				"source=games&measure=matches&f=tournament_phase:in:swiss" + thisMatch,
+			),
+		).toEqual([{ value: 0 }]);
+	});
+});
+
 describe("the corpus", () => {
 	it("is public games only", async () => {
 		await env.SHARE_DB.prepare("UPDATE games SET is_public = 0").run();

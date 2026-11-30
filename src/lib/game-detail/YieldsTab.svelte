@@ -2,7 +2,7 @@
 	import type { YieldHistory } from "$lib/types/YieldHistory";
 	import { ToggleGroup } from "bits-ui";
 	import ChartContainer from "$lib/ChartContainer.svelte";
-	import { TOGGLE_ITEM_CLASS } from "$lib/ui/classes";
+	import { STICKY_TOOLBAR_CLASS, TOGGLE_ITEM_CLASS } from "$lib/ui/classes";
 	import {
 		type ChartFilterKey,
 		type YieldMode,
@@ -59,9 +59,7 @@
 	<!-- Sticky, so a chart scrolled to would land under it: the scroll-mt on
 	     each chart below is measured from this box's rendered height, and a
 	     change to its padding, border or type size means re-measuring it. -->
-	<div
-		class="sticky top-1 z-10 -ml-4 mb-4 flex w-fit flex-wrap items-center gap-3 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
-	>
+	<div class="{STICKY_TOOLBAR_CLASS} -ml-4 mb-4 flex-wrap gap-3">
 		<ToggleGroup.Root
 			type="single"
 			value={yieldMode}

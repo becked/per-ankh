@@ -6,7 +6,7 @@
 
 	import { Toolbar } from "bits-ui";
 	import ChartContainer from "$lib/ChartContainer.svelte";
-	import { TOGGLE_ITEM_CLASS } from "$lib/ui/classes";
+	import { STICKY_TOOLBAR_CLASS, TOGGLE_ITEM_CLASS } from "$lib/ui/classes";
 	import type { ChartBundleCore } from "./types";
 	import { YIELD_SERIES, yieldChartOption } from "./charts/yields";
 
@@ -70,7 +70,7 @@
 	<p class="p-8 text-center italic text-brown">No yield data available.</p>
 {:else}
 	<Toolbar.Root
-		class="sticky top-1 z-10 mb-4 flex w-fit flex-wrap items-center gap-3 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg {toolbarFlush
+		class="{STICKY_TOOLBAR_CLASS} mb-4 flex-wrap gap-3 {toolbarFlush
 			? '-ml-4'
 			: ''}"
 	>
