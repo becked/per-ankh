@@ -158,6 +158,10 @@
 	}
 </script>
 
+<!-- StatsSkeleton (src/routes/stats/StatsSkeleton.svelte) draws this view as
+     /stats renders it while a navigation to /stats is pending: the category
+     bar, the controls row and the chart frames. Update it when their layout
+     changes. -->
 <Tabs.Root value={activeCategory} onValueChange={onCategoryChange}>
 	<Tabs.List class={TAB_BAR_CLASS}>
 		{#each sections as s (s.id)}

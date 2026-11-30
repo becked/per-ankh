@@ -101,6 +101,10 @@
 	});
 </script>
 
+<!-- GameSkeleton (src/routes/games/[id]/GameSkeleton.svelte) draws the summary
+     row, the tab bar and the tab pane's height while a navigation to a game's
+     analysis view is pending. Update it when their layout changes. -->
+
 <!-- Summary Section -->
 <div
 	class="mb-6 rounded-lg p-4"

@@ -19,6 +19,8 @@
 	} = $props();
 </script>
 
+<!-- PanelSkeleton ($lib/ui/PanelSkeleton.svelte) draws this card in the route
+     skeletons. Update it when this layout changes. -->
 <section class="rounded-lg bg-surface p-3 {className}">
 	<h2 class="mb-3 text-base font-bold text-tan">{title}</h2>
 	{@render children()}

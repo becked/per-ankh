@@ -137,6 +137,9 @@
 	</p>
 {/snippet}
 
+<!-- ProfileSkeleton ($lib/users/ProfileSkeleton.svelte) draws the profile
+     card row and the tab panel while a navigation to a profile is pending.
+     Update it when their layout changes. -->
 <div class="flex flex-1 overflow-hidden">
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="profile-scroll flex-1 overflow-y-auto px-4 pb-8 pt-4">

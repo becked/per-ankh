@@ -67,6 +67,9 @@
 	const FOOTER_RESERVE = "mt-3 h-7";
 </script>
 
+<!-- StatsSkeleton (src/routes/stats/StatsSkeleton.svelte) draws this page
+     while a navigation to /stats/explore is pending. Update it when this
+     layout changes. -->
 <div class="flex flex-1 overflow-hidden">
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
