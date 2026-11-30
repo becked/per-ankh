@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Turn order category: how the focal seats fared by where they sat in the
-	// turn order — moved first, in between, moved last — with each row's wins
+	// turn order — first turn, middle turns, last turn — with each row's wins
 	// split by the victory they were won with.
 	//
 	// A panel rather than a registry spec because it carries selectors, the
@@ -116,7 +116,7 @@
 
 	{#if rows.length > 0}
 		<ChartContainer
-			option={turnOrderOption(rows, countLabel)}
+			option={turnOrderOption(rows, composition, countLabel)}
 			height={HEIGHT}
 			title={TURN_ORDER_TITLE}
 		/>

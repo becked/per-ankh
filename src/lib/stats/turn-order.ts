@@ -16,10 +16,13 @@ export const TURN_ORDER_POSITIONS: readonly TurnOrderPosition[] = [
 	"last",
 ];
 
+// "Had the first turn" is how players say it. The Turn order chart renames
+// `last` in a duel (charts/turn-order.ts); Explore mixes game modes, so it
+// keeps these.
 const POSITION_LABELS: Readonly<Record<TurnOrderPosition, string>> = {
-	first: "Moved first",
-	between: "In between",
-	last: "Moved last",
+	first: "First turn",
+	between: "Middle turns",
+	last: "Last turn",
 };
 
 // Looked up rather than asserted, because an Explore value arrives off the

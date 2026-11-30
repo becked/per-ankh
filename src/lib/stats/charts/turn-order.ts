@@ -6,10 +6,11 @@
 // combination of the composition switch and the turn-style dropdown is
 // answered from the bundle in hand.
 
-import { getSeriesColor, tooltipHeading } from "$lib/config";
+import { tooltipHeading } from "$lib/config";
 import type { ChartOption } from "$lib/echarts";
 import { SETUP_VALUE_ORDER } from "$lib/generated/setup-value-order";
 import { VICTORY_ORDERING } from "$lib/generated/victory-ordering";
+import { YIELD_COLORS } from "$lib/generated/yield-colors";
 import { setupValueName } from "$lib/map-settings";
 import type { SelectOption } from "$lib/ui/types";
 import {
@@ -127,12 +128,29 @@ function victoryKeys(rows: readonly TurnOrderRow[]): string[] {
 	return [...known, ...extra.sort()];
 }
 
-// A victory type's segment colour, keyed to its place in the full ordering
-// rather than among the types present, so a type keeps its colour as the
-// chips change what the chart holds.
+// Each victory type's segment colour: a fixed pick from SERIES_COLORS, the
+// law and tech charts' palette, so a type keeps its colour whatever the
+// selection holds. Losses stay LOSS_COLOR, the red every win/loss chart uses.
+//
+// Picked by how often each type wins. The four common types (Conquest,
+// Points, Ambition, Double) and the loss red sit at least 0.085 apart in
+// OKLab, taking the worse of normal and deuteranopic vision. Food is left out:
+// under deuteranopia it is 0.027 from the loss red. The rare types take what
+// is left, so Alliance's Civics is 0.073 from the red.
+const VICTORY_COLORS: Readonly<Record<string, string>> = {
+	VICTORY_CONQUEST: YIELD_COLORS.YIELD_SCIENCE,
+	VICTORY_POINTS: YIELD_COLORS.YIELD_HAPPINESS,
+	VICTORY_AMBITION: YIELD_COLORS.YIELD_STONE,
+	VICTORY_DOUBLE: YIELD_COLORS.YIELD_IRON,
+	VICTORY_TIME: YIELD_COLORS.YIELD_WOOD,
+	VICTORY_ALLIANCE: YIELD_COLORS.YIELD_CIVICS,
+};
+
+// A type VICTORY_ORDERING does not list, such as VICTORY_CAMPAIGN_EPIC.
+const OTHER_VICTORY_COLOR = YIELD_COLORS.YIELD_DISCONTENT;
+
 function victoryColor(victory: string): string {
-	const i = VICTORY_ORDERING.indexOf(victory);
-	return getSeriesColor(i === -1 ? VICTORY_ORDERING.length : i);
+	return VICTORY_COLORS[victory] ?? OTHER_VICTORY_COLOR;
 }
 
 // The chart's own title. It titles itself, as the Game length histogram does,
@@ -140,22 +158,35 @@ function victoryColor(victory: string): string {
 // stats page.
 export const TURN_ORDER_TITLE = "Turn order";
 
+// A row's label. A duel's last turn is its second, and "Last turn" there
+// reads as the game's final turn, so the duel names it by number.
+function positionLabel(
+	composition: TurnOrderComposition,
+): (position: string) => string {
+	return (position) =>
+		composition === "duel" && position === "last"
+			? "Second turn"
+			: turnOrderPositionLabel(position);
+}
+
 // The shared outcome bar, kept in turn order, with the wins segment split by
 // victory type. `countLabel` names one sample, which follows the bundle's
 // focal mode and is the caller's to name: a game on a profile, a player on
 // /stats and a tournament.
 export function turnOrderOption(
 	rows: readonly TurnOrderRow[],
+	composition: TurnOrderComposition,
 	countLabel = "Games",
 ): ChartOption {
+	const label = positionLabel(composition);
 	return winLossStackedOption({
 		rows: [...rows],
-		label: turnOrderPositionLabel,
+		label,
 		title: TURN_ORDER_TITLE,
 		keepOrder: true,
 		winsBy: {
 			keys: victoryKeys(rows),
-			label: victoryLabel,
+			label: (victory) => `${victoryLabel(victory)} Win`,
 			color: victoryColor,
 			wins: (row, victory) => row.victories[victory] ?? 0,
 		},
@@ -167,9 +198,7 @@ export function turnOrderOption(
 					`${victoryLabel(victory)}: ${formatInteger(row.victories[victory])}`,
 				);
 			}
-			return (
-				tooltipHeading(turnOrderPositionLabel(row.key)) + lines.join("<br/>")
-			);
+			return tooltipHeading(label(row.key)) + lines.join("<br/>");
 		},
 	});
 }

@@ -604,7 +604,7 @@ const PLAYER_DIMENSIONS: CatalogDimension[] = [
 		filterable: true,
 	},
 	{
-		// Moved first, in between, or moved last — the stats Turn order tab's
+		// First turn, middle turns or last turn — the stats Turn order tab's
 		// rows, from the same expression (turnOrderPositionSql), so a seat is in
 		// the same row on both surfaces. NULL where the seat has no position: a
 		// simultaneous game, or one whose blob cannot say. Composition is the
