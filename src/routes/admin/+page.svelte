@@ -21,6 +21,7 @@
 	import { toast } from "$lib/ui/toast";
 	import UserAutocomplete from "$lib/ui/UserAutocomplete.svelte";
 	import type { PageData } from "./$types";
+	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
 
 	let { data }: { data: PageData } = $props();
 
@@ -33,11 +34,6 @@
 	// reparse filters keep their own URL sync; they belong to the section
 	// picker, not the tab.)
 	let activeTab = $state("reparse");
-
-	// Subtab triggers styled as chip-bar pills, matching /account and the
-	// game-detail and aggregate-stats tab bars.
-	const triggerClass =
-		"cursor-pointer rounded px-3 py-1.5 text-sm font-bold text-tan transition-colors hover:bg-tan-hover data-[state=active]:bg-surface-raised data-[state=inactive]:bg-surface";
 
 	// This page's own fetch of the featured set is fresher than the layout's
 	// (which ran once, on the first load of the session), so re-seed the shared
@@ -168,20 +164,22 @@
 <main class="flex-1 overflow-y-auto px-4 py-8">
 	<div class="mx-auto max-w-xl">
 		<Tabs.Root bind:value={activeTab}>
-			<Tabs.List
-				class="mx-auto mb-4 flex w-fit flex-wrap items-center gap-1 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
-			>
-				<Tabs.Trigger value="reparse" class={triggerClass}>Reparse</Tabs.Trigger
+			<Tabs.List class="mx-auto {TAB_BAR_CLASS}">
+				<Tabs.Trigger value="reparse" class={TAB_TRIGGER_CLASS}
+					>Reparse</Tabs.Trigger
 				>
-				<Tabs.Trigger value="featured" class={triggerClass}
+				<Tabs.Trigger value="featured" class={TAB_TRIGGER_CLASS}
 					>Featured</Tabs.Trigger
 				>
-				<Tabs.Trigger value="ratings" class={triggerClass}>Ratings</Tabs.Trigger
+				<Tabs.Trigger value="ratings" class={TAB_TRIGGER_CLASS}
+					>Ratings</Tabs.Trigger
 				>
-				<Tabs.Trigger value="screenshots" class={triggerClass}
+				<Tabs.Trigger value="screenshots" class={TAB_TRIGGER_CLASS}
 					>Screenshots</Tabs.Trigger
 				>
-				<Tabs.Trigger value="guides" class={triggerClass}>Guides</Tabs.Trigger>
+				<Tabs.Trigger value="guides" class={TAB_TRIGGER_CLASS}
+					>Guides</Tabs.Trigger
+				>
 			</Tabs.List>
 
 			<Tabs.Content value="reparse">

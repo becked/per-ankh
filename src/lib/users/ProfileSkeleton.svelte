@@ -9,6 +9,7 @@
 		PROFILE_TABS,
 		type ProfileTab,
 	} from "$lib/users/profile-tabs";
+	import { TAB_BAR_CLASS, TAB_CHIP_CLASS } from "$lib/ui/classes";
 
 	// The pending navigation's ?tab=.
 	let { tab }: { tab: string | null } = $props();
@@ -46,12 +47,10 @@
 		</div>
 
 		<div class="rounded-lg bg-surface-raised p-4">
-			<div
-				class="mb-4 flex w-fit flex-wrap items-center gap-1 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
-			>
+			<div class={TAB_BAR_CLASS}>
 				{#each tabs as t (t)}
 					<span
-						class="rounded px-3 py-1.5 text-sm font-bold text-tan {t === lit
+						class="{TAB_CHIP_CLASS} {t === lit
 							? 'bg-surface-raised'
 							: 'bg-surface'}">{PROFILE_TAB_LABELS[t]}</span
 					>

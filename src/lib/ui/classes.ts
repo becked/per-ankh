@@ -59,6 +59,21 @@ export const ROW_QUIET_ACTION_BTN =
 export const PROFILE_PANEL_HEADING_CLASS =
 	"mb-3 text-sm font-bold uppercase tracking-wide text-tan";
 
+// The chip bar a Tabs.List sits in: a sunken tray floating over the surface
+// below it. Game detail's analysis tabs, StatsView's categories, the profile's
+// tabs, the tournament stats tabs, and /account and /admin, which centre it
+// with mx-auto. The route skeletons draw the same bar while those pages load.
+export const TAB_BAR_CLASS =
+	"mb-4 flex w-fit flex-wrap items-center gap-1 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
+
+// One chip on a TAB_BAR_CLASS bar, without a state: the shape TAB_TRIGGER_CLASS
+// adds its states to, and the one the profile skeleton lights by hand.
+export const TAB_CHIP_CLASS = "rounded px-3 py-1.5 text-sm font-bold text-tan";
+
+// A Tabs.Trigger on a TAB_BAR_CLASS bar. Off sits at `surface`, on fills to
+// the step above it.
+export const TAB_TRIGGER_CLASS = `cursor-pointer ${TAB_CHIP_CLASS} transition-colors hover:bg-tan-hover data-[state=active]:bg-surface-raised data-[state=inactive]:bg-surface`;
+
 // The padding and type size of a TOGGLE_ITEM_CLASS item, on its own so
 // Select's `toggleSize` trigger reads it too and a dropdown in the same
 // toolbar stands at the items' height.

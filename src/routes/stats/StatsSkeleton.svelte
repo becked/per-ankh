@@ -6,6 +6,7 @@
 	// either view is pending. It mirrors +page.svelte and explore/+page.svelte,
 	// so a change to one of their outlines belongs here too.
 	import type { RouteId } from "$app/types";
+	import { TAB_BAR_CLASS } from "$lib/ui/classes";
 
 	let { routeId }: { routeId: RouteId | null } = $props();
 
@@ -58,9 +59,7 @@
 	{:else}
 		<!-- Charts: StatsView's category bar over two chart frames. -->
 		<div class="mx-auto max-w-screen-2xl">
-			<div
-				class="mb-4 flex w-fit flex-wrap items-center gap-1 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
-			>
+			<div class={TAB_BAR_CLASS}>
 				{#each Array.from({ length: 12 }, (_, i) => i) as i (i)}
 					<span class="h-8 w-20 rounded bg-surface"></span>
 				{/each}

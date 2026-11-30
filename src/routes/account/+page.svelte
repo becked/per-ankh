@@ -28,6 +28,7 @@
 	import { profileHref } from "$lib/utils/profile-href";
 	import type { Snippet } from "svelte";
 	import type { PageData } from "./$types";
+	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
 
 	let { data }: { data: PageData } = $props();
 
@@ -158,11 +159,6 @@
 	// The load's rows narrowed to what is still featured, so a removal drops the
 	// row without a re-fetch — and restores it if the write fails.
 	const myFeaturedRows = $derived(data.myFeaturedVideos.filter(isMyFeatured));
-
-	// Subtab triggers styled as chip-bar pills, matching the game-detail and
-	// aggregate-stats tab bars.
-	const triggerClass =
-		"cursor-pointer rounded px-3 py-1.5 text-sm font-bold text-tan transition-colors hover:bg-tan-hover data-[state=active]:bg-surface-raised data-[state=inactive]:bg-surface";
 
 	async function handleLogout() {
 		loggingOut = true;
@@ -378,19 +374,20 @@
 <main class="flex-1 overflow-y-auto px-4 py-8">
 	<div class="mx-auto max-w-xl">
 		<Tabs.Root bind:value={activeTab}>
-			<Tabs.List
-				class="mx-auto mb-4 flex w-fit flex-wrap items-center gap-1 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
-			>
-				<Tabs.Trigger value="account" class={triggerClass}>Account</Tabs.Trigger
+			<Tabs.List class="mx-auto {TAB_BAR_CLASS}">
+				<Tabs.Trigger value="account" class={TAB_TRIGGER_CLASS}
+					>Account</Tabs.Trigger
 				>
-				<Tabs.Trigger value="preferences" class={triggerClass}>
+				<Tabs.Trigger value="preferences" class={TAB_TRIGGER_CLASS}>
 					Preferences
 				</Tabs.Trigger>
-				<Tabs.Trigger value="video" class={triggerClass}>Video</Tabs.Trigger>
-				<Tabs.Trigger value="featured" class={triggerClass}>
+				<Tabs.Trigger value="video" class={TAB_TRIGGER_CLASS}
+					>Video</Tabs.Trigger
+				>
+				<Tabs.Trigger value="featured" class={TAB_TRIGGER_CLASS}>
 					Featured
 				</Tabs.Trigger>
-				<Tabs.Trigger value="maintenance" class={triggerClass}>
+				<Tabs.Trigger value="maintenance" class={TAB_TRIGGER_CLASS}>
 					Maintenance
 				</Tabs.Trigger>
 			</Tabs.List>

@@ -29,6 +29,7 @@
 	import StatsView from "$lib/stats/StatsView.svelte";
 	import { nationName } from "$lib/utils/formatting";
 	import type { ProfilePageData } from "$lib/users/profile-load";
+	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
 
 	let { data }: { data: ProfilePageData } = $props();
 
@@ -95,9 +96,6 @@
 	// the same words. Their own empty states stay for what they're worded for —
 	// a non-empty corpus filtered or aggregated down to nothing.
 	const hasNoGames = $derived(summary.total_games === 0);
-
-	const triggerClass =
-		"cursor-pointer rounded px-3 py-1.5 text-sm font-bold text-tan transition-colors hover:bg-tan-hover data-[state=active]:bg-surface-raised data-[state=inactive]:bg-surface";
 
 	async function onTabChange(value: string) {
 		// Compared against the tab the page is heading to, not the one it last
@@ -237,36 +235,34 @@
 						class="rounded-lg p-4"
 						style="background-color: rgb(var(--color-surface-raised));"
 					>
-						<Tabs.List
-							class="mb-4 flex w-fit flex-wrap items-center gap-1 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
-						>
-							<Tabs.Trigger value="overview" class={triggerClass}
+						<Tabs.List class={TAB_BAR_CLASS}>
+							<Tabs.Trigger value="overview" class={TAB_TRIGGER_CLASS}
 								>{PROFILE_TAB_LABELS.overview}</Tabs.Trigger
 							>
-							<Tabs.Trigger value="games" class={triggerClass}
+							<Tabs.Trigger value="games" class={TAB_TRIGGER_CLASS}
 								>{PROFILE_TAB_LABELS.games}</Tabs.Trigger
 							>
 							{#if data.isTournamentParticipant}
-								<Tabs.Trigger value="tournaments" class={triggerClass}
+								<Tabs.Trigger value="tournaments" class={TAB_TRIGGER_CLASS}
 									>{PROFILE_TAB_LABELS.tournaments}</Tabs.Trigger
 								>
 							{/if}
 							{#if data.hasChannels}
-								<Tabs.Trigger value="videos" class={triggerClass}
+								<Tabs.Trigger value="videos" class={TAB_TRIGGER_CLASS}
 									>{PROFILE_TAB_LABELS.videos}</Tabs.Trigger
 								>
 							{/if}
 							{#if data.hasScreenshots}
-								<Tabs.Trigger value="screenshots" class={triggerClass}
+								<Tabs.Trigger value="screenshots" class={TAB_TRIGGER_CLASS}
 									>{PROFILE_TAB_LABELS.screenshots}</Tabs.Trigger
 								>
 							{/if}
 							{#if data.hasGuides}
-								<Tabs.Trigger value="guides" class={triggerClass}
+								<Tabs.Trigger value="guides" class={TAB_TRIGGER_CLASS}
 									>{PROFILE_TAB_LABELS.guides}</Tabs.Trigger
 								>
 							{/if}
-							<Tabs.Trigger value="stats" class={triggerClass}
+							<Tabs.Trigger value="stats" class={TAB_TRIGGER_CLASS}
 								>{PROFILE_TAB_LABELS.stats}</Tabs.Trigger
 							>
 							<!-- Owner-only — every other tab on this bar is the same for
@@ -275,7 +271,7 @@
 						     siblings and the note at the foot of the tab gives the
 						     answer, rather than the bar carrying a mark of its own. -->
 							{#if data.isOwner}
-								<Tabs.Trigger value="suggested" class={triggerClass}
+								<Tabs.Trigger value="suggested" class={TAB_TRIGGER_CLASS}
 									>{PROFILE_TAB_LABELS.suggested}</Tabs.Trigger
 								>
 							{/if}
