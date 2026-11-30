@@ -29,7 +29,10 @@
 //     `getNumTeamsInt() != getNumPlayersInt()`: fewer teams than seats.
 //   * A dead seat leaves the order in a network game and keeps its turn in
 //     Play-by-Cloud and hotseat (`Player.isPlaying`, `Player.cs:6713`). A save
-//     records final state, so the position stored here is the turn-1 order.
+//     records final state, so the position stored here is the order of the
+//     first turn played in sequence: turn 1, or the first turn after a
+//     simultaneous opening. `Game.nextTeamTurn` starts that turn at the
+//     lowest playing seat, as it does every sequential turn.
 
 import type { FullGameData } from "./schemas/game";
 
