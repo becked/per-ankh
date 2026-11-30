@@ -1,12 +1,14 @@
 // The profile's tabs and what each is called, in the order its tab bar shows
-// them. ProfilePage labels its triggers from here, and ProfileSkeleton draws
-// the same bar while a profile is loading.
+// them. profile-load accepts a ?tab= only if it is one of these, ProfilePage
+// labels its triggers from here, and ProfileSkeleton draws the same bar while a
+// profile is loading.
 export const PROFILE_TAB_LABELS = {
 	overview: "Overview",
 	games: "Games",
 	tournaments: "Tournaments",
 	videos: "Videos",
 	screenshots: "Screenshots",
+	guides: "Guides",
 	stats: "Stats",
 	suggested: "Suggested",
 } as const;

@@ -104,10 +104,14 @@
 		// rendered: data.tab doesn't change until a pending navigation lands, so
 		// a click back to the tab still on screen would read as a no-op while the
 		// navigation away from it carried on. Clicking it navigates back to it,
-		// which supersedes the pending one.
-		const headingTo = navigating.to
-			? navigating.to.url.searchParams.get("tab")
-			: data.tab;
+		// which supersedes the pending one. Only a pending navigation on this
+		// profile says where the page is heading: one to another page that
+		// happens to carry the same ?tab= must not swallow the click.
+		const pending = navigating.to;
+		const headingTo =
+			pending != null && pending.url.pathname === page.url.pathname
+				? pending.url.searchParams.get("tab")
+				: data.tab;
 		if (value === headingTo) return;
 		const next = new URL(page.url);
 		next.searchParams.set("tab", value);
@@ -259,7 +263,7 @@
 							{/if}
 							{#if data.hasGuides}
 								<Tabs.Trigger value="guides" class={triggerClass}
-									>Guides</Tabs.Trigger
+									>{PROFILE_TAB_LABELS.guides}</Tabs.Trigger
 								>
 							{/if}
 							<Tabs.Trigger value="stats" class={triggerClass}

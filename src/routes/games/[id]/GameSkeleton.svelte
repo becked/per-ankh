@@ -36,7 +36,7 @@
 		<div class="mx-auto max-w-screen-2xl">
 			{@render header()}
 			{#if routeId === "/games/[id]/screenshots"}
-				{#each { length: 2 }, i (i)}
+				{#each Array.from({ length: 2 }, (_, i) => i) as i (i)}
 					<div class="mb-4 h-80 rounded-lg bg-surface"></div>
 				{/each}
 			{:else}
@@ -44,7 +44,7 @@
 				     and the tab pane's minimum height. -->
 				<div class="mb-6 rounded-lg bg-surface p-4">
 					<div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
-						{#each { length: 5 }, i (i)}
+						{#each Array.from({ length: 5 }, (_, i) => i) as i (i)}
 							<div class="h-[72px] rounded-lg bg-surface-raised"></div>
 						{/each}
 					</div>
@@ -52,7 +52,7 @@
 				<div
 					class="mb-4 flex w-fit flex-wrap items-center gap-1 rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg"
 				>
-					{#each { length: 12 }, i (i)}
+					{#each Array.from({ length: 12 }, (_, i) => i) as i (i)}
 						<span class="h-8 w-20 rounded bg-surface"></span>
 					{/each}
 				</div>

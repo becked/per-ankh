@@ -10,7 +10,7 @@ import type { NavigationTarget } from "@sveltejs/kit";
 import type { RouteId } from "$app/types";
 
 export type SkeletonKey =
-	"profile" | "stats" | "game" | "tournament" | "generic";
+	"profile" | "stats" | "explore" | "game" | "tournament" | "generic";
 
 // Long enough that a preloaded or cached navigation lands first and never
 // flashes a skeleton. A starting value, tuned by hand.
@@ -24,9 +24,10 @@ const ROUTE_SKELETONS: Record<RouteId, SkeletonKey> = {
 	"/challenges": "generic",
 	"/challenges/new": "generic",
 	"/challenges/[number]": "generic",
+	"/guides/[slug]": "generic",
+	"/guides/edit/[id]": "generic",
 	"/players": "generic",
 	"/share/[id]": "generic",
-	"/stats/explore": "generic",
 	"/tournaments": "generic",
 	"/tournaments/guide": "generic",
 	"/upload": "generic",
@@ -34,6 +35,8 @@ const ROUTE_SKELETONS: Record<RouteId, SkeletonKey> = {
 	// RouteId also names the directories that only hold child routes. No
 	// navigation lands on one.
 	"/auth": "generic",
+	"/guides": "generic",
+	"/guides/edit": "generic",
 	"/share": "generic",
 	"/u": "generic",
 	"/users": "generic",
@@ -51,7 +54,12 @@ const ROUTE_SKELETONS: Record<RouteId, SkeletonKey> = {
 	"/dashboard": "profile",
 	"/games": "profile",
 
+	// Charts and Explore both draw StatsHeader, but each page renders its own
+	// copy and runs its own load, so a switch between them leaves the page on
+	// screen. Two keys make that switch show a skeleton. StatsSkeleton draws
+	// both, with the body of the view being opened.
 	"/stats": "stats",
+	"/stats/explore": "explore",
 
 	// All three views share games/[id]/+layout.ts, keyed on params.id, so a
 	// switch between them reruns no layout load and keeps the header.

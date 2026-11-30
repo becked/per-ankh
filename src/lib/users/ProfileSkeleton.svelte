@@ -38,7 +38,7 @@
 				<span class="h-5 w-40 rounded bg-surface"></span>
 			</div>
 			<div class="flex flex-wrap gap-2">
-				{#each { length: 4 }, i (i)}
+				{#each Array.from({ length: 4 }, (_, i) => i) as i (i)}
 					<span class="h-10 w-[88px] rounded bg-surface"></span>
 				{/each}
 			</div>

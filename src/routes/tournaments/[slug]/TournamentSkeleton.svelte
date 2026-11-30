@@ -20,7 +20,7 @@
 		</div>
 
 		<div class="mb-3 h-16 rounded-lg bg-surface"></div>
-		{#each { length: 2 }, i (i)}
+		{#each Array.from({ length: 2 }, (_, i) => i) as i (i)}
 			<div class="mb-3 rounded-lg bg-surface p-4">
 				<div class="mb-3 h-10 rounded-lg bg-surface-raised"></div>
 				<div class="h-64 rounded-lg bg-surface-raised"></div>

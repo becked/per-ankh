@@ -189,8 +189,8 @@
 						<ProfileSkeleton
 							tab={navigating.to?.url.searchParams.get("tab") ?? null}
 						/>
-					{:else if skeleton === "stats"}
-						<StatsSkeleton />
+					{:else if skeleton === "stats" || skeleton === "explore"}
+						<StatsSkeleton routeId={navigating.to?.route.id ?? null} />
 					{:else if skeleton === "game"}
 						<GameSkeleton routeId={navigating.to?.route.id ?? null} />
 					{:else if skeleton === "tournament"}
