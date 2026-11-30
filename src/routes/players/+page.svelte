@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
-	import { navigating, page } from "$app/state";
+	import { page } from "$app/state";
 	import type { PlayedGamesRow } from "$lib/api-cloud";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
@@ -126,7 +126,7 @@
 	const currentSlug = $derived(data.seasons[data.seasons.length - 1].slug);
 	// The selection a URL names, normalized exactly as the load normalizes it
 	// — one shared function (./seasons) rather than a second copy of the
-	// rules, so the write guard, the swap check and the load cannot drift.
+	// rules, so the write guard and the load cannot drift.
 	const keyOf = (url: URL): string =>
 		selectionKey(resolveSelection(url, data.seasons));
 
@@ -134,9 +134,7 @@
 	// being replaced: a navigation is already in flight and `page.url` does
 	// not advance until it lands. The controls therefore steer by the URL the
 	// page is *heading to*, so a second click while the first is still
-	// loading steps a second season rather than recomputing the first — the
-	// stepper sits outside the dimmed `.board` and stays clickable throughout,
-	// which is the point of leaving it live.
+	// loading steps a second season rather than recomputing the first.
 	const liveUrl = $derived(pendingUrlOnThisPath() ?? page.url);
 	const live = $derived(resolveSelection(liveUrl, data.seasons));
 	const liveIndex = $derived(
@@ -180,17 +178,6 @@
 	// needs on the career board.
 	const triggerClass =
 		"relative z-10 cursor-pointer whitespace-nowrap px-3 py-1.5 text-center text-xs font-bold text-tan transition-colors disabled:cursor-default disabled:opacity-50";
-
-	// Every board change re-runs the load, so the page keeps showing the
-	// outgoing board until the new one lands. Dimming for the duration is the
-	// /stats treatment: it says the numbers still on screen belong to the
-	// board you just left, and it covers the wait that stepping through the
-	// archive would otherwise spend looking unresponsive.
-	const isSwapping = $derived.by(() => {
-		const to = navigating.to;
-		if (!to) return false;
-		return keyOf(to.url) !== keyOf(page.url);
-	});
 
 	// Crowns of the board — most games played in each format, foursquare-
 	// mayor style. One player holds each. A past season's crowns are settled;
@@ -427,212 +414,209 @@
 			</div>
 		</div>
 
-		<div class="board" class:swapping={isSwapping} aria-busy={isSwapping}>
-			<!-- The board's format crowns: most games played in each format, one
-			     card per crown in the shape the game page's Nations panel uses —
-			     a titled panel over raised subpanels. Shown whether or not anyone
-			     holds them; a fresh season's board is three open crowns, which is
-			     the whole point of the reset. -->
-			<div class="mb-4 rounded-lg bg-surface p-4">
-				<h3
-					class="mb-3 flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wide text-tan"
-				>
-					{crownsHeading}
-					<PlayersGuide />
-				</h3>
-				<div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-					{#each CROWN_FORMATS as f (f.key)}
-						{@const k = crowns.get(f.key)!}
-						<!-- Three across starts at md rather than sm because that is where
-						     a card is wide enough for the longest name on the board: at sm
-						     the card holds ~160px of line and the widest holder line needs
-						     ~180px, where md's ~203px (and ~213px at the page's max width)
-						     clears it. -->
-						<div
-							class="min-w-0 rounded-lg bg-surface-raised p-3 text-xs"
-							class:opacity-70={k.holder === null}
-						>
-							<!-- Header: the crown, and what it is the crown of — ranged left
-							     under the panel title, which is the line it answers to. -->
-							<div class="mb-2 flex items-center gap-1.5">
-								<SpriteIcon
-									category="yields"
-									value="YIELD_LEGITIMACY"
-									size={16}
-									alt=""
-								/>
-								<span class="text-sm font-bold text-tan">{f.label}</span>
-							</div>
-							<!-- Who holds it, centred under the header: face, name, and the
-							     count it is held at. A name too long for the card wraps rather
-							     than truncating — a crown holder is the last name to
-							     abbreviate. -->
-							<div
-								class="flex min-w-0 items-center justify-center gap-1.5 text-center"
-							>
-								{#if k.holder === null}
-									<span class="text-tan">Unclaimed</span>
-								{:else}
-									<img
-										src={k.holder.avatar_url}
-										alt=""
-										class="h-4 w-4 shrink-0 rounded-full"
-										width="16"
-										height="16"
-										loading="lazy"
-									/>
-									<span class="break-words font-semibold text-gray-200"
-										>{k.holder.display_name}</span
-									>
-									<span class="shrink-0 text-tan">({k.count})</span>
-								{/if}
-							</div>
-						</div>
-					{/each}
-				</div>
-			</div>
-
-			{#if data.user}
-				<div
-					class="mb-4 rounded-lg border border-border-subtle bg-surface p-3 text-sm"
-				>
+		<!-- The board's format crowns: most games played in each format, one
+		     card per crown in the shape the game page's Nations panel uses —
+		     a titled panel over raised subpanels. Shown whether or not anyone
+		     holds them; a fresh season's board is three open crowns, which is
+		     the whole point of the reset. -->
+		<div class="mb-4 rounded-lg bg-surface p-4">
+			<h3
+				class="mb-3 flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wide text-tan"
+			>
+				{crownsHeading}
+				<PlayersGuide />
+			</h3>
+			<div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+				{#each CROWN_FORMATS as f (f.key)}
+					{@const k = crowns.get(f.key)!}
+					<!-- Three across starts at md rather than sm because that is where
+					     a card is wide enough for the longest name on the board: at sm
+					     the card holds ~160px of line and the widest holder line needs
+					     ~180px, where md's ~203px (and ~213px at the page's max width)
+					     clears it. -->
 					<div
-						class="flex flex-wrap items-center justify-between gap-x-5 gap-y-1"
+						class="min-w-0 rounded-lg bg-surface-raised p-3 text-xs"
+						class:opacity-70={k.holder === null}
 					>
-						<span class="flex items-center gap-1.5 font-bold text-gray-200">
-							<img
-								src={data.user.avatar_url}
+						<!-- Header: the crown, and what it is the crown of — ranged left
+						     under the panel title, which is the line it answers to. -->
+						<div class="mb-2 flex items-center gap-1.5">
+							<SpriteIcon
+								category="yields"
+								value="YIELD_LEGITIMACY"
+								size={16}
 								alt=""
-								class="h-5 w-5 shrink-0 rounded-full"
-								width="20"
-								height="20"
 							/>
-							{viewerName}
-							{#if viewerCognomen}
-								<span class="font-semibold italic text-orange"
-									>{viewerCognomen}</span
+							<span class="text-sm font-bold text-tan">{f.label}</span>
+						</div>
+						<!-- Who holds it, centred under the header: face, name, and the
+						     count it is held at. A name too long for the card wraps rather
+						     than truncating — a crown holder is the last name to
+						     abbreviate. -->
+						<div
+							class="flex min-w-0 items-center justify-center gap-1.5 text-center"
+						>
+							{#if k.holder === null}
+								<span class="text-tan">Unclaimed</span>
+							{:else}
+								<img
+									src={k.holder.avatar_url}
+									alt=""
+									class="h-4 w-4 shrink-0 rounded-full"
+									width="16"
+									height="16"
+									loading="lazy"
+								/>
+								<span class="break-words font-semibold text-gray-200"
+									>{k.holder.display_name}</span
 								>
+								<span class="shrink-0 text-tan">({k.count})</span>
 							{/if}
-						</span>
-						{#if viewerTotal > 0}
-							<span class="text-xs text-tan">{viewerTally}</span>
-						{/if}
+						</div>
 					</div>
-					{#if nextRung}
-						<!-- Progress to the next cognomen: the bar spans the current
-						     rung's range, so every game played visibly moves it. The
-						     sentence beside it carries the same reading, so the bar
-						     itself is decorative. -->
-						<div class="mt-2 flex items-center gap-3">
-							<div
-								class="h-2 flex-1 overflow-hidden rounded-sm bg-surface-sunken"
-								aria-hidden="true"
-							>
-								<div
-									class="h-full rounded-sm bg-orange transition-[width] duration-200 ease-out"
-									style="width: {Math.round(rungProgress * 100)}%;"
-								></div>
-							</div>
-							<span class="whitespace-nowrap text-xs text-tan">
-								{nextRung.games - viewerTotal}
-								{nextRung.games - viewerTotal === 1 ? "game" : "games"} to reach
-								<span class="font-semibold italic text-gray-200"
-									>{cognomenName(nextRung.type)}</span
-								>
-							</span>
-						</div>
-					{:else}
-						<!-- Topping the ladder ends nothing: the crowns stay in play
-						     every single game. -->
-						<div class="mt-1 text-xs text-tan">
-							The ladder is yours — now the crowns: every game still counts.
-						</div>
-					{/if}
-				</div>
-			{/if}
-
-			{#if rows.length === 0}
-				<p class="p-8 text-center text-sm text-tan opacity-70">
-					{#if data.board === "all"}
-						No public games yet. Upload a save and set it public to open the
-						board.
-					{:else if isCurrentSeason}
-						No games yet this season.
-					{:else}
-						No games were played in {data.selected.label}.
-					{/if}
-				</p>
-			{:else}
-				<div class="overflow-x-auto rounded-lg bg-blue-gray p-3">
-					<table class="w-full border-separate border-spacing-y-1.5 text-sm">
-						<thead>
-							<tr>
-								{@render sortHeader("rank", "#", "text-left")}
-								{@render sortHeader("display_name", "Player", "text-left")}
-								{#each CROWN_FORMATS as f (f.key)}
-									{@render sortHeader(f.key, f.header)}
-								{/each}
-								{@render sortHeader(
-									"other",
-									"Other",
-									"",
-									"Single-player and local (hotseat/LAN) games — a local game with 3+ humans counts as an FFA",
-								)}
-								{@render sortHeader("total", "Total")}
-							</tr>
-						</thead>
-						<tbody>
-							{#each rows as u (u.user_id)}
-								{@const cognomen = cognomenOf(u.total)}
-								{@const you = u.user_id === viewerId}
-								<tr
-									class="group cursor-pointer"
-									onclick={(e) => openProfile(u, e)}
-								>
-									<td
-										class="{CELL} {ROW_BG} rounded-l-lg border-l-2 text-left {you
-											? 'border-orange'
-											: 'border-transparent'}">{u.rank}</td
-									>
-									<td class="{ROW_BG} px-3 py-2 text-left">
-										<span class="flex items-center gap-1.5">
-											<ProfileLink
-												userId={u.user_id}
-												slug={u.slug}
-												class="flex items-center gap-1.5 font-semibold {you
-													? 'text-orange'
-													: 'text-gray-200'} transition-colors hover:text-orange"
-											>
-												<img
-													src={u.avatar_url}
-													alt=""
-													class="h-5 w-5 shrink-0 rounded-full"
-													width="20"
-													height="20"
-													loading="lazy"
-												/>
-												{u.display_name}
-											</ProfileLink>
-											{#if cognomen}
-												<span class="text-xs italic text-tan">{cognomen}</span>
-											{/if}
-										</span>
-									</td>
-									{#each CROWN_FORMATS as f (f.key)}
-										{@render countCell(u, f.key, f.label)}
-									{/each}
-									<td class="{CELL} {ROW_BG}">{num(u.other)}</td>
-									<td
-										class="{CELL} {ROW_BG} rounded-r-lg font-bold text-gray-200"
-										>{num(u.total)}</td
-									>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
-			{/if}
+				{/each}
+			</div>
 		</div>
+
+		{#if data.user}
+			<div
+				class="mb-4 rounded-lg border border-border-subtle bg-surface p-3 text-sm"
+			>
+				<div
+					class="flex flex-wrap items-center justify-between gap-x-5 gap-y-1"
+				>
+					<span class="flex items-center gap-1.5 font-bold text-gray-200">
+						<img
+							src={data.user.avatar_url}
+							alt=""
+							class="h-5 w-5 shrink-0 rounded-full"
+							width="20"
+							height="20"
+						/>
+						{viewerName}
+						{#if viewerCognomen}
+							<span class="font-semibold italic text-orange"
+								>{viewerCognomen}</span
+							>
+						{/if}
+					</span>
+					{#if viewerTotal > 0}
+						<span class="text-xs text-tan">{viewerTally}</span>
+					{/if}
+				</div>
+				{#if nextRung}
+					<!-- Progress to the next cognomen: the bar spans the current
+					     rung's range, so every game played visibly moves it. The
+					     sentence beside it carries the same reading, so the bar
+					     itself is decorative. -->
+					<div class="mt-2 flex items-center gap-3">
+						<div
+							class="h-2 flex-1 overflow-hidden rounded-sm bg-surface-sunken"
+							aria-hidden="true"
+						>
+							<div
+								class="h-full rounded-sm bg-orange transition-[width] duration-200 ease-out"
+								style="width: {Math.round(rungProgress * 100)}%;"
+							></div>
+						</div>
+						<span class="whitespace-nowrap text-xs text-tan">
+							{nextRung.games - viewerTotal}
+							{nextRung.games - viewerTotal === 1 ? "game" : "games"} to reach
+							<span class="font-semibold italic text-gray-200"
+								>{cognomenName(nextRung.type)}</span
+							>
+						</span>
+					</div>
+				{:else}
+					<!-- Topping the ladder ends nothing: the crowns stay in play
+					     every single game. -->
+					<div class="mt-1 text-xs text-tan">
+						The ladder is yours — now the crowns: every game still counts.
+					</div>
+				{/if}
+			</div>
+		{/if}
+
+		{#if rows.length === 0}
+			<p class="p-8 text-center text-sm text-tan opacity-70">
+				{#if data.board === "all"}
+					No public games yet. Upload a save and set it public to open the
+					board.
+				{:else if isCurrentSeason}
+					No games yet this season.
+				{:else}
+					No games were played in {data.selected.label}.
+				{/if}
+			</p>
+		{:else}
+			<div class="overflow-x-auto rounded-lg bg-blue-gray p-3">
+				<table class="w-full border-separate border-spacing-y-1.5 text-sm">
+					<thead>
+						<tr>
+							{@render sortHeader("rank", "#", "text-left")}
+							{@render sortHeader("display_name", "Player", "text-left")}
+							{#each CROWN_FORMATS as f (f.key)}
+								{@render sortHeader(f.key, f.header)}
+							{/each}
+							{@render sortHeader(
+								"other",
+								"Other",
+								"",
+								"Single-player and local (hotseat/LAN) games — a local game with 3+ humans counts as an FFA",
+							)}
+							{@render sortHeader("total", "Total")}
+						</tr>
+					</thead>
+					<tbody>
+						{#each rows as u (u.user_id)}
+							{@const cognomen = cognomenOf(u.total)}
+							{@const you = u.user_id === viewerId}
+							<tr
+								class="group cursor-pointer"
+								onclick={(e) => openProfile(u, e)}
+							>
+								<td
+									class="{CELL} {ROW_BG} rounded-l-lg border-l-2 text-left {you
+										? 'border-orange'
+										: 'border-transparent'}">{u.rank}</td
+								>
+								<td class="{ROW_BG} px-3 py-2 text-left">
+									<span class="flex items-center gap-1.5">
+										<ProfileLink
+											userId={u.user_id}
+											slug={u.slug}
+											class="flex items-center gap-1.5 font-semibold {you
+												? 'text-orange'
+												: 'text-gray-200'} transition-colors hover:text-orange"
+										>
+											<img
+												src={u.avatar_url}
+												alt=""
+												class="h-5 w-5 shrink-0 rounded-full"
+												width="20"
+												height="20"
+												loading="lazy"
+											/>
+											{u.display_name}
+										</ProfileLink>
+										{#if cognomen}
+											<span class="text-xs italic text-tan">{cognomen}</span>
+										{/if}
+									</span>
+								</td>
+								{#each CROWN_FORMATS as f (f.key)}
+									{@render countCell(u, f.key, f.label)}
+								{/each}
+								<td class="{CELL} {ROW_BG}">{num(u.other)}</td>
+								<td class="{CELL} {ROW_BG} rounded-r-lg font-bold text-gray-200"
+									>{num(u.total)}</td
+								>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{/if}
 	</div>
 </main>
 
@@ -676,19 +660,6 @@
 {/snippet}
 
 <style>
-	/* 200ms to match the segmented control's thumb and the tournament view
-	   crossfades. */
-	.board {
-		transition: opacity 200ms ease-out;
-	}
-
-	.board.swapping {
-		opacity: 0.3;
-		/* What's under the fade is the outgoing board — a click would act on
-		   numbers that are about to be replaced. */
-		pointer-events: none;
-	}
-
 	/* Width-stable label: every option stacked in one grid cell, all but the
 	   current one hidden, so the control is as wide as its widest option.
 	   Same construct as $lib/stats/GlobalFacetRow.svelte's facet triggers

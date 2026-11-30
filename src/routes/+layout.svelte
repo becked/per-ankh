@@ -211,9 +211,8 @@
 <ConfirmDialogHost />
 
 <style>
-	/* 200ms ease-out, the /stats catalog dim's transition, so the skeleton and
-	   the dims read as one motion. Dropped under reduced motion, as
-	   HieroglyphParade drops its parade. */
+	/* 200ms, the length of the tournament views' crossfade. Dropped under
+	   reduced motion, as HieroglyphParade drops its parade. */
 	.route-skeleton {
 		animation: route-skeleton-in 200ms ease-out;
 	}
