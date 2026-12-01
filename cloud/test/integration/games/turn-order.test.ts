@@ -2,7 +2,7 @@
 // upload (buildGameRow + buildSummaryStatements) and the admin reindex, which
 // is the backfill for every game stored before the columns existed.
 //
-// The rule itself is derive-turn-order.test.ts's. These cases pin that it
+// The rule itself is cloud/src/turn-order.test.ts's. These cases pin that it
 // reaches D1 on each path, under the two shapes that differ — a team game
 // that moves by team, and one whose style splits it seat by seat — and that
 // the stats bundle reads the columns back by composition and position.

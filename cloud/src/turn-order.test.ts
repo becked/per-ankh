@@ -1,7 +1,14 @@
+// `turnPositions`, which lives in the SvelteKit tree at src/lib/turn-order.ts.
+//
+// Why the test is here and not beside the module: the frontend has no test
+// runner, and the module is the one rule both packages read — the Worker's
+// `player_summaries.turn_position` and the game page's Settings tab order.
+// winning-team.test.ts makes the same reach.
 import { describe, expect, it } from "vitest";
-import { turnPositions, type TurnOrderSeat } from "./derive-turn-order";
+import type { RosterSeat } from "../../src/lib/winning-team";
+import { turnPositions } from "../../src/lib/turn-order";
 
-const seats = (...teams: Array<number | null | undefined>): TurnOrderSeat[] =>
+const seats = (...teams: Array<number | null | undefined>): RosterSeat[] =>
 	teams.map((team_id, player_index) =>
 		team_id === undefined ? { player_index } : { player_index, team_id },
 	);
@@ -18,7 +25,7 @@ describe("turnPositions", () => {
 	});
 
 	it("ranks by player index, not by roster order", () => {
-		const roster: TurnOrderSeat[] = [
+		const roster: RosterSeat[] = [
 			{ player_index: 3, team_id: 3 },
 			{ player_index: 1, team_id: 1 },
 			{ player_index: 2, team_id: 2 },

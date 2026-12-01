@@ -10,6 +10,7 @@
 	import { leadPlayerId, resolveGamePlayers, uploaderPlayer } from "./helpers";
 	import { hasVictoryPoints, victoryPointsByPlayer } from "./victory-points";
 	import { winningSeats } from "$lib/winning-team";
+	import { turnPositions } from "$lib/turn-order";
 	import { getGameTabState, type GameTabId } from "./game-tabs.svelte";
 	import { LAZY_TABS, lazyTab } from "./tab-components.svelte";
 	import OverviewTab from "./OverviewTab.svelte";
@@ -114,6 +115,27 @@
 	const winningPlayerIds = $derived(
 		winningSeats(game.match_metadata.winner, game.player_roster),
 	);
+
+	// The Settings tab's players in the order they move, by the rule the stats'
+	// Turn order tab stores (turn-order.ts). Here rather than in the tab for
+	// the reason above: the roster's team ids are on the blob. Seats that move
+	// at once share a position and keep slot order among themselves, and a
+	// seat with no position sorts after those with one, so a game the rule
+	// gives no positions — the Simultaneous turn style, or a blob that cannot
+	// say — lists every seat in slot order.
+	const turnOrderedPlayers = $derived.by(() => {
+		const positions = turnPositions(
+			game.player_roster,
+			game.game_details.setup_parameters?.TurnStyle ?? null,
+		);
+		const position = (playerId: number): number =>
+			positions.get(playerId)?.position ?? Infinity;
+		return [...resolvedPlayers].sort((a, b) => {
+			const pa = position(a.playerId);
+			const pb = position(b.playerId);
+			return pa === pb ? a.playerId - b.playerId : pa - pb;
+		});
+	});
 
 	const victoryPointsEnabled = $derived(
 		hasVictoryPoints(game.game_details.victory_conditions),
@@ -314,7 +336,7 @@
 {:else if tab === "settings" && SettingsTab}
 	<SettingsTab
 		gameDetails={game.game_details}
-		players={resolvedPlayers}
+		players={turnOrderedPlayers}
 		{characters}
 		gameVersion={game.match_metadata.game_version}
 	/>

@@ -54,7 +54,7 @@
 
 	// The setup side of each player's Nation / Archetype / Dynasty, indexed by
 	// player xml id — the lists are positional, NOT by position in `players`,
-	// which is name-sorted. The id is `playerId`, the one `resolvePlayers`
+	// which is in turn order (GameTab). The id is `playerId`, the one `resolvePlayers`
 	// resolved and the one `resolvedArchetypes` below and the sibling tabs key
 	// on, rather than the raw `player_id` the blob may not carry: the two agree
 	// wherever the blob has an id, a roster-recovered id is the same xml id

@@ -464,8 +464,9 @@ export function buildAdminGameFilterWhere(filter: AdminGameFilter): {
 /**
  * A seat's turn position as the three values the stats chart and Explore
  * group by — first, in between, last — over the `player_summaries` alias
- * given. NULL where the seat has no position. derive-turn-order.ts writes the
- * two columns it reads and cites the game rules behind them.
+ * given. NULL where the seat has no position. derive-player-summary.ts writes
+ * the two columns it reads, from src/lib/turn-order.ts, which cites the game
+ * rules behind them.
  *
  * Shared by the stats bundle's base read and the Explore `turn_order`
  * dimension, so the two cannot disagree about which seat moved last. A game
