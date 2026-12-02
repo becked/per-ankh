@@ -614,6 +614,16 @@ The record boards over the same corpus — feeds the profile Stats view's "Recor
 - **Errors:** `400 INVALID_USER_ID`, `404 NOT_FOUND`.
 - **Notes:** Its own KV entry under the bundle's key plus a `:records` segment, so both expire together and one prefix walk invalidates both. Off the bundle because the rows are ~60-70 KB gzipped on top of a 154 KB payload that every stats request pays for, and only this tab reads them. A miss on either key builds both — the records are folded out of the same pass over `game_player_turn` that builds the yield bands — so the second fetch is a KV read, not a second aggregation.
 
+### `GET /v1/users/:user_id/achievements`
+The achievements the user earned across their uploads — the profile "Achievements" tab, which fetches when it opens.
+
+- **Auth:** Public (owner extras) — the same corpus rule as `GET /v1/users/:user_id/stats`: the owner's includes private games, a visitor's or anonymous reader's is public games only.
+- **Path:** `user_id` (21-char).
+- **Query:** `scope` — as `GET /v1/users/:user_id/stats`.
+- **Response 200:** `{ achievements: [{ achievement, game_count, first: { game_id, game_name, display_name, user_nation, total_turns, save_date, turn } }] }`, one entry per achievement zType, ordered by zType. `game_count` is how many in-scope games earned it; `first` is the earliest of them by `save_date` (a game with none sorts last), with the raw title fields `formatGameTitle` reads. `turn` is the turn the game logged the achievement, and null when the save still held it queued for delivery, which records no turn. Empty when nothing in scope earned one.
+- **Errors:** `404 NOT_FOUND`.
+- **Notes:** Read from `player_achievements` (migration 0063), indexed from the blob's `player_achievements` at upload and reindex. That field is PARSER_VERSION 2.32.0+, so a game parsed earlier contributes nothing until it is reparsed; a reindex cannot add it. Only the uploader's seat counts, so an observer upload contributes nothing. "Earned" means awarded in that game, not a first unlock: the parser reads both the ids the save still holds queued and the delivered ones its log records. No read budget, like the stats bundle, and no cache: it is one grouped SELECT over the user's own games.
+
 ### `GET /v1/users/:user_id/videos`
 The profile "Videos" tab: the user's own featured videos first, then recent uploads merged across their linked channels — newest first within each half.
 

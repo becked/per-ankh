@@ -191,6 +191,14 @@ export interface UploadFixtureOpts {
 		readonly unitType: string;
 		readonly count: number;
 	}>;
+	// Achievements earned → player_achievements (parser 2.32.0+). Omitted, the
+	// blob carries no array at all, which is what a blob parsed before 2.32.0
+	// looks like; a null turn is an id the save still held queued.
+	readonly achievements?: ReadonlyArray<{
+		readonly player: number;
+		readonly achievement: string;
+		readonly turn: number | null;
+	}>;
 	// The player's starting ruler → player_summaries.starting_ruler_archetype
 	// and .starting_ruler_traits. An archetype is itself a trait — the game
 	// records it as a self-named TRAIT_*_ARCHETYPE — so it is stamped on the
@@ -538,6 +546,15 @@ function buildMinimalGameBlob(
 			})),
 		),
 		player_roster: playerRoster,
+		...(opts.achievements
+			? {
+					player_achievements: opts.achievements.map((a) => ({
+						player_xml_id: a.player,
+						achievement: a.achievement,
+						turn: a.turn,
+					})),
+				}
+			: {}),
 	};
 }
 
