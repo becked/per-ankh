@@ -37,6 +37,15 @@
 // spends sample slots on duplicate saves. Where both exist the player's own
 // upload wins, because it is the one that claimed a seat.
 //
+// `--tournaments` ADDS EVERY TOURNAMENT GAME on top of the draw. A tournament
+// match links one game, and the tournament pages open that row, so a dev
+// server needs exactly those rows to show a tournament. The draw reaches them
+// only by chance: 3 of 122 at the 2026-11-29 prod snapshot. A tournament pick
+// is the row the match links to, which is not always the pool's row for that
+// match: 11 of those 122 were another upload of it. A match the draw already
+// holds is skipped, so the corpus keeps one save per match and a count across
+// it never counts a match twice.
+//
 // GAME VERSION IS REPORTED, NOT SELECTED. The build version is not a column:
 // it is parsed out of the Root `Version` attribute, which also carries the
 // `+`-separated mod tokens (`src/lib/parser/parsers/match-metadata.ts`). So
@@ -198,14 +207,18 @@ interface Pool {
 	collapsed: number;
 }
 
+// A PoolRow's columns, read off `games g`. Shared by the pool and the
+// tournament games, which become picks of the same shape.
+const POOL_ROW_COLUMNS = `g.game_id, g.xml_game_id, g.game_mode, g.map_size,
+        g.map_class, g.victory_type, g.total_turns, g.parser_version,
+        ${uploaderPlayerIndexSql("g")} AS uploader_player_index`;
+
 // Every game, deduped on the id the GAME wrote. Deduping in TS rather than in
 // SQL keeps the tie-break readable and lets the run report how many uploads
 // collapsed; the whole table is ~1k rows, so there is nothing to push down.
 async function loadPool(): Promise<Pool> {
 	const rows = await d1Query<PoolRow>(
-		`SELECT g.game_id, g.xml_game_id, g.game_mode, g.map_size, g.map_class,
-		        g.victory_type, g.total_turns, g.parser_version,
-		        ${uploaderPlayerIndexSql("g")} AS uploader_player_index
+		`SELECT ${POOL_ROW_COLUMNS}
 		   FROM games g
 		  ORDER BY g.xml_game_id, g.game_id`,
 	);
@@ -229,15 +242,27 @@ async function loadPool(): Promise<Pool> {
 	};
 }
 
+// Every game a tournament match links, across every tournament, as the row
+// the match links to (see the header).
+async function loadTournamentGames(): Promise<PoolRow[]> {
+	return d1Query<PoolRow>(
+		`SELECT ${POOL_ROW_COLUMNS}
+		   FROM games g
+		  WHERE g.game_id IN (SELECT game_id FROM tournament_matches
+		                       WHERE game_id IS NOT NULL)
+		  ORDER BY g.game_id`,
+	);
+}
+
 // ---------- allocation ----------
 
-type PickKind = "coverage" | "proportional";
+type PickKind = "coverage" | "proportional" | "tournament";
 
 interface Pick {
 	game: PoolRow;
 	kind: PickKind;
 	// For a coverage pick, the requirements it was the first to satisfy —
-	// literally why it is in the sample. Empty for a proportional pick.
+	// literally why it is in the sample. Empty for every other kind.
 	covers: string[];
 }
 
@@ -332,6 +357,23 @@ function allocate(
 		cells: byCell.size,
 		singletonCells: [...byCell.values()].filter((g) => g.length === 1).length,
 	};
+}
+
+// The draw plus every tournament game whose match it doesn't already hold,
+// appended after the draw's own picks so the draw reads the same with or
+// without --tournaments.
+function withTournamentPicks(
+	allocation: Allocation,
+	tournamentGames: readonly PoolRow[],
+): Allocation {
+	const held = new Set(allocation.picks.map((p) => p.game.xml_game_id));
+	const added: Pick[] = [];
+	for (const game of tournamentGames) {
+		if (held.has(game.xml_game_id)) continue;
+		held.add(game.xml_game_id);
+		added.push({ game, kind: "tournament", covers: [] });
+	}
+	return { ...allocation, picks: [...allocation.picks, ...added] };
 }
 
 // ---------- file names ----------
@@ -555,9 +597,11 @@ function printCells(pool: readonly PoolRow[], drawn: readonly PoolRow[]): void {
 		counts.set(cellKey(g), row);
 	}
 	for (const g of drawn) {
-		// Every drawn game came out of the pool, so its cell is already here.
-		const row = counts.get(cellKey(g));
-		if (row) row.drawn++;
+		// A tournament pick can be an upload the pool did not choose, so its
+		// cell is not guaranteed to be here.
+		const row = counts.get(cellKey(g)) ?? { pool: 0, drawn: 0 };
+		row.drawn++;
+		counts.set(cellKey(g), row);
 	}
 	process.stdout.write(`\n${bold("game_mode × map_size × victory_type")}\n`);
 	printTable(
@@ -617,6 +661,7 @@ interface PullFlags {
 	cacheDir: string;
 	concurrency: number;
 	dryRun: boolean;
+	tournaments: boolean;
 }
 
 function readPullFlags(args: string[]): PullFlags {
@@ -631,6 +676,7 @@ function readPullFlags(args: string[]): PullFlags {
 		),
 		concurrency: flagInt(flags, "concurrency", DEFAULT_CONCURRENCY),
 		dryRun: flags["dry-run"] !== undefined,
+		tournaments: flags["tournaments"] !== undefined,
 	};
 }
 
@@ -642,6 +688,7 @@ function summary(
 	return {
 		seed: flags.seed,
 		sample: flags.sample,
+		tournaments: flags.tournaments,
 		pool: {
 			rows: pool.rows,
 			games: pool.games.length,
@@ -652,6 +699,8 @@ function summary(
 		allocation: {
 			coverage: allocation.picks.filter((p) => p.kind === "coverage").length,
 			proportional: allocation.picks.filter((p) => p.kind === "proportional")
+				.length,
+			tournament: allocation.picks.filter((p) => p.kind === "tournament")
 				.length,
 			uncovered_requirements: allocation.uncovered,
 		},
@@ -666,8 +715,10 @@ async function runPull(args: string[], opts: CommandOpts): Promise<void> {
 		warn(`No games in ${getTarget()} D1 to draw from.`);
 		return;
 	}
-	const allocation = allocate(pool.games, flags.sample, flags.seed);
-	const coverage = allocation.picks.filter((p) => p.kind === "coverage").length;
+	const draw = allocate(pool.games, flags.sample, flags.seed);
+	const coverage = draw.picks.filter((p) => p.kind === "coverage").length;
+	const tournamentGames = flags.tournaments ? await loadTournamentGames() : [];
+	const allocation = withTournamentPicks(draw, tournamentGames);
 	const drawn = allocation.picks.map((p) => p.game);
 
 	info(
@@ -679,10 +730,17 @@ async function runPull(args: string[], opts: CommandOpts): Promise<void> {
 			`${allocation.singletonCells} holding one game`,
 	);
 	info(
-		`Draw: ${allocation.picks.length} of ${flags.sample} requested — ` +
-			`${coverage} for coverage, ${allocation.picks.length - coverage} ` +
+		`Draw: ${draw.picks.length} of ${flags.sample} requested — ` +
+			`${coverage} for coverage, ${draw.picks.length - coverage} ` +
 			`proportional (seed ${flags.seed})`,
 	);
+	if (flags.tournaments) {
+		const added = allocation.picks.length - draw.picks.length;
+		info(
+			`Tournaments: ${tournamentGames.length} game(s) linked to a match — ` +
+				`${added} added, ${tournamentGames.length - added} already in the draw`,
+		);
+	}
 	if (allocation.uncovered.length > 0) {
 		warn(
 			`--sample ${flags.sample} is below the coverage floor: ` +
@@ -868,13 +926,14 @@ function printHelp(): void {
 		[
 			"./per-ankh admin saves <subcommand>",
 			"",
-			"  pull [--sample N] [--seed S] [--out DIR] [--dry-run]",
+			"  pull [--sample N] [--seed S] [--tournaments] [--out DIR] [--dry-run]",
 			"       [--concurrency N] [--cache-dir DIR]",
 			"        Draw a stratified sample of games and write their original",
 			"        save ZIPs into test-data/saves/, with a manifest.",
 			"",
 			`  --sample       How many saves to pull (default ${DEFAULT_SAMPLE})`,
 			`  --seed         Fixes the draw (default "${DEFAULT_SEED}")`,
+			"  --tournaments  Also pull every game a tournament match links",
 			"  --out          Destination directory (default test-data/saves/)",
 			"  --dry-run      Print the allocation without downloading anything",
 			`  --concurrency  Saves in flight (default ${DEFAULT_CONCURRENCY})`,
