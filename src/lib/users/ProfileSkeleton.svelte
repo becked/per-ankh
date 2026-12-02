@@ -14,12 +14,12 @@
 	// The pending navigation's ?tab=.
 	let { tab }: { tab: string | null } = $props();
 
-	// Every profile's bar has these three. The rest depend on the profile
+	// Every profile's bar has these four. The rest depend on the profile
 	// (buildProfilePage), so the skeleton draws one of them only when it is
 	// the tab being asked for. A bare URL lights Overview. That is where a
 	// profile opens, except a tournament participant with no saves, who opens
 	// on Tournaments.
-	const ALWAYS: ProfileTab[] = ["overview", "games", "stats"];
+	const ALWAYS: ProfileTab[] = ["overview", "games", "stats", "achievements"];
 	const lit = $derived<ProfileTab>(
 		tab != null && isProfileTab(tab) ? tab : "overview",
 	);

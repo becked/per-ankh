@@ -18,6 +18,7 @@
 	import { syncMyFeatured } from "$lib/featured-videos.svelte";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import UserTournamentsTab from "$lib/tournament/UserTournamentsTab.svelte";
+	import AchievementsTab from "$lib/users/AchievementsTab.svelte";
 	import GamesTable from "$lib/users/GamesTable.svelte";
 	import GuidesTab from "$lib/users/GuidesTab.svelte";
 	import OverviewTab from "$lib/users/OverviewTab.svelte";
@@ -93,7 +94,7 @@
 	);
 
 	// An empty library is a fact about the profile, not about the scope or about
-	// any one chart's inputs, so the three save-backed tabs say so once and in
+	// any one chart's inputs, so the four save-backed tabs say so once and in
 	// the same words. Their own empty states stay for what they're worded for —
 	// a non-empty corpus filtered or aggregated down to nothing.
 	const hasNoGames = $derived(summary.total_games === 0);
@@ -130,7 +131,8 @@
 	}
 </script>
 
-<!-- Shared empty state for Overview / Games / Stats when the library is empty.
+<!-- Shared empty state for Overview / Games / Stats / Achievements when the
+     library is empty.
      Same type as the tabs' own empty states (GamesTable's), so the Stats tab
      stops being the odd one out in italic brown. -->
 {#snippet noGames()}
@@ -269,6 +271,9 @@
 							<Tabs.Trigger value="stats" class={TAB_TRIGGER_CLASS}
 								>{PROFILE_TAB_LABELS.stats}</Tabs.Trigger
 							>
+							<Tabs.Trigger value="achievements" class={TAB_TRIGGER_CLASS}
+								>{PROFILE_TAB_LABELS.achievements}</Tabs.Trigger
+							>
 							<!-- Owner-only — every other tab on this bar is the same for
 						     whoever is looking, so this one owes the owner an answer to
 						     "who else can read this?". The trigger looks like its
@@ -349,6 +354,16 @@
 								{@render noGames()}
 							{:else}
 								<StatsView {bundle} {loadRecords} countLabel="Games" />
+							{/if}
+						</Tabs.Content>
+
+						<Tabs.Content value="achievements">
+							<!-- Payload loads lazily with the tab (mirrors Videos), so it's
+							     empty until then. -->
+							{#if hasNoGames}
+								{@render noGames()}
+							{:else if data.tab === "achievements"}
+								<AchievementsTab achievements={data.achievements} />
 							{/if}
 						</Tabs.Content>
 

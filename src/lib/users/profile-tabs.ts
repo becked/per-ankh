@@ -10,6 +10,7 @@ export const PROFILE_TAB_LABELS = {
 	screenshots: "Screenshots",
 	guides: "Guides",
 	stats: "Stats",
+	achievements: "Achievements",
 	suggested: "Suggested",
 } as const;
 

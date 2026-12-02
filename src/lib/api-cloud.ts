@@ -971,6 +971,25 @@ function adminFilterParams(filter?: AdminGameFilterParams): URLSearchParams {
 // Each component is omitted at its default, so the default view has one
 // canonical URL and therefore one edge-cache entry rather than several
 // spellings of one bundle.
+// One achievement the user earned across the profile's in-scope games
+// (GET /v1/users/:user_id/achievements): how many of those games earned it,
+// and the first of them by save date. `first` carries the raw title fields
+// formatGameTitle reads; its `turn` is null when the save still held the
+// achievement queued, which records no turn.
+export interface EarnedAchievement {
+	achievement: string;
+	game_count: number;
+	first: {
+		game_id: string;
+		game_name: string | null;
+		display_name: string | null;
+		user_nation: string | null;
+		total_turns: number;
+		save_date: string | null;
+		turn: number | null;
+	};
+}
+
 function userStatsQuery(scope?: UserScope): string {
 	return scope != null && scope !== "all"
 		? `?scope=${encodeURIComponent(String(scope))}`
@@ -1969,6 +1988,22 @@ export const cloudApi = {
 			opts,
 		);
 		return res.json() as Promise<RecordsBundle>;
+	},
+
+	// The achievements the user earned on their own seat, over the same scope
+	// selection as the bundle — the profile's Achievements tab, fetched when it
+	// opens. Uncached on the Worker: one grouped read of the user's games.
+	getUserAchievements: async (
+		userId: string,
+		opts?: CallOpts & { scope?: UserScope },
+	): Promise<EarnedAchievement[]> => {
+		const res = await request(
+			`/users/${userId}/achievements${userStatsQuery(opts?.scope)}`,
+			opts,
+		);
+		return (
+			await (res.json() as Promise<{ achievements: EarnedAchievement[] }>)
+		).achievements;
 	},
 
 	// Aggregate ChartBundleCore over the whole public corpus — feeds /stats.

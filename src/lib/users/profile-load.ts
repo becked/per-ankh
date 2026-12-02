@@ -155,6 +155,13 @@ export async function buildProfilePage(args: {
 			? await cloudApi.getUserTournaments(targetUserId, { fetch })
 			: null;
 
+	// Same lazy load for the achievements. Scoped like the bundle, since they
+	// are read from the same saves.
+	const achievements =
+		tab === "achievements"
+			? await cloudApi.getUserAchievements(targetUserId, { fetch, scope })
+			: [];
+
 	// And for the owner's suggested opponents. The endpoint is /users/me/… —
 	// there is no by-id form, which is what makes this tab impossible to serve
 	// for anyone but its owner however the URL is written.
@@ -203,6 +210,7 @@ export async function buildProfilePage(args: {
 		guides,
 		isTournamentParticipant,
 		tournamentRecord,
+		achievements,
 		suggestions,
 		category: url.searchParams.get("category"),
 		// Games-tab state.
