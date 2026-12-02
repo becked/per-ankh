@@ -417,6 +417,19 @@ export interface PlayerGoalInfo {
  * where who sits on a council is UNKNOWN rather than nobody. A seat nobody
  * holds is simply not written, so every row here is a filled seat.
  */
+/**
+ * One achievement a player earned in this game, whichever of the save's two
+ * records it came from (derive/player-achievements.ts). `turn` is the turn of
+ * the log line that recorded its delivery, and null for an id the save still
+ * held queued, since the queue records no turn. One row per player and
+ * achievement. PARSER_VERSION 2.32.0+; absent on older blobs.
+ */
+export interface PlayerAchievementInfo {
+	player_xml_id: number;
+	achievement: string;
+	turn: number | null;
+}
+
 export interface PlayerCouncilInfo {
 	player_xml_id: number;
 	/** COUNCIL_* zType — the seat. */
@@ -605,6 +618,7 @@ export interface FullGameData {
 	player_resources: PlayerResourceInfo[];
 	projects_produced: ProjectProducedInfo[];
 	player_goals: PlayerGoalInfo[];
+	player_achievements: PlayerAchievementInfo[];
 	player_councils: PlayerCouncilInfo[];
 	story_events: StoryEvent[];
 	memory_data: MemoryInfo[];
@@ -623,4 +637,4 @@ export interface FullGameData {
  * fixes, MINOR for additive fields, MAJOR for breaking schema changes.
  * Initial value `2.0.0` mirrors `FullGameData.version: 2`.
  */
-export const PARSER_VERSION = "2.31.0";
+export const PARSER_VERSION = "2.32.0";

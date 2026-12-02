@@ -1,5 +1,6 @@
-// Player-nested data parsers. Eight collections per <Player>: resources,
-// technology progress/completed/states/choices, council, laws, goals.
+// Player-nested data parsers. Nine collections per <Player>: resources,
+// technology progress/completed/states/choices, council, laws, goals, and the
+// achievements still queued for delivery.
 
 import { ParseError } from "../extract-zip.js";
 import {
@@ -416,6 +417,43 @@ function serializeGoalStats(node: unknown): string | null {
 	// our keys (ASCII), Array.prototype.sort() matches Rust's BTreeMap<String>
 	// byte-lex ordering.
 	return JSON.stringify(stats, keys.sort());
+}
+
+// ---------- Queued achievements ----------
+
+// An achievement the game awarded this player and has not yet handed to the
+// platform. `Game.doAchievement` (Game.cs:15656) awards a human seat by
+// queueing the id (`Player.setAchievementUnlocked`, Player.cs:5118); the
+// active player's client drains the queue each update
+// (`ClientManager.updateAchievements`, ClientManager.cs:486) and the
+// REMOVE_ACHIEVEMENT_UNLOCKED action that follows takes the id off it.
+// `Player.writeGameXML` writes whatever is still queued as
+// <AchievementsUnlocked><Achievement>ZTYPE (Player.cs:3371). The victory
+// awards `Game.makeWinner` (Game.cs:4614) grants every seat on the winning
+// team land here: the final save is written before the next drain. Across
+// test-data/saves/ the queue holds 730 ids in 74 saves, and the two most
+// common are ACHIEVEMENT_WIN_1V1 (41) and ACHIEVEMENT_VICTORY_CONQUEST (35).
+// derive/player-achievements.ts reads it beside the delivered ones, which only
+// the log records.
+
+export interface AchievementUnlocked {
+	playerXmlId: number;
+	achievement: string;
+}
+
+export function parseAchievementsUnlocked(
+	root: Record<string, unknown>,
+): AchievementUnlocked[] {
+	const out: AchievementUnlocked[] = [];
+	for (const [playerXmlId, node] of eachPlayer(root)) {
+		const list = node.AchievementsUnlocked;
+		if (!isElement(list)) continue;
+		for (const achievement of asArray(list.Achievement) as unknown[]) {
+			if (typeof achievement !== "string" || achievement === "") continue;
+			out.push({ playerXmlId, achievement });
+		}
+	}
+	return out;
 }
 
 // ---------- ToRow mappers (snake_case wire format) ----------

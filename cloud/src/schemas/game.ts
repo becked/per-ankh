@@ -37,6 +37,11 @@ export const MAX_DISABLED_IMPROVEMENTS = 1_000;
 // 140 the most-pinned save in `test-data/saves/` carries, and well under what
 // MAX_BLOB_DECOMPRESSED would pass anyway.
 export const MAX_PINGS = 50_000;
+// Achievements earned, one row per seat and id. The id set is what the game
+// ships — 404 across achievement.xml and its scenario overlays — so the
+// ceiling is that times MAX_PLAYERS; the most in one save across
+// `test-data/saves/` is 61.
+export const MAX_PLAYER_ACHIEVEMENTS = 404 * MAX_PLAYERS;
 
 // Versions accepted by /v1/games. Update before releasing a frontend that
 // produces a new PARSER_VERSION (Worker first, frontend second — see
@@ -408,6 +413,15 @@ export const MAX_PINGS = 50_000;
 //         resolved seat, which is the answer it had before. A stored team
 //         game needs a reparse, not a reindex, because a blob below 2.31.0
 //         kept no team membership to rebuild from.
+// 2.32.0 — `player_achievements`: each seat's achievements earned in the
+//         game, merged from the two places the save records one — the ids
+//         still queued under `<Player>/<AchievementsUnlocked>` (Player.cs:3371),
+//         never read before, and the "Achievement Unlocked: {title}" lines in
+//         PermanentLogList, whose title is matched back to an id in the
+//         language it was written in. Across test-data/saves/: 1,020 rows over
+//         122 seats. Additive and OPTIONAL: a blob below 2.32.0 has none and
+//         indexes no player_achievements rows, so a stored game needs a
+//         reparse, not a reindex, to gain them.
 export const KNOWN_PARSER_VERSIONS = new Set([
 	"2.0.0",
 	"2.1.0",
@@ -447,13 +461,14 @@ export const KNOWN_PARSER_VERSIONS = new Set([
 	"2.29.0",
 	"2.30.0",
 	"2.31.0",
+	"2.32.0",
 ]);
 
 // The latest accepted version. Echoed back on stats responses and
 // embedded in stats cache keys so a parser bump (after the matching
 // extraction code lands) naturally orphans every old entry. Bump in
 // lockstep with the `KNOWN_PARSER_VERSIONS` addition above.
-export const CURRENT_PARSER_VERSION = "2.31.0";
+export const CURRENT_PARSER_VERSION = "2.32.0";
 
 // ----- Reusable atoms -----
 
@@ -703,6 +718,11 @@ export const FullGameDataSchema = v.looseObject({
 	// `optional`, not `nullable`: absent is "this blob predates the field",
 	// which an empty array would not say.
 	pings: v.optional(v.pipe(v.array(v.unknown()), v.maxLength(MAX_PINGS))),
+	// Achievements earned (2.32.0+). Bounded here because the indexer writes
+	// one D1 row per element. `optional` because a blob below 2.32.0 has none.
+	player_achievements: v.optional(
+		v.pipe(v.array(v.unknown()), v.maxLength(MAX_PLAYER_ACHIEVEMENTS)),
+	),
 
 	// The remaining new entity arrays (characters, families, units, etc.)
 	// are accepted via looseObject without per-field bounds. They're only
