@@ -16,6 +16,32 @@ Copy them out of your **user data** folder, not the game install — `~/.local/s
 
 Git ignores everything here except this README, `.gitkeep`, and `sample.xml` (`.gitignore:71-74`), so saves — which carry other players' names and Steam ids — cannot be committed by accident, and nor can `pull-manifest.json`. Nothing reads `sample.xml`; don't give a real save that name.
 
+## Refreshing the corpus and loading it into dev
+
+These steps replace the corpus with a fresh draw from prod and give the drawn games a parsed blob in local dev. Steps 1 and 4 read prod. Step 5 needs `./per-ankh dev` running, because it posts to the local Worker on `:8787` with the `ADMIN_CLI_TOKEN` from `cloud/.dev.vars`.
+
+1. Take a prod snapshot: `./per-ankh backup`. It writes `backups/per-ankh-share-index-remote-<ts>.sql` and a matching `.sqlite`.
+2. Load the snapshot into local D1: `./per-ankh restore --local`. It reads the newest `backups/*.sql`, drops every local table and replays the dump. Local rows that are not in the dump are lost. R2 and KV are untouched.
+3. Clear the corpus: `rm test-data/saves/*.zip test-data/saves/pull-manifest.json`. This keeps `README.md` and `.gitkeep`.
+4. Preview the draw with `./per-ankh admin saves pull --dry-run`, then run `./per-ankh admin saves pull`. The default target is prod. Each download is also cached as `$TMPDIR/per-ankh-pull-saves/<game_id>.zip`.
+5. Load the cached saves into dev: `./per-ankh admin reparse-all --local --yes --cache-dir "$TMPDIR/per-ankh-pull-saves"`.
+
+Steps 1 and 2 come before the pull because step 5 can only load a game that has a row in local D1. The pull draws its game ids from prod D1, so a snapshot taken just before it gives local D1 the same ids.
+
+Step 5 selects every local game whose `parser_version` differs from this checkout's `PARSER_VERSION` (`src/lib/parser/types.ts`). For each one it reads the save from the cache directory, then from local R2. It parses the save and posts it to `POST /v1/admin/games/:user_id/reparse-upload`. The Worker writes the blob, the ZIP and fresh D1 rows under the game's real owner. A selected game you did not pull is reported as missing, and that is expected. A miss can leave an empty file in the cache directory. `readCachedSave` ignores empty files.
+
+These games stay without a blob in dev after step 5:
+
+- A game already at the current `PARSER_VERSION` in local D1. Step 5 does not select it.
+- A second upload of the same match, such as an observer's. The pull keeps one upload per `xml_game_id`.
+- A game uploaded to prod after the step 1 snapshot. It has no local row.
+
+The download cache is under `$TMPDIR`, which macOS clears. Run step 5 soon after step 4, or pass the same durable `--cache-dir` to both commands.
+
+### Pulling more games for dev
+
+Run `./per-ankh admin saves pull --sample N --out <dir>` with a `<dir>` outside `test-data/saves/`, then repeat step 5. The separate directory keeps the corpus and its manifest as they are, and the pull writes its own `pull-manifest.json` into `<dir>`. With the same seed and an unchanged prod `games` table, the larger draw starts with the corpus draw, whose saves come from the cache, so only the extra picks are downloaded. A `--sample` at or above the pool size takes every game.
+
 ## What a save is
 
 A ZIP archive containing a single XML file (`docs/save-file-format.md` is the authority on its contents). Read one without unpacking it:
