@@ -13,7 +13,8 @@ import {
 	expectOk,
 	expectStatus,
 } from "../../helpers/assertions";
-import { aiUsageRows, withAiSpend, withVar } from "../../helpers/ai-usage";
+import { aiUsageRows, withAiSpend } from "../../helpers/ai-usage";
+import { withVar } from "../../helpers/vars";
 import { acceptTerms, makeUser, type TestUser } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 import { tooSmallScreenshotBytes } from "../../helpers/screenshot-image";
@@ -522,10 +523,12 @@ describe("POST /v1/guides/:id/images", () => {
 		const guide = await createGuide(user);
 		// 5M Clef input tokens at $0.24/M: $1.20 against the 50-cent default.
 		await withAiSpend("screenshot", "start of day", 5_000_000, async () => {
-			await expectErrorCode(await uploadGuideImage(user, guide.guide_id), {
-				status: 429,
-				code: "RATE_LIMIT_CLASSIFIER_DAILY",
-			});
+			const res = await uploadGuideImage(user, guide.guide_id);
+			expect(res.status).toBe(429);
+			const body = await res.json<{ error: string; code: string }>();
+			expect(body.code).toBe("RATE_LIMIT_CLASSIFIER_DAILY");
+			// The message names a guide image, not a screenshot.
+			expect(body.error).toMatch(/^Image screening/);
 		});
 		expect(clef.calls).toHaveLength(0);
 	});

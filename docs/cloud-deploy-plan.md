@@ -311,7 +311,7 @@ is deferred to §6.
 
 Cloudflare has no account-wide hard cap, so the invoice's ceiling is the sum of one ceiling per product.
 
-- **Workers AI: enforced in code.** `AI_MONTHLY_BUDGET_USD = 10` and `CLASSIFIER_DAILY_BUDGET_CENTS = 50` in `cloud/wrangler.toml`, read by the ledger in `cloud/src/ai-usage.ts`. The budget window is the UTC calendar month and the invoice runs from the 5th, so one invoice can hold up to twice the monthly budget. `./per-ankh admin ask status` shows the spend.
+- **Workers AI: enforced in code.** `AI_MONTHLY_BUDGET_USD = 10`, `ASK_DAILY_BUDGET_CENTS = 50` and `CLASSIFIER_DAILY_BUDGET_CENTS = 50` in `cloud/wrangler.toml`, read by the ledger in `cloud/src/ai-usage.ts`. The budget window is the UTC calendar month and the invoice runs from the 5th, so one invoice can hold up to twice the monthly budget. `./per-ankh admin ask status` shows the spend.
 - **Workers: dashboard, Billing → Spend limits.** Tripping it rejects every Worker invocation on the account with error 1103 until the limit is raised or the period rolls over: the API, the SvelteKit Worker, staging, and every cron trigger. Enforcement lags metering, so spend can pass the limit. D1, KV, R2 operations and Workers Logs are driven by Worker invocations and are bounded only through this limit; that bound has not been derived and is accepted.
 - **Durable Objects: dashboard, Billing → Spend limits.** No Worker config declares a Durable Object binding, so the lowest accepted value.
 - **A budget alert below the Workers limit.** The limit itself gives no warning. Alerts email and block nothing, and fire a day late because usage is processed daily.

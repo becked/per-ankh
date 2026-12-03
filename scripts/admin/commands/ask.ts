@@ -13,14 +13,14 @@
 // `status` also shows Workers AI spend from the `ai_usage` table, through the
 // same statements and prices the AI budgets use (cloud/src/ai-usage.ts): the
 // current UTC month for every feature, which is what the monthly budget sums,
-// and the current UTC day for the classifier features, which is what the
-// classifier's daily ceiling sums. Explore ask shares the monthly budget with
-// the screenshot and guide classifiers, so its own spend alone does not say
-// whether it is about to pause.
+// and the current UTC day for Explore ask and for the classifier features,
+// which is what each daily ceiling sums. Explore ask shares the monthly budget
+// with the screenshot and guide classifiers, so its own spend alone does not
+// say whether it is about to pause.
 
 import { ASK_DISABLED_KEY } from "../../../cloud/src/query/ask";
 import {
-	CLASSIFIER_FEATURES,
+	dailyCeilingFeatures,
 	spendUsd,
 	USAGE_SINCE_SQL,
 	type UsageRow,
@@ -54,8 +54,8 @@ function printHelp(): void {
 			"./per-ankh admin ask <subcommand>",
 			"",
 			"  status   Show whether the Explore ask input is on or off, the current",
-			"           UTC month's Workers AI spend by feature, and the classifier's",
-			"           spend today",
+			"           UTC month's Workers AI spend by feature, and Explore ask's and",
+			"           the classifier's spend today",
 			"  off      Switch it off: the endpoint refuses before calling the model",
 			"  on       Switch it back on",
 			"",
@@ -79,7 +79,11 @@ async function runStatus(opts: CommandOpts): Promise<void> {
 	const month = await d1Query<UsageRow>(USAGE_SINCE_SQL.month);
 	const day = await d1Query<UsageRow>(USAGE_SINCE_SQL.day);
 	const monthSpendUsd = spendUsd(month);
-	const classifierDaySpendUsd = spendUsd(day, CLASSIFIER_FEATURES);
+	const askDaySpendUsd = spendUsd(day, dailyCeilingFeatures("ask"));
+	const classifierDaySpendUsd = spendUsd(
+		day,
+		dailyCeilingFeatures("classifier"),
+	);
 	if (opts.json) {
 		printJson({
 			target: getTarget(),
@@ -90,6 +94,7 @@ async function runStatus(opts: CommandOpts): Promise<void> {
 				units: row.units,
 				spend_usd: spendUsd([row]),
 			})),
+			ask_day_spend_usd: askDaySpendUsd,
 			classifier_day_spend_usd: classifierDaySpendUsd,
 		});
 		return;
@@ -101,6 +106,7 @@ async function runStatus(opts: CommandOpts): Promise<void> {
 			`  ${row.feature}: ${row.units} ${row.feature === "ask" ? "questions" : "calls"}, $${spendUsd([row]).toFixed(2)}`,
 		);
 	}
+	info(`Explore ask today (UTC): $${askDaySpendUsd.toFixed(2)} spent`);
 	info(`Classifier today (UTC): $${classifierDaySpendUsd.toFixed(2)} spent`);
 }
 

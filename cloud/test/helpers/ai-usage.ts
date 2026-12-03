@@ -27,22 +27,23 @@ export async function aiUsageRows(userId: string): Promise<AiUsageRow[]> {
 	return rows.results;
 }
 
-// A ledger row written directly. `age` is a SQLite datetime() modifier,
-// applied to now. Returns the row's id.
+// A ledger row written directly. `age` is one SQLite datetime() modifier or
+// several, applied to now in order. Returns the row's id.
 export async function seedAiUsage(
 	feature: AiFeature,
 	userId: string,
-	age: string,
+	age: string | readonly string[],
 	inputTokens: number,
 ): Promise<number> {
+	const modifiers = typeof age === "string" ? [age] : age;
 	const row = await env.SHARE_DB.prepare(
 		`INSERT INTO ai_usage
 		   (feature, user_id, ip_address, created_at,
 		    input_tokens, cached_input_tokens, output_tokens)
-		 VALUES (?, ?, NULL, datetime('now', ?), ?, 0, 0)
+		 VALUES (?, ?, NULL, datetime('now', ${modifiers.map(() => "?").join(", ")}), ?, 0, 0)
 		 RETURNING id`,
 	)
-		.bind(feature, userId, age, inputTokens)
+		.bind(feature, userId, ...modifiers, inputTokens)
 		.first<{ id: number }>();
 	if (!row) throw new Error("ai_usage seed returned no id");
 	return row.id;
@@ -63,21 +64,5 @@ export async function withAiSpend(
 		await env.SHARE_DB.prepare("DELETE FROM ai_usage WHERE id = ?")
 			.bind(id)
 			.run();
-	}
-}
-
-// Sets one env var for the length of `body`, as the limit tests need.
-export async function withVar(
-	name: string,
-	value: string,
-	body: () => Promise<void>,
-): Promise<void> {
-	const vars = env as unknown as Record<string, string | undefined>;
-	const before = vars[name];
-	vars[name] = value;
-	try {
-		await body();
-	} finally {
-		vars[name] = before;
 	}
 }

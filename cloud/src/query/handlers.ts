@@ -22,7 +22,7 @@ import {
 	parseJsonBody,
 } from "../util";
 import { ceilingFrom, enforceReadRateLimit } from "../read-budget";
-import { runMetered, type AiLedgerEnv } from "../ai-usage";
+import { runMetered, type AiLedgerEnv, type MeteredResult } from "../ai-usage";
 import type { ReadBudget } from "../read-budget";
 import { logError, setLogField } from "../log";
 import type { EventsEnv, QueryableD1 } from "../d1";
@@ -350,7 +350,7 @@ export async function handleQuery(
 // ---------- POST /v1/query/ask ----------
 
 // AiLedgerEnv carries the Workers AI binding, for the model call that
-// translates the question, and the AI budget's vars.
+// translates the question, and the AI budgets' vars.
 export interface QueryAskEnv extends QueryEnv, AiLedgerEnv {
 	// The ask limits. Optional: unset falls back to the constants below.
 	PER_USER_QUERY_ASKS_PER_DAY?: string;
@@ -370,8 +370,9 @@ export interface QueryAskEnv extends QueryEnv, AiLedgerEnv {
 //     month's budget can be spent.
 //
 // None of them bounds total spend: Discord accounts are free and IPs rotate.
-// The AI budget does (cloud/src/ai-usage.ts), and it is one pool shared with
-// the screenshot and guide classifiers.
+// The AI budgets do (cloud/src/ai-usage.ts): the monthly one is one pool
+// shared with the screenshot and guide classifiers, and Explore ask's daily
+// ceiling bounds what questions take from it in a day.
 //
 // When one refuses, only the ask input stops working; the builder does not
 // spend these. The derivation is in cloud/wrangler.toml above the vars.
@@ -439,10 +440,11 @@ function logAskOutcome(outcome: AskOutcome): void {
 // feature off covers the answers it gave earlier.
 //
 // A question that passes the limits runs through the AI ledger (runMetered,
-// cloud/src/ai-usage.ts): refused if the month's AI budget is spent, reserved
-// before its first call and settled after its last. A reservation that cannot
-// be written refuses the question: the row is what the budget counts, so a
-// question without one would be spend the budget never sees.
+// cloud/src/ai-usage.ts): refused if the month's AI budget or Explore ask's
+// daily ceiling is spent, reserved before its first call and settled after its
+// last. A reservation that cannot be written refuses the question: the row is
+// what the budget counts, so a question without one would be spend the budget
+// never sees.
 //
 // Every refusal carries its own code, so the page can show one line under the
 // input and leave the builder working. The off switch is a 503 with
@@ -537,7 +539,7 @@ export async function handleQueryAsk(
 		);
 	}
 
-	let metered: Awaited<ReturnType<typeof runMetered<AskOutcome>>>;
+	let metered: MeteredResult<AskOutcome>;
 	try {
 		metered = await runMetered(
 			env,
@@ -570,15 +572,31 @@ export async function handleQueryAsk(
 		return errorResponse(ASK_UNAVAILABLE_MESSAGE, 503, cors, "ASK_UNAVAILABLE");
 	}
 	if (!metered.ok) {
-		// The daily ceiling is the classifier's and never refuses a question.
-		return metered.refusal === "monthly_budget"
-			? errorResponse(
+		switch (metered.refusal) {
+			case "monthly_budget":
+				return errorResponse(
 					"Asking in plain language is paused until next month",
 					429,
 					cors,
 					"RATE_LIMIT_ASK_BUDGET",
-				)
-			: errorResponse(ASK_UNAVAILABLE_MESSAGE, 503, cors, "ASK_UNAVAILABLE");
+				);
+			case "daily_budget":
+				// No time named: the ceiling resets at midnight UTC, which is a
+				// different hour for every reader.
+				return errorResponse(
+					"Asking in plain language is paused — try again later",
+					429,
+					cors,
+					"RATE_LIMIT_ASK_DAILY",
+				);
+			case "ledger_unavailable":
+				return errorResponse(
+					ASK_UNAVAILABLE_MESSAGE,
+					503,
+					cors,
+					"ASK_UNAVAILABLE",
+				);
+		}
 	}
 	const outcome = metered.value;
 	logAskOutcome(outcome);

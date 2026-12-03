@@ -13,15 +13,16 @@
 // call that threw: the ledger can over-count and never under-counts. A
 // reservation that cannot be written refuses the request.
 //
-// Two budgets, both checked before the reservation:
+// Three budgets, all checked before the reservation:
 //
 //   * The monthly budget, in USD over the UTC calendar month, summed over
 //     every feature. One shared pool: whichever feature spends it, every
 //     feature stops until the month turns.
-//   * The classifier's daily ceiling, over the UTC calendar day, summed over
-//     the classifier features only. Without it, one abuser retrying refused
-//     uploads could spend the month's pool and switch every AI feature off
-//     for the rest of the month. With it, they cost the classifier one day.
+//   * Two daily ceilings over the UTC calendar day, one for Explore ask and
+//     one for the classifier features. Without them, abuse of one feature
+//     could spend the month's pool and switch every AI feature off for the
+//     rest of the month. With them, abuse pauses that feature for the day and
+//     leaves the other working.
 //
 // The window is the calendar month and Cloudflare's invoice runs from the 5th,
 // so one invoice can hold the end of one month's budget and the start of the
@@ -35,8 +36,8 @@
 // committed, which under-counts (cloud/src/d1.ts).
 
 import type { EventsEnv } from "./d1";
-import { logError, setLogField } from "./log";
-import { ASK_PRICES, type AskPrices } from "./query/ask";
+import { logError, logWarn, setLogField } from "./log";
+import { ASK_PRICES } from "./query/ask";
 import { ceilingFrom } from "./read-budget";
 import { CLEF_PRICE_PER_M_INPUT, CLEF_VARIANT } from "./screenshots/clef";
 import { errorResponse } from "./util";
@@ -48,6 +49,13 @@ export interface AiUsage {
 	outputTokens: number;
 }
 
+// USD per million tokens, for one model.
+export interface AiPrices {
+	input: number;
+	cachedInput: number;
+	output: number;
+}
+
 // What a call that bills input only reserves and settles.
 export function inputOnlyUsage(inputTokens: number): AiUsage {
 	return { inputTokens, cachedInputTokens: 0, outputTokens: 0 };
@@ -57,30 +65,59 @@ export function inputOnlyUsage(inputTokens: number): AiUsage {
 export type AiFeature = "ask" | "screenshot" | "guide_image" | "guide_text";
 
 // Clef bills input tokens only, and has no cached rate.
-const CLEF_PRICES: AskPrices = {
+const CLEF_PRICES: AiPrices = {
 	input: CLEF_PRICE_PER_M_INPUT[CLEF_VARIANT],
 	cachedInput: CLEF_PRICE_PER_M_INPUT[CLEF_VARIANT],
 	output: 0,
 };
 
 // USD per million tokens, by the model each feature calls.
-const FEATURE_PRICES: Record<AiFeature, AskPrices> = {
+const FEATURE_PRICES: Record<AiFeature, AiPrices> = {
 	ask: ASK_PRICES,
 	screenshot: CLEF_PRICES,
 	guide_image: CLEF_PRICES,
 	guide_text: CLEF_PRICES,
 };
 
-// The features the daily ceiling sums.
-export const CLASSIFIER_FEATURES: readonly AiFeature[] = [
-	"screenshot",
-	"guide_image",
-	"guide_text",
-];
+function isAiFeature(feature: string): feature is AiFeature {
+	return Object.hasOwn(FEATURE_PRICES, feature);
+}
 
-// What usage costs at its feature's prices, in USD.
-export function costUsd(feature: AiFeature, usage: AiUsage): number {
-	const prices = FEATURE_PRICES[feature];
+// What a row whose feature this Worker does not know is charged: the highest
+// price in FEATURE_PRICES for each kind of token. Such a row was written by a
+// newer Worker, and is read after a rollback. Throwing on it would refuse
+// every AI feature until the row ages out of the month. A newer feature on a
+// pricier model is still under-counted, by the difference in price.
+const KNOWN_PRICES = Object.values(FEATURE_PRICES);
+const UNKNOWN_FEATURE_PRICES: AiPrices = {
+	input: Math.max(...KNOWN_PRICES.map((p) => p.input)),
+	cachedInput: Math.max(...KNOWN_PRICES.map((p) => p.cachedInput)),
+	output: Math.max(...KNOWN_PRICES.map((p) => p.output)),
+};
+
+// The daily ceilings. Every feature counts against exactly one.
+export type DailyCeiling = "ask" | "classifier";
+
+const DAILY_CEILING: Record<AiFeature, DailyCeiling> = {
+	ask: "ask",
+	screenshot: "classifier",
+	guide_image: "classifier",
+	guide_text: "classifier",
+};
+
+// The features a daily ceiling sums.
+export function dailyCeilingFeatures(ceiling: DailyCeiling): AiFeature[] {
+	return (Object.keys(DAILY_CEILING) as AiFeature[]).filter(
+		(feature) => DAILY_CEILING[feature] === ceiling,
+	);
+}
+
+// What usage costs at its feature's prices, in USD. A feature this Worker does
+// not know is charged at UNKNOWN_FEATURE_PRICES.
+export function costUsd(feature: string, usage: AiUsage): number {
+	const prices = isAiFeature(feature)
+		? FEATURE_PRICES[feature]
+		: UNKNOWN_FEATURE_PRICES;
 	const uncached = usage.inputTokens - usage.cachedInputTokens;
 	return (
 		(uncached * prices.input +
@@ -97,18 +134,20 @@ export interface AiLedgerEnv extends EventsEnv {
 	AI: Ai;
 	// Optional: unset falls back to the constants below.
 	AI_MONTHLY_BUDGET_USD?: string;
+	ASK_DAILY_BUDGET_CENTS?: string;
 	CLASSIFIER_DAILY_BUDGET_CENTS?: string;
 }
 
 // The defaults only. The derivation is in cloud/wrangler.toml above the vars.
-// The daily ceiling is in cents because ceilingFrom reads whole numbers and
-// the ceiling is under a dollar.
-export const AI_MONTHLY_BUDGET_USD = 10;
-export const CLASSIFIER_DAILY_BUDGET_CENTS = 50;
+// The daily ceilings are in cents because ceilingFrom reads whole numbers and
+// each ceiling is under a dollar.
+const AI_MONTHLY_BUDGET_USD = 10;
+const ASK_DAILY_BUDGET_CENTS = 50;
+const CLASSIFIER_DAILY_BUDGET_CENTS = 50;
 
 function aiBudgets(env: AiLedgerEnv): {
 	monthlyUsd: number;
-	classifierDailyUsd: number;
+	dailyUsd: Record<DailyCeiling, number>;
 } {
 	return {
 		monthlyUsd: ceilingFrom(
@@ -116,18 +155,26 @@ function aiBudgets(env: AiLedgerEnv): {
 			AI_MONTHLY_BUDGET_USD,
 			"AI_MONTHLY_BUDGET_USD",
 		),
-		classifierDailyUsd:
-			ceilingFrom(
-				env.CLASSIFIER_DAILY_BUDGET_CENTS,
-				CLASSIFIER_DAILY_BUDGET_CENTS,
-				"CLASSIFIER_DAILY_BUDGET_CENTS",
-			) / 100,
+		dailyUsd: {
+			ask:
+				ceilingFrom(
+					env.ASK_DAILY_BUDGET_CENTS,
+					ASK_DAILY_BUDGET_CENTS,
+					"ASK_DAILY_BUDGET_CENTS",
+				) / 100,
+			classifier:
+				ceilingFrom(
+					env.CLASSIFIER_DAILY_BUDGET_CENTS,
+					CLASSIFIER_DAILY_BUDGET_CENTS,
+					"CLASSIFIER_DAILY_BUDGET_CENTS",
+				) / 100,
+		},
 	};
 }
 
 // ---------- Reading the ledger ----------
 
-export type UsageWindow = "month" | "day";
+type UsageWindow = "month" | "day";
 
 function usageSinceSql(start: "start of month" | "start of day"): string {
 	return `SELECT
@@ -150,7 +197,9 @@ export const USAGE_SINCE_SQL: Record<UsageWindow, string> = {
 };
 
 export interface UsageRow {
-	feature: AiFeature;
+	// A string rather than an AiFeature: a newer Worker can have written a
+	// feature this one does not know.
+	feature: string;
 	// Rows: questions for `ask`, calls for a classifier feature.
 	units: number;
 	input_tokens: number;
@@ -165,7 +214,7 @@ export function spendUsd(
 ): number {
 	let total = 0;
 	for (const row of rows) {
-		if (features && !features.includes(row.feature)) continue;
+		if (features && !features.some((f) => f === row.feature)) continue;
 		total += costUsd(row.feature, {
 			inputTokens: row.input_tokens,
 			cachedInputTokens: row.cached_input_tokens,
@@ -179,8 +228,15 @@ async function usageSince(
 	db: D1Database,
 	window: UsageWindow,
 ): Promise<UsageRow[]> {
-	const rows = await db.prepare(USAGE_SINCE_SQL[window]).all<UsageRow>();
-	return rows.results;
+	const rows = (await db.prepare(USAGE_SINCE_SQL[window]).all<UsageRow>())
+		.results;
+	const unknown = rows.filter((row) => !isAiFeature(row.feature));
+	if (unknown.length > 0) {
+		logWarn("ai_usage_unknown_feature", {
+			features: unknown.map((row) => row.feature),
+		});
+	}
+	return rows;
 }
 
 // ---------- Running a call ----------
@@ -231,11 +287,16 @@ export interface AiCharge {
 	reserved: AiUsage;
 }
 
-// Why a call did not run. `ledger_unavailable` is a budget read or a
-// reservation that failed: the request is refused, because a call without a
-// row is spend the budgets never see.
+// Why a call did not run. `daily_budget` is the daily ceiling of the call's
+// own feature. `ledger_unavailable` is a budget read or a reservation that
+// failed: the request is refused, because a call without a row is spend the
+// budgets never see.
 export type AiRefusal =
 	"monthly_budget" | "daily_budget" | "ledger_unavailable";
+
+// What runMetered answers.
+export type MeteredResult<T> =
+	{ ok: true; value: T } | { ok: false; refusal: AiRefusal };
 
 // Run model work against the budgets: check them, reserve, run, settle.
 //
@@ -254,7 +315,7 @@ export async function runMetered<T>(
 	env: AiLedgerEnv,
 	charge: AiCharge,
 	run: (ai: Ai) => Promise<{ value: T; usage: AiUsage }>,
-): Promise<{ ok: true; value: T } | { ok: false; refusal: AiRefusal }> {
+): Promise<MeteredResult<T>> {
 	const refuse = (refusal: AiRefusal): { ok: false; refusal: AiRefusal } => {
 		setLogField("ai_refusal", refusal);
 		return { ok: false, refusal };
@@ -266,10 +327,10 @@ export async function runMetered<T>(
 		if (spendUsd(await usageSince(db, "month")) >= budgets.monthlyUsd) {
 			return refuse("monthly_budget");
 		}
+		const ceiling = DAILY_CEILING[charge.feature];
 		if (
-			CLASSIFIER_FEATURES.includes(charge.feature) &&
-			spendUsd(await usageSince(db, "day"), CLASSIFIER_FEATURES) >=
-				budgets.classifierDailyUsd
+			spendUsd(await usageSince(db, "day"), dailyCeilingFeatures(ceiling)) >=
+			budgets.dailyUsd[ceiling]
 		) {
 			return refuse("daily_budget");
 		}
@@ -290,15 +351,24 @@ export async function runMetered<T>(
 	return { ok: true, value };
 }
 
+// The name a classifier refusal gives the thing being screened.
+const CLASSIFIER_SUBJECT: Record<Exclude<AiFeature, "ask">, string> = {
+	screenshot: "Screenshot",
+	guide_image: "Image",
+	guide_text: "Guide",
+};
+
 // What a classifier path answers when a budget refuses it. Its own codes, so
 // a spent budget does not read as the classifier being down
 // (CLASSIFIER_UNAVAILABLE). The upload and publish UIs show the message as
-// written.
+// written. The daily message names no time: the ceiling resets at midnight
+// UTC, which is a different hour for every reader.
 export function classifierBudgetResponse(
 	refusal: Exclude<AiRefusal, "ledger_unavailable">,
-	subject: "Screenshot" | "Guide",
+	feature: Exclude<AiFeature, "ask">,
 	cors: Record<string, string>,
 ): Response {
+	const subject = CLASSIFIER_SUBJECT[feature];
 	return refusal === "monthly_budget"
 		? errorResponse(
 				`${subject} screening is paused until next month`,
@@ -307,7 +377,7 @@ export function classifierBudgetResponse(
 				"RATE_LIMIT_AI_BUDGET",
 			)
 		: errorResponse(
-				`${subject} screening is paused until tomorrow`,
+				`${subject} screening is paused — try again later`,
 				429,
 				cors,
 				"RATE_LIMIT_CLASSIFIER_DAILY",

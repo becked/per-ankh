@@ -122,10 +122,10 @@ Unlike the Worker's `invalidateStatsCache` (which walks only the current `BUNDLE
 
 ## Explore ask
 
-`./per-ankh admin ask status|off|on` is the off switch for the plain-language question input on `/stats/explore` (`POST /v1/query/ask`). `off` makes the endpoint refuse every question before it calls the model, cached answers included. The Explore builder keeps working either way. The switch is the one `SESSIONS_KV` key `query_ask:disabled`, and the command writes no other key. A change reaches every location within about a minute. `status` also shows Workers AI spend from the `ai_usage` ledger (`cloud/src/ai-usage.ts`): the current UTC month by feature, which is what `AI_MONTHLY_BUDGET_USD` sums, and the classifier's spend today, which is what `CLASSIFIER_DAILY_BUDGET_CENTS` sums. Explore ask shares the monthly budget with the screenshot and guide classifiers, so it can pause on their spend.
+`./per-ankh admin ask status|off|on` is the off switch for the plain-language question input on `/stats/explore` (`POST /v1/query/ask`). `off` makes the endpoint refuse every question before it calls the model, cached answers included. The Explore builder keeps working either way. The switch is the one `SESSIONS_KV` key `query_ask:disabled`, and the command writes no other key. A change reaches every location within about a minute. `status` also shows Workers AI spend from the `ai_usage` ledger (`cloud/src/ai-usage.ts`): the current UTC month by feature, which is what `AI_MONTHLY_BUDGET_USD` sums, and the spend today of Explore ask and of the classifier, which is what `ASK_DAILY_BUDGET_CENTS` and `CLASSIFIER_DAILY_BUDGET_CENTS` sum. Explore ask shares the monthly budget with the screenshot and guide classifiers, so it can pause on their spend.
 
 ```bash
-./per-ankh admin ask status    # On or off, the month's AI spend, the classifier's today
+./per-ankh admin ask status    # On or off, the month's AI spend, ask's and the classifier's today
 ./per-ankh admin ask off       # Refuse every question before the model runs
 ./per-ankh admin ask on        # Switch it back on
 ```

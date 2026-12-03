@@ -347,7 +347,7 @@ AD_HOC_QUERY_PER_HOUR = "300"
 # the same override caveat as the ceilings above. Every model call the Worker
 # makes is a row in ai_usage (cloud/src/ai-usage.ts), reserved at its worst
 # case before the call and settled with the tokens the reply reported, and
-# these two sum that table. Signup is open, so no per-account limit bounds
+# these three sum that table. Signup is open, so no per-account limit bounds
 # spend; these do.
 #
 # The monthly budget, in whole USD over the UTC calendar month, summed over
@@ -365,6 +365,16 @@ AI_MONTHLY_BUDGET_USD = "10"
 # publish is larger and has not been measured: the estimate is ~$0.002 for a
 # 30,000-character guide, so ~250 publishes.
 CLASSIFIER_DAILY_BUDGET_CENTS = "50"
+# Explore ask's daily ceiling, in whole cents over the UTC calendar day, summed
+# over the `ask` rows only. Without it, enough accounts asking at
+# GLOBAL_QUERY_ASKS_PER_HOUR could spend the month's pool in hours and switch
+# the classifiers off until the month turns; with it they pause Explore ask for
+# the day. A question costs ~$0.0031 with nothing cached and ~$0.0003 at the
+# cached share the eval saw (the costs are below), so 50 cents is ~160
+# questions with nothing cached, ~1,700 cached, and ~40 at the worst-case
+# reservation. With the classifier's 50, the two together spend at most $1 a
+# day, so the monthly pool lasts at least 10 days of both being abused.
+ASK_DAILY_BUDGET_CENTS = "50"
 
 # === Explore ask limits ===
 # Limits on POST /v1/query/ask (issue #380), on the same lever and with the
@@ -385,17 +395,17 @@ CLASSIFIER_DAILY_BUDGET_CENTS = "50"
 # cap with nothing cached: ~$0.012.
 #
 # None of these bounds total spend: Discord accounts are free and IPs rotate.
-# AI_MONTHLY_BUDGET_USD above does. If questions alone spent it, $10 is ~3,200
-# questions with nothing cached.
+# The AI budgets above do: ASK_DAILY_BUDGET_CENTS bounds what questions spend
+# in a day, and AI_MONTHLY_BUDGET_USD what every feature spends in a month.
 #
-# Per account, questions in the last 24 hours. Shares the budget between
+# Per account, questions in the last 24 hours. Shares the daily ceiling between
 # accounts: at 10, one account spends at most ~$0.12 a day at worst case.
 PER_USER_QUERY_ASKS_PER_DAY = "10"
 # Per IP, questions in the last hour: one visitor holding several accounts.
 PER_IP_QUERY_ASKS_PER_HOUR = "60"
-# Global, questions in the last hour. Bounds how fast the budget can be spent:
-# at the ceiling, the $10 pool lasts ~11 hours with nothing cached, ~2.8 hours
-# if every question ran at worst case.
+# Global, questions in the last hour. Bounds how fast the daily ceiling can be
+# spent: at this rate, 50 cents lasts ~32 minutes with nothing cached, ~8
+# minutes if every question ran at worst case.
 GLOBAL_QUERY_ASKS_PER_HOUR = "300"
 
 # === Public /players read limit ===
@@ -668,6 +678,7 @@ GLOBAL_STATS_VIEW_PER_HOUR = "600"
 AD_HOC_QUERY_PER_HOUR = "300"
 AI_MONTHLY_BUDGET_USD = "10"
 CLASSIFIER_DAILY_BUDGET_CENTS = "50"
+ASK_DAILY_BUDGET_CENTS = "50"
 PER_USER_QUERY_ASKS_PER_DAY = "10"
 PER_IP_QUERY_ASKS_PER_HOUR = "60"
 GLOBAL_QUERY_ASKS_PER_HOUR = "300"

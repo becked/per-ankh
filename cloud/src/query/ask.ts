@@ -41,7 +41,7 @@ import {
 	type MeasureUnit,
 	type QuerySource,
 } from "./catalog";
-import type { AiUsage } from "../ai-usage";
+import type { AiPrices, AiUsage } from "../ai-usage";
 import {
 	SORTS,
 	canonicalSelection,
@@ -63,15 +63,9 @@ export const ASK_MODELS = {
 // (developers.cloudflare.com/workers-ai/platform/pricing/), read 2026-11-17.
 // Cached input is the share of input the prompt-prefix cache served, which a
 // reply reports as prompt_tokens_details.cached_tokens. The AI ledger
-// (cloud/src/ai-usage.ts) charges the shipped model's tokens at these prices, and the
-// eval prices both models from them.
-export interface AskPrices {
-	input: number;
-	cachedInput: number;
-	output: number;
-}
-
-export const ASK_MODEL_PRICES: Record<keyof typeof ASK_MODELS, AskPrices> = {
+// (cloud/src/ai-usage.ts) charges the shipped model's tokens at these prices,
+// and the eval prices both models from them.
+export const ASK_MODEL_PRICES: Record<keyof typeof ASK_MODELS, AiPrices> = {
 	flash: { input: 0.3, cachedInput: 0.006, output: 1.2 },
 	pro: { input: 1.32, cachedInput: 0.044, output: 3.96 },
 };
@@ -108,7 +102,7 @@ export const REASONING_EFFORTS: readonly ReasoningEffort[] = [
 // model's input type and not the Flash one's.
 const SHIPPED_MODEL: keyof typeof ASK_MODELS = "flash";
 export const ASK_MODEL: string = ASK_MODELS[SHIPPED_MODEL];
-export const ASK_PRICES: AskPrices = ASK_MODEL_PRICES[SHIPPED_MODEL];
+export const ASK_PRICES: AiPrices = ASK_MODEL_PRICES[SHIPPED_MODEL];
 export const ASK_REASONING_EFFORT: ReasoningEffort = "none";
 
 // THE SHIPPED TEMPERATURE, from a second eval on 2026-11-17: Flash/none, three

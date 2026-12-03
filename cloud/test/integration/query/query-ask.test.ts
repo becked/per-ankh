@@ -16,7 +16,8 @@ import {
 import { ASK_CACHE_KEY_ROOT } from "../../../src/query/ask-cache";
 import { RESERVED_QUESTION_USAGE } from "../../../src/query/ask-usage";
 import { sweepAiUsage } from "../../../src/retention";
-import { seedAiUsage, withVar } from "../../helpers/ai-usage";
+import { seedAiUsage } from "../../helpers/ai-usage";
+import { withVar } from "../../helpers/vars";
 import { makeUser, type TestUser } from "../../helpers/builders";
 import { postMultipart, request } from "../../helpers/requests";
 import { buildUploadFormData } from "../../helpers/save-blob";
@@ -434,17 +435,43 @@ describe("the limits", () => {
 	});
 
 	it("does not count last month's spend against this month", async () => {
-		await env.SHARE_DB.prepare(
-			`INSERT INTO ai_usage
-			   (feature, user_id, ip_address, created_at, input_tokens, cached_input_tokens, output_tokens)
-			 VALUES ('ask', ?, NULL, datetime('now', 'start of month', '-1 day'), 4000000, 0, 0)`,
-		)
-			.bind(alice.userId)
-			.run();
+		await seedAiUsage(
+			"ask",
+			alice.userId,
+			["start of month", "-1 day"],
+			4_000_000,
+		);
 		await withVar("AI_MONTHLY_BUDGET_USD", "1", async () => {
 			replies = [() => toolReply(WONDERS_BY_PLAYER)];
 			expect((await ask("Who built the Pyramids?")).status).toBe(200);
 		});
+	});
+
+	it("refuses once Explore ask's daily ceiling is spent, before calling the model", async () => {
+		// 2M uncached input tokens at $0.30/M: $0.60 against the 50-cent
+		// default. At the first second of the day, the earliest the ceiling
+		// counts.
+		await seedAiUsage("ask", alice.userId, "start of day", 2_000_000);
+		const other = await makeUser();
+		const res = await ask("Who built the Pyramids?", other);
+		expect(res.status).toBe(429);
+		expect((await res.json<{ code: string }>()).code).toBe(
+			"RATE_LIMIT_ASK_DAILY",
+		);
+		expect(calls).toHaveLength(0);
+	});
+
+	it("does not count classifier spend or yesterday against Explore ask's daily ceiling", async () => {
+		// $1.20 of classifier calls today, and $0.60 of questions yesterday.
+		await seedAiUsage("screenshot", alice.userId, "start of day", 5_000_000);
+		await seedAiUsage(
+			"ask",
+			alice.userId,
+			["start of day", "-1 second"],
+			2_000_000,
+		);
+		replies = [() => toolReply(WONDERS_BY_PLAYER)];
+		expect((await ask("Who built the Pyramids?")).status).toBe(200);
 	});
 });
 

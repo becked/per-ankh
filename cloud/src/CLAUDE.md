@@ -76,8 +76,8 @@ Reads do **not** get a free pass for being read-only: `GET /v1/users/:user_id/st
 
 The hard ceiling on Workers AI spend (issue #413). Three rules:
 
-- **Every model call goes through `runMetered`.** It checks the budgets, reserves a row in `ai_usage` at the call's worst case, runs the call, and settles the row with the tokens the reply reported. It is the only code that reads the `AI` binding, and `ai-usage.test.ts` fails on a second reader. A new call site takes a new `AiFeature`, a price in `FEATURE_PRICES`, and a reservation that is an upper bound on what the call can be billed.
-- **Per-account limits do not bound spend.** Signup is open, so a limit per account multiplies by the number of accounts. The monthly budget is the bound, and it is one pool: a feature that spends it switches the others off until the UTC month turns. The classifier's daily ceiling exists so that takes more than one day of abuse.
+- **Every model call goes through `runMetered`.** It checks the budgets, reserves a row in `ai_usage` at the call's worst case, runs the call, and settles the row with the tokens the reply reported. It is the only code that reads the `AI` binding, and `ai-usage.test.ts` fails on a second reader. A new call site takes a new `AiFeature`, a price in `FEATURE_PRICES`, a daily ceiling in `DAILY_CEILING`, and a reservation that is an upper bound on what the call can be billed.
+- **Per-account limits do not bound spend.** Signup is open, so a limit per account multiplies by the number of accounts. The monthly budget is the bound, and it is one pool: a feature that spends it switches the others off until the UTC month turns. Explore ask and the classifier each have a daily ceiling. Abuse of one pauses that feature for the day, and spending the whole pool takes more than one day.
 - **Prices are constants.** `ASK_PRICES` and `CLEF_PRICE_PER_M_INPUT` are read off Cloudflare's pricing pages. A price change makes the ledger wrong until the constant moves, and nothing detects it.
 
 ## Screenshots (`cloud/src/screenshots/`)

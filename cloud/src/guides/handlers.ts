@@ -34,6 +34,7 @@ import {
 	inputOnlyUsage,
 	runMetered,
 	type AiLedgerEnv,
+	type MeteredResult,
 } from "../ai-usage";
 import { buildAvatarUrl } from "../auth";
 import { countEventsSince } from "../games";
@@ -607,9 +608,7 @@ export async function handlePublishGuide(
 			"CLASSIFIER_UNAVAILABLE",
 		);
 	const clefRequest = buildGuideClefRequest(flattenGuide(title, doc));
-	let metered: Awaited<
-		ReturnType<typeof runMetered<ReturnType<typeof readGuideAnswers>>>
-	>;
+	let metered: MeteredResult<ReturnType<typeof readGuideAnswers>>;
 	try {
 		metered = await runMetered(
 			env,
@@ -631,7 +630,7 @@ export async function handlePublishGuide(
 	if (!metered.ok) {
 		return metered.refusal === "ledger_unavailable"
 			? unavailable()
-			: classifierBudgetResponse(metered.refusal, "Guide", cors);
+			: classifierBudgetResponse(metered.refusal, "guide_text", cors);
 	}
 	const { nouls } = metered.value;
 	setLogField("clef_input_tokens", metered.value.inputTokens);

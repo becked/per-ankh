@@ -14,7 +14,8 @@ import {
 	expectOk,
 	expectStatus,
 } from "../../helpers/assertions";
-import { aiUsageRows, withAiSpend, withVar } from "../../helpers/ai-usage";
+import { aiUsageRows, withAiSpend } from "../../helpers/ai-usage";
+import { withVar } from "../../helpers/vars";
 import { acceptTerms, makeUser, type TestUser } from "../../helpers/builders";
 import { CLEAN_IMAGE, clefImageResponse } from "../../helpers/clef";
 import { seedGame } from "../../helpers/games";
@@ -224,9 +225,7 @@ describe("upload gates", () => {
 	});
 
 	it("charges the hourly budget for attempts, including refused ones", async () => {
-		const configured = env.PER_USER_SCREENSHOTS_PER_HOUR;
-		try {
-			env.PER_USER_SCREENSHOTS_PER_HOUR = "1";
+		await withVar("PER_USER_SCREENSHOTS_PER_HOUR", "1", async () => {
 			const { user, gameId } = await readyUser();
 			// A refusal after the gate still spends a slot — it is the refused
 			// uploads that need bounding, since each one costs a Clef call.
@@ -239,9 +238,7 @@ describe("upload gates", () => {
 				code: "RATE_LIMIT_SCREENSHOT_UPLOAD",
 			});
 			expect(clefCalls).toHaveLength(1);
-		} finally {
-			env.PER_USER_SCREENSHOTS_PER_HOUR = configured;
-		}
+		});
 	});
 
 	it("holds the per-game cap", async () => {

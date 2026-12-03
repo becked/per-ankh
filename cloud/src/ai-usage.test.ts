@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-	CLASSIFIER_FEATURES,
 	costUsd,
+	dailyCeilingFeatures,
 	spendUsd,
 	type UsageRow,
 } from "./ai-usage";
@@ -13,6 +13,8 @@ import { sourceFiles } from "./source-files";
 
 // (`node:fs` / `import.meta.url` typed by test-node.d.ts — the worker tsconfig
 // ships @cloudflare/workers-types only; this test runs on Vitest's Node pool.)
+
+const CLASSIFIER_FEATURES = dailyCeilingFeatures("classifier");
 
 describe("costUsd", () => {
 	it("prices an ask's uncached input, cached input and output separately", () => {
@@ -74,6 +76,34 @@ describe("spendUsd", () => {
 
 	it("sums only the features it is given", () => {
 		expect(spendUsd(rows, CLASSIFIER_FEATURES)).toBeCloseTo(3 * 0.24, 6);
+	});
+
+	it("charges a feature it does not know at the highest known price", () => {
+		// A row a newer Worker wrote, read after a rollback. The highest input
+		// price is the ask model's $0.30/M, and the highest output price its
+		// $1.20/M.
+		expect(
+			spendUsd([
+				{
+					feature: "momentum_summary",
+					units: 1,
+					input_tokens: 1_000_000,
+					cached_input_tokens: 0,
+					output_tokens: 1_000_000,
+				},
+			]),
+		).toBeCloseTo(0.3 + 1.2, 6);
+	});
+});
+
+describe("dailyCeilingFeatures", () => {
+	it("gives Explore ask a ceiling of its own and the classifier features one between them", () => {
+		expect(dailyCeilingFeatures("ask")).toEqual(["ask"]);
+		expect(CLASSIFIER_FEATURES).toEqual([
+			"screenshot",
+			"guide_image",
+			"guide_text",
+		]);
 	});
 });
 

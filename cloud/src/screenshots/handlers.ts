@@ -55,6 +55,7 @@ import {
 	runMetered,
 	type AiFeature,
 	type AiLedgerEnv,
+	type MeteredResult,
 } from "../ai-usage";
 import { buildAvatarUrl } from "../auth";
 import { countEventsSince, isBlobLike } from "../games";
@@ -282,7 +283,7 @@ export async function screenImagePart(
 			"CLASSIFIER_UNAVAILABLE",
 		);
 	const clefRequest = buildClefRequest(base64Encode(bytes));
-	let metered: Awaited<ReturnType<typeof runMetered<ClefAnswers>>>;
+	let metered: MeteredResult<ClefAnswers>;
 	try {
 		metered = await runMetered(
 			env,
@@ -304,7 +305,7 @@ export async function screenImagePart(
 		if (metered.refusal === "ledger_unavailable") return unavailable();
 		return {
 			ok: false,
-			response: classifierBudgetResponse(metered.refusal, "Screenshot", cors),
+			response: classifierBudgetResponse(metered.refusal, charge.feature, cors),
 		};
 	}
 	const answers = metered.value;
