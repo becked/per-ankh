@@ -54,14 +54,14 @@
 
 	// The setup side of each player's Nation / Archetype / Dynasty, indexed by
 	// player xml id — the lists are positional, NOT by position in `players`,
-	// which is in turn order (GameTab). The id is `playerId`, the one `resolvePlayers`
-	// resolved and the one `resolvedArchetypes` below and the sibling tabs key
-	// on, rather than the raw `player_id` the blob may not carry: the two agree
-	// wherever the blob has an id, a roster-recovered id is the same xml id
-	// (`player_roster.player_index`), and a row that resolves to neither gets a
-	// negative synthetic, which no positional list can answer. `undefined` on a
-	// blob below PARSER_VERSION 2.28.0, which is what hides the parentheticals
-	// until the game is reparsed.
+	// which is in turn order (GameTab). The id is `playerId`, the one
+	// `resolvePlayers` resolved and the one `resolvedArchetypes` below and the
+	// sibling tabs key on, rather than the raw `player_id` the blob may not
+	// carry: the two agree wherever the blob has an id, a roster-recovered id
+	// is the same xml id (`player_roster.player_index`), and a row that
+	// resolves to neither gets a negative synthetic, which no positional list
+	// can answer. `undefined` on a blob below PARSER_VERSION 2.28.0, which is
+	// what hides the parentheticals until the game is reparsed.
 	const setupNation = (player: DetailPlayer): string | null =>
 		gameDetails.setup_nations?.[player.playerId] ?? null;
 	const setupArchetype = (player: DetailPlayer): string | null =>

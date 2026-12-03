@@ -117,12 +117,12 @@
 	);
 
 	// The Settings tab's players in the order they move, by the rule the stats'
-	// Turn order tab stores (turn-order.ts). Here rather than in the tab for
-	// the reason above: the roster's team ids are on the blob. Seats that move
-	// at once share a position and keep slot order among themselves, and a
-	// seat with no position sorts after those with one, so a game the rule
-	// gives no positions — the Simultaneous turn style, or a blob that cannot
-	// say — lists every seat in slot order.
+	// Turn order tab stores (src/lib/turn-order.ts). Here rather than in the
+	// tab for the reason above: the roster's team ids are on the blob. Seats
+	// that move at once share a position and keep slot order among themselves,
+	// and a seat with no position sorts after those with one, so a game the
+	// rule gives no positions — the Simultaneous turn style, or a blob that
+	// cannot say — lists every seat in slot order.
 	const turnOrderedPlayers = $derived.by(() => {
 		const positions = turnPositions(
 			game.player_roster,

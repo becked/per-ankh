@@ -415,8 +415,8 @@ describe("derivePlayerSummary — law milestones", () => {
 });
 
 describe("derivePlayerSummary — turn position", () => {
-	// The per-game rule is turn-order.test.ts's; this pins that the
-	// seat reads its own entry out of the context.
+	// The per-game rule is cloud/src/turn-order.test.ts's; this pins that
+	// the seat reads its own entry out of the context.
 	it("reads the seat's place from the game's turn order", () => {
 		const blob = blobWith({
 			match_metadata: {
