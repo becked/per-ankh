@@ -360,10 +360,12 @@ AI_MONTHLY_BUDGET_USD = "10"
 # summed over the three classifier features and not Explore ask. Without it,
 # one abuser retrying refused uploads could spend the month's pool and switch
 # every AI feature off until the month turns; with it they cost the classifier
-# one day. Clef is $0.24 per M input tokens. The screenshot handler's comment
-# puts an image call at ~$0.0004, so 50 cents is ~1,250 images. A guide
-# publish is larger and has not been measured: the estimate is ~$0.002 for a
-# 30,000-character guide, so ~250 publishes.
+# one day. Clef is $0.24 per M input tokens. The per-call costs below are
+# estimates, not measurements. An image call is ~$0.0004: the 1,024-token
+# image cap plus the request's ~2,800 bytes of text at about four bytes a
+# token (cloud/src/screenshots/clef.ts). So 50 cents is ~1,250 images. A guide
+# publish for a 30,000-character guide is ~$0.002: its request is ~33,000
+# bytes of text at the same rate. So 50 cents is ~250 publishes.
 CLASSIFIER_DAILY_BUDGET_CENTS = "50"
 # Explore ask's daily ceiling, in whole cents over the UTC calendar day, summed
 # over the `ask` rows only. Without it, enough accounts asking at
