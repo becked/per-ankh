@@ -5,108 +5,14 @@
 // `cloud/src/games.ts` writes them on upload and on admin reindex, through
 // buildGameRow / handleAdminReindex for the game's style and
 // buildSummaryStatements (via derive-player-summary.ts) for the seat pair, so
-// both paths share one rule.
-//
-// How the game orders turns, from `Reference/Source`:
-//
-//   * Turns are sequential except while they are simultaneous, and they are
-//     simultaneous only in a network game. `Game.isSimultaneous`
-//     (`Game.cs:3550`) is false unless `Game.isNetwork` (`Game.cs:4815`)
-//     holds (NETWORK, LAN or SERVER — `InfoHelpers.isNetworkGameMode`,
-//     `InfoHelpers.cs:2916`); then it is true while
-//     `getTurn() <= getSimultaneousTurns()`, and on every turn under a style
-//     with `bSimultaneous` (TURNSTYLE_SIMULTANEOUS). During those turns
-//     `Game.isTeamTurn` (`Game.cs:4196`) is true for every team, so nobody
-//     moves first.
-//   * A game moves seat by seat, upward from seat 0 among the playing seats
-//     (`Game.getNextPlayerInTurn`, `Game.cs:4289`), AI seats included, when
-//     `Game.isSplitTeamTurnStyle` (`Game.cs:4897`) holds: the style has
-//     `bTeamSplit` (TURNSTYLE_STRICT), or the game is not a team game.
-//     Otherwise it moves team by team in team order, every seat of a team at
-//     once (`Game.getNextTeamAlive`, `Game.cs:4278`). `Game.nextTeamTurn`
-//     (`Game.cs:4316`) chooses between the two.
-//   * `Game.isTeamGame` (`Game.cs:4066`) is
-//     `getNumTeamsInt() != getNumPlayersInt()`: fewer teams than seats.
-//   * A dead seat leaves the order in a network game and keeps its turn in
-//     Play-by-Cloud and hotseat (`Player.isPlaying`, `Player.cs:6713`). A save
-//     records final state, so the position stored here is the order of the
-//     first turn played in sequence: turn 1, or the first turn after the
-//     simultaneous turns when the Simultaneous Turns setting is on.
-//     `Game.nextTeamTurn` starts that turn at the lowest playing seat, as it
-//     does every sequential turn.
+// both paths share one rule. The seat pair comes from `turnPositions` in
+// src/lib/turn-order.ts, which cites the game's rules and which the game page
+// reads too. The style is read here because it reads the Worker's blob type.
 
 import type { FullGameData } from "./schemas/game";
-
-// The style whose split (`bTeamSplit` in turnStyle.xml) makes a team game
-// move seat by seat, and the one whose `bSimultaneous` gives no seat a turn
-// of its own.
-const SPLIT_TEAM_STYLE = "TURNSTYLE_STRICT";
-const SIMULTANEOUS_STYLE = "TURNSTYLE_SIMULTANEOUS";
 
 // `@TurnStyle`, verbatim. Null when the blob has no setup bag (below
 // PARSER_VERSION 2.28.0) or the bag carries no style.
 export function blobTurnStyle(blob: FullGameData): string | null {
 	return blob.match_metadata.setup_parameters?.TurnStyle ?? null;
-}
-
-export interface TurnPosition {
-	// 1-based place in the turn order.
-	position: number;
-	// How many places the game has: its seats, or its teams where the
-	// position is a team's rank.
-	count: number;
-}
-
-// The roster fields a turn position reads.
-export interface TurnOrderSeat {
-	player_index: number;
-	// Absent on a blob parsed before PARSER_VERSION 2.31.0.
-	team_id?: number | null;
-}
-
-/**
- * Each seat's place in the turn order, by player index. A seat absent from
- * the map has no position:
- *
- *   * every seat under TURNSTYLE_SIMULTANEOUS, where nobody moves first;
- *   * every seat of a game with more than two seats and no team data, which
- *     cannot say whether it was a team game;
- *   * every seat of a team game with no recorded style, which cannot say
- *     whether it moved by team or by seat.
- */
-export function turnPositions(
-	roster: readonly TurnOrderSeat[],
-	turnStyle: string | null,
-): Map<number, TurnPosition> {
-	const out = new Map<number, TurnPosition>();
-	if (turnStyle === SIMULTANEOUS_STYLE) return out;
-
-	const teamsKnown = roster.every((p) => p.team_id != null);
-	if (!teamsKnown && roster.length > 2) return out;
-
-	const teams = teamsKnown
-		? [...new Set(roster.map((p) => p.team_id as number))].sort((a, b) => a - b)
-		: [];
-	const teamGame = teamsKnown && teams.length < roster.length;
-
-	if (teamGame && turnStyle === null) return out;
-
-	if (teamGame && turnStyle !== SPLIT_TEAM_STYLE) {
-		for (const p of roster) {
-			out.set(p.player_index, {
-				position: teams.indexOf(p.team_id as number) + 1,
-				count: teams.length,
-			});
-		}
-		return out;
-	}
-
-	const seats = roster.map((p) => p.player_index).sort((a, b) => a - b);
-	for (const p of roster) {
-		out.set(p.player_index, {
-			position: seats.indexOf(p.player_index) + 1,
-			count: seats.length,
-		});
-	}
-	return out;
 }

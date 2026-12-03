@@ -29,11 +29,11 @@ import {
 	victoryPointsByPlayer,
 	type VictoryPointTileLike,
 } from "../../src/lib/game-detail/victory-points";
-import {
-	blobTurnStyle,
-	turnPositions,
-	type TurnPosition,
-} from "./derive-turn-order";
+// Across the boundary the same way: turn-order.ts is the one rule the game
+// page's Settings tab orders its players by, so the stored position cannot
+// disagree with it.
+import { turnPositions, type TurnPosition } from "../../src/lib/turn-order";
+import { blobTurnStyle } from "./derive-turn-order";
 import type { FullGameData, PlayerRosterEntry } from "./schemas/game";
 
 // ---------- Wire-shape mirrors (kept in sync with src/lib/parser/types.ts
@@ -187,7 +187,7 @@ export interface DerivedSummary {
 	seventh_law_turn: number | null;
 	vp_margin: number | null;
 	// The seat's place in the turn order and how many places its game has
-	// (derive-turn-order.ts). Both null where the game gives the seat none.
+	// (src/lib/turn-order.ts). Both null where the game gives the seat none.
 	turn_position: number | null;
 	turn_position_count: number | null;
 }

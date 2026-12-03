@@ -2,7 +2,7 @@
 // (issue #390), cut by composition and turn style.
 //
 // The position is stored per seat at upload and reindex
-// (cloud/src/derive-turn-order.ts cites the game rules), so this is a tally:
+// (src/lib/turn-order.ts cites the game rules), so this is a tally:
 // one pass over the focal rows the rest of the bundle reads.
 //
 // Three positions rather than 1…N. Position k exists only in games with at
