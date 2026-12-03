@@ -46,7 +46,6 @@
 	// Three controls, one per viewer: the owner's delete on the game's own
 	// view, everyone else's report, and a site admin's star for the home
 	// strip.
-	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import {
@@ -55,6 +54,7 @@
 		UnauthorizedError,
 		type GameScreenshot,
 	} from "$lib/api-cloud";
+	import { signInDialog, type SignInRequest } from "$lib/auth/sign-in";
 	import {
 		SCREENSHOT_REPORT_REASONS,
 		SCREENSHOT_REPORT_REASON_LABELS,
@@ -65,7 +65,6 @@
 	import FullscreenDialog from "$lib/ui/FullscreenDialog.svelte";
 	import StarMark from "$lib/ui/StarMark.svelte";
 	import { confirmDialog } from "$lib/ui/confirm";
-	import { loginBounce } from "$lib/utils/safe-next";
 	import { formatGameTitle, formatLongDate } from "$lib/utils/formatting";
 
 	let {
@@ -186,12 +185,14 @@
 			if (err instanceof UnauthorizedError) {
 				// The session expired under an owner-only control — the same
 				// branch the uploader beside this takes, so the two controls in
-				// one panel don't answer the same lapse differently. loginBounce
-				// carries pathname + search, so the gallery comes back where it
+				// one panel don't answer the same lapse differently. Sign-in
+				// returns to the same URL, so the gallery comes back where it
 				// was. The tile is already restored above, which is what the
-				// bounced-and-returned page will render.
-				// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic next-query construction; resolve()'s branded types don't admit dynamic search strings
-				await goto(loginBounce(page.url));
+				// returned page will render.
+				signInDialog({
+					reason: "Sign in to delete this screenshot.",
+					signedOut: true,
+				});
 				return;
 			}
 			error =
@@ -251,7 +252,7 @@
 			// same endpoint's refusals — not bare like the delete's, because the
 			// one refusal this control can meet without a concurrent change is
 			// the admin gate's `404 Not found`, which says nothing on its own.
-			// No login bounce for that lapse either: the endpoint answers 404
+			// No sign-in dialog for that lapse either: the endpoint answers 404
 			// rather than 401 to keep its existence unadvertised, so it arrives
 			// as an ApiError and the UnauthorizedError branch the delete and the
 			// report take would be dead code here.
@@ -283,7 +284,32 @@
 	// failure raised inside the lightbox has to render inside the lightbox.
 	let reportError = $state<string | null>(null);
 
+	const REPORT_REASON = "Sign in to report this screenshot.";
+
+	// The sign-in dialog portals to <body>, which the lightbox's modal <dialog>
+	// makes inert, so a report that needs a sign-in closes the lightbox first
+	// and opens the dialog once it has closed. Sign-in returns to the same
+	// URL with the lightbox shut, and nothing reopens by itself.
+	let signInAfterClose: SignInRequest | null = null;
+
+	function signInFromLightbox(req: SignInRequest): void {
+		signInAfterClose = req;
+		lightboxOpen = false;
+	}
+
+	function onLightboxClose(): void {
+		lightbox = null;
+		const req = signInAfterClose;
+		signInAfterClose = null;
+		if (req) signInDialog(req);
+	}
+
 	function openReport(shot: GameScreenshot): void {
+		// A signed-out viewer is asked to sign in without a request.
+		if (!page.data.user) {
+			signInFromLightbox({ reason: REPORT_REASON });
+			return;
+		}
 		reportingId = shot.screenshot_id;
 		reportReason = "not_old_world";
 		reportError = null;
@@ -306,11 +332,10 @@
 			reportingId = null;
 		} catch (err) {
 			if (err instanceof UnauthorizedError) {
-				// Signed out, or the session expired under the control. The
-				// same bounce the delete and the uploader take, so one panel
-				// does not answer the same lapse three ways.
-				// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic next-query construction; resolve()'s branded types don't admit dynamic search strings
-				await goto(loginBounce(page.url));
+				// The session expired under the control. The same dialog the
+				// delete and the uploader open, so one panel does not answer the
+				// same lapse three ways.
+				signInFromLightbox({ reason: REPORT_REASON, signedOut: true });
 				return;
 			}
 			reportError =
@@ -595,7 +620,7 @@
 	</div>
 {/if}
 
-<FullscreenDialog bind:open={lightboxOpen} onclose={() => (lightbox = null)}>
+<FullscreenDialog bind:open={lightboxOpen} onclose={onLightboxClose}>
 	{#if lightbox}
 		<!-- A panel with the close button in its header, the shape a chart's
 		     fullscreen view and the map view's tab lightbox already have. Escape

@@ -111,14 +111,6 @@
 	</ToggleGroup.Root>
 </div>
 
-{#if !user}
-	<p
-		class="mb-3 rounded-lg border border-border-subtle bg-surface-sunken p-3 text-sm text-muted"
-	>
-		Log in to sign up as a caster.
-	</p>
-{/if}
-
 <MatchTable
 	{columns}
 	{rows}

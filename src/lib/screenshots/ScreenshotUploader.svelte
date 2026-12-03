@@ -16,17 +16,15 @@
 	// 403 TERMS_NOT_ACCEPTED and the agreement is collected then. That refusal
 	// is the first gate on the endpoint, ahead of both the classifier call and
 	// the rate-limit charge, so the round trip costs the user nothing.
-	import { goto } from "$app/navigation";
-	import { page } from "$app/state";
 	import {
 		ApiError,
 		cloudApi,
 		UnauthorizedError,
 		type UploadedScreenshot,
 	} from "$lib/api-cloud";
+	import { signInDialog } from "$lib/auth/sign-in";
 	import { INPUT_CLASS, PRIMARY_BTN, SECONDARY_BTN } from "$lib/ui/classes";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
-	import { loginBounce } from "$lib/utils/safe-next";
 	import {
 		DownscaleFailure,
 		downscaleToStoredVariant,
@@ -161,7 +159,10 @@
 			onUploaded?.(res.screenshot);
 		} catch (err) {
 			if (err instanceof UnauthorizedError) {
-				await bounceToLogin();
+				// Back to the prepared image, so a dismissed dialog leaves the
+				// upload ready to send again.
+				phase = "ready";
+				askSignIn();
 				return;
 			}
 			if (
@@ -188,7 +189,7 @@
 			await cloudApi.acceptTerms();
 		} catch (err) {
 			if (err instanceof UnauthorizedError) {
-				await bounceToLogin();
+				askSignIn();
 				return;
 			}
 			error =
@@ -203,12 +204,14 @@
 	}
 
 	// The session expired under a control only its owner sees — both writes
-	// here are session writes, so both can land on it. loginBounce carries
-	// pathname + search, so the game the uploader was on survives the round
-	// trip through OAuth.
-	async function bounceToLogin(): Promise<void> {
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic next-query construction; resolve()'s branded types don't admit dynamic search strings
-		await goto(loginBounce(page.url));
+	// here are session writes, so both can land on it. The dialog opens over
+	// the upload modal. Sign-in returns to the same URL, so the game the
+	// uploader was on survives the round trip through OAuth.
+	function askSignIn(): void {
+		signInDialog({
+			reason: "Sign in to upload this screenshot.",
+			signedOut: true,
+		});
 	}
 </script>
 

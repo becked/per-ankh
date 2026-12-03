@@ -44,6 +44,12 @@ export const COMPACT_BTN =
 export const ASK_BTN =
 	"rounded bg-orange px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-orange/80 disabled:opacity-40";
 
+// The Discord sign-in call to action: the home hero's and the sign-in card's
+// (SignInCard). Discord's own blurple, the one colour the palette can't
+// express, because the button is the Discord round trip.
+export const DISCORD_SIGN_IN_BTN =
+	"inline-flex items-center gap-2 rounded-md bg-[#5865F2] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#4752c4] disabled:opacity-60";
+
 // The two buttons a row of a list or table acts with: the filled orange one for
 // the row's main action, and the quiet outlined one for the rest. The
 // moderation queues and the featured-video tables use them.

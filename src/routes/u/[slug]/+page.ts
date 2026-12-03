@@ -50,6 +50,6 @@ export const load: PageLoad = async ({ fetch, url, params, parent }) => {
 			scope,
 		});
 	} catch (err) {
-		rethrowProfileLoadError(err, url);
+		rethrowProfileLoadError(err);
 	}
 };

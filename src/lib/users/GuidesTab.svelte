@@ -12,7 +12,6 @@
 	// and already gone from the drafts. The rows are raised cards in a
 	// recessed (sunken) panel, matching the Videos and Screenshots tabs beside
 	// it.
-	import { page } from "$app/state";
 	import type { OwnGuideListItem, ProfileGuide } from "$lib/api-cloud";
 	import { GUIDE_DRAFTS_MAX } from "$lib/guides/content";
 	import GuideCard, { type DraftGuide } from "$lib/guides/GuideCard.svelte";
@@ -71,7 +70,7 @@
 		if (creating) return;
 		creating = true;
 		try {
-			const error = await startGuide(page.url);
+			const error = await startGuide();
 			if (error) toast.error(error);
 		} finally {
 			creating = false;

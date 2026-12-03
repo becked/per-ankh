@@ -10,6 +10,7 @@
 		TournamentDetail,
 		UserMe,
 	} from "$lib/api-cloud";
+	import { signInDialog } from "$lib/auth/sign-in";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import { formatShortDate } from "$lib/utils/formatting";
@@ -30,7 +31,8 @@
 		// running or complete (setup/sign-ups surface their own count in the hero).
 		playerCount: number;
 		// Signed-in user, threaded through for the signup popover's confirmation
-		// line (null for anonymous viewers — signup isn't offered then anyway).
+		// line. Null for anonymous viewers, whose Sign up opens the sign-in
+		// dialog instead of the popover.
 		user: UserMe | null;
 		// Combined qualifier ranking for the championship-transition preview;
 		// null until the swiss phase produces a ranking.
@@ -309,6 +311,19 @@
 				{/if}
 				{#if canSignUp && user}
 					<SignupPopover {tournament} {user} {busy} />
+				{:else if canSignUp}
+					<!-- SignupPopover's trigger, for a viewer who has to sign in first. -->
+					<button
+						type="button"
+						class="whitespace-nowrap rounded border border-tan px-3 py-1.5 text-xs text-tan disabled:opacity-50"
+						disabled={busy}
+						onclick={() =>
+							signInDialog({
+								reason: "Sign in to sign up for this tournament.",
+							})}
+					>
+						Sign up
+					</button>
 				{/if}
 			</div>
 		{:else if hero.kind === "in-progress"}

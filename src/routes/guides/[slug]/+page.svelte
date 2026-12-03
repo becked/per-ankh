@@ -3,6 +3,7 @@
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import { ApiError, cloudApi, UnauthorizedError } from "$lib/api-cloud";
+	import { signInDialog } from "$lib/auth/sign-in";
 	import Breadcrumb from "$lib/Breadcrumb.svelte";
 	import GuideContent from "$lib/guides/GuideContent.svelte";
 	import { GUIDE_FRAME_CLASS, GUIDE_PAGE_CLASS } from "$lib/guides/classes";
@@ -22,7 +23,6 @@
 	import { toast } from "$lib/ui/toast";
 	import { formatLongDate } from "$lib/utils/formatting";
 	import { profileHref } from "$lib/utils/profile-href";
-	import { loginBounce } from "$lib/utils/safe-next";
 	import type { PageData } from "./$types";
 
 	let { data }: { data: PageData } = $props();
@@ -109,9 +109,26 @@
 	}
 
 	// --- Report ---
-	// Signed-in viewers other than the author. Not persisted: a reload shows
-	// the control again, and the endpoint holds a reporter to one open report
-	// per guide.
+	// Every viewer other than the author. A signed-out viewer's click opens the
+	// sign-in dialog instead of the form. Not persisted: a reload shows the
+	// control again, and the endpoint holds a reporter to one open report per
+	// guide.
+	const REPORT_REASON = "Sign in to report this guide.";
+
+	function toggleReport(): void {
+		if (!user) {
+			signInDialog({ reason: REPORT_REASON });
+			return;
+		}
+		if (reporting) {
+			reporting = false;
+			return;
+		}
+		reportReason = "not_old_world";
+		reportError = null;
+		reporting = true;
+	}
+
 	let reporting = $state(false);
 	let reportReason = $state<GuideReportReason>("not_old_world");
 	let reportSending = $state(false);
@@ -128,10 +145,9 @@
 			reporting = false;
 		} catch (err) {
 			if (err instanceof UnauthorizedError) {
-				// Signed out, or the session expired under the form. The bounce
-				// the screenshot report takes.
-				// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic next-query construction; resolve()'s branded types don't admit dynamic search strings
-				await goto(loginBounce(page.url));
+				// The session expired under the form. The dialog the screenshot
+				// report opens.
+				signInDialog({ reason: REPORT_REASON, signedOut: true });
 				return;
 			}
 			reportError =
@@ -207,20 +223,12 @@
 										<TrashMark class="block h-5 w-5" />
 									</button>
 								{/if}
-								{#if user && !isAuthor}
+								{#if !isAuthor}
 									<!-- Opens the reason form under this row. Lit while the form
 									     is open and after a report is sent. -->
 									<button
 										type="button"
-										onclick={() => {
-											if (reporting) {
-												reporting = false;
-												return;
-											}
-											reportReason = "not_old_world";
-											reportError = null;
-											reporting = true;
-										}}
+										onclick={toggleReport}
 										disabled={reported}
 										aria-expanded={reporting}
 										aria-label={reported ? "Reported" : "Report"}

@@ -4,6 +4,9 @@
 	import { navigating, page, updated } from "$app/state";
 	import { beforeNavigate } from "$app/navigation";
 	import CloudHeader from "$lib/CloudHeader.svelte";
+	import SignedOutBanner from "$lib/auth/SignedOutBanner.svelte";
+	import { syncSignInHint } from "$lib/auth/sign-in-hint.svelte";
+	import SignInDialogHost from "$lib/auth/SignInDialogHost.svelte";
 	import { syncFeatured } from "$lib/featured-videos.svelte";
 	import Toaster from "$lib/ui/Toaster.svelte";
 	import ConfirmDialogHost from "$lib/ui/ConfirmDialogHost.svelte";
@@ -34,6 +37,14 @@
 	// request's state into the next.
 	$effect(() => {
 		syncFeatured(data.featuredVideos);
+	});
+
+	// The returning-user hint (#428): written whenever there is a user, so
+	// existing sessions get one without signing in again, and read back when
+	// there is none. In an effect for the same reason as the featured set: it
+	// is module state, and the hint is client-only.
+	$effect(() => {
+		syncSignInHint(data.user);
 	});
 
 	// Carry a tab that was open across a deploy onto the new build. Client JS
@@ -151,6 +162,7 @@
 	-->
 	<div class="flex h-screen flex-col overflow-hidden bg-blue-gray">
 		<CloudHeader user={data.user} />
+		<SignedOutBanner user={data.user} />
 		<SteamAwardsStrip />
 		<!--
 			The page slot. Both wrappers are flex columns, so a page that fills
@@ -197,6 +209,7 @@
 <!-- Always-on global UI hosts (portal / fixed; route-independent) -->
 <Toaster />
 <ConfirmDialogHost />
+<SignInDialogHost />
 
 <style>
 	/* 200ms, the length of the tournament views' crossfade. Dropped under

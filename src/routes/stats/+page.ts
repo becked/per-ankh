@@ -6,14 +6,13 @@
 // tournament games (linkTournamentMatch forces the flag), so no half of this
 // page reads differently once you are through the door. The session is what
 // gates spending a whole-corpus aggregation, and GET /v1/stats 401s without
-// one; bouncing here means an anonymous visitor lands on login rather than on
+// one; gating here means an anonymous visitor gets the sign-in card rather than
 // the page's own error state.
 //
 // The selection lives entirely in the URL, so a view is linkable and the
-// browser's back button walks the slices — and `?next=` carries the whole
-// selection through OAuth, so a shared link survives the login round trip.
+// browser's back button walks the slices — and sign-in returns to the same
+// URL, so a shared link survives the round trip through OAuth.
 
-import { redirect } from "@sveltejs/kit";
 import { cloudApi } from "$lib/api-cloud";
 import {
 	globalSelectionLabel,
@@ -21,8 +20,7 @@ import {
 	parseGlobalSlice,
 	parseNationFacet,
 } from "$lib/stats/global-facets";
-import { rethrowRateLimit } from "$lib/utils/load-errors";
-import { loginBounce } from "$lib/utils/safe-next";
+import { rethrowRateLimit, signInRequired } from "$lib/utils/load-errors";
 import type { PageLoad } from "./$types";
 
 export const load: PageLoad = async ({ fetch, url }) => {
@@ -31,7 +29,7 @@ export const load: PageLoad = async ({ fetch, url }) => {
 	//
 	// Serial, and deliberately: the bundle read below is gated on this answer,
 	// and starting it concurrently would spend a `global_stats_view` slot for a
-	// visitor who is about to be redirected to sign in. A real trade rather
+	// visitor who is about to be shown the sign-in card. A real trade rather
 	// than a free one, which is why the wave stays (issue #292, Class C).
 	//
 	// Its own call rather than `await parent()`: the root layout makes this same
@@ -44,9 +42,7 @@ export const load: PageLoad = async ({ fetch, url }) => {
 	// `tournament_beta_users` SELECT. A write transaction, run twice per load of
 	// this page.
 	const user = await cloudApi.getMe({ fetch });
-	if (!user) {
-		throw redirect(303, loginBounce(url));
-	}
+	if (!user) signInRequired("Sign in to see global stats.");
 
 	// Parsed here rather than read raw, so an unknown ?slice= or an off-roster
 	// ?nation= lights the control the Worker actually answered with instead of

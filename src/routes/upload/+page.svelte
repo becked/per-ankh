@@ -1,20 +1,15 @@
 <script lang="ts">
-	import { onMount } from "svelte";
-	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
-	import { page } from "$app/state";
-	import { cloudApi } from "$lib/api-cloud";
 	import Breadcrumb, { type Crumb } from "$lib/Breadcrumb.svelte";
 	import BulkUploadModal from "$lib/BulkUploadModal.svelte";
 	import HieroglyphParade from "$lib/HieroglyphParade.svelte";
-	import { loginBounce } from "$lib/utils/safe-next";
 	import type { PageData } from "./$types";
 
 	// Every mode's context — the challenge rules, the tournament name and
-	// observer slot labels, the heading, the title — is resolved in +page.ts.
+	// observer slot labels, the heading, the title — is resolved in +page.ts,
+	// and so is the session gate.
 	let { data }: { data: PageData } = $props();
 
-	let ready = $state(false);
 	let paradeActive = $state(false);
 
 	// Canonical trail for the two linked modes: a challenge run hangs off its
@@ -47,19 +42,6 @@
 		trail.push({ label: data.heading });
 		return trail;
 	});
-
-	onMount(async () => {
-		const me = await cloudApi.getMe();
-		if (!me) {
-			// loginBounce carries pathname + search, so a challenge or tournament
-			// link survives the round trip through OAuth — bouncing on the
-			// pathname alone landed the reader back on a context-less /upload.
-			// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic next-query construction; resolve()'s branded types don't admit dynamic search strings
-			await goto(loginBounce(page.url), { replaceState: true });
-			return;
-		}
-		ready = true;
-	});
 </script>
 
 <main class="flex-1 overflow-y-auto px-4 py-8">
@@ -82,7 +64,11 @@
 				work — proceed and the worker will validate.
 			</p>
 		{/if}
-		{#if ready && !data.challengeError}
+		<!--
+			A failed challenge fetch is terminal: the modal can't score a run
+			without the rules, so the error line above is the whole answer.
+		-->
+		{#if !data.challengeError}
 			<BulkUploadModal
 				onBusyChange={(busy) => (paradeActive = busy)}
 				tournamentMatchId={data.tournamentMatchId}
@@ -98,14 +84,6 @@
 							})
 						: (data.fromPath ?? undefined)}
 			/>
-		{:else if !data.challengeError}
-			<!--
-				A failed challenge fetch is terminal: the modal can't score a run
-				without the rules, so the error line above is the whole answer and
-				there is nothing left to wait for. "Loading…" under it promised a
-				resolution that never came.
-			-->
-			<p class="text-sm text-gray-400">Loading…</p>
 		{/if}
 	</div>
 </main>

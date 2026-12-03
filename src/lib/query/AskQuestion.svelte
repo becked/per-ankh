@@ -9,14 +9,15 @@
 	// whatever the reason. The page learns that the feature is switched off
 	// only from a refused submit: the catalog is edge-cached for five minutes,
 	// so an on/off flag there would show the wrong state after a toggle. An
-	// expired session goes to sign-in and comes back to this page.
+	// expired session opens the sign-in dialog, and sign-in comes back to this
+	// page.
 
 	import { untrack } from "svelte";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
 	import { ApiError, cloudApi, UnauthorizedError } from "$lib/api-cloud";
+	import { signInDialog } from "$lib/auth/sign-in";
 	import { ASK_BTN, INPUT_CLASS } from "$lib/ui/classes";
-	import { loginBounce } from "$lib/utils/safe-next";
 	import { ASK_QUESTION_MAX } from "./limits";
 
 	// The selection on screen in words (describeDraft), or "" when nothing
@@ -88,10 +89,9 @@
 			await goto(next, { keepFocus: true, noScroll: true });
 		} catch (err) {
 			if (err instanceof UnauthorizedError) {
-				// loginBounce carries pathname + search, so the selection on screen
+				// Sign-in returns to the same URL, so the selection on screen
 				// survives the round trip through OAuth.
-				// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic next-query construction; resolve()'s branded types don't admit dynamic search strings
-				await goto(loginBounce(page.url));
+				signInDialog({ reason: "Sign in to ask a question.", signedOut: true });
 				return;
 			}
 			refusal = refusalLine(err);

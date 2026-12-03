@@ -4,13 +4,13 @@
 	// (or a site admin) also edits and deletes from here.
 	import { goto, invalidateAll } from "$app/navigation";
 	import { resolve } from "$app/paths";
-	import { page } from "$app/state";
 	import {
 		ApiError,
 		cloudApi,
 		UnauthorizedError,
 		type PatchChallengeBody,
 	} from "$lib/api-cloud";
+	import { signInDialog } from "$lib/auth/sign-in";
 	import Breadcrumb from "$lib/Breadcrumb.svelte";
 	import { describeSetup } from "$lib/challenges/describe";
 	import RulesEditor from "$lib/challenges/RulesEditor.svelte";
@@ -31,7 +31,6 @@
 	import { toast } from "$lib/ui/toast";
 	import { saveBlobAs } from "$lib/utils/download";
 	import { formatRelativeToNow } from "$lib/utils/formatting";
-	import { loginBounce } from "$lib/utils/safe-next";
 	import type { PageData } from "./$types";
 
 	let { data }: { data: PageData } = $props();
@@ -57,10 +56,16 @@
 		`${resolve("/upload")}?challenge_id=${encodeURIComponent(challenge.challenge_id)}&return_number=${challenge.number}`,
 	);
 
-	const loginHref = $derived(loginBounce(page.url));
+	const DOWNLOAD_REASON = "Sign in to download this map.";
 
 	let downloading = $state(false);
 	async function download() {
+		// Shown to everyone. A signed-out viewer is asked to sign in without a
+		// request: the endpoint 401s without a session.
+		if (!data.user) {
+			signInDialog({ reason: DOWNLOAD_REASON });
+			return;
+		}
 		downloading = true;
 		try {
 			const { blob, filename } = await cloudApi.downloadChallengeMap(
@@ -69,8 +74,7 @@
 			saveBlobAs(blob, filename);
 		} catch (err) {
 			if (err instanceof UnauthorizedError) {
-				// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic next-query construction; resolve()'s branded types don't admit dynamic search strings
-				await goto(loginHref);
+				signInDialog({ reason: DOWNLOAD_REASON, signedOut: true });
 			} else if (err instanceof ApiError && err.status === 429) {
 				toast.error("Download limit reached — try again in a few minutes.");
 			} else {
@@ -201,28 +205,22 @@
 								Delete
 							</button>
 						{/if}
-						<!-- Both hrefs carry a dynamic query string resolve()'s
-						     branded types can't express: the upload link is built from
-						     resolve("/upload"), the other is the login bounce. -->
-						<!-- eslint-disable svelte/no-navigation-without-resolve -->
-						{#if data.user}
-							<button
-								type="button"
-								class={PRIMARY_BTN}
-								disabled={downloading}
-								onclick={download}
-							>
-								{downloading ? "Downloading…" : "Download map"}
-							</button>
-							{#if isOpen}
-								<a href={submitHref} class={PRIMARY_BTN}>Submit run</a>
-							{/if}
-						{:else}
-							<a href={loginHref} class={PRIMARY_BTN}>
-								{isOpen ? "Sign in to play" : "Sign in to download"}
-							</a>
+						<button
+							type="button"
+							class={PRIMARY_BTN}
+							disabled={downloading}
+							onclick={download}
+						>
+							{downloading ? "Downloading…" : "Download map"}
+						</button>
+						{#if isOpen}
+							<!-- Shown to everyone: /upload is a page gate, so a signed-out
+							     viewer meets the sign-in card there. The href carries a
+							     dynamic query string resolve()'s branded types can't
+							     express; it is built from resolve("/upload"). -->
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+							<a href={submitHref} class={PRIMARY_BTN}>Submit run</a>
 						{/if}
-						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					</div>
 				</div>
 

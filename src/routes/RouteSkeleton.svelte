@@ -1,7 +1,8 @@
 <script lang="ts">
 	// One route's skeleton, by its key in ROUTE_SKELETONS ($lib/route-skeletons).
-	// The root layout draws one while a cross-route navigation is pending
-	// (#397).
+	// Two places draw one: the root layout while a cross-route navigation is
+	// pending (#397), and the root +error.svelte behind the sign-in card on a
+	// page gate (#428).
 	import type { RouteId } from "$app/types";
 	import type { SkeletonKey } from "$lib/route-skeletons";
 	import ProfileSkeleton from "$lib/users/ProfileSkeleton.svelte";

@@ -1,5 +1,7 @@
 // Which skeleton the root layout shows while a cross-route navigation is
-// pending (#397), and whether a navigation warrants one at all.
+// pending (#397), and whether a navigation warrants one at all. A page gate
+// (#428) reads the same map: the root +error.svelte draws a route's skeleton,
+// dimmed, behind the sign-in card, unless the route's entry is "generic".
 //
 // The map is typed against the generated RouteId union, so a route added under
 // src/routes fails svelte-check until it has an entry here — the check
@@ -47,7 +49,8 @@ const ROUTE_SKELETONS: Record<RouteId, SkeletonKey> = {
 	// routes take the key of the profile they end on for a signed-in visitor,
 	// for the same reason: /dashboard → /users/[user_id], /games → /dashboard,
 	// and /users/[user_id]/stats → /users/[user_id]?tab=stats. (A signed-out
-	// visitor's /dashboard bounces home, and swaps once to the generic one.)
+	// visitor's /dashboard stays put and shows the sign-in card over this
+	// skeleton.)
 	"/u/[slug]": "profile",
 	"/users/[user_id]": "profile",
 	"/users/[user_id]/stats": "profile",
@@ -76,7 +79,7 @@ const ROUTE_SKELETONS: Record<RouteId, SkeletonKey> = {
 	"/tournaments/[slug]/videos": "tournament",
 };
 
-function skeletonFor(routeId: RouteId | null): SkeletonKey {
+export function skeletonFor(routeId: RouteId | null): SkeletonKey {
 	return routeId == null ? "generic" : ROUTE_SKELETONS[routeId];
 }
 

@@ -1,17 +1,14 @@
-import { redirect } from "@sveltejs/kit";
 import { cloudApi } from "$lib/api-cloud";
 import { PARSER_VERSION } from "$lib/parser/types";
-import { loginBounce } from "$lib/utils/safe-next";
+import { signInRequired } from "$lib/utils/load-errors";
 import type { PageLoad } from "./$types";
 
-// Auth: redirects to /?next=/account if the user isn't signed in.
+// Auth: renders the sign-in card if the user isn't signed in.
 // `cloudApi.getMe` returns null on 401 (it swallows UnauthorizedError),
 // so we check the result rather than catch.
-export const load: PageLoad = async ({ fetch, url }) => {
+export const load: PageLoad = async ({ fetch }) => {
 	const user = await cloudApi.getMe({ fetch });
-	if (!user) {
-		throw redirect(303, loginBounce(url));
-	}
+	if (!user) signInRequired("Sign in to change your settings.");
 	// Two reparse surfaces in the Maintenance tab:
 	//   - outOfDateGames: the whole out-of-date set (server-filtered +
 	//     unpaginated), powering the bulk "reparse N games" button.

@@ -19,6 +19,7 @@
 		homeCapitalFamilyRows,
 		homeNationPickRateRows,
 	} from "$lib/home/home-stats";
+	import { DISCORD_SIGN_IN_BTN } from "$lib/ui/classes";
 	import Panel from "$lib/ui/Panel.svelte";
 	import type { PageData } from "./$types";
 
@@ -165,9 +166,9 @@
 				<!--
 					The action, widening left to right from the whole public corpus to your
 					own games, the profile link carrying the same avatar the header shows so
-					it reads as "you". Signed out neither is openable — /stats bounces an
-					anonymous visitor to login — so the cluster is the same button the
-					header's Login is, sized as a call to action. The
+					it reads as "you". Signed out neither is openable — /stats renders the
+					sign-in card for an anonymous visitor — so the cluster is the same
+					button the header's Sign in is, sized as a call to action. The
 					players roster is not here: the season standings panel below is the link
 					to it.
 					-->
@@ -198,8 +199,8 @@
 						</ProfileLink>
 					{:else}
 						<DiscordLoginButton
-							label="Continue with Discord"
-							class="inline-flex items-center gap-2 rounded-md bg-[#5865F2] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#4752c4] disabled:opacity-60"
+							label="Sign in with Discord"
+							class={DISCORD_SIGN_IN_BTN}
 						>
 							<DiscordMark class="h-5 w-5" />
 						</DiscordLoginButton>
