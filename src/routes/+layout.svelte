@@ -16,11 +16,7 @@
 	import { pendingSkeleton, SKELETON_DELAY_MS } from "$lib/route-skeletons";
 	import { markScrolling } from "$lib/scroll-activity";
 	import SteamAwardsStrip from "$lib/SteamAwardsStrip.svelte";
-	import ProfileSkeleton from "$lib/users/ProfileSkeleton.svelte";
-	import GameSkeleton from "./games/[id]/GameSkeleton.svelte";
-	import GenericSkeleton from "./GenericSkeleton.svelte";
-	import StatsSkeleton from "./stats/StatsSkeleton.svelte";
-	import TournamentSkeleton from "./tournaments/[slug]/TournamentSkeleton.svelte";
+	import RouteSkeleton from "./RouteSkeleton.svelte";
 	import type { LayoutData } from "./$types";
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
@@ -185,19 +181,11 @@
 					class="route-skeleton absolute inset-0 flex flex-col overflow-hidden bg-blue-gray"
 					aria-hidden="true"
 				>
-					{#if skeleton === "profile"}
-						<ProfileSkeleton
-							tab={navigating.to?.url.searchParams.get("tab") ?? null}
-						/>
-					{:else if skeleton === "stats" || skeleton === "explore"}
-						<StatsSkeleton routeId={navigating.to?.route.id ?? null} />
-					{:else if skeleton === "game"}
-						<GameSkeleton routeId={navigating.to?.route.id ?? null} />
-					{:else if skeleton === "tournament"}
-						<TournamentSkeleton />
-					{:else}
-						<GenericSkeleton />
-					{/if}
+					<RouteSkeleton
+						key={skeleton}
+						routeId={navigating.to?.route.id ?? null}
+						tab={navigating.to?.url.searchParams.get("tab") ?? null}
+					/>
 				</div>
 			{/if}
 		</div>
