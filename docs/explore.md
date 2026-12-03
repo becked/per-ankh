@@ -99,7 +99,7 @@ These are checked in this order, before any model call.
 ### Admin controls
 
 - `./per-ankh admin ask off|on` turns the feature off or on. When it's off, cached answers are refused too.
-- `./per-ankh admin ask status` shows whether it's on, plus this month's question count and spend.
+- `./per-ankh admin ask status` shows whether it's on, this month's Workers AI spend and call count by feature, and today's spend for Explore ask and for the classifier.
 - `./per-ankh admin cache clear ask` clears the cached answers.
 
 ### Other notes

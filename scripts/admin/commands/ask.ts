@@ -74,6 +74,12 @@ async function isOff(): Promise<boolean> {
 	return keys.some((k) => k.name === ASK_DISABLED_KEY);
 }
 
+// Four decimals: a question costs ~$0.0003 to ~$0.0031, so two decimals show
+// a normal day's spend as $0.00.
+function usd(amount: number): string {
+	return `$${amount.toFixed(4)}`;
+}
+
 async function runStatus(opts: CommandOpts): Promise<void> {
 	const off = await isOff();
 	const month = await d1Query<UsageRow>(USAGE_SINCE_SQL.month);
@@ -100,14 +106,14 @@ async function runStatus(opts: CommandOpts): Promise<void> {
 		return;
 	}
 	info(`Explore ask on ${getTarget()}: ${off ? "OFF" : "on"}`);
-	info(`Workers AI this month (UTC): $${monthSpendUsd.toFixed(2)} spent`);
+	info(`Workers AI this month (UTC): ${usd(monthSpendUsd)} spent`);
 	for (const row of month) {
 		info(
-			`  ${row.feature}: ${row.units} ${row.feature === "ask" ? "questions" : "calls"}, $${spendUsd([row]).toFixed(2)}`,
+			`  ${row.feature}: ${row.units} ${row.feature === "ask" ? "questions" : "calls"}, ${usd(spendUsd([row]))}`,
 		);
 	}
-	info(`Explore ask today (UTC): $${askDaySpendUsd.toFixed(2)} spent`);
-	info(`Classifier today (UTC): $${classifierDaySpendUsd.toFixed(2)} spent`);
+	info(`Explore ask today (UTC): ${usd(askDaySpendUsd)} spent`);
+	info(`Classifier today (UTC): ${usd(classifierDaySpendUsd)} spent`);
 }
 
 async function runOff(opts: CommandOpts): Promise<void> {
