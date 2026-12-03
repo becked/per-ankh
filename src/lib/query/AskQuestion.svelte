@@ -63,6 +63,7 @@
 			case "RATE_LIMIT_ASK_IP":
 			case "RATE_LIMIT_ASK_GLOBAL":
 			case "RATE_LIMIT_ASK_BUDGET":
+			case "RATE_LIMIT_ASK_DAILY":
 				return `${err.message}. ${BUILDER_WORKS}`;
 			case "ASK_UNSUPPORTED":
 				return `Explore can't answer that. ${err.message}`;

@@ -13,6 +13,8 @@ import {
 	expectOk,
 	expectStatus,
 } from "../../helpers/assertions";
+import { aiUsageRows, withAiSpend } from "../../helpers/ai-usage";
+import { withVar } from "../../helpers/vars";
 import { acceptTerms, makeUser, type TestUser } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 import { tooSmallScreenshotBytes } from "../../helpers/screenshot-image";
@@ -499,6 +501,37 @@ describe("POST /v1/guides/:id/images", () => {
 		});
 		expect(clef.calls).toHaveLength(0);
 	});
+
+	it("writes the call to the AI ledger as a guide image", async () => {
+		const user = await author();
+		const guide = await createGuide(user);
+		await expectOk(await uploadGuideImage(user, guide.guide_id));
+		// 1,742 is the usage the stubbed image answer reports.
+		expect(await aiUsageRows(user.userId)).toEqual([
+			{
+				feature: "guide_image",
+				ip_address: null,
+				input_tokens: 1742,
+				cached_input_tokens: 0,
+				output_tokens: 0,
+			},
+		]);
+	});
+
+	it("refuses once the classifier's daily ceiling is spent, before the classifier", async () => {
+		const user = await author();
+		const guide = await createGuide(user);
+		// 5M Clef input tokens at $0.24/M: $1.20 against the 50-cent default.
+		await withAiSpend("screenshot", "start of day", 5_000_000, async () => {
+			const res = await uploadGuideImage(user, guide.guide_id);
+			expect(res.status).toBe(429);
+			const body = await res.json<{ error: string; code: string }>();
+			expect(body.code).toBe("RATE_LIMIT_CLASSIFIER_DAILY");
+			// The message names a guide image, not a screenshot.
+			expect(body.error).toMatch(/^Image screening/);
+		});
+		expect(clef.calls).toHaveLength(0);
+	});
 });
 
 // ---------- Publish ----------
@@ -618,6 +651,55 @@ describe("POST /v1/guides/:id/publish", () => {
 			await request.get({ path: `/v1/guides/${guide.guide_id}`, as: user }),
 		);
 		expect(loaded.published).toBeNull();
+	});
+
+	it("writes the call to the AI ledger at the tokens the reply reported", async () => {
+		const user = await author();
+		const { guide, rev } = await writtenGuide(user);
+		await expectOk(await publishGuide(user, guide.guide_id, rev));
+		// 812 is the usage the stubbed text answer reports.
+		expect(await aiUsageRows(user.userId)).toEqual([
+			{
+				feature: "guide_text",
+				ip_address: null,
+				input_tokens: 812,
+				cached_input_tokens: 0,
+				output_tokens: 0,
+			},
+		]);
+	});
+
+	it("refuses once the month's AI budget is spent, and changes nothing", async () => {
+		const user = await author();
+		const { guide, rev } = await writtenGuide(user);
+		// One pool for every feature. 4M ask input tokens at $0.30/M: $1.20
+		// against a $1 budget.
+		await withAiSpend("ask", "start of month", 4_000_000, async () => {
+			await withVar("AI_MONTHLY_BUDGET_USD", "1", async () => {
+				await expectErrorCode(await publishGuide(user, guide.guide_id, rev), {
+					status: 429,
+					code: "RATE_LIMIT_AI_BUDGET",
+				});
+			});
+		});
+		expect(clef.calls).toHaveLength(0);
+		const { guide: loaded } = await expectOk<{ guide: OwnerGuide }>(
+			await request.get({ path: `/v1/guides/${guide.guide_id}`, as: user }),
+		);
+		expect(loaded.published).toBeNull();
+	});
+
+	it("refuses once the classifier's daily ceiling is spent", async () => {
+		const user = await author();
+		const { guide, rev } = await writtenGuide(user);
+		// 5M Clef input tokens at $0.24/M: $1.20 against the 50-cent default.
+		await withAiSpend("guide_image", "start of day", 5_000_000, async () => {
+			await expectErrorCode(await publishGuide(user, guide.guide_id, rev), {
+				status: 429,
+				code: "RATE_LIMIT_CLASSIFIER_DAILY",
+			});
+		});
+		expect(clef.calls).toHaveLength(0);
 	});
 
 	it("refuses before the classifier without terms, a title, text or the current revision", async () => {

@@ -23,6 +23,7 @@ import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { makeTournament, makeUser } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 import { ipHeaders, seedEvents } from "../../helpers/rate-limit";
+import { withVar } from "../../helpers/vars";
 import { TOURNAMENT_VIEW_PER_HOUR } from "../../../src/tournament/limits";
 import type { MatchRow } from "../../../src/tournament/data";
 import { cacheKey } from "../../../src/video/cache";
@@ -137,9 +138,7 @@ describe("GET /v1/tournaments/:id/video-archive", () => {
 		// Without a key the read is the RSS fallback, and the tab must be able to
 		// tell that from a keyed read with no footage. Unset the binding rather
 		// than assume it: .dev.vars supplies one on a developer's checkout.
-		const configured = env.YOUTUBE_API_KEY;
-		try {
-			delete env.YOUTUBE_API_KEY;
+		await withVar("YOUTUBE_API_KEY", undefined, async () => {
 			const t = await makeTournament({ advanceTo: "swiss" });
 			await env.SHARE_DB.prepare(
 				`UPDATE tournaments SET youtube_playlist_url=? WHERE tournament_id=?`,
@@ -148,17 +147,13 @@ describe("GET /v1/tournaments/:id/video-archive", () => {
 				.run();
 			await seedPlaylist([]);
 			expect((await archive(t.tournamentId)).source).toBe("feed");
-		} finally {
-			env.YOUTUBE_API_KEY = configured;
-		}
+		});
 	});
 
 	it("names the keyed Data API as its source", async () => {
 		// The other half of the pair: `source` must follow the binding, not a
 		// constant. Set it rather than assume it, for the same reason.
-		const configured = env.YOUTUBE_API_KEY;
-		try {
-			env.YOUTUBE_API_KEY = "test-key";
+		await withVar("YOUTUBE_API_KEY", "test-key", async () => {
 			const t = await makeTournament({ advanceTo: "swiss" });
 			await env.SHARE_DB.prepare(
 				`UPDATE tournaments SET youtube_playlist_url=? WHERE tournament_id=?`,
@@ -167,9 +162,7 @@ describe("GET /v1/tournaments/:id/video-archive", () => {
 				.run();
 			await seedPlaylist([]);
 			expect((await archive(t.tournamentId)).source).toBe("api");
-		} finally {
-			env.YOUTUBE_API_KEY = configured;
-		}
+		});
 	});
 
 	it("lists a broadcast still running as an angle with no runtime", async () => {

@@ -12,10 +12,11 @@
 // leaves the pages up.
 
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { nanoid } from "nanoid";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { pollUntil } from "../../helpers/poll";
+import { withVar } from "../../helpers/vars";
 import {
 	CHALLENGE_LINK_VIEW_PER_HOUR,
 	CHALLENGE_VIEW_PER_HOUR,
@@ -159,51 +160,45 @@ describe("game challenge-link rate limit", () => {
 // tournament lever, so a crawl mid-event is retuned with `wrangler secret put`
 // rather than a redeploy. Substituting the binding here is what that does.
 describe("challenge ceilings are env-tunable", () => {
-	const configured = {
-		view: env.CHALLENGE_VIEW_PER_HOUR,
-		link: env.CHALLENGE_LINK_VIEW_PER_HOUR,
-	};
-	afterEach(() => {
-		env.CHALLENGE_VIEW_PER_HOUR = configured.view;
-		env.CHALLENGE_LINK_VIEW_PER_HOUR = configured.link;
-	});
-
 	it("gates the pages at the env value rather than the compiled-in default", async () => {
-		env.CHALLENGE_VIEW_PER_HOUR = "5";
-		const under = "203.0.113.90";
-		await seedEvents("challenge_view", under, 4);
-		await expectOk(await get("/v1/challenges", { ip: under }));
-		const at = "203.0.113.91";
-		await seedEvents("challenge_view", at, 5);
-		await expectErrorCode(await get("/v1/challenges", { ip: at }), {
-			status: 429,
-			code: "RATE_LIMIT_CHALLENGE_VIEW",
+		await withVar("CHALLENGE_VIEW_PER_HOUR", "5", async () => {
+			const under = "203.0.113.90";
+			await seedEvents("challenge_view", under, 4);
+			await expectOk(await get("/v1/challenges", { ip: under }));
+			const at = "203.0.113.91";
+			await seedEvents("challenge_view", at, 5);
+			await expectErrorCode(await get("/v1/challenges", { ip: at }), {
+				status: 429,
+				code: "RATE_LIMIT_CHALLENGE_VIEW",
+			});
 		});
 	});
 
 	it("gates the link read at its own env value", async () => {
-		env.CHALLENGE_LINK_VIEW_PER_HOUR = "5";
-		const under = "203.0.113.92";
-		await seedEvents("challenge_link_view", under, 4);
-		await expectOk(await get(linkPath(), { ip: under }));
-		const at = "203.0.113.93";
-		await seedEvents("challenge_link_view", at, 5);
-		await expectErrorCode(await get(linkPath(), { ip: at }), {
-			status: 429,
-			code: "RATE_LIMIT_CHALLENGE_LINK",
+		await withVar("CHALLENGE_LINK_VIEW_PER_HOUR", "5", async () => {
+			const under = "203.0.113.92";
+			await seedEvents("challenge_link_view", under, 4);
+			await expectOk(await get(linkPath(), { ip: under }));
+			const at = "203.0.113.93";
+			await seedEvents("challenge_link_view", at, 5);
+			await expectErrorCode(await get(linkPath(), { ip: at }), {
+				status: 429,
+				code: "RATE_LIMIT_CHALLENGE_LINK",
+			});
 		});
 	});
 
 	it("falls back to the constants when the var doesn't parse", async () => {
-		env.CHALLENGE_VIEW_PER_HOUR = "600 per hour";
-		const under = "203.0.113.94";
-		await seedEvents("challenge_view", under, CHALLENGE_VIEW_PER_HOUR - 1);
-		await expectOk(await get("/v1/challenges", { ip: under }));
-		const at = "203.0.113.95";
-		await seedEvents("challenge_view", at, CHALLENGE_VIEW_PER_HOUR);
-		await expectErrorCode(await get("/v1/challenges", { ip: at }), {
-			status: 429,
-			code: "RATE_LIMIT_CHALLENGE_VIEW",
+		await withVar("CHALLENGE_VIEW_PER_HOUR", "600 per hour", async () => {
+			const under = "203.0.113.94";
+			await seedEvents("challenge_view", under, CHALLENGE_VIEW_PER_HOUR - 1);
+			await expectOk(await get("/v1/challenges", { ip: under }));
+			const at = "203.0.113.95";
+			await seedEvents("challenge_view", at, CHALLENGE_VIEW_PER_HOUR);
+			await expectErrorCode(await get("/v1/challenges", { ip: at }), {
+				status: 429,
+				code: "RATE_LIMIT_CHALLENGE_VIEW",
+			});
 		});
 	});
 

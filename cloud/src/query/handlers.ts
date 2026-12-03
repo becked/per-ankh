@@ -22,6 +22,7 @@ import {
 	parseJsonBody,
 } from "../util";
 import { ceilingFrom, enforceReadRateLimit } from "../read-budget";
+import { runMetered, type AiLedgerEnv, type MeteredResult } from "../ai-usage";
 import type { ReadBudget } from "../read-budget";
 import { logError, setLogField } from "../log";
 import type { EventsEnv, QueryableD1 } from "../d1";
@@ -34,10 +35,8 @@ import {
 } from "./ask-cache";
 import {
 	countQuestionsSince,
-	monthToDateCostUsd,
-	reserveQuestion,
+	RESERVED_QUESTION_USAGE,
 	settledUsage,
-	settleQuestion,
 } from "./ask-usage";
 import {
 	ASK_DISABLED_KEY,
@@ -350,29 +349,30 @@ export async function handleQuery(
 
 // ---------- POST /v1/query/ask ----------
 
-export interface QueryAskEnv extends QueryEnv {
-	// Workers AI, for the model call that translates the question.
-	AI: Ai;
+// AiLedgerEnv carries the Workers AI binding, for the model call that
+// translates the question, and the AI budgets' vars.
+export interface QueryAskEnv extends QueryEnv, AiLedgerEnv {
 	// The ask limits. Optional: unset falls back to the constants below.
 	PER_USER_QUERY_ASKS_PER_DAY?: string;
 	PER_IP_QUERY_ASKS_PER_HOUR?: string;
 	GLOBAL_QUERY_ASKS_PER_HOUR?: string;
-	ASK_MONTHLY_BUDGET_USD?: string;
 }
 
-// The ask limits, all counted over `query_asks` rows (ask-usage.ts): one row
-// per question that reaches the model, so a retry is not a second question
-// and a question answered from the answer cache is not one at all.
+// The ask limits, all counted over the `ask` rows of `ai_usage`
+// (ask-usage.ts): one row per question that reaches the model, so a retry is
+// not a second question and a question answered from the answer cache is not
+// one at all.
 //
 //   * Per account, questions in the last 24 hours. Shares the month's budget
 //     between accounts.
 //   * Per IP and global, questions in the last hour. The per-IP one bounds one
 //     visitor holding several accounts. The global one bounds how fast the
 //     month's budget can be spent.
-//   * The monthly budget, in USD, over the current UTC calendar month. The
-//     only one that bounds total spend: Discord accounts are free and IPs
-//     rotate. Usage is priced at ASK_PRICES, and a question in flight counts
-//     at its reservation.
+//
+// None of them bounds total spend: Discord accounts are free and IPs rotate.
+// The AI budgets do (cloud/src/ai-usage.ts): the monthly one is one pool
+// shared with the screenshot and guide classifiers, and Explore ask's daily
+// ceiling bounds what questions take from it in a day.
 //
 // When one refuses, only the ask input stops working; the builder does not
 // spend these. The derivation is in cloud/wrangler.toml above the vars.
@@ -381,13 +381,11 @@ export interface QueryAskEnv extends QueryEnv {
 export const PER_USER_QUERY_ASKS_PER_DAY = 10;
 export const PER_IP_QUERY_ASKS_PER_HOUR = 60;
 export const GLOBAL_QUERY_ASKS_PER_HOUR = 300;
-export const ASK_MONTHLY_BUDGET_USD = 5;
 
 function askLimits(env: QueryAskEnv): {
 	perUserPerDay: number;
 	perIpPerHour: number;
 	globalPerHour: number;
-	monthlyBudgetUsd: number;
 } {
 	return {
 		perUserPerDay: ceilingFrom(
@@ -404,11 +402,6 @@ function askLimits(env: QueryAskEnv): {
 			env.GLOBAL_QUERY_ASKS_PER_HOUR,
 			GLOBAL_QUERY_ASKS_PER_HOUR,
 			"GLOBAL_QUERY_ASKS_PER_HOUR",
-		),
-		monthlyBudgetUsd: ceilingFrom(
-			env.ASK_MONTHLY_BUDGET_USD,
-			ASK_MONTHLY_BUDGET_USD,
-			"ASK_MONTHLY_BUDGET_USD",
 		),
 	};
 }
@@ -446,10 +439,12 @@ function logAskOutcome(outcome: AskOutcome): void {
 // does not refuse it. The off switch still refuses a hit, because turning the
 // feature off covers the answers it gave earlier.
 //
-// A question that passes the limits is reserved in `query_asks` before its
-// first call and settled after its last (ask-usage.ts). A reservation that
-// cannot be written refuses the question: the row is what the monthly budget
-// counts, so a question without one would be spend the budget never sees.
+// A question that passes the limits runs through the AI ledger (runMetered,
+// cloud/src/ai-usage.ts): refused if the month's AI budget or Explore ask's
+// daily ceiling is spent, reserved before its first call and settled after its
+// last. A reservation that cannot be written refuses the question: the row is
+// what the budget counts, so a question without one would be spend the budget
+// never sees.
 //
 // Every refusal carries its own code, so the page can show one line under the
 // input and leave the builder working. The off switch is a 503 with
@@ -543,60 +538,68 @@ export async function handleQueryAsk(
 			"RATE_LIMIT_ASK_GLOBAL",
 		);
 	}
-	if ((await monthToDateCostUsd(env.EVENTS_DB)) >= limits.monthlyBudgetUsd) {
-		return errorResponse(
-			"Asking in plain language is paused until next month",
-			429,
-			cors,
-			"RATE_LIMIT_ASK_BUDGET",
+
+	let metered: MeteredResult<AskOutcome>;
+	try {
+		metered = await runMetered(
+			env,
+			{ feature: "ask", userId, ip, reserved: RESERVED_QUESTION_USAGE },
+			async (ai) => {
+				// The question text, verbatim. A deliberate exception to the
+				// shape-only rule handleQuery follows (issue #380): real
+				// questions are what the eval's test set grows from, and the text
+				// can carry a player's name, so it goes on this route's line and
+				// on no other.
+				setLogField("ask_question", question);
+				const value = await askQuestion(question, {
+					callModel: (inputs) =>
+						ai.run(ASK_MODEL, inputs, {
+							extraHeaders: { "x-session-affinity": ASK_SESSION_AFFINITY },
+						}),
+					loadRoster: (vocabulary) =>
+						vocabulary === "player"
+							? loadPlayerRoster(env.SHARE_DB)
+							: loadTournamentRoster(env.SHARE_DB),
+					today,
+				});
+				return { value, usage: settledUsage(value.usage) };
+			},
 		);
-	}
-
-	let reservation: number;
-	try {
-		reservation = await reserveQuestion(env.EVENTS_DB, userId, ip);
-	} catch (e) {
-		logError("query_ask_reserve_failed", e);
-		return errorResponse(ASK_UNAVAILABLE_MESSAGE, 503, cors, "ASK_UNAVAILABLE");
-	}
-
-	// The question text, verbatim. A deliberate exception to the shape-only
-	// rule handleQuery follows (issue #380): real questions are what the eval's
-	// test set grows from, and the text can carry a player's name, so it goes
-	// on this route's line and on no other.
-	setLogField("ask_question", question);
-
-	let outcome: AskOutcome;
-	try {
-		outcome = await askQuestion(question, {
-			callModel: (inputs) =>
-				env.AI.run(ASK_MODEL, inputs, {
-					extraHeaders: { "x-session-affinity": ASK_SESSION_AFFINITY },
-				}),
-			loadRoster: (vocabulary) =>
-				vocabulary === "player"
-					? loadPlayerRoster(env.SHARE_DB)
-					: loadTournamentRoster(env.SHARE_DB),
-			today,
-		});
 	} catch (e) {
 		// The reservation stands: a call that threw may still have been billed,
 		// and its usage is not known.
 		logError("query_ask_failed", e);
 		return errorResponse(ASK_UNAVAILABLE_MESSAGE, 503, cors, "ASK_UNAVAILABLE");
 	}
-	logAskOutcome(outcome);
-	try {
-		await settleQuestion(
-			env.EVENTS_DB,
-			reservation,
-			settledUsage(outcome.usage),
-		);
-	} catch (e) {
-		// The reservation stands, which over-counts the question. The answer
-		// is still good, so it is still returned.
-		logError("query_ask_settle_failed", e);
+	if (!metered.ok) {
+		switch (metered.refusal) {
+			case "monthly_budget":
+				return errorResponse(
+					"Asking in plain language is paused until next month",
+					429,
+					cors,
+					"RATE_LIMIT_ASK_BUDGET",
+				);
+			case "daily_budget":
+				// No time named: the ceiling resets at midnight UTC, which is a
+				// different hour for every reader.
+				return errorResponse(
+					"Asking in plain language is paused — try again later",
+					429,
+					cors,
+					"RATE_LIMIT_ASK_DAILY",
+				);
+			case "ledger_unavailable":
+				return errorResponse(
+					ASK_UNAVAILABLE_MESSAGE,
+					503,
+					cors,
+					"ASK_UNAVAILABLE",
+				);
+		}
 	}
+	const outcome = metered.value;
+	logAskOutcome(outcome);
 	await writeCachedAnswer(env.SESSIONS_KV, cacheKey, outcome);
 
 	if (outcome.kind === "failed") {

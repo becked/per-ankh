@@ -30,6 +30,36 @@
 export const CLEF_VARIANT = "clef";
 export const CLEF_MODEL = `@cf/cloudflare/${CLEF_VARIANT}` as const;
 
+// USD per million input tokens, from the model pages, read 2026-10-09. Clef
+// bills input only; output tokens are free. The AI ledger (cloud/src/
+// ai-usage.ts) charges the shipped variant's calls at this, and the evals
+// price both variants from it.
+export const CLEF_PRICE_PER_M_INPUT = {
+	"clef-flash": 0.038,
+	clef: 0.24,
+} as const;
+
+// Clef tokenizes an image to at most this many tokens, whatever its size.
+const CLEF_MAX_IMAGE_TOKENS = 1024;
+
+// The most input tokens a request can be billed, which is what the AI ledger
+// reserves before the call. A bound, not a measurement: one token per UTF-8
+// byte of the request's text, plus the cap for each image. A token spans at
+// least one byte, and English text runs near four bytes a token, so the bound
+// leaves room for whatever framing Clef adds around the request. Taken from
+// the request itself because a guide's size is not bounded by GUIDE_TEXT_MAX:
+// that counts typed characters, and link URLs are flattened into the
+// classified text on top of it.
+export function clefReservedInputTokens(
+	request: Record<string, unknown>,
+): number {
+	const { images, ...text } = request;
+	return (
+		new TextEncoder().encode(JSON.stringify(text)).length +
+		CLEF_MAX_IMAGE_TOKENS * (Array.isArray(images) ? images.length : 0)
+	);
+}
+
 // Clef's per-request image limits: 4 MiB encoded and 8 MiB DECODED, the
 // second of which is the binding one. Decoded RGBA bites on non-16:9 shapes —
 // 1920x1080 decodes to 7.91 MiB and squeaks under, 1920x1200 on a 16:10

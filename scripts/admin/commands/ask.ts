@@ -10,17 +10,21 @@
 // KV changes can take 60 seconds or more to reach every location, so a toggle
 // is in effect everywhere within about a minute.
 //
-// `status` also shows the current UTC month's questions and spend, from the
-// `query_asks` table, through the same statement and prices the endpoint's
-// monthly budget uses (cloud/src/query/ask-usage.ts).
+// `status` also shows Workers AI spend from the `ai_usage` table, through the
+// same statements and prices the AI budgets use (cloud/src/ai-usage.ts): the
+// current UTC month for every feature, which is what the monthly budget sums,
+// and the current UTC day for Explore ask and for the classifier features,
+// which is what each daily ceiling sums. Explore ask shares the monthly budget
+// with the screenshot and guide classifiers, so its own spend alone does not
+// say whether it is about to pause.
 
 import { ASK_DISABLED_KEY } from "../../../cloud/src/query/ask";
 import {
-	askCostUsd,
-	MONTH_TO_DATE_SQL,
-	monthToDateUsage,
-	type MonthToDateRow,
-} from "../../../cloud/src/query/ask-usage";
+	dailyCeilingFeatures,
+	spendUsd,
+	USAGE_SINCE_SQL,
+	type UsageRow,
+} from "../../../cloud/src/ai-usage";
 import { confirmYesNo } from "../../lib/confirm";
 import { type CommandOpts, printJson } from "../../lib/cli";
 import { info, ok, warn } from "../../lib/format";
@@ -49,8 +53,9 @@ function printHelp(): void {
 		[
 			"./per-ankh admin ask <subcommand>",
 			"",
-			"  status   Show whether the Explore ask input is on or off, and the",
-			"           current UTC month's questions and spend",
+			"  status   Show whether the Explore ask input is on or off, the current",
+			"           UTC month's Workers AI spend by feature, and Explore ask's and",
+			"           the classifier's spend today",
 			"  off      Switch it off: the endpoint refuses before calling the model",
 			"  on       Switch it back on",
 			"",
@@ -69,24 +74,46 @@ async function isOff(): Promise<boolean> {
 	return keys.some((k) => k.name === ASK_DISABLED_KEY);
 }
 
+// Four decimals: a question costs ~$0.0003 to ~$0.0031, so two decimals show
+// a normal day's spend as $0.00.
+function usd(amount: number): string {
+	return `$${amount.toFixed(4)}`;
+}
+
 async function runStatus(opts: CommandOpts): Promise<void> {
 	const off = await isOff();
-	const [row] = await d1Query<MonthToDateRow>(MONTH_TO_DATE_SQL);
-	const month = monthToDateUsage(row ?? null);
-	const spendUsd = askCostUsd(month.usage);
+	const month = await d1Query<UsageRow>(USAGE_SINCE_SQL.month);
+	const day = await d1Query<UsageRow>(USAGE_SINCE_SQL.day);
+	const monthSpendUsd = spendUsd(month);
+	const askDaySpendUsd = spendUsd(day, dailyCeilingFeatures("ask"));
+	const classifierDaySpendUsd = spendUsd(
+		day,
+		dailyCeilingFeatures("classifier"),
+	);
 	if (opts.json) {
 		printJson({
 			target: getTarget(),
 			ask: off ? "off" : "on",
-			month_questions: month.questions,
-			month_spend_usd: spendUsd,
+			month_spend_usd: monthSpendUsd,
+			month_by_feature: month.map((row) => ({
+				feature: row.feature,
+				units: row.units,
+				spend_usd: spendUsd([row]),
+			})),
+			ask_day_spend_usd: askDaySpendUsd,
+			classifier_day_spend_usd: classifierDaySpendUsd,
 		});
 		return;
 	}
 	info(`Explore ask on ${getTarget()}: ${off ? "OFF" : "on"}`);
-	info(
-		`This month (UTC): ${month.questions} questions, $${spendUsd.toFixed(2)} spent`,
-	);
+	info(`Workers AI this month (UTC): ${usd(monthSpendUsd)} spent`);
+	for (const row of month) {
+		info(
+			`  ${row.feature}: ${row.units} ${row.feature === "ask" ? "questions" : "calls"}, ${usd(spendUsd([row]))}`,
+		);
+	}
+	info(`Explore ask today (UTC): ${usd(askDaySpendUsd)} spent`);
+	info(`Classifier today (UTC): ${usd(classifierDaySpendUsd)} spent`);
 }
 
 async function runOff(opts: CommandOpts): Promise<void> {

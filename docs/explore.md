@@ -92,13 +92,14 @@ These are checked in this order, before any model call.
 - 10 questions per account per 24 hours.
 - 60 per IP address per hour.
 - 300 in total per hour.
-- A $5 budget per calendar month. Each question is first charged at its worst-case cost, then corrected to the real token count once it finishes.
-- Every question that reaches the model is logged in the `query_asks` table. Rows older than 35 days are deleted by the nightly cleanup.
+- A $10 budget per calendar month, shared with the screenshot and guide classifiers: their spend counts against it, and when it is spent the question input pauses until the month turns. Each question is first charged at its worst-case cost, then corrected to the real token count once it finishes.
+- A 50-cent budget per UTC day, for questions only. When it is spent the question input pauses until the next UTC day, and the classifiers keep working.
+- Every question that reaches the model is logged in the `ai_usage` table. Rows older than 35 days are deleted by the nightly cleanup.
 
 ### Admin controls
 
 - `./per-ankh admin ask off|on` turns the feature off or on. When it's off, cached answers are refused too.
-- `./per-ankh admin ask status` shows whether it's on, plus this month's question count and spend.
+- `./per-ankh admin ask status` shows whether it's on, this month's Workers AI spend and call count by feature, and today's spend for Explore ask and for the classifier.
 - `./per-ankh admin cache clear ask` clears the cached answers.
 
 ### Other notes

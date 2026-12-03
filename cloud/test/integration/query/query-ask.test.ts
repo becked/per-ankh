@@ -15,7 +15,9 @@ import {
 } from "../../../src/query/ask";
 import { ASK_CACHE_KEY_ROOT } from "../../../src/query/ask-cache";
 import { RESERVED_QUESTION_USAGE } from "../../../src/query/ask-usage";
-import { sweepQueryAsks } from "../../../src/retention";
+import { sweepAiUsage } from "../../../src/retention";
+import { seedAiUsage } from "../../helpers/ai-usage";
+import { withVar } from "../../helpers/vars";
 import { makeUser, type TestUser } from "../../helpers/builders";
 import { postMultipart, request } from "../../helpers/requests";
 import { buildUploadFormData } from "../../helpers/save-blob";
@@ -99,7 +101,7 @@ beforeEach(async () => {
 	// Most tests ask the same question, and each expects the model to answer it.
 	const cached = await env.SESSIONS_KV.list({ prefix: ASK_CACHE_KEY_ROOT });
 	for (const k of cached.keys) await env.SESSIONS_KV.delete(k.name);
-	await env.SHARE_DB.prepare(`DELETE FROM query_asks`).run();
+	await env.SHARE_DB.prepare(`DELETE FROM ai_usage`).run();
 });
 
 async function ask(
@@ -139,45 +141,13 @@ interface QuestionRow {
 	output_tokens: number;
 }
 
-// The query_asks rows, oldest first: one per question that reached the model.
+// The ai_usage rows, oldest first: one per question that reached the model.
 async function questionRows(): Promise<QuestionRow[]> {
 	const rows = await env.SHARE_DB.prepare(
 		`SELECT input_tokens, cached_input_tokens, output_tokens
-		 FROM query_asks ORDER BY id`,
+		 FROM ai_usage ORDER BY id`,
 	).all<QuestionRow>();
 	return rows.results;
-}
-
-// A question asked earlier, written directly. `age` is a SQLite datetime()
-// modifier, applied to now.
-async function seedQuestion(
-	userId: string,
-	age: string,
-	inputTokens: number,
-): Promise<void> {
-	await env.SHARE_DB.prepare(
-		`INSERT INTO query_asks
-		   (user_id, ip_address, created_at, input_tokens, cached_input_tokens, output_tokens)
-		 VALUES (?, NULL, datetime('now', ?), ?, 0, 0)`,
-	)
-		.bind(userId, age, inputTokens)
-		.run();
-}
-
-// Sets one env var for the length of `body`, as the limit tests below need.
-async function withVar(
-	name: string,
-	value: string,
-	body: () => Promise<void>,
-): Promise<void> {
-	const vars = env as unknown as Record<string, string | undefined>;
-	const before = vars[name];
-	vars[name] = value;
-	try {
-		await body();
-	} finally {
-		vars[name] = before;
-	}
 }
 
 const WONDERS_BY_PLAYER = {
@@ -358,7 +328,7 @@ describe("the limits", () => {
 	});
 
 	it("counts the account's questions over the last 24 hours only", async () => {
-		await seedQuestion(alice.userId, "-25 hours", 9000);
+		await seedAiUsage("ask", alice.userId, "-25 hours", 9000);
 		await withVar("PER_USER_QUERY_ASKS_PER_DAY", "1", async () => {
 			replies = [() => toolReply(WONDERS_BY_PLAYER)];
 			expect((await ask("Who built the Pyramids?")).status).toBe(200);
@@ -430,8 +400,8 @@ describe("the limits", () => {
 	it("refuses once the month's budget is spent, before calling the model", async () => {
 		// 4M uncached input tokens at $0.30/M: $1.20 against a $1 budget.
 		// At the first second of the month, the earliest the budget counts.
-		await seedQuestion(alice.userId, "start of month", 4_000_000);
-		await withVar("ASK_MONTHLY_BUDGET_USD", "1", async () => {
+		await seedAiUsage("ask", alice.userId, "start of month", 4_000_000);
+		await withVar("AI_MONTHLY_BUDGET_USD", "1", async () => {
 			const other = await makeUser();
 			const res = await ask("Who built the Pyramids?", other);
 			expect(res.status).toBe(429);
@@ -442,18 +412,66 @@ describe("the limits", () => {
 		});
 	});
 
-	it("does not count last month's spend against this month", async () => {
-		await env.SHARE_DB.prepare(
-			`INSERT INTO query_asks
-			   (user_id, ip_address, created_at, input_tokens, cached_input_tokens, output_tokens)
-			 VALUES (?, NULL, datetime('now', 'start of month', '-1 day'), 4000000, 0, 0)`,
-		)
-			.bind(alice.userId)
-			.run();
-		await withVar("ASK_MONTHLY_BUDGET_USD", "1", async () => {
+	it("refuses once the classifier has spent the month's budget", async () => {
+		// One pool for every feature. 5M Clef input tokens at $0.24/M: $1.20
+		// against a $1 budget.
+		await seedAiUsage("screenshot", alice.userId, "start of month", 5_000_000);
+		await withVar("AI_MONTHLY_BUDGET_USD", "1", async () => {
+			const res = await ask("Who built the Pyramids?");
+			expect(res.status).toBe(429);
+			expect((await res.json<{ code: string }>()).code).toBe(
+				"RATE_LIMIT_ASK_BUDGET",
+			);
+			expect(calls).toHaveLength(0);
+		});
+	});
+
+	it("does not count a classifier call as a question", async () => {
+		await seedAiUsage("screenshot", alice.userId, "-1 minute", 1);
+		await withVar("PER_USER_QUERY_ASKS_PER_DAY", "1", async () => {
 			replies = [() => toolReply(WONDERS_BY_PLAYER)];
 			expect((await ask("Who built the Pyramids?")).status).toBe(200);
 		});
+	});
+
+	it("does not count last month's spend against this month", async () => {
+		await seedAiUsage(
+			"ask",
+			alice.userId,
+			["start of month", "-1 day"],
+			4_000_000,
+		);
+		await withVar("AI_MONTHLY_BUDGET_USD", "1", async () => {
+			replies = [() => toolReply(WONDERS_BY_PLAYER)];
+			expect((await ask("Who built the Pyramids?")).status).toBe(200);
+		});
+	});
+
+	it("refuses once Explore ask's daily ceiling is spent, before calling the model", async () => {
+		// 2M uncached input tokens at $0.30/M: $0.60 against the 50-cent
+		// default. At the first second of the day, the earliest the ceiling
+		// counts.
+		await seedAiUsage("ask", alice.userId, "start of day", 2_000_000);
+		const other = await makeUser();
+		const res = await ask("Who built the Pyramids?", other);
+		expect(res.status).toBe(429);
+		expect((await res.json<{ code: string }>()).code).toBe(
+			"RATE_LIMIT_ASK_DAILY",
+		);
+		expect(calls).toHaveLength(0);
+	});
+
+	it("does not count classifier spend or yesterday against Explore ask's daily ceiling", async () => {
+		// $1.20 of classifier calls today, and $0.60 of questions yesterday.
+		await seedAiUsage("screenshot", alice.userId, "start of day", 5_000_000);
+		await seedAiUsage(
+			"ask",
+			alice.userId,
+			["start of day", "-1 second"],
+			2_000_000,
+		);
+		replies = [() => toolReply(WONDERS_BY_PLAYER)];
+		expect((await ask("Who built the Pyramids?")).status).toBe(200);
 	});
 });
 
@@ -570,10 +588,10 @@ describe("a model that is down", () => {
 });
 
 describe("retention", () => {
-	it("sweepQueryAsks deletes questions older than 35 days", async () => {
-		await seedQuestion(alice.userId, "-36 days", 1);
-		await seedQuestion(alice.userId, "-34 days", 2);
-		expect(await sweepQueryAsks(env.SHARE_DB)).toBe(1);
+	it("sweepAiUsage deletes questions older than 35 days", async () => {
+		await seedAiUsage("ask", alice.userId, "-36 days", 1);
+		await seedAiUsage("ask", alice.userId, "-34 days", 2);
+		expect(await sweepAiUsage(env.SHARE_DB)).toBe(1);
 		const rows = await questionRows();
 		expect(rows.map((r) => r.input_tokens)).toEqual([2]);
 	});

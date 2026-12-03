@@ -307,6 +307,18 @@ free hygiene alerts:
 Real error-rate alerting (the thing this section originally reached for)
 is deferred to §6.
 
+### 3.7.1. Spend limits (issue #413)
+
+Cloudflare has no account-wide hard cap, so the invoice's ceiling is the sum of one ceiling per product.
+
+- **Workers AI: enforced in code.** `AI_MONTHLY_BUDGET_USD = 10`, `ASK_DAILY_BUDGET_CENTS = 50` and `CLASSIFIER_DAILY_BUDGET_CENTS = 50` in `cloud/wrangler.toml`, read by the ledger in `cloud/src/ai-usage.ts`. The budget window is the UTC calendar month and the invoice runs from the 5th, so one invoice can hold up to twice the monthly budget. `./per-ankh admin ask status` shows the spend. To change a budget without a redeploy, set a secret of the same name, for example `cd cloud && npx wrangler secret put CLASSIFIER_DAILY_BUDGET_CENTS` (add `--env staging` for staging). It takes effect immediately and lasts until the next deploy, which puts the `wrangler.toml` value back. The value must be a whole number of 1 or more. Anything else, `0` included, falls back to the default and logs `read_ceiling_unparseable`.
+- **Workers: dashboard, Billing → Spend limits.** Tripping it rejects every Worker invocation on the account with error 1103 until the limit is raised or the period rolls over: the API, the SvelteKit Worker, staging, and every cron trigger. Enforcement lags metering, so spend can pass the limit. D1, KV, R2 operations and Workers Logs are driven by Worker invocations and are bounded only through this limit; that bound has not been derived and is accepted.
+- **Durable Objects: dashboard, Billing → Spend limits.** No Worker config declares a Durable Object binding, so the lowest accepted value.
+- **A budget alert below the Workers limit.** The limit itself gives no warning. Alerts email and block nothing, and fire a day late because usage is processed daily.
+- **R2 storage has no ceiling.** Uploads are rate-limited per hour and nothing bounds stored bytes.
+
+The dashboard values are not recorded here yet. Record them when they are set, so the configuration is reproducible.
+
 ### 3.8. Pages → SSR Worker domain swap + `/share/*` redirect
 
 Today, `per-ankh.app` is the custom domain on the Pages project named

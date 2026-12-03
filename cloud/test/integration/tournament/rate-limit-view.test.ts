@@ -24,12 +24,13 @@
 // always resolve.
 
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { nanoid } from "nanoid";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { makeTournament } from "../../helpers/builders";
 import { pollUntil } from "../../helpers/poll";
 import { seedEvents, type ReadEventType } from "../../helpers/rate-limit";
+import { withVar } from "../../helpers/vars";
 import {
 	TOURNAMENT_LINK_VIEW_PER_HOUR,
 	TOURNAMENT_LIST_VIEW_PER_HOUR,
@@ -156,28 +157,26 @@ describe("tournament view rate limit", () => {
 // during a live event with `wrangler secret put TOURNAMENT_VIEW_PER_HOUR`
 // instead of a redeploy. Substituting the binding here is what that does.
 describe("tournament view ceiling is env-tunable", () => {
-	const configured = env.TOURNAMENT_VIEW_PER_HOUR;
-	afterEach(() => {
-		env.TOURNAMENT_VIEW_PER_HOUR = configured;
-	});
-
 	it("gates at the env value rather than the compiled-in default", async () => {
 		const t = await makeTournament({
 			slug: "rl-view-tune-a",
 			advanceTo: "swiss-round-1-generated",
 		});
-		env.TOURNAMENT_VIEW_PER_HOUR = "5";
+		await withVar("TOURNAMENT_VIEW_PER_HOUR", "5", async () => {
+			// One below the override — far below the constant either way.
+			const under = "203.0.113.30";
+			await seedEvents("tournament_view", under, 4);
+			await expectOk(await get(`/v1/tournaments/${t.slug}`, { ip: under }));
 
-		// One below the override — far below the constant either way.
-		const under = "203.0.113.30";
-		await seedEvents("tournament_view", under, 4);
-		await expectOk(await get(`/v1/tournaments/${t.slug}`, { ip: under }));
-
-		const at = "203.0.113.31";
-		await seedEvents("tournament_view", at, 5);
-		await expectErrorCode(await get(`/v1/tournaments/${t.slug}`, { ip: at }), {
-			status: 429,
-			code: "RATE_LIMIT_TOURNAMENT_VIEW",
+			const at = "203.0.113.31";
+			await seedEvents("tournament_view", at, 5);
+			await expectErrorCode(
+				await get(`/v1/tournaments/${t.slug}`, { ip: at }),
+				{
+					status: 429,
+					code: "RATE_LIMIT_TOURNAMENT_VIEW",
+				},
+			);
 		});
 	});
 
@@ -189,17 +188,20 @@ describe("tournament view ceiling is env-tunable", () => {
 			slug: "rl-view-tune-b",
 			advanceTo: "swiss-round-1-generated",
 		});
-		env.TOURNAMENT_VIEW_PER_HOUR = "600 per hour";
+		await withVar("TOURNAMENT_VIEW_PER_HOUR", "600 per hour", async () => {
+			const under = "203.0.113.32";
+			await seedEvents("tournament_view", under, TOURNAMENT_VIEW_PER_HOUR - 1);
+			await expectOk(await get(`/v1/tournaments/${t.slug}`, { ip: under }));
 
-		const under = "203.0.113.32";
-		await seedEvents("tournament_view", under, TOURNAMENT_VIEW_PER_HOUR - 1);
-		await expectOk(await get(`/v1/tournaments/${t.slug}`, { ip: under }));
-
-		const at = "203.0.113.33";
-		await seedEvents("tournament_view", at, TOURNAMENT_VIEW_PER_HOUR);
-		await expectErrorCode(await get(`/v1/tournaments/${t.slug}`, { ip: at }), {
-			status: 429,
-			code: "RATE_LIMIT_TOURNAMENT_VIEW",
+			const at = "203.0.113.33";
+			await seedEvents("tournament_view", at, TOURNAMENT_VIEW_PER_HOUR);
+			await expectErrorCode(
+				await get(`/v1/tournaments/${t.slug}`, { ip: at }),
+				{
+					status: 429,
+					code: "RATE_LIMIT_TOURNAMENT_VIEW",
+				},
+			);
 		});
 	});
 
@@ -272,28 +274,23 @@ describe("tournament list rate limit", () => {
 	});
 
 	describe("ceiling is env-tunable", () => {
-		const configured = env.TOURNAMENT_LIST_VIEW_PER_HOUR;
-		afterEach(() => {
-			env.TOURNAMENT_LIST_VIEW_PER_HOUR = configured;
-		});
-
 		it("gates at its own env value, leaving the view ceiling alone", async () => {
 			const t = await makeTournament({
 				slug: "rl-list-tune",
 				advanceTo: "swiss-round-1-generated",
 			});
-			env.TOURNAMENT_LIST_VIEW_PER_HOUR = "5";
+			await withVar("TOURNAMENT_LIST_VIEW_PER_HOUR", "5", async () => {
+				const ip = "203.0.113.55";
+				await seedEvents("tournament_list_view", ip, 5);
+				await expectErrorCode(await get("/v1/tournaments", { ip }), {
+					status: 429,
+					code: "RATE_LIMIT_TOURNAMENT_LIST",
+				});
 
-			const ip = "203.0.113.55";
-			await seedEvents("tournament_list_view", ip, 5);
-			await expectErrorCode(await get("/v1/tournaments", { ip }), {
-				status: 429,
-				code: "RATE_LIMIT_TOURNAMENT_LIST",
+				// Same IP, same moment: the tournament pages are gated by the other
+				// var, which this override didn't touch.
+				await expectOk(await get(`/v1/tournaments/${t.slug}`, { ip }));
 			});
-
-			// Same IP, same moment: the tournament pages are gated by the other
-			// var, which this override didn't touch.
-			await expectOk(await get(`/v1/tournaments/${t.slug}`, { ip }));
 		});
 
 		it("wrangler.toml's configured value is what the gate uses by default", async () => {
@@ -365,28 +362,23 @@ describe("game tournament-link rate limit", () => {
 	// the incident an operator is retuning during, and the two must move
 	// independently or the split they're built on is undone by the fix.
 	describe("ceiling is env-tunable", () => {
-		const configured = env.TOURNAMENT_LINK_VIEW_PER_HOUR;
-		afterEach(() => {
-			env.TOURNAMENT_LINK_VIEW_PER_HOUR = configured;
-		});
-
 		it("gates at its own env value, leaving the view ceiling alone", async () => {
-			env.TOURNAMENT_LINK_VIEW_PER_HOUR = "5";
+			await withVar("TOURNAMENT_LINK_VIEW_PER_HOUR", "5", async () => {
+				const ip = "203.0.113.45";
+				await seedEvents("tournament_link_view", ip, 5);
+				await expectErrorCode(await get(linkPath(), { ip }), {
+					status: 429,
+					code: "RATE_LIMIT_TOURNAMENT_LINK",
+				});
 
-			const ip = "203.0.113.45";
-			await seedEvents("tournament_link_view", ip, 5);
-			await expectErrorCode(await get(linkPath(), { ip }), {
-				status: 429,
-				code: "RATE_LIMIT_TOURNAMENT_LINK",
+				// Same IP, same moment: the tournament pages are gated by another
+				// var, which this override didn't touch.
+				const t = await makeTournament({
+					slug: "rl-link-tune",
+					advanceTo: "swiss-round-1-generated",
+				});
+				await expectOk(await get(`/v1/tournaments/${t.slug}`, { ip }));
 			});
-
-			// Same IP, same moment: the tournament pages are gated by another
-			// var, which this override didn't touch.
-			const t = await makeTournament({
-				slug: "rl-link-tune",
-				advanceTo: "swiss-round-1-generated",
-			});
-			await expectOk(await get(`/v1/tournaments/${t.slug}`, { ip }));
 		});
 
 		it("wrangler.toml's configured value is what the gate uses by default", async () => {

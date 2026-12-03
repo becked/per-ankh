@@ -23,11 +23,12 @@
 //      edge `cf` metadata.
 
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { adoptTrustedFrontend } from "../../src/util";
 import { expectErrorCode, expectOk } from "../helpers/assertions";
 import { makeTournament } from "../helpers/builders";
 import { pollUntil } from "../helpers/poll";
+import { withVar } from "../helpers/vars";
 import { SSR_TRUSTED_TEST_KEY, ssrHeaders } from "../helpers/ssr-identity";
 
 beforeAll(async () => {
@@ -118,11 +119,7 @@ describe("forwarded visitor IP", () => {
 		// The deploy window where the frontend ships forwarding first. Nothing
 		// is trusted, so everything counts the way it did before — including the
 		// key-bearing request, which is now just an ordinary caller.
-		const configured = env.SSR_TRUSTED_KEY;
-		try {
-			// @ts-expect-error — the binding is declared required; unsetting it is
-			// exactly the state under test.
-			delete env.SSR_TRUSTED_KEY;
+		await withVar("SSR_TRUSTED_KEY", undefined, async () => {
 			const visitor = "203.0.113.64";
 
 			await expectOk(
@@ -131,9 +128,7 @@ describe("forwarded visitor IP", () => {
 
 			await expectEventsToReach("tournament_list_view", EGRESS_IP, 1);
 			expect(await countEvents("tournament_list_view", visitor)).toBe(0);
-		} finally {
-			env.SSR_TRUSTED_KEY = configured;
-		}
+		});
 	});
 
 	it("treats a blank key as no key rather than as a match", async () => {
@@ -142,9 +137,7 @@ describe("forwarded visitor IP", () => {
 		// value compares equal to an empty configured one. So this is the case
 		// where forwarding would trust the whole internet: the read has to land
 		// on the caller's own address, and the claimed one has to stay clean.
-		const configured = env.SSR_TRUSTED_KEY;
-		try {
-			env.SSR_TRUSTED_KEY = "";
+		await withVar("SSR_TRUSTED_KEY", "", async () => {
 			const caller = "203.0.113.68";
 			const victim = "203.0.113.69";
 
@@ -157,9 +150,7 @@ describe("forwarded visitor IP", () => {
 
 			await expectEventsToReach("tournament_list_view", caller, 1);
 			expect(await countEvents("tournament_list_view", victim)).toBe(0);
-		} finally {
-			env.SSR_TRUSTED_KEY = configured;
-		}
+		});
 	});
 
 	it("falls back to the egress when a trusted request forwards no address", async () => {
@@ -292,26 +283,22 @@ describe("what a page load costs", () => {
 });
 
 describe("the ceiling is what an over-budget visitor meets", () => {
-	const configured = env.TOURNAMENT_VIEW_PER_HOUR;
-	afterEach(() => {
-		env.TOURNAMENT_VIEW_PER_HOUR = configured;
-	});
-
 	it("429s a server-rendered read once the budget is spent", async () => {
-		env.TOURNAMENT_VIEW_PER_HOUR = "1";
-		const t = await makeTournament({
-			slug: "ssr-entry-gate",
-			advanceTo: "swiss-round-1-generated",
-		});
-		const visitor = "203.0.113.73";
-		const headers = ssrHeaders({ clientIp: visitor });
+		await withVar("TOURNAMENT_VIEW_PER_HOUR", "1", async () => {
+			const t = await makeTournament({
+				slug: "ssr-entry-gate",
+				advanceTo: "swiss-round-1-generated",
+			});
+			const visitor = "203.0.113.73";
+			const headers = ssrHeaders({ clientIp: visitor });
 
-		await expectOk(await get(`/v1/tournaments/${t.slug}`, headers));
-		await expectEventsToReach("tournament_view", visitor, 1);
+			await expectOk(await get(`/v1/tournaments/${t.slug}`, headers));
+			await expectEventsToReach("tournament_view", visitor, 1);
 
-		await expectErrorCode(await get(`/v1/tournaments/${t.slug}`, headers), {
-			status: 429,
-			code: "RATE_LIMIT_TOURNAMENT_VIEW",
+			await expectErrorCode(await get(`/v1/tournaments/${t.slug}`, headers), {
+				status: 429,
+				code: "RATE_LIMIT_TOURNAMENT_VIEW",
+			});
 		});
 	});
 
@@ -319,33 +306,34 @@ describe("the ceiling is what an over-budget visitor meets", () => {
 		// /standings reached directly is a read like any other. It was briefly
 		// exempt for our own SSR Worker; the pair below is what pins that the
 		// two callers now meet the ceiling identically.
-		env.TOURNAMENT_VIEW_PER_HOUR = "1";
-		const t = await makeTournament({
-			slug: "ssr-subresource-gate",
-			advanceTo: "swiss-round-1-generated",
+		await withVar("TOURNAMENT_VIEW_PER_HOUR", "1", async () => {
+			const t = await makeTournament({
+				slug: "ssr-subresource-gate",
+				advanceTo: "swiss-round-1-generated",
+			});
+
+			const direct = "203.0.113.74";
+			await expectOk(
+				await get(`/v1/tournaments/${t.slug}`, directHeaders(direct)),
+			);
+			await expectEventsToReach("tournament_view", direct, 1);
+			await expectErrorCode(
+				await get(
+					`/v1/tournaments/${t.tournamentId}/standings`,
+					directHeaders(direct),
+				),
+				{ status: 429, code: "RATE_LIMIT_TOURNAMENT_VIEW" },
+			);
+
+			const trusted = "203.0.113.75";
+			const headers = ssrHeaders({ clientIp: trusted });
+			await expectOk(await get(`/v1/tournaments/${t.slug}`, headers));
+			await expectEventsToReach("tournament_view", trusted, 1);
+			await expectErrorCode(
+				await get(`/v1/tournaments/${t.tournamentId}/standings`, headers),
+				{ status: 429, code: "RATE_LIMIT_TOURNAMENT_VIEW" },
+			);
 		});
-
-		const direct = "203.0.113.74";
-		await expectOk(
-			await get(`/v1/tournaments/${t.slug}`, directHeaders(direct)),
-		);
-		await expectEventsToReach("tournament_view", direct, 1);
-		await expectErrorCode(
-			await get(
-				`/v1/tournaments/${t.tournamentId}/standings`,
-				directHeaders(direct),
-			),
-			{ status: 429, code: "RATE_LIMIT_TOURNAMENT_VIEW" },
-		);
-
-		const trusted = "203.0.113.75";
-		const headers = ssrHeaders({ clientIp: trusted });
-		await expectOk(await get(`/v1/tournaments/${t.slug}`, headers));
-		await expectEventsToReach("tournament_view", trusted, 1);
-		await expectErrorCode(
-			await get(`/v1/tournaments/${t.tournamentId}/standings`, headers),
-			{ status: 429, code: "RATE_LIMIT_TOURNAMENT_VIEW" },
-		);
 	});
 });
 

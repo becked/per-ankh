@@ -72,6 +72,14 @@ Reads do **not** get a free pass for being read-only: `GET /v1/users/:user_id/st
 - Multiplayer games store `online_id` (Steam/GOG/Epic) per human player in the `player_roster` blob. For anonymous share viewers it is stripped via a deep walk (`stripOnlineIds`/`stripOnlineIdsDeep` in `cloud/src/games.ts`) before the blob is returned; owners keep it. `discord_id`/`username` live only in D1 metadata, never in the share blob. **Never put PII in a log field** — the `PII_KEYS` deny-list in `cloud/src/log.ts` is the last line of defense, not the first.
 - Map pins (`pings`, 2.30.0+) are the only blob field carrying player-authored free text, and the read does not narrow them: a non-owner gets every seat's, like every other blob field. The save writes every seat's pins, including seats that did not write the file. So another player's note text is readable by anyone who can open a public game, with no moderation gate in front of it — unlike a screenshot, which is screened before anything is stored. `handleGameDownload` serves the same text by a second route: the original ZIP, every seat's `<Pings>` included, to any signed-in user once `is_public = 1`. The in-game team gate (`buildTileTooltipPingText`, `HelpText.Game.cs:5325-5332`) is a gate on a live game, where a note is a player's standing plan, and the save does not carry it. `MAX_PINGS` (`cloud/src/schemas/game.ts`) bounds the array at upload — that cap is about unbounded player-authored text, not about who reads it.
 
+## Workers AI spend (`cloud/src/ai-usage.ts`)
+
+The hard ceiling on Workers AI spend (issue #413). Three rules:
+
+- **Every model call goes through `runMetered`.** It checks the budgets, reserves a row in `ai_usage` at the call's worst case, runs the call, and settles the row with the tokens the reply reported. It is the only code that reads the `AI` binding, and `ai-usage.test.ts` fails on a second reader. A new call site takes a new `AiFeature`, a price in `FEATURE_PRICES`, a daily ceiling in `DAILY_CEILING`, and a reservation that is an upper bound on what the call can be billed.
+- **Per-account limits do not bound spend.** Signup is open, so a limit per account multiplies by the number of accounts. The monthly budget is the bound, and it is one pool: a feature that spends it switches the others off until the UTC month turns. Explore ask and the classifier each have a daily ceiling. Abuse of one pauses that feature for the day, and spending the whole pool takes more than one day.
+- **Prices are constants.** `ASK_PRICES` and `CLEF_PRICE_PER_M_INPUT` are read off Cloudflare's pricing pages. A price change makes the ledger wrong until the constant moves, and nothing detects it.
+
 ## Screenshots (`cloud/src/screenshots/`)
 
 User-uploaded game screenshots, screened by a Clef classifier before anything is stored (issue #289). Four rules that aren't visible from the code that enforces them:
