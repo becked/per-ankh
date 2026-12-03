@@ -10,6 +10,7 @@
 
 import { env, SELF } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { withVar } from "../../helpers/vars";
 import { SCREENSHOT_KEY_ROOT } from "../../../src/screenshots/storage";
 
 const KEY = `${SCREENSHOT_KEY_ROOT}jbnaiOVEB-LhyWGpw8ul0/RTwCtAku3jmm1Gc1.webp`;
@@ -54,13 +55,9 @@ describe("GET /v1/dev/images/*", () => {
 	});
 
 	it("is dark without DEV_LOGIN", async () => {
-		const configured = env.DEV_LOGIN;
-		try {
-			delete (env as { DEV_LOGIN?: string }).DEV_LOGIN;
+		await withVar("DEV_LOGIN", undefined, async () => {
 			expect((await devImage(KEY)).status).toBe(404);
-		} finally {
-			(env as { DEV_LOGIN?: string }).DEV_LOGIN = configured;
-		}
+		});
 	});
 
 	it("is dark over HTTPS even with the flag set", async () => {
