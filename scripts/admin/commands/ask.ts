@@ -13,10 +13,11 @@
 // `status` also shows Workers AI spend from the `ai_usage` table, through the
 // same statements and prices the AI budgets use (cloud/src/ai-usage.ts): the
 // current UTC month for every feature, which is what the monthly budget sums,
-// and the current UTC day for Explore ask and for the classifier features,
-// which is what each daily ceiling sums. Explore ask shares the monthly budget
-// with the screenshot and guide classifiers, so its own spend alone does not
-// say whether it is about to pause.
+// and the current UTC day for Explore ask, for the classifier features and for
+// the momentum summary, which is what each daily ceiling sums. Explore ask
+// shares the monthly budget with the screenshot and guide classifiers and the
+// momentum summary, so its own spend alone does not say whether it is about to
+// pause.
 
 import { ASK_DISABLED_KEY } from "../../../cloud/src/query/ask";
 import {
@@ -54,8 +55,8 @@ function printHelp(): void {
 			"./per-ankh admin ask <subcommand>",
 			"",
 			"  status   Show whether the Explore ask input is on or off, the current",
-			"           UTC month's Workers AI spend by feature, and Explore ask's and",
-			"           the classifier's spend today",
+			"           UTC month's Workers AI spend by feature, and the spend today",
+			"           of Explore ask, the classifier and the momentum summary",
 			"  off      Switch it off: the endpoint refuses before calling the model",
 			"  on       Switch it back on",
 			"",
@@ -90,6 +91,10 @@ async function runStatus(opts: CommandOpts): Promise<void> {
 		day,
 		dailyCeilingFeatures("classifier"),
 	);
+	const momentumSummaryDaySpendUsd = spendUsd(
+		day,
+		dailyCeilingFeatures("momentum_summary"),
+	);
 	if (opts.json) {
 		printJson({
 			target: getTarget(),
@@ -102,6 +107,7 @@ async function runStatus(opts: CommandOpts): Promise<void> {
 			})),
 			ask_day_spend_usd: askDaySpendUsd,
 			classifier_day_spend_usd: classifierDaySpendUsd,
+			momentum_summary_day_spend_usd: momentumSummaryDaySpendUsd,
 		});
 		return;
 	}
@@ -114,6 +120,9 @@ async function runStatus(opts: CommandOpts): Promise<void> {
 	}
 	info(`Explore ask today (UTC): ${usd(askDaySpendUsd)} spent`);
 	info(`Classifier today (UTC): ${usd(classifierDaySpendUsd)} spent`);
+	info(
+		`Momentum summary today (UTC): ${usd(momentumSummaryDaySpendUsd)} spent`,
+	);
 }
 
 async function runOff(opts: CommandOpts): Promise<void> {

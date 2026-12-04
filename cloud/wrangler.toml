@@ -371,8 +371,8 @@ CLASSIFIER_DAILY_BUDGET_CENTS = "50"
 # Explore ask's daily ceiling, in whole cents over the UTC calendar day, summed
 # over the `ask` rows only. Without it, enough accounts asking at
 # GLOBAL_QUERY_ASKS_PER_HOUR could spend the month's pool in hours and switch
-# the classifiers off until the month turns; with it they pause Explore ask for
-# the day. A question costs ~$0.0031 with nothing cached and ~$0.0003 at the
+# the classifiers and the momentum summary off until the month turns; with it
+# they pause Explore ask for the day. A question costs ~$0.0031 with nothing cached and ~$0.0003 at the
 # cached share the eval saw (the costs are below), so 50 cents is ~160
 # questions with nothing cached, ~1,700 cached, and ~40 at the worst-case
 # reservation. With the classifier's 50 and the momentum summary's 50 below,
