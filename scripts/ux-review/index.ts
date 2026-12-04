@@ -17,8 +17,8 @@
 //                content without a session: / , /games/[id] (14 tabs),
 //                /games/[id]/map, /games/[id]/screenshots, /users/[user_id]
 //                (3 tabs, plus Screenshots and Guides on a profile that has
-//                them), /guides/[slug]. Everything else redirects to
-//                /?next=… .
+//                them), /guides/[slug]. Everything else answers 401
+//                with the sign-in card in place of the page.
 //
 //   Signed in  — the same browser with a real session cookie minted for a
 //                local user (the local ADMIN_DISCORD_ID user by default, so

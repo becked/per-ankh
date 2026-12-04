@@ -269,7 +269,7 @@
 							onclick={handleSignOut}
 							disabled={signingOut}
 						>
-							{signingOut ? "Signing out…" : "Sign out"}
+							Sign out
 						</button>
 					{/if}
 				</div>

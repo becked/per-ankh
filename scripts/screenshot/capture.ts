@@ -95,16 +95,18 @@ async function capturePage(
 						? "status 404 — this origin's data doesn't hold the subject. " +
 							"Staging's D1/R2 is a hand-made clone (`./per-ankh staging " +
 							"reclone`), so a page prod serves can be missing here."
-						: `status ${resp ? resp.status() : "none"}`,
+						: resp && resp.status() === 401
+							? "status 401 — the sign-in card. Is this page public?"
+							: `status ${resp ? resp.status() : "none"}`,
 			},
 		};
 	}
 
-	// Two redirects that answer 200 and would otherwise be screenshotted as
-	// if they were the page: the app's own sign-in gate (`/?next=…`), and
-	// Cloudflare Access bouncing an untokened request to its login, which
-	// leaves the origin entirely. Anything else is a normal redirect and goes
-	// into the manifest as `landed` — see PAGES on the profile permalink.
+	// Cloudflare Access bounces an untokened request to its login. That
+	// answers 200 and leaves the origin entirely, so it would otherwise be
+	// screenshotted as if it were the page. Anything else is a normal redirect
+	// and goes into the manifest as `landed` — see PAGES on the profile
+	// permalink.
 	const landedUrl = new URL(page.url());
 	if (landedUrl.origin !== new URL(baseUrl).origin) {
 		return {
@@ -117,14 +119,6 @@ async function capturePage(
 		};
 	}
 	const landed = landedUrl.pathname;
-	if (landed === "/" && spec.route !== "/") {
-		return {
-			shot: {
-				...base,
-				error: "redirected to the landing page — is this page public?",
-			},
-		};
-	}
 
 	await settle(page);
 	return {

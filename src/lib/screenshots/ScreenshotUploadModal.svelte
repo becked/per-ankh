@@ -29,8 +29,8 @@
 	// with a black outline rather than as a surface.
 	//
 	// z-[80]/[81] sits above the page's popovers (z-50) and below the confirm
-	// dialog (z-[90]) and the toasts (z-[100]), neither of which this opens
-	// but both of which outrank it.
+	// dialog (z-[90]), the sign-in dialog (z-[92]) and the toasts (z-[100]).
+	// The uploader opens the sign-in dialog on a 401, over this modal.
 	import { Dialog } from "bits-ui";
 	import type { Snippet } from "svelte";
 	import type { UploadedScreenshot } from "$lib/api-cloud";

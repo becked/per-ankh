@@ -19,8 +19,7 @@
 // the next page load.
 import type { UserMe } from "$lib/api-cloud";
 
-export interface SignInHint {
-	user_id: string;
+interface SignInHint {
 	display_name: string;
 	avatar_url: string;
 }
@@ -54,18 +53,11 @@ function parseHint(raw: string | null): SignInHint | null {
 	try {
 		const value: unknown = JSON.parse(raw);
 		if (typeof value !== "object" || value === null) return null;
-		const { user_id, display_name, avatar_url } = value as Record<
-			string,
-			unknown
-		>;
-		if (
-			typeof user_id !== "string" ||
-			typeof display_name !== "string" ||
-			typeof avatar_url !== "string"
-		) {
+		const { display_name, avatar_url } = value as Record<string, unknown>;
+		if (typeof display_name !== "string" || typeof avatar_url !== "string") {
 			return null;
 		}
-		return { user_id, display_name, avatar_url };
+		return { display_name, avatar_url };
 	} catch {
 		return null;
 	}
@@ -78,7 +70,6 @@ export function syncSignInHint(user: UserMe | null): void {
 	if (signedOutHere) return;
 	if (user) {
 		const hint: SignInHint = {
-			user_id: user.user_id,
 			display_name: user.display_name,
 			avatar_url: user.avatar_url,
 		};

@@ -1093,7 +1093,7 @@ sequenceDiagram
         SSR-->>B: SvelteKit 404 page
     else row.is_public = 0
         API-->>SSR: 401 UNAUTHORIZED
-        SSR-->>B: 303 /login?next=/games/abc
+        SSR-->>B: 401, sign-in card at /games/abc
     else row.is_public = 1
         API->>API: isScraperUA(UA)?
         alt non-scraper
@@ -1117,7 +1117,7 @@ sequenceDiagram
 						<li><strong>1-2.</strong> SSR route loads. <code>handleFetch</code> sees no Cookie header and doesn't forward anything.</li>
 						<li><strong>3.</strong> Cross-origin fetch from SSR (per-ankh.app) to API (api.per-ankh.app). Both are Cloudflare-internal but they're separate Workers — the request still goes through normal CORS gates.</li>
 						<li><strong>4-5.</strong> Worker resolves <code>session = null</code>. D1 lookup pulls the bare access-control flags (no blob yet — cheap if we're going to deny).</li>
-						<li><strong>6-7.</strong> Existence isn't disclosed for private games: anonymous + private returns 401 (frontend bounces to login), signed-in + private + non-owner returns 403 (covered in F7). Public path continues.</li>
+						<li><strong>6-7.</strong> Existence isn't disclosed for private games: anonymous + private returns 401 (the frontend renders the sign-in card at the same URL), signed-in + private + non-owner returns 403 (covered in F7). Public path continues.</li>
 						<li><strong>8-9.</strong> Scraper UA exemption — Discord/Slack/Twitter etc. skip rate limiting <em>and</em> the audit log. F-03 in the security review flags both the spoofability and the audit-log gap.</li>
 						<li><strong>10.</strong> Rate-limit check via D1 events table — global per-IP (not per-POP), so a determined scraper can't shard across Cloudflare colos.</li>
 						<li><strong>11-13.</strong> R2 fetch, decompress with cap, JSON parse, recursive PII strip. The deep walk catches <code>online_id</code> wherever the schema may put it in the future, not just in <code>player_roster</code>.</li>
@@ -1358,7 +1358,7 @@ sequenceDiagram
         else anonymous
             API-->>B: 401 UNAUTHORIZED
         end
-        Note over B: 401 → frontend redirects /login?next=
+        Note over B: 401 → frontend renders<br/>the sign-in card in place
     else !owner & is_public
         Note over API: PUBLIC VIEWER PATH<br/>(F4 commentary applies)
         API->>API: scraper UA check<br/>per-IP rate limit (anon)<br/>audit event anon_read
@@ -1373,7 +1373,7 @@ sequenceDiagram
 					<ol>
 						<li><strong>1-3.</strong> Same endpoint serves three distinct response shapes. The lookup is always the same minimal-cost D1 read first.</li>
 						<li><strong>4-7.</strong> Owner path: response includes a server-injected <code>is_public</code> flag (present iff isOwner). The frontend uses the field's presence — not a separate request — to know whether to render the visibility-toggle sidebar. <code>private, no-store</code> means any post-mutation reload sees fresh state without invalidation calls.</li>
-						<li><strong>8-12.</strong> Anonymous + private returns 401 (so the frontend can bounce to login); signed-in non-owner of a private game gets 403 (existence acknowledged, access denied — they presumably typed the URL deliberately).</li>
+						<li><strong>8-12.</strong> Anonymous + private returns 401 (so the frontend can render the sign-in card in place); signed-in non-owner of a private game gets 403 (existence acknowledged, access denied — they presumably typed the URL deliberately).</li>
 						<li><strong>13-17.</strong> Public viewer path is the same logic as F4. The cache key varies on Cookie so signed-in non-owners get their own cache entries, separate from anonymous cache entries — protects against an anonymous response being served to a signed-in user (and vice versa).</li>
 					</ol>
 

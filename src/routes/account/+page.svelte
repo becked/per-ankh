@@ -548,7 +548,7 @@
 							disabled={loggingOut}
 							class="cursor-pointer rounded bg-surface-raised px-3 py-1 text-sm text-tan transition-colors hover:bg-surface-raised-hover disabled:opacity-50"
 						>
-							{loggingOut ? "Signing out…" : "Sign out"}
+							Sign out
 						</button>
 					</div>
 				</div>

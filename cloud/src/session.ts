@@ -113,7 +113,7 @@ export async function sessionFromRequest(
 // per-ankh.app. Without an explicit Domain, the cookie is scoped to
 // api.per-ankh.app only, which means the browser never sends it to
 // per-ankh.app — so SSR loads of authenticated pages see no auth and
-// have to redirect to /login on every hard refresh.
+// render the sign-in card on every hard refresh.
 //
 // Setting Domain=per-ankh.app shares the cookie across both subdomains.
 // The SSR Worker can then read it on hard refresh and forward it to the

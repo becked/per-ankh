@@ -113,6 +113,17 @@ export const TOGGLE_ITEM_CLASS = `${TOGGLE_ITEM_SIZE_CLASS} text-tan transition-
 export const STICKY_TOOLBAR_CLASS =
 	"sticky top-1 z-10 flex w-fit items-center rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
 
+// A site-wide strip under the header: SteamAwardsStrip and the signed-out
+// banner ($lib/auth/SignedOutBanner.svelte). The caller adds its own gap and
+// wrapping. SITE_STRIP_CLOSE_BTN sits absolutely at the right edge, so the
+// strip's content centres on the full width, and the equal px-10 keeps the
+// content clear of it.
+export const SITE_STRIP_CLASS =
+	"relative flex shrink-0 items-center justify-center border-b border-black bg-surface-raised px-10 py-1.5 text-sm";
+
+export const SITE_STRIP_CLOSE_BTN =
+	"absolute right-4 top-1/2 -translate-y-1/2 px-1 text-lg leading-none text-tan opacity-60 hover:opacity-100";
+
 // ─── The framed table ────────────────────────────────────────────────
 //
 // The framed-box table treatment the tournament match table introduced and

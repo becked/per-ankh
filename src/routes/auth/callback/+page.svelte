@@ -83,31 +83,33 @@
 			style="background-color: rgb(var(--color-surface));"
 		>
 			<h3 class="mb-3 text-base font-bold text-tan">Sign in</h3>
-			<div
-				class="rounded-lg p-3"
-				style="background-color: rgb(var(--color-surface-raised));"
-			>
-				{#if status.kind === "loading"}
-					<p class="text-xs text-gray-400">Signing in…</p>
-				{:else if status.kind === "success"}
-					<p class="text-xs text-tan">
-						Signed in as
-						<span class="font-bold">{status.displayName}</span>.
-					</p>
-					<p class="mt-1 text-xs text-gray-400">Redirecting…</p>
-				{:else}
-					<p class="text-xs font-bold text-red-400">Sign-in failed</p>
-					<p class="mt-2 break-words text-xs text-gray-400">
-						{status.message}
-					</p>
-					<a
-						href={resolve("/")}
-						class="mt-3 inline-block rounded bg-brown px-3 py-1 text-xs text-tan hover:bg-orange"
-					>
-						Try again
-					</a>
-				{/if}
-			</div>
+			<!-- Nothing below the heading until the callback answers: the page
+			     shows no in-progress line. -->
+			{#if status.kind !== "loading"}
+				<div
+					class="rounded-lg p-3"
+					style="background-color: rgb(var(--color-surface-raised));"
+				>
+					{#if status.kind === "success"}
+						<p class="text-xs text-tan">
+							Signed in as
+							<span class="font-bold">{status.displayName}</span>.
+						</p>
+						<p class="mt-1 text-xs text-gray-400">Redirecting…</p>
+					{:else}
+						<p class="text-xs font-bold text-red-400">Sign-in failed</p>
+						<p class="mt-2 break-words text-xs text-gray-400">
+							{status.message}
+						</p>
+						<a
+							href={resolve("/")}
+							class="mt-3 inline-block rounded bg-brown px-3 py-1 text-xs text-tan hover:bg-orange"
+						>
+							Try again
+						</a>
+					{/if}
+				</div>
+			{/if}
 		</div>
 	</div>
 </div>

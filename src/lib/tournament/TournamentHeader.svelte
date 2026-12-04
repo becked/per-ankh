@@ -10,7 +10,6 @@
 		TournamentDetail,
 		UserMe,
 	} from "$lib/api-cloud";
-	import { signInDialog } from "$lib/auth/sign-in";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import { formatShortDate } from "$lib/utils/formatting";
@@ -309,21 +308,8 @@
 						Start tournament
 					</button>
 				{/if}
-				{#if canSignUp && user}
+				{#if canSignUp}
 					<SignupPopover {tournament} {user} {busy} />
-				{:else if canSignUp}
-					<!-- SignupPopover's trigger, for a viewer who has to sign in first. -->
-					<button
-						type="button"
-						class="whitespace-nowrap rounded border border-tan px-3 py-1.5 text-xs text-tan disabled:opacity-50"
-						disabled={busy}
-						onclick={() =>
-							signInDialog({
-								reason: "Sign in to sign up for this tournament.",
-							})}
-					>
-						Sign up
-					</button>
 				{/if}
 			</div>
 		{:else if hero.kind === "in-progress"}
