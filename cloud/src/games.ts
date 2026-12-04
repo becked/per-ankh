@@ -1194,6 +1194,45 @@ function buildPlayerUnitsProducedStatements(
 	return statements;
 }
 
+// Achievements earned (PlayerAchievementInfo wire shape, parser 2.32.0+:
+// { player_xml_id, achievement, turn }). One row per seat per id, which is the
+// grain derivePlayerAchievements emits — it merges a seat's queued and logged
+// copies of an id into one row — so the primary key never collides inside one
+// upload. A blob below 2.32.0 carries no array and writes no rows.
+//
+// Four columns, so TECH_LAW_ROWS_PER_INSERT is the chunk, as for the unit
+// rows above.
+function buildPlayerAchievementStatements(
+	db: QueryableD1,
+	gameId: string,
+	blob: FullGameData,
+): D1PreparedStatement[] {
+	const earned = (blob.player_achievements ?? []) as Array<{
+		player_xml_id: number;
+		achievement: string;
+		turn: number | null;
+	}>;
+	if (earned.length === 0) return [];
+
+	const columns = ["game_id", "player_index", "achievement", "turn"];
+	const statements: D1PreparedStatement[] = [];
+
+	for (const chunk of chunked(earned, TECH_LAW_ROWS_PER_INSERT)) {
+		const sql = buildMultiRowInsert(
+			"player_achievements",
+			columns,
+			chunk.length,
+		);
+		const bindings: unknown[] = [];
+		for (const a of chunk) {
+			bindings.push(gameId, a.player_xml_id, a.achievement, a.turn);
+		}
+		statements.push(db.prepare(sql).bind(...bindings));
+	}
+
+	return statements;
+}
+
 function buildLawEventStatements(
 	db: QueryableD1,
 	gameId: string,
@@ -2322,6 +2361,11 @@ export async function handleGameUpload(
 		gameId,
 		blob,
 	);
+	const achievementStmts = buildPlayerAchievementStatements(
+		env.SHARE_DB,
+		gameId,
+		blob,
+	);
 
 	const allStatements: D1PreparedStatement[] = [
 		env.SHARE_DB.prepare(gameRow.sql).bind(...gameRow.bindings),
@@ -2333,6 +2377,7 @@ export async function handleGameUpload(
 		...lawStmts,
 		...wonderStmts,
 		...unitStmts,
+		...achievementStmts,
 	];
 
 	// Restore tournament_matches.game_id for any matches that referenced this
@@ -4413,6 +4458,9 @@ export async function handleAdminReindex(
 		env.SHARE_DB.prepare(
 			"DELETE FROM player_units_produced WHERE game_id = ?",
 		).bind(gameId),
+		env.SHARE_DB.prepare(
+			"DELETE FROM player_achievements WHERE game_id = ?",
+		).bind(gameId),
 		...buildSummaryStatements(env.SHARE_DB, {
 			gameId,
 			blob,
@@ -4426,6 +4474,7 @@ export async function handleAdminReindex(
 		...buildWonderEventStatements(env.SHARE_DB, gameId, blob),
 		...buildWonderPoolStatements(env.SHARE_DB, gameId, blob),
 		...buildPlayerUnitsProducedStatements(env.SHARE_DB, gameId, blob),
+		...buildPlayerAchievementStatements(env.SHARE_DB, gameId, blob),
 	];
 
 	try {

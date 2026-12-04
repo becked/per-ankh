@@ -70,6 +70,7 @@ import {
 } from "./games";
 import type { GamesEnv } from "./games";
 import { handleGameCard } from "./og-card/handler";
+import { handleUserAchievements } from "./achievements";
 import {
 	handleChallengeDetail,
 	handleChallengeList,
@@ -1431,6 +1432,19 @@ const ROUTES: RouteSpec[] = [
 		route: "GET /v1/users/:user_id/stats/records",
 		handler: (r, e, m, c) => handleUserRecords(m![1], r, e, c),
 		staleTolerant: true,
+	},
+	// The achievements the user earned across the same corpus — the profile
+	// "Achievements" tab's lazy payload. Same visibility rules and ?scope= as
+	// the stats bundle, read straight from player_achievements rather than
+	// cached, since it is one grouped SELECT.
+	{
+		method: "GET",
+		match: {
+			kind: "regex",
+			regex: /^\/v1\/users\/([A-Za-z0-9_-]{21})\/achievements$/,
+		},
+		route: "GET /v1/users/:user_id/achievements",
+		handler: (r, e, m) => handleUserAchievements(m![1], r, e),
 	},
 	// Public recent videos merged across the user's linked channels — feeds
 	// the profile "Videos" tab. Passes ctx so the cache can refresh in the

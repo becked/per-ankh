@@ -116,6 +116,19 @@ npm run bake:ping-types        # ping-types.ts (the seven map-pin kinds IN PING.
                                # bake:power-tiers; the bake FAILS if indices 5 and 6 stop
                                # being PING_NOTE / PING_IMPROVEMENT, because a reordered
                                # file would silently remap every stored pin)
+npm run bake:achievements      # achievements.ts (each achievement's English name, help text
+                               # and <IconName>, in achievement.xml order then the scenario
+                               # overlays — the profile's Achievements tab) +
+                               # achievement-log-titles.ts (every language's "Achievement
+                               # Unlocked: {title}" prefix and title → id, which the parser
+                               # needs because the log line carries no id). Two modules so
+                               # the ten-language table rides only in the parser's worker
+                               # chunk. Reads mod text files too: the scenario titles ship
+                               # in Mods/*/Infos/preload-text-add.xml. Also writes
+                               # cloud/src/generated/achievement-count.ts, the count the
+                               # Worker's blob schema bounds player_achievements by.
+                               # FAILS on an unknown {token} in achievement text ({gt} is
+                               # the only one decoded)
 npm run bake:power-tiers       # power-tiers.ts (military-power comparison tiers)
 npm run bake:cognomens         # cognomens.ts (cognomen → legitimacy + display string)
 npm run bake:trait-names       # trait-names.ts (TRAIT_NAMES override table — 105 of the 306

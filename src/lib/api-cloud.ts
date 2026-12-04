@@ -180,6 +180,11 @@ export interface UserProfile {
 	// visitor. The owner gets the tab regardless, since it is where they start
 	// a guide. The list loads lazily via GET /v1/users/:id/guides.
 	has_guides: boolean;
+	// Whether this user earned an achievement in any game the viewer can see —
+	// the Achievements tab's trigger. Read over the "all" scope, so it does not
+	// move with the scope row. The rows load lazily via
+	// GET /v1/users/:id/achievements.
+	has_achievements: boolean;
 }
 
 export interface UserMe {
@@ -962,11 +967,32 @@ function adminFilterParams(filter?: AdminGameFilterParams): URLSearchParams {
 	return qs;
 }
 
+// One achievement the user earned across the profile's in-scope games
+// (GET /v1/users/:user_id/achievements): how many of those games earned it,
+// and the first of them by save date. `first` carries the raw title fields
+// formatGameTitle reads; its `turn` is null when the save still held the
+// achievement queued, which records no turn.
+export interface EarnedAchievement {
+	achievement: string;
+	game_count: number;
+	first: {
+		game_id: string;
+		game_name: string | null;
+		display_name: string | null;
+		user_nation: string | null;
+		total_turns: number;
+		save_date: string | null;
+		turn: number | null;
+	};
+}
+
 // How a stats selection is spelled, for the two endpoints each corpus serves:
 // the chart bundle and its record boards. One spelling rather than two,
 // because the Worker answers both from one cache key — a divergence here would
 // be a second spelling of one entry, and the kind that only shows up as a
-// doubled aggregation.
+// doubled aggregation. The profile's achievements read is a third caller of
+// userStatsQuery. It takes the same scope selection as the bundle, and the
+// Worker does not cache it.
 //
 // Each component is omitted at its default, so the default view has one
 // canonical URL and therefore one edge-cache entry rather than several
@@ -1969,6 +1995,22 @@ export const cloudApi = {
 			opts,
 		);
 		return res.json() as Promise<RecordsBundle>;
+	},
+
+	// The achievements the user earned on their own seat, over the same scope
+	// selection as the bundle — the profile's Achievements tab, fetched when it
+	// opens. Uncached on the Worker: one grouped read of the user's games.
+	getUserAchievements: async (
+		userId: string,
+		opts?: CallOpts & { scope?: UserScope },
+	): Promise<EarnedAchievement[]> => {
+		const res = await request(
+			`/users/${userId}/achievements${userStatsQuery(opts?.scope)}`,
+			opts,
+		);
+		return (
+			await (res.json() as Promise<{ achievements: EarnedAchievement[] }>)
+		).achievements;
 	},
 
 	// Aggregate ChartBundleCore over the whole public corpus — feeds /stats.

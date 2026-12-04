@@ -15,4 +15,5 @@ export { deriveImprovementData } from "./improvement-data.js";
 export { deriveMapTiles } from "./map-tiles.js";
 export { deriveGameReligions } from "./game-religions.js";
 export { derivePlayerWonders } from "./player-wonders.js";
+export { derivePlayerAchievements } from "./player-achievements.js";
 export { deriveStoryEvents } from "./story-events.js";

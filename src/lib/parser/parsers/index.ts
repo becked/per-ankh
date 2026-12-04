@@ -31,6 +31,7 @@ import {
 import { parseFamilies, familyToRow } from "./families.js";
 import { parseMatchMetadata, parseTeamAssignments } from "./match-metadata.js";
 import {
+	parseAchievementsUnlocked,
 	parseLaws,
 	parsePlayerCouncil,
 	parsePlayerGoals,
@@ -89,6 +90,7 @@ import {
 	deriveImprovementData,
 	deriveLawAdoptionHistory,
 	deriveMapTiles,
+	derivePlayerAchievements,
 	derivePlayerHistory,
 	derivePlayerWonders,
 	deriveStoryEvents,
@@ -152,6 +154,7 @@ export function extractAllGameData(
 	const laws = parseLaws(root);
 	const playerCouncils = parsePlayerCouncil(root);
 	const playerGoals = parsePlayerGoals(root);
+	const achievementsUnlocked = parseAchievementsUnlocked(root);
 	const playerResources = parsePlayerResources(root);
 	const projectsProduced = parseProjectsProduced(root);
 	const religions = parseReligions(root);
@@ -238,6 +241,10 @@ export function extractAllGameData(
 		tiles,
 		tileOwnership,
 		players,
+	);
+	const playerAchievements = derivePlayerAchievements(
+		achievementsUnlocked,
+		eventLogs,
 	);
 	const storyEvents = deriveStoryEvents(
 		eventStories,
@@ -371,6 +378,7 @@ export function extractAllGameData(
 		player_resources: playerResourcesWire,
 		projects_produced: projectsProducedWire,
 		player_goals: playerGoalsWire,
+		player_achievements: playerAchievements,
 		player_councils: playerCouncilsWire,
 		story_events: storyEvents,
 		memory_data: memoryDataWire,

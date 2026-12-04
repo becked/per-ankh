@@ -24,9 +24,10 @@
 // avatar, or timestamps. Result cap defaults to 10, max 20.
 
 import * as v from "valibot";
+import { earnedRowsSql } from "./achievements";
 import { buildAvatarUrl } from "./auth";
 import { countEventsSince } from "./games";
-import { noChallengeRunsSql } from "./games-scope";
+import { buildUserScopeWhere, noChallengeRunsSql } from "./games-scope";
 import { PUBLISHED_WHERE } from "./guides/handlers";
 import { displayNameSql } from "./identity";
 import { logError } from "./log";
@@ -463,8 +464,10 @@ async function buildUserProfile(
 	// games" line reads this same number (yourSeason, src/routes/+page.ts), so
 	// it narrows along with it.
 	const session = await sessionFromRequest(env, request);
-	const vis = session?.data.user_id === userId ? "" : " AND is_public = 1";
+	const viewerOwnsTarget = session?.data.user_id === userId;
+	const vis = viewerOwnsTarget ? "" : " AND is_public = 1";
 	const noRuns = ` AND ${noChallengeRunsSql()}`;
+	const allScope = buildUserScopeWhere({ scope: "all", viewerOwnsTarget });
 	const [
 		countsRow,
 		nationRow,
@@ -473,6 +476,7 @@ async function buildUserProfile(
 		participationRow,
 		screenshotsRow,
 		guidesRow,
+		achievementsRow,
 	] = await Promise.all([
 		env.SHARE_DB.prepare(
 			`SELECT COUNT(*) AS total,
@@ -590,6 +594,31 @@ async function buildUserProfile(
 		)
 			.bind(userId)
 			.first<{ has_guides: number }>(),
+		// Has this user earned an achievement in a game THIS VIEWER can see —
+		// the Achievements tab's trigger, with the rows themselves loading
+		// lazily via GET /v1/users/:id/achievements when the tab opens. That
+		// read is scoped by the profile's scope row; this one reads the "all"
+		// scope, because every selection the row offers is a subset of it. So
+		// a false here is a tab that would be empty under every scope.
+		//
+		// earnedRowsSql is that read's FROM clause, shared for the reason the
+		// match half shares USER_MATCHES_WHERE: one rule, so the flag can't
+		// disagree with the payload. Like has_screenshots it varies by viewer,
+		// since a visitor's corpus is the public games only.
+		//
+		// Index-backed, no table scan (verified with EXPLAIN QUERY PLAN):
+		// idx_games_user (0002) for the user's games, idx_summaries_uploader
+		// (0053) for each game's seat, and player_achievements' primary key
+		// (0063) for the probe. An EXISTS, so it stops at the first row. A user
+		// with no achievements costs one probe per game, bounded by their own
+		// game count.
+		env.SHARE_DB.prepare(
+			`SELECT EXISTS (
+			          SELECT 1 FROM ${earnedRowsSql(allScope.clause)}
+			        ) AS has_achievements`,
+		)
+			.bind(userId, ...allScope.binds)
+			.first<{ has_achievements: number }>(),
 	]);
 
 	return {
@@ -611,6 +640,7 @@ async function buildUserProfile(
 		tournament_participant: (participationRow?.participates ?? 0) === 1,
 		has_screenshots: (screenshotsRow?.has_screenshots ?? 0) === 1,
 		has_guides: (guidesRow?.has_guides ?? 0) === 1,
+		has_achievements: (achievementsRow?.has_achievements ?? 0) === 1,
 	};
 }
 
