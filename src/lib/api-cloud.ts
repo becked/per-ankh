@@ -962,15 +962,6 @@ function adminFilterParams(filter?: AdminGameFilterParams): URLSearchParams {
 	return qs;
 }
 
-// How a stats selection is spelled, for the two endpoints each corpus serves:
-// the chart bundle and its record boards. One spelling rather than two,
-// because the Worker answers both from one cache key — a divergence here would
-// be a second spelling of one entry, and the kind that only shows up as a
-// doubled aggregation.
-//
-// Each component is omitted at its default, so the default view has one
-// canonical URL and therefore one edge-cache entry rather than several
-// spellings of one bundle.
 // One achievement the user earned across the profile's in-scope games
 // (GET /v1/users/:user_id/achievements): how many of those games earned it,
 // and the first of them by save date. `first` carries the raw title fields
@@ -990,6 +981,17 @@ export interface EarnedAchievement {
 	};
 }
 
+// How a stats selection is spelled, for the two endpoints each corpus serves:
+// the chart bundle and its record boards. One spelling rather than two,
+// because the Worker answers both from one cache key — a divergence here would
+// be a second spelling of one entry, and the kind that only shows up as a
+// doubled aggregation. The profile's achievements read is a third caller of
+// userStatsQuery. It takes the same scope selection as the bundle, and the
+// Worker does not cache it.
+//
+// Each component is omitted at its default, so the default view has one
+// canonical URL and therefore one edge-cache entry rather than several
+// spellings of one bundle.
 function userStatsQuery(scope?: UserScope): string {
 	return scope != null && scope !== "all"
 		? `?scope=${encodeURIComponent(String(scope))}`

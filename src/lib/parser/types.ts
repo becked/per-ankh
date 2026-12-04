@@ -412,12 +412,6 @@ export interface PlayerGoalInfo {
 }
 
 /**
- * One filled council seat at the final turn, from the Player node's
- * `<CouncilCharacter>` map. PARSER_VERSION 2.24.0+; absent on older blobs,
- * where who sits on a council is UNKNOWN rather than nobody. A seat nobody
- * holds is simply not written, so every row here is a filled seat.
- */
-/**
  * One achievement a player earned in this game, whichever of the save's two
  * records it came from (derive/player-achievements.ts). `turn` is the turn of
  * the log line that recorded its delivery, and null for an id the save still
@@ -430,6 +424,12 @@ export interface PlayerAchievementInfo {
 	turn: number | null;
 }
 
+/**
+ * One filled council seat at the final turn, from the Player node's
+ * `<CouncilCharacter>` map. PARSER_VERSION 2.24.0+; absent on older blobs,
+ * where who sits on a council is UNKNOWN rather than nobody. A seat nobody
+ * holds is simply not written, so every row here is a filled seat.
+ */
 export interface PlayerCouncilInfo {
 	player_xml_id: number;
 	/** COUNCIL_* zType — the seat. */
