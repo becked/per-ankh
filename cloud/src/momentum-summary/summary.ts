@@ -35,12 +35,11 @@ import {
 	momentumSwings,
 	type MomentumSwing,
 } from "../momentum-swings";
+import type { AiPrices, AiUsage } from "../ai-usage";
 import {
 	ASK_MODEL_PRICES,
 	ASK_MODELS,
 	readModelReply,
-	type AskPrices,
-	type AskUsage,
 	type ModelReply,
 	type ReasoningEffort,
 } from "../query/ask";
@@ -64,7 +63,7 @@ import {
 // takes its unknown-model overload, as ASK_MODEL is.
 const SHIPPED_MODEL: keyof typeof ASK_MODELS = "flash";
 export const SUMMARY_MODEL: string = ASK_MODELS[SHIPPED_MODEL];
-export const SUMMARY_PRICES: AskPrices = ASK_MODEL_PRICES[SHIPPED_MODEL];
+export const SUMMARY_PRICES: AiPrices = ASK_MODEL_PRICES[SHIPPED_MODEL];
 export const SUMMARY_REASONING_EFFORT: ReasoningEffort = "none";
 
 // The cap on one call's output, reasoning included. It bounds what one call
@@ -522,7 +521,7 @@ export function buildSummaryInputs(
 // tokenizer writes at most one token per byte; the JSON quoting of the request
 // covers the chat template's few tokens per message. The output runs to the
 // cap, and nothing is priced as cached.
-export function reservedUsage(inputs: SummaryModelInputs): AskUsage {
+export function reservedUsage(inputs: SummaryModelInputs): AiUsage {
 	const bytes = new TextEncoder().encode(
 		JSON.stringify({ messages: inputs.messages, tools: inputs.tools }),
 	).length;
@@ -538,9 +537,9 @@ export function reservedUsage(inputs: SummaryModelInputs): AskUsage {
 // no usage, not that the call was free. Cached tokens are a share of input
 // tokens, and a reply that claims more is clamped.
 export function settledUsage(
-	reported: AskUsage | null,
-	reserved: AskUsage,
-): AskUsage {
+	reported: AiUsage | null,
+	reserved: AiUsage,
+): AiUsage {
 	if (!reported || reported.inputTokens <= 0) return reserved;
 	return {
 		...reported,
@@ -796,7 +795,7 @@ export interface SummaryDeps {
 
 export type SummaryOutcome = {
 	// As the reply reported it; null when the reply could not be read.
-	usage: AskUsage | null;
+	usage: AiUsage | null;
 	// The tool arguments, verbatim, for the eval's report.
 	arguments: string | null;
 } & (

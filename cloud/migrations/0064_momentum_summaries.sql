@@ -1,6 +1,7 @@
 -- One row per game for the momentum panel's model-written summary (issue
 -- #406, cloud/src/momentum-summary/). The row is the claim, the failure
--- record, the spend ledger and the text.
+-- record and the text. What an attempt spends is in ai_usage (migration 0062),
+-- as feature `momentum_summary`.
 --
 -- Written only for the games the Overview tab draws a momentum curve for:
 -- exactly two human players. A game the summary never applies to has no row.
@@ -12,7 +13,8 @@
 --             limit is an attempt that was cancelled, and the next claim takes
 --             it over and records 'cancelled' as its reason.
 --   attempts  Claims made. After two failed attempts the game is not tried
---             again.
+--             again. A claim the AI budgets refuse is given back and not
+--             counted.
 --   last_error  The last failed attempt's reason. Kept once a later attempt
 --             succeeds, so `./per-ankh admin momentum-summary failures` still
 --             lists the game.
@@ -21,13 +23,6 @@
 --   parser_version, momentum_version, prompt_version, model  What the last
 --             attempt ran against. Nothing regenerates a stored summary; these
 --             are what a later regeneration command would select on.
---
--- Token counts are summed over the row's attempts. An attempt adds its worst
--- case when it claims the row and replaces that with the reported counts when
--- it settles, as query_asks does (migration 0058), so an attempt in flight, or
--- one that was cancelled, counts at worst case. input_tokens includes
--- cached_input_tokens. The monthly budget sums the token columns over rows
--- updated in the UTC calendar month.
 --
 -- ON DELETE CASCADE removes the text with the game. It also fires on the games
 -- row's INSERT OR REPLACE when a save is re-imported, so handleGameUpload
@@ -44,9 +39,6 @@ CREATE TABLE momentum_summaries (
     momentum_version INTEGER NOT NULL,
     prompt_version INTEGER NOT NULL,
     model TEXT NOT NULL,
-    input_tokens INTEGER NOT NULL,
-    cached_input_tokens INTEGER NOT NULL,
-    output_tokens INTEGER NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

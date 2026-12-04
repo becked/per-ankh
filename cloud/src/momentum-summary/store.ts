@@ -1,17 +1,16 @@
-// The `momentum_summaries` table (migration 0060): one row per game, which is
-// the claim, the failure record, the spend ledger and the text of its momentum
-// summary (issue #406). The migration's header says what each column holds.
+// The `momentum_summaries` table (migration 0064): one row per game, which is
+// the claim, the failure record and the text of its momentum summary (issue
+// #406). The migration's header says what each column holds. What an attempt
+// spends is in the AI ledger (cloud/src/ai-usage.ts), as feature
+// `momentum_summary`.
 //
-// Every write and the budget read take a real `D1Database`, as the ask's
-// ledger does (query/ask-usage.ts): EVENTS_DB is the only handle that
-// satisfies it, so a replica-eligible SHARE_DB session fails to compile
-// instead of reading a claim or a month's spend that a concurrent request has
+// Every write takes a real `D1Database`, as countEventsSince does: EVENTS_DB
+// is the only handle that satisfies it, so a replica-eligible SHARE_DB session
+// fails to compile instead of reading a claim that a concurrent request has
 // already moved (cloud/src/d1.ts).
 
-import { usageCostUsd } from "../query/ask-usage";
-import type { AskUsage } from "../query/ask";
 import type { QueryableD1 } from "../d1";
-import { SUMMARY_PRICES, type StoredSummary } from "./summary";
+import type { StoredSummary } from "./summary";
 
 // The first attempt and one retry. A failed attempt is retried by the next
 // signed-in view, not within the request.
@@ -29,8 +28,6 @@ export interface SummaryClaim {
 	momentumVersion: number;
 	promptVersion: number;
 	model: string;
-	/** The attempt's worst case, added to the row's token columns. */
-	reserved: AskUsage;
 }
 
 /**
@@ -48,9 +45,8 @@ export async function claimSummary(
 		.prepare(
 			`INSERT INTO momentum_summaries
 			   (game_id, status, attempts, parser_version, momentum_version,
-			    prompt_version, model, input_tokens, cached_input_tokens,
-			    output_tokens)
-			 VALUES (?1, 'pending', 1, ?2, ?3, ?4, ?5, ?6, 0, ?7)
+			    prompt_version, model)
+			 VALUES (?1, 'pending', 1, ?2, ?3, ?4, ?5)
 			 ON CONFLICT (game_id) DO UPDATE SET
 			   status = 'pending',
 			   attempts = momentum_summaries.attempts + 1,
@@ -61,13 +57,11 @@ export async function claimSummary(
 			   momentum_version = excluded.momentum_version,
 			   prompt_version = excluded.prompt_version,
 			   model = excluded.model,
-			   input_tokens = momentum_summaries.input_tokens + excluded.input_tokens,
-			   output_tokens = momentum_summaries.output_tokens + excluded.output_tokens,
 			   updated_at = datetime('now')
-			 WHERE momentum_summaries.attempts < ?8
+			 WHERE momentum_summaries.attempts < ?6
 			   AND (momentum_summaries.status = 'failed'
 			        OR (momentum_summaries.status = 'pending'
-			            AND momentum_summaries.updated_at < datetime('now', ?9)))
+			            AND momentum_summaries.updated_at < datetime('now', ?7)))
 			 RETURNING attempts`,
 		)
 		.bind(
@@ -76,8 +70,6 @@ export async function claimSummary(
 			claim.momentumVersion,
 			claim.promptVersion,
 			claim.model,
-			claim.reserved.inputTokens,
-			claim.reserved.outputTokens,
 			SUMMARY_MAX_ATTEMPTS,
 			STALE_CLAIM,
 		)
@@ -85,46 +77,23 @@ export async function claimSummary(
 	return row?.attempts ?? null;
 }
 
-// Replace the attempt's reservation with the usage it settled at. Guarded on
-// the attempt number, so an attempt that was taken over as stale cannot write
-// over the one that took it.
-const SETTLE_TOKENS = `input_tokens = input_tokens - ? + ?,
-	cached_input_tokens = cached_input_tokens - ? + ?,
-	output_tokens = output_tokens - ? + ?,
-	updated_at = datetime('now')`;
-
-function settleBindings(reserved: AskUsage, usage: AskUsage): number[] {
-	return [
-		reserved.inputTokens,
-		usage.inputTokens,
-		reserved.cachedInputTokens,
-		usage.cachedInputTokens,
-		reserved.outputTokens,
-		usage.outputTokens,
-	];
-}
+// The writes below are guarded on the attempt number, so an attempt that was
+// taken over as stale cannot write over the one that took it.
 
 export async function settleSummaryDone(
 	db: D1Database,
 	gameId: string,
 	attempt: number,
-	reserved: AskUsage,
-	usage: AskUsage,
 	summary: StoredSummary,
 ): Promise<void> {
 	await db
 		.prepare(
 			`UPDATE momentum_summaries
-			 SET status = 'done', headline = ?, points = ?, ${SETTLE_TOKENS}
+			 SET status = 'done', headline = ?, points = ?,
+			     updated_at = datetime('now')
 			 WHERE game_id = ? AND status = 'pending' AND attempts = ?`,
 		)
-		.bind(
-			summary.headline,
-			JSON.stringify(summary.points),
-			...settleBindings(reserved, usage),
-			gameId,
-			attempt,
-		)
+		.bind(summary.headline, JSON.stringify(summary.points), gameId, attempt)
 		.run();
 }
 
@@ -132,17 +101,42 @@ export async function settleSummaryFailed(
 	db: D1Database,
 	gameId: string,
 	attempt: number,
-	reserved: AskUsage,
-	usage: AskUsage,
 	reason: string,
 ): Promise<void> {
 	await db
 		.prepare(
 			`UPDATE momentum_summaries
-			 SET status = 'failed', last_error = ?, ${SETTLE_TOKENS}
+			 SET status = 'failed', last_error = ?, updated_at = datetime('now')
 			 WHERE game_id = ? AND status = 'pending' AND attempts = ?`,
 		)
-		.bind(reason, ...settleBindings(reserved, usage), gameId, attempt)
+		.bind(reason, gameId, attempt)
+		.run();
+}
+
+/**
+ * Give back a claim whose model call never ran, because the AI ledger refused
+ * it (runMetered). The attempt is not counted and nothing is recorded.
+ *
+ * Only a first claim inserts the row, so attempt 1 is a row this claim
+ * created, and it is deleted. A later attempt goes back to the attempt before
+ * it, as failed: that attempt either failed, or was cancelled and the claim
+ * already recorded 'cancelled' as its reason.
+ */
+export async function releaseSummaryClaim(
+	db: D1Database,
+	gameId: string,
+	attempt: number,
+): Promise<void> {
+	await db
+		.prepare(
+			attempt === 1
+				? `DELETE FROM momentum_summaries
+				   WHERE game_id = ? AND status = 'pending' AND attempts = ?`
+				: `UPDATE momentum_summaries
+				   SET status = 'failed', attempts = attempts - 1
+				   WHERE game_id = ? AND status = 'pending' AND attempts = ?`,
+		)
+		.bind(gameId, attempt)
 		.run();
 }
 
@@ -191,50 +185,16 @@ export function summaryMayBeAttempted(row: SummaryColumns): boolean {
 	);
 }
 
-// ---------- The month's spend ----------
+// ---------- The month's games ----------
 
-// The current UTC calendar month's rows and their summed usage. A SQL string
-// so `./per-ankh admin momentum-summary status` runs the same statement
-// through wrangler.
-export const SUMMARY_MONTH_TO_DATE_SQL = `SELECT
-	COUNT(*) AS games,
-	COALESCE(SUM(input_tokens), 0) AS input_tokens,
-	COALESCE(SUM(cached_input_tokens), 0) AS cached_input_tokens,
-	COALESCE(SUM(output_tokens), 0) AS output_tokens
+// The games whose row was written in the current UTC calendar month. For
+// `./per-ankh admin momentum-summary status`.
+export const SUMMARY_MONTH_TO_DATE_SQL = `SELECT COUNT(*) AS games
 FROM momentum_summaries
 WHERE updated_at >= strftime('%Y-%m-01 00:00:00', 'now')`;
 
 export interface SummaryMonthRow {
 	games: number;
-	input_tokens: number;
-	cached_input_tokens: number;
-	output_tokens: number;
-}
-
-export function summaryMonthToDate(row: SummaryMonthRow | null): {
-	games: number;
-	costUsd: number;
-} {
-	return {
-		games: row?.games ?? 0,
-		costUsd: usageCostUsd(
-			{
-				inputTokens: row?.input_tokens ?? 0,
-				cachedInputTokens: row?.cached_input_tokens ?? 0,
-				outputTokens: row?.output_tokens ?? 0,
-			},
-			SUMMARY_PRICES,
-		),
-	};
-}
-
-export async function summaryMonthToDateCostUsd(
-	db: D1Database,
-): Promise<number> {
-	const row = await db
-		.prepare(SUMMARY_MONTH_TO_DATE_SQL)
-		.first<SummaryMonthRow>();
-	return summaryMonthToDate(row).costUsd;
 }
 
 // Games with a failed attempt, including one that was cancelled mid-call and
@@ -273,9 +233,6 @@ export interface MomentumSummaryRow {
 	momentum_version: number;
 	prompt_version: number;
 	model: string;
-	input_tokens: number;
-	cached_input_tokens: number;
-	output_tokens: number;
 	created_at: string;
 	updated_at: string;
 }
@@ -292,7 +249,6 @@ export async function loadMomentumSummaryForGame(
 		.prepare(
 			`SELECT game_id, status, attempts, last_error, headline, points,
 			        parser_version, momentum_version, prompt_version, model,
-			        input_tokens, cached_input_tokens, output_tokens,
 			        created_at, updated_at
 			 FROM momentum_summaries WHERE game_id = ?`,
 		)
@@ -302,14 +258,13 @@ export async function loadMomentumSummaryForGame(
 
 // A plain insert: the cascade has already emptied the row inside the same
 // batch. The timestamps are bound rather than defaulted, because updated_at is
-// what the monthly budget sums by.
+// what the stale-claim check and the month's game count read.
 export const momentumSummaryInsert = {
 	sql: `INSERT INTO momentum_summaries
 	        (game_id, status, attempts, last_error, headline, points,
 	         parser_version, momentum_version, prompt_version, model,
-	         input_tokens, cached_input_tokens, output_tokens,
 	         created_at, updated_at)
-	      VALUES (?,?,?,?,?,?, ?,?,?,?, ?,?,?, ?,?)`,
+	      VALUES (?,?,?,?,?,?, ?,?,?,?, ?,?)`,
 	bindings: (r: MomentumSummaryRow) => [
 		r.game_id,
 		r.status,
@@ -321,9 +276,6 @@ export const momentumSummaryInsert = {
 		r.momentum_version,
 		r.prompt_version,
 		r.model,
-		r.input_tokens,
-		r.cached_input_tokens,
-		r.output_tokens,
 		r.created_at,
 		r.updated_at,
 	],

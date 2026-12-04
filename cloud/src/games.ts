@@ -3436,11 +3436,11 @@ export async function handleGameDetail(
 	// both reach it. The view that starts an attempt does not show its result.
 	if (session && summaryMayBeAttempted(row)) {
 		ctx.waitUntil(
-			generateMomentumSummary(env, {
-				gameId,
-				parserVersion: row.parser_version,
-				blob: parsed,
-			}),
+			generateMomentumSummary(
+				env,
+				{ gameId, parserVersion: row.parser_version, blob: parsed },
+				session.data.user_id,
+			),
 		);
 	}
 

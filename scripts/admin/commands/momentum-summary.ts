@@ -1,6 +1,6 @@
 // `./per-ankh admin momentum-summary <status|off|on|failures>` — the off
-// switch and the ledger for the momentum panel's model-written summaries
-// (issue #406, cloud/src/momentum-summary/).
+// switch and the attempt record for the momentum panel's model-written
+// summaries (issue #406, cloud/src/momentum-summary/).
 //
 // The switch is one SESSIONS_KV key, MOMENTUM_SUMMARY_DISABLED_KEY
 // (cloud/src/momentum-summary/summary.ts). A missing key means on and a
@@ -12,17 +12,15 @@
 // KV changes can take 60 seconds or more to reach every location, so a toggle
 // is in effect everywhere within about a minute.
 //
-// `status` also shows the current UTC month's games and spend, from the
-// `momentum_summaries` table, through the same statement and prices the
-// Worker's monthly budget uses (cloud/src/momentum-summary/store.ts).
-// `failures` lists the games whose attempts failed, with the count and the
+// `status` also shows the current UTC month's games, from the
+// `momentum_summaries` table. What the summaries spend is in the AI ledger,
+// which `./per-ankh admin ask status` shows by feature. `failures` lists the games whose attempts failed, with the count and the
 // last reason.
 
 import {
 	SUMMARY_FAILURES_SQL,
 	SUMMARY_MAX_ATTEMPTS,
 	SUMMARY_MONTH_TO_DATE_SQL,
-	summaryMonthToDate,
 	type SummaryFailureRow,
 	type SummaryMonthRow,
 } from "../../../cloud/src/momentum-summary/store";
@@ -58,7 +56,7 @@ function printHelp(): void {
 			"./per-ankh admin momentum-summary <subcommand>",
 			"",
 			"  status     Show whether summary generation is on or off, and the",
-			"             current UTC month's games and spend",
+			"             current UTC month's games",
 			"  off        Switch it off: no new attempts; stored summaries are still served",
 			"  on         Switch it back on",
 			"  failures   List games whose attempts failed, with the count and the",
@@ -81,20 +79,17 @@ async function isOff(): Promise<boolean> {
 async function runStatus(opts: CommandOpts): Promise<void> {
 	const off = await isOff();
 	const [row] = await d1Query<SummaryMonthRow>(SUMMARY_MONTH_TO_DATE_SQL);
-	const month = summaryMonthToDate(row ?? null);
+	const games = row?.games ?? 0;
 	if (opts.json) {
 		printJson({
 			target: getTarget(),
 			momentum_summary: off ? "off" : "on",
-			month_games: month.games,
-			month_spend_usd: month.costUsd,
+			month_games: games,
 		});
 		return;
 	}
 	info(`Momentum summaries on ${getTarget()}: ${off ? "OFF" : "on"}`);
-	info(
-		`This month (UTC): ${month.games} games attempted, $${month.costUsd.toFixed(2)} spent`,
-	);
+	info(`This month (UTC): ${games} games attempted`);
 }
 
 async function runOff(opts: CommandOpts): Promise<void> {

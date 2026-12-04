@@ -4,8 +4,8 @@
 // env.AI is replaced in every test, as the ask and screenshot tests do it: the
 // test isolate has no AI binding (vitest.config.mts). What is pinned here is
 // what the Worker does around the model — who starts an attempt, the off
-// switch, the budget, the claim, the failure record, the restore on re-import —
-// not what the model writes. The eval (scripts/eval-momentum-summary.ts) is
+// switch, the AI budgets, the claim, the failure record, the restore on
+// re-import — not what the model writes. The eval (scripts/eval-momentum-summary.ts) is
 // where the model's text is measured.
 
 import { applyD1Migrations, env } from "cloudflare:test";
@@ -16,10 +16,12 @@ import {
 	SUMMARY_PROMPT_VERSION,
 	SUMMARY_TOOL_NAME,
 } from "../../../src/momentum-summary/summary";
+import { aiUsageRows, withAiSpend } from "../../helpers/ai-usage";
 import { makeUser, type TestUser } from "../../helpers/builders";
 import { pollUntil } from "../../helpers/poll";
 import { postMultipart, request } from "../../helpers/requests";
 import { buildUploadFormData } from "../../helpers/save-blob";
+import { withVar } from "../../helpers/vars";
 
 interface ModelCall {
 	model: string;
@@ -99,6 +101,7 @@ beforeEach(async () => {
 	};
 	await env.SESSIONS_KV.delete(MOMENTUM_SUMMARY_DISABLED_KEY);
 	await env.SHARE_DB.prepare(`DELETE FROM momentum_summaries`).run();
+	await env.SHARE_DB.prepare(`DELETE FROM ai_usage`).run();
 });
 
 // A duel whose lead swings back and forth: side 0 is 12 ahead on every stat
@@ -155,9 +158,6 @@ interface Row {
 	points: string | null;
 	model: string;
 	prompt_version: number;
-	input_tokens: number;
-	cached_input_tokens: number;
-	output_tokens: number;
 	created_at: string;
 	updated_at: string;
 }
@@ -198,11 +198,18 @@ describe("GET /v1/games/:id — momentum summary", () => {
 			last_error: null,
 			model: SUMMARY_MODEL,
 			prompt_version: SUMMARY_PROMPT_VERSION,
-			// The reservation, replaced with what the reply reported.
-			input_tokens: 3000,
-			cached_input_tokens: 1000,
-			output_tokens: 200,
 		});
+		// Charged to the viewer whose view started it: the reservation,
+		// replaced with what the reply reported. No IP address.
+		expect(await aiUsageRows(owner.userId)).toEqual([
+			{
+				feature: "momentum_summary",
+				ip_address: null,
+				input_tokens: 3000,
+				cached_input_tokens: 1000,
+				output_tokens: 200,
+			},
+		]);
 
 		const second = (await view(gameId, viewer)) as {
 			momentum_summary: {
@@ -254,24 +261,93 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		expect((await view(gameId, viewer)).momentum_summary).toBeDefined();
 	});
 
-	it("records nothing once the month's spend reaches the budget", async () => {
-		const spent = await upload();
-		// Ten million uncached input tokens is $3 at the cheaper model's price,
-		// over the $1 the test config carries.
+	it("records nothing once the month's AI budget is spent", async () => {
+		const gameId = await upload();
+		// One pool for every feature. 4M ask input tokens at $0.30/M: $1.20
+		// against a $1 budget.
+		await withAiSpend("ask", "start of month", 4_000_000, async () => {
+			await withVar("AI_MONTHLY_BUDGET_USD", "1", async () => {
+				await view(gameId, owner);
+				await idle();
+			});
+		});
+		expect(calls).toHaveLength(0);
+		expect(await row(gameId)).toBeNull();
+		expect(await aiUsageRows(owner.userId)).toHaveLength(0);
+	});
+
+	it("records nothing once its daily ceiling is spent, and tries again on a later view", async () => {
+		const gameId = await upload();
+		// 4M input tokens at $0.30/M: $1.20 against the 50-cent default.
+		await withAiSpend(
+			"momentum_summary",
+			"start of day",
+			4_000_000,
+			async () => {
+				await view(gameId, owner);
+				await idle();
+			},
+		);
+		expect(calls).toHaveLength(0);
+		expect(await row(gameId)).toBeNull();
+		expect(await aiUsageRows(owner.userId)).toHaveLength(0);
+
+		await view(gameId, owner);
+		await pollUntil(settled(gameId));
+		expect(await row(gameId)).toMatchObject({ status: "done", attempts: 1 });
+	});
+
+	it("gives a refused second attempt back to the failed attempt before it", async () => {
+		answer = () => toolReply({ headline: "Too few", points: [] });
+		const gameId = await upload();
+		await view(gameId, owner);
+		await pollUntil(settled(gameId));
+		const failed = await row(gameId);
+		expect(failed).toMatchObject({ status: "failed", attempts: 1 });
+
+		await withAiSpend(
+			"momentum_summary",
+			"start of day",
+			4_000_000,
+			async () => {
+				await view(gameId, viewer);
+				await idle();
+			},
+		);
+		expect(calls).toHaveLength(1);
+		expect(await row(gameId)).toMatchObject({
+			status: "failed",
+			attempts: 1,
+			last_error: failed?.last_error,
+		});
+		expect(await aiUsageRows(viewer.userId)).toHaveLength(0);
+	});
+
+	it("records a refused takeover of a cancelled claim as that claim's cancellation", async () => {
+		const gameId = await upload();
 		await env.SHARE_DB.prepare(
 			`INSERT INTO momentum_summaries
 			   (game_id, status, attempts, parser_version, momentum_version,
-			    prompt_version, model, input_tokens, cached_input_tokens,
-			    output_tokens)
-			 VALUES (?, 'done', 1, '2.4.0', 2, 1, 'm', 10000000, 0, 0)`,
+			    prompt_version, model, updated_at)
+			 VALUES (?, 'pending', 1, '2.4.0', 2, 1, 'm', '2020-01-01 00:00:00')`,
 		)
-			.bind(spent)
+			.bind(gameId)
 			.run();
-		const gameId = await upload();
-		await view(gameId, owner);
-		await idle();
+		await withAiSpend(
+			"momentum_summary",
+			"start of day",
+			4_000_000,
+			async () => {
+				await view(gameId, owner);
+				await idle();
+			},
+		);
 		expect(calls).toHaveLength(0);
-		expect(await row(gameId)).toBeNull();
+		expect(await row(gameId)).toMatchObject({
+			status: "failed",
+			attempts: 1,
+			last_error: "cancelled",
+		});
 	});
 
 	it("records a reply that fails the checks, retries on the next view, and stops after two attempts", async () => {
@@ -289,8 +365,9 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		await pollUntil(async () => (await row(gameId))?.attempts === 2);
 		await pollUntil(settled(gameId));
 		expect(await row(gameId)).toMatchObject({ status: "failed", attempts: 2 });
-		// Two attempts' tokens, as reported.
-		expect((await row(gameId))?.input_tokens).toBe(6000);
+		// One ledger row per attempt, each charged to the view that started it.
+		expect(await aiUsageRows(owner.userId)).toHaveLength(1);
+		expect(await aiUsageRows(viewer.userId)).toHaveLength(1);
 
 		await view(gameId, owner);
 		await idle();
@@ -311,8 +388,10 @@ describe("GET /v1/games/:id — momentum summary", () => {
 			last_error: "model_error: model down",
 		});
 		// The worst case: a token per byte of the request, and the output cap.
-		expect(r!.input_tokens).toBeGreaterThan(3000);
-		expect(r!.output_tokens).toBe(2048);
+		const [charge] = await aiUsageRows(owner.userId);
+		expect(charge.feature).toBe("momentum_summary");
+		expect(charge.input_tokens).toBeGreaterThan(3000);
+		expect(charge.output_tokens).toBe(2048);
 	});
 
 	it("makes one model call for two first views at once", async () => {
@@ -329,10 +408,8 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		await env.SHARE_DB.prepare(
 			`INSERT INTO momentum_summaries
 			   (game_id, status, attempts, parser_version, momentum_version,
-			    prompt_version, model, input_tokens, cached_input_tokens,
-			    output_tokens, updated_at)
-			 VALUES (?, 'pending', 1, '2.4.0', 2, 1, 'm', 9000, 0, 2048,
-			         '2020-01-01 00:00:00')`,
+			    prompt_version, model, updated_at)
+			 VALUES (?, 'pending', 1, '2.4.0', 2, 1, 'm', '2020-01-01 00:00:00')`,
 		)
 			.bind(gameId)
 			.run();
@@ -342,8 +419,6 @@ describe("GET /v1/games/:id — momentum summary", () => {
 			status: "done",
 			attempts: 2,
 			last_error: "cancelled",
-			// The cancelled attempt keeps its worst case beside the new one.
-			input_tokens: 12000,
 		});
 	});
 
@@ -352,9 +427,8 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		await env.SHARE_DB.prepare(
 			`INSERT INTO momentum_summaries
 			   (game_id, status, attempts, parser_version, momentum_version,
-			    prompt_version, model, input_tokens, cached_input_tokens,
-			    output_tokens)
-			 VALUES (?, 'pending', 1, '2.4.0', 2, 1, 'm', 9000, 0, 2048)`,
+			    prompt_version, model)
+			 VALUES (?, 'pending', 1, '2.4.0', 2, 1, 'm')`,
 		)
 			.bind(gameId)
 			.run();

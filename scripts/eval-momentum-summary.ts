@@ -3,8 +3,8 @@
 // effort, how many replies passed the checks, what each game cost and how long
 // each call took against the waitUntil limit.
 //
-// The summary's model, effort, monthly budget and call deadline
-// (SUMMARY_MODEL, SUMMARY_REASONING_EFFORT, MOMENTUM_SUMMARY_MONTHLY_BUDGET_USD,
+// The summary's model, effort, daily ceiling and call deadline
+// (SUMMARY_MODEL, SUMMARY_REASONING_EFFORT, MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS,
 // SUMMARY_CALL_DEADLINE_MS) come from this report; until it has run they are
 // placeholders. The request is not written here: the prompt, the tool, the
 // input builder and the checks are imported from
@@ -47,7 +47,6 @@ import {
 	REASONING_EFFORTS,
 	type ReasoningEffort,
 } from "../cloud/src/query/ask";
-import { usageCostUsd } from "../cloud/src/query/ask-usage";
 import {
 	buildSummaryInputs,
 	reservedUsage,
@@ -182,6 +181,14 @@ interface GameRun {
 	error?: string;
 }
 
+// Every input token priced as uncached, as eval:ask's cost is. Read from
+// ASK_MODEL_PRICES rather than the ledger's costUsd, which prices only the
+// shipped model.
+function cost(model: ModelName, input: number, output: number): number {
+	const p = ASK_MODEL_PRICES[model];
+	return (input * p.input + output * p.output) / 1e6;
+}
+
 async function runOne(
 	model: ModelName,
 	effort: ReasoningEffort,
@@ -214,10 +221,7 @@ async function runOne(
 			inputTokens: usage.inputTokens,
 			cachedInputTokens: usage.cachedInputTokens,
 			outputTokens: usage.outputTokens,
-			costUncached: usageCostUsd(
-				{ ...usage, cachedInputTokens: 0 },
-				ASK_MODEL_PRICES[model],
-			),
+			costUncached: cost(model, usage.inputTokens, usage.outputTokens),
 			ms: Date.now() - started,
 		};
 	} catch (e) {
@@ -381,7 +385,7 @@ function printDryRun(games: EvalGame[]): void {
 		);
 		for (const model of Object.keys(ASK_MODELS) as ModelName[]) {
 			info(
-				`  ${model}: at most ${usd(usageCostUsd(worst, ASK_MODEL_PRICES[model]))} for the largest game's attempt.`,
+				`  ${model}: at most ${usd(cost(model, worst.inputTokens, worst.outputTokens))} for the largest game's attempt.`,
 			);
 		}
 	}

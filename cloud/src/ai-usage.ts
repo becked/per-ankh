@@ -7,22 +7,23 @@
 // account multiplies by however many sign up.
 //
 // The `ai_usage` table (migration 0062) holds one row per unit of work: an
-// Explore ask question, or one classifier call. A row is reserved before the
-// model runs, at the most the work could spend, and settled after with what
-// the replies reported. So work in flight counts at worst case, and so does a
-// call that threw: the ledger can over-count and never under-counts. A
-// reservation that cannot be written refuses the request.
+// Explore ask question, one classifier call, or one momentum summary attempt.
+// A row is reserved before the model runs, at the most the work could spend,
+// and settled after with what the replies reported. So work in flight counts
+// at worst case, and so does a call that threw: the ledger can over-count and
+// never under-counts. A reservation that cannot be written refuses the
+// request.
 //
 // Three budgets, all checked before the reservation:
 //
 //   * The monthly budget, in USD over the UTC calendar month, summed over
 //     every feature. One shared pool: whichever feature spends it, every
 //     feature stops until the month turns.
-//   * Two daily ceilings over the UTC calendar day, one for Explore ask and
-//     one for the classifier features. Without them, abuse of one feature
-//     could spend the month's pool and switch every AI feature off for the
-//     rest of the month. With them, abuse pauses that feature for the day and
-//     leaves the other working.
+//   * Three daily ceilings over the UTC calendar day: one for Explore ask, one
+//     for the classifier features and one for the momentum summary. Without
+//     them, abuse of one feature could spend the month's pool and switch every
+//     AI feature off for the rest of the month. With them, abuse pauses that
+//     feature for the day and leaves the others working.
 //
 // The window is the calendar month and Cloudflare's invoice runs from the 5th,
 // so one invoice can hold the end of one month's budget and the start of the
@@ -37,6 +38,7 @@
 
 import type { EventsEnv } from "./d1";
 import { logError, logWarn, setLogField } from "./log";
+import { SUMMARY_PRICES } from "./momentum-summary/summary";
 import { ASK_PRICES } from "./query/ask";
 import { ceilingFrom } from "./read-budget";
 import { CLEF_PRICE_PER_M_INPUT, CLEF_VARIANT } from "./screenshots/clef";
@@ -61,8 +63,11 @@ export function inputOnlyUsage(inputTokens: number): AiUsage {
 	return { inputTokens, cachedInputTokens: 0, outputTokens: 0 };
 }
 
+// The features that call the Clef classifier.
+type ClassifierFeature = "screenshot" | "guide_image" | "guide_text";
+
 // The `feature` column's values. Each is one call site.
-export type AiFeature = "ask" | "screenshot" | "guide_image" | "guide_text";
+export type AiFeature = "ask" | ClassifierFeature | "momentum_summary";
 
 // Clef bills input tokens only, and has no cached rate.
 const CLEF_PRICES: AiPrices = {
@@ -77,6 +82,7 @@ const FEATURE_PRICES: Record<AiFeature, AiPrices> = {
 	screenshot: CLEF_PRICES,
 	guide_image: CLEF_PRICES,
 	guide_text: CLEF_PRICES,
+	momentum_summary: SUMMARY_PRICES,
 };
 
 function isAiFeature(feature: string): feature is AiFeature {
@@ -96,13 +102,14 @@ const UNKNOWN_FEATURE_PRICES: AiPrices = {
 };
 
 // The daily ceilings. Every feature counts against exactly one.
-export type DailyCeiling = "ask" | "classifier";
+export type DailyCeiling = "ask" | "classifier" | "momentum_summary";
 
 const DAILY_CEILING: Record<AiFeature, DailyCeiling> = {
 	ask: "ask",
 	screenshot: "classifier",
 	guide_image: "classifier",
 	guide_text: "classifier",
+	momentum_summary: "momentum_summary",
 };
 
 // The features a daily ceiling sums.
@@ -136,6 +143,7 @@ export interface AiLedgerEnv extends EventsEnv {
 	AI_MONTHLY_BUDGET_USD?: string;
 	ASK_DAILY_BUDGET_CENTS?: string;
 	CLASSIFIER_DAILY_BUDGET_CENTS?: string;
+	MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS?: string;
 }
 
 // The defaults only. The derivation is in cloud/wrangler.toml above the vars.
@@ -144,6 +152,8 @@ export interface AiLedgerEnv extends EventsEnv {
 const AI_MONTHLY_BUDGET_USD = 10;
 const ASK_DAILY_BUDGET_CENTS = 50;
 const CLASSIFIER_DAILY_BUDGET_CENTS = 50;
+// PLACEHOLDER(#406 eval): the figure comes from the eval's cost per game.
+const MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS = 50;
 
 function aiBudgets(env: AiLedgerEnv): {
 	monthlyUsd: number;
@@ -167,6 +177,12 @@ function aiBudgets(env: AiLedgerEnv): {
 					env.CLASSIFIER_DAILY_BUDGET_CENTS,
 					CLASSIFIER_DAILY_BUDGET_CENTS,
 					"CLASSIFIER_DAILY_BUDGET_CENTS",
+				) / 100,
+			momentum_summary:
+				ceilingFrom(
+					env.MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS,
+					MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS,
+					"MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS",
 				) / 100,
 		},
 	};
@@ -352,7 +368,7 @@ export async function runMetered<T>(
 }
 
 // The name a classifier refusal gives the thing being screened.
-const CLASSIFIER_SUBJECT: Record<Exclude<AiFeature, "ask">, string> = {
+const CLASSIFIER_SUBJECT: Record<ClassifierFeature, string> = {
 	screenshot: "Screenshot",
 	guide_image: "Image",
 	guide_text: "Guide",
@@ -365,7 +381,7 @@ const CLASSIFIER_SUBJECT: Record<Exclude<AiFeature, "ask">, string> = {
 // UTC, which is a different hour for every reader.
 export function classifierBudgetResponse(
 	refusal: Exclude<AiRefusal, "ledger_unavailable">,
-	feature: Exclude<AiFeature, "ask">,
+	feature: ClassifierFeature,
 	cors: Record<string, string>,
 ): Response {
 	const subject = CLASSIFIER_SUBJECT[feature];
