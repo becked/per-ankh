@@ -11,6 +11,7 @@
 	import DiscordLoginButton from "$lib/DiscordLoginButton.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import { cloudApi, type UserMe } from "$lib/api-cloud";
+	import { forgetSignInHint } from "$lib/auth/sign-in-hint.svelte";
 
 	let { user }: { user: UserMe | null } = $props();
 
@@ -44,6 +45,9 @@
 	async function handleSignOut() {
 		closeMenu();
 		signingOut = true;
+		// A deliberate sign-out forgets the returning-user hint, so the next
+		// visit shows no signed-out banner.
+		forgetSignInHint();
 		try {
 			await cloudApi.logout();
 		} catch (err) {
@@ -109,38 +113,39 @@
 	</div>
 
 	<!--
-		Right: upload shortcut, avatar/login, then the hamburger menu on the
-		far right. Upload shows only for signed-in users.
+		Right: upload shortcut, avatar/sign-in, then the hamburger menu on the
+		far right. Upload shows to everyone: /upload is a page gate, so a
+		signed-out visitor meets the sign-in card there.
 	-->
 	<div class="flex flex-shrink-0 items-center gap-2">
-		{#if user}
-			<!-- uploadHref is built from resolve("/upload") with a sanitized ?from=
-			     query that resolve()'s branded types can't express. -->
-			<!-- eslint-disable svelte/no-navigation-without-resolve -->
-			<a
-				href={uploadHref}
-				class="inline-flex items-center gap-1.5 rounded border border-tan px-2 py-1 text-xs font-semibold text-tan transition-colors hover:border-orange hover:text-orange"
-				aria-label="Upload saves"
-				title="Upload saves"
+		<!-- uploadHref is built from resolve("/upload") with a sanitized ?from=
+		     query that resolve()'s branded types can't express. -->
+		<!-- eslint-disable svelte/no-navigation-without-resolve -->
+		<a
+			href={uploadHref}
+			class="inline-flex items-center gap-1.5 rounded border border-tan px-2 py-1 text-xs font-semibold text-tan transition-colors hover:border-orange hover:text-orange"
+			aria-label="Upload saves"
+			title="Upload saves"
+		>
+			<svg
+				xmlns="http://www.w3.org/2000/svg"
+				class="h-3.5 w-3.5"
+				fill="none"
+				viewBox="0 0 24 24"
+				stroke="currentColor"
+				stroke-width="2"
+				aria-hidden="true"
 			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					class="h-3.5 w-3.5"
-					fill="none"
-					viewBox="0 0 24 24"
-					stroke="currentColor"
-					stroke-width="2"
-					aria-hidden="true"
-				>
-					<path
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M7.5 7.5L12 3m0 0l4.5 4.5M12 3v13.5"
-					/>
-				</svg>
-				<span>Upload</span>
-			</a>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				<path
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M7.5 7.5L12 3m0 0l4.5 4.5M12 3v13.5"
+				/>
+			</svg>
+			<span>Upload</span>
+		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		{#if user}
 			<!-- Avatar (profile link) — the only way into your own profile from
 			     the header. -->
 			<ProfileLink
@@ -159,10 +164,14 @@
 				/>
 			</ProfileLink>
 		{:else}
-			<!-- Signed out: a plain login button stands in for the avatar. -->
+			<!-- Signed out: a plain sign-in button stands in for the avatar. With a
+			     returning-user hint it carries the hinted avatar but keeps its
+			     label: the chip has no room for a name. -->
 			<DiscordLoginButton
-				label="Login"
-				class="inline-flex flex-shrink-0 items-center rounded border border-tan px-3 py-1 text-xs font-semibold text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-60"
+				label="Sign in"
+				showName={false}
+				avatarClass="h-4 w-4"
+				class="inline-flex flex-shrink-0 items-center gap-1.5 rounded border border-tan px-3 py-1 text-xs font-semibold text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-60"
 			/>
 		{/if}
 
@@ -195,13 +204,14 @@
 					class="absolute right-0 z-50 mt-2 w-40 rounded border-2 border-black bg-blue-gray shadow-lg"
 				>
 					<!--
-						The roster leads the menu in both states, outside the gate: /players is
-						a public page, so a signed-out viewer reading a shared game or a profile
-						has a way to it that is not a trip back to the home page for its button.
-						/stats is the one that needs a session. The divider below keeps the
-						destinations reading as destinations rather than account actions, and
-						they are ordered as the home page's action cluster orders them: the
-						roster of players, then the corpus they played.
+						The destinations lead the menu, the same in both states: /players and
+						/challenges are public, and /stats is a page gate, so a signed-out
+						visitor who opens it meets the sign-in card there. The roster gives a
+						signed-out viewer reading a shared game or a profile a way to it that
+						is not a trip back to the home page for its button. The dividers keep
+						the destinations reading as destinations rather than account actions,
+						and the first two are ordered as the home page's action cluster orders
+						them: the roster of players, then the corpus they played.
 					-->
 					<a
 						href={resolve("/players")}
@@ -210,34 +220,23 @@
 					>
 						Players
 					</a>
+					<a
+						href={resolve("/challenges")}
+						class="block w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
+						onclick={closeMenu}
+					>
+						Challenges
+					</a>
+					<div class="border-t border-black"></div>
+					<a
+						href={resolve("/stats")}
+						class="block w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
+						onclick={closeMenu}
+					>
+						Global Stats
+					</a>
+					<div class="border-t border-black"></div>
 					{#if user}
-						<!--
-							Challenges is public, so it sits outside the session gate in
-							both branches — the same link either side of the divider.
-						-->
-						<a
-							href={resolve("/challenges")}
-							class="block w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
-							onclick={closeMenu}
-						>
-							Challenges
-						</a>
-						<div class="border-t border-black"></div>
-						<!--
-							Global stats leads the signed-in branch: it's a destination rather
-							than an account action, and the divider keeps it read that way. It
-							sits inside the gate because /stats requires a session — the route
-							bounces an anonymous visitor to login, so offering the link to one
-							would be an invitation to a redirect.
-						-->
-						<a
-							href={resolve("/stats")}
-							class="block w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
-							onclick={closeMenu}
-						>
-							Global Stats
-						</a>
-						<div class="border-t border-black"></div>
 						<a
 							href={resolve("/account")}
 							class="block w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
@@ -255,36 +254,22 @@
 								Admin
 							</a>
 						{/if}
-						<button
-							class="w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
-							type="button"
-							onclick={openAbout}
-						>
-							About
-						</button>
+					{/if}
+					<button
+						class="w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
+						type="button"
+						onclick={openAbout}
+					>
+						About
+					</button>
+					{#if user}
 						<button
 							class="w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised disabled:opacity-50"
 							type="button"
 							onclick={handleSignOut}
 							disabled={signingOut}
 						>
-							{signingOut ? "Logging out…" : "Log out"}
-						</button>
-					{:else}
-						<a
-							href={resolve("/challenges")}
-							class="block w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
-							onclick={closeMenu}
-						>
-							Challenges
-						</a>
-						<div class="border-t border-black"></div>
-						<button
-							class="w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
-							type="button"
-							onclick={openAbout}
-						>
-							About
+							Sign out
 						</button>
 					{/if}
 				</div>

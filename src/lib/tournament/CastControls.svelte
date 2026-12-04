@@ -2,8 +2,10 @@
 	// Inline caster self-service buttons for one match sitting, hosted in the
 	// shared match table's trailing actions column (MatchTable). Any logged-in
 	// user who isn't playing in the match can add themselves as the streamer or a
-	// co-caster, or drop. Writes go through the self-service cast endpoints (a
-	// caster only ever touches their own entry) and refresh via invalidateAll.
+	// co-caster, or drop. A signed-out viewer sees the same "I'll cast" /
+	// "Co-cast" button, and it opens the sign-in dialog. Writes go through the
+	// self-service cast endpoints (a caster only ever touches their own entry)
+	// and refresh via invalidateAll.
 	// Rendered on every match surface for pending scheduled sittings the viewer
 	// isn't a participant of — the caller gates on rowIsCastableByViewer, and the
 	// worker enforces the participant half (403 PARTICIPANT_CANNOT_CAST). An
@@ -17,6 +19,7 @@
 	// link gets a one-time inline input — whatever they enter is remembered
 	// server-side, so every later cast is again a single click.
 	import { cloudApi, type UserMe } from "$lib/api-cloud";
+	import { signInDialog } from "$lib/auth/sign-in";
 	import {
 		rowPart,
 		type MatchRow,
@@ -82,6 +85,10 @@
 	}
 
 	function onCastClick() {
+		if (!user) {
+			signInDialog({ reason: "Sign in to cast this match." });
+			return;
+		}
 		// First streamer cast with no remembered link: unfold the one-time
 		// stream input instead of casting streamless right away.
 		if (wouldStream && user?.stream_url == null && !promptOpen) {
@@ -106,9 +113,7 @@
 	}
 </script>
 
-<!-- Nothing for a logged-out viewer (they still see the "needs a caster" flag in
-     the data cell, just no buttons). -->
-{#if part && user}
+{#if part}
 	<div class="flex flex-wrap items-center justify-end gap-1.5">
 		<!-- Buttons stopPropagation so acting on a row doesn't also open the match
 		     card behind it. -->

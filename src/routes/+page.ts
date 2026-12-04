@@ -207,21 +207,21 @@ function featuredFirst(
 }
 
 export const load: PageLoad = async ({ fetch, parent, url }) => {
-	const { user } = await parent();
-
-	// Belt-and-suspenders: an already-authenticated viewer who lands on a
-	// `/?next=…` bounce URL (a stale/bookmarked link, or a live session in
-	// another tab) should be forwarded to their destination rather than left on
-	// the home page. The normal anon→login→callback path never reaches here —
-	// the callback navigates straight to the unwrapped `next`. Skip home targets
-	// so a self-referential `/?next=…` can't loop.
+	// Old links. Gated pages used to redirect a signed-out visitor to
+	// `/?next=<path>`; they now render the sign-in card in place (#428), so a
+	// `/?next=…` URL is only ever a bookmarked or shared one. Forward every
+	// visitor to the target, signed in or not: a signed-out one lands on the
+	// target's own gate. Before the parent wait, because the redirect needs no
+	// user. Skip home targets so a self-referential `/?next=…` can't loop.
 	const nextParam = url.searchParams.get("next");
-	if (user && nextParam) {
+	if (nextParam) {
 		const target = safeNext(nextParam);
 		if (target !== "/" && !target.startsWith("/?")) {
 			throw redirect(303, target);
 		}
 	}
+
+	const { user } = await parent();
 
 	// All fetches are best-effort: a transient worker hiccup shouldn't
 	// blank the home page. Failures fall through to empty — the section

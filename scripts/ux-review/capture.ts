@@ -86,7 +86,10 @@ const ADMIN_TABS = ["Reparse", "Featured", "Ratings", "Screenshots", "Guides"];
 // Redirect-only routes — verified (not screenshotted). `note` documents the
 // intended destination.
 const REDIRECT_ROUTES = [
-	{ route: "/dashboard", note: "→ /users/[id] (signed in) · /?next= (anon)" },
+	{
+		route: "/dashboard",
+		note: "→ /users/[id] (signed in) · 401 sign-in card (anon)",
+	},
 	{ route: "/games", note: "→ /dashboard → profile" },
 	{ route: "/auth/callback", note: "OAuth landing (not renderable)" },
 ];
@@ -153,9 +156,10 @@ interface SingleSpec {
 	errorHint: string;
 }
 
-// Single full-page shot. A non-OK status OR a silent redirect away from the
-// requested path becomes an error — a gated page that 30x's to / still
-// returns 200 on the landing page, so status alone isn't enough.
+// Single full-page shot. A non-OK status or a redirect away from the
+// requested path becomes an error. A gated page answers 401 with the sign-in
+// card. A redirect answers 200 on the page it lands on, so the path is checked
+// as well as the status.
 async function captureSingle(
 	page: Page,
 	baseUrl: string,
@@ -280,8 +284,7 @@ async function captureGameDetail(
 				id: `${pass}__game-detail`,
 				tab: null,
 				title: "Game detail",
-				error:
-					"Tabs never appeared — game may be private, missing, or redirected.",
+				error: "Tabs never appeared — game may be private or missing.",
 			},
 		];
 	}
@@ -332,7 +335,7 @@ async function captureGameMap(
 		title: "Map view",
 		route: `/games/${gameId}/map`,
 		state,
-		errorHint: "Map view failed — game may be private, missing, or redirected",
+		errorHint: "Map view failed — game may be private or missing",
 	});
 }
 
@@ -358,8 +361,7 @@ async function captureGameScreenshots(
 		title: "Screenshots view",
 		route: `/games/${gameId}/screenshots`,
 		state,
-		errorHint:
-			"Screenshots view failed — game may be private, missing, or redirected",
+		errorHint: "Screenshots view failed — game may be private or missing",
 	});
 }
 
@@ -417,7 +419,8 @@ async function captureUserProfile(
 				tab: label,
 				route: url,
 				title: label,
-				error: "Profile tabs never appeared — page may have redirected home.",
+				error:
+					"Profile tabs never appeared — page may have answered with the sign-in card.",
 			});
 			continue;
 		}
@@ -625,7 +628,7 @@ export async function captureAuth(
 			title: "Account",
 			route: "/account",
 			state: "owner",
-			errorHint: "Account redirected — session may not have been picked up",
+			errorHint: "Account gated — session may not have been picked up",
 		}),
 	);
 	recs.push(

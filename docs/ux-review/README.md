@@ -95,6 +95,6 @@ Breakpoints: Desktop (1440×900), Tablet (768×1024), Mobile (390×844).
 **Redirect routes** — `(verification)`
 
 - Redirect routes — verification only:
-  - `/dashboard → /u/becked  (→ /users/[id] (signed in) · /?next= (anon))`
+  - `/dashboard → /u/becked  (→ /users/[id] (signed in) · 401 sign-in card (anon))`
   - `/games → /u/becked  (→ /dashboard → profile)`
   - `/auth/callback → /auth/callback  (OAuth landing (not renderable))`

@@ -2,19 +2,19 @@
 // reads the author's own working copy, which is session-gated.
 export const ssr = false;
 
-import { error, redirect } from "@sveltejs/kit";
+import { error } from "@sveltejs/kit";
 import { ApiError, cloudApi } from "$lib/api-cloud";
-import { loginBounce } from "$lib/utils/safe-next";
+import { signInRequired } from "$lib/utils/load-errors";
 import type { PageLoad } from "./$types";
 
-export const load: PageLoad = async ({ fetch, params, parent, url }) => {
+export const load: PageLoad = async ({ fetch, params, parent }) => {
 	const { user } = await parent();
-	if (!user) throw redirect(303, loginBounce(url));
+	if (!user) signInRequired("Sign in to edit this guide.");
 	try {
 		const { guide } = await cloudApi.getOwnGuide(params.id, { fetch });
 		return {
 			guide,
-			// The layout's user, narrowed by the redirect above, for the trail
+			// The layout's user, narrowed by the gate above, for the trail
 			// through the author's profile.
 			user,
 			meta: {

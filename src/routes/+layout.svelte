@@ -4,6 +4,9 @@
 	import { navigating, page, updated } from "$app/state";
 	import { beforeNavigate } from "$app/navigation";
 	import CloudHeader from "$lib/CloudHeader.svelte";
+	import SignedOutBanner from "$lib/auth/SignedOutBanner.svelte";
+	import { syncSignInHint } from "$lib/auth/sign-in-hint.svelte";
+	import SignInDialogHost from "$lib/auth/SignInDialogHost.svelte";
 	import { syncFeatured } from "$lib/featured-videos.svelte";
 	import Toaster from "$lib/ui/Toaster.svelte";
 	import ConfirmDialogHost from "$lib/ui/ConfirmDialogHost.svelte";
@@ -16,11 +19,7 @@
 	import { pendingSkeleton, SKELETON_DELAY_MS } from "$lib/route-skeletons";
 	import { markScrolling } from "$lib/scroll-activity";
 	import SteamAwardsStrip from "$lib/SteamAwardsStrip.svelte";
-	import ProfileSkeleton from "$lib/users/ProfileSkeleton.svelte";
-	import GameSkeleton from "./games/[id]/GameSkeleton.svelte";
-	import GenericSkeleton from "./GenericSkeleton.svelte";
-	import StatsSkeleton from "./stats/StatsSkeleton.svelte";
-	import TournamentSkeleton from "./tournaments/[slug]/TournamentSkeleton.svelte";
+	import RouteSkeleton from "./RouteSkeleton.svelte";
 	import type { LayoutData } from "./$types";
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
@@ -38,6 +37,14 @@
 	// request's state into the next.
 	$effect(() => {
 		syncFeatured(data.featuredVideos);
+	});
+
+	// The returning-user hint (#428): written whenever there is a user, so
+	// existing sessions get one without signing in again, and read back when
+	// there is none. In an effect for the same reason as the featured set: it
+	// is module state, and the hint is client-only.
+	$effect(() => {
+		syncSignInHint(data.user);
 	});
 
 	// Carry a tab that was open across a deploy onto the new build. Client JS
@@ -155,6 +162,7 @@
 	-->
 	<div class="flex h-screen flex-col overflow-hidden bg-blue-gray">
 		<CloudHeader user={data.user} />
+		<SignedOutBanner user={data.user} />
 		<SteamAwardsStrip />
 		<!--
 			The page slot. Both wrappers are flex columns, so a page that fills
@@ -185,19 +193,11 @@
 					class="route-skeleton absolute inset-0 flex flex-col overflow-hidden bg-blue-gray"
 					aria-hidden="true"
 				>
-					{#if skeleton === "profile"}
-						<ProfileSkeleton
-							tab={navigating.to?.url.searchParams.get("tab") ?? null}
-						/>
-					{:else if skeleton === "stats" || skeleton === "explore"}
-						<StatsSkeleton routeId={navigating.to?.route.id ?? null} />
-					{:else if skeleton === "game"}
-						<GameSkeleton routeId={navigating.to?.route.id ?? null} />
-					{:else if skeleton === "tournament"}
-						<TournamentSkeleton />
-					{:else}
-						<GenericSkeleton />
-					{/if}
+					<RouteSkeleton
+						key={skeleton}
+						routeId={navigating.to?.route.id ?? null}
+						tab={navigating.to?.url.searchParams.get("tab") ?? null}
+					/>
 				</div>
 			{/if}
 		</div>
@@ -209,6 +209,7 @@
 <!-- Always-on global UI hosts (portal / fixed; route-independent) -->
 <Toaster />
 <ConfirmDialogHost />
+<SignInDialogHost />
 
 <style>
 	/* 200ms, the length of the tournament views' crossfade. Dropped under

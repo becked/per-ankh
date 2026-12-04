@@ -3,6 +3,7 @@
 	import { goto, invalidateAll } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { ApiError, cloudApi, type GameListItem } from "$lib/api-cloud";
+	import { forgetSignInHint } from "$lib/auth/sign-in-hint.svelte";
 	import BulkReparseModal from "$lib/BulkReparseModal.svelte";
 	import FeaturedVideosTable from "$lib/FeaturedVideosTable.svelte";
 	import {
@@ -162,6 +163,8 @@
 
 	async function handleLogout() {
 		loggingOut = true;
+		// The header's sign-out does the same (CloudHeader).
+		forgetSignInHint();
 		try {
 			await cloudApi.logout();
 		} catch (err) {
@@ -545,7 +548,7 @@
 							disabled={loggingOut}
 							class="cursor-pointer rounded bg-surface-raised px-3 py-1 text-sm text-tan transition-colors hover:bg-surface-raised-hover disabled:opacity-50"
 						>
-							{loggingOut ? "Logging out…" : "Log out"}
+							Sign out
 						</button>
 					</div>
 				</div>

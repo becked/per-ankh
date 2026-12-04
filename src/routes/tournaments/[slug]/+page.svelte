@@ -85,14 +85,14 @@
 
 	// Self-signup state. viewerSlot drives the "you're signed up" strip
 	// (non-null → strip + Withdraw); canSignUp drives the "Sign up" CTA
-	// (any signed-in viewer who hasn't signed up yet, on a setup-phase
-	// tournament with signups open). Admins are included so they can sign
+	// (any viewer who hasn't signed up yet, on a setup-phase tournament with
+	// signups open). A signed-out viewer gets the CTA too, and it opens the
+	// sign-in dialog (SignupPopover). Admins are included so they can sign
 	// themselves up and preview the signup form; the backend signup handler
 	// imposes no admin restriction either.
 	const viewerSlot = $derived(data.tournament.viewer_slot);
 	const canSignUp = $derived(
-		user !== null &&
-			data.tournament.status === "setup" &&
+		data.tournament.status === "setup" &&
 			data.tournament.signups_open &&
 			viewerSlot === null,
 	);

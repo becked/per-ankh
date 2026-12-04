@@ -30,7 +30,8 @@
 		// running or complete (setup/sign-ups surface their own count in the hero).
 		playerCount: number;
 		// Signed-in user, threaded through for the signup popover's confirmation
-		// line (null for anonymous viewers — signup isn't offered then anyway).
+		// line. Null for anonymous viewers, whose Sign up opens the sign-in
+		// dialog instead of the popover.
 		user: UserMe | null;
 		// Combined qualifier ranking for the championship-transition preview;
 		// null until the swiss phase produces a ranking.
@@ -307,7 +308,7 @@
 						Start tournament
 					</button>
 				{/if}
-				{#if canSignUp && user}
+				{#if canSignUp}
 					<SignupPopover {tournament} {user} {busy} />
 				{/if}
 			</div>

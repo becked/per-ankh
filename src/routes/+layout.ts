@@ -17,10 +17,10 @@ import type { LayoutLoad } from "./$types";
 // Layout-level user load. Provides `data.user` to the cloud header so it
 // can render the avatar/display_name (or "Sign in") on every page.
 //
-// Per-page auth guards stay where they are — those redirect on
-// UnauthorizedError to /. The layout fetch is for chrome only; a
-// null `user` here just renders the signed-out header without disrupting
-// the page's own load.
+// Per-page auth guards stay where they are — those throw signInRequired
+// ($lib/utils/load-errors), which renders the sign-in card at the requested
+// URL. The layout fetch is for chrome only; a null `user` here just renders
+// the signed-out header without disrupting the page's own load.
 //
 // `meta` defaults are also exposed here. Pages override them by returning
 // their own `meta` from a nested load — their `+page.ts`, or a `+layout.ts`

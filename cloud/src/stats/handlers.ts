@@ -250,8 +250,9 @@ function globalStatsResponse(
 // One consequence worth naming: enforceReadRateLimit exempts scraper
 // User-Agents from the budget, but that exemption was only ever about counting.
 // A Discord or Slack link-preview bot carries no session, so it is refused here
-// like any other anonymous caller — and the frontend /stats route bounces the
-// same visitors to login, so a shared /stats link previews as the home page.
+// like any other anonymous caller. The frontend /stats route answers the same
+// visitors with the sign-in card and a 401, so a shared /stats link never
+// previews the selection.
 //
 // The selection is a composition slice plus an optional nation, both parsed
 // forgivingly: an unknown ?slice= falls back to the duel default and an

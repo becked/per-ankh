@@ -1,4 +1,4 @@
-import { error, redirect } from "@sveltejs/kit";
+import { error } from "@sveltejs/kit";
 import {
 	cloudApi,
 	gameCardImageUrl,
@@ -9,8 +9,7 @@ import {
 import { CARD_HEIGHT, CARD_WIDTH } from "$lib/og-card";
 import type { PageMeta } from "$lib/page-meta";
 import { formatEnum, formatGameTitle, nationName } from "$lib/utils/formatting";
-import { rethrowRateLimit } from "$lib/utils/load-errors";
-import { loginBounce } from "$lib/utils/safe-next";
+import { rethrowRateLimit, signInRequired } from "$lib/utils/load-errors";
 import {
 	teamWinNations,
 	winningSeats,
@@ -152,9 +151,8 @@ function mapApiErrorToPage(err: unknown): never {
 // Game detail load, shared by all three views of a game: the analyst view
 // (/games/[id]), the map view (/games/[id]/map) and the screenshots view
 // (/games/[id]/screenshots). As a layout load it runs once for the set, so
-// switching views makes no second request — but only while the success path
-// never reads `url`. SvelteKit reruns a load that has read `url` on every URL
-// change; today it's read only in the 401 branch.
+// switching views makes no second request — but only while it never reads
+// `url`. SvelteKit reruns a load that has read `url` on every URL change.
 //
 // The API's `GET /v1/games/:id` is unified — it serves owners (full
 // payload, with `is_public` injected) and anonymous viewers of public
@@ -164,8 +162,9 @@ function mapApiErrorToPage(err: unknown): never {
 //
 // 401 here means a genuinely private game viewed without a valid session
 // (or signed-in non-owner of a private game gets 403, handled separately
-// — anonymous+private is the only 401 case the load needs to redirect on).
-export const load: LayoutLoad = async ({ params, fetch, url }) => {
+// — anonymous+private is the only 401 case, and the load answers it with the
+// sign-in card).
+export const load: LayoutLoad = async ({ params, fetch }) => {
 	// Start the tournament-link read before awaiting the game. It takes only
 	// params.id and reads nothing from the game payload, so the sequence these
 	// two used to run in was a false dependency — it charged the page the link
@@ -202,7 +201,7 @@ export const load: LayoutLoad = async ({ params, fetch, url }) => {
 		game = await cloudApi.getGame(params.id, { fetch });
 	} catch (err) {
 		if (err instanceof UnauthorizedError) {
-			throw redirect(303, loginBounce(url));
+			signInRequired("This game is private. Sign in if it's yours.");
 		}
 		return mapApiErrorToPage(err);
 	}

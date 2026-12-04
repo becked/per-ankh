@@ -3281,7 +3281,7 @@ export async function handleGameDetail(
 	const isPublic = row.is_public === 1;
 
 	if (!isOwner && !isPublic) {
-		// Anonymous → 401 so the frontend can redirect to /login.
+		// Anonymous → 401 so the frontend can show the sign-in card.
 		// Signed-in non-owner → 403 (the game exists but isn't theirs).
 		return session
 			? errorResponse("Forbidden", 403, cors, "FORBIDDEN")
@@ -3953,7 +3953,9 @@ export async function handleGameDelete(
 //   - Game must be is_public = TRUE OR requester is owner.
 //   - 404 on signed-in non-owner of a private game (don't leak existence;
 //     mirrors the JSON GET path).
-//   - 401 on anonymous; the frontend bounces to /login?next=...
+//   - 401 on anonymous. A signed-out viewer's click opens the frontend's
+//     sign-in dialog without a request, and a 401 from an expired session
+//     opens the same dialog.
 //
 // Why not anonymous: the JSON GET strips player_roster.online_id for
 // anonymous viewers (PII), but the raw ZIP contains the original XML

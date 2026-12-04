@@ -96,8 +96,8 @@
 		// The signed-in viewer (null when anonymous), for the actions column: a row
 		// awaiting a time offers Schedule to its own two players, and a scheduled
 		// one offers the cast buttons to everyone else (resolved against
-		// slotUserIds). Anonymous viewers still see the "needs a caster" flag but no
-		// action buttons.
+		// slotUserIds). A signed-out viewer gets the cast buttons too, and
+		// CastControls opens the sign-in dialog on a click.
 		user: UserMe | null;
 		slotLabels: Record<string, string>;
 		// Live slot → per-ankh account, the fallback half of the same snapshot-

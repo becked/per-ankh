@@ -26,7 +26,6 @@
 	import { onDestroy, onMount } from "svelte";
 	import { beforeNavigate, goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
-	import { page } from "$app/state";
 	import { Editor, type JSONContent } from "@tiptap/core";
 	import { FileHandler } from "@tiptap/extension-file-handler";
 	import {
@@ -35,6 +34,7 @@
 		UnauthorizedError,
 		type OwnGuide,
 	} from "$lib/api-cloud";
+	import { signInDialog } from "$lib/auth/sign-in";
 	import {
 		DownscaleFailure,
 		downscaleToStoredVariant,
@@ -49,7 +49,6 @@
 		SECONDARY_BTN,
 	} from "$lib/ui/classes";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
-	import { loginBounce } from "$lib/utils/safe-next";
 	import {
 		GUIDE_TEXT_MAX,
 		GUIDE_TITLE_MAX,
@@ -172,7 +171,11 @@
 			} catch (err) {
 				dirty = true;
 				if (err instanceof UnauthorizedError) {
-					await bounceToLogin();
+					// "Not saved" in the toolbar, with no failure message: the
+					// sign-in dialog is the explanation, so autosave opens no
+					// alert over it.
+					saveState = "failed";
+					askSignIn();
 					return;
 				}
 				if (err instanceof ApiError && err.code === "STALE_DRAFT") {
@@ -239,7 +242,7 @@
 				else editor.chain().insertContentAt(pos, node).run();
 			} catch (err) {
 				if (err instanceof UnauthorizedError) {
-					await bounceToLogin();
+					askSignIn();
 					return;
 				}
 				if (
@@ -299,7 +302,7 @@
 			await goto(resolve("/guides/[slug]", { slug: res.guide.slug }));
 		} catch (err) {
 			if (err instanceof UnauthorizedError) {
-				await bounceToLogin();
+				askSignIn();
 				return;
 			}
 			if (
@@ -349,7 +352,7 @@
 			await goto(guidesHref);
 		} catch (err) {
 			if (err instanceof UnauthorizedError) {
-				await bounceToLogin();
+				askSignIn();
 				return;
 			}
 			alertDialog({
@@ -369,7 +372,7 @@
 			await cloudApi.acceptTerms();
 		} catch (err) {
 			if (err instanceof UnauthorizedError) {
-				await bounceToLogin();
+				askSignIn();
 				return;
 			}
 			alertDialog({
@@ -384,9 +387,14 @@
 		termsRetry = null;
 	}
 
-	async function bounceToLogin(): Promise<void> {
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic next-query construction; resolve()'s branded types don't admit dynamic search strings
-		await goto(loginBounce(page.url));
+	// The session expired after the editor loaded. The dialog keeps the editor
+	// on screen; leaving for Discord with unsaved text asks first, like any
+	// other unload (beforeNavigate above).
+	function askSignIn(): void {
+		signInDialog({
+			reason: "Sign in to keep editing this guide.",
+			signedOut: true,
+		});
 	}
 
 	// ---------- Toolbar ----------

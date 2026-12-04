@@ -5,6 +5,7 @@
 	// in a preference cookie.
 	import { onMount } from "svelte";
 	import { nowMs } from "$lib/stores/now.svelte";
+	import { SITE_STRIP_CLASS, SITE_STRIP_CLOSE_BTN } from "$lib/ui/classes";
 	import {
 		readPrefCookie,
 		writePrefCookie,
@@ -38,11 +39,7 @@
 </script>
 
 {#if visible}
-	<!-- The dismiss button is positioned absolutely so the image and text center
-	     on the full bar width. The equal px-10 keeps text clear of the button. -->
-	<div
-		class="relative flex shrink-0 items-center justify-center gap-3 border-b border-black bg-surface-raised px-10 py-1.5 text-sm"
-	>
+	<div class="{SITE_STRIP_CLASS} gap-3">
 		<!-- One link around the image and the text, so they are a single tab stop. -->
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- external site, not an app route; rel guards tabnabbing + referrer leakage -->
 		<a
@@ -68,7 +65,7 @@
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		<button
 			type="button"
-			class="absolute right-4 top-1/2 -translate-y-1/2 px-1 text-lg leading-none text-tan opacity-60 hover:opacity-100"
+			class={SITE_STRIP_CLOSE_BTN}
 			aria-label="Dismiss"
 			onclick={dismiss}
 		>

@@ -1,7 +1,6 @@
-import { error, redirect } from "@sveltejs/kit";
+import { error } from "@sveltejs/kit";
 import { cloudApi, type AdminGameFilterParams } from "$lib/api-cloud";
 import { PARSER_VERSION } from "$lib/parser/types";
-import { loginBounce } from "$lib/utils/safe-next";
 import type { PageLoad } from "./$types";
 
 // The sweeps run a section at a time, so the section lives in the URL: it
@@ -18,13 +17,11 @@ function filterFromUrl(url: URL): AdminGameFilterParams {
 }
 
 // Site-admin gate. Mirror the Worker's 404-on-not-admin so the route
-// existence isn't broadcast to non-admins.
+// existence isn't broadcast to non-admins. An anonymous visitor gets the same
+// 404 rather than the sign-in card, which would advertise the route.
 export const load: PageLoad = async ({ fetch, url }) => {
 	const user = await cloudApi.getMe({ fetch });
-	if (!user) {
-		throw redirect(303, loginBounce(url));
-	}
-	if (!user.is_admin) {
+	if (!user?.is_admin) {
 		throw error(404, "Not found");
 	}
 	const filter = filterFromUrl(url);

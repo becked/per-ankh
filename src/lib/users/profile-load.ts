@@ -5,7 +5,7 @@
 // which is why the orchestration stays in each +page.ts and everything that
 // follows from a resolved profile lives here.
 
-import { error, redirect } from "@sveltejs/kit";
+import { error } from "@sveltejs/kit";
 import {
 	ApiError,
 	cloudApi,
@@ -13,8 +13,7 @@ import {
 	type CollectionsListResponse,
 	type UserProfile,
 } from "$lib/api-cloud";
-import { rethrowRateLimit } from "$lib/utils/load-errors";
-import { loginBounce } from "$lib/utils/safe-next";
+import { rethrowRateLimit, signInRequired } from "$lib/utils/load-errors";
 import { isProfileTab, type ProfileTab } from "$lib/users/profile-tabs";
 import type { ChartBundle, UserScope } from "$lib/stats/types";
 
@@ -235,18 +234,18 @@ export async function buildProfilePage(args: {
 export type ProfilePageData = Awaited<ReturnType<typeof buildProfilePage>>;
 
 // Shared failure mapping for both routes: an anonymous visitor hitting a
-// session-required sub-fetch bounces to login, a spent read budget is a 429, a
-// missing user is a 404, and everything else — including SvelteKit's own
-// redirect()/error() throws, which is what carries the id route's 307 out —
-// propagates untouched.
+// session-required sub-fetch gets the sign-in card, a spent read budget is a
+// 429, a missing user is a 404, and everything else — including SvelteKit's
+// own redirect()/error() throws, which is what carries the id route's 307 out
+// — propagates untouched.
 //
 // The 429 reaches here through two tabs: getUserTournaments draws on the per-IP
 // tournament_view budget, the same one the /tournaments pages spend, and
 // getUserScreenshots draws on screenshot_view, shared with the game-detail
 // strip.
-export function rethrowProfileLoadError(err: unknown, url: URL): never {
+export function rethrowProfileLoadError(err: unknown): never {
 	if (err instanceof UnauthorizedError) {
-		throw redirect(303, loginBounce(url));
+		signInRequired("Sign in to see this page.");
 	}
 	rethrowRateLimit(err);
 	if (err instanceof ApiError && err.status === 404) {

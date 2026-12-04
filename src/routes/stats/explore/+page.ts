@@ -3,18 +3,16 @@
 //
 // Signed-in only, like /stats and for the same reason: `GET /v1/query` 401s
 // without a session, because the session gates who may spend an ad-hoc
-// aggregation rather than what they get to see. Bouncing here means an
-// anonymous visitor lands on login rather than on this page's error state.
+// aggregation rather than what they get to see. Gating here means an
+// anonymous visitor gets the sign-in card rather than this page's error state.
 //
 // The selection lives entirely in the URL, so a question is linkable and the
-// back button walks the questions — and `?next=` carries the whole selection
-// through OAuth, so a shared link survives the login round trip.
+// back button walks the questions — and sign-in returns to the same URL, so a
+// shared link survives the round trip through OAuth.
 
-import { redirect } from "@sveltejs/kit";
 import { ApiError, cloudApi } from "$lib/api-cloud";
 import { draftFromParams, emptyDraft } from "$lib/query/selection";
-import { rethrowRateLimit } from "$lib/utils/load-errors";
-import { loginBounce } from "$lib/utils/safe-next";
+import { rethrowRateLimit, signInRequired } from "$lib/utils/load-errors";
 import type { QueryResult } from "$lib/query/types";
 import type { PageLoad } from "./$types";
 
@@ -38,11 +36,9 @@ export const load: PageLoad = async ({ fetch, url }) => {
 	//
 	// Serial, and deliberately: the question below is gated on this answer, and
 	// starting it concurrently would spend an `ad_hoc_query_view` slot for a
-	// visitor who is about to be redirected to sign in.
+	// visitor who is about to be shown the sign-in card.
 	const user = await cloudApi.getMe({ fetch });
-	if (!user) {
-		throw redirect(303, loginBounce(url));
-	}
+	if (!user) signInRequired("Sign in to explore the stats.");
 
 	const catalog = await cloudApi.getQueryCatalog({ fetch });
 

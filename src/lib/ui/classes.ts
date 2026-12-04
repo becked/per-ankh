@@ -44,6 +44,12 @@ export const COMPACT_BTN =
 export const ASK_BTN =
 	"rounded bg-orange px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-orange/80 disabled:opacity-40";
 
+// The Discord sign-in call to action: the home hero's and the sign-in card's
+// (SignInCard). Discord's own blurple, the one colour the palette can't
+// express, because the button is the Discord round trip.
+export const DISCORD_SIGN_IN_BTN =
+	"inline-flex items-center gap-2 rounded-md bg-[#5865F2] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#4752c4] disabled:opacity-60";
+
 // The two buttons a row of a list or table acts with: the filled orange one for
 // the row's main action, and the quiet outlined one for the rest. The
 // moderation queues and the featured-video tables use them.
@@ -106,6 +112,17 @@ export const TOGGLE_ITEM_CLASS = `${TOGGLE_ITEM_SIZE_CLASS} text-tan transition-
 // emission order rather than replacing it.
 export const STICKY_TOOLBAR_CLASS =
 	"sticky top-1 z-10 flex w-fit items-center rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
+
+// A site-wide strip under the header: SteamAwardsStrip and the signed-out
+// banner ($lib/auth/SignedOutBanner.svelte). The caller adds its own gap and
+// wrapping. SITE_STRIP_CLOSE_BTN sits absolutely at the right edge, so the
+// strip's content centres on the full width, and the equal px-10 keeps the
+// content clear of it.
+export const SITE_STRIP_CLASS =
+	"relative flex shrink-0 items-center justify-center border-b border-black bg-surface-raised px-10 py-1.5 text-sm";
+
+export const SITE_STRIP_CLOSE_BTN =
+	"absolute right-4 top-1/2 -translate-y-1/2 px-1 text-lg leading-none text-tan opacity-60 hover:opacity-100";
 
 // ─── The framed table ────────────────────────────────────────────────
 //

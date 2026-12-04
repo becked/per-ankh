@@ -23,9 +23,9 @@
 	//     upload picker. The Worker refuses it on a tournament-linked save,
 	//     surfaced inline like the rename popover's errors rather than
 	//     second-guessed here.
-	//   - Download: any signed-in user (owner or not). Hidden for anonymous
-	//     viewers — the API rejects unauthenticated downloads anyway, and
-	//     surfacing a button that immediately bounces to / is noise.
+	//   - Download: any signed-in user (owner or not). Shown to signed-out
+	//     viewers too, where a click opens the sign-in dialog without making a
+	//     request: the API rejects unauthenticated downloads.
 	//   - Delete: owner-only.
 
 	import { goto, invalidateAll } from "$app/navigation";
@@ -38,13 +38,13 @@
 		type CollectionInfo,
 	} from "$lib/api-cloud";
 	import type { GameScreenshots } from "$lib/game-detail/screenshots-context.svelte";
+	import { signInDialog } from "$lib/auth/sign-in";
 	import ScreenshotUploadModal from "$lib/screenshots/ScreenshotUploadModal.svelte";
 	import TrashMark from "$lib/ui/TrashMark.svelte";
 	import { toast } from "$lib/ui/toast";
 	import { saveBlobAs } from "$lib/utils/download";
 	import { nationName, seatLabel } from "$lib/utils/formatting";
 	import { profileHref } from "$lib/utils/profile-href";
-	import { loginBounce } from "$lib/utils/safe-next";
 
 	interface Props {
 		gameId: string;
@@ -261,6 +261,13 @@
 		confirmRename(trimmed === "" ? null : trimmed);
 	}
 
+	const DOWNLOAD_REASON = "Sign in to download this save.";
+
+	function openDownload() {
+		if (page.data.user) togglePopover("download");
+		else signInDialog({ reason: DOWNLOAD_REASON });
+	}
+
 	async function confirmDownload() {
 		closePopover();
 		if (downloading) return;
@@ -270,10 +277,10 @@
 			saveBlobAs(blob, filename);
 		} catch (err) {
 			if (err instanceof UnauthorizedError) {
-				// loginBounce carries pathname + search, so the tab the reader was
-				// on survives the round trip through OAuth.
-				// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic next-query construction; resolve()'s branded types don't admit dynamic search strings
-				await goto(loginBounce(page.url));
+				// The session expired after the page loaded. Sign-in returns to
+				// the same URL, so the tab the reader was on survives the round
+				// trip through OAuth.
+				signInDialog({ reason: DOWNLOAD_REASON, signedOut: true });
 				return;
 			}
 			if (err instanceof ApiError && err.status === 429) {
@@ -769,84 +776,82 @@
 		</div>
 	{/if}
 
-	{#if page.data.user}
-		<div class="relative">
-			<button
-				type="button"
-				onclick={() => togglePopover("download")}
-				disabled={downloading}
-				aria-haspopup="dialog"
-				aria-expanded={openPopover === "download"}
-				title="Download"
-				class="action-trigger rounded border border-tan p-1 text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-50"
-			>
-				{#if downloading}
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						class="h-3.5 w-3.5 animate-spin"
-						fill="none"
-						viewBox="0 0 24 24"
-						aria-hidden="true"
-					>
-						<circle
-							class="opacity-25"
-							cx="12"
-							cy="12"
-							r="10"
-							stroke="currentColor"
-							stroke-width="4"
-						></circle>
-						<path
-							class="opacity-75"
-							fill="currentColor"
-							d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-						></path>
-					</svg>
-				{:else}
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						class="h-3.5 w-3.5"
-						fill="none"
-						viewBox="0 0 24 24"
-						stroke="currentColor"
-						stroke-width="2"
-						aria-hidden="true"
-					>
-						<path
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
-						/>
-					</svg>
-				{/if}
-			</button>
-
-			{#if openPopover === "download"}
-				<div
-					class="action-popover absolute right-0 top-full z-50 mt-2 w-56 rounded border-2 border-black bg-blue-gray p-3 shadow-lg"
-					role="dialog"
+	<div class="relative">
+		<button
+			type="button"
+			onclick={openDownload}
+			disabled={downloading}
+			aria-haspopup="dialog"
+			aria-expanded={openPopover === "download"}
+			title="Download"
+			class="action-trigger rounded border border-tan p-1 text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-50"
+		>
+			{#if downloading}
+				<svg
+					xmlns="http://www.w3.org/2000/svg"
+					class="h-3.5 w-3.5 animate-spin"
+					fill="none"
+					viewBox="0 0 24 24"
+					aria-hidden="true"
 				>
-					<p class="mb-3 text-xs text-tan">Download the original save file?</p>
-					<div class="flex justify-end gap-2">
-						<button
-							type="button"
-							onclick={closePopover}
-							class="rounded border border-tan px-2 py-1 text-xs text-tan transition-colors hover:border-orange hover:text-orange"
-						>
-							Cancel
-						</button>
-						<button
-							type="button"
-							onclick={confirmDownload}
-							class="rounded border border-orange px-2 py-1 text-xs text-orange transition-colors hover:bg-orange/10"
-						>
-							Download
-						</button>
-					</div>
-				</div>
+					<circle
+						class="opacity-25"
+						cx="12"
+						cy="12"
+						r="10"
+						stroke="currentColor"
+						stroke-width="4"
+					></circle>
+					<path
+						class="opacity-75"
+						fill="currentColor"
+						d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+					></path>
+				</svg>
+			{:else}
+				<svg
+					xmlns="http://www.w3.org/2000/svg"
+					class="h-3.5 w-3.5"
+					fill="none"
+					viewBox="0 0 24 24"
+					stroke="currentColor"
+					stroke-width="2"
+					aria-hidden="true"
+				>
+					<path
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
+					/>
+				</svg>
 			{/if}
-		</div>
-	{/if}
+		</button>
+
+		{#if openPopover === "download"}
+			<div
+				class="action-popover absolute right-0 top-full z-50 mt-2 w-56 rounded border-2 border-black bg-blue-gray p-3 shadow-lg"
+				role="dialog"
+			>
+				<p class="mb-3 text-xs text-tan">Download the original save file?</p>
+				<div class="flex justify-end gap-2">
+					<button
+						type="button"
+						onclick={closePopover}
+						class="rounded border border-tan px-2 py-1 text-xs text-tan transition-colors hover:border-orange hover:text-orange"
+					>
+						Cancel
+					</button>
+					<button
+						type="button"
+						onclick={confirmDownload}
+						class="rounded border border-orange px-2 py-1 text-xs text-orange transition-colors hover:bg-orange/10"
+					>
+						Download
+					</button>
+				</div>
+			</div>
+		{/if}
+	</div>
 
 	{#if isOwner}
 		<div class="relative">

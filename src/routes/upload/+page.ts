@@ -1,11 +1,12 @@
-// /upload uses Web Workers (parsing happens in a Worker pool) and gates on
-// `cloudApi.getMe()` from `onMount`. Server-render attempts would 500 — no
-// DOM, no Workers, no localhost-only auth. Force client-only.
+// /upload uses Web Workers (parsing happens in a Worker pool). Server-render
+// attempts would 500 — no DOM, no Workers, no localhost-only auth. Force
+// client-only.
 export const ssr = false;
 
 import { cloudApi } from "$lib/api-cloud";
 import type { ChallengeRules } from "$lib/challenges/types";
 import { buildSlotMaps } from "$lib/tournament/slot-identity";
+import { signInRequired } from "$lib/utils/load-errors";
 import { safeNext } from "$lib/utils/safe-next";
 import type { PageLoad } from "./$types";
 
@@ -36,7 +37,14 @@ const MODE_COPY: Record<UploadMode, { heading: string; description: string }> =
 // Context resolution lives in the load rather than in `onMount` so the title
 // and the breadcrumb are right on the first paint — resolved later they flip
 // under the reader once the fetch lands.
-export const load: PageLoad = async ({ url, fetch }) => {
+export const load: PageLoad = async ({ url, fetch, parent }) => {
+	// Session-gated like the other upload-shaped pages (/challenges/new), and
+	// first, so a signed-out visitor spends none of the reads below. Sign-in
+	// returns to the same URL, so a challenge or tournament link survives the
+	// round trip through OAuth.
+	const { user } = await parent();
+	if (!user) signInRequired("Sign in to upload a save.");
+
 	// Optional tournament-match link. When the upload page is reached via
 	// /upload?tournament_match_id=X&return_slug=Y, the upload is forwarded
 	// to the worker with the link field, which auto-publics the game and

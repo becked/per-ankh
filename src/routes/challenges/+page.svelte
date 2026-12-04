@@ -21,14 +21,14 @@
 			<div class="mx-auto max-w-screen-2xl">
 				<div class="mb-4 flex items-center justify-between gap-3">
 					<h1 class="text-2xl font-bold text-gray-200">Challenge Maps</h1>
-					{#if data.user}
-						<a
-							href={resolve("/challenges/new")}
-							class="rounded bg-surface-raised px-3 py-1.5 text-sm font-bold text-tan transition-colors hover:bg-surface-raised-hover"
-						>
-							New challenge
-						</a>
-					{/if}
+					<!-- Shown to everyone: /challenges/new is a page gate, so a
+					     signed-out visitor lands on its sign-in card. -->
+					<a
+						href={resolve("/challenges/new")}
+						class="rounded bg-surface-raised px-3 py-1.5 text-sm font-bold text-tan transition-colors hover:bg-surface-raised-hover"
+					>
+						New challenge
+					</a>
 				</div>
 				<p class="mb-4 max-w-2xl text-sm text-gray-400">
 					Download a turn-1 map, play it, and upload your save: the run is
