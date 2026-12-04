@@ -60,19 +60,20 @@ const GAME_TABS: GameTab[] = [
 // the owner's own.
 //
 // `optional` is GAME_TABS' flag for GAME_TABS' reason — a profile without
-// screenshots, or a visitor's view of one without a published guide, is a
-// fact about that user, not a capture failure. It matters more here than a
-// skip usually would: profile-load falls a stale ?tab=screenshots or
-// ?tab=guides back to the default tab, so without the check the shot would be
-// a second copy of Overview filed under that tab's name. The owner pass always
-// has Guides, since it is where the owner starts one.
+// screenshots or achievements, or a visitor's view of one without a published
+// guide, is a fact about that user, not a capture failure. It matters more
+// here than a skip usually would: profile-load falls a stale ?tab=screenshots,
+// ?tab=guides or ?tab=achievements back to the default tab, so without the
+// check the shot would be a second copy of Overview filed under that tab's
+// name. The owner pass always has Guides, since it is where the owner starts
+// one.
 const USER_TABS: { label: string; param: string; optional?: boolean }[] = [
 	{ label: "Overview", param: "overview" },
 	{ label: "Games", param: "games" },
 	{ label: "Screenshots", param: "screenshots", optional: true },
 	{ label: "Guides", param: "guides", optional: true },
 	{ label: "Stats", param: "stats" },
-	{ label: "Achievements", param: "achievements" },
+	{ label: "Achievements", param: "achievements", optional: true },
 ];
 
 // /admin's tabs, in the order its Tabs.List renders them. Clicked rather than

@@ -190,6 +190,45 @@ describe("GET /v1/users/:user_id/achievements", () => {
 		expect(await earned(owner.userId, owner)).toEqual([]);
 	});
 
+	it("drives the profile's has_achievements flag off the same rule", async () => {
+		const owner = await makeUser({ discordUsername: "ach-flag" });
+		const visitor = await makeUser({ discordUsername: "ach-flag-visitor" });
+		const flag = async (as?: TestUser): Promise<boolean> => {
+			const body = await expectOk<{ has_achievements: boolean }>(
+				await request.get({ path: `/v1/users/${owner.userId}`, as }),
+			);
+			return body.has_achievements;
+		};
+		expect(await flag(owner)).toBe(false);
+
+		// The opponent's seat earned it, so the owner's tab stays hidden.
+		await upload(
+			owner,
+			{ achievements: [{ player: 1, achievement: PLAY_FFA, turn: 5 }] },
+			true,
+		);
+		expect(await flag(owner)).toBe(false);
+
+		// A private game's achievement is a tab for its owner and for nobody
+		// else: the flag applies the read's rule against the same viewer.
+		await upload(
+			owner,
+			{ achievements: [{ player: 0, achievement: NO_UNDO, turn: 30 }] },
+			false,
+		);
+		expect(await flag(owner)).toBe(true);
+		expect(await flag(visitor)).toBe(false);
+		expect(await flag()).toBe(false);
+
+		await upload(
+			owner,
+			{ achievements: [{ player: 0, achievement: WIN_1V1, turn: null }] },
+			true,
+		);
+		expect(await flag(visitor)).toBe(true);
+		expect(await flag()).toBe(true);
+	});
+
 	it("answers 404 for an unknown user", async () => {
 		const res = await request.get({
 			path: "/v1/users/AAAAAAAAAAAAAAAAAAAAA/achievements",

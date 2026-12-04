@@ -496,7 +496,8 @@ export function turnOrderPositionSql(alias: string): string {
  *
  * Spelled once for seven readers, across both trees: the four handlers in
  * games.ts that serve the seat to the reparse surfaces, the profile's
- * achievements read (achievements.ts), which takes the seat's rows, the
+ * achievements read (achievements.ts), which takes the seat's rows for the
+ * tab and for the profile's has_achievements flag, the
  * headless sweep that posts it back (`scripts/admin/commands/reparse.ts`), and
  * the corpus pull (`scripts/admin/commands/saves.ts`), which prefers an upload
  * that claimed a seat over an observer's upload of the same match. Both

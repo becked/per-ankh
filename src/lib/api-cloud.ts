@@ -180,6 +180,11 @@ export interface UserProfile {
 	// visitor. The owner gets the tab regardless, since it is where they start
 	// a guide. The list loads lazily via GET /v1/users/:id/guides.
 	has_guides: boolean;
+	// Whether this user earned an achievement in any game the viewer can see —
+	// the Achievements tab's trigger. Read over the "all" scope, so it does not
+	// move with the scope row. The rows load lazily via
+	// GET /v1/users/:id/achievements.
+	has_achievements: boolean;
 }
 
 export interface UserMe {

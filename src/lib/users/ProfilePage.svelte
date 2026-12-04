@@ -271,9 +271,11 @@
 							<Tabs.Trigger value="stats" class={TAB_TRIGGER_CLASS}
 								>{PROFILE_TAB_LABELS.stats}</Tabs.Trigger
 							>
-							<Tabs.Trigger value="achievements" class={TAB_TRIGGER_CLASS}
-								>{PROFILE_TAB_LABELS.achievements}</Tabs.Trigger
-							>
+							{#if data.hasAchievements}
+								<Tabs.Trigger value="achievements" class={TAB_TRIGGER_CLASS}
+									>{PROFILE_TAB_LABELS.achievements}</Tabs.Trigger
+								>
+							{/if}
 							<!-- Owner-only — every other tab on this bar is the same for
 						     whoever is looking, so this one owes the owner an answer to
 						     "who else can read this?". The trigger looks like its
@@ -357,15 +359,17 @@
 							{/if}
 						</Tabs.Content>
 
-						<Tabs.Content value="achievements">
-							<!-- Payload loads lazily with the tab (mirrors Videos), so it's
-							     empty until then. -->
-							{#if hasNoGames}
-								{@render noGames()}
-							{:else if data.tab === "achievements"}
-								<AchievementsTab achievements={data.achievements} />
-							{/if}
-						</Tabs.Content>
+						{#if data.hasAchievements}
+							<Tabs.Content value="achievements">
+								<!-- Payload loads lazily with the tab (mirrors Videos), so
+								     it's empty until then. -->
+								{#if hasNoGames}
+									{@render noGames()}
+								{:else if data.tab === "achievements"}
+									<AchievementsTab achievements={data.achievements} />
+								{/if}
+							</Tabs.Content>
+						{/if}
 
 						{#if data.isOwner}
 							<Tabs.Content value="suggested">

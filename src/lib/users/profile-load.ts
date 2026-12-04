@@ -61,7 +61,7 @@ export async function buildProfilePage(args: {
 
 	const tabRaw = url.searchParams.get("tab");
 
-	// Which tabs exist at all. All four are profile-level facts, so they also
+	// Which tabs exist at all. All five are profile-level facts, so they also
 	// decide where a visitor lands, not just what renders — hence read before
 	// the tab.
 	const hasChannels = profile.channels.length > 0;
@@ -77,6 +77,10 @@ export async function buildProfilePage(args: {
 	// start a guide and find their drafts. A visitor gets it once there is a
 	// published guide to read.
 	const hasGuides = isOwner || profile.has_guides;
+	// The flag reads the "all" scope, which every other scope is a subset of,
+	// so the tab doesn't come and go with the scope row. A scope that earned
+	// nothing still opens it, on the tab's own empty state.
+	const hasAchievements = profile.has_achievements;
 
 	// A player whose tournament record is their whole presence here — every
 	// save of their matches was uploaded by the opponent — would otherwise land
@@ -98,6 +102,7 @@ export async function buildProfilePage(args: {
 	if (tab === "screenshots" && !hasScreenshots) tab = defaultTab;
 	if (tab === "guides" && !hasGuides) tab = defaultTab;
 	if (tab === "tournaments" && !isTournamentParticipant) tab = defaultTab;
+	if (tab === "achievements" && !hasAchievements) tab = defaultTab;
 	// ?tab=suggested on someone else's profile — a shared link, or a guess —
 	// lands on their Overview rather than on a tab that isn't theirs to see.
 	if (tab === "suggested" && !isOwner) tab = defaultTab;
@@ -210,6 +215,7 @@ export async function buildProfilePage(args: {
 		guides,
 		isTournamentParticipant,
 		tournamentRecord,
+		hasAchievements,
 		achievements,
 		suggestions,
 		category: url.searchParams.get("category"),

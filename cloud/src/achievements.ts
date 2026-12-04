@@ -51,6 +51,25 @@ interface EarnedRow extends AchievementFirstGame {
 	game_count: number;
 }
 
+// The rows the tab reads: each achievement the uploader's seat earned, in the
+// user's games that `scopeClause` (a buildUserScopeWhere fragment) admits.
+// Aliases the games `g` and the achievements `pa`, and binds the user id
+// ahead of the clause's own binds. The scope fragment names bare games
+// columns, so it filters a games-only subquery before anything is joined to
+// it.
+//
+// Shared with the profile's has_achievements flag (users.ts), so the flag and
+// this payload apply one rule. The flag can't hide a tab that has rows, or
+// show one that is empty under every scope.
+export function earnedRowsSql(scopeClause: string): string {
+	return `(SELECT game_id, game_name, display_name, user_nation,
+	                total_turns, save_date
+	           FROM games WHERE user_id = ?${scopeClause}) g
+	   JOIN player_achievements pa
+	     ON pa.game_id = g.game_id
+	    AND pa.player_index = ${uploaderPlayerIndexSql("g")}`;
+}
+
 export async function handleUserAchievements(
 	userId: string,
 	request: Request,
@@ -72,10 +91,8 @@ export async function handleUserAchievements(
 		viewerOwnsTarget: session?.data.user_id === userId,
 	});
 
-	// The scope fragment names bare games columns, so it filters a games-only
-	// subquery before anything is joined to it. "First" is by save date: the
-	// date the game was played, which is the order an achievement was earned
-	// in. A game with no save date sorts last.
+	// "First" is by save date: the date the game was played, which is the
+	// order an achievement was earned in. A game with no save date sorts last.
 	const rows = await env.SHARE_DB.prepare(
 		`WITH earned AS (
 		   SELECT pa.achievement, pa.turn,
@@ -86,12 +103,7 @@ export async function handleUserAchievements(
 		            PARTITION BY pa.achievement
 		            ORDER BY g.save_date IS NULL, g.save_date, g.game_id
 		          ) AS rn
-		     FROM (SELECT game_id, game_name, display_name, user_nation,
-		                  total_turns, save_date
-		             FROM games WHERE user_id = ?${clause}) g
-		     JOIN player_achievements pa
-		       ON pa.game_id = g.game_id
-		      AND pa.player_index = ${uploaderPlayerIndexSql("g")}
+		     FROM ${earnedRowsSql(clause)}
 		 )
 		 SELECT achievement, game_count, game_id, game_name, display_name,
 		        user_nation, total_turns, save_date, turn
