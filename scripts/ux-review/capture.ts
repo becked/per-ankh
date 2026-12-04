@@ -72,6 +72,7 @@ const USER_TABS: { label: string; param: string; optional?: boolean }[] = [
 	{ label: "Screenshots", param: "screenshots", optional: true },
 	{ label: "Guides", param: "guides", optional: true },
 	{ label: "Stats", param: "stats" },
+	{ label: "Achievements", param: "achievements" },
 ];
 
 // /admin's tabs, in the order its Tabs.List renders them. Clicked rather than
