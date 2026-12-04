@@ -19,10 +19,10 @@
 // ways (see src/lib/parser/derive/player-achievements.ts). One of them is a
 // PermanentLogList line that carries no id, only the text the awarding client
 // rendered: `TEXT("TEXT_GAME_PLAYER_ACHIEVEMENT_UNLOCKED", TEXTVAR(mName))` in
-// Game.cs's REMOVE_ACHIEVEMENT_UNLOCKED action (Game.cs:16606), in whatever
-// language that client ran. Reading the id back means matching the title in
-// that language. Measured over test-data/saves/: 271 of the 303 lines are
-// English and 32 Russian.
+// the REMOVE_ACHIEVEMENT_UNLOCKED case of `Game.handleAction` (Game.cs:16807),
+// in whatever language that client ran. Reading the id back means matching the
+// title in that language. Measured over test-data/saves/: 271 of the 303 lines
+// are English and 32 Russian.
 //
 // SOURCES (local-only, via the Reference/ symlink resolved by paths.ts):
 //   Reference/XML/Infos/achievement.xml + Mods/*/Infos/achievement-add.xml —

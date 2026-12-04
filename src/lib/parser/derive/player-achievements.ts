@@ -7,10 +7,10 @@
 //     and no turn.
 //   - Delivered: the REMOVE_ACHIEVEMENT_UNLOCKED action takes the id off the
 //     queue and, when the platform accepted it, pushes a GameLogType.ACHIEVEMENT
-//     line to that player's PermanentLogList (Game.cs:16595-16607). The line
-//     carries a turn and no id, only the rendered "Achievement Unlocked: {title}"
-//     in the awarding client's language. achievementFromLogText reads the id
-//     back from the title.
+//     line to that player's PermanentLogList (`Game.handleAction`,
+//     Game.cs:16807). The line carries a turn and no id, only the rendered
+//     "Achievement Unlocked: {title}" in the awarding client's language.
+//     achievementFromLogText reads the id back from the title.
 //
 // Both mean the game awarded it in this game. Neither means a first unlock: one
 // player in test-data/saves/ logs ACHIEVEMENT_PLAY_PLAYBYCLOUD in two matches.
