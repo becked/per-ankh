@@ -9,6 +9,8 @@
 
 import * as v from "valibot";
 
+import { ACHIEVEMENT_COUNT } from "../generated/achievement-count";
+
 // ----- Bounds -----
 
 export const MAX_PLAYERS = 20;
@@ -38,10 +40,10 @@ export const MAX_DISABLED_IMPROVEMENTS = 1_000;
 // MAX_BLOB_DECOMPRESSED would pass anyway.
 export const MAX_PINGS = 50_000;
 // Achievements earned, one row per seat and id. The id set is what the game
-// ships — 404 across achievement.xml and its scenario overlays — so the
-// ceiling is that times MAX_PLAYERS; the most in one save across
-// `test-data/saves/` is 61.
-export const MAX_PLAYER_ACHIEVEMENTS = 404 * MAX_PLAYERS;
+// ships, achievement.xml and its scenario overlays, as the achievements bake
+// counts it. The ceiling is that times MAX_PLAYERS. The most in one save
+// across `test-data/saves/` is 61.
+export const MAX_PLAYER_ACHIEVEMENTS = ACHIEVEMENT_COUNT * MAX_PLAYERS;
 
 // Versions accepted by /v1/games. Update before releasing a frontend that
 // produces a new PARSER_VERSION (Worker first, frontend second — see

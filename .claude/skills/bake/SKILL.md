@@ -124,8 +124,11 @@ npm run bake:achievements      # achievements.ts (each achievement's English nam
                                # needs because the log line carries no id). Two modules so
                                # the ten-language table rides only in the parser's worker
                                # chunk. Reads mod text files too: the scenario titles ship
-                               # in Mods/*/Infos/preload-text-add.xml. FAILS on an unknown
-                               # {token} in achievement text ({gt} is the only one decoded)
+                               # in Mods/*/Infos/preload-text-add.xml. Also writes
+                               # cloud/src/generated/achievement-count.ts, the count the
+                               # Worker's blob schema bounds player_achievements by.
+                               # FAILS on an unknown {token} in achievement text ({gt} is
+                               # the only one decoded)
 npm run bake:power-tiers       # power-tiers.ts (military-power comparison tiers)
 npm run bake:cognomens         # cognomens.ts (cognomen → legitimacy + display string)
 npm run bake:trait-names       # trait-names.ts (TRAIT_NAMES override table — 105 of the 306
