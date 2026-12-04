@@ -36,7 +36,7 @@
 // seat by it.
 //
 // The uploader's seat, at the foot of the file, is here for that same reason,
-// and is a projection rather than a predicate: six readers across two trees
+// and is a projection rather than a predicate: seven readers across two trees
 // take it as correlated SQL (uploaderPlayerIndexSql) and two more read it for
 // one game_id (loadUploaderSeat), and `scripts/` can import this module where
 // it cannot import games.ts.
@@ -494,16 +494,19 @@ export function turnOrderPositionSql(alias: string): string {
  * subquery needs no LIMIT. (0002's column comment, `many TRUE allowed`, is
  * the stale half of that pair; no writer ever did.)
  *
- * Spelled once for six readers, across both trees: the four handlers in
+ * Spelled once for seven readers, across both trees: the four handlers in
  * games.ts that serve the seat to the reparse surfaces, the profile's
- * achievements read (achievements.ts), which takes the seat's rows, and the
- * headless sweep that posts it back (`scripts/admin/commands/reparse.ts`), which
- * queries D1 through wrangler and imports this the way
+ * achievements read (achievements.ts), which takes the seat's rows, the
+ * headless sweep that posts it back (`scripts/admin/commands/reparse.ts`), and
+ * the corpus pull (`scripts/admin/commands/saves.ts`), which prefers an upload
+ * that claimed a seat over an observer's upload of the same match. Both
+ * scripts query D1 through wrangler and import this the way
  * `scripts/ux-review/discover.ts` imports `screenshots/scope.ts`. A
- * divergence between any two of the reparse readers is a reparse that changes
- * whose game it is. It lives here rather than in games.ts because a `tsx` script can import
- * this module — its imports are types — where importing games.ts would drag
- * in the valibot schemas, `./session` and the generated tables.
+ * divergence between any two of the reparse readers is a reparse that
+ * changes whose game it is. It lives here rather than in games.ts because a
+ * `tsx` script can import this module — its imports are types — where
+ * importing games.ts would drag in the valibot schemas, `./session` and the
+ * generated tables.
  *
  * Two more readers bind a single `game_id` instead of correlating against a
  * games alias, which is the same question in a different shape, so it is
