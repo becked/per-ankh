@@ -54,13 +54,13 @@ import {
 	SUMMARY_SYSTEM_PROMPT,
 	SUMMARY_TOOL,
 	summaryInputFromBlob,
-	WAIT_UNTIL_LIMIT_MS,
 	writeSummary,
 	type StoredSummary,
 	type SummaryBlob,
 	type SummaryInput,
 	type SummaryModelInputs,
 } from "../cloud/src/momentum-summary/summary";
+import { WAIT_UNTIL_LIMIT_MS } from "../src/lib/momentum-summary/limits";
 import { extractXmlFromZip } from "../src/lib/parser/extract-zip";
 import {
 	parseActivePlayerIndex,

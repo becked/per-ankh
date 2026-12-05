@@ -47,6 +47,22 @@ export interface MomentumInput {
 	}[];
 }
 
+/**
+ * The two human seats a momentum curve is drawn between, in roster order, or
+ * null unless the game has exactly two. AI seats are not counted, so a game
+ * with two humans and some AI gets a curve too. That is why this is not the
+ * /stats `duel` composition, which allows no AI (cloud/src/games-scope.ts).
+ *
+ * Every surface that asks whether a game has a curve asks here: the Overview
+ * tab's panel, the Worker's `momentum` column, and the momentum summary.
+ */
+export function twoHumanSeats<T extends { is_human?: boolean }>(
+	seats: readonly T[],
+): [T, T] | null {
+	const humans = seats.filter((s) => s.is_human);
+	return humans.length === 2 ? [humans[0], humans[1]] : null;
+}
+
 export interface MomentumPoint {
 	turn: number;
 	/** P(player `a` wins), 0..1. */

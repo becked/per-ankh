@@ -59,7 +59,7 @@ import {
 	captureOnlineIds,
 	UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL,
 } from "./online-ids";
-import { momentumCurve } from "./momentum";
+import { momentumCurve, twoHumanSeats } from "./momentum";
 import { MOMENTUM_MODEL_VERSION } from "./generated/momentum";
 import {
 	generateMomentumSummary,
@@ -145,6 +145,9 @@ export interface GamesEnv
 	CHALLENGE_LINK_VIEW_PER_HOUR?: string;
 	// Link-preview card read ceiling (og-card/handler.ts) — same shape.
 	OG_CARD_VIEW_PER_HOUR?: string;
+	// Momentum summary status read ceiling (momentum-summary/handler.ts),
+	// same shape.
+	MOMENTUM_SUMMARY_VIEW_PER_HOUR?: string;
 }
 
 // Size limits (spec §4). The challenge-map upload shares them — the map is
@@ -258,7 +261,8 @@ export type RateLimitedEventType =
 	| "screenshot_report"
 	| "guide_image_upload_attempt"
 	| "guide_report"
-	| "og_card_view";
+	| "og_card_view"
+	| "momentum_summary_view";
 
 // Upload rate limits cover both first-time uploads and re-imports — both
 // hit the same R2 puts + D1 batch, so they cost the same.
@@ -840,14 +844,14 @@ function buildGamePlayerTurnStatements(
 		player_index: number;
 		is_human?: boolean;
 	}>;
-	const humans = roster.filter((r) => r.is_human);
+	const humans = twoHumanSeats(roster);
 	const winner = (
 		blob.match_metadata as
 			{ winner?: { winner_player_xml_id?: number | null } | null } | undefined
 	)?.winner?.winner_player_xml_id;
 	const finalTurn = (blob.game_details as { total_turns?: number } | undefined)
 		?.total_turns;
-	if (humans.length === 2 && winner != null && finalTurn != null) {
+	if (humans && winner != null && finalTurn != null) {
 		const curve = momentumCurve({
 			a: humans[0].player_index,
 			b: humans[1].player_index,
@@ -3401,6 +3405,24 @@ export async function handleGameDetail(
 	// the extra top-level fields are non-breaking.
 	const parsed = JSON.parse(new TextDecoder().decode(decompressed)) as unknown;
 	const momentumSummary = storedSummary(row);
+	// With no summary stored, a signed-in view of a two-human game starts an
+	// attempt after the response is built, from the blob already in hand. A
+	// view served from the shared cache never reaches here and starts nothing;
+	// the owner's response is never stored and a signed-in non-owner's fills a
+	// per-cookie entry, so both reach it.
+	//
+	// The response cannot carry the attempt's result. It carries
+	// `momentum_summary_pending` instead, and the Overview tab asks
+	// GET /v1/games/:id/momentum-summary for the result. The attempt can still
+	// refuse after the response is sent: the off switch, a curve too short to
+	// score, the claim and the AI ledger are all checked inside it. So the flag
+	// says only that an attempt may be running.
+	const roster = (parsed as { player_roster?: { is_human?: boolean }[] })
+		.player_roster;
+	const summaryPending =
+		session != null &&
+		summaryMayBeAttempted(row) &&
+		twoHumanSeats(roster ?? []) != null;
 	const baseBlob = isOwner
 		? { ...(parsed as Record<string, unknown>), is_public: isPublic }
 		: (stripOnlineIds(parsed) as Record<string, unknown>);
@@ -3426,15 +3448,11 @@ export async function handleGameDetail(
 		// The momentum panel's written summary, to everyone who can view the
 		// game, once one is stored (issue #406). Absent until then.
 		...(momentumSummary ? { momentum_summary: momentumSummary } : {}),
+		...(summaryPending ? { momentum_summary_pending: true } : {}),
 	};
 	const bodyText = JSON.stringify(transformed);
 
-	// With no summary stored, a signed-in view starts an attempt after the
-	// response is built, from the blob already in hand. A view served from the
-	// shared cache never reaches here and starts nothing; the owner's response
-	// is never stored and a signed-in non-owner's fills a per-cookie entry, so
-	// both reach it. The view that starts an attempt does not show its result.
-	if (session && summaryMayBeAttempted(row)) {
+	if (session && summaryPending) {
 		ctx.waitUntil(
 			generateMomentumSummary(
 				env,

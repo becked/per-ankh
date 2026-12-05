@@ -30,6 +30,7 @@ import {
 	ECO5,
 	momentumCurve,
 	relativePowerGap,
+	twoHumanSeats,
 	yieldSeries,
 	type MomentumInput,
 	type MomentumPoint,
@@ -99,15 +100,9 @@ export const SUMMARY_REASONING_EFFORT: ReasoningEffort = "none";
 // stops a runaway reply.
 export const SUMMARY_MAX_OUTPUT_TOKENS = 2048;
 
-// ctx.waitUntil work is cancelled 30 seconds after the response is sent, and
-// the limit is shared by every waitUntil call of the request (Cloudflare
-// Workers documentation, "Context"). GET /v1/games/:id already starts one, the
-// blob-cache fill.
-export const WAIT_UNTIL_LIMIT_MS = 30_000;
-
 // How long the model call may run before the attempt is recorded as failed:
-// what the limit leaves after the reads and the claim before the call and the
-// write after it. In the eval of 2026-12-04, calls at the shipped model and
+// what the waitUntil limit (WAIT_UNTIL_LIMIT_MS, $lib/momentum-summary/limits)
+// leaves after the reads and the claim before the call and the write after it. In the eval of 2026-12-04, calls at the shipped model and
 // effort took at most 3.9 s on the shipped prompt and 7.0 s over the day's
 // five runs, so 20 s is about three times the slowest call seen.
 export const SUMMARY_CALL_DEADLINE_MS = 20_000;
@@ -752,9 +747,9 @@ function sideLine(name: "A" | "B", side: SummarySide): string {
  */
 export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 	const roster = blob.player_roster ?? [];
-	const humans = roster.filter((r) => r.is_human);
+	const humans = twoHumanSeats(roster);
 	const finalTurn = blob.game_details?.total_turns;
-	if (humans.length !== 2 || finalTurn == null) return null;
+	if (!humans || finalTurn == null) return null;
 	const [ha, hb] = humans;
 	const momentumInput: MomentumInput = {
 		a: ha.player_index,

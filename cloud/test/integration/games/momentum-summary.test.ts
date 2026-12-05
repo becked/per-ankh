@@ -8,8 +8,13 @@
 // re-import — not what the model writes. The eval (scripts/eval-momentum-summary.ts) is
 // where the model's text is measured.
 
-import { applyD1Migrations, env } from "cloudflare:test";
+import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import { nanoid } from "nanoid";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+	MOMENTUM_SUMMARY_VIEW_PER_HOUR,
+	momentumSummaryViewPerHour,
+} from "../../../src/momentum-summary/handler";
 import {
 	MOMENTUM_SUMMARY_DISABLED_KEY,
 	SUMMARY_MODEL,
@@ -17,8 +22,10 @@ import {
 	SUMMARY_TOOL_NAME,
 } from "../../../src/momentum-summary/summary";
 import { aiUsageRows, withAiSpend } from "../../helpers/ai-usage";
+import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { makeUser, type TestUser } from "../../helpers/builders";
 import { pollUntil } from "../../helpers/poll";
+import { ipHeaders, seedEvents } from "../../helpers/rate-limit";
 import { postMultipart, request } from "../../helpers/requests";
 import { buildUploadFormData } from "../../helpers/save-blob";
 import { withVar } from "../../helpers/vars";
@@ -137,16 +144,48 @@ async function upload(
 	return body.game_id;
 }
 
-async function view(
-	gameId: string,
-	as: TestUser | null,
-): Promise<{ momentum_summary?: unknown }> {
+interface GameView {
+	momentum_summary?: unknown;
+	momentum_summary_pending?: boolean;
+}
+
+async function view(gameId: string, as: TestUser | null): Promise<GameView> {
 	const res = await request.get({
 		path: `/v1/games/${gameId}`,
 		as: as ?? undefined,
 	});
 	expect(res.status).toBe(200);
-	return (await res.json()) as { momentum_summary?: unknown };
+	return (await res.json()) as GameView;
+}
+
+// GET /v1/games/:id/momentum-summary, as the Overview tab polls it. Each call
+// names its IP, so a test that spends the budget owns its bucket.
+function summaryStatus(
+	gameId: string,
+	as: TestUser | null,
+	ip = "203.0.113.120",
+): Promise<Response> {
+	const headers: Record<string, string> = ipHeaders(ip);
+	if (as) headers["Cookie"] = `session=${as.sessionToken}`;
+	return SELF.fetch(`http://test/v1/games/${gameId}/momentum-summary`, {
+		headers,
+	});
+}
+
+interface StatusBody {
+	status: string;
+	summary?: unknown;
+}
+
+// The status reads charged to one IP's budget.
+async function statusReads(ip: string): Promise<number> {
+	const row = await env.SHARE_DB.prepare(
+		`SELECT COUNT(*) AS n FROM events
+		 WHERE event_type = 'momentum_summary_view' AND ip_address = ?`,
+	)
+		.bind(ip)
+		.first<{ n: number }>();
+	return row?.n ?? 0;
 }
 
 interface Row {
@@ -227,6 +266,22 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		expect(anon.momentum_summary).toEqual(second.momentum_summary);
 		await idle();
 		expect(calls).toHaveLength(1);
+	});
+
+	it("flags a view that may start an attempt, and no view once the summary is stored", async () => {
+		const gameId = await upload();
+		expect((await view(gameId, owner)).momentum_summary_pending).toBe(true);
+		await pollUntil(settled(gameId));
+		const after = await view(gameId, viewer);
+		expect(after.momentum_summary).toBeDefined();
+		expect(after.momentum_summary_pending).toBeUndefined();
+	});
+
+	it("flags nothing on a signed-out view or for a game that is not two humans", async () => {
+		const duel = await upload();
+		expect((await view(duel, null)).momentum_summary_pending).toBeUndefined();
+		const ffa = await upload({ humans: 3 });
+		expect((await view(ffa, owner)).momentum_summary_pending).toBeUndefined();
 	});
 
 	it("starts nothing on a signed-out view", async () => {
@@ -368,7 +423,10 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		expect(await aiUsageRows(owner.userId)).toHaveLength(1);
 		expect(await aiUsageRows(viewer.userId)).toHaveLength(1);
 
-		await view(gameId, owner);
+		// Out of attempts, so the view says none may be running.
+		expect(
+			(await view(gameId, owner)).momentum_summary_pending,
+		).toBeUndefined();
 		await idle();
 		expect(calls).toHaveLength(2);
 	});
@@ -462,5 +520,102 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		});
 		expect(res.status).toBeLessThan(300);
 		expect(await row(gameId)).toBeNull();
+	});
+});
+
+describe("GET /v1/games/:id/momentum-summary", () => {
+	it("refuses a signed-out caller before spending the budget", async () => {
+		const ip = "203.0.113.121";
+		const gameId = await upload();
+		await expectErrorCode(await summaryStatus(gameId, null, ip), {
+			status: 401,
+			code: "UNAUTHORIZED",
+		});
+		expect(await statusReads(ip)).toBe(0);
+	});
+
+	it("answers none before an attempt, then the summary the game read serves", async () => {
+		const gameId = await upload();
+		expect(
+			await expectOk<StatusBody>(await summaryStatus(gameId, owner)),
+		).toEqual({ status: "none" });
+
+		await view(gameId, owner);
+		await pollUntil(settled(gameId));
+		const body = await expectOk<StatusBody>(
+			await summaryStatus(gameId, viewer),
+		);
+		expect(body.status).toBe("done");
+		expect(body.summary).toEqual((await view(gameId, viewer)).momentum_summary);
+	});
+
+	it("answers a failed attempt with no summary", async () => {
+		answer = () => toolReply({ headline: "Too few", points: [] });
+		const gameId = await upload();
+		await view(gameId, owner);
+		await pollUntil(settled(gameId));
+		expect(
+			await expectOk<StatusBody>(await summaryStatus(gameId, owner)),
+		).toEqual({ status: "failed" });
+	});
+
+	it("starts no attempt", async () => {
+		const gameId = await upload();
+		await expectOk(await summaryStatus(gameId, owner));
+		await idle();
+		expect(calls).toHaveLength(0);
+		expect(await row(gameId)).toBeNull();
+	});
+
+	it("serves a private game to its owner only", async () => {
+		const gameId = await upload();
+		await env.SHARE_DB.prepare(
+			`UPDATE games SET is_public = 0 WHERE game_id = ?`,
+		)
+			.bind(gameId)
+			.run();
+		await expectOk(await summaryStatus(gameId, owner));
+		await expectErrorCode(await summaryStatus(gameId, viewer), {
+			status: 403,
+			code: "FORBIDDEN",
+		});
+	});
+
+	it("404s an unknown game", async () => {
+		await expectErrorCode(await summaryStatus(nanoid(21), owner), {
+			status: 404,
+			code: "NOT_FOUND",
+		});
+	});
+
+	it("records one momentum_summary_view per read, and 429s once the budget is spent", async () => {
+		const gameId = await upload();
+		const ip = "203.0.113.122";
+		await expectOk(await summaryStatus(gameId, owner, ip));
+		// The audit insert is fire-and-forget.
+		await pollUntil(async () => (await statusReads(ip)) >= 1);
+		expect(await statusReads(ip)).toBe(1);
+
+		const full = "203.0.113.123";
+		await seedEvents(
+			"momentum_summary_view",
+			full,
+			MOMENTUM_SUMMARY_VIEW_PER_HOUR,
+		);
+		await expectErrorCode(await summaryStatus(gameId, owner, full), {
+			status: 429,
+			code: "RATE_LIMIT_MOMENTUM_SUMMARY",
+		});
+	});
+
+	it("the configured var is the constant", () => {
+		// Pins that wrangler.toml carries the var: a test that only exercised
+		// the fallback would pass with no var at all.
+		expect(env.MOMENTUM_SUMMARY_VIEW_PER_HOUR).toBe(
+			String(MOMENTUM_SUMMARY_VIEW_PER_HOUR),
+		);
+		expect(momentumSummaryViewPerHour(env)).toBe(
+			MOMENTUM_SUMMARY_VIEW_PER_HOUR,
+		);
 	});
 });

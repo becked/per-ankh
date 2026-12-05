@@ -1,6 +1,7 @@
 // One attempt at a game's momentum summary (issue #406), run by GET
 // /v1/games/:id on ctx.waitUntil after the response is built, so the view that
-// starts it is not delayed and does not show the result.
+// starts it is not delayed. That response cannot carry the result, so the
+// Overview tab polls GET /v1/games/:id/momentum-summary (handler.ts) for it.
 //
 // Cheapest refusal first, and none of them records anything:
 //

@@ -31,7 +31,9 @@ import { errorResponse, getClientIp } from "./util";
 // tournament/public.ts (one shape, three instances); global_stats_view was the
 // fourth read to want it, season_view the fifth and home_summary_view the
 // sixth; og_card_view, the per-game link-preview card, is the tenth,
-// and ad_hoc_query_view, the composed-question endpoint, the eleventh.
+// ad_hoc_query_view, the composed-question endpoint, the eleventh, and
+// momentum_summary_view, the Overview tab's wait for a momentum summary, the
+// twelfth.
 export type ReadEventType = Extract<
 	RateLimitedEventType,
 	| "tournament_view"
@@ -45,6 +47,7 @@ export type ReadEventType = Extract<
 	| "challenge_link_view"
 	| "screenshot_view"
 	| "og_card_view"
+	| "momentum_summary_view"
 >;
 
 // A per-IP read budget: which events rows count toward it, and how it answers

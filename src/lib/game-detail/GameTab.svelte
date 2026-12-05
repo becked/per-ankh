@@ -167,6 +167,7 @@
 		gameDetails={game.game_details}
 		eventLogs={game.event_logs}
 		momentumSummary={game.momentum_summary ?? null}
+		momentumSummaryPending={game.momentum_summary_pending ?? false}
 		players={resolvedPlayers}
 		playerHistory={game.player_history}
 		allYields={game.yield_history}

@@ -10,8 +10,14 @@
 	import type { GameReligion } from "$lib/types/GameReligion";
 	import type { PlayerWonder } from "$lib/types/PlayerWonder";
 	import type { EventLog } from "$lib/types/EventLog";
-	import type { MomentumSummary } from "$lib/api-cloud";
-	import { momentumCurve, type MomentumCurve } from "./momentum";
+	import { page } from "$app/state";
+	import {
+		cloudApi,
+		type MomentumSummary,
+		type MomentumSummaryStatus,
+	} from "$lib/api-cloud";
+	import { WAIT_UNTIL_LIMIT_MS } from "$lib/momentum-summary/limits";
+	import { momentumCurve, twoHumanSeats, type MomentumCurve } from "./momentum";
 	import MomentumPanel from "./MomentumPanel.svelte";
 	import { formatEnum, nationName } from "$lib/utils/formatting";
 	import {
@@ -43,6 +49,7 @@
 		playerWonders,
 		eventLogs = [],
 		momentumSummary = null,
+		momentumSummaryPending = false,
 		leadPlayerId = null,
 		uploaderPlayerId = null,
 		userDisplayName = null,
@@ -70,6 +77,9 @@
 		// The momentum panel's written summary, when the Worker has stored one
 		// (cloud-only, issue #406).
 		momentumSummary?: MomentumSummary | null;
+		// True when this view may have started a summary attempt, which the
+		// tab then polls for (see the momentum section below).
+		momentumSummaryPending?: boolean;
 		// The seat to lead with — resolved by `leadPlayerId` (helpers.ts).
 		leadPlayerId?: number | null;
 		// The uploader's own seat (cloud-only), or null when the upload claimed
@@ -356,8 +366,8 @@
 	// chart. Retrospective by construction — weights are fitted on the corpus
 	// and the progress interpolation keys on the final turn.
 	const duelists = $derived.by(() => {
-		const humans = players.filter((p) => p.is_human);
-		if (humans.length !== 2) return null;
+		const humans = twoHumanSeats(players);
+		if (!humans) return null;
 		// Lead seat first, so the plotted line is "my side" when there is one.
 		const ordered = [...humans].sort(
 			(a, b) =>
@@ -379,6 +389,74 @@
 			playerHistory,
 		});
 	});
+
+	// The written summary, when a view may have started its attempt: GET
+	// /v1/games/:id answers before the attempt finishes, so this asks the
+	// Worker for the result and shows it without a reload. It polls until the
+	// summary is stored, the attempt fails, or the waitUntil limit passes,
+	// after which no attempt can still be running. The first poll waits past
+	// the model call's median, so the usual case is one request. Two "none"
+	// answers in a row mean the attempt refused and left no row: the off switch
+	// and a curve too short to score refuse before the claim, and an AI ledger
+	// refusal gives a first claim back.
+	const SUMMARY_FIRST_POLL_MS = 3000;
+	const SUMMARY_POLL_MS = 2000;
+	const SUMMARY_MAX_NONE = 2;
+
+	const gameId = $derived(page.params.id ?? "");
+	// Keyed by game, because the page component is reused when the route moves
+	// to another game.
+	let polledSummary = $state<{
+		gameId: string;
+		summary: MomentumSummary;
+	} | null>(null);
+	const summary = $derived(
+		momentumSummary ??
+			(polledSummary?.gameId === gameId ? polledSummary.summary : null),
+	);
+
+	$effect(() => {
+		// Every input read before any early return, so each one is tracked.
+		const id = gameId;
+		const pending = momentumSummaryPending;
+		const stored = momentumSummary;
+		const curve = momentum;
+		const duo = duelists;
+		const polled = polledSummary?.gameId === id;
+		if (!id || !pending || stored || !curve || !duo || polled) return;
+
+		const controller = new AbortController();
+		const started = Date.now();
+		let nones = 0;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const poll = async (): Promise<void> => {
+			let res: MomentumSummaryStatus;
+			try {
+				res = await cloudApi.getMomentumSummaryStatus(id, {
+					signal: controller.signal,
+				});
+			} catch {
+				return;
+			}
+			if (controller.signal.aborted) return;
+			if (res.summary) {
+				polledSummary = { gameId: id, summary: res.summary };
+				return;
+			}
+			nones = res.status === "none" ? nones + 1 : 0;
+			const waiting =
+				res.status === "pending" ||
+				(res.status === "none" && nones < SUMMARY_MAX_NONE);
+			if (!waiting) return;
+			if (Date.now() - started + SUMMARY_POLL_MS > WAIT_UNTIL_LIMIT_MS) return;
+			timer = setTimeout(poll, SUMMARY_POLL_MS);
+		};
+		timer = setTimeout(poll, SUMMARY_FIRST_POLL_MS);
+		return () => {
+			controller.abort();
+			clearTimeout(timer);
+		};
+	});
 </script>
 
 {#if momentum && duelists}
@@ -388,7 +466,7 @@
 			a={duelists[0]}
 			b={duelists[1]}
 			{eventLogs}
-			summary={momentumSummary}
+			{summary}
 		/>
 	</div>
 {/if}

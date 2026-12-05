@@ -110,6 +110,11 @@ export const RETENTION_BUCKETS: readonly RetentionBucket[] = [
 			// meters whatever fetched a pasted link, anon_read meters people
 			// reading the page. Metadata-free.
 			"og_card_view",
+			// Momentum summary status reads (momentum-summary/handler.ts): the
+			// Overview tab's polls while an attempt may be running. Its own
+			// budget because the route is signed-in only and polls, where
+			// anon_read meters signed-out page reads. Metadata-free.
+			"momentum_summary_view",
 		],
 	},
 	{

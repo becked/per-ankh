@@ -70,6 +70,7 @@ import {
 } from "./games";
 import type { GamesEnv } from "./games";
 import { handleGameCard } from "./og-card/handler";
+import { handleMomentumSummaryStatus } from "./momentum-summary/handler";
 import { handleUserAchievements } from "./achievements";
 import {
 	handleChallengeDetail,
@@ -598,6 +599,19 @@ const ROUTES: RouteSpec[] = [
 		},
 		route: "GET /v1/games/:id/challenge-link",
 		handler: (r, e, m) => handleGameChallengeLink(m![1], r, e),
+	},
+	{
+		// The Overview tab's poll while a momentum summary attempt may be
+		// running. Not staleTolerant: it is one read, and the session's first
+		// read runs on the primary anyway. Not sharedCache: the body depends on
+		// the session's visibility check.
+		method: "GET",
+		match: {
+			kind: "regex",
+			regex: /^\/v1\/games\/([A-Za-z0-9_-]{21})\/momentum-summary$/,
+		},
+		route: "GET /v1/games/:id/momentum-summary",
+		handler: (r, e, m) => handleMomentumSummaryStatus(m![1], r, e),
 	},
 	{
 		method: "PATCH",

@@ -33,6 +33,7 @@ declare global {
 			SEASON_VIEW_PER_HOUR: string;
 			CHALLENGE_VIEW_PER_HOUR: string;
 			CHALLENGE_LINK_VIEW_PER_HOUR: string;
+			MOMENTUM_SUMMARY_VIEW_PER_HOUR: string;
 			// Shared key for trusted SSR requests, bound in vitest.config.mts.
 			// Declared so a test can clear it and prove forwarding goes dark
 			// (see integration/ssr-trust.test.ts).
