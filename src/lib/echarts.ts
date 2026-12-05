@@ -31,6 +31,7 @@ import {
 	CalendarComponent,
 	GridComponent,
 	LegendComponent,
+	MarkAreaComponent,
 	MarkLineComponent,
 	TitleComponent,
 	TooltipComponent,
@@ -52,6 +53,7 @@ import type {
 	CalendarComponentOption,
 	GridComponentOption,
 	LegendComponentOption,
+	MarkAreaComponentOption,
 	MarkLineComponentOption,
 	TitleComponentOption,
 	TooltipComponentOption,
@@ -69,6 +71,7 @@ use([
 	CalendarComponent,
 	GridComponent,
 	LegendComponent,
+	MarkAreaComponent,
 	MarkLineComponent,
 	TitleComponent,
 	TooltipComponent,
@@ -159,6 +162,7 @@ export type ChartOption = ComposeOption<
 	| CalendarComponentOption
 	| GridComponentOption
 	| LegendComponentOption
+	| MarkAreaComponentOption
 	| MarkLineComponentOption
 	| TitleComponentOption
 	| TooltipComponentOption

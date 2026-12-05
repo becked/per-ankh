@@ -4,8 +4,9 @@
 	// and the 50% midline filled in whoever-leads' colour, and the numbers for
 	// the hovered turn in a stable panel below the chart — hover explores,
 	// click pins. No tooltip, no commentary: the panel is the data.
+	import { untrack } from "svelte";
 	import { fade } from "svelte/transition";
-	import type { ChartOption, ECharts } from "$lib/echarts";
+	import type { ChartOption, ECharts, LineSeriesOption } from "$lib/echarts";
 	import type { EventLog } from "$lib/types/EventLog";
 	import type { MomentumSummary } from "$lib/api-cloud";
 	import {
@@ -13,6 +14,7 @@
 		CHART_REFERENCE_LINE_COLOR,
 		CHART_ACCENT_COLOR,
 	} from "$lib/config";
+	import { toRgba } from "$lib/utils/color";
 	import Chart from "$lib/Chart.svelte";
 	import { ECO5, type MomentumCurve, type MomentumPoint } from "./momentum";
 	import {
@@ -58,6 +60,66 @@
 	const shown = $derived(
 		hovered ?? pinned ?? Math.max(0, curve.points.length - 1),
 	);
+
+	// A turning point pins the panel on its range's last turn. The Worker
+	// scored the same curve, so the turn is a point of this one; the last point
+	// at or before it covers a blob reparsed since the summary was written,
+	// which nothing regenerates.
+	function pointIndexAt(turn: number): number {
+		let at = 0;
+		curve.points.forEach((pt, i) => {
+			if (pt.turn <= turn) at = i;
+		});
+		return at;
+	}
+
+	// The turning point the panel is pinned on, as a range of point indices:
+	// the one whose last turn is the pinned point, the same match that marks
+	// its button pressed. A chart click on that point selects it too.
+	const pinnedRange = $derived.by<{ start: number; end: number } | null>(() => {
+		if (pinned == null || !summary) return null;
+		const point = summary.points.find(
+			(p) => pointIndexAt(p.end_turn) === pinned,
+		);
+		return point
+			? { start: pointIndexAt(point.start_turn), end: pinned }
+			: null;
+	});
+
+	// The curve's marks: the 50% midline, the pinned turn in the accent of the
+	// axis pointer's turn label, and the pinned turning point's range. A
+	// category axis reads a number as an index, and `at` and the range are
+	// indices. The range is an empty list rather than an absent key, because a
+	// pin change applies these in merge mode, and a merge keeps a mark the
+	// option leaves out.
+	function curveMarks(
+		at: number | null,
+		range: { start: number; end: number } | null,
+	): Pick<LineSeriesOption, "markLine" | "markArea"> {
+		return {
+			markLine: {
+				silent: true,
+				symbol: "none",
+				label: { show: false },
+				lineStyle: {
+					color: CHART_REFERENCE_LINE_COLOR,
+					type: "solid",
+					width: 1,
+				},
+				data: [
+					{ yAxis: 50 },
+					...(at != null
+						? [{ xAxis: at, lineStyle: { color: CHART_ACCENT_COLOR } }]
+						: []),
+				],
+			},
+			markArea: {
+				silent: true,
+				itemStyle: { color: toRgba(CHART_ACCENT_COLOR, 0.15) },
+				data: range ? [[{ xAxis: range.start }, { xAxis: range.end }]] : [],
+			},
+		};
+	}
 
 	// ─── Chart ────────────────────────────────────────────────────────
 	// The owglick look: one line, and the area between it and the 50% midline
@@ -130,42 +192,37 @@
 				data: curve.points.map((pt) => Math.round(pt.p * 1000) / 10),
 				lineStyle: { width: 2, color: a.color },
 				itemStyle: { color: a.color },
-				markLine: {
-					silent: true,
-					symbol: "none",
-					label: { show: false },
-					lineStyle: {
-						color: CHART_REFERENCE_LINE_COLOR,
-						type: "solid",
-						width: 1,
-					},
-					data: [{ yAxis: 50 }],
-				},
+				// Read untracked, so a pin change does not rebuild the option:
+				// Chart applies a new option whole, which drops the axis pointer
+				// under a resting mouse until it moves, and a chart click pins
+				// with the mouse resting on the chart. The effect below applies
+				// pin changes; a rebuild for any other reason draws the pin as it
+				// stands.
+				...untrack(() => curveMarks(pinned, pinnedRange)),
 			},
 		],
 	});
 
-	// A turning point pins the panel on its range's last turn. The Worker
-	// scored the same curve, so the turn is a point of this one; the last point
-	// at or before it covers a blob reparsed since the summary was written,
-	// which nothing regenerates.
-	function pointIndexAt(turn: number): number {
-		let at = 0;
-		curve.points.forEach((pt, i) => {
-			if (pt.turn <= turn) at = i;
-		});
-		return at;
-	}
+	let chart = $state<ECharts | null>(null);
 
-	function wireChart(chart: ECharts): void {
-		chart.on("updateAxisPointer", (e) => {
+	// Pin changes reach the chart here, in merge mode, which leaves the axis
+	// pointer in place. It also runs when Chart hands over a new instance,
+	// which the {#key side} flip does, and draws the pin on it.
+	$effect(() => {
+		const marks = curveMarks(pinned, pinnedRange);
+		chart?.setOption({ series: [{}, {}, marks] });
+	});
+
+	function wireChart(instance: ECharts): void {
+		chart = instance;
+		instance.on("updateAxisPointer", (e) => {
 			const info = (e as { axesInfo?: { value: number }[] }).axesInfo?.[0];
 			if (info != null) hovered = info.value;
 		});
-		chart.getZr().on("click", () => {
+		instance.getZr().on("click", () => {
 			if (hovered != null) pinned = hovered;
 		});
-		chart.getZr().on("globalout", () => {
+		instance.getZr().on("globalout", () => {
 			hovered = null;
 		});
 	}
