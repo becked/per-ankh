@@ -152,7 +152,6 @@ export interface AiLedgerEnv extends EventsEnv {
 const AI_MONTHLY_BUDGET_USD = 10;
 const ASK_DAILY_BUDGET_CENTS = 50;
 const CLASSIFIER_DAILY_BUDGET_CENTS = 50;
-// PLACEHOLDER(#406 eval): the figure comes from the eval's cost per game.
 const MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS = 50;
 
 function aiBudgets(env: AiLedgerEnv): {

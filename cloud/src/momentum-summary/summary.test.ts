@@ -213,6 +213,40 @@ describe("summaryInputFromBlob", () => {
 			expect(input.message).toContain(leg.text);
 		}
 	});
+
+	it("gives a leg its two largest changes by the game's names, their numbers, and no percentages", () => {
+		const input = summaryInputFromBlob(
+			blobOf([
+				seat(0, "alice", "NATION_ROME"),
+				seat(1, "bob", "NATION_CARTHAGE"),
+			]),
+		)!;
+		const gameName: Record<string, string> = {
+			growth: "Growth",
+			orders: "Orders",
+			science: "Science",
+			mil: "military power",
+		};
+		expect(input.message).not.toMatch(/%/);
+		expect(input.legs.length).toBeGreaterThan(0);
+		for (const leg of input.legs) {
+			// The fixture has no eco yields, so eco moves nothing and is left out.
+			expect(leg.topDims).not.toContain("eco");
+			const names = leg.topDims.map((d) => gameName[d]);
+			const lines = leg.text.split("\n");
+			expect(
+				lines.find((l) => l.startsWith("Largest changes toward ")),
+			).toMatch(new RegExp(`: ${names.join(", then ")}\\.$`));
+			const numbers = lines.filter((l) => l.startsWith("Numbers at"));
+			expect(numbers).toHaveLength(2);
+			for (const line of numbers) {
+				const labels = [
+					...line.matchAll(/(Growth|Orders|Science|military power) \d/g),
+				].map((m) => m[1]);
+				expect(new Set(labels)).toEqual(new Set(names));
+			}
+		}
+	});
 });
 
 // ---------- The checks ----------
@@ -382,6 +416,52 @@ describe("checkSummary", () => {
 		).toMatch(/Leg 2: says side B is ahead at T16/);
 	});
 
+	it("reads a turn past the claim's clause, or far after it, as another thing's turn", () => {
+		// Carthage led at T10 (42% for Rome) and trailed at T16 (71%).
+		expect(
+			checkSummary(
+				reply([
+					{ leg: 1, sentence: "Carthage led, and Rome founded Hippo in T16." },
+					GOOD[1],
+				]),
+				INPUT,
+			).ok,
+		).toBe(true);
+		expect(
+			checkSummary(
+				reply([
+					{
+						leg: 1,
+						sentence: "Carthage led and then Rome founded Hippo in T16.",
+					},
+					GOOD[1],
+				]),
+				INPUT,
+			).ok,
+		).toBe(true);
+	});
+
+	it("reads power in a battle as no dimension, and military as one", () => {
+		expect(
+			checkSummary(
+				reply([
+					{
+						leg: 1,
+						sentence:
+							"Growth and orders carried Rome from 42% to 71%, and Carthage lost an army of 1,204 power.",
+					},
+					GOOD[1],
+				]),
+				INPUT,
+			).ok,
+		).toBe(true);
+		expect(
+			refusal(
+				reply([{ leg: 1, sentence: "Rome's military surged." }, GOOD[1]]),
+			),
+		).toMatch(/Leg 1: names military/);
+	});
+
 	it("reads a lead on a dimension as no claim about the curve", () => {
 		expect(
 			checkSummary(
@@ -396,7 +476,7 @@ describe("checkSummary", () => {
 
 	it("refuses an over-long headline or sentence, and a headline number the input lacks", () => {
 		expect(refusal(reply(GOOD, "x".repeat(MAX_HEADLINE_CHARS + 1)))).toMatch(
-			/headline is 121/,
+			new RegExp(`headline is ${MAX_HEADLINE_CHARS + 1}`),
 		);
 		expect(
 			refusal(

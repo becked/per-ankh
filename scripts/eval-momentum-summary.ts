@@ -5,12 +5,11 @@
 //
 // The summary's model, effort, daily ceiling and call deadline
 // (SUMMARY_MODEL, SUMMARY_REASONING_EFFORT, MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS,
-// SUMMARY_CALL_DEADLINE_MS) come from this report; until it has run they are
-// placeholders. The request is not written here: the prompt, the tool, the
-// input builder and the checks are imported from
-// cloud/src/momentum-summary/summary.ts, the module the Worker calls the model
-// through. An edit to any of them invalidates the numbers, and re-running this
-// is how the new ones are found.
+// SUMMARY_CALL_DEADLINE_MS) come from this report. The request is not written
+// here: the prompt, the tool, the input builder and the checks are imported
+// from cloud/src/momentum-summary/summary.ts, the module the Worker calls the
+// model through. An edit to any of them invalidates the numbers, and
+// re-running this is how the new ones are found.
 //
 // THE GAMES: every save in the directory that the Overview tab draws a curve
 // for (exactly two humans, a curve the scorer accepts), parsed with the current
