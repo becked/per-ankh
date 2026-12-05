@@ -53,15 +53,15 @@ The missing intercept is deliberate: it is what *allows* the model to be **antis
 
 ### The current baked numbers
 
-Fitted on **471 deduped duels** (575 blobs scanned), L2 = 8 chosen by CV. Held-out AUC at 30/50/70% of game: **0.668 / 0.755 / 0.812**. Held-out calibration over a 10–90% progress grid: **Brier 0.198, ECE 0.034**. Weights (`MOMENTUM_WEIGHTS`, dimension order `growth, orders, science, eco, mil`):
+Fitted on **819 deduped duels** (1,123 blobs scanned), L2 = 8 chosen by CV. Held-out AUC at 30/50/70% of game: **0.669 / 0.752 / 0.802**. Held-out calibration over a 10–90% progress grid: **Brier 0.198, ECE 0.034**. Weights (`MOMENTUM_WEIGHTS`, dimension order `growth, orders, science, eco, mil`):
 
 | bucket | growth | orders | science | eco | mil |
 | --- | --- | --- | --- | --- | --- |
-| 0–30% | 0.3741 | 0.0977 | −0.0666 | 0.0950 | −0.0405 |
-| 30–50% | 0.6721 | 0.3522 | 0.2367 | 0.1321 | −0.1704 |
-| 50–70% | 0.5181 | 0.6952 | 0.6654 | 0.2236 | −0.0010 |
-| 70–85% | 0.4181 | 0.8896 | 0.9185 | 0.3122 | 0.6245 |
-| 85–100% | 0.3182 | 0.9338 | 0.7683 | 0.3973 | 1.2944 |
+| 0–30% | 0.3513 | 0.1658 | −0.0351 | −0.0018 | 0.0118 |
+| 30–50% | 0.6279 | 0.3804 | 0.2648 | 0.1513 | −0.1097 |
+| 50–70% | 0.4937 | 0.6610 | 0.6421 | 0.2528 | 0.0272 |
+| 70–85% | 0.3657 | 0.9527 | 0.7823 | 0.3866 | 0.3957 |
+| 85–100% | 0.3071 | 1.1488 | 0.6821 | 0.4584 | 1.1555 |
 
 These change on every refit — read them from `src/lib/generated/momentum.ts`, not from here. The **shape**, though, is a validated invariant: growth peaks early, military peaks last, and a corpus that inverts that fails the bake (§5). Note also that a decisive early military lead is worth roughly nothing to the model, and briefly *negative* around the 30–50% mark: early aggression in this corpus is not, by itself, evidence of winning.
 
@@ -73,7 +73,7 @@ The bake is a standalone refit against a **local corpus of game blobs** — the 
 - **Dedup.** A match both players uploaded appears as two blobs with one `xml_game_id`; the longer upload wins, so each match counts once. Games are then sorted by that id, which makes fold assignment deterministic — the same corpus always produces the same fit whatever order the directory listed.
 - **Standardiser.** Per-turn, per-dimension SD, smoothed over a **±7-turn** window. Raw per-turn SD jitter invents changes in the curve that no player made; widening from the original ±3 cut the `Σch − Δlog-odds` residual p95 by ~13% at no CV cost.
 - **Fit.** IRLS/Newton logistic, no intercept, L2-regularised (`fitLogistic`, `bake-momentum.ts:266`), run **per bucket** on rows in that progress band, with every row added twice — once negated with a flipped label — so antisymmetry holds by construction rather than by hope. A bucket with fewer than 40 rows is emitted as `null` and skipped by the interpolator.
-- **Regularisation.** L2 is chosen from `[0.5, 1, 2, 4, 8]` by 5-fold cross-validation **grouped by game**. Every turn of a game carries the same label, so row-level counts wildly overstate the independent evidence — ~471 matches, not tens of thousands of rows. The selection metric is mean per-game held-out log loss over a progress grid, games weighted equally. The SD normaliser stays corpus-wide: it is a per-turn scale, not a fitted parameter.
+- **Regularisation.** L2 is chosen from `[0.5, 1, 2, 4, 8]` by 5-fold cross-validation **grouped by game**. Every turn of a game carries the same label, so row-level counts wildly overstate the independent evidence — ~800 matches, not tens of thousands of rows. The selection metric is mean per-game held-out log loss over a progress grid, games weighted equally. The SD normaliser stays corpus-wide: it is a per-turn scale, not a fitted parameter.
 - **Evaluation as scored.** Every held-out metric routes through the same piecewise-linear interpolation the scorer uses (`interpAt`, `bake-momentum.ts:437`) — the model as scored, never as fitted.
 - **Corpus era.** All balance eras are kept, deliberately. A 2×2 held-out test showed the extra ~170 old-era duels beating era purity (AUC 0.782 vs 0.773; the confident-wrong rate at 50–85% progress halved) — the features are per-turn-standardised differences, which are era-robust, and at ~200 modern duels sample size binds harder than balance drift. Revisit the cutoff when the modern corpus alone reaches ~350.
 
