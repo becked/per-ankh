@@ -7,43 +7,64 @@
 // scripts/momentum-mirror.ts), and a regeneration test pins it byte-for-byte.
 //
 // A swing is a LEG of the curve: the run of `p` from one local extreme to the
-// next. The first leg starts at the curve's first point, and its direction is
-// set once the curve has moved SWING_REVERSAL from that point. A leg ends, and
-// the next one starts, at its running extreme once the curve has reversed
-// SWING_REVERSAL from it. The last leg ends at its running extreme, so a final
-// retrace smaller than the threshold belongs to no leg. Legs are maximal, and
-// neighbours run in opposite directions, so there is nothing to merge.
+// next. A leg ends, and the next one starts, at its running extreme once the
+// curve has turned back SWING_REVERSAL from it and stayed that far back for
+// SWING_HOLD scored turns. The curve's end counts as staying, so a turn-back in
+// the last SWING_HOLD − 1 points still ends a leg. The first leg's direction is
+// set the same way, by the curve moving SWING_REVERSAL from its first point and
+// holding there; the leg then starts where that move began, the opposite
+// extreme before its end, so it does not open with the turns the curve spent
+// going nowhere. That moves the first leg's start in 45 of the 54 games where
+// it is selected, by a median of 5 turns (maximum 32). The last leg ends at
+// its running extreme, so a final retrace that does not end a leg belongs to
+// none. Legs are maximal, and neighbours run in opposite directions, so there
+// is nothing to merge. Every leg moves at least SWING_REVERSAL.
 //
-// Legs rather than single-turn moves, measured over the 72 two-human saves of
-// the 116 in test-data/saves/ at PARSER_VERSION 2.31.0: of 360 top-five
-// single-turn moves, 106 were more than half undone three turns later and 44
-// pairs were a one-turn spike and its reversal. A median game has 12 legs (90th
-// percentile 25, maximum 30); a selected leg moves a median of 29.3 points over
-// a median of 6 turns. One game has a single leg and one has none.
+// Legs rather than single-turn moves, measured over the 58 two-human saves of
+// the 100 in test-data/saves/: of 348 top-six single-turn moves, 113 were more
+// than half undone three turns later and 48 pairs were a one-turn spike and its
+// reversal. A median game has 3 legs (90th percentile 7, maximum 11), and
+// every game has at least one; 16 have exactly one. A selected leg moves a
+// median of 40.0 points over a median of 12 turns.
 //
-// Ranked by the change in probability, not in log-odds: ranked by log-odds, 34
-// of 360 single-turn picks moved the curve under 2 points.
+// Ranked by the change in probability, not in log-odds: ranked by log-odds, 33
+// of 348 single-turn picks moved the curve under 2 points.
 //
 // A LASTING LEAD CHANGE is a crossing of 50% after which the new leader stays
 // ahead for LASTING_LEAD_TURNS scored turns, the crossing turn included, or to
 // the end of the curve if it ends sooner. Each selected leg says whether it
 // holds one. The leg holding the FINAL one is always selected. Nothing reverses
 // the curve's last crossing, so the final lasting lead change is always that
-// crossing. 65 of the 72 games have one, and it falls in a top-five leg in 61,
-// so the rule moves a leg in 4. No other crossing is selected for being one:
-// there are 533 crossings in the 72 games, more than five in 39 of them.
+// crossing. 55 of the 58 games have one. It falls in a top-six leg in 53, so
+// the rule moves a leg in 1, and in 1 it falls before the first leg's start.
+// No other crossing is selected for being one: there are 407 crossings in the
+// 58 games, more than six in 26 of them.
 //
-// "Or to the end of the curve" is what reproduces those figures. Requiring five
-// turns even when the curve ends sooner puts it in a top-five leg in 62 games
-// instead, and it then names an earlier change that the last crossing undid.
+// "Or to the end of the curve" decides which crossing is the final one in 7
+// games. Requiring five turns even when the curve ends sooner names, in all 7,
+// an earlier change of leader that the last crossing undid.
+//
+// The lasting lead changes also give the headline its runs of who was ahead
+// (leadRuns): a run ends only where the other side takes a lasting lead.
 
 import type { MomentumCurve, MomentumPoint } from "./momentum";
 
-/** The reversal, in probability, that ends a leg. 5, 10 and 12 points put the
- * final lasting lead change in a top-five leg in 57, 60 and 61 of 65 games. */
-export const SWING_REVERSAL = 0.08;
-/** How many legs are selected. */
-export const MAX_SWINGS = 5;
+/** The turn-back, in probability, that ends a leg. At 8 points, 63 of 218
+ * neighbouring picks ran the same direction: one stretch split at small dips,
+ * as the comeback of REqdi0kCMnXeokYnFx1wy (T95–T117) split into seven legs at
+ * dips of 9.6, 11.4 and 13.0 points. At 15 points with SWING_HOLD, 8 of 140
+ * do. 20 points without a hold picks that game's legs too, but leaves the 24
+ * games past T80 a median of 3 picks against 5. */
+export const SWING_REVERSAL = 0.15;
+/** Scored turns a turn-back has to stay SWING_REVERSAL back to end a leg. At
+ * 15 points with no hold, a one-turn spike ends two legs: 27 of 200
+ * neighbouring picks ran the same direction, and 30 picks spanned two turns or
+ * fewer. Holding two turns makes those 8 of 140 and 11. */
+export const SWING_HOLD = 2;
+/** How many legs are selected, largest first. Every leg moves at least
+ * SWING_REVERSAL, so this is the only limit: 9 games have more legs than 6,
+ * and 13 more than 5. */
+export const MAX_SWINGS = 6;
 /** Scored turns a new leader has to hold for a crossing to be lasting. */
 export const LASTING_LEAD_TURNS = 5;
 
@@ -68,6 +89,15 @@ export interface MomentumSwing {
 
 // [startIndex, endIndex] of every leg, in order.
 function legsOf(points: readonly MomentumPoint[]): [number, number][] {
+	// Whether point i is SWING_REVERSAL back from point `from` against a run
+	// going `dir`, and stays there for SWING_HOLD points or to the curve's end.
+	const back = (i: number, from: number, dir: number): boolean =>
+		(points[from].p - points[i].p) * dir >= SWING_REVERSAL;
+	const held = (i: number, from: number, dir: number): boolean => {
+		const last = Math.min(i + SWING_HOLD, points.length) - 1;
+		for (let j = i; j <= last; j++) if (!back(j, from, dir)) return false;
+		return true;
+	};
 	const legs: [number, number][] = [];
 	let dir = 0;
 	let pivot = 0;
@@ -75,16 +105,17 @@ function legsOf(points: readonly MomentumPoint[]): [number, number][] {
 	for (let i = 1; i < points.length; i++) {
 		const v = points[i].p;
 		if (dir === 0) {
-			if (v - points[0].p >= SWING_REVERSAL) {
+			// A rise from the first point is a turn-back against a fall.
+			if (held(i, 0, -1)) {
 				dir = 1;
 				ext = i;
-			} else if (points[0].p - v >= SWING_REVERSAL) {
+			} else if (held(i, 0, 1)) {
 				dir = -1;
 				ext = i;
 			}
 		} else if (dir > 0 ? v > points[ext].p : v < points[ext].p) {
 			ext = i;
-		} else if (Math.abs(v - points[ext].p) >= SWING_REVERSAL) {
+		} else if (held(i, ext, dir)) {
 			legs.push([pivot, ext]);
 			pivot = ext;
 			ext = i;
@@ -92,6 +123,18 @@ function legsOf(points: readonly MomentumPoint[]): [number, number][] {
 		}
 	}
 	if (dir !== 0) legs.push([pivot, ext]);
+	if (legs.length > 0) {
+		// The first leg starts where its move began: its last point at the
+		// opposite extreme before its end.
+		const [, end] = legs[0];
+		const up = points[end].p > points[0].p;
+		let start = 0;
+		for (let i = 1; i < end; i++) {
+			if (up ? points[i].p <= points[start].p : points[i].p >= points[start].p)
+				start = i;
+		}
+		legs[0] = [start, end];
+	}
 	return legs;
 }
 
@@ -120,9 +163,9 @@ const inside = ([s, e]: [number, number], i: number): boolean =>
 
 /**
  * The curve's turning points, in turn order: the MAX_SWINGS legs that move
- * `p` most, with the leg holding the final lasting lead change in fifth place
+ * `p` most, with the leg holding the final lasting lead change in last place
  * when it is not already among them. Fewer when the curve has fewer legs, and
- * none when it never moves SWING_REVERSAL from its first point.
+ * none when it never moves SWING_REVERSAL from its first point and holds there.
  */
 export function momentumSwings(curve: MomentumCurve): MomentumSwing[] {
 	const { points } = curve;
@@ -162,4 +205,39 @@ export function momentumSwings(curve: MomentumCurve): MomentumSwing[] {
 				leadChange: lasting.some((i) => inside(legs[k], i)),
 			};
 		});
+}
+
+export interface LeadRun {
+	/** Whether side `a` is ahead over the run. */
+	aAhead: boolean;
+	startTurn: number;
+	endTurn: number;
+}
+
+/**
+ * Who was ahead over the whole curve, as runs: the first point's leader, then
+ * a new run at each lasting lead change that hands the lead to the other side.
+ * A lead held fewer than LASTING_LEAD_TURNS scored turns stays inside the run
+ * around it.
+ */
+export function leadRuns(curve: MomentumCurve): LeadRun[] {
+	const { points } = curve;
+	const runs: LeadRun[] = [
+		{
+			aAhead: aLeads(points[0]),
+			startTurn: points[0].turn,
+			endTurn: points[points.length - 1].turn,
+		},
+	];
+	for (const i of lastingLeadChanges(points)) {
+		const current = runs[runs.length - 1];
+		if (aLeads(points[i]) === current.aAhead) continue;
+		current.endTurn = points[i - 1].turn;
+		runs.push({
+			aAhead: aLeads(points[i]),
+			startTurn: points[i].turn,
+			endTurn: points[points.length - 1].turn,
+		});
+	}
+	return runs;
 }

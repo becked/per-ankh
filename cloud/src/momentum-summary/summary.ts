@@ -1,13 +1,18 @@
-// The momentum summary (issue #406): a one-line headline and up to five
-// turning points for the momentum panel on a two-human game's Overview tab,
-// written once by a Workers AI model and stored (store.ts).
+// The momentum summary (issue #406): a one-line headline and one or two
+// sentences for each of up to MAX_SWINGS stretches of the game, for the
+// momentum panel on a two-human game's Overview tab, written once by a Workers
+// AI model and stored (store.ts).
 //
-// The turning points are the swing selector's legs (momentum-swings.ts). For
-// each one the model reads which side was ahead at both ends, the two
-// dimensions that moved most toward the side that gained, by the game's names,
-// each side's numbers for them at both ends, and the panel's turn summary rows
-// inside the leg (momentum-rows.ts), selected by the row rules below, as the
-// turns' events.
+// The stretches are the swing selector's legs (momentum-swings.ts). They run
+// end to end over most games, so read in order the sentences are a summary of
+// the game. For each one the model reads which side was ahead at both ends,
+// and what happened in it, read off the lead runs (leadRuns); the dimension
+// that moved the curve most toward the side that gained, by the panel's name
+// (namedDims), with the values at both ends of the side whose change moved it
+// more (legNumbers); and the panel's turn
+// summary rows inside the leg (momentum-rows.ts), selected by the row rules
+// below, as the turns' events. For the headline it reads who was ahead over
+// each part of the game, and for how many turns.
 // The input carries no percentages: the summary is about the game, not the
 // chart. The model answers through one tool, and the checks below run on every
 // reply before anything is stored. Causal wording is the one constraint code
@@ -24,20 +29,28 @@
 import {
 	ECO5,
 	momentumCurve,
+	relativePowerGap,
 	yieldSeries,
 	type MomentumInput,
 	type MomentumPoint,
 } from "../momentum";
 import {
-	battlesFor,
-	logRowsFor,
+	DIM_NAMES,
+	ECO_NAMES,
+	logRow,
+	logsFor,
+	MILITARY_LOSS_KIND,
+	militaryLossesFor,
 	SUMMARY_ROW_KINDS,
 	type SideLabels,
 	type SummaryRow,
 } from "../momentum-rows";
 import {
+	LASTING_LEAD_TURNS,
+	leadRuns,
 	MAX_SWINGS,
 	momentumSwings,
+	type LeadRun,
 	type MomentumSwing,
 } from "../momentum-swings";
 import type { AiPrices, AiUsage } from "../ai-usage";
@@ -49,11 +62,7 @@ import {
 	type ReasoningEffort,
 } from "../query/ask";
 import type { EventLog } from "../../../src/lib/types/EventLog";
-import {
-	formatEnum,
-	nationName,
-	playerLabels,
-} from "../../../src/lib/utils/formatting";
+import { nationName, playerLabels } from "../../../src/lib/utils/formatting";
 import {
 	winningSeats,
 	type RosterSeat,
@@ -86,8 +95,8 @@ export const SUMMARY_REASONING_EFFORT: ReasoningEffort = "none";
 // The cap on one call's output, reasoning included. It bounds what one call
 // can cost, which the reservation before the call is derived from
 // (reservedUsage). A reply at the length limits below is a 200-character
-// headline and five 400-character sentences, so the cap is what stops a
-// runaway reply.
+// headline and MAX_SWINGS (6) 400-character sentences, so the cap is what
+// stops a runaway reply.
 export const SUMMARY_MAX_OUTPUT_TOKENS = 2048;
 
 // ctx.waitUntil work is cancelled 30 seconds after the response is sent, and
@@ -105,7 +114,7 @@ export const SUMMARY_CALL_DEADLINE_MS = 20_000;
 
 // Recorded on every row, so a later regeneration command can select on it.
 // Bump on any edit to the prompt, the tool, the input or the checks.
-export const SUMMARY_PROMPT_VERSION = 1;
+export const SUMMARY_PROMPT_VERSION = 2;
 
 // Sent as `x-session-affinity`. Every request shares the system prompt, so one
 // key for all of them gives the prefix cache a chance to hit.
@@ -128,7 +137,13 @@ export const MOMENTUM_SUMMARY_DISABLED_KEY = "momentum_summary:disabled";
 // (eval of 2026-12-04), the longest headline was 165 characters and the
 // longest sentence 386.
 export const MAX_HEADLINE_CHARS = 200;
-export const MAX_SENTENCE_CHARS = 400;
+// The turns a headline may write, as the prompt asks. Without the check, 20
+// of 58 headlines in the eval of 2026-12-05 wrote more, up to 8, walking the
+// lead runs one by one.
+export const MAX_HEADLINE_TURNS = 2;
+// A stretch's text was one sentence then. It is up to two now, so its bound is
+// half as long again.
+export const MAX_SENTENCE_CHARS = 600;
 
 // ---------- The input ----------
 
@@ -154,16 +169,47 @@ export interface SummarySide {
 	nation: string;
 }
 
-/** A turn summary row, at the scored turn the panel shows it under. */
-export type LegRow = SummaryRow & { turn: number };
+/**
+ * A turn summary row, at the scored turn the panel shows it under. A side's
+ * losses over several turns are one row, from `turn` to `lastTurn`, and so are
+ * its cities founded.
+ */
+export type LegRow = SummaryRow & {
+	turn: number;
+	lastTurn?: number;
+};
+
+/**
+ * A number a sentence may quote: the side whose change moved it more, and that
+ * side's values at the leg's two ends, as the input writes them. The other
+ * side's values are not given, so a sentence cannot quote the wrong side.
+ */
+export interface LegNumber {
+	/** The dimension the number belongs to. */
+	dim: string;
+	/** The number's name: the dimension's, or for eco the yield's. */
+	name: string;
+	/** The side whose change moved it further toward the side that gained. */
+	mover: "a" | "b";
+	from: string;
+	to: string;
+}
 
 export interface SummaryLeg {
 	swing: MomentumSwing;
 	rows: LegRow[];
-	/** Every scored point of the leg, both ends included, for the lead check. */
-	points: { turn: number; p: number }[];
-	/** The dimensions that moved the curve most toward the gainer, at most two. */
+	/**
+	 * Every scored point of the leg, both ends included, and whether side `a`
+	 * holds the lead there by the lead runs (leadRuns): a new leader counts
+	 * once it has stayed ahead LASTING_LEAD_TURNS. The input's "Ahead at"
+	 * lines and the lead check read this, so a sentence's "ahead" means what
+	 * the headline's does.
+	 */
+	points: { turn: number; aAhead: boolean }[];
+	/** The dimension that moved the curve most toward the gainer, if any. */
 	topDims: string[];
+	/** topDims' numbers: one per dimension, and one per yield for eco. */
+	numbers: LegNumber[];
 	/** This leg's part of the user message. The number check reads it. */
 	text: string;
 }
@@ -181,105 +227,332 @@ export interface SummaryInput {
 
 // ---------- The row rules ----------
 
-// The event-log rows a leg keeps after rules 1 and 2. Rule 4's cap: 55 of the
-// 341 selected legs in test-data/saves/ have more (#406).
-export const MAX_LEG_LOG_ROWS = 8;
+// The event-log rows a stretch keeps besides its city counts and losses
+// (rule 7), at most one of each kind. In test-data/saves/, 126 of the 198
+// selected stretches have more kinds than that, and 20 have none.
+export const MAX_LEG_LOG_ROWS = 2;
+
+/** The kind of the row that counts one side's cities founded in a stretch. */
+export const CITIES_FOUNDED_KIND = "cities founded";
+
+// Rule 7's order of kinds: a row of an earlier kind is kept first. Rule 6
+// leaves only the diplomacy between the two sides: war, truce and peace
+// between them.
+const EVENT_PRIORITY: readonly string[] = [
+	SUMMARY_ROW_KINDS.TEAM_DIPLOMACY,
+	SUMMARY_ROW_KINDS.WONDER_ACTIVITY,
+	SUMMARY_ROW_KINDS.RELIGION_FOUNDED,
+	SUMMARY_ROW_KINDS.THEOLOGY_ESTABLISHED,
+	SUMMARY_ROW_KINDS.CHARACTER_SUCCESSION,
+	SUMMARY_ROW_KINDS.LAW_ADOPTED,
+	SUMMARY_ROW_KINDS.OCCURRENCE,
+];
+
+/** What legRows reads besides the curve. */
+export interface LegRowSources {
+	labels: SideLabels;
+	/** Side a's player name, then side b's: a row one player logged carries it. */
+	playerNames: readonly string[];
+	/**
+	 * Side a's player id (Player.xmlId), then side b's: a merged row's owners
+	 * (EventLog.player_xml_ids) and a link to a player carry it.
+	 */
+	playerIds: readonly number[];
+	eventLogs: readonly EventLog[];
+	/** The leg's named dimensions (SummaryLeg.topDims). */
+	dims: readonly string[];
+}
+
+// Rule 1: the side that logged a row, "both" for a row only the two sides
+// logged, or null for a row another player logged. The parser merges an
+// event several players logged into one row with no player name, and keeps
+// who logged it in player_xml_ids, which a blob parsed before PARSER_VERSION
+// 2.14.0 does not have. Of the 331 rows the selected stretches in
+// test-data/saves/ keep, 172 are rows both sides logged.
+function loggedBy(e: EventLog, src: LegRowSources): 0 | 1 | "both" | null {
+	if (e.player_name != null) {
+		const seat = src.playerNames.indexOf(e.player_name);
+		return seat === 0 || seat === 1 ? seat : null;
+	}
+	const owners = e.player_xml_ids ?? [];
+	if (owners.length === 0 || !owners.every((id) => src.playerIds.includes(id)))
+		return null;
+	const seats = new Set(owners.map((id) => src.playerIds.indexOf(id)));
+	return seats.size === 2 ? "both" : seats.has(0) ? 0 : 1;
+}
+
+// A wonder's rows link it by its type and tile.
+const WONDER_LINK = /HELP_IMPROVEMENT,(\w+),(-?\d+)/;
+
+// Rule 5: the turn each wonder's first row was logged, which is when its
+// construction began. A row at a later turn is its completion. The text
+// cannot tell the two apart: it is in the logging player's language, and the
+// word order differs between languages. Of the 309 wonders in the 58
+// two-human saves in test-data/saves/, 251 have two rows, 36 have one and 22
+// have three or four.
+function wonderStarts(eventLogs: readonly EventLog[]): Map<string, number> {
+	const starts = new Map<string, number>();
+	for (const e of eventLogs) {
+		if (e.log_type !== "WONDER_ACTIVITY") continue;
+		const m = (e.description ?? "").match(WONDER_LINK);
+		if (!m) continue;
+		const key = `${m[1]},${m[2]}`;
+		starts.set(key, Math.min(starts.get(key) ?? e.turn, e.turn));
+	}
+	return starts;
+}
+
+const PLAYER_LINK = /HELP_SELECT_PLAYER,(\d+)\b/g;
+
+// A succession row's text. The game's names the ruler ("King Philip II the
+// New has taken the throne"), which a sentence repeated. Player.addLeader logs
+// a succession only to the player whose ruler changed, so the row's side is
+// that player's. An abdication is logged there too, ahead of the new ruler's
+// row: all 37 in test-data/saves/ share a turn and a side with one, so it reads
+// the same, and rule 7's one row of a kind keeps one of the two.
+const NEW_RULER_TEXT = "new ruler";
+
+// Rule 4: how many more cities one side has to found in a stretch than the
+// other for the stretch to count them. 157 of the 198 selected stretches in
+// test-data/saves/ have a city founded, and every sentence of one counted
+// them. A gap of 2 keeps the count in 53.
+const CITY_GAP = 2;
+
+// Whether a row's text opens with a link to a player, as the target of a war
+// writes it ("Persia (Bluntmagic) Declared War on us"), where the side that
+// declared writes "Declared War on Hatti". In test-data/saves/, 49 of the 107
+// diplomacy rows between the two sides open with one, in English and German,
+// and each has the declarer's row at the same turn. No peace or truce row
+// does.
+const OPENS_WITH_PLAYER =
+	/^\s*(?:<[^>]*>\s*)*<link="HELP_LINK,HELP_SELECT_PLAYER,/;
+
+// Rule 6: whether a diplomacy row is between the two sides: it links the side
+// that did not log it, or either side when both did. In the selected stretches
+// in test-data/saves/, 95 of the 139 diplomacy rows the two sides logged are.
+function betweenSides(
+	e: EventLog,
+	seat: 0 | 1 | "both",
+	src: LegRowSources,
+): boolean {
+	for (const m of (e.description ?? "").matchAll(PLAYER_LINK)) {
+		const linked = src.playerIds.indexOf(Number(m[1]));
+		if (linked >= 0 && linked !== seat) return true;
+	}
+	return false;
+}
+
+// Rule 3: each side's losses over a stretch, as one row with what it lost in
+// all: "lost 384", which a sentence writes as "Greece lost 384 Military
+// Power". The panel's "down 80" per turn, summed as "down on 2 turns, 384 in
+// all", was copied as "fell on 2 turns by 384 in all". The turns the
+// panel counts as losses (militaryLossesFor) are the ones summed.
+function lossRows(
+	points: readonly MomentumPoint[],
+	swing: MomentumSwing,
+	labels: SideLabels,
+): LegRow[] {
+	const sides = [
+		{ who: labels.a, power: (pt: MomentumPoint): number => pt.sa[3] },
+		{ who: labels.b, power: (pt: MomentumPoint): number => pt.sb[3] },
+	];
+	return sides.flatMap(({ who, power }): LegRow[] => {
+		const losses: { turn: number; drop: number }[] = [];
+		for (let i = swing.startIndex + 1; i <= swing.endIndex; i++) {
+			const lost = militaryLossesFor(points[i], points[i - 1], labels).some(
+				(r) => r.who === who,
+			);
+			if (lost) {
+				losses.push({
+					turn: points[i].turn,
+					drop: power(points[i - 1]) - power(points[i]),
+				});
+			}
+		}
+		if (losses.length === 0) return [];
+		const total = Math.round(losses.reduce((sum, l) => sum + l.drop, 0));
+		const last = losses[losses.length - 1].turn;
+		return [
+			{
+				kind: MILITARY_LOSS_KIND,
+				who,
+				text: `lost ${total.toLocaleString("en-US")}`,
+				turn: losses[0].turn,
+				...(last > losses[0].turn ? { lastTurn: last } : {}),
+			},
+		];
+	});
+}
 
 /**
- * The turn summary rows inside a leg — the rows the panel shows at each scored
- * point after the leg's start, up to its end — by the row rules (#406):
+ * The turn summary rows inside a stretch — from the rows the panel shows at
+ * each scored point after the stretch's start, up to its end — by the row
+ * rules (#406):
  *
- *   1. Keep only event-log rows whose player is one of the two sides. A row
- *      with no player name is a third nation's or a group the parser merged
- *      across players (deriveEventLogs), and is dropped either way.
- *   2. Drop tech rows. Science is a model dimension, so the leg's numbers
+ *   1. Keep the event-log rows one of the two sides logged, under its label,
+ *      and the rows only the two sides logged, under none: their text names
+ *      who acted. A row another player logged is a third nation's, and is
+ *      dropped.
+ *   2. Drop tech rows. Science is a model dimension, so the stretch's numbers
  *      already carry it.
- *   3. Keep every battle row.
- *   4. Cap the remaining event-log rows at MAX_LEG_LOG_ROWS. Where a leg has
- *      more, keep the rows nearest its two largest single-turn moves.
+ *   3. Keep Military Power rows only in a stretch that names Military Power,
+ *      as one row per side for all of its losses there. A sentence that
+ *      quotes one names the dimension, which the dimension check refuses in
+ *      any other stretch. In test-data/saves/ this drops 125 of the 210
+ *      Military Power rows in selected stretches. The 85 rows in the 37
+ *      stretches that name it become 42.
+ *   4. Count each side's cities founded, as one row from its first city's
+ *      turn to its last, where one side founded CITY_GAP more than the
+ *      other: how many cities a side founded says more about the game than
+ *      which ones.
+ *   5. Keep a wonder's row only at its completion (wonderStarts).
+ *   6. Keep a diplomacy row only between the two sides (betweenSides): a
+ *      side's war or peace with a third nation is not about the duel.
+ *   7. Keep MAX_LEG_LOG_ROWS of the other rows, at most one of each kind: by
+ *      kind in EVENT_PRIORITY's order; within a kind, the row nearest the
+ *      stretch's two largest single-turn moves; then in log order. Of the two
+ *      rows of one war at one turn, the declarer's (OPENS_WITH_PLAYER).
  *
  * The panel's own four-row cap is per turn and stays in the panel.
  */
 export function legRows(
 	points: readonly MomentumPoint[],
 	swing: MomentumSwing,
-	labels: SideLabels,
-	playerNames: readonly string[],
-	eventLogs: readonly EventLog[],
+	src: LegRowSources,
 ): LegRow[] {
-	const battles: LegRow[] = [];
-	const logged: LegRow[] = [];
+	const starts = wonderStarts(src.eventLogs);
+	const cityTurns: [number[], number[]] = [[], []];
+	const logged: { row: LegRow; rank: number; reported: boolean }[] = [];
 	const moves: { turn: number; move: number }[] = [];
 	for (let i = swing.startIndex + 1; i <= swing.endIndex; i++) {
 		const pt = points[i];
 		const before = points[i - 1];
 		const turn = pt.turn;
 		moves.push({ turn, move: Math.abs(pt.p - before.p) });
-		for (const row of battlesFor(pt, before, labels)) {
-			battles.push({ ...row, turn });
-		}
-		for (const row of logRowsFor(pt, before, eventLogs)) {
-			if (row.who == null || !playerNames.includes(row.who)) continue;
-			if (row.kind === SUMMARY_ROW_KINDS.TECH_DISCOVERED) continue;
-			logged.push({ ...row, turn });
+		for (const e of logsFor(pt, before, src.eventLogs)) {
+			const seat = loggedBy(e, src);
+			if (seat == null || e.log_type === "TECH_DISCOVERED") continue;
+			if (e.log_type === "CITY_FOUNDED") {
+				// A city is founded by one side; a merged row would be two.
+				if (seat !== "both") cityTurns[seat].push(turn);
+				continue;
+			}
+			if (e.log_type === "WONDER_ACTIVITY") {
+				const m = (e.description ?? "").match(WONDER_LINK);
+				if (!m || e.turn <= (starts.get(`${m[1]},${m[2]}`) ?? e.turn)) continue;
+			}
+			if (e.log_type === "TEAM_DIPLOMACY" && !betweenSides(e, seat, src))
+				continue;
+			const row = logRow(e);
+			if (e.log_type === "CHARACTER_SUCCESSION") row.text = NEW_RULER_TEXT;
+			const k = EVENT_PRIORITY.indexOf(row.kind);
+			logged.push({
+				row: {
+					...row,
+					// The side's label, as the sentences name it: a player's
+					// name left the model to match it to a side, and it named
+					// the wrong one.
+					who:
+						seat === "both" ? null : seat === 0 ? src.labels.a : src.labels.b,
+					turn,
+				},
+				// A kind EVENT_PRIORITY does not list goes last.
+				rank: k < 0 ? EVENT_PRIORITY.length : k,
+				reported:
+					e.log_type === "TEAM_DIPLOMACY" &&
+					OPENS_WITH_PLAYER.test(e.description ?? ""),
+			});
 		}
 	}
-	let kept = logged;
-	if (logged.length > MAX_LEG_LOG_ROWS) {
-		const largest = [...moves]
-			.sort((x, y) => y.move - x.move)
-			.slice(0, 2)
-			.map((m) => m.turn);
-		const distance = (row: LegRow): number =>
-			Math.min(...largest.map((t) => Math.abs(row.turn - t)));
-		// Stable sorts: equally near rows keep log order, and the kept ones go
-		// back into it.
-		const nearest = new Set(
-			logged
-				.map((row, i) => ({ i, d: distance(row) }))
-				.sort((x, y) => x.d - y.d)
-				.slice(0, MAX_LEG_LOG_ROWS)
-				.map((r) => r.i),
-		);
-		kept = logged.filter((_, i) => nearest.has(i));
+	const largest = [...moves]
+		.sort((x, y) => y.move - x.move)
+		.slice(0, 2)
+		.map((m) => m.turn);
+	const distance = (row: LegRow): number =>
+		Math.min(...largest.map((t) => Math.abs(row.turn - t)));
+	// Both sides log a war between them. Where the stretch has both rows,
+	// the one the target logged goes, so the sentence tells the war from the
+	// side that declared it.
+	const reported = logged.filter(
+		(x) =>
+			x.reported &&
+			logged.some(
+				(y) =>
+					!y.reported && y.row.kind === x.row.kind && y.row.turn === x.row.turn,
+			),
+	);
+	const kept: LegRow[] = [];
+	// A stable sort, so rows of one kind equally near keep log order.
+	const ranked = logged
+		.filter((x) => !reported.includes(x))
+		.sort((x, y) => x.rank - y.rank || distance(x.row) - distance(y.row));
+	for (const { row } of ranked) {
+		if (kept.length === MAX_LEG_LOG_ROWS) break;
+		if (!kept.some((k) => k.kind === row.kind)) kept.push(row);
 	}
-	// The panel's order within a turn: battles, then logged rows.
-	return [...battles, ...kept].sort((x, y) => x.turn - y.turn);
+	const lopsided =
+		Math.abs(cityTurns[0].length - cityTurns[1].length) >= CITY_GAP;
+	const cities = cityTurns.flatMap((turns, seat): LegRow[] =>
+		!lopsided || turns.length === 0
+			? []
+			: [
+					{
+						kind: CITIES_FOUNDED_KIND,
+						who: seat === 0 ? src.labels.a : src.labels.b,
+						text: String(turns.length),
+						turn: turns[0],
+						...(turns.at(-1)! > turns[0] ? { lastTurn: turns.at(-1)! } : {}),
+					},
+				],
+	);
+	const losses = src.dims.includes("mil")
+		? lossRows(points, swing, src.labels)
+		: [];
+	// Turn order, losses first within a turn, as the panel orders its rows.
+	return [...losses, ...cities, ...kept].sort((x, y) => x.turn - y.turn);
 }
 
-// ---------- Formatting the input ----------
+// ---------- The named dimensions and their numbers ----------
 
-// Each dimension's name in a check's refusal message.
-const DIM_LABELS: Record<string, string> = {
-	growth: "growth",
-	orders: "orders",
-	science: "science",
-	eco: "eco",
-	mil: "military",
-};
-
-// The ECO5 yields by the game's names (Money, Food, Iron, Stone, Wood).
-const ECO_NAMES = ECO5.map((y) => formatEnum(y, "YIELD_"));
-
-// What the input calls each dimension: the game's own names. Eco is the
-// scorer's tally over the ECO5 yields, so it is named by them.
-const DIM_NAMES: Record<string, string> = {
-	growth: "Growth",
-	orders: "Orders",
-	science: "Science",
-	eco: `${ECO_NAMES.slice(0, -1).join(", ")} and ${ECO_NAMES[ECO_NAMES.length - 1]} together`,
-	mil: "military power",
-};
+/**
+ * The dimension a leg names: of those whose share moved the curve toward the
+ * side that gained, and whose own number (the scorer's raw lead) moved that
+ * way too, the one with the largest share. A share can move toward the gainer
+ * while the number moves against it, because a dimension's weight and
+ * per-turn scale shift over the game; then no side's change moved it, and
+ * there is no side for a sentence to name. In 6 of the 198 selected legs in
+ * test-data/saves/ the largest share's number moved against the gainer, 5 of
+ * them military power, and the leg names the next one. Every leg names one.
+ */
+export function namedDims(
+	swing: MomentumSwing,
+	points: readonly MomentumPoint[],
+	dims: readonly string[],
+): string[] {
+	const toward = swing.pEnd >= swing.pStart ? 1 : -1;
+	const start = points[swing.startIndex];
+	const end = points[swing.endIndex];
+	const ranked = dims
+		.map((dim, j) => ({
+			dim,
+			v: Math.round(swing.share[j] * toward * 100) / 100 + 0,
+			raw: (end.raw[j] - start.raw[j]) * toward,
+		}))
+		.filter((r) => r.v > 0 && r.raw > 0)
+		.sort((x, y) => y.v - x.v);
+	return ranked.slice(0, 1).map((r) => r.dim);
+}
 
 // Each dimension's own number in `sa`/`sb`, and its decimals: growth, orders
 // and science yield rates to one decimal, military power whole. Eco has no
-// single number, so its yields' rates are shown instead.
+// single number, so its yields' rates are used instead, to one decimal.
 const STATS: Record<string, { index: number; dp: number }> = {
 	growth: { index: 0, dp: 1 },
 	orders: { index: 1, dp: 1 },
 	science: { index: 2, dp: 1 },
 	mil: { index: 3, dp: 0 },
 };
+const ECO_DP = 1;
 
 const fmtStat = (v: number, dp: number): string =>
 	v.toLocaleString("en-US", {
@@ -289,71 +562,163 @@ const fmtStat = (v: number, dp: number): string =>
 
 type YieldRates = ReturnType<typeof yieldSeries>;
 
-// One side's numbers at a turn for `dims`, in their order.
-function sideNumbers(
-	label: string,
-	dims: readonly string[],
-	stats: readonly number[],
-	yields: YieldRates,
-	turn: number,
-): string {
-	const shown = dims.flatMap((dim) =>
-		dim === "eco"
-			? // An absent eco yield is no income, as the scorer reads it.
-				ECO5.map(
-					(y, k) =>
-						`${ECO_NAMES[k]} ${fmtStat(yields.get(y)?.get(turn) ?? 0, 1)}`,
-				)
-			: [
-					`${DIM_NAMES[dim]} ${fmtStat(stats[STATS[dim].index], STATS[dim].dp)}`,
-				],
-	);
-	return `${label} ${shown.join(", ")}`;
+// The part of a dimension's change that side a's change accounts for, by the
+// scorer's own function of the two sides' values (featsAt), averaged over both
+// orders of applying the two changes so that a's part and b's add up to the
+// whole. For the plain gap a − b it is exactly a's change and minus b's.
+function aPart(
+	f: (a: number, b: number) => number,
+	[a0, b0]: readonly [number, number],
+	[a1, b1]: readonly [number, number],
+): number {
+	return (f(a1, b0) - f(a0, b0) + (f(a1, b1) - f(a0, b1))) / 2;
 }
 
-// The dimensions ranked by their share of the move toward whoever gained,
-// largest first. A dimension that worked against the move ranks last.
-function rankedShares(
-	swing: MomentumSwing,
-	dims: readonly string[],
-): { dim: string; v: number }[] {
-	const toward = swing.pEnd >= swing.pStart ? 1 : -1;
-	return dims
-		.map((dim, j) => ({
-			dim,
-			v: Math.round(swing.share[j] * toward * 100) / 100 + 0,
-		}))
-		.sort((x, y) => y.v - x.v);
+const gap = (a: number, b: number): number => a - b;
+
+function legNumber(
+	dim: string,
+	name: string,
+	f: (a: number, b: number) => number,
+	start: readonly [number, number],
+	end: readonly [number, number],
+	dp: number,
+	toward: number,
+): LegNumber {
+	const total = (f(end[0], end[1]) - f(start[0], start[1])) * toward;
+	const partA = aPart(f, start, end) * toward;
+	// Index 0 is side a's value, 1 side b's.
+	const mover = partA >= total - partA ? 0 : 1;
+	return {
+		dim,
+		name,
+		mover: mover === 0 ? "a" : "b",
+		from: fmtStat(start[mover], dp),
+		to: fmtStat(end[mover], dp),
+	};
 }
+
+/**
+ * The numbers for a leg's named dimensions, and which side's change moved each
+ * one further toward the side that gained. The split follows how the scorer
+ * builds the dimension (featsAt): Growth, Orders and Science are the gap
+ * between the two sides' rates, and military power is the gap relative to the
+ * two sides' mean. Eco is a tally of which side makes more of each ECO5 yield,
+ * so its numbers are the yields whose leader moved toward the gainer, each
+ * split as a gap.
+ */
+export function legNumbers(
+	dims: readonly string[],
+	start: MomentumPoint,
+	end: MomentumPoint,
+	ya: YieldRates,
+	yb: YieldRates,
+	toward: number,
+): LegNumber[] {
+	return dims.flatMap((dim): LegNumber[] => {
+		if (dim === "eco") {
+			return ECO5.flatMap((y, k) => {
+				// An absent eco yield is no income, as the scorer reads it.
+				const at = (pt: MomentumPoint): [number, number] => [
+					ya.get(y)?.get(pt.turn) ?? 0,
+					yb.get(y)?.get(pt.turn) ?? 0,
+				];
+				const s = at(start);
+				const e = at(end);
+				const lead = ([a, b]: [number, number]): number => Math.sign(a - b);
+				if ((lead(e) - lead(s)) * toward <= 0) return [];
+				return [legNumber(dim, ECO_NAMES[k], gap, s, e, ECO_DP, toward)];
+			});
+		}
+		const { index, dp } = STATS[dim];
+		return [
+			legNumber(
+				dim,
+				DIM_NAMES[dim],
+				dim === "mil" ? relativePowerGap : gap,
+				[start.sa[index], start.sb[index]],
+				[end.sa[index], end.sb[index]],
+				dp,
+				toward,
+			),
+		];
+	});
+}
+
+// ---------- Formatting the input ----------
 
 function rowLine(row: LegRow): string {
 	const who = row.who ? `${row.who}: ` : "";
-	return `- T${row.turn} ${row.kind}: ${who}${row.text}`;
+	const turns =
+		row.lastTurn != null ? `T${row.turn} to T${row.lastTurn}` : `T${row.turn}`;
+	return `- ${turns} ${row.kind}: ${who}${row.text}`;
+}
+
+/**
+ * A stretch's direction in plain words, written here rather than by the model,
+ * which given the facts alone wrote figures of speech ("turned the tables",
+ * "pushed back on the numbers"). One of three, read off the lead runs:
+ *   * a lasting lead change inside the stretch: "Greece took the lead at T14
+ *     and kept it", each change in turn when there are more (2 of 198 stretches
+ *     in the 58 two-human saves have two or three, and 77 have one);
+ *   * the side the stretch moved toward ahead throughout: "Greece extended its
+ *     lead" (65);
+ *   * that side behind throughout: "Aksum closed the gap but Greece stayed
+ *     ahead" (54).
+ * Whoever holds the lead at the stretch's end holds the last change inside it,
+ * so "kept it" holds to the end of the stretch.
+ */
+function whatHappened(
+	leg: Omit<SummaryLeg, "text">,
+	label: (side: "a" | "b") => string,
+	leadChanges: readonly LeadRun[],
+): string {
+	const s = leg.swing;
+	const gainer: "a" | "b" = s.pEnd >= s.pStart ? "a" : "b";
+	if (leadChanges.length > 0) {
+		const changes = leadChanges.map(
+			(r, i) =>
+				`${label(r.aAhead ? "a" : "b")} took ${i === 0 ? "the lead" : "it back"} at T${r.startTurn}`,
+		);
+		return `${changes.join(", ")} and kept it.`;
+	}
+	const leader: "a" | "b" = leg.points[0].aAhead ? "a" : "b";
+	return leader === gainer
+		? `${label(gainer)} extended its lead.`
+		: `${label(gainer)} closed the gap but ${label(leader)} stayed ahead.`;
 }
 
 function legText(
 	n: number,
 	leg: Omit<SummaryLeg, "text">,
-	sides: { a: SummarySide; b: SummarySide; ya: YieldRates; yb: YieldRates },
-	points: readonly MomentumPoint[],
+	sides: { a: SummarySide; b: SummarySide },
+	leadChanges: readonly LeadRun[],
 ): string {
 	const s = leg.swing;
-	const { a, b } = sides;
-	// Ahead as the lead check reads it: side a at p ≥ 0.5.
-	const ahead = (p: number): string => (p >= 0.5 ? a.label : b.label);
-	const gainer = s.pEnd >= s.pStart ? a : b;
-	// Numbers only for the two dimensions a sentence may name. Given all four,
-	// the model quoted a third beside the two it named, in 30 of the 33 replies
-	// the dimension check refused in the eval of 2026-12-04.
-	const numbersLine = (pt: MomentumPoint): string =>
-		`Numbers at T${pt.turn}: ${sideNumbers(a.label, leg.topDims, pt.sa, sides.ya, pt.turn)}; ${sideNumbers(b.label, leg.topDims, pt.sb, sides.yb, pt.turn)}.`;
+	const label = (side: "a" | "b"): string => sides[side].label;
+	// Ahead as the lead check reads it: by the lead runs.
+	const ahead = (pt: { aAhead: boolean }): string =>
+		label(pt.aAhead ? "a" : "b");
+	const gainer = label(s.pEnd >= s.pStart ? "a" : "b");
+	const numberLine = (x: LegNumber): string =>
+		`${x.name}: ${label(x.mover)} ${x.from} to ${x.to}.`;
+	// The number line names the change. A line naming it again was copied
+	// into sentences as "the largest change toward Greece was Science".
+	const changes =
+		leg.topDims.length === 0
+			? [`No number changed in ${gainer}'s favour.`]
+			: [];
+	// Eco's number lines are its yields, one each. A line naming them
+	// together ("the lead in Money, Iron and Wood moved toward Persia") was
+	// copied into sentences word for word.
+	const numbers = leg.numbers.map(numberLine);
 	return [
-		`## Turning point ${n}: T${s.startTurn} to T${s.endTurn}`,
-		`Ahead at T${s.startTurn}: ${ahead(s.pStart)}. Ahead at T${s.endTurn}: ${ahead(s.pEnd)}. ${gainer.label} gained ground.`,
-		`Largest changes toward ${gainer.label}: ${leg.topDims.map((d) => DIM_NAMES[d]).join(", then ")}.`,
-		numbersLine(points[s.startIndex]),
-		numbersLine(points[s.endIndex]),
-		"Events in these turns:",
+		`## Stretch ${n}: T${s.startTurn} to T${s.endTurn}`,
+		`Ahead at T${s.startTurn}: ${ahead(leg.points[0])}. Ahead at T${s.endTurn}: ${ahead(leg.points[leg.points.length - 1])}.`,
+		`What happened: ${whatHappened(leg, label, leadChanges)}`,
+		...changes,
+		...numbers,
+		"Events:",
 		...(leg.rows.length > 0 ? leg.rows.map(rowLine) : ["- none"]),
 	].join("\n");
 }
@@ -429,52 +794,95 @@ export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 						? "other"
 						: null;
 
-	// A row's player is matched on the save's player name, which is what the
-	// row carries. Every side of the 58 two-human saves in test-data/saves/
-	// has one; the empty names are single-player saves'.
+	// A row one player logged is matched to a side on the save's player name,
+	// which is what the row carries. Every side of the 58 two-human saves in
+	// test-data/saves/ has one; the empty names are single-player saves'.
 	const playerNames = [ha.player_name, hb.player_name];
+	const playerIds = [ha.player_index, hb.player_index];
 	const eventLogs = blob.event_logs ?? [];
-	const sides = {
-		a,
-		b,
-		ya: yieldSeries(momentumInput, ha.player_index),
-		yb: yieldSeries(momentumInput, hb.player_index),
-	};
+	const ya = yieldSeries(momentumInput, ha.player_index);
+	const yb = yieldSeries(momentumInput, hb.player_index);
+	const runs = leadRuns(curve);
+	// The run a scored turn falls in: the last to start by it. The first run
+	// starts at the first scored turn, so there is always one.
+	const runLeaderA = (turn: number): boolean =>
+		runs.filter((r) => r.startTurn <= turn).at(-1)!.aAhead;
 	const legs = momentumSwings(curve).map((swing, i): SummaryLeg => {
-		// Only the dimensions that moved the curve toward the side that gained.
-		// Listed with them, one that contributed nothing or worked against the
-		// move was named as a contributor, in 3 of the 33 replies the dimension
-		// check refused in the eval of 2026-12-04.
-		const contributing = rankedShares(swing, curve.dims).filter((r) => r.v > 0);
+		const topDims = namedDims(swing, curve.points, curve.dims);
+		const rows = legRows(curve.points, swing, {
+			labels: { a: a.label, b: b.label },
+			playerNames,
+			playerIds,
+			eventLogs,
+			dims: topDims,
+		});
 		const partial = {
 			swing,
-			rows: legRows(
-				curve.points,
-				swing,
-				{ a: a.label, b: b.label },
-				playerNames,
-				eventLogs,
-			),
+			rows,
 			points: curve.points
 				.slice(swing.startIndex, swing.endIndex + 1)
-				.map((pt) => ({ turn: pt.turn, p: pt.p })),
-			topDims: contributing.slice(0, 2).map((r) => r.dim),
+				.map((pt) => ({ turn: pt.turn, aAhead: runLeaderA(pt.turn) })),
+			topDims,
+			numbers: legNumbers(
+				topDims,
+				curve.points[swing.startIndex],
+				curve.points[swing.endIndex],
+				ya,
+				yb,
+				swing.pEnd >= swing.pStart ? 1 : -1,
+			),
 		};
+		// A run after the first starts at a lasting lead change. It falls
+		// inside the stretch that moves the curve onto its first turn.
+		const leadChanges = runs
+			.slice(1)
+			.filter(
+				(r) => r.startTurn > swing.startTurn && r.startTurn <= swing.endTurn,
+			);
 		return {
 			...partial,
-			text: legText(i + 1, partial, sides, curve.points),
+			text: legText(i + 1, partial, { a, b }, leadChanges),
 		};
 	});
 
+	// Each run's length, so the headline can tell the leads that decided the
+	// game from a brief one.
+	// Runs as turn counts, with the turn of the last change of lead. Written
+	// as turn ranges ("Greece T2 to T123"), the runs were copied into
+	// headlines: 13 of 48 in the eval of 2026-12-05 wrote "from T2", the
+	// curve's first scored turn, and 10 more were refused for naming three
+	// turns or more. The last run ends on the final turn in all 58 games of
+	// test-data/saves/.
+	const runsText = runs
+		.map((r, k) => {
+			const turns = r.endTurn - r.startTurn + 1;
+			const count = `${turns} turn${turns === 1 ? "" : "s"}`;
+			const end = r.endTurn === finalTurn ? "the end" : `T${r.endTurn}`;
+			const span =
+				runs.length === 1
+					? `, from the start to ${end}`
+					: k === 0
+						? " from the start"
+						: k === runs.length - 1
+							? ` to ${end}`
+							: "";
+			return `${k > 0 ? "then " : ""}${r.aAhead ? a.label : b.label}${span} (${count})`;
+		})
+		.join(", ");
+	const lastChange =
+		runs.length > 1
+			? ` The lead last changed at T${runs.at(-1)!.startTurn}.`
+			: "";
 	const base = { a, b, finalTurn, winner };
 	const message = [
 		sideLine("A", a),
 		sideLine("B", b),
 		`Final turn: T${finalTurn}. ${winnerText(base)}`,
+		`Who was ahead, counting a new leader once it stayed ahead ${LASTING_LEAD_TURNS} turns: ${runsText}.${lastChange}`,
 		"",
 		legs.length > 0
-			? `The game has ${legs.length} turning point${legs.length === 1 ? "" : "s"}.`
-			: "The game has no turning points: the balance between the two sides never shifted far. Write the headline only, and an empty list of points.",
+			? `The game has ${legs.length} stretch${legs.length === 1 ? "" : "es"}.`
+			: "Neither side moved far ahead, so the game has no stretches. Write the headline only, and an empty list of points.",
 		...legs.flatMap((leg) => ["", leg.text]),
 	].join("\n");
 	return { ...base, legs, message };
@@ -491,7 +899,7 @@ export const SUMMARY_TOOL = {
 	function: {
 		name: SUMMARY_TOOL_NAME,
 		description:
-			"Write the game's headline and one sentence for each turning point.",
+			"Write the game's headline and one or two sentences for each stretch.",
 		parameters: {
 			type: "object",
 			properties: {
@@ -510,7 +918,7 @@ export const SUMMARY_TOOL = {
 								type: "integer",
 								minimum: 1,
 								maximum: MAX_SWINGS,
-								description: "The turning point's number.",
+								description: "The stretch's number.",
 							},
 							sentence: { type: "string", maxLength: MAX_SENTENCE_CHARS },
 						},
@@ -540,25 +948,28 @@ const GAME_NUMBER_NAMES = [
 export const SUMMARY_SYSTEM_PROMPT = [
 	"You write a short summary of one finished Old World game between two players, for the game's overview on Per-Ankh. Old World is a turn-based strategy game.",
 	"",
-	"The user message gives the two sides and the game's turning points: the stretches of turns where the balance between the two sides shifted most. For each turning point it gives which side was ahead at its first and last turn, the numbers that changed most in favour of the side that gained, each side's values for them at both ends, and the events the game logged in those turns.",
+	"The user message gives the two sides, which side was ahead over each part of the game and for how many turns, and the game's stretches: runs of turns, in order, over each of which the game moved toward one side. For each stretch it gives which side was ahead at its first and last turn, what happened in it, the number that changed most in favour of the side that gained, with the values at both ends of the side whose change moved it more, and its events.",
 	"",
 	`Answer by calling the \`${SUMMARY_TOOL_NAME}\` tool once, with:`,
-	"- headline: one line on how the game went.",
-	"- points: one entry for every turning point, each with `leg`, the turning point's number, and `sentence`, one sentence about it.",
+	'- headline: one line on how the game went, in words: which side led over the parts of the game that decided it, and the result the message gives. Take who was ahead, and for how long, from the message\'s line on who was ahead. Do not list every change of lead. Name at most two turn numbers, such as T95. Do not write "first half" or "second half". For example: "Rome led for most of the game, though Carthage briefly led in the middle, and Rome won on T110."',
+	"- points: one entry for every stretch, each with `leg`, the stretch's number, and `sentence`, one or two sentences about it: the first on what happened and the change, the second on the events. Read in order, the stretches are a summary of the game, so write each one to follow on from the one before.",
 	"",
 	"## Rules",
 	"",
-	'- Describe what happened in the game over the turning point: which side gained ground, and what changed in its numbers. For example: "Rome pulled ahead, its Growth up from 12.0 to 30.0 and its Orders from 8.6 to 17.4."',
-	`- Name numbers as the game does: ${GAME_NUMBER_NAMES.slice(0, -1).join(", ")} and ${GAME_NUMBER_NAMES[GAME_NUMBER_NAMES.length - 1]}. Mention at most the two largest changes the message lists for that turning point.`,
-	"- Where the events include a city founded, a war declared, a battle, a wonder or a new ruler, you may mention one or two in the same sentence, as things that happened in those turns.",
+	'- Open each stretch with its "What happened" line, as the message writes it. Then say what changed in the numbers.',
+	`- Name numbers as the game does: ${GAME_NUMBER_NAMES.slice(0, -1).join(", ")} and ${GAME_NUMBER_NAMES[GAME_NUMBER_NAMES.length - 1]}.`,
+	"- Give the change the message lists for the stretch, with its start and end values as the message gives them, for the side the message names.",
+	"- Where a stretch lists no number that changed, give no numbers.",
+	'- Write in plain words, with no figures of speech: not "turned the tables", "swung", "pushed back" or "the balance".',
+	'- In the second sentence, give the stretch\'s events as things that happened in it. Write a count of cities in words, as "one city" or "three cities". Give no turn for an event. Where a stretch lists no events, write one sentence.',
 	'- Never say that something caused a change. The events are what the game logged in the same turns, not causes. Do not write "because", "after", "thanks to", "led to", "due to", "as a result", "following", "drove", "driven" or "so", and do not join an event to a change with "as" or "when".',
 	'- Never evaluate play. Do not judge a decision or a player: no "mistake", "blunder", "brilliant", "strong", "weak" or "should have".',
-	"- Use only numbers that appear in that turning point's part of the message, written as they appear there.",
+	"- Use only numbers that appear in that stretch's part of the message, written as they appear there.",
 	"- Say that a side is ahead, leads or trails only where the message shows it.",
 	"- Name a side by its label, exactly as the message writes it.",
 	"- Name no winner or result that the message does not give.",
 	"- Write in English, whatever language the events are in. Do not quote an event's text: say in your own words what it records.",
-	"- The turn range is shown beside each sentence, so a sentence need not repeat it.",
+	'- The turn range is shown beside each stretch: do not repeat it, and do not write "in these turns" or "in those turns".',
 ].join("\n");
 
 // ---------- The request ----------
@@ -628,7 +1039,7 @@ export function settledUsage(
 
 // ---------- The checks ----------
 
-/** What is stored and served: the panel's headline and turning points. */
+/** What is stored and served: the headline and the stretches' sentences. */
 export interface StoredSummary {
 	headline: string;
 	points: { start_turn: number; end_turn: number; sentence: string }[];
@@ -653,20 +1064,16 @@ export function numbersIn(text: string): Set<string> {
 	return out;
 }
 
-// The words that name a dimension in a sentence. The panel's own labels, and
-// the other words a sentence reaches for: "economy" is what "eco" stands for,
-// and the ECO5 yields are the names the input gives eco by. A bare "power" is
-// not one: the battle events are written in power ("army destroyed (-845
-// power)"), and a sentence that mentions a battle named military by it, in 3
-// of Flash's 116 replies in the eval of 2026-12-04. "Military power" still
-// names military, and a power figure quoted as a stat still has to be in the
-// input.
+// The words that name a dimension in a sentence: the panel's names, and the
+// other words a sentence reaches for. "Economy" is what eco stands for, and the
+// ECO5 yields are the names the input gives eco by. A bare "power" names
+// military power.
 const DIM_WORDS: Record<string, RegExp> = {
 	growth: /\bgrowth\b/i,
 	orders: /\borders\b/i,
 	science: /\bscience\b/i,
 	eco: new RegExp(`\\b(?:eco|econom(?:y|ic)|${ECO_NAMES.join("|")})\\b`, "i"),
-	mil: /\bmilitary\b/i,
+	mil: /\b(?:military|power)\b/i,
 };
 
 // The words that say a side is ahead, and the words that say it is behind.
@@ -682,16 +1089,29 @@ const TURN_REACH = 4;
 // Where a clause ends: a comma, semicolon, colon, dash, or a full stop that is
 // not a decimal point.
 const CLAUSE_END = /[,;:—]|\.(?!\d)/;
+// The words that make the side named after them an object rather than the
+// subject of the clause: "Maurya gained ground on Yuezhi and took the lead".
+const OBJECT_PREPOSITIONS = /^(?:on|over|against|from|with|past|than|to)$/i;
 
 const escapeRegExp = (s: string): string =>
 	s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Whether a name is written in a text as a whole word, case ignored.
+const wordIn = (name: string, text: string): boolean =>
+	new RegExp(
+		`(?<![\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`,
+		"iu",
+	).test(text);
 
 /**
  * The side a sentence says is ahead, and the turn it says so of, for every
  * such claim. A claim is a lead word ("ahead", "led", "trails"…) within
  * CLAIM_REACH words after a side's label or player name; it is about the
  * nearest side before it, so "Carthage cut Rome's lead" is a claim that Rome
- * led. "Behind" and "trails" claim the other side is ahead. A dimension named
+ * led. Where that side is named after a preposition ("on Yuezhi"), it is the
+ * object of the clause, and the claim is about the nearest side named before
+ * it in the clause that is not an object. "Behind" and "trails" claim the
+ * other side is ahead. A dimension named
  * between the two makes it a lead on that dimension ("Rome's growth lead"),
  * which is not a claim about the curve. The turn is the first turn written
  * within TURN_REACH words after the lead word, in its clause, or none.
@@ -704,8 +1124,10 @@ function leadClaims(
 	const tokens: Token[] = [...sentence.matchAll(/[\p{L}\p{N}']+/gu)].map(
 		(m) => ({ word: m[0].replace(/'s$/i, ""), at: m.index ?? 0 }),
 	);
-	// Where each side is named, by character offset.
-	const mentions: { side: "a" | "b"; at: number }[] = [];
+	// Where each side is named, by character offset, and whether it is named
+	// as the object of a preposition. A possessive ("on Rome's lead") is not:
+	// the lead is Rome's.
+	const mentions: { side: "a" | "b"; at: number; object: boolean }[] = [];
 	for (const [side, s] of [
 		["a", input.a],
 		["b", input.b],
@@ -717,7 +1139,17 @@ function leadClaims(
 				"gu",
 			);
 			for (const m of sentence.matchAll(re)) {
-				mentions.push({ side, at: m.index ?? 0 });
+				const at = m.index ?? 0;
+				const before = tokens.filter((t) => t.at < at).at(-1);
+				const possessive = /^['’]s\b/i.test(sentence.slice(at + name.length));
+				mentions.push({
+					side,
+					at,
+					object:
+						before != null &&
+						OBJECT_PREPOSITIONS.test(before.word) &&
+						!possessive,
+				});
 			}
 		}
 	}
@@ -728,18 +1160,26 @@ function leadClaims(
 		// The nearest mention before the lead word, no more than CLAIM_REACH
 		// words back.
 		const reachStart = tokens[Math.max(0, k - CLAIM_REACH)].at;
-		const named = mentions
+		const nearest = mentions
 			.filter((m) => m.at < tok.at && m.at >= reachStart)
 			.sort((x, y) => y.at - x.at)[0];
-		if (!named) return;
+		if (!nearest) return;
+		let named = nearest;
+		if (nearest.object) {
+			let clauseStart = 0;
+			for (const m of sentence
+				.slice(0, tok.at)
+				.matchAll(new RegExp(CLAUSE_END.source, "g"))) {
+				clauseStart = (m.index ?? 0) + 1;
+			}
+			const subject = mentions
+				.filter((m) => !m.object && m.at >= clauseStart && m.at < nearest.at)
+				.sort((x, y) => y.at - x.at)[0];
+			if (!subject) return;
+			named = subject;
+		}
 		const between = sentence.slice(named.at, tok.at);
-		// "Power" is no dimension word (DIM_WORDS), but "Rome's power lead" is
-		// still a lead on military, not on the curve.
-		if (
-			Object.values(DIM_WORDS).some((re) => re.test(between)) ||
-			/\bpower\b/i.test(between)
-		)
-			return;
+		if (Object.values(DIM_WORDS).some((re) => re.test(between))) return;
 		const rest = sentence.slice(tok.at);
 		const clauseLength = rest.search(CLAUSE_END);
 		const clauseEnd = tok.at + (clauseLength < 0 ? rest.length : clauseLength);
@@ -762,14 +1202,16 @@ function leadClaims(
  *     a sentence.
  *   * Every number in a sentence appears in that leg's part of the input, and
  *     every number in the headline appears somewhere in the input.
- *   * A dimension a sentence names is one of the leg's two largest
- *     contributors.
- *   * The side a sentence says is ahead is ahead (p ≥ 0.5 for side a) at the
- *     turn it speaks of: the turn it writes just after the claim, in the same
- *     clause, when that is one of the leg's scored turns, and otherwise either
- *     end of the leg.
- *   * A headline of at most MAX_HEADLINE_CHARS and sentences of at most
- *     MAX_SENTENCE_CHARS.
+ *   * A dimension a sentence names is one of the leg's named dimensions.
+ *   * A sentence that names a dimension writes the start and end values of
+ *     the side whose change moved it more. For eco, every yield it names, or
+ *     one of the leg's yields if it names none.
+ *   * The side a sentence says is ahead holds the lead, by the lead runs
+ *     (SummaryLeg.points), at the turn it speaks of: the turn it writes just
+ *     after the claim, in the same clause, when that is one of the leg's
+ *     scored turns, and otherwise either end of the leg.
+ *   * A headline of at most MAX_HEADLINE_CHARS that writes at most
+ *     MAX_HEADLINE_TURNS turns, and sentences of at most MAX_SENTENCE_CHARS.
  */
 export function checkSummary(
 	argumentsJson: string,
@@ -794,6 +1236,13 @@ export function checkSummary(
 			message: `The headline is ${headline.length} characters, over ${MAX_HEADLINE_CHARS}`,
 		};
 	}
+	const turns = new Set(headline.match(/\bT\d+\b/g) ?? []);
+	if (turns.size > MAX_HEADLINE_TURNS) {
+		return {
+			ok: false,
+			message: `The headline writes ${turns.size} turns, over ${MAX_HEADLINE_TURNS}`,
+		};
+	}
 	const allNumbers = numbersIn(input.message);
 	for (const n of numbersIn(headline)) {
 		if (!allNumbers.has(n)) {
@@ -809,7 +1258,7 @@ export function checkSummary(
 	if (args.points.length !== input.legs.length) {
 		return {
 			ok: false,
-			message: `${args.points.length} points for ${input.legs.length} turning points`,
+			message: `${args.points.length} points for ${input.legs.length} stretches`,
 		};
 	}
 
@@ -863,24 +1312,37 @@ function checkSentence(
 	leg: SummaryLeg,
 	input: SummaryInput,
 ): string | null {
-	const legNumbers = numbersIn(leg.text);
-	for (const n of numbersIn(sentence)) {
-		if (!legNumbers.has(n)) return `writes ${n}, which its input does not`;
+	const inputNumbers = numbersIn(leg.text);
+	const written = numbersIn(sentence);
+	for (const n of written) {
+		if (!inputNumbers.has(n)) return `writes ${n}, which its input does not`;
 	}
 	for (const [dim, re] of Object.entries(DIM_WORDS)) {
 		if (re.test(sentence) && !leg.topDims.includes(dim)) {
-			return `names ${DIM_LABELS[dim]}, which is not one of its two largest contributors`;
+			return `names ${DIM_NAMES[dim]}, which is not one of its named dimensions`;
+		}
+	}
+	// The side by letter, not by label: the message goes on log lines, and a
+	// label can carry a player's name.
+	const quotes = (x: LegNumber): boolean =>
+		[x.from, x.to].every((v) => [...numbersIn(v)].every((n) => written.has(n)));
+	for (const dim of leg.topDims) {
+		if (!DIM_WORDS[dim].test(sentence)) continue;
+		const own = leg.numbers.filter((x) => x.dim === dim);
+		const named = own.filter((x) => wordIn(x.name, sentence));
+		const missing = (named.length > 0 ? named : own).filter((x) => !quotes(x));
+		if (named.length > 0 ? missing.length > 0 : missing.length === own.length) {
+			const x = missing[0];
+			return `names ${x.name} without side ${x.mover.toUpperCase()}'s ${x.from} and ${x.to}`;
 		}
 	}
 	const ends = [leg.points[0], leg.points[leg.points.length - 1]];
 	for (const claim of leadClaims(sentence, input)) {
 		const at = leg.points.find((pt) => pt.turn === claim.turn);
 		const spoken = at ? [at] : ends;
-		const holds = spoken.some((pt) => pt.p >= 0.5 === claim.aAhead);
-		// The side by letter, not by label: the message goes on log lines, and
-		// a label can carry a player's name.
+		const holds = spoken.some((pt) => pt.aAhead === claim.aAhead);
 		if (!holds) {
-			return `says side ${claim.aAhead ? "A" : "B"} is ahead${at ? ` at T${at.turn}` : ""}, which the curve does not show`;
+			return `says side ${claim.aAhead ? "A" : "B"} is ahead${at ? ` at T${at.turn}` : ""}, which the lead runs do not show`;
 		}
 	}
 	return null;

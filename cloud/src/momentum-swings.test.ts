@@ -6,8 +6,10 @@ import { describe, expect, it } from "vitest";
 import type { MomentumCurve } from "./momentum";
 import {
 	LASTING_LEAD_TURNS,
+	leadRuns,
 	MAX_SWINGS,
 	momentumSwings,
+	SWING_HOLD,
 } from "./momentum-swings";
 
 const DIMS = ["growth", "orders", "science", "eco", "mil"] as const;
@@ -30,36 +32,56 @@ function curveOf(ps: readonly number[]): MomentumCurve {
 	};
 }
 
+// Each level held for two scored turns, so every turn-back holds.
+const held = (levels: readonly number[]): number[] =>
+	levels.flatMap((p) => [p, p]);
+
 const ends = (curve: MomentumCurve): [number, number][] =>
 	momentumSwings(curve).map((s) => [s.startTurn, s.endTurn]);
 
 describe("momentumSwings — legs", () => {
-	it("finds none on a curve that never moves 8 points from its first point", () => {
-		expect(momentumSwings(curveOf([0.5, 0.55, 0.43, 0.57, 0.5]))).toEqual([]);
+	it("finds none on a curve that never moves 15 points from its first point and holds there", () => {
+		expect(momentumSwings(curveOf([0.5, 0.6, 0.38, 0.62, 0.5]))).toEqual([]);
+		// 0.7 is 20 points up, but the next point is back at 0.5.
+		expect(momentumSwings(curveOf([0.5, 0.7, 0.5, 0.52]))).toEqual([]);
 	});
 
-	it("runs one leg from the first point to the extreme of a one-way move", () => {
+	it("runs one leg to the extreme of a one-way move", () => {
 		expect(ends(curveOf([0.5, 0.55, 0.6, 0.7, 0.8]))).toEqual([[2, 6]]);
 	});
 
-	it("starts a new leg at the running extreme after an 8-point reversal", () => {
-		// Up to 0.8 at T5, down to 0.4 at T8, up to 0.7 at T10.
-		const curve = curveOf([0.5, 0.6, 0.7, 0.8, 0.7, 0.6, 0.4, 0.5, 0.7]);
+	it("starts the first leg where its move began", () => {
+		// The curve drifts down to 0.42 at T5 before the rise to 0.8.
+		expect(ends(curveOf([0.5, 0.45, 0.55, 0.42, 0.6, 0.8]))).toEqual([[5, 7]]);
+	});
+
+	it(`starts a new leg at the running extreme after a 15-point turn-back held ${SWING_HOLD} turns`, () => {
+		// Up to 0.8 at T5, down to 0.4 at T8, up to 0.75 at T11.
+		const curve = curveOf([0.5, 0.6, 0.7, 0.8, 0.7, 0.6, 0.4, 0.45, 0.7, 0.75]);
 		expect(ends(curve)).toEqual([
 			[2, 5],
 			[5, 8],
-			[8, 10],
+			[8, 11],
 		]);
 	});
 
-	it("keeps a retrace under 8 points inside its leg", () => {
-		// 0.7 → 0.63 is a 7-point dip, so the rise to 0.85 is one leg.
-		expect(ends(curveOf([0.5, 0.7, 0.63, 0.85]))).toEqual([[2, 5]]);
+	it("keeps a turn-back that lasts one turn inside its leg", () => {
+		// 0.8 → 0.6 is 20 points, but 0.82 follows it.
+		expect(ends(curveOf([0.5, 0.7, 0.75, 0.8, 0.6, 0.82, 0.9]))).toEqual([
+			[2, 8],
+		]);
+	});
+
+	it("ends a leg at a turn-back on the curve's last point", () => {
+		expect(ends(curveOf([0.5, 0.7, 0.8, 0.6]))).toEqual([
+			[2, 4],
+			[4, 5],
+		]);
 	});
 
 	it("ends the last leg at its extreme, not at the final point", () => {
-		// The curve peaks at T5 and gives back 5 points by the end.
-		expect(ends(curveOf([0.5, 0.6, 0.7, 0.8, 0.77, 0.75]))).toEqual([[2, 5]]);
+		// The curve peaks at T5 and gives back 8 points by the end.
+		expect(ends(curveOf([0.5, 0.6, 0.7, 0.8, 0.75, 0.72]))).toEqual([[2, 5]]);
 	});
 
 	it("carries each end's p and the share of the move per dimension", () => {
@@ -75,55 +97,65 @@ describe("momentumSwings — legs", () => {
 
 describe("momentumSwings — selection", () => {
 	it(`keeps the ${MAX_SWINGS} largest moves and returns them in turn order`, () => {
-		// Seven legs, never below 50%: 10, 12, 40, 36, 14, 16 and 32 points.
-		const ps = [0.55, 0.65, 0.53, 0.93, 0.57, 0.71, 0.55, 0.87];
+		// Seven legs, never below 50%: 17, 20, 40, 36, 18, 24 and 32 points.
+		const ps = held([0.55, 0.72, 0.52, 0.92, 0.56, 0.74, 0.5, 0.82]);
 		expect(ends(curveOf(ps))).toEqual([
-			[4, 5],
-			[5, 6],
-			[6, 7],
-			[7, 8],
-			[8, 9],
+			[4, 6],
+			[6, 8],
+			[8, 10],
+			[10, 12],
+			[12, 14],
+			[14, 16],
 		]);
 	});
 
-	it("puts the leg holding the final lasting lead change in fifth place", () => {
-		// The first leg (0.45 → 0.62, 17 points) crosses 50% and the curve
-		// stays above it to the end. Five of the other six legs are larger.
-		const ps = [0.45, 0.62, 0.52, 0.92, 0.6, 0.95, 0.62, 0.97];
+	it("puts the leg holding the final lasting lead change in last place", () => {
+		// Six legs of 43 to 45 points below 50%, then 19 points down and a
+		// 25-point rise that crosses 50% at T18 and stays above to the end.
+		const ps = held([0.45, 0.02, 0.47, 0.03, 0.48, 0.04, 0.49, 0.3, 0.55]);
 		const swings = momentumSwings(curveOf(ps));
 		expect(swings).toHaveLength(MAX_SWINGS);
-		expect(swings[0]).toMatchObject({
-			startTurn: 2,
-			endTurn: 3,
+		expect(swings[MAX_SWINGS - 1]).toMatchObject({
+			startTurn: 16,
+			endTurn: 18,
 			leadChange: true,
 		});
-		// It displaced the smallest of those five (0.92 → 0.6, T5 → T6).
+		// It displaced the smallest of the six, the first (T3 → T4).
 		expect(ends(curveOf(ps))).toEqual([
-			[2, 3],
-			[4, 5],
-			[6, 7],
-			[7, 8],
-			[8, 9],
+			[4, 6],
+			[6, 8],
+			[8, 10],
+			[10, 12],
+			[12, 14],
+			[16, 18],
 		]);
 	});
 
-	it(`counts a lead change as lasting once the new leader holds ${LASTING_LEAD_TURNS} scored turns`, () => {
+	it("flags no leg when the curve never crosses 50%", () => {
+		const ps = held([0.7, 0.52, 0.9]);
+		const swings = momentumSwings(curveOf(ps));
+		expect(swings.length).toBeGreaterThan(0);
+		expect(swings.some((s) => s.leadChange)).toBe(false);
+	});
+});
+
+describe("leadRuns", () => {
+	it(`starts a run only where the other side's lead holds ${LASTING_LEAD_TURNS} scored turns, or to the end`, () => {
 		// Crossings at T3 and T5 are undone within five turns. The one at T7
 		// holds through T11, and the one at T12 holds to the end of the curve.
 		const ps = [
 			0.42, 0.58, 0.6, 0.45, 0.4, 0.62, 0.64, 0.66, 0.68, 0.7, 0.4, 0.45,
 		];
-		const swings = momentumSwings(curveOf(ps));
-		expect(swings.map((s) => [s.startTurn, s.endTurn, s.leadChange])).toEqual([
-			[2, 4, false],
-			[4, 6, false],
-			[6, 11, true],
-			[11, 12, true],
+		expect(leadRuns(curveOf(ps))).toEqual([
+			{ aAhead: false, startTurn: 2, endTurn: 6 },
+			{ aAhead: true, startTurn: 7, endTurn: 11 },
+			{ aAhead: false, startTurn: 12, endTurn: 13 },
 		]);
 	});
 
-	it("flags no leg when the curve never crosses 50%", () => {
-		const ps = [0.7, 0.55, 0.85, 0.6, 0.9];
-		expect(momentumSwings(curveOf(ps)).some((s) => s.leadChange)).toBe(false);
+	it("gives one run to a curve that never changes leader", () => {
+		expect(leadRuns(curveOf([0.6, 0.55, 0.7]))).toEqual([
+			{ aAhead: true, startTurn: 2, endTurn: 4 },
+		]);
 	});
 });

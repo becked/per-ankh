@@ -114,6 +114,15 @@ function powerSeries(input: MomentumInput, playerId: number): ByTurn {
 
 // ---------- Features / standardisation / scoring ----------
 
+/**
+ * The military dimension: the power gap relative to the two sides' mean
+ * power, because absolute power grows ~20× over a match. Also read by the
+ * Worker's momentum summary, to say which side's change moved it.
+ */
+export function relativePowerGap(pa: number, pb: number): number {
+	return (pa - pb) / Math.max(1, (pa + pb) / 2);
+}
+
 function featsAt(
 	ya: Map<string, ByTurn>,
 	yb: Map<string, ByTurn>,
@@ -148,8 +157,7 @@ function featsAt(
 		ordersA - ordersB,
 		sciA - sciB,
 		eco,
-		// Relative, because absolute power grows ~20× over a match.
-		(pa - pb) / Math.max(1, (pa + pb) / 2),
+		relativePowerGap(pa, pb),
 	];
 }
 

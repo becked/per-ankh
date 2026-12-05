@@ -31,13 +31,12 @@ interface ModelCall {
 
 let calls: ModelCall[] = [];
 // What the stubbed model does with a call. The default answers every
-// turning point with a sentence that passes the checks.
+// stretch with a sentence that passes the checks.
 let answer: (call: ModelCall) => unknown;
 
-// The turning points the user message lists.
-const turningPoints = (call: ModelCall): number =>
-	(call.inputs.messages[1].content.match(/^## Turning point \d+:/gm) ?? [])
-		.length;
+// The stretches the user message lists.
+const stretches = (call: ModelCall): number =>
+	(call.inputs.messages[1].content.match(/^## Stretch \d+:/gm) ?? []).length;
 
 function toolReply(args: unknown): unknown {
 	return {
@@ -70,7 +69,7 @@ function toolReply(args: unknown): unknown {
 const passingReply = (call: ModelCall): unknown =>
 	toolReply({
 		headline: "The lead changed hands",
-		points: Array.from({ length: turningPoints(call) }, (_, i) => ({
+		points: Array.from({ length: stretches(call) }, (_, i) => ({
 			leg: i + 1,
 			sentence: "The curve swung.",
 		})),
@@ -188,7 +187,7 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		expect(calls[0].options?.extraHeaders).toEqual({
 			"x-session-affinity": "momentum-summary",
 		});
-		const points = turningPoints(calls[0]);
+		const points = stretches(calls[0]);
 		expect(points).toBeGreaterThan(0);
 
 		const stored = await row(gameId);
@@ -358,7 +357,7 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		await pollUntil(settled(gameId));
 		const first = await row(gameId);
 		expect(first).toMatchObject({ status: "failed", attempts: 1 });
-		expect(first?.last_error).toMatch(/^0 points for \d+ turning points$/);
+		expect(first?.last_error).toMatch(/^0 points for \d+ stretches$/);
 		expect(first?.headline).toBeNull();
 
 		await view(gameId, viewer);

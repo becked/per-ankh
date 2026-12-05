@@ -14,9 +14,20 @@
 		CHART_ACCENT_COLOR,
 	} from "$lib/config";
 	import Chart from "$lib/Chart.svelte";
-	import type { MomentumCurve, MomentumPoint } from "./momentum";
-	import { battlesFor, logRowsFor, type SummaryRow } from "./momentum-rows";
-	import type { DetailPlayer } from "./helpers";
+	import { ECO5, type MomentumCurve, type MomentumPoint } from "./momentum";
+	import {
+		DIM_NAMES,
+		ECO_NAMES,
+		logRowsFor,
+		militaryLossesFor,
+		type SummaryRow,
+	} from "./momentum-rows";
+	import {
+		getSpritePath,
+		type DetailPlayer,
+		type SpriteCategory,
+	} from "./helpers";
+	import SpriteIcon from "./SpriteIcon.svelte";
 
 	let {
 		curve,
@@ -46,14 +57,6 @@
 	const shown = $derived(
 		hovered ?? pinned ?? Math.max(0, curve.points.length - 1),
 	);
-
-	const DIM_LABELS: Record<string, string> = {
-		growth: "growth",
-		orders: "orders",
-		science: "science",
-		eco: "eco",
-		mil: "military",
-	};
 
 	// ─── Chart ────────────────────────────────────────────────────────
 	// The owglick look: one line, and the area between it and the 50% midline
@@ -226,22 +229,22 @@
 	const changeBars = $derived(changeBarsFor(pt, prev));
 
 	// Key stats: each side's own numbers, leader-per-row coloured.
-	const STAT_ROWS: { label: string; index: number; dp: number }[] = [
-		{ label: "growth", index: 0, dp: 1 },
-		{ label: "orders", index: 1, dp: 1 },
-		{ label: "science", index: 2, dp: 1 },
-		{ label: "power", index: 3, dp: 0 },
+	const STAT_ROWS: { dim: string; index: number; dp: number }[] = [
+		{ dim: "growth", index: 0, dp: 1 },
+		{ dim: "orders", index: 1, dp: 1 },
+		{ dim: "science", index: 2, dp: 1 },
+		{ dim: "mil", index: 3, dp: 0 },
 	];
 	const fmtStat = (v: number, dp: number): string =>
 		dp ? v.toFixed(1) : Math.round(v).toLocaleString("en-US");
 
-	// The turn summary: the battles, then at most four logged rows for the
-	// window (momentum-rows.ts, which the Worker's summary shares).
+	// The turn summary: the military power losses, then at most four logged
+	// rows for the window (momentum-rows.ts, which the Worker's summary shares).
 	const summaryFor = (
 		p: MomentumPoint,
 		before: MomentumPoint | null,
 	): SummaryRow[] => [
-		...battlesFor(p, before, { a: a.label, b: b.label }),
+		...militaryLossesFor(p, before, { a: a.label, b: b.label }),
 		...logRowsFor(p, before, eventLogs).slice(0, 4),
 	];
 
@@ -279,6 +282,27 @@
 		),
 	);
 
+	// The game's icon for each dimension's name in the summary. The summary's
+	// checks hold a sentence to these exact names.
+	const DIM_SPRITES: ReadonlyMap<
+		string,
+		{ category: SpriteCategory; value: string }
+	> = new Map([
+		[DIM_NAMES.growth, { category: "yields", value: "YIELD_GROWTH" }],
+		[DIM_NAMES.orders, { category: "yields", value: "YIELD_ORDERS" }],
+		[DIM_NAMES.science, { category: "yields", value: "YIELD_SCIENCE" }],
+		// The icon the Overview's Military Power column draws.
+		[DIM_NAMES.mil, { category: "icons", value: "MILITARY" }],
+		...ECO5.map(
+			(y, k): [string, { category: SpriteCategory; value: string }] => [
+				ECO_NAMES[k],
+				{ category: "yields", value: y },
+			],
+		),
+	]);
+	// One capture group, so split puts each name at an odd index.
+	const DIM_WORD = new RegExp(`\\b(${[...DIM_SPRITES.keys()].join("|")})\\b`);
+
 	const playerFor = (name: string | null): DetailPlayer | null =>
 		name === a.player_name || name === a.label
 			? a
@@ -287,10 +311,47 @@
 				: null;
 </script>
 
+<!-- The summary's text with each dimension's name drawn as the game's icon,
+     its name the alt text. A name whose sprite does not resolve stays a word,
+     because SpriteIcon renders nothing for it. -->
+{#snippet summaryText(text: string)}
+	{#each text.split(DIM_WORD) as part, k (k)}{@const sprite =
+			k % 2 === 1
+				? DIM_SPRITES.get(part)
+				: undefined}{#if sprite && getSpritePath(sprite.category, sprite.value)}<span
+				class="inline-flex w-3.5 align-middle"
+				title={part}
+				><SpriteIcon
+					category={sprite.category}
+					value={sprite.value}
+					size={14}
+					alt={part}
+				/></span
+			>{:else}{part}{/if}{/each}
+{/snippet}
+
 {#snippet barRows(rows: BarRow[], max: number, own: string, other: string)}
 	{#each rows as r (r.dim)}
 		<div class="flex items-center gap-2 py-0.5 text-xs">
-			<span class="w-14 text-tan">{DIM_LABELS[r.dim]}</span>
+			{#if r.dim === "eco"}
+				<!-- The game has no word for the five yields together, so the bar
+				     is labelled with their icons, each in a fixed slot because
+				     SpriteIcon renders nothing for a sprite it cannot resolve. -->
+				<span class="flex w-24 flex-none items-center gap-0.5">
+					{#each ECO5 as y, k (y)}
+						<span class="flex w-3 flex-none">
+							<SpriteIcon
+								category="yields"
+								value={y}
+								size={12}
+								alt={ECO_NAMES[k]}
+							/>
+						</span>
+					{/each}
+				</span>
+			{:else}
+				<span class="w-24 flex-none text-tan">{DIM_NAMES[r.dim]}</span>
+			{/if}
 			<span
 				class="h-2 flex-1 overflow-hidden rounded-sm"
 				style="background-color: rgb(var(--color-surface));"
@@ -382,17 +443,17 @@
 								What is scored
 							</div>
 							<p class="text-xs leading-relaxed text-bright">
-								Five differences between the two players at each turn: growth,
-								orders and science (yield rates); eco — which side has the
-								higher rate for money, food, iron, stone and wood, ±1 apiece;
-								and military, the power gap relative to the two sides' average
-								power, since absolute power grows many times over across a
-								match. Each difference is divided by how far apart duellists
-								typically are at that turn, multiplied by a fitted weight and
-								summed into log-odds, which the logistic curve turns into the
-								percentage. The weights are fitted separately for successive
-								stages of a game and interpolated between them, so the same lead
-								is worth different amounts at T20 and at T80.
+								Five differences between the two players at each turn: Growth,
+								Orders and Science per turn; Money, Food, Iron, Stone and Wood,
+								±1 for each one a side makes more of per turn; and the gap in
+								Military Power relative to the two sides' average, since
+								Military Power grows many times over across a match. Each
+								difference is divided by how far apart duellists typically are
+								at that turn, multiplied by a fitted weight and summed into
+								log-odds, which the logistic curve turns into the percentage.
+								The weights are fitted separately for successive stages of a
+								game and interpolated between them, so the same lead is worth
+								different amounts at T20 and at T80.
 							</p>
 						</section>
 
@@ -403,8 +464,8 @@
 								The numbers
 							</div>
 							<p class="text-xs leading-relaxed text-bright">
-								Each side's own figures at the shown turn — growth, orders and
-								science yield rates, and military power — with the higher of the
+								Each side's own figures at the shown turn — Growth, Orders and
+								Science per turn, and Military Power — with the higher of the
 								pair in that player's colour. The model reads only the
 								difference between the two; these are here raw so the arithmetic
 								can be checked against the game.
@@ -423,7 +484,8 @@
 								leader and the bars add up to the whole lead. Dimensions pulling
 								the other way are listed separately, under a heading naming the
 								leader they work against. A dimension worth less than 0.03 is
-								dropped as noise.
+								dropped as noise. Money, Food, Iron, Stone and Wood share one
+								bar, labelled with their icons.
 							</p>
 						</section>
 
@@ -450,15 +512,18 @@
 								Turn summary
 							</div>
 							<p class="text-xs leading-relaxed text-bright">
-								Battles are not in the save's event log, so they are read from
-								military power across the window: both sides losing more than 25
-								power is a trade, named for whoever lost less; one side alone
-								losing more than 60 is an army destroyed. The rest are logged
-								events — cities, wonders, laws, techs, religions, successions,
-								wars — for the turns since the previous scored point. A turn
-								missing either side's power, orders or science is not scored, so
-								that window can span several turns. They are context, not
-								causes: nothing here is attributed to the swing above.
+								The save records each side's Military Power every turn, but not
+								what changed it, so a loss is read from the drop across the
+								window: a side gets a row when its Military Power fell by more
+								than 60, or by more than 25 while the other side's also did. The
+								rest are the game's logged events for the turns since the
+								previous scored point: city founded, wonder activity, law
+								adopted, technology discovered, religion founded, theology
+								established, succession, national diplomacy and occurrence. A
+								turn missing either side's Military Power, Orders or Science is
+								not scored, so that window can span several turns. They are
+								context, not causes: nothing here is attributed to the swing
+								above.
 							</p>
 						</section>
 					</div>
@@ -467,7 +532,9 @@
 
 					{#if summary}
 						<div class="mt-2">
-							<p class="text-sm text-bright">{summary.headline}</p>
+							<p class="text-sm text-bright">
+								{@render summaryText(summary.headline)}
+							</p>
 							{#if summary.points.length > 0}
 								<div
 									class="mb-1 mt-2 text-[11px] font-bold uppercase tracking-wide text-tan"
@@ -488,7 +555,9 @@
 										<span class="w-20 flex-none font-mono tabular-nums text-tan"
 											>T{point.start_turn}–T{point.end_turn}</span
 										>
-										<span class="text-bright">{point.sentence}</span>
+										<span class="text-bright"
+											>{@render summaryText(point.sentence)}</span
+										>
 									</button>
 								{/each}
 							{/if}
@@ -523,11 +592,13 @@
 										</tr>
 									</thead>
 									<tbody>
-										{#each STAT_ROWS as row (row.label)}
+										{#each STAT_ROWS as row (row.dim)}
 											{@const va = pt.sa[row.index]}
 											{@const vb = pt.sb[row.index]}
 											<tr>
-												<td class="py-0.5 pr-2 text-tan">{row.label}</td>
+												<td class="py-0.5 pr-2 text-tan"
+													>{DIM_NAMES[row.dim]}</td
+												>
 												<td
 													class="py-0.5 pr-2 tabular-nums"
 													style={va > vb
