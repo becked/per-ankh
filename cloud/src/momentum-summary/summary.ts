@@ -100,7 +100,7 @@ export const WAIT_UNTIL_LIMIT_MS = 30_000;
 // what the limit leaves after the reads and the claim before the call and the
 // write after it. In the eval of 2026-12-04, calls at the shipped model and
 // effort took at most 3.9 s on the shipped prompt and 7.0 s over the day's
-// four runs, so 20 s is about three times the slowest call seen.
+// five runs, so 20 s is about three times the slowest call seen.
 export const SUMMARY_CALL_DEADLINE_MS = 20_000;
 
 // Recorded on every row, so a later regeneration command can select on it.
@@ -427,7 +427,7 @@ export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 						: null;
 
 	// A row's player is matched on the save's player name, which is what the
-	// row carries. Every side of the 72 two-human saves in test-data/saves/
+	// row carries. Every side of the 58 two-human saves in test-data/saves/
 	// has one; the empty names are single-player saves'.
 	const playerNames = [ha.player_name, hb.player_name];
 	const eventLogs = blob.event_logs ?? [];
