@@ -28,6 +28,7 @@
 		type SpriteCategory,
 	} from "./helpers";
 	import SpriteIcon from "./SpriteIcon.svelte";
+	import PanelInset from "$lib/ui/PanelInset.svelte";
 
 	let {
 		curve,
@@ -530,179 +531,193 @@
 				{:else}
 					<Chart option={chartOption} height="280px" onReady={wireChart} />
 
-					{#if summary}
-						<div class="mt-2">
-							<p class="text-sm text-bright">
-								{@render summaryText(summary.headline)}
-							</p>
-							{#if summary.points.length > 0}
-								<div
-									class="mb-1 mt-2 text-[11px] font-bold uppercase tracking-wide text-tan"
-								>
-									Turning points
-								</div>
-								{#each summary.points as point (point.start_turn)}
-									{@const at = pointIndexAt(point.end_turn)}
-									<button
-										type="button"
-										onclick={() => (pinned = at)}
-										aria-pressed={pinned === at}
-										class="flex w-full cursor-pointer items-baseline gap-2 rounded-sm px-1 py-0.5 text-left text-xs transition-colors hover:bg-surface-hover {pinned ===
-										at
-											? 'bg-surface-raised'
-											: ''}"
-									>
-										<span class="w-20 flex-none font-mono tabular-nums text-tan"
-											>T{point.start_turn}–T{point.end_turn}</span
-										>
-										<span class="text-bright"
-											>{@render summaryText(point.sentence)}</span
-										>
-									</button>
-								{/each}
-							{/if}
-						</div>
-					{/if}
-
-					<!-- Detail for the hovered / pinned turn -->
-					<div
-						class="mt-2 rounded-md border border-border-subtle p-3"
-						style="background-color: rgb(var(--color-surface-sunken));"
-					>
-						<div class="mb-2 flex items-baseline gap-3 text-sm">
-							<b class="text-white">T{pt.turn}</b>
-							<span class="font-bold" style="color: {leader.color};"
-								>{leader.label} {leadPct}%</span
+					<div class="mt-2 grid gap-3 {summary ? 'lg:grid-cols-3' : ''}">
+						{#if summary}
+							<div
+								class="rounded-md border border-border-subtle p-3"
+								style="background-color: rgb(var(--color-surface-sunken));"
 							>
-						</div>
-
-						<div class="grid gap-4 md:grid-cols-3">
-							<!-- Key stats -->
-							<div>
-								<table class="w-full text-xs">
-									<thead>
-										<tr class="text-left">
-											<th></th>
-											<th class="pb-1 font-semibold" style="color: {a.color};"
-												>{a.label}</th
+								<PanelInset>
+									<p class="text-sm text-bright">
+										{@render summaryText(summary.headline)}
+									</p>
+								</PanelInset>
+								{#if summary.points.length > 0}
+									<div class="mt-2">
+										{#each summary.points as point (point.start_turn)}
+											{@const at = pointIndexAt(point.end_turn)}
+											<button
+												type="button"
+												onclick={() => (pinned = at)}
+												aria-pressed={pinned === at}
+												class="flex w-full cursor-pointer items-baseline gap-2 rounded-sm px-1 py-0.5 text-left text-xs transition-colors hover:bg-surface-hover {pinned ===
+												at
+													? 'bg-surface-raised'
+													: ''}"
 											>
-											<th class="pb-1 font-semibold" style="color: {b.color};"
-												>{b.label}</th
-											>
-										</tr>
-									</thead>
-									<tbody>
-										{#each STAT_ROWS as row (row.dim)}
-											{@const va = pt.sa[row.index]}
-											{@const vb = pt.sb[row.index]}
-											<tr>
-												<td class="py-0.5 pr-2 text-tan"
-													>{DIM_NAMES[row.dim]}</td
+												<span
+													class="w-20 flex-none font-mono tabular-nums text-tan"
+													>T{point.start_turn}–T{point.end_turn}</span
 												>
-												<td
-													class="py-0.5 pr-2 tabular-nums"
-													style={va > vb
-														? `color: ${a.color}; font-weight: 700;`
-														: ""}>{fmtStat(va, row.dp)}</td
+												<span class="text-bright"
+													>{@render summaryText(point.sentence)}</span
 												>
-												<td
-													class="py-0.5 tabular-nums"
-													style={vb > va
-														? `color: ${b.color}; font-weight: 700;`
-														: ""}>{fmtStat(vb, row.dp)}</td
-												>
-											</tr>
+											</button>
 										{/each}
-									</tbody>
-								</table>
+									</div>
+								{/if}
+							</div>
+						{/if}
+
+						<!-- Detail for the hovered / pinned turn -->
+						<div
+							class="rounded-md border border-border-subtle p-3 {summary
+								? 'lg:col-span-2'
+								: ''}"
+							style="background-color: rgb(var(--color-surface-sunken));"
+						>
+							<div class="mb-2 flex items-baseline gap-3 text-sm">
+								<b class="text-white">T{pt.turn}</b>
+								<span class="font-bold" style="color: {leader.color};"
+									>{leader.label} {leadPct}%</span
+								>
 							</div>
 
-							<!-- Level: what's behind the lead -->
-							<div>
-								<div
-									class="mb-1 text-[11px] font-bold uppercase tracking-wide text-tan"
-								>
-									Behind <span style="color: {leader.color};"
-										>{leader.label}</span
-									>'s
-									{leadPct}%
+							<div class="flex flex-col gap-3">
+								<!-- Key stats -->
+								<div>
+									<table class="w-full text-xs">
+										<thead>
+											<tr class="text-left">
+												<th></th>
+												<th class="pb-1 font-semibold" style="color: {a.color};"
+													>{a.label}</th
+												>
+												<th class="pb-1 font-semibold" style="color: {b.color};"
+													>{b.label}</th
+												>
+											</tr>
+										</thead>
+										<tbody>
+											{#each STAT_ROWS as row (row.dim)}
+												{@const va = pt.sa[row.index]}
+												{@const vb = pt.sb[row.index]}
+												<tr>
+													<td class="py-0.5 pr-2 text-tan"
+														>{DIM_NAMES[row.dim]}</td
+													>
+													<td
+														class="py-0.5 pr-2 tabular-nums"
+														style={va > vb
+															? `color: ${a.color}; font-weight: 700;`
+															: ""}>{fmtStat(va, row.dp)}</td
+													>
+													<td
+														class="py-0.5 tabular-nums"
+														style={vb > va
+															? `color: ${b.color}; font-weight: 700;`
+															: ""}>{fmtStat(vb, row.dp)}</td
+													>
+												</tr>
+											{/each}
+										</tbody>
+									</table>
 								</div>
-								<div style={reserve(maxBarRows)}>
-									{@render barRows(
-										levelBars.pos,
-										levelBars.max,
-										leader.color,
-										aLeads ? b.color : a.color,
-									)}
-									{#if levelBars.neg.length > 0}
-										<div class="mt-1 text-[10px] italic text-tan">
-											against {leader.label}
-										</div>
+
+								<!-- Level: what's behind the lead -->
+								<div>
+									<div
+										class="mb-1 text-[11px] font-bold uppercase tracking-wide text-tan"
+									>
+										Behind <span style="color: {leader.color};"
+											>{leader.label}</span
+										>'s
+										{leadPct}%
+									</div>
+									<div style={reserve(maxBarRows)}>
 										{@render barRows(
-											levelBars.neg,
+											levelBars.pos,
 											levelBars.max,
 											leader.color,
 											aLeads ? b.color : a.color,
 										)}
-									{/if}
+										{#if levelBars.neg.length > 0}
+											<div class="mt-1 text-[10px] italic text-tan">
+												against {leader.label}
+											</div>
+											{@render barRows(
+												levelBars.neg,
+												levelBars.max,
+												leader.color,
+												aLeads ? b.color : a.color,
+											)}
+										{/if}
+									</div>
 								</div>
-							</div>
 
-							<!-- Change: the swing since the previous point -->
-							<div>
-								{#if changeBars && prev}
+								<!-- Change: the swing since the previous point. The first
+							     point has none, and its heading and rows stay
+							     reserved so the stacked panel keeps its height. -->
+								<div>
 									<div
 										class="mb-1 text-[11px] font-bold uppercase tracking-wide text-tan"
 									>
-										T{prev.turn} → T{pt.turn}:
-										<span style="color: {gainer.color};">{gainer.label}</span>
-										+{deltaPts} pts
+										{#if changeBars && prev}
+											T{prev.turn} → T{pt.turn}:
+											<span style="color: {gainer.color};">{gainer.label}</span>
+											+{deltaPts} pts
+										{:else}&nbsp;{/if}
 									</div>
 									<div style={reserve(maxBarRows)}>
-										{#if changeBars.pos.length === 0 && changeBars.neg.length === 0}
-											<div class="text-xs italic text-tan">
-												no dimension moved much
-											</div>
-										{:else}
-											{@render barRows(
-												changeBars.pos,
-												changeBars.max,
-												gainer.color,
-												gainerIsA ? b.color : a.color,
-											)}
-											{@render barRows(
-												changeBars.neg,
-												changeBars.max,
-												gainer.color,
-												gainerIsA ? b.color : a.color,
-											)}
+										{#if changeBars}
+											{#if changeBars.pos.length === 0 && changeBars.neg.length === 0}
+												<div class="text-xs italic text-tan">
+													no dimension moved much
+												</div>
+											{:else}
+												{@render barRows(
+													changeBars.pos,
+													changeBars.max,
+													gainer.color,
+													gainerIsA ? b.color : a.color,
+												)}
+												{@render barRows(
+													changeBars.neg,
+													changeBars.max,
+													gainer.color,
+													gainerIsA ? b.color : a.color,
+												)}
+											{/if}
 										{/if}
+									</div>
+								</div>
+
+								{#if maxSummaryRows > 0}
+									<div>
+										<div
+											class="mb-1 text-[11px] font-bold uppercase tracking-wide text-tan"
+										>
+											Turn summary
+										</div>
+										<div style={reserve(maxSummaryRows)}>
+											{#each summaryRows as ev, i (i)}
+												<div class="py-0.5 text-xs text-bright">
+													<span
+														class="mr-1 rounded-sm px-1 text-[9px] uppercase text-tan"
+														style="background-color: rgb(var(--color-surface));"
+														>{ev.kind}</span
+													>{#if ev.who}<b
+															style="color: {playerFor(ev.who)?.color ??
+																'inherit'};">{ev.who}</b
+														>{/if}
+													{ev.text.slice(0, 90)}
+												</div>
+											{/each}
+										</div>
 									</div>
 								{/if}
 							</div>
 						</div>
-						{#if maxSummaryRows > 0}
-							<div
-								class="mb-1 mt-3 text-[11px] font-bold uppercase tracking-wide text-tan"
-							>
-								Turn summary
-							</div>
-							<div style={reserve(maxSummaryRows)}>
-								{#each summaryRows as ev, i (i)}
-									<div class="py-0.5 text-xs text-bright">
-										<span
-											class="mr-1 rounded-sm px-1 text-[9px] uppercase text-tan"
-											style="background-color: rgb(var(--color-surface));"
-											>{ev.kind}</span
-										>{#if ev.who}<b
-												style="color: {playerFor(ev.who)?.color ?? 'inherit'};"
-												>{ev.who}</b
-											>{/if}
-										{ev.text.slice(0, 90)}
-									</div>
-								{/each}
-							</div>
-						{/if}
 					</div>
 				{/if}
 			</div>
