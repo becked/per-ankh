@@ -21,7 +21,9 @@ import {
 	MOMENTUM_WEIGHTS,
 } from "../generated/momentum";
 
-const ECO5 = [
+// The yields the eco dimension tallies. The Worker's momentum summary names
+// them when eco is one of a turning point's largest changes.
+export const ECO5 = [
 	"YIELD_MONEY",
 	"YIELD_FOOD",
 	"YIELD_IRON",
@@ -79,7 +81,9 @@ export interface MomentumCurve {
 
 type ByTurn = Map<number, number>;
 
-function yieldSeries(
+// One player's yield rates, by yield type and turn. Also read by the Worker's
+// momentum summary, for the ECO5 rates the scorer reduces to a tally.
+export function yieldSeries(
 	input: MomentumInput,
 	playerId: number,
 ): Map<string, ByTurn> {

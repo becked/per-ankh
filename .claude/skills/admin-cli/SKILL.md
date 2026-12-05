@@ -2,12 +2,13 @@
 name: admin-cli
 description: >-
   Operate the live Per-Ankh app via `./per-ankh admin` — inspect or manage
-  users, games, events, security, tournaments, and the Explore ask off
-  switch — or run the local-only dev helpers (dev-login, tournament seed).
-  Use when the user asks to look up a user/game, check stats or events,
-  moderate/block/nuke shares, grant tournament beta/admin, switch the Explore
-  ask input off or on or check its month's spend, seed a local fixture, or
-  mint a local dev session. NOT for writing app code.
+  users, games, events, security, tournaments, and the off switches of the
+  Explore ask and the momentum summaries — or run the local-only dev helpers
+  (dev-login, tournament seed). Use when the user asks to look up a user/game,
+  check stats or events, moderate/block/nuke shares, grant tournament
+  beta/admin, switch the Explore ask input or the momentum summaries off or on
+  or check their month's spend, list failed momentum summaries, seed a local
+  fixture, or mint a local dev session. NOT for writing app code.
 metadata:
   type: project
   implementation: scripts/admin/
@@ -16,7 +17,7 @@ metadata:
 
 **Red line — read first.** `./per-ankh admin` defaults to **production**. Never run it against production or with `--staging`/`--remote` — including read-only reads — unless the user's current message explicitly asks for that exact command; ask first. It authenticates against the user's Cloudflare account (a 1Password prompt on this machine). Only the `--local` path (and the hard-local-only `dev-login` / `tournament seed`) is safe to run unprompted.
 
-`./per-ankh admin` is the operator CLI for the live app. Implementation lives under `scripts/admin/`. Calls `wrangler` directly (no API key — relies on `wrangler login`). Run `./per-ankh admin --help` for the full list. The list below is illustrative, not exhaustive — `--help` groups the full surface (Stats, Users, Creator channels, Games, Events, Corpus sweeps, Security, Tournaments, Caches, Explore ask, Dev).
+`./per-ankh admin` is the operator CLI for the live app. Implementation lives under `scripts/admin/`. Calls `wrangler` directly (no API key — relies on `wrangler login`). Run `./per-ankh admin --help` for the full list. The list below is illustrative, not exhaustive — `--help` groups the full surface (Stats, Users, Creator channels, Games, Events, Corpus sweeps, Security, Tournaments, Caches, Explore ask, Momentum summaries, Dev).
 
 ```bash
 ./per-ankh admin stats                       # Global counts + recent activity
@@ -122,15 +123,28 @@ Unlike the Worker's `invalidateStatsCache` (which walks only the current `BUNDLE
 
 ## Explore ask
 
-`./per-ankh admin ask status|off|on` is the off switch for the plain-language question input on `/stats/explore` (`POST /v1/query/ask`). `off` makes the endpoint refuse every question before it calls the model, cached answers included. The Explore builder keeps working either way. The switch is the one `SESSIONS_KV` key `query_ask:disabled`, and the command writes no other key. A change reaches every location within about a minute. `status` also shows Workers AI spend from the `ai_usage` ledger (`cloud/src/ai-usage.ts`): the current UTC month by feature, which is what `AI_MONTHLY_BUDGET_USD` sums, and the spend today of Explore ask and of the classifier, which is what `ASK_DAILY_BUDGET_CENTS` and `CLASSIFIER_DAILY_BUDGET_CENTS` sum. Explore ask shares the monthly budget with the screenshot and guide classifiers, so it can pause on their spend. Changing a budget is not an admin command. It is a `wrangler secret put` of the var's name against the live Worker, described in `docs/cloud-deploy-plan.md` §3.7.1.
+`./per-ankh admin ask status|off|on` is the off switch for the plain-language question input on `/stats/explore` (`POST /v1/query/ask`). `off` makes the endpoint refuse every question before it calls the model, cached answers included. The Explore builder keeps working either way. The switch is the one `SESSIONS_KV` key `query_ask:disabled`, and the command writes no other key. A change reaches every location within about a minute. `status` also shows Workers AI spend from the `ai_usage` ledger (`cloud/src/ai-usage.ts`): the current UTC month by feature, which is what `AI_MONTHLY_BUDGET_USD` sums, and the spend today of Explore ask, of the classifier and of the momentum summary, which is what `ASK_DAILY_BUDGET_CENTS`, `CLASSIFIER_DAILY_BUDGET_CENTS` and `MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS` sum. Explore ask shares the monthly budget with the screenshot and guide classifiers and the momentum summary, so it can pause on their spend. Changing a budget is not an admin command. It is a `wrangler secret put` of the var's name against the live Worker, described in `docs/cloud-deploy-plan.md` §3.7.1.
 
 ```bash
-./per-ankh admin ask status    # On or off, the month's AI spend, ask's and the classifier's today
+./per-ankh admin ask status    # On or off, the month's AI spend, and ask's, the classifier's and the momentum summary's today
 ./per-ankh admin ask off       # Refuse every question before the model runs
 ./per-ankh admin ask on        # Switch it back on
 ```
 
 A question asked again on the same UTC day is answered from a KV cache. To drop a bad cached answer before the day ends, run `./per-ankh admin cache clear ask` (see [Caches](#caches-kv)).
+
+## Momentum summaries
+
+`./per-ankh admin momentum-summary status|off|on|failures` operates the model-written headline and turning points on a two-human game's momentum panel (issue #406, `cloud/src/momentum-summary/`). A summary is written once per game, on `waitUntil` after a signed-in view of a game that has none, and stored in the `momentum_summaries` table. `off` stops new attempts; stored summaries are still served. The switch is the one `SESSIONS_KV` key `momentum_summary:disabled`, and the command writes no other key. A change reaches every location within about a minute. `status` also shows the current UTC month's games attempted. What the summaries spend is in the `ai_usage` ledger as feature `momentum_summary`, which `./per-ankh admin ask status` shows by feature: they count against the shared `AI_MONTHLY_BUDGET_USD` and their own daily ceiling, `MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS`. `failures` lists the games whose attempts failed, with the attempt count and the last reason; a game is not tried again after two failed attempts, and an attempt still `pending` after the waitUntil limit is listed as `cancelled`.
+
+```bash
+./per-ankh admin momentum-summary status     # On or off, and the month's games
+./per-ankh admin momentum-summary off        # No new attempts; stored text is still served
+./per-ankh admin momentum-summary on         # Switch it back on
+./per-ankh admin momentum-summary failures   # Games whose attempts failed, and why
+```
+
+Nothing replaces a stored summary — not a reparse, a reindex, a momentum refit or a prompt change — and there is no regenerate command yet. Each row records `parser_version`, `momentum_version`, `prompt_version` and `model`, which is what one would select on.
 
 ## Dev (local only)
 

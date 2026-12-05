@@ -7,14 +7,15 @@
 	import { fade } from "svelte/transition";
 	import type { ChartOption, ECharts } from "$lib/echarts";
 	import type { EventLog } from "$lib/types/EventLog";
+	import type { MomentumSummary } from "$lib/api-cloud";
 	import {
 		CHART_THEME,
 		CHART_REFERENCE_LINE_COLOR,
 		CHART_ACCENT_COLOR,
 	} from "$lib/config";
 	import Chart from "$lib/Chart.svelte";
-	import { formatEnum, stripMarkup } from "$lib/utils/formatting";
 	import type { MomentumCurve, MomentumPoint } from "./momentum";
+	import { battlesFor, logRowsFor, type SummaryRow } from "./momentum-rows";
 	import type { DetailPlayer } from "./helpers";
 
 	let {
@@ -22,12 +23,15 @@
 		a,
 		b,
 		eventLogs = [],
+		summary = null,
 	}: {
 		curve: MomentumCurve;
 		/** The two duellists, curve orientation: p = P(`a` wins). */
 		a: DetailPlayer;
 		b: DetailPlayer;
 		eventLogs?: EventLog[];
+		/** The Worker's written summary (issue #406); null shows none. */
+		summary?: MomentumSummary | null;
 	} = $props();
 
 	// The card has two sides — the chart and the notes on how it's computed —
@@ -137,6 +141,18 @@
 		],
 	});
 
+	// A turning point pins the panel on its range's last turn. The Worker
+	// scored the same curve, so the turn is a point of this one; the last point
+	// at or before it covers a blob reparsed since the summary was written,
+	// which nothing regenerates.
+	function pointIndexAt(turn: number): number {
+		let at = 0;
+		curve.points.forEach((pt, i) => {
+			if (pt.turn <= turn) at = i;
+		});
+		return at;
+	}
+
 	function wireChart(chart: ECharts): void {
 		chart.on("updateAxisPointer", (e) => {
 			const info = (e as { axesInfo?: { value: number }[] }).axesInfo?.[0];
@@ -219,85 +235,15 @@
 	const fmtStat = (v: number, dp: number): string =>
 		dp ? v.toFixed(1) : Math.round(v).toLocaleString("en-US");
 
-	type SummaryRow = { kind: string; who: string | null; text: string };
-
-	// Battles aren't in the event log — derive them the owglick way, from
-	// military-power drops across the window. Both sides bleeding hard is a
-	// trade (named for who lost less); one side collapsing alone is an army
-	// destroyed.
-	function battlesFor(
-		p: MomentumPoint,
-		before: MomentumPoint | null,
-	): SummaryRow[] {
-		if (!before) return [];
-		const da = p.sa[3] - before.sa[3];
-		const db = p.sb[3] - before.sb[3];
-		const out: SummaryRow[] = [];
-		const f = (v: number): string => `${v > 0 ? "+" : ""}${Math.round(v)}`;
-		if (da < -25 && db < -25) {
-			if (Math.abs(da - db) < 15) {
-				out.push({
-					kind: "battle",
-					who: null,
-					text: `battle, even trade (${a.label} ${f(da)} · ${b.label} ${f(db)} power)`,
-				});
-			} else {
-				const [winner, wl, ll] =
-					da > db ? [a.label, da, db] : [b.label, db, da];
-				out.push({
-					kind: "battle",
-					who: winner,
-					text: `won the trade (${f(wl)} vs ${f(ll)} power)`,
-				});
-			}
-		} else if (da < -60 || db < -60) {
-			out.push({
-				kind: "battle",
-				who: da < db ? a.label : b.label,
-				text: `army destroyed (${f(Math.min(da, db))} power)`,
-			});
-		}
-		return out;
-	}
-
-	// Events logged in the window since the previous scored turn — data, not
-	// attribution.
-	const KIND: Record<string, string> = {
-		CITY_FOUNDED: "city",
-		WONDER_ACTIVITY: "wonder",
-		LAW_ADOPTED: "law",
-		TECH_DISCOVERED: "tech",
-		RELIGION_FOUNDED: "religion",
-		THEOLOGY_ESTABLISHED: "theology",
-		CHARACTER_SUCCESSION: "succession",
-		TEAM_DIPLOMACY: "war",
-		OCCURRENCE: "event",
-	};
-	// The turns these rows cover: everything after the previous scored point, up
-	// to this one. Adjacent points make that a single turn; a gap in the scored
-	// series (featsAt skips a turn when either side is missing power, orders or
-	// science) stretches it.
-	function logRowsFor(
-		p: MomentumPoint,
-		before: MomentumPoint | null,
-	): SummaryRow[] {
-		const from = before ? before.turn : p.turn - 1;
-		return eventLogs
-			.filter(
-				(e) => e.turn > from && e.turn <= p.turn && KIND[e.log_type] != null,
-			)
-			.slice(0, 4)
-			.map((e) => ({
-				kind: KIND[e.log_type],
-				who: e.player_name as string | null,
-				text: stripMarkup(e.description) || formatEnum(e.log_type, ""),
-			}));
-	}
-
+	// The turn summary: the battles, then at most four logged rows for the
+	// window (momentum-rows.ts, which the Worker's summary shares).
 	const summaryFor = (
 		p: MomentumPoint,
 		before: MomentumPoint | null,
-	): SummaryRow[] => [...battlesFor(p, before), ...logRowsFor(p, before)];
+	): SummaryRow[] => [
+		...battlesFor(p, before, { a: a.label, b: b.label }),
+		...logRowsFor(p, before, eventLogs).slice(0, 4),
+	];
 
 	const summaryRows = $derived(summaryFor(pt, prev));
 
@@ -518,6 +464,36 @@
 					</div>
 				{:else}
 					<Chart option={chartOption} height="280px" onReady={wireChart} />
+
+					{#if summary}
+						<div class="mt-2">
+							<p class="text-sm text-bright">{summary.headline}</p>
+							{#if summary.points.length > 0}
+								<div
+									class="mb-1 mt-2 text-[11px] font-bold uppercase tracking-wide text-tan"
+								>
+									Turning points
+								</div>
+								{#each summary.points as point (point.start_turn)}
+									{@const at = pointIndexAt(point.end_turn)}
+									<button
+										type="button"
+										onclick={() => (pinned = at)}
+										aria-pressed={pinned === at}
+										class="flex w-full cursor-pointer items-baseline gap-2 rounded-sm px-1 py-0.5 text-left text-xs transition-colors hover:bg-surface-hover {pinned ===
+										at
+											? 'bg-surface-raised'
+											: ''}"
+									>
+										<span class="w-20 flex-none font-mono tabular-nums text-tan"
+											>T{point.start_turn}–T{point.end_turn}</span
+										>
+										<span class="text-bright">{point.sentence}</span>
+									</button>
+								{/each}
+							{/if}
+						</div>
+					{/if}
 
 					<!-- Detail for the hovered / pinned turn -->
 					<div

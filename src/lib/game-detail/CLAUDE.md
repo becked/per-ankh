@@ -21,6 +21,6 @@ Stats bugs here have come from conflating whole-game state with the current play
 
 ## Momentum (the duel win-probability curve)
 
-`momentum.ts` is the scorer, and it is the **source of truth**: the Worker's `cloud/src/momentum.ts` is GENERATED from it — after editing here, run `npm run bake:momentum -- --mirror-only` (no corpus needed) to regenerate the mirror; never hand-edit it (a regeneration test pins it byte-for-byte). The model, its fitted weights (`$lib/generated/momentum`), and its validation suite live in `scripts/bake-momentum.ts`.
+`momentum.ts` is the scorer, and it is the **source of truth**: the Worker's `cloud/src/momentum.ts` is GENERATED from it — after editing here, run `npm run bake:momentum -- --mirror-only` (no corpus needed) to regenerate the mirror; never hand-edit it (a regeneration test pins it byte-for-byte). The same holds for `momentum-swings.ts` (the swing selector) and `momentum-rows.ts` (the panel's turn summary rows), which the Worker's model-written momentum summary reads through their mirrors. The model, its fitted weights (`$lib/generated/momentum`), and its validation suite live in `scripts/bake-momentum.ts`.
 
 Refitting the weights (`npm run bake:momentum`, needs `MOMENTUM_CORPUS_DIR`) is an **explicit act**, deliberately excluded from `bake:all` — a finished game's curve must never drift because a bake re-ran. A refit keeps `MOMENTUM_MODEL_VERSION`; a form change bumps it, and every scored D1 row records `momentum_version` so vintages stay distinguishable.

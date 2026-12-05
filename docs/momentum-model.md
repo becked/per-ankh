@@ -95,8 +95,9 @@ The bake **throws** rather than emit, on any of:
 | `src/lib/generated/momentum.ts` | `npm run bake:momentum` | — |
 | `cloud/src/generated/momentum.ts` | same bake, identical bytes (the law-classes dual-emit pattern) | — |
 | `cloud/src/momentum.ts` | `npm run bake:momentum -- --mirror-only`, via `scripts/momentum-mirror.ts` | `cloud/src/momentum-mirror.test.ts`, byte-for-byte |
+| `cloud/src/momentum-swings.ts`, `cloud/src/momentum-rows.ts` | the same command and transform, from `src/lib/game-detail/momentum-swings.ts` (the swing selector) and `momentum-rows.ts` (the panel's turn summary rows) | the same test |
 
-The mirror transform is a pure function with exactly one intentional delta — the import path (`../generated/momentum` → `./generated/momentum`) — and it throws if the frontend scorer ever stops importing what it expects. So the Worker and the browser cannot compute different momentum for the same game; that is a test failure, not a bug report.
+The mirror transform is a pure function whose only intentional deltas are import paths — for the scorer `../generated/momentum` → `./generated/momentum`, and for the rows module its two `$lib` imports → the relative paths the Worker uses for the same files — and it throws if a frontend module stops importing what it expects or keeps a `$lib` import it has no rewrite for. So the Worker and the browser cannot compute different momentum, pick different swings, or word a turn summary row differently for the same game; that is a test failure, not a bug report. The Worker reads the swing selector and the rows for the momentum panel's model-written summary (issue #406, `cloud/src/momentum-summary/`).
 
 ## 7. Where momentum is computed and stored
 
@@ -127,7 +128,7 @@ One display detail worth knowing when reading the code: `lv` and `ch` are rounde
 
 Below the chart it shows, for the shown turn: the **level** bars (`lv` — why the line is where it is), the **change** bars (`ch` — what moved it since the previous scored turn), each side's **own raw numbers** (growth, orders, science yield rates and military power, leader-per-row coloured — not model inputs, present so the reader can check the arithmetic), and a **turn summary**.
 
-The summary's battle rows are derived, because battles are not in the event log: military-power drops across the window, read the owglick way — both sides bleeding hard is a trade (named for who lost less), one side collapsing alone is an army destroyed (`battlesFor`, `MomentumPanel.svelte:228`). Event-log rows cover **everything after the previous scored turn** up to this one, which is a single turn for adjacent points and a wider window wherever a turn was dropped for missing orders/science/power.
+The summary's battle rows are derived, because battles are not in the event log: military-power drops across the window, read the owglick way — both sides bleeding hard is a trade (named for who lost less), one side collapsing alone is an army destroyed (`battlesFor`, `src/lib/game-detail/momentum-rows.ts`, shared with the Worker's summary). Event-log rows cover **everything after the previous scored turn** up to this one, which is a single turn for adjacent points and a wider window wherever a turn was dropped for missing orders/science/power.
 
 The panel reserves its height from the largest row count the whole curve ever reaches, computed by the same functions that render, so the layout cannot shift as the pointer crosses the chart and a reservation cannot disagree with what lands in it.
 

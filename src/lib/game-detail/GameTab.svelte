@@ -166,6 +166,7 @@
 		{winningPlayerIds}
 		gameDetails={game.game_details}
 		eventLogs={game.event_logs}
+		momentumSummary={game.momentum_summary ?? null}
 		players={resolvedPlayers}
 		playerHistory={game.player_history}
 		allYields={game.yield_history}

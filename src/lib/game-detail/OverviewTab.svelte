@@ -10,6 +10,7 @@
 	import type { GameReligion } from "$lib/types/GameReligion";
 	import type { PlayerWonder } from "$lib/types/PlayerWonder";
 	import type { EventLog } from "$lib/types/EventLog";
+	import type { MomentumSummary } from "$lib/api-cloud";
 	import { momentumCurve, type MomentumCurve } from "./momentum";
 	import MomentumPanel from "./MomentumPanel.svelte";
 	import { formatEnum, nationName } from "$lib/utils/formatting";
@@ -41,6 +42,7 @@
 		gameReligions,
 		playerWonders,
 		eventLogs = [],
+		momentumSummary = null,
 		leadPlayerId = null,
 		uploaderPlayerId = null,
 		userDisplayName = null,
@@ -65,6 +67,9 @@
 		gameReligions: GameReligion[];
 		playerWonders: PlayerWonder[];
 		eventLogs?: EventLog[];
+		// The momentum panel's written summary, when the Worker has stored one
+		// (cloud-only, issue #406).
+		momentumSummary?: MomentumSummary | null;
 		// The seat to lead with — resolved by `leadPlayerId` (helpers.ts).
 		leadPlayerId?: number | null;
 		// The uploader's own seat (cloud-only), or null when the upload claimed
@@ -383,6 +388,7 @@
 			a={duelists[0]}
 			b={duelists[1]}
 			{eventLogs}
+			summary={momentumSummary}
 		/>
 	</div>
 {/if}

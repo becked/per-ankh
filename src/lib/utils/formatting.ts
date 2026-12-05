@@ -107,6 +107,33 @@ export function seatLabel(seat: {
 }
 
 /**
+ * Each player's label where the players of one game must be told apart: the
+ * nation's name, with the player's name appended when another player of the
+ * same game plays that nation (a player with no name gets `#` and the id).
+ * Takes every player of the game, AI included, because the AI seats are what
+ * the nation can collide with.
+ *
+ * The game-detail tabs label every player with it (`resolvePlayers`,
+ * `$lib/game-detail/helpers`), and the Worker words the momentum summary's
+ * battle rows with it (`cloud/src/momentum-summary/summary.ts`), so a sentence
+ * and the panel beside it name a side the same way.
+ */
+export function playerLabels(
+	players: readonly { id: number; playerName: string; nation: string | null }[],
+): string[] {
+	const nationCounts = new Map<string, number>();
+	for (const p of players) {
+		const key = p.nation ?? "";
+		nationCounts.set(key, (nationCounts.get(key) ?? 0) + 1);
+	}
+	return players.map((p) => {
+		const base = nationName(p.nation);
+		if ((nationCounts.get(p.nation ?? "") ?? 0) <= 1) return base;
+		return `${base} (${p.playerName.length > 0 ? p.playerName : `#${p.id}`})`;
+	});
+}
+
+/**
  * The cognomen Old World gives a ruler, from its `COGNOMEN_*` token — with the
  * article, as the game writes it ("the Wise", "alcaras the Wise").
  *
