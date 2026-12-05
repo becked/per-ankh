@@ -282,7 +282,10 @@ const STATS: Record<string, { index: number; dp: number }> = {
 };
 
 const fmtStat = (v: number, dp: number): string =>
-	dp ? v.toFixed(1) : Math.round(v).toLocaleString("en-US");
+	v.toLocaleString("en-US", {
+		minimumFractionDigits: dp,
+		maximumFractionDigits: dp,
+	});
 
 type YieldRates = ReturnType<typeof yieldSeries>;
 
