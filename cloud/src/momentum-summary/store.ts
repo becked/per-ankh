@@ -217,6 +217,43 @@ export interface SummaryFailureRow {
 	updated_at: string;
 }
 
+// ---------- Clearing ----------
+
+// For `./per-ankh admin momentum-summary clear`. A cleared game has no row,
+// so its next signed-in view starts a new attempt with the attempt count back
+// at zero.
+//
+// A 'pending' row whose claim is not yet stale is never cleared, because its
+// model call may still be running. With the row gone, the next view's claim
+// would insert attempt 1 again. The running attempt's write is guarded only
+// on status and attempt number, so it would land on that new row.
+const SUMMARY_CLEARABLE = `NOT (status = 'pending'
+	AND updated_at >= datetime('now', '${STALE_CLAIM}'))`;
+
+// The rows a clear would find, by status and by whether it may delete them.
+// `gameIdLiteral` is one game's id as a quoted SQL string literal, or null
+// for every game.
+export function summaryClearCountSql(gameIdLiteral: string | null): string {
+	return `SELECT status, ${SUMMARY_CLEARABLE} AS clearable, COUNT(*) AS games
+FROM momentum_summaries
+${gameIdLiteral == null ? "" : `WHERE game_id = ${gameIdLiteral}`}
+GROUP BY status, clearable`;
+}
+
+export interface SummaryClearCountRow {
+	status: string;
+	clearable: number;
+	games: number;
+}
+
+// The delete. RETURNING gives the games it deleted, so the count reported is
+// what this statement did rather than what the count before it saw.
+export function summaryClearSql(gameIdLiteral: string | null): string {
+	return `DELETE FROM momentum_summaries
+WHERE ${SUMMARY_CLEARABLE}${gameIdLiteral == null ? "" : ` AND game_id = ${gameIdLiteral}`}
+RETURNING game_id`;
+}
+
 // ---------- Re-import ----------
 
 // One stored row, whole. The insert below writes every column, so a column

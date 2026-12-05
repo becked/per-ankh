@@ -135,16 +135,18 @@ A question asked again on the same UTC day is answered from a KV cache. To drop 
 
 ## Momentum summaries
 
-`./per-ankh admin momentum-summary status|off|on|failures` operates the model-written headline and turning points on a two-human game's momentum panel (issue #406, `cloud/src/momentum-summary/`). A summary is written once per game, on `waitUntil` after a signed-in view of a game that has none, and stored in the `momentum_summaries` table. `off` stops new attempts; stored summaries are still served. The switch is the one `SESSIONS_KV` key `momentum_summary:disabled`, and the command writes no other key. A change reaches every location within about a minute. `status` also shows the current UTC month's games attempted. What the summaries spend is in the `ai_usage` ledger as feature `momentum_summary`, which `./per-ankh admin ask status` shows by feature: they count against the shared `AI_MONTHLY_BUDGET_USD` and their own daily ceiling, `MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS`. `failures` lists the games whose attempts failed, with the attempt count and the last reason; a game is not tried again after two failed attempts, and an attempt still `pending` after the waitUntil limit is listed as `cancelled`.
+`./per-ankh admin momentum-summary status|off|on|failures|clear` operates the model-written headline and turning points on a two-human game's momentum panel (issue #406, `cloud/src/momentum-summary/`). A summary is written once per game, on `waitUntil` after a signed-in view of a game that has none, and stored in the `momentum_summaries` table. `off` stops new attempts; stored summaries are still served. The switch is the one `SESSIONS_KV` key `momentum_summary:disabled`, and the command writes no other key. A change reaches every location within about a minute. `status` also shows the current UTC month's games attempted. What the summaries spend is in the `ai_usage` ledger as feature `momentum_summary`, which `./per-ankh admin ask status` shows by feature: they count against the shared `AI_MONTHLY_BUDGET_USD` and their own daily ceiling, `MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS`. `failures` lists the games whose attempts failed, with the attempt count and the last reason; a game is not tried again after two failed attempts, and an attempt still `pending` after the waitUntil limit is listed as `cancelled`.
 
 ```bash
 ./per-ankh admin momentum-summary status     # On or off, and the month's games
 ./per-ankh admin momentum-summary off        # No new attempts; stored text is still served
 ./per-ankh admin momentum-summary on         # Switch it back on
 ./per-ankh admin momentum-summary failures   # Games whose attempts failed, and why
+./per-ankh admin momentum-summary clear <game_id>   # Delete one game's row; its next signed-in view writes a new summary
+./per-ankh admin momentum-summary clear --all       # Delete every game's row
 ```
 
-Nothing replaces a stored summary — not a reparse, a reindex, a momentum refit or a prompt change — and there is no regenerate command yet. Each row records `parser_version`, `momentum_version`, `prompt_version` and `model`, which is what one would select on.
+Nothing replaces a stored summary on its own — not a reparse, a reindex, a momentum refit or a prompt change. `clear` deletes the row: the text, the attempt count and the failure record. A cleared game's next signed-in view starts a new attempt with both attempts available, so `clear --all` charges again for every duel viewed while signed in, up to the daily ceiling and the monthly budget. To clear without rewriting, run `off` first. A row whose attempt is still running (`pending` and under a minute old) is skipped. Non-owner game reads are cached, so viewers can see the old text for up to 60 seconds from the edge and up to an hour from their browser. The `ai_usage` spend is kept. Each row records `parser_version`, `momentum_version`, `prompt_version` and `model`, which is what a narrower clear would select on.
 
 ## Dev (local only)
 
