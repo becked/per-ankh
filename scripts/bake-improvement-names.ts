@@ -32,13 +32,14 @@
 //
 // Run: npm run bake:improvement-names
 
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { XMLParser } from "fast-xml-parser";
 
 import { resolveReferenceXml } from "./lib/paths.js";
+import { loadEnglishText } from "./lib/reference-xml.js";
 import { formatEnum, stripMarkup } from "../src/lib/utils/formatting.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -48,10 +49,6 @@ const SIDECAR = resolve(REPO_ROOT, ".bake/improvement-names.json");
 interface ImprovementEntry {
 	zType?: string;
 	Name?: string;
-}
-interface TextEntry {
-	zType?: string;
-	"en-US"?: string;
 }
 
 const parser = new XMLParser({
@@ -74,28 +71,10 @@ async function main(): Promise<void> {
 	const infosDir = resolve(xmlDir, "Infos");
 	const improvementPath = resolve(infosDir, "improvement.xml");
 
-	// Improvement display names span multiple files: text-improvement.xml carries
-	// the base table and DLC-specific text-*.xml files add their entries (incl.
-	// wonders in text-wonders-dynasties-infos.xml). Glob all of them and merge
-	// into a single key→en-US lookup.
-	const allFiles = await readdir(infosDir);
-	const textFiles = allFiles
-		.filter((f) => /^text-.*\.xml$/.test(f))
-		.map((f) => resolve(infosDir, f));
-
-	const [improvementEntries, ...textFileEntries] = await Promise.all([
+	const [improvementEntries, textByKey] = await Promise.all([
 		loadEntries<ImprovementEntry>(improvementPath),
-		...textFiles.map((p) => loadEntries<TextEntry>(p)),
+		loadEnglishText(),
 	]);
-
-	const textByKey = new Map<string, string>();
-	for (const entries of textFileEntries) {
-		for (const t of entries) {
-			if (t.zType && t["en-US"]) {
-				textByKey.set(t.zType, t["en-US"]);
-			}
-		}
-	}
 
 	const overrides: Record<string, string> = {};
 	for (const improvement of improvementEntries) {
@@ -132,7 +111,7 @@ async function main(): Promise<void> {
 		i.zType?.startsWith("IMPROVEMENT_"),
 	).length;
 	console.log(
-		`bake-improvement-names: ${Object.keys(sorted).length} overrides emitted (of ${total} improvements, merged ${textFiles.length} text-*.xml files) → ${SIDECAR.replace(REPO_ROOT + "/", "")}`,
+		`bake-improvement-names: ${Object.keys(sorted).length} overrides emitted (of ${total} improvements) → ${SIDECAR.replace(REPO_ROOT + "/", "")}`,
 	);
 }
 

@@ -33,13 +33,14 @@
 //
 // Run: npm run bake:name-text
 
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { XMLParser } from "fast-xml-parser";
 
 import { resolveReferenceXml } from "./lib/paths.js";
+import { loadEnglishText } from "./lib/reference-xml.js";
 import { formatEnum } from "../src/lib/utils/formatting.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -49,10 +50,6 @@ const SIDECAR = resolve(REPO_ROOT, ".bake/name-text.json");
 interface NameEntry {
 	zType?: string;
 	Name?: string;
-}
-interface TextEntry {
-	zType?: string;
-	"en-US"?: string;
 }
 
 const parser = new XMLParser({
@@ -83,24 +80,10 @@ async function main(): Promise<void> {
 	const infosDir = resolve(xmlDir, "Infos");
 	const namePath = resolve(infosDir, "name.xml");
 
-	const allFiles = await readdir(infosDir);
-	const textFiles = allFiles
-		.filter((f) => /^text-.*\.xml$/.test(f))
-		.map((f) => resolve(infosDir, f));
-
-	const [nameEntries, ...textFileEntries] = await Promise.all([
+	const [nameEntries, textByKey] = await Promise.all([
 		loadEntries<NameEntry>(namePath),
-		...textFiles.map((p) => loadEntries<TextEntry>(p)),
+		loadEnglishText(),
 	]);
-
-	const textByKey = new Map<string, string>();
-	for (const entries of textFileEntries) {
-		for (const t of entries) {
-			if (t.zType && t["en-US"]) {
-				textByKey.set(t.zType, t["en-US"]);
-			}
-		}
-	}
 
 	const overrides: Record<string, string> = {};
 	let missingText = 0;
@@ -135,7 +118,7 @@ async function main(): Promise<void> {
 
 	const total = nameEntries.filter((n) => n.zType?.startsWith("NAME_")).length;
 	console.log(
-		`bake-name-text: ${Object.keys(sorted).length} overrides emitted (of ${total} names, ${missingText} with no text entry, merged ${textFiles.length} text-*.xml files) → ${SIDECAR.replace(REPO_ROOT + "/", "")}`,
+		`bake-name-text: ${Object.keys(sorted).length} overrides emitted (of ${total} names, ${missingText} with no text entry) → ${SIDECAR.replace(REPO_ROOT + "/", "")}`,
 	);
 }
 

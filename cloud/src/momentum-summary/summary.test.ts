@@ -99,6 +99,7 @@ const sources = (
 	playerNames: NAMES,
 	playerIds: [0, 1],
 	religionFounders: new Map(),
+	languages: new Map(),
 	eventLogs,
 	dims: [],
 	...more,
@@ -398,23 +399,28 @@ describe("legRows", () => {
 		const pyramids = wonderLink("IMPROVEMENT_PYRAMIDS", 812, "The Pyramids");
 		const pyramiden = wonderLink("IMPROVEMENT_PYRAMIDS", 812, "Pyramiden");
 		const carthage = playerLink(1, "Carthage");
+		const languages = new Map([
+			[0, "LANGUAGE_ENGLISH"],
+			[1, "LANGUAGE_GERMAN"],
+		]);
 		const completed = (logs: EventLog[]) =>
-			legRows(points, swingOver(points), sources(logs)).map((r) => [
-				r.turn,
-				r.who,
-				r.text,
-			]);
+			legRows(points, swingOver(points), sources(logs, { languages })).map(
+				(r) => [r.turn, r.who, r.text],
+			);
 		// Carthage's player runs German and logs one copy; Rome's runs English
 		// and logs the other with an AI seat. The English copy is kept, though
 		// the German one comes first in log order.
 		expect(
 			completed([
-				log(
-					3,
-					"bob",
-					"WONDER_ACTIVITY",
-					`${carthage} hat den Bau der Erweiterung „${pyramiden}“ abgeschlossen!`,
-				),
+				{
+					...log(
+						3,
+						"bob",
+						"WONDER_ACTIVITY",
+						`${carthage} hat den Bau der Erweiterung „${pyramiden}“ abgeschlossen!`,
+					),
+					player_xml_ids: [1],
+				},
 				merged(
 					3,
 					[0, 2],
@@ -435,6 +441,42 @@ describe("legRows", () => {
 		).toEqual([]);
 	});
 
+	it("keeps the English copy of a row the game logs to every player, by the language of the players that logged it (rule 7)", () => {
+		const points = pointsOf([0.5, 0.6, 0.7]);
+		const carthage = playerLink(1, "Carthage");
+		const logs = [
+			{
+				...log(
+					3,
+					"bob",
+					"THEOLOGY_ESTABLISHED",
+					`Иудаизм Легализм — основана ${playerLink(1, "Карфагеном")}`,
+				),
+				player_xml_ids: [1],
+			},
+			merged(
+				3,
+				[0, 2],
+				"THEOLOGY_ESTABLISHED",
+				`Jewish Legalism established by ${carthage}`,
+			),
+		];
+		const kept = (languages: Map<number, string>) =>
+			legRows(points, swingOver(points), sources(logs, { languages })).map(
+				(r) => r.text,
+			);
+		expect(
+			kept(
+				new Map([
+					[0, "LANGUAGE_ENGLISH"],
+					[1, "LANGUAGE_RUSSIAN"],
+				]),
+			),
+		).toEqual(["Jewish Legalism established by Carthage"]);
+		// A blob that records no language keeps log order.
+		expect(kept(new Map())).toEqual(["Иудаизм Легализм — основана Карфагеном"]);
+	});
+
 	it("keeps diplomacy only between the two sides (rule 6)", () => {
 		const points = pointsOf([0.5, 0.6, 0.7]);
 		const rows = legRows(
@@ -453,6 +495,21 @@ describe("legRows", () => {
 		expect(rows.map((r) => [r.who, r.text])).toEqual([
 			["Carthage", "Declared War on Rome"],
 		]);
+		// An older build links a player as HELP_PLAYER.
+		expect(
+			legRows(
+				points,
+				swingOver(points),
+				sources([
+					log(
+						3,
+						"bob",
+						"TEAM_DIPLOMACY",
+						`Declared War on <link="HELP_LINK,HELP_PLAYER,0">Rome</link>`,
+					),
+				]),
+			).map((r) => r.text),
+		).toEqual(["Declared War on Rome"]);
 	});
 
 	it(`keeps ${MAX_LEG_LOG_ROWS} logged rows, one of each kind, by kind first and then nearest the two largest single-turn moves (rule 7)`, () => {
@@ -539,6 +596,27 @@ describe("legRows", () => {
 				]),
 			).map((r) => r.text),
 		).toEqual(["Rome Declared War on us"]);
+		// An older build's links, HELP_PLAYER, read the same.
+		expect(
+			legRows(
+				points,
+				swingOver(points),
+				sources([
+					log(
+						3,
+						"bob",
+						"TEAM_DIPLOMACY",
+						`<link="HELP_LINK,HELP_PLAYER,0">Rome</link> Declared War on us`,
+					),
+					log(
+						3,
+						"alice",
+						"TEAM_DIPLOMACY",
+						`Declared War on <link="HELP_LINK,HELP_PLAYER,1">Carthage</link>`,
+					),
+				]),
+			).map((r) => r.text),
+		).toEqual(["Declared War on Carthage"]);
 	});
 
 	it("keeps at most one row of a kind, so an event both sides logged counts once", () => {

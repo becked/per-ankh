@@ -34,7 +34,7 @@
 // Run: npm run bake:city-names
 
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -42,6 +42,7 @@ import { XMLParser } from "fast-xml-parser";
 import { format as prettierFormat, resolveConfig } from "prettier";
 
 import { resolveReferenceXml } from "./lib/paths.js";
+import { loadEnglishText } from "./lib/reference-xml.js";
 import { formatEnum, stripMarkup } from "../src/lib/utils/formatting.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -51,10 +52,6 @@ const OUTPUT_TS = resolve(REPO_ROOT, "src/lib/generated/city-names.ts");
 interface CityNameEntry {
 	zType?: string;
 	Name?: string;
-}
-interface TextEntry {
-	zType?: string;
-	"en-US"?: string;
 }
 
 const parser = new XMLParser({
@@ -94,24 +91,10 @@ function emit(overrides: Record<string, string>): string {
 
 async function main(): Promise<void> {
 	const infosDir = resolve(resolveReferenceXml(), "Infos");
-	const allFiles = await readdir(infosDir);
-	const textFiles = allFiles.filter((f) => /^text-.*\.xml$/.test(f));
-
-	const [cities, textEntries] = await Promise.all([
+	const [cities, textByKey] = await Promise.all([
 		loadEntries<CityNameEntry>(resolve(infosDir, "cityName.xml")),
-		Promise.all(
-			textFiles.map((f) => loadEntries<TextEntry>(resolve(infosDir, f))),
-		),
+		loadEnglishText(),
 	]);
-
-	const textByKey = new Map<string, string>();
-	for (const entries of textEntries) {
-		for (const t of entries) {
-			if (t.zType && t["en-US"] && !textByKey.has(t.zType)) {
-				textByKey.set(t.zType, t["en-US"]);
-			}
-		}
-	}
 
 	const overrides: Record<string, string> = {};
 	let total = 0;
@@ -155,8 +138,7 @@ async function main(): Promise<void> {
 	await writeFile(OUTPUT_TS, formatted);
 	console.log(
 		`bake-city-names: ${Object.keys(overrides).length} overrides emitted ` +
-			`(of ${total} city names, merged ${textFiles.length} text-*.xml ` +
-			`files) → ${OUTPUT_TS.replace(REPO_ROOT + "/", "")}`,
+			`(of ${total} city names) → ${OUTPUT_TS.replace(REPO_ROOT + "/", "")}`,
 	);
 }
 

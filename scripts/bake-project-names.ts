@@ -36,6 +36,7 @@ import { fileURLToPath } from "node:url";
 import { XMLParser } from "fast-xml-parser";
 
 import { resolveReferenceXml } from "./lib/paths.js";
+import { loadEnglishText } from "./lib/reference-xml.js";
 import { formatEnum, stripMarkup } from "../src/lib/utils/formatting.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -45,10 +46,6 @@ const SIDECAR = resolve(REPO_ROOT, ".bake/project-names.json");
 interface ProjectEntry {
 	zType?: string;
 	Name?: string;
-}
-interface TextEntry {
-	zType?: string;
-	"en-US"?: string;
 }
 
 const parser = new XMLParser({
@@ -79,23 +76,13 @@ async function main(): Promise<void> {
 	const allFiles = await readdir(infosDir);
 
 	const defFiles = allFiles.filter(isProjectDefFile);
-	const textFiles = allFiles.filter((f) => /^text-.*\.xml$/.test(f));
 
-	const [defEntries, textEntries] = await Promise.all([
+	const [defEntries, textByKey] = await Promise.all([
 		Promise.all(
 			defFiles.map((f) => loadEntries<ProjectEntry>(resolve(infosDir, f))),
 		),
-		Promise.all(
-			textFiles.map((f) => loadEntries<TextEntry>(resolve(infosDir, f))),
-		),
+		loadEnglishText(),
 	]);
-
-	const textByKey = new Map<string, string>();
-	for (const entries of textEntries) {
-		for (const t of entries) {
-			if (t.zType && t["en-US"]) textByKey.set(t.zType, t["en-US"]);
-		}
-	}
 
 	const overrides: Record<string, string> = {};
 	let total = 0;
@@ -130,7 +117,7 @@ async function main(): Promise<void> {
 	await writeFile(SIDECAR, JSON.stringify(sorted, null, "\t") + "\n", "utf-8");
 
 	console.log(
-		`bake-project-names: ${Object.keys(sorted).length} overrides emitted (of ${total} projects across ${defFiles.length} definition files, merged ${textFiles.length} text-*.xml files) → ${SIDECAR.replace(REPO_ROOT + "/", "")}`,
+		`bake-project-names: ${Object.keys(sorted).length} overrides emitted (of ${total} projects across ${defFiles.length} definition files) → ${SIDECAR.replace(REPO_ROOT + "/", "")}`,
 	);
 }
 

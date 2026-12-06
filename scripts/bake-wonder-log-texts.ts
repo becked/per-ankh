@@ -11,16 +11,17 @@
 //                                    an unfinished wonder is replaced
 //   TEXT_GAME_IMPROVEMENT_COMPLETED  Tile.doImprovementFinished (Tile.cs:6545)
 //
-// Each row is written in the language of the player whose log holds it
-// (Player.pushLogData switches to that player's language), so a game whose
-// players run different languages holds the same event in each of them. The
-// text is the only thing that says which of the three a row is, and the word
-// order differs between languages, so each language's text is baked.
+// Each row is written in the language of the player whose log holds it:
+// Player.pushLogData (Player.cs:15834) switches to that player's language. So
+// a game whose players run different languages holds the same event in each
+// of them. The text is the only thing that says which of the three a row is,
+// and the word order differs between languages, so each language's text is
+// baked.
 //
 // SOURCES (local-only, via the Reference/ symlink resolved by paths.ts):
 //   Reference/XML/Infos/text-*.xml — the three keys, with every language the
-//     entry carries. A key defined in more than one file fails the bake: the
-//     merge would have to pick one, and the game's choice is not known here.
+//     entry carries, merged as the game merges its text table
+//     (loadTextEntries).
 //
 // OUTPUT: cloud/src/generated/wonder-log-texts.ts (checked in,
 // self-contained — no .bake sidecar, no finalize step). Worker only: the
@@ -36,14 +37,13 @@
 // Run: npm run bake:wonder-log-texts
 
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { format as prettierFormat, resolveConfig } from "prettier";
 
-import { resolveReferenceXml } from "./lib/paths.js";
-import { parseReferenceEntries } from "./lib/reference-xml.js";
+import { loadTextEntries } from "./lib/reference-xml.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, "..");
@@ -55,8 +55,6 @@ const KEYS = {
 	completed: "TEXT_GAME_IMPROVEMENT_COMPLETED",
 } as const;
 type Kind = keyof typeof KEYS;
-
-type TextEntry = { zType?: string } & Record<string, string | undefined>;
 
 // A brace token with one level of nesting: {0_player}, {sentencecase:{0_player}}.
 const TOKEN = /\{(?:[^{}]|\{[^{}]*\})*\}/g;
@@ -102,33 +100,14 @@ function emit(texts: Record<Kind, Record<string, string[]>>): string {
 }
 
 async function main(): Promise<void> {
-	const infosDir = resolve(resolveReferenceXml(), "Infos");
-	const textFiles = (await readdir(infosDir))
-		.filter((f) => /^text-.*\.xml$/.test(f))
-		.sort();
-
-	const found = new Map<string, { file: string; entry: TextEntry }>();
-	const wanted = new Set<string>(Object.values(KEYS));
-	for (const file of textFiles) {
-		const xml = await readFile(resolve(infosDir, file), "utf-8");
-		for (const entry of parseReferenceEntries<TextEntry>(xml)) {
-			if (!entry.zType || !wanted.has(entry.zType)) continue;
-			const prev = found.get(entry.zType);
-			if (prev) {
-				throw new Error(
-					`bake-wonder-log-texts: ${entry.zType} is defined in both ${prev.file} and ${file}`,
-				);
-			}
-			found.set(entry.zType, { file, entry });
-		}
-	}
+	const text = await loadTextEntries();
 
 	const texts = {} as Record<Kind, Record<string, string[]>>;
 	for (const [kind, key] of Object.entries(KEYS) as [Kind, string][]) {
-		const hit = found.get(key);
-		if (!hit) throw new Error(`bake-wonder-log-texts: no text for ${key}`);
+		const entry = text.get(key);
+		if (!entry) throw new Error(`bake-wonder-log-texts: no text for ${key}`);
 		texts[kind] = {};
-		for (const [lang, template] of Object.entries(hit.entry)) {
+		for (const [lang, template] of Object.entries(entry)) {
 			if (lang === "zType" || !template) continue;
 			texts[kind][lang] = runsOf(template, `${key} (${lang})`);
 		}

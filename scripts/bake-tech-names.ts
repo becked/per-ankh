@@ -27,13 +27,14 @@
 //
 // Run: npm run bake:tech-names
 
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { XMLParser } from "fast-xml-parser";
 
 import { resolveReferenceXml } from "./lib/paths.js";
+import { loadEnglishText } from "./lib/reference-xml.js";
 import { formatEnum, stripMarkup } from "../src/lib/utils/formatting.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -43,10 +44,6 @@ const SIDECAR = resolve(REPO_ROOT, ".bake/tech-names.json");
 interface TechEntry {
 	zType?: string;
 	Name?: string;
-}
-interface TextEntry {
-	zType?: string;
-	"en-US"?: string;
 }
 
 const parser = new XMLParser({
@@ -69,27 +66,10 @@ async function main(): Promise<void> {
 	const infosDir = resolve(xmlDir, "Infos");
 	const techPath = resolve(infosDir, "tech.xml");
 
-	// Tech display names span multiple files: text-infos.xml carries the base
-	// table and DLC-specific text-*.xml files add their entries. Glob all of
-	// them and merge into a single key→en-US lookup.
-	const allFiles = await readdir(infosDir);
-	const textFiles = allFiles
-		.filter((f) => /^text-.*\.xml$/.test(f))
-		.map((f) => resolve(infosDir, f));
-
-	const [techEntries, ...textFileEntries] = await Promise.all([
+	const [techEntries, textByKey] = await Promise.all([
 		loadEntries<TechEntry>(techPath),
-		...textFiles.map((p) => loadEntries<TextEntry>(p)),
+		loadEnglishText(),
 	]);
-
-	const textByKey = new Map<string, string>();
-	for (const entries of textFileEntries) {
-		for (const t of entries) {
-			if (t.zType && t["en-US"]) {
-				textByKey.set(t.zType, t["en-US"]);
-			}
-		}
-	}
 
 	const overrides: Record<string, string> = {};
 	for (const tech of techEntries) {
@@ -122,7 +102,7 @@ async function main(): Promise<void> {
 
 	const total = techEntries.filter((t) => t.zType?.startsWith("TECH_")).length;
 	console.log(
-		`bake-tech-names: ${Object.keys(sorted).length} overrides emitted (of ${total} techs, merged ${textFiles.length} text-*.xml files) → ${SIDECAR.replace(REPO_ROOT + "/", "")}`,
+		`bake-tech-names: ${Object.keys(sorted).length} overrides emitted (of ${total} techs) → ${SIDECAR.replace(REPO_ROOT + "/", "")}`,
 	);
 }
 

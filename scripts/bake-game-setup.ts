@@ -79,7 +79,7 @@
 // Run: npm run bake:game-setup
 
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -87,6 +87,7 @@ import { XMLParser } from "fast-xml-parser";
 import { format as prettierFormat, resolveConfig } from "prettier";
 
 import { resolveReferenceXml } from "./lib/paths.js";
+import { loadEnglishText } from "./lib/reference-xml.js";
 import { formatEnum, stripMarkup } from "../src/lib/utils/formatting.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -302,10 +303,6 @@ interface NamedEntry {
 	zType?: string;
 	Name?: string;
 	ScalePlural?: string;
-}
-interface TextEntry {
-	zType?: string;
-	"en-US"?: string;
 }
 interface GameOptionEntry {
 	zType?: string;
@@ -602,17 +599,7 @@ function emitSections(data: {
 
 async function main(): Promise<void> {
 	const infosDir = resolve(resolveReferenceXml(), "Infos");
-	const allFiles = await readdir(infosDir);
-	const textFiles = allFiles.filter((f) => /^text-.*\.xml$/.test(f));
-
-	const textByKey = new Map<string, string>();
-	for (const entries of await Promise.all(
-		textFiles.map((f) => loadEntries<TextEntry>(resolve(infosDir, f))),
-	)) {
-		for (const t of entries) {
-			if (t.zType && t["en-US"]) textByKey.set(t.zType, String(t["en-US"]));
-		}
-	}
+	const textByKey = await loadEnglishText();
 
 	// OW packs a string's grammatical variants into one ~-separated field; the
 	// display form is field 0, the way the nation and trait bakes read it.
@@ -837,8 +824,7 @@ async function main(): Promise<void> {
 			`rosters), ${Object.keys(gameOptions).length} game ` +
 			`options, ${difficultyModes.length} difficulty modes, ` +
 			`${occurrenceClasses.length} occurrence classes, ` +
-			`${victoryToggles.length} victory toggles, merged ` +
-			`${textFiles.length} text-*.xml files → ` +
+			`${victoryToggles.length} victory toggles → ` +
 			written.join(", "),
 	);
 }

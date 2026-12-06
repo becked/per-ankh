@@ -87,10 +87,11 @@ import {
 //   flash/low      58/58   0.00101       3.3 s            8.9 s
 //
 // Cost prices every input token as uncached. Both passed every game. Flash at
-// no reasoning cost a fifth less and answered sooner. The candidates are the Explore ask's models
-// (ASK_MODELS): Cloudflare-hosted with zero data retention, which this needs
-// for the reason the ask does, since player names and event-log text go to the
-// model. Pro could not be compared: Workers AI retired it on 2026-11-20.
+// no reasoning cost a fifth less and answered sooner. The candidates are the
+// Explore ask's models (ASK_MODELS): Cloudflare-hosted with zero data
+// retention, which this needs for the reason the ask does, since player names
+// and event-log text go to the model. Pro could not be compared: Workers AI
+// retired it on 2026-11-20.
 //
 // Typed `string` rather than as one of ASK_MODELS' literals, so the AI binding
 // takes its unknown-model overload, as ASK_MODEL is.
@@ -158,6 +159,7 @@ export interface SummaryBlob {
 		player_name: string;
 		nation: string | null;
 		is_human: boolean;
+		language?: string | null;
 	})[];
 	game_details?: { total_turns?: number };
 	match_metadata?: { winner?: WinnerRecord | null };
@@ -234,7 +236,7 @@ export interface SummaryInput {
 
 // The event-log rows a stretch keeps besides its city counts and losses
 // (rule 7), at most one of each kind. In test-data/saves/, 128 of the 198
-// selected stretches have more kinds than that, and 20 have none.
+// selected stretches have more kinds than that, and 19 have none.
 export const MAX_LEG_LOG_ROWS = 2;
 
 /** The kind of the row that counts one side's cities founded in a stretch. */
@@ -268,6 +270,11 @@ export interface LegRowSources {
 	 * RELIGION_ type. A religion's founding row is its founder's (linkedSide).
 	 */
 	religionFounders: ReadonlyMap<string, number>;
+	/**
+	 * Each player's language (PlayerRosterEntry.language), by player id, for
+	 * the players the save records one for.
+	 */
+	languages: ReadonlyMap<number, string>;
 	eventLogs: readonly EventLog[];
 	/** The leg's named dimensions (SummaryLeg.topDims). */
 	dims: readonly string[];
@@ -277,7 +284,7 @@ export interface LegRowSources {
 // logged, or null for a row another player logged. The parser merges an
 // event several players logged into one row with no player name, and keeps
 // who logged it in player_xml_ids, which a blob parsed before PARSER_VERSION
-// 2.14.0 does not have. Of the 331 rows the selected stretches in
+// 2.14.0 does not have. Of the 332 rows the selected stretches in
 // test-data/saves/ keep, 1 is a row both sides logged.
 function loggedBy(e: EventLog, src: LegRowSources): 0 | 1 | "both" | null {
 	if (e.player_name != null) {
@@ -291,36 +298,37 @@ function loggedBy(e: EventLog, src: LegRowSources): 0 | 1 | "both" | null {
 	return seats.size === 2 ? "both" : seats.has(0) ? 0 : 1;
 }
 
-const PLAYER_LINK = /HELP_SELECT_PLAYER,(\d+)\b/g;
-
-// The rows the game logs to every player, AI seats included, whoever acted: a
-// wonder's (Tile.setImprovement and Tile.doImprovementFinished, through
-// Game.pushLogData with TeamType.NONE), a theology's
-// (Game.setReligionTheology, the same way) and a world religion's founding
-// (City.doFoundReligionNotification). A pagan religion's founding is logged
-// to its founder's team only, and reads the same way. Who logged one of these
-// says nothing about who acted. In a game with an AI seat, loggedBy drops every one of
-// them, and where the two sides run different languages it gives each side's
-// copy of the row to that side. In the 198 selected stretches in
-// test-data/saves/, reading them by their links keeps 40 rows loggedBy drops
-// and puts 24 under the other side.
+// The rows the game logs to every player, AI seats included, whoever acted.
+// A wonder's rows come from Tile.setImprovement (Tile.cs:6343, :6355) and
+// Tile.doImprovementFinished (Tile.cs:6545). A theology's comes from
+// Game.setReligionTheology (Game.cs:7096). These go through Game.pushLogData
+// (Game.cs:15760) with TeamType.NONE. A world religion's founding is logged to
+// every player by City.doFoundReligionNotification (City.cs:9202). A pagan
+// religion's founding is logged to its founder's team only, and reads the same
+// way. Who logged one of these says nothing about who acted. In a game with an
+// AI seat, loggedBy drops every one of them. Where the two sides run different
+// languages, it gives each side's copy of the row to that side. In the 198
+// selected stretches in test-data/saves/, reading them by their links keeps 40
+// rows loggedBy drops and puts 24 under the other side.
 const LOGGED_TO_EVERY_PLAYER: ReadonlySet<string> = new Set([
 	"WONDER_ACTIVITY",
 	"THEOLOGY_ESTABLISHED",
 	"RELIGION_FOUNDED",
 ]);
 
-// The links those rows carry, as a game build writes them: 7 of the 58
-// two-human saves in test-data/saves/ write HELP_PLAYER and HELP_RELIGION
-// where the rest write HELP_SELECT_PLAYER and HELP_SELECT_RELIGION.
+// The links a row carries, as a game build writes them: 7 of the 58 two-human
+// saves in test-data/saves/ write HELP_PLAYER and HELP_RELIGION where the rest
+// write HELP_SELECT_PLAYER and HELP_SELECT_RELIGION.
 const LINKED_PLAYER = /HELP_(?:SELECT_)?PLAYER,(\d+)\b/;
 const LINKED_RELIGION = /HELP_(?:SELECT_)?RELIGION,(\w+)/;
+// Every player link in a text, for betweenSides.
+const PLAYER_LINK = new RegExp(LINKED_PLAYER.source, "g");
 
 // Rule 1 for those rows: the side the text links, or null for a row that
 // links neither side. A wonder's and a theology's text links the player who
 // built or established it. A religion's links the religion and its city, and
-// its side is the religion's founder, which City.foundReligion sets to the
-// city's owner in the call that logs the row.
+// its side is the religion's founder, which City.foundReligion (City.cs:9143)
+// sets to the city's owner in the call that logs the row.
 function linkedSide(e: EventLog, src: LegRowSources): 0 | 1 | null {
 	const text = e.description ?? "";
 	let id: number | undefined;
@@ -343,39 +351,48 @@ const WONDER_LOG_PATTERNS = (
 	Object.keys(WONDER_LOG_TEXTS) as WonderLogKind[]
 ).map((kind) => ({
 	kind,
-	patterns: Object.entries(WONDER_LOG_TEXTS[kind]).map(([lang, runs]) => ({
-		lang,
-		re: new RegExp(`^${runs.map(escapeRegExp).join(".+?")}\\.?$`, "su"),
-	})),
+	patterns: Object.values(WONDER_LOG_TEXTS[kind]).map(
+		(runs) => new RegExp(`^${runs.map(escapeRegExp).join(".+?")}\\.?$`, "su"),
+	),
 }));
 
 // Rule 5: which of a wonder's three rows a row is, read off its text in any of
-// the game's languages, and whether it reads as that row in English; or null
-// for a text that reads as none of them or as more than one. The save keeps a row's text and not which of
+// the game's languages; or null for a text that reads as none of them or as
+// more than one. The save keeps a row's text and not which of
 // TEXT_GAME_IMPROVEMENT_STARTED, _SCRAPPED and _COMPLETED wrote it
 // (scripts/bake-wonder-log-texts.ts). The 625 wonder rows in the 58 two-human
 // saves in test-data/saves/ each read as one: 328 starts, 2 scrappings and
 // 295 completions.
-function wonderLog(
-	text: string,
-): { kind: WonderLogKind; english: boolean } | null {
+function wonderLog(text: string): WonderLogKind | null {
 	const kinds = WONDER_LOG_PATTERNS.filter(({ patterns }) =>
-		patterns.some((p) => p.re.test(text)),
+		patterns.some((re) => re.test(text)),
 	);
-	if (kinds.length !== 1) return null;
-	const { kind, patterns } = kinds[0];
-	return {
-		kind,
-		english: patterns.some((p) => p.lang === "en-US" && p.re.test(text)),
-	};
+	return kinds.length === 1 ? kinds[0].kind : null;
+}
+
+const ENGLISH = "LANGUAGE_ENGLISH";
+
+// Whether a row is written in a language other than English: a player that
+// logged it has a language, and none of them has English. Player.pushLogData
+// (Player.cs:15834) writes a row in the logging player's language, so an
+// event that players of two languages logged is two rows. A player the
+// save records no language for gets the language of the machine running the
+// game, which the save does not record. In the 58 two-human saves in
+// test-data/saves/, of the 1,037 rows the game logs to every player, the 903
+// that only players with a language logged are each in their loggers'
+// language.
+function inOtherLanguage(e: EventLog, src: LegRowSources): boolean {
+	const languages = (e.player_xml_ids ?? []).map((id) => src.languages.get(id));
+	return languages.some((l) => l != null) && !languages.includes(ENGLISH);
 }
 
 // A succession row's text. The game's names the ruler ("King Philip II the
-// New has taken the throne"), which a sentence repeated. Player.addLeader logs
-// a succession only to the player whose ruler changed, so the row's side is
-// that player's. An abdication is logged there too, ahead of the new ruler's
-// row: all 37 in test-data/saves/ share a turn and a side with one, so it reads
-// the same, and rule 7's one row of a kind keeps one of the two.
+// New has taken the throne"), which a sentence repeated. Player.addLeader
+// (Player.cs:11942) logs a succession only to the player whose ruler changed,
+// so the row's side is that player's. An abdication is logged there too, ahead
+// of the new ruler's row: all 37 in test-data/saves/ share a turn and a side
+// with one, so it reads the same, and rule 7's one row of a kind keeps one of
+// the two.
 const NEW_RULER_TEXT = "new ruler";
 
 // Rule 4: how many more cities one side has to found in a stretch than the
@@ -386,16 +403,16 @@ const CITY_GAP = 2;
 
 // Whether a row's text opens with a link to a player, as the target of a war
 // writes it ("Persia (Bluntmagic) Declared War on us"), where the side that
-// declared writes "Declared War on Hatti". In test-data/saves/, 49 of the 107
+// declared writes "Declared War on Hatti". In test-data/saves/, 49 of the 114
 // diplomacy rows between the two sides open with one, in English and German,
 // and each has the declarer's row at the same turn. No peace or truce row
 // does.
 const OPENS_WITH_PLAYER =
-	/^\s*(?:<[^>]*>\s*)*<link="HELP_LINK,HELP_SELECT_PLAYER,/;
+	/^\s*(?:<[^>]*>\s*)*<link="HELP_LINK,HELP_(?:SELECT_)?PLAYER,/;
 
 // Rule 6: whether a diplomacy row is between the two sides: it links the side
 // that did not log it, or either side when both did. In the selected stretches
-// in test-data/saves/, 95 of the 139 diplomacy rows the two sides logged are.
+// in test-data/saves/, 100 of the 139 diplomacy rows the two sides logged are.
 function betweenSides(
 	e: EventLog,
 	seat: 0 | 1 | "both",
@@ -478,9 +495,10 @@ function lossRows(
  *      side's war or peace with a third nation is not about the duel.
  *   7. Keep MAX_LEG_LOG_ROWS of the other rows, at most one of each kind: by
  *      kind in EVENT_PRIORITY's order; within a kind, the row nearest the
- *      stretch's two largest single-turn moves; then a wonder row in English
- *      before one in another language; then in log order. Of the two rows of
- *      one war at one turn, the declarer's (OPENS_WITH_PLAYER).
+ *      stretch's two largest single-turn moves; then, of the rows the game
+ *      logs to every player, one in English before one in another language
+ *      (inOtherLanguage); then in log order. Of the two rows of one war at
+ *      one turn, the declarer's (OPENS_WITH_PLAYER).
  *
  * The panel's own four-row cap is per turn and stays in the panel.
  */
@@ -513,9 +531,10 @@ export function legRows(
 				continue;
 			}
 			const row = logRow(e);
-			const wonder =
-				e.log_type === "WONDER_ACTIVITY" ? wonderLog(row.text) : null;
-			if (e.log_type === "WONDER_ACTIVITY" && wonder?.kind !== "completed")
+			if (
+				e.log_type === "WONDER_ACTIVITY" &&
+				wonderLog(row.text) !== "completed"
+			)
 				continue;
 			if (e.log_type === "TEAM_DIPLOMACY" && !betweenSides(e, seat, src))
 				continue;
@@ -536,14 +555,15 @@ export function legRows(
 				reported:
 					e.log_type === "TEAM_DIPLOMACY" &&
 					OPENS_WITH_PLAYER.test(e.description ?? ""),
-				// A wonder's rows are written in each logging player's language,
-				// so where the two sides run different languages a stretch holds
-				// each completion twice, at one turn. The model writes in English,
-				// and it translated the German "Erweiterung", the game's word for
-				// an improvement, as "extension". Of the 107 wonder rows the
-				// selected stretches in test-data/saves/ keep, this makes 4 the
-				// English copy, and none is left in another language.
-				foreign: wonder != null && !wonder.english,
+				// Where the two sides run different languages, a stretch holds
+				// each event the game logs to every player twice, at one turn.
+				// The model writes in English, and it translated the German
+				// "Erweiterung", the game's word for an improvement, as
+				// "extension". Of the 214 such rows the selected stretches in
+				// test-data/saves/ keep, this makes 5 the English copy, and none
+				// is left in another language.
+				foreign:
+					LOGGED_TO_EVERY_PLAYER.has(e.log_type) && inOtherLanguage(e, src),
 			});
 		}
 	}
@@ -892,6 +912,10 @@ export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 		if (r.founder_player_xml_id != null)
 			religionFounders.set(r.religion_name, r.founder_player_xml_id);
 	}
+	const languages = new Map<number, string>();
+	for (const r of roster) {
+		if (r.language != null) languages.set(r.player_index, r.language);
+	}
 	const eventLogs = blob.event_logs ?? [];
 	const ya = yieldSeries(momentumInput, ha.player_index);
 	const yb = yieldSeries(momentumInput, hb.player_index);
@@ -907,6 +931,7 @@ export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 			playerNames,
 			playerIds,
 			religionFounders,
+			languages,
 			eventLogs,
 			dims: topDims,
 		});

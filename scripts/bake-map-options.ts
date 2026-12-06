@@ -53,6 +53,7 @@ import { fileURLToPath } from "node:url";
 import { XMLParser } from "fast-xml-parser";
 
 import { resolveReferenceXml } from "./lib/paths.js";
+import { loadEnglishText } from "./lib/reference-xml.js";
 import { formatEnum } from "../src/lib/utils/formatting.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -73,11 +74,6 @@ interface SingleEntry {
 	Name?: string;
 	bSinglePlayerValid?: string;
 	bMultiPlayerValid?: string;
-}
-
-interface TextEntry {
-	zType?: string;
-	"en-US"?: string;
 }
 
 interface SizeOrAspectEntry {
@@ -256,20 +252,8 @@ async function main(): Promise<void> {
 		loadEntries<SizeOrAspectEntry>(mapAspectRatioPath),
 	]);
 
-	// ─── Text lookup (TEXT_* → en-US) merged across all text-*.xml files ──
-	const allFiles = await readdir(infosDir);
-	const textFiles = allFiles
-		.filter((f) => /^text-.*\.xml$/.test(f))
-		.map((f) => resolve(infosDir, f));
-	const textFileEntries = await Promise.all(
-		textFiles.map((p) => loadEntries<TextEntry>(p)),
-	);
-	const textByKey = new Map<string, string>();
-	for (const entries of textFileEntries) {
-		for (const t of entries) {
-			if (t.zType && t["en-US"]) textByKey.set(t.zType, t["en-US"]);
-		}
-	}
+	// ─── Text lookup (TEXT_* → en-US) ──
+	const textByKey = await loadEnglishText();
 	const labelFor = (textKey: string | undefined, fallback: string): string => {
 		if (textKey) {
 			const hit = textByKey.get(textKey);
@@ -521,7 +505,7 @@ async function main(): Promise<void> {
 	console.log(
 		`bake-map-options: ${Object.keys(sortedOptions).length} option defs, ` +
 			`${Object.keys(sortedScripts).length} scripts ` +
-			`(globals: ${globals.length}, merged ${textFiles.length} text-*.xml files) ` +
+			`(globals: ${globals.length}) ` +
 			`→ ${SIDECAR.replace(REPO_ROOT + "/", "")}`,
 	);
 }

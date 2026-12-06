@@ -17,7 +17,7 @@
 //
 // Run: npm run bake:cognomens
 
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,6 +26,7 @@ import { XMLParser } from "fast-xml-parser";
 import { format as prettierFormat, resolveConfig } from "prettier";
 
 import { resolveReferenceXml } from "./lib/paths.js";
+import { loadEnglishText } from "./lib/reference-xml.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, "..");
@@ -34,7 +35,6 @@ const OUTPUT_TS = resolve(REPO_ROOT, "src/lib/generated/cognomens.ts");
 interface Entry {
 	zType?: string;
 	iLegitimacy?: string;
-	"en-US"?: string;
 }
 
 const parser = new XMLParser({
@@ -53,15 +53,10 @@ async function loadEntries(path: string): Promise<Entry[]> {
 
 async function main(): Promise<void> {
 	const infosDir = resolve(resolveReferenceXml(), "Infos");
-	const textFiles = (await readdir(infosDir)).filter((f) =>
-		/^text.*\.xml$/.test(f),
-	);
-	const [cognomens, ...textSets] = await Promise.all([
+	const [cognomens, textByType] = await Promise.all([
 		loadEntries(resolve(infosDir, "cognomen.xml")),
-		...textFiles.map((f) => loadEntries(resolve(infosDir, f))),
+		loadEnglishText(),
 	]);
-	const texts = textSets.flat();
-	const textByType = new Map(texts.map((t) => [t.zType, t["en-US"]]));
 
 	// The file's blank template Entry has no zType; everything else is a
 	// real cognomen. COGNOMEN_NEW — what the game calls a fresh ruler —

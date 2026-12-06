@@ -48,7 +48,7 @@
 // Run: npm run bake:trait-names
 
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -56,31 +56,16 @@ import { XMLParser } from "fast-xml-parser";
 import { format as prettierFormat, resolveConfig } from "prettier";
 
 import { resolveReferenceXml } from "./lib/paths.js";
+import { loadEnglishText, loadMasculineTextKeys } from "./lib/reference-xml.js";
 import { formatEnum, stripMarkup } from "../src/lib/utils/formatting.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, "..");
 const OUTPUT_TS = resolve(REPO_ROOT, "src/lib/generated/trait-names.ts");
 
-// The gender whose text is the plain trait name; a feminine row is the same
-// name declined for a female character.
-const MASCULINE = "GRAMMATICAL_GENDER_MASCULINE";
-
 interface NamedEntry {
 	zType?: string;
 	GenderedName?: string;
-}
-interface GenderedPair {
-	zIndex?: string;
-	zValue?: string;
-}
-interface GenderedTextEntry {
-	zType?: string;
-	Texts?: { Pair?: GenderedPair | GenderedPair[] };
-}
-interface TextEntry {
-	zType?: string;
-	"en-US"?: string;
 }
 
 const parser = new XMLParser({
@@ -121,45 +106,12 @@ function emit(overrides: Record<string, string>): string {
 
 async function main(): Promise<void> {
 	const infosDir = resolve(resolveReferenceXml(), "Infos");
-	const allFiles = await readdir(infosDir);
-	const textFiles = allFiles.filter((f) => /^text-.*\.xml$/.test(f));
-	const genderedFiles = allFiles.filter((f) => /^genderedText.*\.xml$/.test(f));
-
-	const [traits, tribes, genderedEntries, textEntries] = await Promise.all([
+	const [traits, tribes, textKeyByGendered, textByKey] = await Promise.all([
 		loadEntries<NamedEntry>(resolve(infosDir, "trait.xml")),
 		loadEntries<NamedEntry>(resolve(infosDir, "tribe.xml")),
-		Promise.all(
-			genderedFiles.map((f) =>
-				loadEntries<GenderedTextEntry>(resolve(infosDir, f)),
-			),
-		),
-		Promise.all(
-			textFiles.map((f) => loadEntries<TextEntry>(resolve(infosDir, f))),
-		),
+		loadMasculineTextKeys(),
+		loadEnglishText(),
 	]);
-
-	const textKeyByGendered = new Map<string, string>();
-	for (const entries of genderedEntries) {
-		for (const g of entries) {
-			if (!g.zType) continue;
-			const pairs = g.Texts?.Pair;
-			if (pairs == null) continue;
-			const list = Array.isArray(pairs) ? pairs : [pairs];
-			const masculine = list.find((p) => p.zIndex === MASCULINE);
-			if (masculine?.zValue && !textKeyByGendered.has(g.zType)) {
-				textKeyByGendered.set(g.zType, masculine.zValue);
-			}
-		}
-	}
-
-	const textByKey = new Map<string, string>();
-	for (const entries of textEntries) {
-		for (const t of entries) {
-			if (t.zType && t["en-US"] && !textByKey.has(t.zType)) {
-				textByKey.set(t.zType, t["en-US"]);
-			}
-		}
-	}
 
 	// en-US packs the grammatical forms into one '~'-separated field; the first
 	// segment is the bare noun, which is what a label wants. 28 traits carry
@@ -244,9 +196,7 @@ async function main(): Promise<void> {
 	await writeFile(OUTPUT_TS, formatted);
 	console.log(
 		`bake-trait-names: ${Object.keys(overrides).length} overrides emitted ` +
-			`(of ${total} traits, ${linked} name(s) resolved through a link, ` +
-			`merged ${genderedFiles.length} genderedText*.xml and ` +
-			`${textFiles.length} text-*.xml files) → ` +
+			`(of ${total} traits, ${linked} name(s) resolved through a link) → ` +
 			OUTPUT_TS.replace(REPO_ROOT + "/", ""),
 	);
 }

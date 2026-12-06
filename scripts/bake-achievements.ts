@@ -61,6 +61,7 @@ import { format as prettierFormat, resolveConfig } from "prettier";
 import { resolveReferenceXml } from "./lib/paths.js";
 import {
 	loadMergedEntries,
+	loadTextEntries,
 	parseReferenceEntries,
 } from "./lib/reference-xml.js";
 
@@ -125,11 +126,7 @@ async function writeModule(path: string, lines: string[]): Promise<boolean> {
 
 async function main(): Promise<void> {
 	const xmlDir = resolveReferenceXml();
-	const infosDir = resolve(xmlDir, "Infos");
-	const textFiles = (await readdir(infosDir))
-		.filter((f) => /^text-.*\.xml$/.test(f))
-		.sort()
-		.map((f) => resolve(infosDir, f));
+	const textByKey: Map<string, TextEntry> = await loadTextEntries();
 
 	// The scenario achievements' text ships with their mod rather than in
 	// Infos/ (Mods/EgyptCampaign/Infos/preload-text-add.xml holds
@@ -149,9 +146,8 @@ async function main(): Promise<void> {
 		}
 	}
 
-	const textByKey = new Map<string, TextEntry>();
 	for (const xml of await Promise.all(
-		[...textFiles, ...modTextFiles].map((p) => readFile(p, "utf-8")),
+		modTextFiles.map((p) => readFile(p, "utf-8")),
 	)) {
 		for (const t of parseReferenceEntries<TextEntry>(xml)) {
 			if (t.zType && !textByKey.has(t.zType)) textByKey.set(t.zType, t);
