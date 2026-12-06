@@ -568,7 +568,7 @@
 			>{:else if part.color}<span style:color={part.color}>{part.text}</span
 			>{:else if sprite && getSpritePath(sprite.category, sprite.value)}<span
 				class="whitespace-nowrap"
-				><span class="mr-1 inline-flex align-middle" title={part.dim}
+				><span class="mr-[0.2em] inline-flex align-middle" title={part.dim}
 					><SpriteIcon
 						category={sprite.category}
 						value={sprite.value}
