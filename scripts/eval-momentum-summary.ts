@@ -200,7 +200,7 @@ async function runOne(
 		model,
 		effort,
 		file: game.file,
-		turningPoints: game.input.legs.length,
+		turningPoints: game.input.stretches.length,
 	};
 	try {
 		const outcome = await writeSummary(game.input, {
@@ -365,7 +365,7 @@ function printDryRun(games: EvalGame[]): void {
 	const reserved = games
 		.map((g) => reservedUsage(buildSummaryInputs(g.input, "none")))
 		.sort((a, b) => a.inputTokens - b.inputTokens);
-	const points = games.map((g) => g.input.legs.length);
+	const points = games.map((g) => g.input.stretches.length);
 	info(
 		`${games.length} games, parsed at PARSER_VERSION ${PARSER_VERSION}. Turning points: ${points.filter((n) => n === MAX_SWINGS).length} with ${MAX_SWINGS}, ${points.filter((n) => n > 0 && n < MAX_SWINGS).length} with fewer, ${points.filter((n) => n === 0).length} with none.`,
 	);

@@ -431,7 +431,8 @@ export const MAX_PLAYER_ACHIEVEMENTS = ACHIEVEMENT_COUNT * MAX_PLAYERS;
 //         row logged to every player is in English, which the momentum
 //         summary prefers. Across test-data/saves/: 185 of 199 human seats
 //         and 1 of 113 AI seats have one. Additive and OPTIONAL: a blob below
-//         2.33.0 has none, and the summary then prefers no copy.
+//         2.33.0 has none, and the summary then reads a wonder row's language
+//         off its text and prefers no copy of the other rows.
 export const KNOWN_PARSER_VERSIONS = new Set([
 	"2.0.0",
 	"2.1.0",

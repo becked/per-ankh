@@ -81,7 +81,7 @@ const passingReply = (call: ModelCall): unknown =>
 	toolReply({
 		headline: "The lead changed hands",
 		points: Array.from({ length: stretches(call) }, (_, i) => ({
-			leg: i + 1,
+			stretch: i + 1,
 			sentence: "The curve swung.",
 		})),
 	});

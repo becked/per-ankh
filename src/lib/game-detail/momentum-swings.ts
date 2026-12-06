@@ -8,17 +8,17 @@
 // scripts/momentum-mirror.ts), and a regeneration test pins it byte-for-byte.
 //
 // A swing is a STRETCH of a LEG of the curve. A leg is the run of `p` from one
-// local extreme to the next. A leg ends, and the next one starts, at its running extreme once the
-// curve has turned back SWING_REVERSAL from it and stayed that far back for
-// SWING_HOLD scored turns. The curve's end counts as staying, so a turn-back in
-// the last SWING_HOLD − 1 points still ends a leg. The first leg's direction is
-// set the same way, by the curve moving SWING_REVERSAL from its first point and
-// holding there; the leg then starts where that move began, the opposite
-// extreme before its end, so it does not open with the turns the curve spent
-// going nowhere. A stretch that starts there is selected in 38 of the 58
-// games, and in 30 of them that start moved, by a median of 5 turns (maximum
-// 23). The last leg ends at
-// its running extreme, so a final retrace that does not end a leg belongs to
+// local extreme to the next. A leg ends, and the next one starts, at its
+// running extreme once the curve has turned back SWING_REVERSAL from it and
+// stayed that far back for SWING_HOLD scored turns. The curve's end counts as
+// staying, so a turn-back in the last SWING_HOLD − 1 points still ends a leg.
+// The first leg's direction is set the same way, by the curve moving
+// SWING_REVERSAL from its first point and holding there; the leg then starts
+// where that move began, the opposite extreme before its end, so it does not
+// open with the turns the curve spent going nowhere. A stretch that starts
+// there is selected in 38 of the 58 games, and in 30 of them that start
+// moved, by a median of 5 turns (maximum 23). The last leg ends at its
+// running extreme, so a final retrace that does not end a leg belongs to
 // none. Legs are maximal, and neighbours run in opposite directions, so there
 // is nothing to merge. Every leg moves at least SWING_REVERSAL.
 //
@@ -50,8 +50,8 @@
 // stretch in 48, so the rule moves a stretch in 2. In 5 it falls in no
 // stretch, and nothing is moved: in 4 it falls in a long leg before that
 // leg's first stretch, and in 1 after the last leg's end. The headline's runs
-// (leadRuns) still carry it in all 5. No other crossing is selected for being one: there are 407 crossings in the
-// 58 games, more than six in 26 of them.
+// (leadRuns) still carry it in all 5. No other crossing is selected for being
+// one: there are 407 crossings in the 58 games, more than six in 26 of them.
 //
 // "Or to the end of the curve" decides which crossing is the final one in 7
 // games. Requiring five turns even when the curve ends sooner names, in all 7,
