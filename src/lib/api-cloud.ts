@@ -294,10 +294,10 @@ export interface GameListItem {
 	players?: GameListPlayer[];
 }
 
-// A two-human game's momentum summary (issue #406): a headline and up to five
+// A two-human game's momentum summary (issue #406): a headline and up to six
 // turning points, written once by the Worker from the curve's largest swings
 // (cloud/src/momentum-summary/). Each point is a turn range on the curve and
-// one sentence about it, in turn order.
+// one or two sentences about it, in turn order.
 export interface MomentumSummary {
 	headline: string;
 	points: { start_turn: number; end_turn: number; sentence: string }[];

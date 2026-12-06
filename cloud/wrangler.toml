@@ -372,12 +372,12 @@ CLASSIFIER_DAILY_BUDGET_CENTS = "50"
 # over the `ask` rows only. Without it, enough accounts asking at
 # GLOBAL_QUERY_ASKS_PER_HOUR could spend the month's pool in hours and switch
 # the classifiers and the momentum summary off until the month turns; with it
-# they pause Explore ask for the day. A question costs ~$0.0031 with nothing cached and ~$0.0003 at the
-# cached share the eval saw (the costs are below), so 50 cents is ~160
-# questions with nothing cached, ~1,700 cached, and ~40 at the worst-case
-# reservation. With the classifier's 50 and the momentum summary's 50 below,
-# the three together spend at most $1.50 a day, so the monthly pool lasts at
-# least six days of all three being abused.
+# they pause Explore ask for the day. A question costs ~$0.0031 with nothing
+# cached and ~$0.0003 at the cached share the eval saw (the costs are below),
+# so 50 cents is ~160 questions with nothing cached, ~1,700 cached, and ~40 at
+# the worst-case reservation. With the classifier's 50 and the momentum
+# summary's 50 below, the three together spend at most $1.50 a day, so the
+# monthly pool lasts at least six days of all three being abused.
 ASK_DAILY_BUDGET_CENTS = "50"
 # The momentum summary's daily ceiling, in whole cents over the UTC calendar
 # day, summed over the `momentum_summary` rows only (issue #406,
@@ -387,13 +387,13 @@ ASK_DAILY_BUDGET_CENTS = "50"
 # the summary shipped included. At the ceiling, a game without a summary stays
 # without one for the day and no attempt is recorded. An attempt is reserved
 # at the request's UTF-8 bytes as input tokens and the output cap, with
-# nothing cached. A game costs ~$0.0011 with nothing cached and ~$0.0005 at the
-# cached share the eval saw, and its worst-case reservation is at most ~$0.0047
-# (npm run eval:momentum-summary, 2026-12-04). So 50 cents is ~460 games with
-# nothing cached, ~950 cached, and ~100 at the worst-case reservation. The
-# 2026-11-29 production snapshot held 1,093 two-human games, 134 of them
-# uploaded in its last 30 days: a backlog of at most three days at the
-# ceiling, and about half a cent on an ordinary day.
+# nothing cached. A game costs ~$0.0008 with nothing cached (at most ~$0.0011)
+# and ~$0.0004 at the cached share the eval saw, and its worst-case
+# reservation is at most ~$0.0044 (npm run eval:momentum-summary, 2026-12-06).
+# So 50 cents is ~625 games with nothing cached, ~1,280 cached, and ~115 at
+# the worst-case reservation. The 2026-11-29 production snapshot held 1,093
+# two-human games, 134 of them uploaded in its last 30 days: a backlog of at
+# most three days at the ceiling, and under half a cent on an ordinary day.
 MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS = "50"
 
 # === Explore ask limits ===

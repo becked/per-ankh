@@ -5,7 +5,8 @@
 
 // The swing selector: a duel's turning points, picked from its momentum curve
 // (issue #406). The Worker's model-written summary (cloud/src/momentum-summary/)
-// is its first consumer, and the curve's markers (#388) read the same picks.
+// is its first consumer, and the curve's markers (#388) will read the same
+// picks.
 //
 // The source of truth: the Worker's copy at cloud/src/momentum-swings.ts is
 // GENERATED from this file (`npm run bake:momentum -- --mirror-only`, through

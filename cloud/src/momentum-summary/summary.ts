@@ -56,6 +56,10 @@ import {
 } from "../momentum-swings";
 import type { AiPrices, AiUsage } from "../ai-usage";
 import {
+	WONDER_LOG_TEXTS,
+	type WonderLogKind,
+} from "../generated/wonder-log-texts";
+import {
 	ASK_MODEL_PRICES,
 	ASK_MODELS,
 	readModelReply,
@@ -63,8 +67,9 @@ import {
 	type ReasoningEffort,
 } from "../query/ask";
 import type { EventLog } from "../../../src/lib/types/EventLog";
+import type { GameReligion } from "../../../src/lib/types/GameReligion";
 import { nationName, playerLabels } from "../../../src/lib/utils/formatting";
-import { escapeRegExp } from "../../../src/lib/utils/regex";
+import { CLAUSE_END, escapeRegExp } from "../../../src/lib/utils/regex";
 import {
 	winningSeats,
 	type RosterSeat,
@@ -75,14 +80,14 @@ import {
 
 // THE SHIPPED MODEL AND EFFORT, picked by `npm run eval:momentum-summary` over
 // the 58 two-human games in test-data/saves/, one pass per configuration on
-// 2026-12-04, at the model's default temperature:
+// 2026-12-06, at SUMMARY_PROMPT_VERSION 2 and the model's default temperature:
 //
 //   model/effort   pass    mean $/game   median latency   slowest call
-//   flash/none     57/58   0.00108       2.7 s            3.9 s
-//   flash/low      55/58   0.00122       3.0 s            7.3 s
+//   flash/none     58/58   0.00080       2.4 s            5.8 s
+//   flash/low      58/58   0.00101       3.3 s            8.9 s
 //
-// Cost prices every input token as uncached. Flash at no reasoning passed the
-// most games, for less and sooner. The candidates are the Explore ask's models
+// Cost prices every input token as uncached. Both passed every game. Flash at
+// no reasoning cost a fifth less and answered sooner. The candidates are the Explore ask's models
 // (ASK_MODELS): Cloudflare-hosted with zero data retention, which this needs
 // for the reason the ask does, since player names and event-log text go to the
 // model. Pro could not be compared: Workers AI retired it on 2026-11-20.
@@ -96,16 +101,17 @@ export const SUMMARY_REASONING_EFFORT: ReasoningEffort = "none";
 
 // The cap on one call's output, reasoning included. It bounds what one call
 // can cost, which the reservation before the call is derived from
-// (reservedUsage). A reply at the length limits below is a 200-character
-// headline and MAX_SWINGS (6) 400-character sentences, so the cap is what
-// stops a runaway reply.
+// (reservedUsage). A reply at the length limits below is a headline of
+// MAX_HEADLINE_CHARS and MAX_SWINGS sentence fields of MAX_SENTENCE_CHARS, so
+// the cap is what stops a runaway reply.
 export const SUMMARY_MAX_OUTPUT_TOKENS = 2048;
 
 // How long the model call may run before the attempt is recorded as failed:
 // what the waitUntil limit (WAIT_UNTIL_LIMIT_MS, $lib/momentum-summary/limits)
-// leaves after the reads and the claim before the call and the write after it. In the eval of 2026-12-04, calls at the shipped model and
-// effort took at most 3.9 s on the shipped prompt and 7.0 s over the day's
-// five runs, so 20 s is about three times the slowest call seen.
+// leaves after the reads and the claim before the call and the write after
+// it. In the evals of 2026-12-05 and 2026-12-06, calls at the shipped model
+// and effort took at most 6.8 s, so 20 s is about three times the slowest call
+// seen.
 export const SUMMARY_CALL_DEADLINE_MS = 20_000;
 
 // Recorded on every row, so a later regeneration command can select on it.
@@ -130,16 +136,17 @@ export const MOMENTUM_SUMMARY_DISABLED_KEY = "momentum_summary:disabled";
 // ---------- Limits on the reply ----------
 
 // Bounds on a runaway reply, not a length the summary aims for: the prompt
-// names no length. Over Flash's 116 replies to the prompt that names none
-// (eval of 2026-12-04), the longest headline was 165 characters and the
-// longest sentence 386.
+// names no length. Over Flash's 232 replies in the evals of 2026-12-05 and
+// 2026-12-06, at SUMMARY_PROMPT_VERSION 2, the longest headline was 146
+// characters and the longest stretch's text 315.
 export const MAX_HEADLINE_CHARS = 200;
-// The turns a headline may write, as the prompt asks. Without the check, 20
-// of 58 headlines in the eval of 2026-12-05 wrote more, up to 8, walking the
-// lead runs one by one.
-export const MAX_HEADLINE_TURNS = 2;
-// A stretch's text was one sentence then. It is up to two now, so its bound is
-// half as long again.
+// The turns a headline may write: one more than the two the prompt asks for.
+// The check stops a headline that walks the lead runs one by one, as 20 of 58
+// did without it in the eval of 2026-12-05, naming up to 8 turns. A third turn
+// is let through: in the eval of 2026-12-05 at SUMMARY_PROMPT_VERSION 2, 3 of
+// Flash's 116 headlines named three, and none more.
+export const MAX_HEADLINE_TURNS = 3;
+// A stretch's text is up to two sentences.
 export const MAX_SENTENCE_CHARS = 600;
 
 // ---------- The input ----------
@@ -157,6 +164,7 @@ export interface SummaryBlob {
 	yield_history: MomentumInput["yieldHistory"];
 	player_history: MomentumInput["playerHistory"];
 	event_logs?: EventLog[];
+	game_religions?: GameReligion[];
 }
 
 export interface SummarySide {
@@ -225,7 +233,7 @@ export interface SummaryInput {
 // ---------- The row rules ----------
 
 // The event-log rows a stretch keeps besides its city counts and losses
-// (rule 7), at most one of each kind. In test-data/saves/, 126 of the 198
+// (rule 7), at most one of each kind. In test-data/saves/, 128 of the 198
 // selected stretches have more kinds than that, and 20 have none.
 export const MAX_LEG_LOG_ROWS = 2;
 
@@ -255,6 +263,11 @@ export interface LegRowSources {
 	 * (EventLog.player_xml_ids) and a link to a player carry it.
 	 */
 	playerIds: readonly number[];
+	/**
+	 * Each religion's founder (GameReligion.founder_player_xml_id), by its
+	 * RELIGION_ type. A religion's founding row is its founder's (linkedSide).
+	 */
+	religionFounders: ReadonlyMap<string, number>;
 	eventLogs: readonly EventLog[];
 	/** The leg's named dimensions (SummaryLeg.topDims). */
 	dims: readonly string[];
@@ -265,7 +278,7 @@ export interface LegRowSources {
 // event several players logged into one row with no player name, and keeps
 // who logged it in player_xml_ids, which a blob parsed before PARSER_VERSION
 // 2.14.0 does not have. Of the 331 rows the selected stretches in
-// test-data/saves/ keep, 172 are rows both sides logged.
+// test-data/saves/ keep, 1 is a row both sides logged.
 function loggedBy(e: EventLog, src: LegRowSources): 0 | 1 | "both" | null {
 	if (e.player_name != null) {
 		const seat = src.playerNames.indexOf(e.player_name);
@@ -278,28 +291,84 @@ function loggedBy(e: EventLog, src: LegRowSources): 0 | 1 | "both" | null {
 	return seats.size === 2 ? "both" : seats.has(0) ? 0 : 1;
 }
 
-// A wonder's rows link it by its type and tile.
-const WONDER_LINK = /HELP_IMPROVEMENT,(\w+),(-?\d+)/;
+const PLAYER_LINK = /HELP_SELECT_PLAYER,(\d+)\b/g;
 
-// Rule 5: the turn each wonder's first row was logged, which is when its
-// construction began. A row at a later turn is its completion. The text
-// cannot tell the two apart: it is in the logging player's language, and the
-// word order differs between languages. Of the 309 wonders in the 58
-// two-human saves in test-data/saves/, 251 have two rows, 36 have one and 22
-// have three or four.
-function wonderStarts(eventLogs: readonly EventLog[]): Map<string, number> {
-	const starts = new Map<string, number>();
-	for (const e of eventLogs) {
-		if (e.log_type !== "WONDER_ACTIVITY") continue;
-		const m = (e.description ?? "").match(WONDER_LINK);
-		if (!m) continue;
-		const key = `${m[1]},${m[2]}`;
-		starts.set(key, Math.min(starts.get(key) ?? e.turn, e.turn));
+// The rows the game logs to every player, AI seats included, whoever acted: a
+// wonder's (Tile.setImprovement and Tile.doImprovementFinished, through
+// Game.pushLogData with TeamType.NONE), a theology's
+// (Game.setReligionTheology, the same way) and a world religion's founding
+// (City.doFoundReligionNotification). A pagan religion's founding is logged
+// to its founder's team only, and reads the same way. Who logged one of these
+// says nothing about who acted. In a game with an AI seat, loggedBy drops every one of
+// them, and where the two sides run different languages it gives each side's
+// copy of the row to that side. In the 198 selected stretches in
+// test-data/saves/, reading them by their links keeps 40 rows loggedBy drops
+// and puts 24 under the other side.
+const LOGGED_TO_EVERY_PLAYER: ReadonlySet<string> = new Set([
+	"WONDER_ACTIVITY",
+	"THEOLOGY_ESTABLISHED",
+	"RELIGION_FOUNDED",
+]);
+
+// The links those rows carry, as a game build writes them: 7 of the 58
+// two-human saves in test-data/saves/ write HELP_PLAYER and HELP_RELIGION
+// where the rest write HELP_SELECT_PLAYER and HELP_SELECT_RELIGION.
+const LINKED_PLAYER = /HELP_(?:SELECT_)?PLAYER,(\d+)\b/;
+const LINKED_RELIGION = /HELP_(?:SELECT_)?RELIGION,(\w+)/;
+
+// Rule 1 for those rows: the side the text links, or null for a row that
+// links neither side. A wonder's and a theology's text links the player who
+// built or established it. A religion's links the religion and its city, and
+// its side is the religion's founder, which City.foundReligion sets to the
+// city's owner in the call that logs the row.
+function linkedSide(e: EventLog, src: LegRowSources): 0 | 1 | null {
+	const text = e.description ?? "";
+	let id: number | undefined;
+	if (e.log_type === "RELIGION_FOUNDED") {
+		const religion = text.match(LINKED_RELIGION)?.[1];
+		id = religion != null ? src.religionFounders.get(religion) : undefined;
+	} else {
+		const player = text.match(LINKED_PLAYER)?.[1];
+		id = player != null ? Number(player) : undefined;
 	}
-	return starts;
+	const seat = id != null ? src.playerIds.indexOf(id) : -1;
+	return seat === 0 || seat === 1 ? seat : null;
 }
 
-const PLAYER_LINK = /HELP_SELECT_PLAYER,(\d+)\b/g;
+// Each kind of wonder row as a pattern per language: the text's literal runs
+// in order, any text between each two, and a full stop at the end, which the
+// text in Reference/XML does not have. 1 of the 625 wonder rows in the 58
+// two-human saves in test-data/saves/ needs it.
+const WONDER_LOG_PATTERNS = (
+	Object.keys(WONDER_LOG_TEXTS) as WonderLogKind[]
+).map((kind) => ({
+	kind,
+	patterns: Object.entries(WONDER_LOG_TEXTS[kind]).map(([lang, runs]) => ({
+		lang,
+		re: new RegExp(`^${runs.map(escapeRegExp).join(".+?")}\\.?$`, "su"),
+	})),
+}));
+
+// Rule 5: which of a wonder's three rows a row is, read off its text in any of
+// the game's languages, and whether it reads as that row in English; or null
+// for a text that reads as none of them or as more than one. The save keeps a row's text and not which of
+// TEXT_GAME_IMPROVEMENT_STARTED, _SCRAPPED and _COMPLETED wrote it
+// (scripts/bake-wonder-log-texts.ts). The 625 wonder rows in the 58 two-human
+// saves in test-data/saves/ each read as one: 328 starts, 2 scrappings and
+// 295 completions.
+function wonderLog(
+	text: string,
+): { kind: WonderLogKind; english: boolean } | null {
+	const kinds = WONDER_LOG_PATTERNS.filter(({ patterns }) =>
+		patterns.some((p) => p.re.test(text)),
+	);
+	if (kinds.length !== 1) return null;
+	const { kind, patterns } = kinds[0];
+	return {
+		kind,
+		english: patterns.some((p) => p.lang === "en-US" && p.re.test(text)),
+	};
+}
 
 // A succession row's text. The game's names the ruler ("King Philip II the
 // New has taken the throne"), which a sentence repeated. Player.addLeader logs
@@ -389,7 +458,9 @@ function lossRows(
  *   1. Keep the event-log rows one of the two sides logged, under its label,
  *      and the rows only the two sides logged, under none: their text names
  *      who acted. A row another player logged is a third nation's, and is
- *      dropped.
+ *      dropped. A row the game logs to every player (LOGGED_TO_EVERY_PLAYER)
+ *      is kept under the side its text links (linkedSide), and dropped when
+ *      it links neither.
  *   2. Drop tech rows. Science is a model dimension, so the stretch's numbers
  *      already carry it.
  *   3. Keep Military Power rows only in a stretch that names Military Power,
@@ -402,13 +473,14 @@ function lossRows(
  *      turn to its last, where one side founded CITY_GAP more than the
  *      other: how many cities a side founded says more about the game than
  *      which ones.
- *   5. Keep a wonder's row only at its completion (wonderStarts).
+ *   5. Keep a wonder's row only at its completion (wonderLog).
  *   6. Keep a diplomacy row only between the two sides (betweenSides): a
  *      side's war or peace with a third nation is not about the duel.
  *   7. Keep MAX_LEG_LOG_ROWS of the other rows, at most one of each kind: by
  *      kind in EVENT_PRIORITY's order; within a kind, the row nearest the
- *      stretch's two largest single-turn moves; then in log order. Of the two
- *      rows of one war at one turn, the declarer's (OPENS_WITH_PLAYER).
+ *      stretch's two largest single-turn moves; then a wonder row in English
+ *      before one in another language; then in log order. Of the two rows of
+ *      one war at one turn, the declarer's (OPENS_WITH_PLAYER).
  *
  * The panel's own four-row cap is per turn and stays in the panel.
  */
@@ -417,9 +489,13 @@ export function legRows(
 	swing: MomentumSwing,
 	src: LegRowSources,
 ): LegRow[] {
-	const starts = wonderStarts(src.eventLogs);
 	const cityTurns: [number[], number[]] = [[], []];
-	const logged: { row: LegRow; rank: number; reported: boolean }[] = [];
+	const logged: {
+		row: LegRow;
+		rank: number;
+		reported: boolean;
+		foreign: boolean;
+	}[] = [];
 	const moves: { turn: number; move: number }[] = [];
 	for (let i = swing.startIndex + 1; i <= swing.endIndex; i++) {
 		const pt = points[i];
@@ -427,20 +503,22 @@ export function legRows(
 		const turn = pt.turn;
 		moves.push({ turn, move: Math.abs(pt.p - before.p) });
 		for (const e of logsFor(pt, before, src.eventLogs)) {
-			const seat = loggedBy(e, src);
+			const seat = LOGGED_TO_EVERY_PLAYER.has(e.log_type)
+				? linkedSide(e, src)
+				: loggedBy(e, src);
 			if (seat == null || e.log_type === "TECH_DISCOVERED") continue;
 			if (e.log_type === "CITY_FOUNDED") {
 				// A city is founded by one side; a merged row would be two.
 				if (seat !== "both") cityTurns[seat].push(turn);
 				continue;
 			}
-			if (e.log_type === "WONDER_ACTIVITY") {
-				const m = (e.description ?? "").match(WONDER_LINK);
-				if (!m || e.turn <= (starts.get(`${m[1]},${m[2]}`) ?? e.turn)) continue;
-			}
+			const row = logRow(e);
+			const wonder =
+				e.log_type === "WONDER_ACTIVITY" ? wonderLog(row.text) : null;
+			if (e.log_type === "WONDER_ACTIVITY" && wonder?.kind !== "completed")
+				continue;
 			if (e.log_type === "TEAM_DIPLOMACY" && !betweenSides(e, seat, src))
 				continue;
-			const row = logRow(e);
 			if (e.log_type === "CHARACTER_SUCCESSION") row.text = NEW_RULER_TEXT;
 			const k = EVENT_PRIORITY.indexOf(row.kind);
 			logged.push({
@@ -458,6 +536,14 @@ export function legRows(
 				reported:
 					e.log_type === "TEAM_DIPLOMACY" &&
 					OPENS_WITH_PLAYER.test(e.description ?? ""),
+				// A wonder's rows are written in each logging player's language,
+				// so where the two sides run different languages a stretch holds
+				// each completion twice, at one turn. The model writes in English,
+				// and it translated the German "Erweiterung", the game's word for
+				// an improvement, as "extension". Of the 107 wonder rows the
+				// selected stretches in test-data/saves/ keep, this makes 4 the
+				// English copy, and none is left in another language.
+				foreign: wonder != null && !wonder.english,
 			});
 		}
 	}
@@ -482,7 +568,12 @@ export function legRows(
 	// A stable sort, so rows of one kind equally near keep log order.
 	const ranked = logged
 		.filter((x) => !reported.includes(x))
-		.sort((x, y) => x.rank - y.rank || distance(x.row) - distance(y.row));
+		.sort(
+			(x, y) =>
+				x.rank - y.rank ||
+				distance(x.row) - distance(y.row) ||
+				Number(x.foreign) - Number(y.foreign),
+		);
 	for (const { row } of ranked) {
 		if (kept.length === MAX_LEG_LOG_ROWS) break;
 		if (!kept.some((k) => k.kind === row.kind)) kept.push(row);
@@ -796,6 +887,11 @@ export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 	// test-data/saves/ has one; the empty names are single-player saves'.
 	const playerNames = [ha.player_name, hb.player_name];
 	const playerIds = [ha.player_index, hb.player_index];
+	const religionFounders = new Map<string, number>();
+	for (const r of blob.game_religions ?? []) {
+		if (r.founder_player_xml_id != null)
+			religionFounders.set(r.religion_name, r.founder_player_xml_id);
+	}
 	const eventLogs = blob.event_logs ?? [];
 	const ya = yieldSeries(momentumInput, ha.player_index);
 	const yb = yieldSeries(momentumInput, hb.player_index);
@@ -810,6 +906,7 @@ export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 			labels: { a: a.label, b: b.label },
 			playerNames,
 			playerIds,
+			religionFounders,
 			eventLogs,
 			dims: topDims,
 		});
@@ -1083,9 +1180,6 @@ const CLAIM_REACH = 4;
 // a comma, belongs to something else the sentence says, such as an event's
 // turn ("Hatti stayed ahead, …, and Hatti founded Ankuwa in T7").
 const TURN_REACH = 4;
-// Where a clause ends: a comma, semicolon, colon, dash, or a full stop that is
-// not a decimal point.
-const CLAUSE_END = /[,;:—]|\.(?!\d)/;
 // The words that make the side named after them an object rather than the
 // subject of the clause: "Maurya gained ground on Yuezhi and took the lead".
 const OBJECT_PREPOSITIONS = /^(?:on|over|against|from|with|past|than|to)$/i;
@@ -1161,9 +1255,7 @@ function leadClaims(
 		let named = nearest;
 		if (nearest.object) {
 			let clauseStart = 0;
-			for (const m of sentence
-				.slice(0, tok.at)
-				.matchAll(new RegExp(CLAUSE_END.source, "g"))) {
+			for (const m of sentence.slice(0, tok.at).matchAll(CLAUSE_END)) {
 				clauseStart = (m.index ?? 0) + 1;
 			}
 			const subject = mentions

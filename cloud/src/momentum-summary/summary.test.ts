@@ -98,6 +98,7 @@ const sources = (
 	labels: LABELS,
 	playerNames: NAMES,
 	playerIds: [0, 1],
+	religionFounders: new Map(),
 	eventLogs,
 	dims: [],
 	...more,
@@ -112,6 +113,9 @@ const wonderLink = (type: string, tile: number, name: string): string =>
 const playerLink = (id: number, name: string): string =>
 	`<color=#e3c08c><link="HELP_LINK,HELP_SELECT_PLAYER,${id}">${name}</link></color>`;
 
+const religionLink = (type: string, name: string): string =>
+	`<color=#AD7E00><link="HELP_LINK,HELP_SELECT_RELIGION,${type}">${name}</link></color>`;
+
 // ---------- The row rules ----------
 
 describe("legRows", () => {
@@ -124,17 +128,86 @@ describe("legRows", () => {
 				log(3, "alice"),
 				log(3, "carol"),
 				log(3, null),
-				merged(3, [0, 1], "RELIGION_FOUNDED", "Judaism founded in Utica"),
+				merged(3, [0, 1], "OCCURRENCE", "A Flood has started"),
 				// Logged by a third player too: a third nation's event.
-				merged(3, [0, 5], "THEOLOGY_ESTABLISHED", "A theology"),
+				merged(3, [0, 5], "CHARACTER_SUCCESSION", "A new ruler"),
 				log(4, "bob", "TECH_DISCOVERED"),
 			]),
 		);
 		expect(rows.map((r) => [r.turn, r.kind, r.who])).toEqual([
-			[3, "religion founded", null],
 			// Each side by its label, not its player's name.
 			[3, "law adopted", "Rome"],
+			[3, "occurrence", null],
 		]);
+	});
+
+	it("keeps a row the game logs to every player under the side its text links, whoever logged it (rule 1)", () => {
+		const points = pointsOf([0.5, 0.6, 0.7]);
+		const theology = (id: number, name: string): string =>
+			`Zoroastrian Mythology established by ${playerLink(id, name)}.`;
+		const religion = (type: string, name: string): string =>
+			`${religionLink(type, name)} founded in ${cityLink(3, "Utica")}`;
+		const rows = legRows(
+			points,
+			swingOver(points),
+			sources(
+				[
+					// Logged by both sides and an AI seat (player 2).
+					merged(3, [0, 1, 2], "THEOLOGY_ESTABLISHED", theology(1, "Carthage")),
+					merged(
+						3,
+						[0, 1, 2],
+						"RELIGION_FOUNDED",
+						religion("RELIGION_JUDAISM", "Judaism"),
+					),
+					// Established by the AI seat, and founded by it.
+					merged(4, [0, 1, 2], "THEOLOGY_ESTABLISHED", theology(2, "Assyria")),
+					merged(
+						4,
+						[0, 1, 2],
+						"RELIGION_FOUNDED",
+						religion("RELIGION_CHRISTIANITY", "Christianity"),
+					),
+					// Founded in a city no player held, so it has no founder.
+					merged(
+						4,
+						[0, 1, 2],
+						"RELIGION_FOUNDED",
+						religion("RELIGION_ISLAM", "Islam"),
+					),
+				],
+				{
+					religionFounders: new Map([
+						["RELIGION_JUDAISM", 0],
+						["RELIGION_CHRISTIANITY", 2],
+					]),
+				},
+			),
+		);
+		expect(rows.map((r) => [r.turn, r.kind, r.who, r.text])).toEqual([
+			[3, "religion founded", "Rome", "Judaism founded in Utica"],
+			[
+				3,
+				"theology established",
+				"Carthage",
+				"Zoroastrian Mythology established by Carthage.",
+			],
+		]);
+		// The older build's link, in a stretch of its own.
+		expect(
+			legRows(
+				points,
+				swingOver(points),
+				sources([
+					merged(
+						3,
+						[0, 1, 2],
+						"THEOLOGY_ESTABLISHED",
+						`Jewish Legalism established by <link="HELP_LINK,HELP_PLAYER,0">Rome</link>.`,
+					),
+				]),
+			).map((r) => r.who),
+		).toEqual(["Rome"]);
 	});
 
 	it("writes a logged row's text with single spaces where the markup was", () => {
@@ -266,7 +339,7 @@ describe("legRows", () => {
 		]);
 	});
 
-	it("keeps a wonder's row only at its completion, the turn after its first row (rule 5)", () => {
+	it("keeps a wonder's row only at its completion, read off its text (rule 5)", () => {
 		const points = pointsOf([0.5, 0.6, 0.7, 0.72, 0.75]);
 		const colosseum = wonderLink(
 			"IMPROVEMENT_COLOSSEUM",
@@ -274,20 +347,92 @@ describe("legRows", () => {
 			"The Colosseum",
 		);
 		const pyramids = wonderLink("IMPROVEMENT_PYRAMIDS", 812, "The Pyramids");
+		const rome = playerLink(0, "Rome");
+		const carthage = playerLink(1, "Carthage");
 		const rows = legRows(
 			points,
 			swingOver(points),
 			sources([
-				// Begun before the stretch and completed in it.
-				merged(1, [0, 1], "WONDER_ACTIVITY", `Rome has begun ${colosseum}.`),
-				merged(4, [0, 1], "WONDER_ACTIVITY", `${colosseum} completed by Rome!`),
-				// Begun in the stretch and not completed.
-				merged(5, [0, 1], "WONDER_ACTIVITY", `Carthage has begun ${pyramids}.`),
+				// Begun and completed in one turn.
+				merged(
+					3,
+					[0, 1],
+					"WONDER_ACTIVITY",
+					`${rome} has begun construction of ${colosseum}`,
+				),
+				merged(
+					3,
+					[0, 1],
+					"WONDER_ACTIVITY",
+					`${colosseum} completed by ${rome}!`,
+				),
+				// Begun, scrapped and begun again: none of it a completion. The
+				// scrapping ends in a full stop, as some saves' rows do.
+				merged(
+					4,
+					[0, 1],
+					"WONDER_ACTIVITY",
+					`${carthage} has begun construction of ${pyramids}`,
+				),
+				merged(
+					5,
+					[0, 1],
+					"WONDER_ACTIVITY",
+					`Construction of ${pyramids} by ${carthage} has been scrapped.`,
+				),
+				merged(
+					6,
+					[0, 1],
+					"WONDER_ACTIVITY",
+					`${carthage} has begun construction of ${pyramids}`,
+				),
 			]),
 		);
 		expect(rows.map((r) => [r.turn, r.text])).toEqual([
-			[4, "The Colosseum completed by Rome!"],
+			[3, "The Colosseum completed by Rome!"],
 		]);
+	});
+
+	it("gives every copy of a wonder's completion to the side its text links, in any language, and drops a third player's (rules 1 and 5)", () => {
+		const points = pointsOf([0.5, 0.6, 0.7]);
+		const pyramids = wonderLink("IMPROVEMENT_PYRAMIDS", 812, "The Pyramids");
+		const pyramiden = wonderLink("IMPROVEMENT_PYRAMIDS", 812, "Pyramiden");
+		const carthage = playerLink(1, "Carthage");
+		const completed = (logs: EventLog[]) =>
+			legRows(points, swingOver(points), sources(logs)).map((r) => [
+				r.turn,
+				r.who,
+				r.text,
+			]);
+		// Carthage's player runs German and logs one copy; Rome's runs English
+		// and logs the other with an AI seat. The English copy is kept, though
+		// the German one comes first in log order.
+		expect(
+			completed([
+				log(
+					3,
+					"bob",
+					"WONDER_ACTIVITY",
+					`${carthage} hat den Bau der Erweiterung „${pyramiden}“ abgeschlossen!`,
+				),
+				merged(
+					3,
+					[0, 2],
+					"WONDER_ACTIVITY",
+					`${pyramids} completed by ${carthage}!`,
+				),
+			]),
+		).toEqual([[3, "Carthage", "The Pyramids completed by Carthage!"]]);
+		expect(
+			completed([
+				merged(
+					3,
+					[0, 1, 2],
+					"WONDER_ACTIVITY",
+					`${pyramids} completed by ${playerLink(2, "Assyria")}!`,
+				),
+			]),
+		).toEqual([]);
 	});
 
 	it("keeps diplomacy only between the two sides (rule 6)", () => {
@@ -315,11 +460,14 @@ describe("legRows", () => {
 		const points = pointsOf([
 			0.5, 0.51, 0.7, 0.71, 0.72, 0.73, 0.74, 0.75, 0.55, 0.56, 0.57,
 		]);
+		// Bob's side founded Judaism.
+		const religionFounders = new Map([["RELIGION_JUDAISM", 1]]);
 		const kinds = (eventLogs: EventLog[]) =>
-			legRows(points, swingOver(points), sources(eventLogs)).map((r) => [
-				r.turn,
-				r.kind,
-			]);
+			legRows(
+				points,
+				swingOver(points),
+				sources(eventLogs, { religionFounders }),
+			).map((r) => [r.turn, r.kind]);
 		// War between the two sides outranks every other kind.
 		expect(
 			kinds([
@@ -332,7 +480,12 @@ describe("legRows", () => {
 				),
 				log(7, "alice", "LAW_ADOPTED"),
 				log(10, "bob", "CHARACTER_SUCCESSION"),
-				log(12, "bob", "RELIGION_FOUNDED"),
+				log(
+					12,
+					"bob",
+					"RELIGION_FOUNDED",
+					`${religionLink("RELIGION_JUDAISM", "Judaism")} founded in Utica`,
+				),
 			]),
 		).toEqual([
 			[6, "national diplomacy"],
@@ -1107,13 +1260,21 @@ describe("checkSummary", () => {
 			),
 		).toBe(true);
 		expect(
-			refusal(
+			passes(
 				reply(
 					GOOD,
 					"Rome led from T10, Carthage from T16, and Rome won on T60.",
 				),
 			),
-		).toMatch(/The headline writes 3 turns, over 2/);
+		).toBe(true);
+		expect(
+			refusal(
+				reply(
+					GOOD,
+					"Rome led from T10, Carthage from T16, Rome from T40, and Rome won on T60.",
+				),
+			),
+		).toMatch(/The headline writes 4 turns, over 3/);
 	});
 
 	it("refuses an over-long headline or sentence, and a headline number the input lacks", () => {

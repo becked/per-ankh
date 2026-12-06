@@ -115,9 +115,9 @@ export function seatLabel(seat: {
  * the nation can collide with.
  *
  * The game-detail tabs label every player with it (`resolvePlayers`,
- * `$lib/game-detail/helpers`), and the Worker words the momentum summary's
- * battle rows with it (`cloud/src/momentum-summary/summary.ts`), so a sentence
- * and the panel beside it name a side the same way.
+ * `$lib/game-detail/helpers`), and the Worker names each side of the
+ * momentum summary with it (`cloud/src/momentum-summary/summary.ts`), so a
+ * sentence and the panel beside it name a side the same way.
  */
 export function playerLabels(
 	players: readonly { id: number; playerName: string; nation: string | null }[],

@@ -60,6 +60,7 @@ import {
 	type SummaryInput,
 	type SummaryModelInputs,
 } from "../cloud/src/momentum-summary/summary";
+import { MAX_SWINGS } from "../cloud/src/momentum-swings";
 import { WAIT_UNTIL_LIMIT_MS } from "../src/lib/momentum-summary/limits";
 import { extractXmlFromZip } from "../src/lib/parser/extract-zip";
 import {
@@ -366,7 +367,7 @@ function printDryRun(games: EvalGame[]): void {
 		.sort((a, b) => a.inputTokens - b.inputTokens);
 	const points = games.map((g) => g.input.legs.length);
 	info(
-		`${games.length} games, parsed at PARSER_VERSION ${PARSER_VERSION}. Turning points: ${points.filter((n) => n === 5).length} with five, ${points.filter((n) => n > 0 && n < 5).length} with fewer, ${points.filter((n) => n === 0).length} with none.`,
+		`${games.length} games, parsed at PARSER_VERSION ${PARSER_VERSION}. Turning points: ${points.filter((n) => n === MAX_SWINGS).length} with ${MAX_SWINGS}, ${points.filter((n) => n > 0 && n < MAX_SWINGS).length} with fewer, ${points.filter((n) => n === 0).length} with none.`,
 	);
 	info(
 		`System prompt ${SUMMARY_SYSTEM_PROMPT.length} characters. Tool ${JSON.stringify(SUMMARY_TOOL).length}.`,

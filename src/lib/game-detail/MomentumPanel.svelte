@@ -15,7 +15,7 @@
 		type TileOwnershipEntry,
 	} from "$lib/parser/types";
 	import { cityName } from "$lib/utils/formatting";
-	import { escapeRegExp } from "$lib/utils/regex";
+	import { CLAUSE_END, escapeRegExp } from "$lib/utils/regex";
 	import {
 		CHART_THEME,
 		CHART_REFERENCE_LINE_COLOR,
@@ -453,8 +453,9 @@
 	// hands by then, as the city card reads it. A player's city takes the
 	// player's colour. A city no player holds takes the colour of the tribe
 	// holding it at save time, because <Tribe> is a current value and not a
-	// history (City.cs:1263); the city card names every such span the same
-	// way. A city not yet founded has no holder.
+	// history: the game writes it only under `City.isTribe()` (City.cs:1263).
+	// The city card names every such span the same way. A city not yet
+	// founded has no holder.
 	function cityColorAt(name: string, turn: number): string | undefined {
 		const city = cityHistory.get(name);
 		const held = city?.rows
@@ -504,10 +505,6 @@
 			"gu",
 		);
 	});
-	// A clause ends at punctuation before a space, so the comma in 1,140 and
-	// the point in 28.0 do not end one.
-	const CLAUSE_END = /[,;:.!?](?=\s|$)/g;
-
 	type SummaryPart = {
 		text: string;
 		color?: string;
@@ -516,10 +513,11 @@
 	};
 
 	// The summary's text in parts: each name with its colour (a city's at
-	// `turn`), each wonder's name, each number with the dimension it is a value of, and the text
-	// between. A number belongs to the dimension named nearest before it in
-	// its clause, or else the nearest after it ("lost 1,240 Military Power").
-	// A number in a clause that names no dimension belongs to none.
+	// `turn`), each wonder's name, each number with the dimension it is a
+	// value of, and the text between. A number belongs to the dimension named
+	// nearest before it in its clause, or else the nearest after it ("lost
+	// 1,240 Military Power"). A number in a clause that names no dimension
+	// belongs to none.
 	function summaryParts(text: string, turn: number): SummaryPart[] {
 		const ends = [...text.matchAll(CLAUSE_END)].map((m) => m.index);
 		const tokens = [...text.matchAll(summaryToken)].map((m) => ({
@@ -826,7 +824,7 @@
 															aria-hidden="true"
 														>
 															<span class="w-20 flex-none"></span>
-															<span class="h-px flex-1 bg-tan/20"></span>
+															<span class="h-px flex-1 bg-tan opacity-30"></span>
 														</div>
 													{/if}
 													<button
