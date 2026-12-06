@@ -34,6 +34,7 @@ import {
 	type GuideNodeType,
 } from "../../../src/lib/guides/content";
 import { GUIDE_REPORT_REASONS } from "../../../src/lib/guides/report-reasons";
+import { escapeRegExp } from "../../../src/lib/utils/regex";
 
 const HrefSchema = v.pipe(
 	v.string(),
@@ -62,8 +63,7 @@ const DimensionSchema = v.nullable(
 // the capture group, which validateDoc in cloud/src/guides/handlers.ts reads
 // back out.
 export function guideImageSrcPattern(prefix: string): RegExp {
-	const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	return new RegExp(`^${escaped}([A-Za-z0-9_-]{21})\\.webp$`);
+	return new RegExp(`^${escapeRegExp(prefix)}([A-Za-z0-9_-]{21})\\.webp$`);
 }
 
 // One schema per allowed node. `doc` is built by guideDocSchema, which is the

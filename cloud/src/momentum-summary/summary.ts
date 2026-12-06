@@ -64,6 +64,7 @@ import {
 } from "../query/ask";
 import type { EventLog } from "../../../src/lib/types/EventLog";
 import { nationName, playerLabels } from "../../../src/lib/utils/formatting";
+import { escapeRegExp } from "../../../src/lib/utils/regex";
 import {
 	winningSeats,
 	type RosterSeat,
@@ -1087,9 +1088,6 @@ const CLAUSE_END = /[,;:—]|\.(?!\d)/;
 // The words that make the side named after them an object rather than the
 // subject of the clause: "Maurya gained ground on Yuezhi and took the lead".
 const OBJECT_PREPOSITIONS = /^(?:on|over|against|from|with|past|than|to)$/i;
-
-const escapeRegExp = (s: string): string =>
-	s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // Whether a name is written in a text as a whole word, case ignored.
 const wordIn = (name: string, text: string): boolean =>
