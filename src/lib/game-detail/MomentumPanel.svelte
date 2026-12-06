@@ -56,6 +56,38 @@
 	// Hover explores, click pins; the panel always shows *some* turn, so it
 	// starts pinned on the last point (the finished position).
 	let pinned = $state<number | null>(null);
+
+	// ─── Summary arrival ──────────────────────────────────────────────
+	// The Overview tab can hand over a summary after the panel is drawn, when
+	// its poll finds the one this view started. The summary's column (its row,
+	// below lg) then opens over SUMMARY_OPEN_MS and the text fades in, instead
+	// of the detail card snapping to two thirds in one frame. In a column the
+	// text waits until the column is open: laid out at the column's opening
+	// widths, it wraps a word to a line and stretches the row while the column
+	// opens. A summary the panel is drawn with shows at once. Reduced motion
+	// drops the opening, the wait and the fade (.summary-grid in the styles).
+	const SUMMARY_OPEN_MS = 300;
+	let summaryArrival = $state<"none" | "opening" | "open">("none");
+	// Whether the last run saw a summary; null before the first run, so a
+	// summary the panel is drawn with is not an arrival.
+	let hadSummary: boolean | null = null;
+	$effect(() => {
+		const has = summary != null;
+		const arrived = hadSummary === false && has;
+		hadSummary = has;
+		if (!arrived) {
+			if (!has) summaryArrival = "none";
+			return;
+		}
+		summaryArrival = "opening";
+		const timer = setTimeout(() => (summaryArrival = "open"), SUMMARY_OPEN_MS);
+		// A summary that changes again before the column is open (the route
+		// moving to another game) ends the wait, so the text is never held.
+		return () => {
+			clearTimeout(timer);
+			summaryArrival = "open";
+		};
+	});
 	let hovered = $state<number | null>(null);
 	const shown = $derived(
 		hovered ?? pinned ?? Math.max(0, curve.points.length - 1),
@@ -588,49 +620,66 @@
 				{:else}
 					<Chart option={chartOption} height="280px" onReady={wireChart} />
 
-					<div class="mt-2 grid gap-3 {summary ? 'lg:grid-cols-3' : ''}">
+					<!-- Two tracks with or without a summary, so the template
+					     transitions between them (.summary-grid in the styles).
+					     The detail card is placed in the second track, so it
+					     keeps its place when the first is empty. -->
+					<div
+						class="summary-grid mt-2 grid lg:grid-rows-[auto] {summary
+							? 'grid-rows-[1fr_auto] gap-3 lg:grid-cols-[1fr_2fr]'
+							: 'grid-rows-[0fr_auto] gap-0 lg:grid-cols-[0fr_1fr]'}"
+						style:--summary-open="{SUMMARY_OPEN_MS}ms"
+					>
 						{#if summary}
-							<div
-								class="rounded-md border border-border-subtle p-3"
-								style="background-color: rgb(var(--color-surface-sunken));"
-							>
-								<PanelInset>
-									<p class="text-sm text-bright">
-										{@render summaryText(summary.headline)}
-									</p>
-								</PanelInset>
-								{#if summary.points.length > 0}
-									<div class="mt-2">
-										{#each summary.points as point (point.start_turn)}
-											{@const at = pointIndexAt(point.end_turn)}
-											<button
-												type="button"
-												onclick={() => (pinned = at)}
-												aria-pressed={pinned === at}
-												class="flex w-full cursor-pointer items-baseline gap-2 rounded-sm px-1 py-0.5 text-left text-xs transition-colors hover:bg-surface-hover {pinned ===
-												at
-													? 'bg-surface-raised'
-													: ''}"
-											>
-												<span
-													class="w-20 flex-none font-mono tabular-nums text-tan"
-													>T{point.start_turn}–T{point.end_turn}</span
-												>
-												<span class="text-bright"
-													>{@render summaryText(point.sentence)}</span
-												>
-											</button>
-										{/each}
+							<!-- Clips the card while its track opens. -->
+							<div class="min-w-0 overflow-hidden">
+								<div
+									class="h-full rounded-md border border-border-subtle p-3"
+									style="background-color: rgb(var(--color-surface-sunken));"
+								>
+									<div
+										class={summaryArrival === "opening"
+											? "lg:motion-safe:hidden"
+											: ""}
+										class:summary-text-in={summaryArrival !== "none"}
+									>
+										<PanelInset>
+											<p class="text-sm text-bright">
+												{@render summaryText(summary.headline)}
+											</p>
+										</PanelInset>
+										{#if summary.points.length > 0}
+											<div class="mt-2">
+												{#each summary.points as point (point.start_turn)}
+													{@const at = pointIndexAt(point.end_turn)}
+													<button
+														type="button"
+														onclick={() => (pinned = at)}
+														aria-pressed={pinned === at}
+														class="flex w-full cursor-pointer items-baseline gap-2 rounded-sm px-1 py-0.5 text-left text-xs transition-colors hover:bg-surface-hover {pinned ===
+														at
+															? 'bg-surface-raised'
+															: ''}"
+													>
+														<span
+															class="w-20 flex-none font-mono tabular-nums text-tan"
+															>T{point.start_turn}–T{point.end_turn}</span
+														>
+														<span class="text-bright"
+															>{@render summaryText(point.sentence)}</span
+														>
+													</button>
+												{/each}
+											</div>
+										{/if}
 									</div>
-								{/if}
+								</div>
 							</div>
 						{/if}
 
 						<!-- Detail for the hovered / pinned turn -->
 						<div
-							class="rounded-md border border-border-subtle p-3 {summary
-								? 'lg:col-span-2'
-								: ''}"
+							class="row-start-2 min-w-0 rounded-md border border-border-subtle p-3 lg:col-start-2 lg:row-start-1"
 							style="background-color: rgb(var(--color-surface-sunken));"
 						>
 							<div class="mb-2 flex items-baseline gap-3 text-sm">
@@ -794,5 +843,42 @@
 	.view-stack > :global(.view-pane) {
 		grid-area: 1 / 1;
 		min-width: 0;
+	}
+
+	/* The summary's track opening (see "Summary arrival"). A track list
+	   interpolates only between lists of the same length, so both states keep
+	   two tracks; 0fr holds an empty track shut. Plain fr, because minmax(0,
+	   Nfr) does not interpolate: it holds shut to the midpoint and then jumps.
+
+	   While a row opens, the grid is taller than its two tracks, because an fr
+	   sum under one leaves part of the height unassigned. align-content: start
+	   puts that space below the detail card. The default stretches the card
+	   into it, so the card grows and shrinks back while the row opens. */
+	.summary-grid {
+		align-content: start;
+		transition-property: grid-template-columns, grid-template-rows, gap;
+		transition-duration: var(--summary-open);
+		transition-timing-function: ease-out;
+	}
+
+	/* 200ms, the length of the side crossfade above. */
+	.summary-text-in {
+		animation: summary-text-in 200ms ease-out;
+	}
+
+	@keyframes summary-text-in {
+		from {
+			opacity: 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.summary-grid {
+			transition: none;
+		}
+
+		.summary-text-in {
+			animation: none;
+		}
 	}
 </style>
