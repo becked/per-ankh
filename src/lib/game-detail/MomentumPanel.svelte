@@ -862,16 +862,18 @@
 							class="row-start-2 min-w-0 rounded-md border border-border-subtle p-3 lg:col-start-2 lg:row-start-1"
 							style="background-color: rgb(var(--color-surface-sunken));"
 						>
-							<div class="mb-2 flex items-baseline gap-3 text-sm">
-								<b class="text-white">T{pt.turn}</b>
-								<span class="font-bold" style="color: {leader.color};"
-									>{leader.label} {leadPct}%</span
-								>
-							</div>
+							<PanelInset class="mb-2">
+								<div class="flex items-baseline gap-3 text-sm">
+									<b class="text-white">T{pt.turn}</b>
+									<span class="font-bold" style="color: {leader.color};"
+										>{leader.label} {leadPct}%</span
+									>
+								</div>
+							</PanelInset>
 
 							<div class="flex flex-col gap-3">
 								<!-- Key stats -->
-								<div>
+								<div class="rounded-lg bg-surface-raised p-2">
 									<table class="w-full text-xs">
 										<thead>
 											<tr class="text-left">
@@ -911,7 +913,7 @@
 								</div>
 
 								<!-- Level: what's behind the lead -->
-								<div>
+								<div class="rounded-lg bg-surface-raised p-2">
 									<div
 										class="mb-1 text-[11px] font-bold uppercase tracking-wide text-tan"
 									>
@@ -944,7 +946,7 @@
 								<!-- Change: the swing since the previous point. The first
 							     point has none, and its heading and rows stay
 							     reserved so the stacked panel keeps its height. -->
-								<div>
+								<div class="rounded-lg bg-surface-raised p-2">
 									<div
 										class="mb-1 text-[11px] font-bold uppercase tracking-wide text-tan"
 									>
@@ -979,7 +981,7 @@
 								</div>
 
 								{#if maxSummaryRows > 0}
-									<div>
+									<div class="rounded-lg bg-surface-raised p-2">
 										<div
 											class="mb-1 text-[11px] font-bold uppercase tracking-wide text-tan"
 										>
