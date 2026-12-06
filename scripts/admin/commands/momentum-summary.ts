@@ -12,10 +12,10 @@
 // KV changes can take 60 seconds or more to reach every location, so a toggle
 // is in effect everywhere within about a minute.
 //
-// `status` also shows the current UTC month's games, from the
-// `momentum_summaries` table. What the summaries spend is in the AI ledger,
-// which `./per-ankh admin ask status` shows by feature. `failures` lists the
-// games whose attempts failed, with the count and the last reason.
+// `status` also shows the current UTC month's games and the failed games,
+// from the `momentum_summaries` table. What the summaries spend is in the AI
+// ledger, which `./per-ankh admin ask status` shows by feature. `failures`
+// lists the games whose attempts failed, with the counts and the last reason.
 //
 // `clear` deletes one game's row or every game's: the text, the attempt count
 // and the failure record. A cleared game's next signed-in view starts a new
@@ -28,15 +28,21 @@
 
 import {
 	SUMMARY_FAILURES_SQL,
-	SUMMARY_MAX_ATTEMPTS,
+	SUMMARY_MAX_CHECK_FAILURES,
 	SUMMARY_MONTH_TO_DATE_SQL,
 	summaryClearCountSql,
 	summaryClearSql,
+	summaryFailureCountSql,
 	type SummaryClearCountRow,
+	type SummaryFailureCountRow,
 	type SummaryFailureRow,
 	type SummaryMonthRow,
 } from "../../../cloud/src/momentum-summary/store";
-import { MOMENTUM_SUMMARY_DISABLED_KEY } from "../../../cloud/src/momentum-summary/summary";
+import {
+	MOMENTUM_SUMMARY_DISABLED_KEY,
+	SUMMARY_MODEL,
+	SUMMARY_PROMPT_VERSION,
+} from "../../../cloud/src/momentum-summary/summary";
 import { confirmYesNo } from "../../lib/confirm";
 import { type CommandOpts, parseFlags, printJson } from "../../lib/cli";
 import { info, ok, printTable, warn, type Column } from "../../lib/format";
@@ -76,12 +82,14 @@ function printHelp(): void {
 		[
 			"./per-ankh admin momentum-summary <subcommand>",
 			"",
-			"  status     Show whether summary generation is on or off, and the",
-			"             current UTC month's games",
+			"  status     Show whether summary generation is on or off, the current",
+			"             UTC month's games, and the failed games",
 			"  off        Switch it off: no new attempts; stored summaries are still served",
 			"  on         Switch it back on",
-			"  failures   List games whose attempts failed, with the count and the",
-			`             last reason (a game is not tried after ${SUMMARY_MAX_ATTEMPTS})`,
+			"  failures   List games whose attempts failed, with the counts and the",
+			`             last reason. A game is not tried again after ${SUMMARY_MAX_CHECK_FAILURES} failed`,
+			"             checks under one prompt and model. A model error or a",
+			"             timeout is not counted, and is retried after an hour",
 			"  clear <game_id> | --all",
 			"             Delete one game's summary row, or every game's: the text,",
 			"             the attempt count and the failure record. The game's next",
@@ -106,16 +114,26 @@ async function runStatus(opts: CommandOpts): Promise<void> {
 	const off = await isOff();
 	const [row] = await d1Query<SummaryMonthRow>(SUMMARY_MONTH_TO_DATE_SQL);
 	const games = row?.games ?? 0;
+	const [failed] = await d1Query<SummaryFailureCountRow>(
+		summaryFailureCountSql(SUMMARY_PROMPT_VERSION, sqlStr(SUMMARY_MODEL)),
+	);
+	const willRetry = failed?.will_retry ?? 0;
+	const outOfTries = failed?.out_of_tries ?? 0;
 	if (opts.json) {
 		printJson({
 			target: getTarget(),
 			momentum_summary: off ? "off" : "on",
 			month_games: games,
+			failed_will_retry: willRetry,
+			failed_out_of_tries: outOfTries,
 		});
 		return;
 	}
 	info(`Momentum summaries on ${getTarget()}: ${off ? "OFF" : "on"}`);
 	info(`This month (UTC): ${games} games attempted`);
+	info(
+		`Failed: ${willRetry} games will be tried again, ${outOfTries} games are out of tries`,
+	);
 }
 
 async function runOff(opts: CommandOpts): Promise<void> {
@@ -172,6 +190,7 @@ async function runFailures(opts: CommandOpts): Promise<void> {
 		{ header: "GAME", width: 21 },
 		{ header: "STATUS", width: 7 },
 		{ header: "TRIES", width: 5, align: "right" },
+		{ header: "FAILED CHECKS", width: 13, align: "right" },
 		{ header: "UPDATED (UTC)", width: 19 },
 		{ header: "LAST REASON", width: 60 },
 	];
@@ -181,6 +200,7 @@ async function runFailures(opts: CommandOpts): Promise<void> {
 			r.game_id,
 			r.status,
 			String(r.attempts),
+			String(r.check_failures),
 			r.updated_at,
 			r.last_error ?? "",
 		]),

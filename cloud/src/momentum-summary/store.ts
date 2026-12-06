@@ -10,17 +10,41 @@
 // already moved (cloud/src/d1.ts).
 
 import type { QueryableD1 } from "../d1";
-import type { StoredSummary } from "./summary";
+import {
+	SUMMARY_MODEL,
+	SUMMARY_PROMPT_VERSION,
+	type StoredSummary,
+} from "./summary";
 
-// The first attempt and one retry. A failed attempt is retried by the next
-// signed-in view, not within the request.
-export const SUMMARY_MAX_ATTEMPTS = 2;
+// A game is not tried again after this many failed checks under one prompt
+// and model. A failed attempt is retried by a later signed-in view, not
+// within the request.
+export const SUMMARY_MAX_CHECK_FAILURES = 2;
 
-// How old a 'pending' claim has to be before it counts as a cancelled attempt
-// and the next view may take it over. Longer than the waitUntil limit
-// (WAIT_UNTIL_LIMIT_MS, 30 seconds), after which the attempt cannot still be
-// running.
+/**
+ * How an attempt failed. "check": the model replied and the reply failed the
+ * checks, an unreadable reply included. It counts toward
+ * SUMMARY_MAX_CHECK_FAILURES, and the next view may retry. "call": the model
+ * call threw or ran past its deadline. It is not counted, and the game waits
+ * RETRY_BACKOFF.
+ */
+export type SummaryFailure = "check" | "call";
+
+// How long a failed call waits before the next claim. A claim sets
+// retry_after this far ahead too, so an attempt cancelled before it recorded
+// anything waits the same.
+const RETRY_BACKOFF = "+60 minutes";
+
+// How old a 'pending' claim has to be before it counts as a cancelled
+// attempt. Longer than the waitUntil limit (WAIT_UNTIL_LIMIT_MS, 30 seconds),
+// after which the attempt cannot still be running.
 const STALE_CLAIM = "-60 seconds";
+
+// Whether the row's last claim ran under another prompt or model than the
+// claim being made. Written for the claim's upsert, where `excluded` is the
+// claim's own values.
+const VERSION_CHANGED = `(momentum_summaries.prompt_version != excluded.prompt_version
+	OR momentum_summaries.model != excluded.model)`;
 
 export interface SummaryClaim {
 	gameId: string;
@@ -32,8 +56,10 @@ export interface SummaryClaim {
 
 /**
  * Claim the game for one attempt. Returns the attempt's number, or null when
- * the row is not claimable: done, at SUMMARY_MAX_ATTEMPTS, or pending under
- * another request's claim that is not yet stale.
+ * the row is not claimable: done, pending under another request's claim that
+ * is not yet stale, at SUMMARY_MAX_CHECK_FAILURES, or before its retry_after.
+ * A claim under another prompt or model than the row's last one skips those
+ * last two conditions, and sets the failed checks back to 0.
  *
  * One conditional upsert, so two first views at once make one model call.
  */
@@ -44,12 +70,16 @@ export async function claimSummary(
 	const row = await db
 		.prepare(
 			`INSERT INTO momentum_summaries
-			   (game_id, status, attempts, parser_version, momentum_version,
-			    prompt_version, model)
-			 VALUES (?1, 'pending', 1, ?2, ?3, ?4, ?5)
+			   (game_id, status, attempts, check_failures, retry_after,
+			    parser_version, momentum_version, prompt_version, model)
+			 VALUES (?1, 'pending', 1, 0, datetime('now', ?8), ?2, ?3, ?4, ?5)
 			 ON CONFLICT (game_id) DO UPDATE SET
 			   status = 'pending',
 			   attempts = momentum_summaries.attempts + 1,
+			   check_failures = CASE WHEN ${VERSION_CHANGED}
+			                         THEN 0
+			                         ELSE momentum_summaries.check_failures END,
+			   retry_after = excluded.retry_after,
 			   last_error = CASE WHEN momentum_summaries.status = 'pending'
 			                     THEN 'cancelled'
 			                     ELSE momentum_summaries.last_error END,
@@ -58,10 +88,12 @@ export async function claimSummary(
 			   prompt_version = excluded.prompt_version,
 			   model = excluded.model,
 			   updated_at = datetime('now')
-			 WHERE momentum_summaries.attempts < ?6
-			   AND (momentum_summaries.status = 'failed'
-			        OR (momentum_summaries.status = 'pending'
-			            AND momentum_summaries.updated_at < datetime('now', ?7)))
+			 WHERE momentum_summaries.status != 'done'
+			   AND NOT (momentum_summaries.status = 'pending'
+			            AND momentum_summaries.updated_at >= datetime('now', ?7))
+			   AND (${VERSION_CHANGED}
+			        OR (momentum_summaries.check_failures < ?6
+			            AND momentum_summaries.retry_after <= datetime('now')))
 			 RETURNING attempts`,
 		)
 		.bind(
@@ -70,8 +102,9 @@ export async function claimSummary(
 			claim.momentumVersion,
 			claim.promptVersion,
 			claim.model,
-			SUMMARY_MAX_ATTEMPTS,
+			SUMMARY_MAX_CHECK_FAILURES,
 			STALE_CLAIM,
+			RETRY_BACKOFF,
 		)
 		.first<{ attempts: number }>();
 	return row?.attempts ?? null;
@@ -102,14 +135,25 @@ export async function settleSummaryFailed(
 	gameId: string,
 	attempt: number,
 	reason: string,
+	failure: SummaryFailure,
 ): Promise<void> {
+	const check = failure === "check";
 	await db
 		.prepare(
 			`UPDATE momentum_summaries
-			 SET status = 'failed', last_error = ?, updated_at = datetime('now')
+			 SET status = 'failed', last_error = ?,
+			     check_failures = check_failures + ?,
+			     retry_after = datetime('now', ?),
+			     updated_at = datetime('now')
 			 WHERE game_id = ? AND status = 'pending' AND attempts = ?`,
 		)
-		.bind(reason, gameId, attempt)
+		.bind(
+			reason,
+			check ? 1 : 0,
+			check ? "+0 seconds" : RETRY_BACKOFF,
+			gameId,
+			attempt,
+		)
 		.run();
 }
 
@@ -120,7 +164,8 @@ export async function settleSummaryFailed(
  * Only a first claim inserts the row, so attempt 1 is a row this claim
  * created, and it is deleted. A later attempt goes back to the attempt before
  * it, as failed: that attempt either failed, or was cancelled and the claim
- * already recorded 'cancelled' as its reason.
+ * already recorded 'cancelled' as its reason. The claim could only be made
+ * once that attempt's retry_after had passed, so the next view may try again.
  */
 export async function releaseSummaryClaim(
 	db: D1Database,
@@ -133,7 +178,8 @@ export async function releaseSummaryClaim(
 				? `DELETE FROM momentum_summaries
 				   WHERE game_id = ? AND status = 'pending' AND attempts = ?`
 				: `UPDATE momentum_summaries
-				   SET status = 'failed', attempts = attempts - 1
+				   SET status = 'failed', attempts = attempts - 1,
+				       retry_after = datetime('now')
 				   WHERE game_id = ? AND status = 'pending' AND attempts = ?`,
 		)
 		.bind(gameId, attempt)
@@ -145,14 +191,26 @@ export async function releaseSummaryClaim(
 /** The summary columns GET /v1/games/:id joins onto the games row. */
 export interface SummaryColumns {
 	summary_status: string | null;
-	summary_attempts: number | null;
+	summary_check_failures: number | null;
+	summary_prompt_version: number | null;
+	summary_model: string | null;
+	// 1 once retry_after has passed.
+	summary_retry_due: number | null;
+	// 1 while the row is pending under a claim that is not yet stale.
+	summary_running: number | null;
 	summary_headline: string | null;
 	summary_points: string | null;
 }
 
-// The join, as the games-row read in handleGameDetail selects it.
+// The join, as the games-row read in handleGameDetail selects it. The times
+// are compared here, on the clock the claim reads.
 export const SUMMARY_COLUMNS_SQL = `ms.status AS summary_status,
-	ms.attempts AS summary_attempts,
+	ms.check_failures AS summary_check_failures,
+	ms.prompt_version AS summary_prompt_version,
+	ms.model AS summary_model,
+	ms.retry_after <= datetime('now') AS summary_retry_due,
+	(ms.status = 'pending'
+	 AND ms.updated_at >= datetime('now', '${STALE_CLAIM}')) AS summary_running,
 	ms.headline AS summary_headline,
 	ms.points AS summary_points`;
 export const SUMMARY_JOIN_SQL = `LEFT JOIN momentum_summaries ms ON ms.game_id = g.game_id`;
@@ -174,14 +232,24 @@ export function storedSummary(row: SummaryColumns): StoredSummary | null {
 
 /**
  * Whether a signed-in view should start an attempt. The claim is what
- * decides; this only skips the reads before it for a game that is done or out
- * of attempts.
+ * decides; this only skips the reads before it for a game the claim would
+ * refuse: done, out of failed checks, or before its retry_after. A game with
+ * an attempt running is let through, so the view waits for that attempt's
+ * result.
  */
 export function summaryMayBeAttempted(row: SummaryColumns): boolean {
+	if (row.summary_status == null) return true;
+	if (row.summary_status === "done") return false;
+	if (row.summary_running === 1) return true;
+	if (
+		row.summary_prompt_version !== SUMMARY_PROMPT_VERSION ||
+		row.summary_model !== SUMMARY_MODEL
+	) {
+		return true;
+	}
 	return (
-		row.summary_status == null ||
-		(row.summary_status !== "done" &&
-			(row.summary_attempts ?? 0) < SUMMARY_MAX_ATTEMPTS)
+		(row.summary_check_failures ?? 0) < SUMMARY_MAX_CHECK_FAILURES &&
+		row.summary_retry_due === 1
 	);
 }
 
@@ -200,7 +268,7 @@ export interface SummaryMonthRow {
 // Games with a failed attempt, including one that was cancelled mid-call and
 // has not been taken over yet, newest first. For `./per-ankh admin
 // momentum-summary failures`.
-export const SUMMARY_FAILURES_SQL = `SELECT game_id, status, attempts,
+export const SUMMARY_FAILURES_SQL = `SELECT game_id, status, attempts, check_failures,
 	COALESCE(last_error,
 	         CASE WHEN status = 'pending' THEN 'cancelled' END) AS last_error,
 	updated_at
@@ -213,8 +281,36 @@ export interface SummaryFailureRow {
 	game_id: string;
 	status: string;
 	attempts: number;
+	check_failures: number;
 	last_error: string | null;
 	updated_at: string;
+}
+
+// The games whose last attempt failed, a cancelled one included, split by
+// whether a later view may try them again. Out of tries means at
+// SUMMARY_MAX_CHECK_FAILURES under the prompt version and model given: a
+// claim under another one tries the game again. `modelLiteral` is the model
+// as a quoted SQL string literal. For `./per-ankh admin momentum-summary
+// status`.
+export function summaryFailureCountSql(
+	promptVersion: number,
+	modelLiteral: string,
+): string {
+	return `SELECT COUNT(*) - COALESCE(SUM(out_of_tries), 0) AS will_retry,
+	COALESCE(SUM(out_of_tries), 0) AS out_of_tries
+FROM (
+	SELECT (check_failures >= ${SUMMARY_MAX_CHECK_FAILURES}
+	        AND prompt_version = ${promptVersion}
+	        AND model = ${modelLiteral}) AS out_of_tries
+	FROM momentum_summaries
+	WHERE status = 'failed'
+	   OR (status = 'pending' AND updated_at < datetime('now', '${STALE_CLAIM}'))
+)`;
+}
+
+export interface SummaryFailureCountRow {
+	will_retry: number;
+	out_of_tries: number;
 }
 
 // ---------- Clearing ----------
@@ -263,6 +359,8 @@ export interface MomentumSummaryRow {
 	game_id: string;
 	status: string;
 	attempts: number;
+	check_failures: number;
+	retry_after: string;
 	last_error: string | null;
 	headline: string | null;
 	points: string | null;
@@ -284,7 +382,8 @@ export async function loadMomentumSummaryForGame(
 ): Promise<MomentumSummaryRow | null> {
 	return db
 		.prepare(
-			`SELECT game_id, status, attempts, last_error, headline, points,
+			`SELECT game_id, status, attempts, check_failures, retry_after,
+			        last_error, headline, points,
 			        parser_version, momentum_version, prompt_version, model,
 			        created_at, updated_at
 			 FROM momentum_summaries WHERE game_id = ?`,
@@ -298,14 +397,17 @@ export async function loadMomentumSummaryForGame(
 // what the stale-claim check and the month's game count read.
 export const momentumSummaryInsert = {
 	sql: `INSERT INTO momentum_summaries
-	        (game_id, status, attempts, last_error, headline, points,
+	        (game_id, status, attempts, check_failures, retry_after,
+	         last_error, headline, points,
 	         parser_version, momentum_version, prompt_version, model,
 	         created_at, updated_at)
-	      VALUES (?,?,?,?,?,?, ?,?,?,?, ?,?)`,
+	      VALUES (?,?,?,?,?, ?,?,?, ?,?,?,?, ?,?)`,
 	bindings: (r: MomentumSummaryRow) => [
 		r.game_id,
 		r.status,
 		r.attempts,
+		r.check_failures,
+		r.retry_after,
 		r.last_error,
 		r.headline,
 		r.points,

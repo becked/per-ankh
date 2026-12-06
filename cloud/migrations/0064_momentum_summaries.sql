@@ -10,11 +10,21 @@
 --             stored, 'failed' after an attempt that stored none. A conditional
 --             upsert claims the row before the model call, so two first views
 --             at once make one call. A 'pending' row older than the waitUntil
---             limit is an attempt that was cancelled, and the next claim takes
---             it over and records 'cancelled' as its reason.
---   attempts  Claims made. After two failed attempts the game is not tried
---             again. A claim the AI budgets refuse is given back and not
---             counted.
+--             limit is an attempt that was cancelled. The first claim after
+--             its retry_after takes it over and records 'cancelled' as its
+--             reason.
+--   attempts  Claims made. The writes that settle an attempt are guarded on
+--             it. A claim the AI budgets refuse is given back and not counted.
+--   check_failures  Attempts whose reply failed the checks, an unreadable reply
+--             included. After two the game is not tried again. A model error,
+--             a timeout or a cancelled attempt is not counted. A claim under a
+--             different prompt_version or model sets it back to 0 and ignores
+--             retry_after, so a new prompt or model tries the game again.
+--   retry_after  When the next claim may take the row. A failed check sets it
+--             to the time of the failure, so the next view retries. A claim
+--             sets it an hour ahead, and a model error or a timeout sets it an
+--             hour after the failure, so a failed call, a cancelled one
+--             included, waits an hour.
 --   last_error  The last failed attempt's reason. Kept once a later attempt
 --             succeeds, so `./per-ankh admin momentum-summary failures` still
 --             lists the game.
@@ -32,6 +42,8 @@ CREATE TABLE momentum_summaries (
     game_id TEXT PRIMARY KEY REFERENCES games(game_id) ON DELETE CASCADE,
     status TEXT NOT NULL CHECK (status IN ('pending', 'done', 'failed')),
     attempts INTEGER NOT NULL,
+    check_failures INTEGER NOT NULL,
+    retry_after TEXT NOT NULL,
     last_error TEXT,
     headline TEXT,
     points TEXT,

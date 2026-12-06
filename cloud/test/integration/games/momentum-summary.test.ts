@@ -16,6 +16,10 @@ import {
 	momentumSummaryViewPerHour,
 } from "../../../src/momentum-summary/handler";
 import {
+	summaryFailureCountSql,
+	type SummaryFailureCountRow,
+} from "../../../src/momentum-summary/store";
+import {
 	MOMENTUM_SUMMARY_DISABLED_KEY,
 	SUMMARY_MODEL,
 	SUMMARY_PROMPT_VERSION,
@@ -191,6 +195,8 @@ async function statusReads(ip: string): Promise<number> {
 interface Row {
 	status: string;
 	attempts: number;
+	check_failures: number;
+	retry_after: string;
 	last_error: string | null;
 	headline: string | null;
 	points: string | null;
@@ -209,6 +215,47 @@ const settled = (gameId: string) => async (): Promise<boolean> => {
 	const r = await row(gameId);
 	return r != null && r.status !== "pending";
 };
+
+// For a row that is already 'failed' before the view, where settled() would
+// not wait.
+const done = (gameId: string) => async (): Promise<boolean> =>
+	(await row(gameId))?.status === "done";
+
+const PAST = "2020-01-01 00:00:00";
+const FUTURE = "2999-01-01 00:00:00";
+
+// A row as an earlier attempt would have left it. The prompt version and the
+// model default to the current ones, and updated_at to now.
+async function seedRow(
+	gameId: string,
+	r: {
+		status: "pending" | "failed" | "done";
+		attempts: number;
+		checkFailures?: number;
+		retryAfter: string;
+		updatedAt?: string;
+		promptVersion?: number;
+		model?: string;
+	},
+): Promise<void> {
+	await env.SHARE_DB.prepare(
+		`INSERT INTO momentum_summaries
+		   (game_id, status, attempts, check_failures, retry_after,
+		    parser_version, momentum_version, prompt_version, model, updated_at)
+		 VALUES (?, ?, ?, ?, ?, '2.4.0', 2, ?, ?, COALESCE(?, datetime('now')))`,
+	)
+		.bind(
+			gameId,
+			r.status,
+			r.attempts,
+			r.checkFailures ?? 0,
+			r.retryAfter,
+			r.promptVersion ?? SUMMARY_PROMPT_VERSION,
+			r.model ?? SUMMARY_MODEL,
+			r.updatedAt ?? null,
+		)
+		.run();
+}
 
 // For the paths that must do nothing: there is no write to wait for, so this
 // waits out what an attempt would take.
@@ -372,6 +419,7 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		expect(await row(gameId)).toMatchObject({
 			status: "failed",
 			attempts: 1,
+			check_failures: 1,
 			last_error: failed?.last_error,
 		});
 		expect(await aiUsageRows(viewer.userId)).toHaveLength(0);
@@ -379,14 +427,12 @@ describe("GET /v1/games/:id — momentum summary", () => {
 
 	it("records a refused takeover of a cancelled claim as that claim's cancellation", async () => {
 		const gameId = await upload();
-		await env.SHARE_DB.prepare(
-			`INSERT INTO momentum_summaries
-			   (game_id, status, attempts, parser_version, momentum_version,
-			    prompt_version, model, updated_at)
-			 VALUES (?, 'pending', 1, '2.4.0', 2, 1, 'm', '2020-01-01 00:00:00')`,
-		)
-			.bind(gameId)
-			.run();
+		await seedRow(gameId, {
+			status: "pending",
+			attempts: 1,
+			retryAfter: PAST,
+			updatedAt: PAST,
+		});
 		await withAiSpend(
 			"momentum_summary",
 			"start of day",
@@ -404,26 +450,34 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		});
 	});
 
-	it("records a reply that fails the checks, retries on the next view, and stops after two attempts", async () => {
+	it("records a reply that fails the checks, retries on the next view, and stops after two failed checks", async () => {
 		answer = () => toolReply({ headline: "Too few", points: [] });
 		const gameId = await upload();
 
 		await view(gameId, owner);
 		await pollUntil(settled(gameId));
 		const first = await row(gameId);
-		expect(first).toMatchObject({ status: "failed", attempts: 1 });
+		expect(first).toMatchObject({
+			status: "failed",
+			attempts: 1,
+			check_failures: 1,
+		});
 		expect(first?.last_error).toMatch(/^0 points for \d+ stretches$/);
 		expect(first?.headline).toBeNull();
 
 		await view(gameId, viewer);
 		await pollUntil(async () => (await row(gameId))?.attempts === 2);
 		await pollUntil(settled(gameId));
-		expect(await row(gameId)).toMatchObject({ status: "failed", attempts: 2 });
+		expect(await row(gameId)).toMatchObject({
+			status: "failed",
+			attempts: 2,
+			check_failures: 2,
+		});
 		// One ledger row per attempt, each charged to the view that started it.
 		expect(await aiUsageRows(owner.userId)).toHaveLength(1);
 		expect(await aiUsageRows(viewer.userId)).toHaveLength(1);
 
-		// Out of attempts, so the view says none may be running.
+		// Out of failed checks, so the view says none may be running.
 		expect(
 			(await view(gameId, owner)).momentum_summary_pending,
 		).toBeUndefined();
@@ -442,6 +496,7 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		expect(r).toMatchObject({
 			status: "failed",
 			attempts: 1,
+			check_failures: 0,
 			last_error: "model_error: model down",
 		});
 		// The worst case: a token per byte of the request, and the output cap.
@@ -449,6 +504,79 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		expect(charge.feature).toBe("momentum_summary");
 		expect(charge.input_tokens).toBeGreaterThan(3000);
 		expect(charge.output_tokens).toBe(2048);
+	});
+
+	it("does not count a model error, and waits an hour before retrying it", async () => {
+		answer = () => {
+			throw new Error("model down");
+		};
+		const gameId = await upload();
+		await view(gameId, owner);
+		await pollUntil(settled(gameId));
+		const due = await env.SHARE_DB.prepare(
+			`SELECT retry_after > datetime('now', '+59 minutes') AS later
+			 FROM momentum_summaries WHERE game_id = ?`,
+		)
+			.bind(gameId)
+			.first<{ later: number }>();
+		expect(due?.later).toBe(1);
+
+		// Within the hour: no flag and no call. The owner's views, because the
+		// owner's response is never cached.
+		expect(
+			(await view(gameId, owner)).momentum_summary_pending,
+		).toBeUndefined();
+		await idle();
+		expect(calls).toHaveLength(1);
+
+		// Past it: the next view retries, and the error was never counted.
+		answer = passingReply;
+		await env.SHARE_DB.prepare(
+			`UPDATE momentum_summaries SET retry_after = ? WHERE game_id = ?`,
+		)
+			.bind(PAST, gameId)
+			.run();
+		expect((await view(gameId, owner)).momentum_summary_pending).toBe(true);
+		await pollUntil(done(gameId));
+		expect(calls).toHaveLength(2);
+		expect(await row(gameId)).toMatchObject({
+			status: "done",
+			attempts: 2,
+			check_failures: 0,
+		});
+	});
+
+	it("tries a game out of failed checks again under a new prompt version or model", async () => {
+		const oldPrompt = await upload();
+		await seedRow(oldPrompt, {
+			status: "failed",
+			attempts: 2,
+			checkFailures: 2,
+			// Ignored under a new prompt version or model.
+			retryAfter: FUTURE,
+			promptVersion: SUMMARY_PROMPT_VERSION - 1,
+		});
+		const oldModel = await upload();
+		await seedRow(oldModel, {
+			status: "failed",
+			attempts: 2,
+			checkFailures: 2,
+			retryAfter: FUTURE,
+			model: "an-older-model",
+		});
+
+		for (const gameId of [oldPrompt, oldModel]) {
+			expect((await view(gameId, owner)).momentum_summary_pending).toBe(true);
+			await pollUntil(done(gameId));
+			expect(await row(gameId)).toMatchObject({
+				status: "done",
+				attempts: 3,
+				check_failures: 0,
+				prompt_version: SUMMARY_PROMPT_VERSION,
+				model: SUMMARY_MODEL,
+			});
+		}
+		expect(calls).toHaveLength(2);
 	});
 
 	it("makes one model call for two first views at once", async () => {
@@ -460,16 +588,14 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		expect(await row(gameId)).toMatchObject({ status: "done", attempts: 1 });
 	});
 
-	it("takes over a claim left pending past the waitUntil limit and records it as cancelled", async () => {
+	it("takes over a cancelled claim once its hour has passed and records it as cancelled", async () => {
 		const gameId = await upload();
-		await env.SHARE_DB.prepare(
-			`INSERT INTO momentum_summaries
-			   (game_id, status, attempts, parser_version, momentum_version,
-			    prompt_version, model, updated_at)
-			 VALUES (?, 'pending', 1, '2.4.0', 2, 1, 'm', '2020-01-01 00:00:00')`,
-		)
-			.bind(gameId)
-			.run();
+		await seedRow(gameId, {
+			status: "pending",
+			attempts: 1,
+			retryAfter: PAST,
+			updatedAt: PAST,
+		});
 		await view(gameId, owner);
 		await pollUntil(settled(gameId));
 		expect(await row(gameId)).toMatchObject({
@@ -479,17 +605,32 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		});
 	});
 
-	it("leaves a claim that is still running alone", async () => {
+	it("waits out the hour before taking over a cancelled claim", async () => {
 		const gameId = await upload();
-		await env.SHARE_DB.prepare(
-			`INSERT INTO momentum_summaries
-			   (game_id, status, attempts, parser_version, momentum_version,
-			    prompt_version, model)
-			 VALUES (?, 'pending', 1, '2.4.0', 2, 1, 'm')`,
-		)
-			.bind(gameId)
-			.run();
-		await view(gameId, owner);
+		await seedRow(gameId, {
+			status: "pending",
+			attempts: 1,
+			retryAfter: FUTURE,
+			updatedAt: PAST,
+		});
+		expect(
+			(await view(gameId, owner)).momentum_summary_pending,
+		).toBeUndefined();
+		await idle();
+		expect(calls).toHaveLength(0);
+		expect(await row(gameId)).toMatchObject({ status: "pending", attempts: 1 });
+	});
+
+	it("leaves a claim that is still running alone, under an older prompt version too, and flags the view", async () => {
+		const gameId = await upload();
+		await seedRow(gameId, {
+			status: "pending",
+			attempts: 1,
+			retryAfter: FUTURE,
+			promptVersion: SUMMARY_PROMPT_VERSION - 1,
+		});
+		// Flagged, so the view waits for the running attempt's result.
+		expect((await view(gameId, owner)).momentum_summary_pending).toBe(true);
 		await idle();
 		expect(calls).toHaveLength(0);
 		expect(await row(gameId)).toMatchObject({ status: "pending", attempts: 1 });
@@ -520,6 +661,60 @@ describe("GET /v1/games/:id — momentum summary", () => {
 		});
 		expect(res.status).toBeLessThan(300);
 		expect(await row(gameId)).toBeNull();
+	});
+});
+
+describe("admin momentum-summary status: the failed games", () => {
+	it("splits the failed games by whether a later view tries them again", async () => {
+		const countRow = async (): Promise<SummaryFailureCountRow | null> =>
+			env.SHARE_DB.prepare(
+				summaryFailureCountSql(
+					SUMMARY_PROMPT_VERSION,
+					`'${SUMMARY_MODEL.replaceAll("'", "''")}'`,
+				),
+			).first<SummaryFailureCountRow>();
+		expect(await countRow()).toEqual({ will_retry: 0, out_of_tries: 0 });
+
+		// Out of tries.
+		await seedRow(await upload(), {
+			status: "failed",
+			attempts: 2,
+			checkFailures: 2,
+			retryAfter: PAST,
+		});
+		// Tried again: under an older prompt version, below the limit, and
+		// a cancelled claim.
+		await seedRow(await upload(), {
+			status: "failed",
+			attempts: 2,
+			checkFailures: 2,
+			retryAfter: PAST,
+			promptVersion: SUMMARY_PROMPT_VERSION - 1,
+		});
+		await seedRow(await upload(), {
+			status: "failed",
+			attempts: 1,
+			checkFailures: 1,
+			retryAfter: PAST,
+		});
+		await seedRow(await upload(), {
+			status: "pending",
+			attempts: 1,
+			retryAfter: FUTURE,
+			updatedAt: PAST,
+		});
+		// Not failed: running, and done.
+		await seedRow(await upload(), {
+			status: "pending",
+			attempts: 1,
+			retryAfter: FUTURE,
+		});
+		await seedRow(await upload(), {
+			status: "done",
+			attempts: 1,
+			retryAfter: FUTURE,
+		});
+		expect(await countRow()).toEqual({ will_retry: 3, out_of_tries: 1 });
 	});
 });
 

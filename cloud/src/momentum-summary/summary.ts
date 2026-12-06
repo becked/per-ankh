@@ -109,7 +109,8 @@ export const SUMMARY_MAX_OUTPUT_TOKENS = 2048;
 export const SUMMARY_CALL_DEADLINE_MS = 20_000;
 
 // Recorded on every row, so a later regeneration command can select on it.
-// Bump on any edit to the prompt, the tool, the input or the checks.
+// Bump on any edit to the prompt, the tool, the input or the checks. After a
+// bump, a game whose failed checks ran out is tried again (store.ts).
 export const SUMMARY_PROMPT_VERSION = 2;
 
 // Sent as `x-session-affinity`. Every request shares the system prompt, so one

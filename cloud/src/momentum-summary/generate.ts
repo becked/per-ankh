@@ -9,7 +9,7 @@
 //      summary (summaryInputFromBlob). Built from the blob the handler already
 //      decompressed, so an attempt makes no second R2 read.
 //   2. The off switch, a SESSIONS_KV key. A read that throws counts as off.
-//   3. The claim (store.ts), which also enforces the attempt limit and keeps
+//   3. The claim (store.ts), which also enforces the retry rules and keeps
 //      two first views at once to one call.
 //   4. The AI ledger (runMetered, cloud/src/ai-usage.ts): the shared monthly
 //      budget and the summary's own daily ceiling. A refusal gives the claim
@@ -19,8 +19,10 @@
 // Then one model call, bounded by SUMMARY_CALL_DEADLINE_MS so the failure can
 // still be written inside the waitUntil limit, the checks, and the write. A
 // model error, a call past the deadline or a reply that fails the checks
-// stores no text and records the reason. A cancellation that lands before the
-// write leaves the claim pending, and the next claim records it as cancelled.
+// stores no text and records the reason. Only a failed check counts toward
+// the limit; a failed call waits an hour instead (SummaryFailure, store.ts).
+// A cancellation that lands before the write leaves the claim pending, and
+// the next claim records it as cancelled.
 //
 // The ledger is checked after the claim rather than before, because
 // runMetered reserves the call's spend as it checks: a reservation for a view
@@ -170,7 +172,13 @@ async function attempt(
 			reason,
 			ms: Date.now() - started,
 		});
-		await settleSummaryFailed(env.EVENTS_DB, game.gameId, attemptNo, reason);
+		await settleSummaryFailed(
+			env.EVENTS_DB,
+			game.gameId,
+			attemptNo,
+			reason,
+			"call",
+		);
 		return;
 	}
 	if (!metered.ok) {
@@ -210,6 +218,7 @@ async function attempt(
 			game.gameId,
 			attemptNo,
 			outcome.message,
+			"check",
 		);
 	}
 }
