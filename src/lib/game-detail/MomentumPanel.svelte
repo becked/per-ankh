@@ -421,10 +421,8 @@
 		...ECO5.map((y, k): [string, SummaryDim] => [ECO_NAMES[k], yieldDim(y)]),
 	]);
 	// Each nation by its label, as the summary names a side (playerLabels, on
-	// the Worker and here), in the colour the detail view gives its player.
-	const nationColors = $derived(
-		new Map(players.map((p) => [p.label, p.color])),
-	);
+	// the Worker and here), with the player whose crest is drawn before it.
+	const nationPlayers = $derived(new Map(players.map((p) => [p.label, p])));
 	const playerColors = $derived(
 		new Map(players.map((p) => [p.playerId, p.color])),
 	);
@@ -467,13 +465,10 @@
 			: cityOwner(null, city.tribe).color;
 	}
 
-	// A name's colour: a dimension's, a nation's, or the colour of the city's
-	// holder at the turn. "Carthage" is a nation and a city name in
-	// the game's text, and is read as the nation.
+	// A name's colour: a dimension's, or the colour of the city's holder at
+	// the turn.
 	const nameColor = (name: string, turn: number): string | undefined =>
-		SUMMARY_DIMS.get(name)?.color ??
-		nationColors.get(name) ??
-		cityColorAt(name, turn);
+		SUMMARY_DIMS.get(name)?.color ?? cityColorAt(name, turn);
 
 	// Each wonder's name as the game writes it, without its article, longest
 	// first. The summary writes both "The Ziggurat" and "the Ziggurat".
@@ -494,7 +489,7 @@
 		const names = [
 			...new Set([
 				...SUMMARY_DIMS.keys(),
-				...nationColors.keys(),
+				...nationPlayers.keys(),
 				...cityHistory.keys(),
 			]),
 		]
@@ -510,11 +505,12 @@
 		color?: string;
 		wonder?: boolean;
 		dim?: string;
+		player?: DetailPlayer;
 	};
 
-	// The summary's text in parts: each name with its colour (a city's at
-	// `turn`), each wonder's name, each number with the dimension it is a
-	// value of, and the text between. A number belongs to the dimension named
+	// The summary's text in parts: each nation's name with its player, each
+	// other name with its colour (a city's at `turn`), each wonder's name,
+	// each number with the dimension it is a value of, and the text between. A number belongs to the dimension named
 	// nearest before it in its clause, or else the nearest after it ("lost
 	// 1,240 Military Power"). A number in a clause that names no dimension
 	// belongs to none.
@@ -535,7 +531,14 @@
 			if (t.wonder) {
 				parts.push({ text: t.text, wonder: true });
 			} else if (t.name) {
-				parts.push({ text: t.text, color: nameColor(t.text, turn) });
+				// A dimension's name is read first. "Carthage" is a nation and a
+				// city name in the game's text, and is read as the nation.
+				const player = t.dim ? undefined : nationPlayers.get(t.text);
+				parts.push(
+					player
+						? { text: t.text, player }
+						: { text: t.text, color: nameColor(t.text, turn) },
+				);
 			} else {
 				const names = tokens.filter((n) => n.dim && n.clause === t.clause);
 				const owner =
@@ -558,15 +561,24 @@
 </script>
 
 <!-- The summary's text with each dimension's name in the game's colour for
-     it, each nation's in its player's colour, each city's in the colour of
-     its holder at `turn`, and each wonder's in semibold. Each dimension's
+     it, each nation's in semibold after its crest, each city's in the colour
+     of its holder at `turn`, and each wonder's in semibold. Each dimension's
      values follow the game's icon, as the Economy tab draws a yield amount.
-     A value whose sprite does not resolve is drawn bare, because SpriteIcon
-     renders nothing for it. -->
+     A value or nation whose sprite does not resolve is drawn bare, because
+     SpriteIcon renders nothing for it. -->
 {#snippet summaryText(text: string, turn: number)}
 	{#each summaryParts(text, turn) as part, k (k)}{@const sprite = part.dim
 			? SUMMARY_DIMS.get(part.dim)
 			: undefined}{#if part.wonder}<span class="font-semibold">{part.text}</span
+			>{:else if part.player}<span class="whitespace-nowrap font-semibold"
+				>{#if part.player.nation && getSpritePath("crests", part.player.nation)}<span
+						class="mr-[0.2em] inline-flex align-middle"
+						><SpriteIcon
+							category="crests"
+							value={part.player.nation}
+							size={13}
+						/></span
+					>{/if}{part.text}</span
 			>{:else if part.color}<span style:color={part.color}>{part.text}</span
 			>{:else if sprite && getSpritePath(sprite.category, sprite.value)}<span
 				class="whitespace-nowrap"
