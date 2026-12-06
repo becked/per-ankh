@@ -141,6 +141,10 @@
 			: null;
 	});
 
+	// The pinned turning point's tint: its range on the chart and its row in
+	// the summary's list.
+	const PINNED_TINT = toRgba(CHART_ACCENT_COLOR, 0.15);
+
 	// The curve's marks: the 50% midline, the pinned turn in the accent of the
 	// axis pointer's turn label, and the pinned turning point's range. A
 	// category axis reads a number as an index, and `at` and the range are
@@ -170,7 +174,7 @@
 			},
 			markArea: {
 				silent: true,
-				itemStyle: { color: toRgba(CHART_ACCENT_COLOR, 0.15) },
+				itemStyle: { color: PINNED_TINT },
 				data: range ? [[{ xAxis: range.start }, { xAxis: range.end }]] : [],
 			},
 		};
@@ -811,17 +815,28 @@
 											</p>
 										</PanelInset>
 										{#if summary.points.length > 0}
-											<div class="mt-2">
-												{#each summary.points as point (point.start_turn)}
+											<div class="mt-2 rounded-lg bg-surface-raised p-2">
+												{#each summary.points as point, i (point.start_turn)}
 													{@const at = pointIndexAt(point.end_turn)}
+													{#if i > 0}
+														<!-- Spans the sentence column only: the button's
+														     padding, range column and gap, repeated. -->
+														<div
+															class="my-1.5 flex gap-2 px-1"
+															aria-hidden="true"
+														>
+															<span class="w-20 flex-none"></span>
+															<span class="h-px flex-1 bg-tan/20"></span>
+														</div>
+													{/if}
 													<button
 														type="button"
 														onclick={() => (pinned = at)}
 														aria-pressed={pinned === at}
-														class="flex w-full cursor-pointer items-baseline gap-2 rounded-sm px-1 py-0.5 text-left text-xs transition-colors hover:bg-surface-hover {pinned ===
-														at
-															? 'bg-surface-raised'
-															: ''}"
+														class="flex w-full cursor-pointer items-baseline gap-2 rounded-sm px-1 py-0.5 text-left text-xs transition-colors hover:bg-surface-raised-hover"
+														style:background-color={pinned === at
+															? PINNED_TINT
+															: undefined}
 													>
 														<span
 															class="w-20 flex-none font-mono tabular-nums text-tan"
