@@ -924,12 +924,34 @@ describe("summaryInputFromBlob", () => {
 		);
 		expect(holder).toHaveLength(1);
 		expect(holder[0].text).toContain(
-			"What happened: Carthage took the lead at T23 and kept it.",
+			"What happened: Carthage took the lead at T23 and kept it to the end.",
 		);
 		for (const stretch of input.stretches) {
 			if (stretch !== holder[0])
 				expect(stretch.text).not.toMatch(/took the lead/);
 		}
+	});
+
+	it("says how long a lead lost later in the game lasted, as the runs count it", () => {
+		// Side 1 falls back from T33, which hands the lead back to Rome.
+		const input = summaryInputFromBlob(
+			blobOf(
+				[seat(0, "alice", "NATION_ROME"), seat(1, "bob", "NATION_CARTHAGE")],
+				40,
+				(player, turn) =>
+					catchUp(player, turn) - (player === 1 && turn >= 33 ? 20 : 0),
+			),
+		)!;
+		expect(input.message).toContain(
+			"Who was ahead, counting a new leader once it stayed ahead 5 turns: Rome from the start (21 turns), then Carthage (10 turns), then Rome to the end (8 turns).",
+		);
+		const lines = input.stretches.map((stretch) => stretch.text.split("\n")[2]);
+		expect(lines).toContain(
+			"What happened: Carthage took the lead at T23 and held it for 10 turns.",
+		);
+		expect(lines).toContain(
+			"What happened: Rome took the lead at T33 and kept it to the end.",
+		);
 	});
 
 	it("gives a stretch its named dimensions by the panel's names, each side's numbers and the side that moved them, and no percentages", () => {

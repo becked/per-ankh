@@ -120,7 +120,7 @@ export const SUMMARY_CALL_DEADLINE_MS = 20_000;
 // Recorded on every row, so a later regeneration command can select on it.
 // Bump on any edit to the prompt, the tool, the input or the checks. After a
 // bump, a game whose failed checks ran out is tried again (store.ts).
-export const SUMMARY_PROMPT_VERSION = 4;
+export const SUMMARY_PROMPT_VERSION = 5;
 
 // Sent as `x-session-affinity`. Every request shares the system prompt, so one
 // key for all of them gives the prefix cache a chance to hit.
@@ -784,25 +784,38 @@ function rowLine(row: StretchRow): string {
 	return `- ${turns} ${row.kind}: ${who}${row.text}`;
 }
 
+// A lead run's length, as the headline's runs and a stretch's lead change
+// both write it: "24 turns".
+function runLength(r: LeadRun): string {
+	const turns = r.endTurn - r.startTurn + 1;
+	return `${turns} turn${turns === 1 ? "" : "s"}`;
+}
+
 /**
  * A stretch's direction in plain words, written here rather than by the model,
  * which given the facts alone wrote figures of speech ("turned the tables",
  * "pushed back on the numbers"). One of three, read off the lead runs:
- *   * a lasting lead change inside the stretch: "Greece took the lead at T14
- *     and kept it", each change in turn when there are more (1 of 229
- *     stretches in the 58 two-human saves has more than one, and 72 have
- *     one);
+ *   * a lasting lead change inside the stretch: "Greece took the lead at T33
+ *     and held it for 24 turns", each change in turn when there are more (1
+ *     of 229 stretches in the 58 two-human saves has more than one, and 72
+ *     have one);
  *   * the side the stretch moved toward ahead throughout: "Greece extended its
  *     lead" (98);
  *   * that side behind throughout: "Aksum closed the gap but Greece stayed
  *     ahead" (58).
  * Whoever holds the lead at the stretch's end holds the last change inside it,
- * so "kept it" holds to the end of the stretch.
+ * so that change's run is the one that goes on past the stretch. Its length
+ * is given as the headline's runs give it, or "kept it to the end" for the
+ * last run. Written as "kept it" alone, a sentence read as the rest of the
+ * game. Of the 73 stretches with a change, the leader keeps it to the end in
+ * 42 and loses it in 31. In 25 of those it is lost in a later stretch. In 6
+ * it is lost outside every stretch, where no sentence says so.
  */
 function whatHappened(
 	stretch: Omit<SummaryStretch, "text">,
 	label: (side: "a" | "b") => string,
 	leadChanges: readonly LeadRun[],
+	finalTurn: number,
 ): string {
 	const s = stretch.swing;
 	const gainer: "a" | "b" = s.pEnd >= s.pStart ? "a" : "b";
@@ -811,7 +824,12 @@ function whatHappened(
 			(r, i) =>
 				`${label(r.aAhead ? "a" : "b")} took ${i === 0 ? "the lead" : "it back"} at T${r.startTurn}`,
 		);
-		return `${changes.join(", ")} and kept it.`;
+		const last = leadChanges[leadChanges.length - 1];
+		const held =
+			last.endTurn === finalTurn
+				? "kept it to the end"
+				: `held it for ${runLength(last)}`;
+		return `${changes.join(", ")} and ${held}.`;
 	}
 	const leader: "a" | "b" = stretch.points[0].aAhead ? "a" : "b";
 	return leader === gainer
@@ -824,6 +842,7 @@ function stretchText(
 	stretch: Omit<SummaryStretch, "text">,
 	sides: { a: SummarySide; b: SummarySide },
 	leadChanges: readonly LeadRun[],
+	finalTurn: number,
 ): string {
 	const s = stretch.swing;
 	const label = (side: "a" | "b"): string => sides[side].label;
@@ -846,7 +865,7 @@ function stretchText(
 	return [
 		`## Stretch ${n}: T${s.startTurn} to T${s.endTurn}`,
 		`Ahead at T${s.startTurn}: ${ahead(stretch.points[0])}. Ahead at T${s.endTurn}: ${ahead(stretch.points[stretch.points.length - 1])}.`,
-		`What happened: ${whatHappened(stretch, label, leadChanges)}`,
+		`What happened: ${whatHappened(stretch, label, leadChanges, finalTurn)}`,
 		...changes,
 		...numbers,
 		"Events:",
@@ -984,7 +1003,7 @@ export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 			);
 		return {
 			...partial,
-			text: stretchText(i + 1, partial, { a, b }, leadChanges),
+			text: stretchText(i + 1, partial, { a, b }, leadChanges, finalTurn),
 		};
 	});
 
@@ -998,8 +1017,6 @@ export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 	// test-data/saves/.
 	const runsText = runs
 		.map((r, k) => {
-			const turns = r.endTurn - r.startTurn + 1;
-			const count = `${turns} turn${turns === 1 ? "" : "s"}`;
 			const end = r.endTurn === finalTurn ? "the end" : `T${r.endTurn}`;
 			const span =
 				runs.length === 1
@@ -1009,7 +1026,7 @@ export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 						: k === runs.length - 1
 							? ` to ${end}`
 							: "";
-			return `${k > 0 ? "then " : ""}${r.aAhead ? a.label : b.label}${span} (${count})`;
+			return `${k > 0 ? "then " : ""}${r.aAhead ? a.label : b.label}${span} (${runLength(r)})`;
 		})
 		.join(", ");
 	const lastChange =
