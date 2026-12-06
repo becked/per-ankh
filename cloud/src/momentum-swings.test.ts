@@ -10,6 +10,7 @@ import {
 	MAX_SWINGS,
 	momentumSwings,
 	SWING_HOLD,
+	SWING_SPAN,
 } from "./momentum-swings";
 
 const DIMS = ["growth", "orders", "science", "eco", "mil"] as const;
@@ -38,6 +39,10 @@ const held = (levels: readonly number[]): number[] =>
 
 const ends = (curve: MomentumCurve): [number, number][] =>
 	momentumSwings(curve).map((s) => [s.startTurn, s.endTurn]);
+
+// `n` points rising 0.002 a turn from `from`.
+const drift = (from: number, n: number): number[] =>
+	Array.from({ length: n }, (_, k) => from + 0.002 * k);
 
 describe("momentumSwings — legs", () => {
 	it("finds none on a curve that never moves 15 points from its first point and holds there", () => {
@@ -95,6 +100,37 @@ describe("momentumSwings — legs", () => {
 	});
 });
 
+describe("momentumSwings — stretches", () => {
+	it(`splits a leg longer than ${SWING_SPAN} turns at its steepest stretch, and lets the rest compete`, () => {
+		// One leg from T2 to T27: 40 points by T4, 4 more by T24, then 26 more
+		// by T27. The largest move over 15 turns is T2 → T17.
+		const ps = [0.2, 0.4, ...drift(0.6, 21), 0.7, 0.8, 0.9];
+		expect(ends(curveOf(ps))).toEqual([
+			[2, 17],
+			[17, 27],
+		]);
+	});
+
+	it("drops what is left of a leg when it moves less than 15 points", () => {
+		// T17 to the leg's end at T24 moves 1.4 points.
+		const ps = [0.2, 0.4, ...drift(0.6, 21)];
+		expect(ends(curveOf(ps))).toEqual([[2, 17]]);
+	});
+
+	it("never reports a turn-back inside a leg as a stretch", () => {
+		// The 22.6-point drop at T18 lasts one turn, so it stays inside the leg.
+		// What is left after T17 is split in the leg's direction: T17 → T18
+		// moves against it and is dropped.
+		const ps = [0.2, 0.4, ...drift(0.6, 14), 0.4, ...drift(0.63, 15)];
+		const swings = momentumSwings(curveOf(ps));
+		expect(swings.map((s) => [s.startTurn, s.endTurn])).toEqual([
+			[2, 17],
+			[18, 33],
+		]);
+		expect(swings.every((s) => s.pEnd > s.pStart)).toBe(true);
+	});
+});
+
 describe("momentumSwings — selection", () => {
 	it(`keeps the ${MAX_SWINGS} largest moves and returns them in turn order`, () => {
 		// Seven legs, never below 50%: 17, 20, 40, 36, 18, 24 and 32 points.
@@ -109,7 +145,7 @@ describe("momentumSwings — selection", () => {
 		]);
 	});
 
-	it("puts the leg holding the final lasting lead change in last place", () => {
+	it("puts the stretch holding the final lasting lead change in last place", () => {
 		// Six legs of 43 to 45 points below 50%, then 19 points down and a
 		// 25-point rise that crosses 50% at T18 and stays above to the end.
 		const ps = held([0.45, 0.02, 0.47, 0.03, 0.48, 0.04, 0.49, 0.3, 0.55]);
@@ -131,7 +167,7 @@ describe("momentumSwings — selection", () => {
 		]);
 	});
 
-	it("flags no leg when the curve never crosses 50%", () => {
+	it("flags no stretch when the curve never crosses 50%", () => {
 		const ps = held([0.7, 0.52, 0.9]);
 		const swings = momentumSwings(curveOf(ps));
 		expect(swings.length).toBeGreaterThan(0);

@@ -3,10 +3,10 @@
 // momentum panel on a two-human game's Overview tab, written once by a Workers
 // AI model and stored (store.ts).
 //
-// The stretches are the swing selector's legs (momentum-swings.ts). They run
-// end to end over most games, so read in order the sentences are a summary of
-// the game. For each one the model reads which side was ahead at both ends,
-// and what happened in it, read off the lead runs (leadRuns); the dimension
+// The stretches are the swing selector's picks (momentum-swings.ts), in turn
+// order, so read in order the sentences are a summary of the game. For each
+// one the model reads which side was ahead at both ends, and what happened in
+// it, read off the lead runs (leadRuns); the dimension
 // that moved the curve most toward the side that gained, by the panel's name
 // (namedDims), with the values at both ends of the side whose change moved it
 // more (legNumbers); and the panel's turn
@@ -118,7 +118,7 @@ export const SUMMARY_CALL_DEADLINE_MS = 20_000;
 // Recorded on every row, so a later regeneration command can select on it.
 // Bump on any edit to the prompt, the tool, the input or the checks. After a
 // bump, a game whose failed checks ran out is tried again (store.ts).
-export const SUMMARY_PROMPT_VERSION = 2;
+export const SUMMARY_PROMPT_VERSION = 3;
 
 // Sent as `x-session-affinity`. Every request shares the system prompt, so one
 // key for all of them gives the prefix cache a chance to hit.
@@ -628,9 +628,9 @@ export function legRows(
  * way too, the one with the largest share. A share can move toward the gainer
  * while the number moves against it, because a dimension's weight and
  * per-turn scale shift over the game; then no side's change moved it, and
- * there is no side for a sentence to name. In 6 of the 198 selected legs in
- * test-data/saves/ the largest share's number moved against the gainer, 5 of
- * them military power, and the leg names the next one. Every leg names one.
+ * there is no side for a sentence to name. In 1 of the 229 selected stretches
+ * in test-data/saves/ the largest share's number moved against the gainer,
+ * military power, and the stretch names the next one. Every stretch names one.
  */
 export function namedDims(
 	swing: MomentumSwing,
