@@ -10,6 +10,7 @@
 	import type { GameReligion } from "$lib/types/GameReligion";
 	import type { PlayerWonder } from "$lib/types/PlayerWonder";
 	import type { EventLog } from "$lib/types/EventLog";
+	import type { TileOwnershipEntry } from "$lib/parser/types";
 	import { page } from "$app/state";
 	import {
 		cloudApi,
@@ -42,6 +43,7 @@
 		currentLaws,
 		unitsProduced,
 		cityStatistics,
+		tileOwnershipHistory,
 		victoryPoints,
 		victoryPointsEnabled,
 		improvementData,
@@ -63,6 +65,9 @@
 		currentLaws: PlayerLaw[];
 		unitsProduced: PlayerUnitProduced[];
 		cityStatistics: CityStatistics;
+		// Who held each tile when: the momentum summary colours a city it
+		// names by its holder at the stretch's turn.
+		tileOwnershipHistory: TileOwnershipEntry[];
 		// Each seat's end-state victory-point total, keyed by player id — what
 		// the Victory Points bar below reads. Null where the blob cannot answer
 		// (victory-points.ts), which falls the bar back to the recorded series.
@@ -465,6 +470,9 @@
 			curve={momentum}
 			a={duelists[0]}
 			b={duelists[1]}
+			{players}
+			cities={cityStatistics.cities}
+			{tileOwnershipHistory}
 			{eventLogs}
 			{summary}
 		/>

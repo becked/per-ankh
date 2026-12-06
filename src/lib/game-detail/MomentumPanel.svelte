@@ -8,7 +8,14 @@
 	import { fade } from "svelte/transition";
 	import type { ChartOption, ECharts, LineSeriesOption } from "$lib/echarts";
 	import type { EventLog } from "$lib/types/EventLog";
+	import type { CityInfo } from "$lib/types/CityInfo";
 	import type { MomentumSummary } from "$lib/api-cloud";
+	import {
+		ownershipChangeTurn,
+		type TileOwnershipEntry,
+	} from "$lib/parser/types";
+	import { cityName } from "$lib/utils/formatting";
+	import { escapeRegExp } from "$lib/utils/regex";
 	import {
 		CHART_THEME,
 		CHART_REFERENCE_LINE_COLOR,
@@ -29,6 +36,7 @@
 		type SummaryRow,
 	} from "./momentum-rows";
 	import {
+		cityOwner,
 		getSpritePath,
 		type DetailPlayer,
 		type SpriteCategory,
@@ -40,6 +48,9 @@
 		curve,
 		a,
 		b,
+		players,
+		cities,
+		tileOwnershipHistory,
 		eventLogs = [],
 		summary = null,
 	}: {
@@ -47,6 +58,12 @@
 		/** The two duellists, curve orientation: p = P(`a` wins). */
 		a: DetailPlayer;
 		b: DetailPlayer;
+		/** Every player, `a` and `b` among them: the nations the summary names. */
+		players: DetailPlayer[];
+		/** The cities the summary names. */
+		cities: CityInfo[];
+		/** Who held each city's tile when, for a city's holder at a turn. */
+		tileOwnershipHistory: TileOwnershipEntry[];
 		eventLogs?: EventLog[];
 		/** The Worker's written summary (issue #406); null shows none. */
 		summary?: MomentumSummary | null;
@@ -397,29 +414,97 @@
 		],
 		...ECO5.map((y, k): [string, SummaryDim] => [ECO_NAMES[k], yieldDim(y)]),
 	]);
-	// A dimension's name (group 1) or a number as the Worker writes one
-	// (1,140 or 28.0). The \b before the number skips a turn such as T107.
-	const SUMMARY_TOKEN = new RegExp(
-		`\\b(${[...SUMMARY_DIMS.keys()].join("|")})\\b|\\b\\d+(?:,\\d{3})*(?:\\.\\d+)?\\b`,
-		"g",
+	// Each nation by its label, as the summary names a side (playerLabels, on
+	// the Worker and here), in the colour the detail view gives its player.
+	const nationColors = $derived(
+		new Map(players.map((p) => [p.label, p.color])),
 	);
+	const playerColors = $derived(
+		new Map(players.map((p) => [p.playerId, p.color])),
+	);
+
+	// Each city by its name as the game writes it, with its tile's changes of
+	// hands in turn order and the tribe holding it at save time. A blob parsed
+	// before PARSER_VERSION 2.20.0 has no tile_xml_id, so its cities have no
+	// holder to colour.
+	const cityHistory = $derived.by(() => {
+		const tiles = new Set(cities.map((c) => c.tile_xml_id));
+		const rows = tileOwnershipHistory
+			.filter((e) => tiles.has(e.tile_xml_id))
+			.sort((x, y) => x.turn - y.turn);
+		return new Map(
+			cities.map((c) => [
+				cityName(c.city_name),
+				{
+					rows: rows.filter((e) => e.tile_xml_id === c.tile_xml_id),
+					tribe: c.tribe,
+				},
+			]),
+		);
+	});
+
+	// The colour of a city's holder at a turn, by its tile's last change of
+	// hands by then, as the city card reads it. A player's city takes the
+	// player's colour. A city no player holds takes the colour of the tribe
+	// holding it at save time, because <Tribe> is a current value and not a
+	// history (City.cs:1263); the city card names every such span the same
+	// way. A city not yet founded has no holder.
+	function cityColorAt(name: string, turn: number): string | undefined {
+		const city = cityHistory.get(name);
+		const held = city?.rows
+			.filter((e) => ownershipChangeTurn(e.turn) <= turn)
+			.at(-1);
+		if (city == null || held == null) return undefined;
+		return held.owner_player_xml_id != null
+			? playerColors.get(held.owner_player_xml_id)
+			: cityOwner(null, city.tribe).color;
+	}
+
+	// A name's colour: a dimension's, a nation's, or the colour of the city's
+	// holder at the turn. "Carthage" is a nation and a city name in
+	// the game's text, and is read as the nation.
+	const nameColor = (name: string, turn: number): string | undefined =>
+		SUMMARY_DIMS.get(name)?.color ??
+		nationColors.get(name) ??
+		cityColorAt(name, turn);
+
+	// A name (group 1): a dimension's, a nation's or a city's, longest first so
+	// "Greece (Moroten)" is not read as "Greece". Bounded by any letter, so
+	// "Āmul" matches where \b would not. Or a number as the Worker writes one
+	// (1,140 or 28.0); the \b before it skips a turn such as T107.
+	const summaryToken = $derived.by(() => {
+		const names = [
+			...new Set([
+				...SUMMARY_DIMS.keys(),
+				...nationColors.keys(),
+				...cityHistory.keys(),
+			]),
+		]
+			.sort((x, y) => y.length - x.length)
+			.map(escapeRegExp);
+		return new RegExp(
+			`(?<![\\p{L}\\p{N}])(${names.join("|")})(?![\\p{L}\\p{N}])|\\b\\d+(?:,\\d{3})*(?:\\.\\d+)?\\b`,
+			"gu",
+		);
+	});
 	// A clause ends at punctuation before a space, so the comma in 1,140 and
 	// the point in 28.0 do not end one.
 	const CLAUSE_END = /[,;:.!?](?=\s|$)/g;
 
-	type SummaryPart = { text: string; name?: boolean; dim?: string };
+	type SummaryPart = { text: string; color?: string; dim?: string };
 
-	// The summary's text in parts: each dimension's name, each number with the
-	// dimension it is a value of, and the text between. A number belongs to
-	// the name nearest before it in its clause, or else the nearest after it
-	// ("lost 1,240 Military Power"). A number in a clause that names no
-	// dimension belongs to none.
-	function summaryParts(text: string): SummaryPart[] {
+	// The summary's text in parts: each name with its colour (a city's at
+	// `turn`), each number with the dimension it is a value of, and the text
+	// between. A number belongs to the dimension named nearest before it in
+	// its clause, or else the nearest after it ("lost 1,240 Military Power").
+	// A number in a clause that names no dimension belongs to none.
+	function summaryParts(text: string, turn: number): SummaryPart[] {
 		const ends = [...text.matchAll(CLAUSE_END)].map((m) => m.index);
-		const tokens = [...text.matchAll(SUMMARY_TOKEN)].map((m) => ({
+		const tokens = [...text.matchAll(summaryToken)].map((m) => ({
 			at: m.index,
 			text: m[0],
 			name: m[1] != null,
+			dim: SUMMARY_DIMS.has(m[0]),
 			clause: ends.filter((e) => e < m.index).length,
 		}));
 		const parts: SummaryPart[] = [];
@@ -427,9 +512,9 @@
 		for (const t of tokens) {
 			if (t.at > last) parts.push({ text: text.slice(last, t.at) });
 			if (t.name) {
-				parts.push({ text: t.text, name: true });
+				parts.push({ text: t.text, color: nameColor(t.text, turn) });
 			} else {
-				const names = tokens.filter((n) => n.name && n.clause === t.clause);
+				const names = tokens.filter((n) => n.dim && n.clause === t.clause);
 				const owner =
 					names.filter((n) => n.at < t.at).at(-1) ??
 					names.find((n) => n.at > t.at);
@@ -450,14 +535,15 @@
 </script>
 
 <!-- The summary's text with each dimension's name in the game's colour for
-     it, and each of its values after the game's icon, as the Economy tab
-     draws a yield amount. A value whose sprite does not resolve is drawn
-     bare, because SpriteIcon renders nothing for it. -->
-{#snippet summaryText(text: string)}
-	{#each summaryParts(text) as part, k (k)}{@const sprite = part.dim
+     it, each nation's in its player's colour, and each city's in the colour
+     of its holder at `turn`. Each dimension's values follow the game's icon,
+     as the Economy tab draws a yield amount. A value whose sprite does not
+     resolve is drawn bare, because SpriteIcon renders nothing for it. -->
+{#snippet summaryText(text: string, turn: number)}
+	{#each summaryParts(text, turn) as part, k (k)}{@const sprite = part.dim
 			? SUMMARY_DIMS.get(part.dim)
-			: undefined}{#if part.name}<span
-				style:color={SUMMARY_DIMS.get(part.text)?.color}>{part.text}</span
+			: undefined}{#if part.color}<span style:color={part.color}
+				>{part.text}</span
 			>{:else if sprite && getSpritePath(sprite.category, sprite.value)}<span
 				class="whitespace-nowrap"
 				><span class="mr-1 inline-flex align-middle" title={part.dim}
@@ -696,7 +782,10 @@
 									>
 										<PanelInset>
 											<p class="text-sm text-bright">
-												{@render summaryText(summary.headline)}
+												{@render summaryText(
+													summary.headline,
+													curve.points[curve.points.length - 1].turn,
+												)}
 											</p>
 										</PanelInset>
 										{#if summary.points.length > 0}
@@ -717,7 +806,10 @@
 															>T{point.start_turn}–T{point.end_turn}</span
 														>
 														<span class="text-bright"
-															>{@render summaryText(point.sentence)}</span
+															>{@render summaryText(
+																point.sentence,
+																point.end_turn,
+															)}</span
 														>
 													</button>
 												{/each}

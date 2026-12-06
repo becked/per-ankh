@@ -1,3 +1,4 @@
+import { CITY_NAMES } from "../generated/city-names";
 import { COGNOMENS } from "../generated/cognomens";
 import { NAME_TEXT } from "../generated/name-text";
 import { NATION_NAMES } from "../generated/nation-names";
@@ -188,6 +189,23 @@ export function traitName(trait: string | null | undefined): string {
 	return (
 		(trait ? TRAIT_NAMES[trait] : undefined) ?? formatEnum(trait, "TRAIT_")
 	);
+}
+
+/**
+ * The name Old World gives a city, as `City.getName` (`City.cs:4304`) does:
+ * the text of its `CITYNAME_*` token, or else the custom name the save writes
+ * in its place.
+ *
+ * The token's text is not its title-cased id for 61 of the 611: `CITYNAME_ATHENS`
+ * is "Athenai" and `CITYNAME_PER_AMUN` is "Per-Amun". The baked table carries
+ * those, and `formatEnum` covers the rest. A custom name is no token, and is
+ * shown as written: 220 of the 2,531 cities in test-data/saves/ carry one
+ * ("Hippo Regius").
+ */
+export function cityName(city: string): string {
+	return city.startsWith("CITYNAME_")
+		? (CITY_NAMES[city] ?? formatEnum(city, "CITYNAME_"))
+		: city;
 }
 
 /**

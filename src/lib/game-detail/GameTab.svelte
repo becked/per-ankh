@@ -175,6 +175,7 @@
 		currentLaws={game.current_laws}
 		unitsProduced={game.units_produced}
 		cityStatistics={game.city_statistics}
+		tileOwnershipHistory={game.tile_ownership_history}
 		{victoryPoints}
 		{victoryPointsEnabled}
 		improvementData={game.improvement_data}

@@ -137,6 +137,11 @@ npm run bake:trait-names       # trait-names.ts (TRAIT_NAMES override table — 
                                # instead of getting an empty one; the only name baker that
                                # resolves a link() against another info table, since
                                # TRAIT_ENVOY_TO_THE_HUNS names a tribe)
+npm run bake:city-names        # city-names.ts (CITY_NAMES override table — 61 of the 611
+                               # city names, read through cityName(); self-contained like
+                               # bake:trait-names. The game's name is what its event log
+                               # writes, so the momentum summary's city names match it and
+                               # not formatEnum: CITYNAME_ATHENS is "Athenai")
 npm run bake:wonders           # wonders.ts (src/ AND cloud/src/)
 npm run bake:victory-points    # victory-points.ts (every term of `Player.countVP` —
                                # culture tier, and the improvements/techs/projects
@@ -169,7 +174,7 @@ npm run bake:finalize          # Emits committed manifest TS modules + reconcile
 npm run bake:all               # Every baker above except owtt + momentum, then finalize
 ```
 
-`bake:all` runs 38 of the 41 bakers above, then `finalize`. The fences above group them by route, not by run order — which lives only in the `bake:all` chain in `package.json`, where a new baker goes at the position it needs to run. It deliberately omits `bake:owtt`, `bake:momentum` and `bake:card-fonts` — rerun those by hand when their sources change. Membership doesn't follow from what a baker reads: `bake:atlas-pool` needs an owtournamentatlas checkout and is in `bake:all`, while `bake:owtt` needs one of its own and isn't — so a new baker records its choice here either way. Separately, `bake:favicon` / `bake:og` generate site icons and OG images, and the UX-review bundle under `docs/ux-review/` is captured by `./per-ankh ux-review` (a CLI command, not an npm script).
+`bake:all` runs 42 of the 45 bakers above, then `finalize`. The fences above group them by route, not by run order — which lives only in the `bake:all` chain in `package.json`, where a new baker goes at the position it needs to run. It deliberately omits `bake:owtt`, `bake:momentum` and `bake:card-fonts` — rerun those by hand when their sources change. Membership doesn't follow from what a baker reads: `bake:atlas-pool` needs an owtournamentatlas checkout and is in `bake:all`, while `bake:owtt` needs one of its own and isn't — so a new baker records its choice here either way. Separately, `bake:favicon` / `bake:og` generate site icons and OG images, and the UX-review bundle under `docs/ux-review/` is captured by `./per-ankh ux-review` (a CLI command, not an npm script).
 
 ## Adding a name-override table
 
