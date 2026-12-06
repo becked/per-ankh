@@ -26,6 +26,7 @@
 		MILITARY_POWER_COLOR,
 		YIELD_COLORS,
 	} from "$lib/generated/yield-colors";
+	import { WONDER_CULTURE_PREREQ } from "$lib/generated/wonders";
 	import Chart from "$lib/Chart.svelte";
 	import { ECO5, type MomentumCurve, type MomentumPoint } from "./momentum";
 	import {
@@ -38,6 +39,7 @@
 	import {
 		cityOwner,
 		getSpritePath,
+		improvementDisplayName,
 		type DetailPlayer,
 		type SpriteCategory,
 	} from "./helpers";
@@ -468,10 +470,21 @@
 		nationColors.get(name) ??
 		cityColorAt(name, turn);
 
+	// Each wonder's name as the game writes it, without its article, longest
+	// first. The summary writes both "The Ziggurat" and "the Ziggurat".
+	const WONDER_NAMES = Object.keys(WONDER_CULTURE_PREREQ)
+		.map((w) => improvementDisplayName(w).replace(/^The /, ""))
+		.sort((x, y) => y.length - x.length)
+		.map(escapeRegExp)
+		.join("|");
+
 	// A name (group 1): a dimension's, a nation's or a city's, longest first so
-	// "Greece (Moroten)" is not read as "Greece". Bounded by any letter, so
-	// "Āmul" matches where \b would not. Or a number as the Worker writes one
-	// (1,140 or 28.0); the \b before it skips a turn such as T107.
+	// "Greece (Moroten)" is not read as "Greece". Or a wonder's (group 2), with
+	// "The" when the summary capitalises it. A name is tried first, so a city
+	// the game names like a wonder ("Heliopolis") is read as the city unless
+	// "The" comes before it. Both are bounded by any letter, so "Āmul" matches
+	// where \b would not. Or a number as the Worker writes one (1,140 or
+	// 28.0); the \b before it skips a turn such as T107.
 	const summaryToken = $derived.by(() => {
 		const names = [
 			...new Set([
@@ -483,7 +496,7 @@
 			.sort((x, y) => y.length - x.length)
 			.map(escapeRegExp);
 		return new RegExp(
-			`(?<![\\p{L}\\p{N}])(${names.join("|")})(?![\\p{L}\\p{N}])|\\b\\d+(?:,\\d{3})*(?:\\.\\d+)?\\b`,
+			`(?<![\\p{L}\\p{N}])(?:(${names.join("|")})|((?:The )?(?:${WONDER_NAMES})))(?![\\p{L}\\p{N}])|\\b\\d+(?:,\\d{3})*(?:\\.\\d+)?\\b`,
 			"gu",
 		);
 	});
@@ -491,10 +504,15 @@
 	// the point in 28.0 do not end one.
 	const CLAUSE_END = /[,;:.!?](?=\s|$)/g;
 
-	type SummaryPart = { text: string; color?: string; dim?: string };
+	type SummaryPart = {
+		text: string;
+		color?: string;
+		wonder?: boolean;
+		dim?: string;
+	};
 
 	// The summary's text in parts: each name with its colour (a city's at
-	// `turn`), each number with the dimension it is a value of, and the text
+	// `turn`), each wonder's name, each number with the dimension it is a value of, and the text
 	// between. A number belongs to the dimension named nearest before it in
 	// its clause, or else the nearest after it ("lost 1,240 Military Power").
 	// A number in a clause that names no dimension belongs to none.
@@ -504,6 +522,7 @@
 			at: m.index,
 			text: m[0],
 			name: m[1] != null,
+			wonder: m[2] != null,
 			dim: SUMMARY_DIMS.has(m[0]),
 			clause: ends.filter((e) => e < m.index).length,
 		}));
@@ -511,7 +530,9 @@
 		let last = 0;
 		for (const t of tokens) {
 			if (t.at > last) parts.push({ text: text.slice(last, t.at) });
-			if (t.name) {
+			if (t.wonder) {
+				parts.push({ text: t.text, wonder: true });
+			} else if (t.name) {
 				parts.push({ text: t.text, color: nameColor(t.text, turn) });
 			} else {
 				const names = tokens.filter((n) => n.dim && n.clause === t.clause);
@@ -535,15 +556,16 @@
 </script>
 
 <!-- The summary's text with each dimension's name in the game's colour for
-     it, each nation's in its player's colour, and each city's in the colour
-     of its holder at `turn`. Each dimension's values follow the game's icon,
-     as the Economy tab draws a yield amount. A value whose sprite does not
-     resolve is drawn bare, because SpriteIcon renders nothing for it. -->
+     it, each nation's in its player's colour, each city's in the colour of
+     its holder at `turn`, and each wonder's in semibold. Each dimension's
+     values follow the game's icon, as the Economy tab draws a yield amount.
+     A value whose sprite does not resolve is drawn bare, because SpriteIcon
+     renders nothing for it. -->
 {#snippet summaryText(text: string, turn: number)}
 	{#each summaryParts(text, turn) as part, k (k)}{@const sprite = part.dim
 			? SUMMARY_DIMS.get(part.dim)
-			: undefined}{#if part.color}<span style:color={part.color}
-				>{part.text}</span
+			: undefined}{#if part.wonder}<span class="font-semibold">{part.text}</span
+			>{:else if part.color}<span style:color={part.color}>{part.text}</span
 			>{:else if sprite && getSpritePath(sprite.category, sprite.value)}<span
 				class="whitespace-nowrap"
 				><span class="mr-1 inline-flex align-middle" title={part.dim}
