@@ -15,6 +15,10 @@
 		CHART_ACCENT_COLOR,
 	} from "$lib/config";
 	import { toRgba } from "$lib/utils/color";
+	import {
+		MILITARY_POWER_COLOR,
+		YIELD_COLORS,
+	} from "$lib/generated/yield-colors";
 	import Chart from "$lib/Chart.svelte";
 	import { ECO5, type MomentumCurve, type MomentumPoint } from "./momentum";
 	import {
@@ -372,26 +376,70 @@
 		),
 	);
 
-	// The game's icon for each dimension's name in the summary. The summary's
+	// Each dimension the summary names: the game's icon, drawn before the
+	// dimension's values, and the colour its name is written in. The summary's
 	// checks hold a sentence to these exact names.
-	const DIM_SPRITES: ReadonlyMap<
-		string,
-		{ category: SpriteCategory; value: string }
-	> = new Map([
-		[DIM_NAMES.growth, { category: "yields", value: "YIELD_GROWTH" }],
-		[DIM_NAMES.orders, { category: "yields", value: "YIELD_ORDERS" }],
-		[DIM_NAMES.science, { category: "yields", value: "YIELD_SCIENCE" }],
+	type SummaryDim = { category: SpriteCategory; value: string; color: string };
+	const YIELD_COLOR: Readonly<Record<string, string>> = YIELD_COLORS;
+	const yieldDim = (y: string): SummaryDim => ({
+		category: "yields",
+		value: y,
+		color: YIELD_COLOR[y],
+	});
+	const SUMMARY_DIMS: ReadonlyMap<string, SummaryDim> = new Map([
+		[DIM_NAMES.growth, yieldDim("YIELD_GROWTH")],
+		[DIM_NAMES.orders, yieldDim("YIELD_ORDERS")],
+		[DIM_NAMES.science, yieldDim("YIELD_SCIENCE")],
 		// The icon the Overview's Military Power column draws.
-		[DIM_NAMES.mil, { category: "icons", value: "MILITARY" }],
-		...ECO5.map(
-			(y, k): [string, { category: SpriteCategory; value: string }] => [
-				ECO_NAMES[k],
-				{ category: "yields", value: y },
-			],
-		),
+		[
+			DIM_NAMES.mil,
+			{ category: "icons", value: "MILITARY", color: MILITARY_POWER_COLOR },
+		],
+		...ECO5.map((y, k): [string, SummaryDim] => [ECO_NAMES[k], yieldDim(y)]),
 	]);
-	// One capture group, so split puts each name at an odd index.
-	const DIM_WORD = new RegExp(`\\b(${[...DIM_SPRITES.keys()].join("|")})\\b`);
+	// A dimension's name (group 1) or a number as the Worker writes one
+	// (1,140 or 28.0). The \b before the number skips a turn such as T107.
+	const SUMMARY_TOKEN = new RegExp(
+		`\\b(${[...SUMMARY_DIMS.keys()].join("|")})\\b|\\b\\d+(?:,\\d{3})*(?:\\.\\d+)?\\b`,
+		"g",
+	);
+	// A clause ends at punctuation before a space, so the comma in 1,140 and
+	// the point in 28.0 do not end one.
+	const CLAUSE_END = /[,;:.!?](?=\s|$)/g;
+
+	type SummaryPart = { text: string; name?: boolean; dim?: string };
+
+	// The summary's text in parts: each dimension's name, each number with the
+	// dimension it is a value of, and the text between. A number belongs to
+	// the name nearest before it in its clause, or else the nearest after it
+	// ("lost 1,240 Military Power"). A number in a clause that names no
+	// dimension belongs to none.
+	function summaryParts(text: string): SummaryPart[] {
+		const ends = [...text.matchAll(CLAUSE_END)].map((m) => m.index);
+		const tokens = [...text.matchAll(SUMMARY_TOKEN)].map((m) => ({
+			at: m.index,
+			text: m[0],
+			name: m[1] != null,
+			clause: ends.filter((e) => e < m.index).length,
+		}));
+		const parts: SummaryPart[] = [];
+		let last = 0;
+		for (const t of tokens) {
+			if (t.at > last) parts.push({ text: text.slice(last, t.at) });
+			if (t.name) {
+				parts.push({ text: t.text, name: true });
+			} else {
+				const names = tokens.filter((n) => n.name && n.clause === t.clause);
+				const owner =
+					names.filter((n) => n.at < t.at).at(-1) ??
+					names.find((n) => n.at > t.at);
+				parts.push({ text: t.text, dim: owner?.text });
+			}
+			last = t.at + t.text.length;
+		}
+		if (last < text.length) parts.push({ text: text.slice(last) });
+		return parts;
+	}
 
 	const playerFor = (name: string | null): DetailPlayer | null =>
 		name === a.player_name || name === a.label
@@ -401,23 +449,26 @@
 				: null;
 </script>
 
-<!-- The summary's text with each dimension's name drawn as the game's icon,
-     its name the alt text. A name whose sprite does not resolve stays a word,
-     because SpriteIcon renders nothing for it. -->
+<!-- The summary's text with each dimension's name in the game's colour for
+     it, and each of its values after the game's icon, as the Economy tab
+     draws a yield amount. A value whose sprite does not resolve is drawn
+     bare, because SpriteIcon renders nothing for it. -->
 {#snippet summaryText(text: string)}
-	{#each text.split(DIM_WORD) as part, k (k)}{@const sprite =
-			k % 2 === 1
-				? DIM_SPRITES.get(part)
-				: undefined}{#if sprite && getSpritePath(sprite.category, sprite.value)}<span
-				class="inline-flex w-3.5 align-middle"
-				title={part}
-				><SpriteIcon
-					category={sprite.category}
-					value={sprite.value}
-					size={14}
-					alt={part}
-				/></span
-			>{:else}{part}{/if}{/each}
+	{#each summaryParts(text) as part, k (k)}{@const sprite = part.dim
+			? SUMMARY_DIMS.get(part.dim)
+			: undefined}{#if part.name}<span
+				style:color={SUMMARY_DIMS.get(part.text)?.color}>{part.text}</span
+			>{:else if sprite && getSpritePath(sprite.category, sprite.value)}<span
+				class="whitespace-nowrap"
+				><span class="mr-1 inline-flex align-middle" title={part.dim}
+					><SpriteIcon
+						category={sprite.category}
+						value={sprite.value}
+						size={13}
+						alt={part.dim}
+					/></span
+				>{part.text}</span
+			>{:else}{part.text}{/if}{/each}
 {/snippet}
 
 {#snippet barRows(rows: BarRow[], max: number, own: string, other: string)}
