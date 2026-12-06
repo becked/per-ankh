@@ -15,6 +15,7 @@ import type { StoryEvent } from "$lib/types/StoryEvent";
 import type { TechDiscoveryDataPoint } from "$lib/types/TechDiscoveryDataPoint";
 import type { ChartOption, LineSeriesOption } from "$lib/echarts";
 import {
+	cityName,
 	civilizationName,
 	cognomenName,
 	formatEnum,
@@ -289,7 +290,7 @@ export const CITY_COLUMNS: CityColumn[] = [
 		defaultVisible: true,
 		getValue: (c) => c.city_name,
 		format: (v, city) => {
-			const name = formatEnum(v as string, "CITYNAME_");
+			const name = cityName(v as string);
 			return city.is_capital ? `★ ${name}` : name;
 		},
 	},

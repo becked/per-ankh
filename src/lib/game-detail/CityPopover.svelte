@@ -18,6 +18,7 @@
 	import { IMPROVEMENT_BUILDS } from "$lib/generated/improvement-builds";
 	import {
 		characterName,
+		cityName as cityDisplayName,
 		formatEnum,
 		nationName,
 		turnCount,
@@ -509,7 +510,7 @@
 			<div class="min-w-0">
 				<h2 class="text-sm font-bold" style="color: {holderColor};">
 					{#if city.is_capital}<span class="mr-1 opacity-85">★</span
-						>{/if}{formatEnum(city.city_name, "CITYNAME_")}
+						>{/if}{cityDisplayName(city.city_name)}
 				</h2>
 				<p class="text-[11px] text-muted">{foundedLine}</p>
 			</div>
@@ -527,7 +528,7 @@
 						type="button"
 						class="cursor-pointer px-0.5 text-[11px] leading-none text-muted transition-colors hover:text-tan focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange"
 						onclick={onUnlock}
-						aria-label="Unlock {formatEnum(city.city_name, 'CITYNAME_')}"
+						aria-label="Unlock {cityDisplayName(city.city_name)}"
 						title="Unlock">✕</button
 					>
 				{:else}

@@ -8,7 +8,12 @@
 	import type { YieldHistory } from "$lib/types/YieldHistory";
 	import type { PlayerWonder } from "$lib/types/PlayerWonder";
 	import type { GameReligion } from "$lib/types/GameReligion";
-	import { formatEnum, stripMarkup, nationName } from "$lib/utils/formatting";
+	import {
+		cityName,
+		formatEnum,
+		stripMarkup,
+		nationName,
+	} from "$lib/utils/formatting";
 	import { TECH_NAMES } from "$lib/generated/tech-names";
 	import {
 		type TimelineEvent,
@@ -139,7 +144,7 @@
 				turn: city.founded_turn,
 				nation: founder?.nation ?? city.owner_nation ?? null,
 				category: "city",
-				label: `${formatEnum(city.city_name, "CITYNAME_")}${city.is_capital ? " (Capital)" : ""}`,
+				label: `${cityName(city.city_name)}${city.is_capital ? " (Capital)" : ""}`,
 				enumValue: city.city_name,
 				spriteCategory: null,
 			});

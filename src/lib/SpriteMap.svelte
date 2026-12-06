@@ -42,7 +42,7 @@
 		type UnitMarker,
 		type ViewState,
 	} from "$lib/game-detail/map-chrome";
-	import { formatEnum } from "$lib/utils/formatting";
+	import { cityName } from "$lib/utils/formatting";
 
 	// Hex geometry from atlas reference (pointy-top, matching sprite masks).
 	// Atlases are pre-baked by scripts/bake-terrain-3d.ts (terrain),
@@ -825,7 +825,7 @@
 			const tribe = unownedCityTribeByName.get(t.owner_city);
 			out.push({
 				cityName: t.owner_city,
-				label: formatEnum(t.owner_city, "CITYNAME_"),
+				label: cityName(t.owner_city),
 				worldX,
 				worldY,
 				// Resolved as MapTooltip resolves it, so a tile's hover colour
