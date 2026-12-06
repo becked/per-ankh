@@ -18,7 +18,7 @@
 //                                       <en-US>. Name text is spread over seven
 //                                       of these (text-name.xml, text-eoti.xml,
 //                                       text-name-hittite.xml, …), so merge all
-//                                       text-*.xml as the goal-names bake does.
+//                                       text-*.xml (loadEnglishText).
 //
 // OUTPUT: .bake/name-text.json (gitignored sidecar). The finalize step
 // (scripts/build-manifests.ts) reads it and emits the runtime module at
