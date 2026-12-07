@@ -17,5 +17,5 @@
 			clip-rule="evenodd"
 		/>
 	</svg>
-	Second player listed gets pick preference
+	Second player listed gets choice of pick preference or pick order
 </p>
