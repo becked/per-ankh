@@ -844,7 +844,7 @@
 														type="button"
 														onclick={() => (pinned = at)}
 														aria-pressed={pinned === at}
-														class="flex w-full cursor-pointer items-baseline gap-2 rounded-sm px-1 py-0.5 text-left text-xs transition-colors hover:bg-surface-raised-hover"
+														class="flex w-full cursor-pointer items-baseline gap-2 rounded-sm px-1 py-0.5 text-left text-xs leading-normal transition-colors hover:bg-surface-raised-hover"
 														style:background-color={pinned === at
 															? PINNED_TINT
 															: undefined}
