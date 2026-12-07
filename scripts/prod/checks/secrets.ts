@@ -328,8 +328,10 @@ const LEAK_PATTERNS: { name: string; re: RegExp }[] = [
 	{
 		name: "Generic high-entropy assigned to *_SECRET/_KEY/_TOKEN",
 		// Match e.g.  FOO_SECRET = "abc123..." or const FOO_KEY = 'x...'
-		// with a >=30-char base64ish value. Skip obvious placeholders.
-		re: /\b\w*_(SECRET|KEY|TOKEN|PASSWORD)\b\s*[:=]\s*["'`]([A-Za-z0-9_\-+/=]{30,})["'`]/,
+		// with a >=30-char base64ish value. A value of only capitals, digits
+		// and underscores is an identifier such as an Old World TEXT_* key,
+		// not a credential, so the lookahead skips it.
+		re: /\b\w*_(SECRET|KEY|TOKEN|PASSWORD)\b\s*[:=]\s*["'`](?![A-Z0-9_]+["'`])([A-Za-z0-9_\-+/=]{30,})["'`]/,
 	},
 ];
 
