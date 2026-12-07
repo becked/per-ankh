@@ -94,11 +94,11 @@
 								<strong>Everyone</strong> who reaches the win threshold qualifies
 								— there's no cap and no per-division cutoff. All qualifiers from both
 								divisions are ranked into a single combined list (the seeding cascade,
-								with one exception for substitutes) and seeded into one single-elimination
-								bracket using standard 1-vs-N order (seed 1 plays the lowest-ranked
-								qualifier, etc.). If the qualifier count isn't a power of 2, the top
-								seeds get round-1 byes. Win through to the Grand Finals to take the
-								title.
+								adjusted for substitutes and to keep Swiss opponents apart until the
+								semifinals) and seeded into one single-elimination bracket using standard
+								1-vs-N order (seed 1 plays the lowest-ranked qualifier, etc.). If
+								the qualifier count isn't a power of 2, the top seeds get round-1
+								byes. Win through to the Grand Finals to take the title.
 							</p>
 						</section>
 
@@ -145,9 +145,12 @@
 								Qualifiers are sorted into seeds 1, 2, 3, … using this cascade.
 								Each tier is consulted only when the previous tier left players
 								tied. The tiebreakers only set bracket <em>seeding</em> — never who's
-								in or out. One exception: a substitute who took over a seat partway
-								through Swiss is seeded on the games they played themselves, below
-								anyone with the same win rate.
+								in or out. Two adjustments follow. A substitute who took over a seat
+								partway through Swiss is seeded on the games they played themselves,
+								below anyone with the same win rate. Then, if two players who met
+								in Swiss would meet again before the semifinals, adjacent seeds with
+								the same win rate trade places to keep them apart. That swap can move
+								a substitute up one place.
 							</p>
 							<ol class="ml-4 list-decimal space-y-1">
 								<li>

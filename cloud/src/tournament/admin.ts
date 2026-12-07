@@ -2747,8 +2747,9 @@ const NEXT_MATCH_NUMBER_OR_NULL_FOR_BYE_SQL = `CASE WHEN ? = 'bye' THEN NULL ELS
 // divisions, rank them as a combined list via the seeding cascade
 // (losses → H2H → Buchholz cut-1 → opponents' Buchholz → cumulative →
 // swiss seed; see standings.ts), then move each substitute to the seed their
-// own games earn (autoChampionshipSeedOrder). The result is the bracket seed
-// order.
+// own games earn and swap adjacent same-record seeds to keep Swiss opponents
+// apart until the semifinals (both in autoChampionshipSeedOrder). The result
+// is the bracket seed order.
 // ----------------------------------------------------------------------
 
 export async function handleTransitionChampionship(
@@ -2846,7 +2847,9 @@ export async function handleTransitionChampionship(
 		// Withdrawn slots are excluded even if they'd clinched the win
 		// threshold — an admin-withdrawn player won't play the bracket, so
 		// they must not be seeded into it. Substitutes are seeded on their
-		// own games (see autoChampionshipSeedOrder).
+		// own games, and adjacent same-record seeds may swap to keep Swiss
+		// opponents apart until the semifinals (both in
+		// autoChampionshipSeedOrder).
 		const qualifiers = autoChampionshipSeedOrder(
 			ranked,
 			matchRefs,

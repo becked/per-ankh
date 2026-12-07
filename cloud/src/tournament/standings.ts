@@ -45,6 +45,7 @@
 //     entirely, the opponent's Buchholz is permanently deflated by the
 //     forfeiter's frozen win count. Acceptable — standard Swiss behavior.
 
+import { avoidEarlyRematches } from "./bracket";
 import type { MatchRef, SlotRef, SwissStatus, TournamentConfig } from "./types";
 
 export interface SlotRecord {
@@ -93,13 +94,25 @@ export function computeRecord(
 	return { slot_id: slotId, wins, losses, status };
 }
 
+// A decided match between two slots: complete or forfeit. A bye has no
+// opponent and a pending match isn't decided, so neither counts. A forfeit
+// counts though no game was played: it is an opponent for Buchholz and H2H,
+// and a meeting for the rematch swap.
+function isPlayedPairing(m: MatchRef): m is MatchRef & { slot_b_id: string } {
+	return m.status !== "pending" && m.status !== "bye" && m.slot_b_id !== null;
+}
+
+// The same key for a pair of slots whichever order they're given in.
+export function pairKey(a: string, b: string): string {
+	return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
 // Collect the set of opponent slot IDs a given slot has played, excluding
 // byes. Used by Buchholz computation.
 function collectOpponents(slotId: string, matches: MatchRef[]): string[] {
 	const opponents: string[] = [];
 	for (const m of matches) {
-		if (m.status === "pending" || m.status === "bye") continue;
-		if (m.slot_b_id === null) continue;
+		if (!isPlayedPairing(m)) continue;
 		if (m.slot_a_id === slotId) opponents.push(m.slot_b_id);
 		else if (m.slot_b_id === slotId) opponents.push(m.slot_a_id);
 	}
@@ -169,12 +182,12 @@ function computePairwiseH2H(
 ): number {
 	let h2h = 0;
 	for (const m of matches) {
-		if (m.status === "pending" || m.status === "bye") continue;
+		if (!isPlayedPairing(m)) continue;
 		if (m.winner_slot_id !== slotId) continue;
-		const isAB = m.slot_a_id === slotId && m.slot_b_id !== null;
+		const isAB = m.slot_a_id === slotId;
 		const isBA = m.slot_b_id === slotId;
 		if (!isAB && !isBA) continue;
-		const opponentId = isAB ? m.slot_b_id! : m.slot_a_id;
+		const opponentId = isAB ? m.slot_b_id : m.slot_a_id;
 		if (tiedIds.has(opponentId)) h2h++;
 	}
 	return h2h;
@@ -334,10 +347,11 @@ export function rankStandings(
 }
 
 // The bracket seed order the championship transition's auto path assigns:
-// qualifiers (advanced, not withdrawn) in cascade order, except that a
-// substitute is seeded on their own record. `inheritedBySlot` (slot_id →
-// match_ids the current occupant didn't play, from inheritedMatchIdsBySlot)
-// marks who is a sub.
+// qualifiers (advanced, not withdrawn) in cascade order, with two
+// adjustments: a substitute is seeded on their own record, and adjacent
+// same-record seeds may swap to keep Swiss opponents apart until the
+// semifinals. `inheritedBySlot` (slot_id → match_ids the current occupant
+// didn't play, from inheritedMatchIdsBySlot) marks who is a sub.
 //
 // Why: the seat's record is what qualified it, and it stays the record in the
 // standings. But seeding is a statement about the player, and a sub who went
@@ -346,6 +360,11 @@ export function rankStandings(
 // 3-0 sub (3 of their own wins) sits at the bottom of the 3-0 group and a 2-1
 // sub sits between the 3-1 and 3-2 groups. Everyone else keeps the cascade
 // order, so the rule moves only subs.
+//
+// Then avoidEarlyRematches swaps adjacent seeds with the same record where
+// that keeps two players who met in Swiss apart until the semifinals. "Met"
+// is about the people now in the seats: a game a sub inherited isn't one they
+// played.
 export function autoChampionshipSeedOrder(
 	ranked: RankedStanding[],
 	matches: MatchRef[],
@@ -383,7 +402,22 @@ export function autoChampionshipSeedOrder(
 		order.push(r.slot_id);
 	}
 	while (next < subs.length) order.push(subs[next++].slot_id);
-	return order;
+
+	const fractionBySlot = new Map(
+		[...regulars, ...subs].map((e) => [e.slot_id, e.fraction]),
+	);
+	const met = new Set<string>();
+	for (const m of matches) {
+		if (!isPlayedPairing(m)) continue;
+		if (inheritedBySlot.get(m.slot_a_id)?.has(m.match_id)) continue;
+		if (inheritedBySlot.get(m.slot_b_id)?.has(m.match_id)) continue;
+		met.add(pairKey(m.slot_a_id, m.slot_b_id));
+	}
+	return avoidEarlyRematches(
+		order,
+		(id) => fractionBySlot.get(id)!,
+		(a, b) => met.has(pairKey(a, b)),
+	);
 }
 
 // Helper: group a list by a numeric key, preserving descending sort by key.

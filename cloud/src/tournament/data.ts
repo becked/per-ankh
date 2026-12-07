@@ -586,8 +586,9 @@ export function slotTimezone(
 // Decided matches a seat's current occupant did not play, keyed slot_id →
 // match_ids. A substitution keeps the seat (and its record) but changes who
 // sits in it; the report-time snapshot (migration 0024) still names who
-// played each game. Seeding reads this so a substitute is seeded on their own
-// games rather than on results they inherited.
+// played each game. Seeding reads this twice: a substitute is seeded on their
+// own games rather than on results they inherited, and the rematch swap
+// doesn't count an inherited game as one they played.
 //
 // Identity is the linked account when both the snapshot and the seat have
 // one, else the stored Discord handle (a free-text sub has no user_id until

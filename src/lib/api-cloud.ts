@@ -3170,7 +3170,7 @@ export interface SlotStanding {
 
 // One entry in the combined-ranking response field. Rows span both divisions
 // in seeding-cascade order. The championship-transition preview orders them
-// by `auto_seed`, which is the bracket seat each qualifier gets.
+// by `auto_seed`, which is the bracket seed each qualifier gets.
 export interface CombinedQualifier {
 	slot_id: string;
 	rank: number;
@@ -3189,7 +3189,9 @@ export interface CombinedQualifier {
 	swiss_seed: number | null;
 	// The bracket seed this slot gets if the championship transition runs
 	// without an override; null for anyone who doesn't qualify. Not always
-	// the row's position: a substitute is seeded on their own games.
+	// the row's position: a substitute is seeded on their own games, and
+	// adjacent same-record seeds can swap to keep Swiss opponents apart until
+	// the semifinals.
 	auto_seed: number | null;
 }
 

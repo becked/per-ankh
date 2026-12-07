@@ -36,6 +36,7 @@ import { conservative, SCALE, winProbability, type Duel } from "./glicko2";
 // generic seeded mulberry32 that the pairing and map-assignment algorithms
 // already use for exactly this reason — a choice a test can reproduce.
 import { createRng } from "../tournament/rng";
+import { pairKey } from "../tournament/standings";
 import { MAP_MEMORY_DAYS, pickMap } from "./pick-map";
 
 // Twelve. Enough that the list survives several of them being busy, few
@@ -149,11 +150,6 @@ function activityWeight(daysSinceSeen: number): number {
 	if (daysSinceSeen <= 30) return 0.9;
 	if (daysSinceSeen <= 60) return 0.8;
 	return 0.7;
-}
-
-// The unordered pair key both directions of a duel agree on.
-function pairKey(a: string, b: string): string {
-	return a < b ? `${a} ${b}` : `${b} ${a}`;
 }
 
 // Comparator: the later YYYY-MM-DD first. Dates in that shape sort as strings.
