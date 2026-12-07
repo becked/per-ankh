@@ -2148,8 +2148,9 @@ export async function handleAddRoundMatch(
 
 	const matchId = nanoid(21);
 	// Column set mirrors buildSwissRoundStatements' pending-match INSERT:
-	// pick order defaults to slot_b (player listed second picks first),
-	// occupant snapshots stay NULL while pending and resolve live.
+	// pick order defaults to slot_b (the player listed second chooses pick
+	// preference or pick order), occupant snapshots stay NULL while pending
+	// and resolve live.
 	//
 	// Guarded write, not a plain INSERT: between the checks above and this
 	// statement, a concurrent report can close the round (generating the
@@ -2172,8 +2173,9 @@ export async function handleAddRoundMatch(
 	//
 	// Numbered parameters throughout, so nextMatchNumberSql is handed its
 	// index explicitly (?7, the tournament id) rather than inheriting one
-	// from parse order. Pick order reuses ?4 (slot_b: player listed second
-	// picks first), and the guards reuse ?2–?4.
+	// from parse order. Pick order reuses ?4 (slot_b: the player listed
+	// second chooses pick preference or pick order), and the guards reuse
+	// ?2–?4.
 	const write = await env.SHARE_DB.prepare(
 		`INSERT INTO tournament_matches
 		   (match_id, round_id, slot_a_id, slot_b_id, map_pool_id, map_script,
@@ -2977,7 +2979,8 @@ export async function handleTransitionChampionship(
 		const status = template.is_bye ? "bye" : "pending";
 		const winnerSlotId = template.is_bye ? p.slot_a_id : null;
 		// pick_order_winner_slot_id: defaults to slot_b for real matches
-		// (player listed second picks first). NULL for byes.
+		// (the player listed second chooses pick preference or pick order).
+		// NULL for byes.
 		const pickOrderWinner = template.is_bye ? null : p.slot_b_id;
 		// Snapshot occupant for byes (status='bye' is non-pending). Pending
 		// matches leave snapshots NULL and resolve live until reported.

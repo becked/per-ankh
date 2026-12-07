@@ -36,7 +36,7 @@ Source: `cloud/migrations/0006_tournaments.sql` + ALTERs through `0030`; types i
 | --- | --- | --- |
 | Match result | `tournament_matches.winner_slot_id`, `status` (`pending`/`complete`/`forfeit`/`bye`) | authoritative competitive outcome, independent of the save |
 | Map played | `map_pool_id` (instance), `map_script` (label) | anti-repeat is by instance; `map_pool` JSON on the tournament defines the pool (`0019`) |
-| First-pick | `pick_order_winner_slot_id` | who chose the map first; enables pick-order-advantage analysis |
+| Pick choice | `pick_order_winner_slot_id` | the slot that chooses pick preference or pick order (the slot listed second); NULL for byes; enables pick-order-advantage analysis |
 | Bracket position | `tournament_slots.swiss_seed`, `championship_seed`, `division` (A/B/NULL), `phase` (`swiss`/`championship`) | slots are per-phase; the championship transition creates new slots that copy `user_id`/`discord_id`/`discord_username` from the swiss slot |
 | Round structure | `tournament_rounds` (phase, division, round_number, status, generated/started/completed_at) | round-by-round timing |
 | Config & lifecycle | `tournaments.swiss_wins_to_advance`, `swiss_losses_to_eliminate`, `swiss_max_rounds`, `status`, `starts_at`, `completed_at` | context for advancement/participation charts |
@@ -82,7 +82,7 @@ These are *new* chart types with no user-stats analog. Most of the numbers are a
 | Standings-over-rounds | each player's cumulative wins / rank trajectory by round | re-run `computeRecord` per round prefix, in-memory (the `cumulative` tiebreaker is a single Harkness sum, not a trajectory) |
 | Per-map win rate | win rate by map script / instance; sample size per map | `map_script`/`map_pool_id` × `winner_slot_id` |
 | Map usage frequency | how often each map was played | `map_pool_id` |
-| Pick-order advantage | does the first-map-picker win more often? | `pick_order_winner_slot_id` vs `winner_slot_id` |
+| Pick-order advantage | does the player who chooses pick preference or pick order win more often? | `pick_order_winner_slot_id` vs `winner_slot_id` |
 | Bye distribution | who received byes, in which rounds | `status='bye'` (equivalently `slot_b_id IS NULL`; `winner_slot_id = slot_a_id`) |
 | Forfeit rate | forfeit share by round / division / player | `status='forfeit'` |
 | Championship upsets | bracket seed vs finish (who overperformed their seed) | `championship_seed` + bracket results |
