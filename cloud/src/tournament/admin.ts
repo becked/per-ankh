@@ -2847,7 +2847,9 @@ export async function handleTransitionChampionship(
 		// Withdrawn slots are excluded even if they'd clinched the win
 		// threshold — an admin-withdrawn player won't play the bracket, so
 		// they must not be seeded into it. Substitutes are seeded on their
-		// own games (see autoChampionshipSeedOrder).
+		// own games, and adjacent same-record seeds may swap to keep Swiss
+		// opponents apart until the semifinals (both in
+		// autoChampionshipSeedOrder).
 		const qualifiers = autoChampionshipSeedOrder(
 			ranked,
 			matchRefs,

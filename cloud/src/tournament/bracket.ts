@@ -73,7 +73,7 @@ export function standardBracketPairs(n: number): Array<[number, number]> {
 // player up or down a place, or accept it. A rematch can only be undone by
 // moving one of its two players, so those branches cover every swap set, and
 // counting an accepted rematch as a cost is a valid lower bound. MAX_NODES caps
-// pathological inputs; real fields resolve in a few hundred nodes.
+// pathological inputs.
 export function avoidEarlyRematches(
 	order: readonly string[],
 	groupOf: (slotId: string) => number,

@@ -180,12 +180,12 @@ function computePairwiseH2H(
 ): number {
 	let h2h = 0;
 	for (const m of matches) {
-		if (m.status === "pending" || m.status === "bye") continue;
+		if (!isPlayedPairing(m)) continue;
 		if (m.winner_slot_id !== slotId) continue;
-		const isAB = m.slot_a_id === slotId && m.slot_b_id !== null;
+		const isAB = m.slot_a_id === slotId;
 		const isBA = m.slot_b_id === slotId;
 		if (!isAB && !isBA) continue;
-		const opponentId = isAB ? m.slot_b_id! : m.slot_a_id;
+		const opponentId = isAB ? m.slot_b_id : m.slot_a_id;
 		if (tiedIds.has(opponentId)) h2h++;
 	}
 	return h2h;
@@ -345,10 +345,11 @@ export function rankStandings(
 }
 
 // The bracket seed order the championship transition's auto path assigns:
-// qualifiers (advanced, not withdrawn) in cascade order, except that a
-// substitute is seeded on their own record. `inheritedBySlot` (slot_id →
-// match_ids the current occupant didn't play, from inheritedMatchIdsBySlot)
-// marks who is a sub.
+// qualifiers (advanced, not withdrawn) in cascade order, with two
+// adjustments: a substitute is seeded on their own record, and adjacent
+// same-record seeds may swap to keep Swiss opponents apart until the
+// semifinals. `inheritedBySlot` (slot_id → match_ids the current occupant
+// didn't play, from inheritedMatchIdsBySlot) marks who is a sub.
 //
 // Why: the seat's record is what qualified it, and it stays the record in the
 // standings. But seeding is a statement about the player, and a sub who went
