@@ -362,14 +362,15 @@ function planToInserts(plan: SeedPlan): string[] {
 
 	const slots = `INSERT INTO tournament_slots
 		(slot_id, tournament_id, phase, division, swiss_seed, championship_seed,
-		 discord_username, discord_id, user_id)
+		 discord_username, discord_id, user_id, source_slot_id)
 		VALUES ${plan.slots
 			.map(
 				(s) =>
 					`(${str(s.slot_id)}, ${str(t.tournament_id)}, ${str(s.phase)}, ` +
 					`${str(s.division)}, ${s.swiss_seed === null ? "NULL" : num(s.swiss_seed)}, ` +
 					`${s.championship_seed === null ? "NULL" : num(s.championship_seed)}, ` +
-					`${str(s.discord_username)}, ${str(s.discord_id)}, ${str(s.user_id)})`,
+					`${str(s.discord_username)}, ${str(s.discord_id)}, ${str(s.user_id)}, ` +
+					`${str(s.source_slot_id)})`,
 			)
 			.join(", ")}`;
 

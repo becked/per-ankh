@@ -74,9 +74,9 @@ describe("POST /v1/tournaments/:id/transition-championship", () => {
 			expect((await t.refresh()).status).toBe("championship");
 		});
 
-		it("assigns championship_seed 1..N to the new championship slots", async () => {
+		it("assigns championship_seed 1..N and links each new slot to its Swiss slot", async () => {
 			const t = await makeSwissDoneTournament();
-			await expectOk(
+			const body = await expectOk<{ seed_order: string[] }>(
 				await request.post({
 					path: `/v1/tournaments/${t.tournamentId}/transition-championship`,
 					as: t.admin,
@@ -86,16 +86,18 @@ describe("POST /v1/tournaments/:id/transition-championship", () => {
 			const champSlots =
 				(
 					await env.SHARE_DB.prepare(
-						`SELECT championship_seed FROM tournament_slots
+						`SELECT championship_seed, source_slot_id FROM tournament_slots
 						   WHERE tournament_id = ? AND phase = 'championship'
 						   ORDER BY championship_seed`,
 					)
 						.bind(t.tournamentId)
-						.all<{ championship_seed: number }>()
+						.all<{ championship_seed: number; source_slot_id: string | null }>()
 				).results ?? [];
 
 			expect(champSlots.length).toBe(4); // 4 clinchers from a 4×2 setup
 			expect(champSlots.map((s) => s.championship_seed)).toEqual([1, 2, 3, 4]);
+			// Seed N was seeded from seed_order[N - 1].
+			expect(champSlots.map((s) => s.source_slot_id)).toEqual(body.seed_order);
 		});
 
 		it("response includes qualifier_count, bracket_size, byes, and seed_order", async () => {

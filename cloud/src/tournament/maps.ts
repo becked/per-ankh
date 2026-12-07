@@ -28,7 +28,7 @@
 // more option-variants is proportionally more likely.
 
 import { createRng } from "./rng";
-import type { MapPoolEntry, MatchRef } from "./types";
+import type { MapPoolEntry, MatchRef, Phase } from "./types";
 
 export interface PairingInput {
 	slot_a_id: string;
@@ -152,4 +152,45 @@ export function assignMapsToPairings(
 		usedScriptsThisRound.add(entry.script);
 		return { ...p, map_pool_id: entry.id, map_script: entry.script };
 	});
+}
+
+// Championship slots are fresh rows (see migration 0065), so the slot-keyed
+// play counts above would see an empty history for every bracket player and
+// repeat Swiss maps freely. Re-key each Swiss match onto the championship slot
+// seeded from that Swiss seat, so the anti-repeat rule covers the whole
+// tournament. Like Swiss substitution, history belongs to the seat: a sub
+// inherits the maps their slot played before they joined.
+export function withSwissMapHistory(
+	matches: MatchRef[],
+	championshipSlotBySwissSlot: ReadonlyMap<string, string>,
+): MatchRef[] {
+	if (championshipSlotBySwissSlot.size === 0) return matches;
+	const rekey = (id: string) => championshipSlotBySwissSlot.get(id) ?? id;
+	return matches.map((m) =>
+		m.phase === "swiss"
+			? {
+					...m,
+					slot_a_id: rekey(m.slot_a_id),
+					slot_b_id: m.slot_b_id === null ? null : rekey(m.slot_b_id),
+				}
+			: m,
+	);
+}
+
+// The lookup withSwissMapHistory takes, read from each championship slot's
+// source_slot_id. Slots without one (pre-0065) are left out.
+export function indexChampionshipSlotsBySwissSlot(
+	slots: readonly {
+		slot_id: string;
+		phase: Phase;
+		source_slot_id: string | null;
+	}[],
+): Map<string, string> {
+	const bySwissSlot = new Map<string, string>();
+	for (const s of slots) {
+		if (s.phase === "championship" && s.source_slot_id != null) {
+			bySwissSlot.set(s.source_slot_id, s.slot_id);
+		}
+	}
+	return bySwissSlot;
 }

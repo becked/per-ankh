@@ -47,7 +47,11 @@ import {
 	buildChampionshipFollowupRound,
 	buildChampionshipRound1,
 } from "./bracket";
-import { assignMapsToPairings } from "./maps";
+import {
+	assignMapsToPairings,
+	indexChampionshipSlotsBySwissSlot,
+	withSwissMapHistory,
+} from "./maps";
 import { pairSwissRound, type Pairing } from "./pairing";
 import { computeRecord, computeStandings, rankStandings } from "./standings";
 import { AuthzError, isTournamentBeta, requireTournamentAdmin } from "./authz";
@@ -1607,8 +1611,14 @@ async function forfeitPendingMatchesForSlot(
 // and match history remain with the seat. That is exactly why the guard below exists:
 // once either seat has a DECIDED match (complete, forfeit, or a bye — a bye is
 // +1 win), swapping occupants would silently hand one player's record to the
-// other, so the swap refuses. While everything is pending there is nothing to
+// other, so the swap refuses. While everything is pending there is no record to
 // misattribute and the swap is safe.
+//
+// A championship seat's map history is more than its own matches. From the
+// moment the seat exists, map draws count the Swiss maps of the seat it was
+// seeded from (source_slot_id, see withSwissMapHistory). Swapping two
+// championship occupants leaves those maps with the seats, so each player takes
+// on the other seat's Swiss maps, as a substitute does.
 export async function handleSwapSlots(
 	tournamentId: string,
 	request: Request,
@@ -2865,6 +2875,7 @@ export async function handleTransitionChampionship(
 
 	const statements: D1PreparedStatement[] = [];
 	const championshipSlotIds: Record<number, string> = {};
+	const championshipSlotBySwissSlot = new Map<string, string>();
 	// For R1 byes we need to snapshot the occupant on the match row at
 	// INSERT time. The championship slot row hasn't been committed yet
 	// (the statements batch flushes after this loop), so capture identity
@@ -2892,6 +2903,7 @@ export async function handleTransitionChampionship(
 		const seed = i + 1;
 		const newSlotId = nanoid(21);
 		championshipSlotIds[seed] = newSlotId;
+		championshipSlotBySwissSlot.set(sourceSlotId, newSlotId);
 		champIdentityById[newSlotId] = {
 			discord_username: sourceSlot.discord_username,
 			user_id: sourceSlot.user_id,
@@ -2900,8 +2912,8 @@ export async function handleTransitionChampionship(
 			env.SHARE_DB.prepare(
 				`INSERT INTO tournament_slots
 				   (slot_id, tournament_id, phase, division, championship_seed,
-				    discord_username, discord_id, user_id)
-				 VALUES (?, ?, 'championship', NULL, ?, ?, ?, ?)`,
+				    discord_username, discord_id, user_id, source_slot_id)
+				 VALUES (?, ?, 'championship', NULL, ?, ?, ?, ?, ?)`,
 			).bind(
 				newSlotId,
 				tournamentId,
@@ -2909,6 +2921,7 @@ export async function handleTransitionChampionship(
 				sourceSlot.discord_username,
 				sourceSlot.discord_id,
 				sourceSlot.user_id,
+				sourceSlotId,
 			),
 		);
 	}
@@ -2939,7 +2952,7 @@ export async function handleTransitionChampionship(
 	const withMaps = assignMapsToPairings(
 		matchPairings,
 		mapPool,
-		matchRefs,
+		withSwissMapHistory(matchRefs, championshipSlotBySwissSlot),
 		seed,
 	);
 	for (let i = 0; i < withMaps.length; i++) {
@@ -3380,12 +3393,16 @@ export async function maybeAdvanceAfterMatchReport(
 						allMatches,
 					);
 					const mapPool = parseMapPool(tournament);
+					const slots = await loadSlots(env, tournament.tournament_id);
 					const built = buildChampionshipRoundStatements(
 						env,
 						tournament,
 						round.round_number + 1,
 						pairings,
-						matchRefs,
+						withSwissMapHistory(
+							matchRefs,
+							indexChampionshipSlotsBySwissSlot(slots),
+						),
 						mapPool,
 					);
 					statements.push(...built.statements);

@@ -19,8 +19,12 @@ describe("tournament flow", () => {
 		// so the championship has a small bracket: 2 advancers per division
 		// → 4 championship slots → semifinal + final. Two admin gates: /start
 		// and /transition-championship. Everything else advances automatically
-		// as matches report.
-		const t = await makeTournament({ slotsPerDivision: 4 });
+		// as matches report. Swiss draws from a one-map pool, so every seat
+		// plays MAP_SEASIDE in Swiss.
+		const t = await makeTournament({
+			slotsPerDivision: 4,
+			allowedMaps: ["MAP_SEASIDE"],
+		});
 		await expectOk(
 			await request.patch({
 				path: `/v1/tournaments/${t.tournamentId}`,
@@ -52,6 +56,22 @@ describe("tournament flow", () => {
 			);
 		}
 
+		// Grow the pool before the bracket, keeping the builder's id scheme.
+		await env.SHARE_DB.prepare(
+			"UPDATE tournaments SET map_pool = ? WHERE tournament_id = ?",
+		)
+			.bind(
+				JSON.stringify(
+					["MAP_SEASIDE", "MAP_RIVER", "MAP_DESERT"].map((script, i) => ({
+						id: `map-${i}`,
+						script,
+						options: {},
+					})),
+				),
+				t.tournamentId,
+			)
+			.run();
+
 		// Transition to championship. With 2-each advancers across A/B and
 		// clean ranks (no ties), no override is needed.
 		await expectOk(
@@ -71,6 +91,11 @@ describe("tournament flow", () => {
 		const semis = (await t.matches()).filter(
 			(m) => m.round_id === champR1.round_id,
 		);
+		// Every qualifier played MAP_SEASIDE in Swiss, so the semifinals take
+		// the other two maps, one each.
+		expect(new Set(semis.map((m) => m.map_script))).toEqual(
+			new Set(["MAP_RIVER", "MAP_DESERT"]),
+		);
 		for (const m of semis) {
 			await expectOk(
 				await request.patch({
@@ -89,6 +114,11 @@ describe("tournament flow", () => {
 			(m) => m.round_id === champR2.round_id,
 		);
 		expect(finals).toHaveLength(1);
+		// Both finalists played MAP_SEASIDE in Swiss and one other map each in
+		// the semifinals, so the final repeats a semifinal map. Round 2 reads
+		// the Swiss history through source_slot_id. Without it, MAP_SEASIDE
+		// would look unplayed and be the only fresh map.
+		expect(finals[0].map_script).not.toBe("MAP_SEASIDE");
 		await expectOk(
 			await request.patch({
 				path: `/v1/tournaments/${t.tournamentId}/matches/${finals[0].match_id}`,

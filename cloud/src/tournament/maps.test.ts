@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { assignMap, assignMapsToPairings } from "./maps";
+import {
+	assignMap,
+	assignMapsToPairings,
+	indexChampionshipSlotsBySwissSlot,
+	withSwissMapHistory,
+} from "./maps";
 import { createRng } from "./rng";
 import type { MapPoolEntry, MatchRef } from "./types";
 
@@ -222,5 +227,78 @@ describe("assignMapsToPairings", () => {
 			picks.add(a[0].map_pool_id!);
 		}
 		expect(picks.size).toBeGreaterThan(1);
+	});
+});
+
+describe("withSwissMapHistory", () => {
+	const champ = (ref: MatchRef): MatchRef => ({
+		...ref,
+		phase: "championship",
+		division: null,
+	});
+
+	it("re-keys Swiss matches onto the championship slots seeded from them", () => {
+		const history = withSwissMapHistory(
+			[m("s1", "swA", "swB", "Continent"), m("s2", "swA", "swOut", "Donut")],
+			new Map([
+				["swA", "chA"],
+				["swB", "chB"],
+			]),
+		);
+		expect(history.map((r) => [r.slot_a_id, r.slot_b_id])).toEqual([
+			["chA", "chB"],
+			// A Swiss opponent who didn't qualify keeps their own id.
+			["chA", "swOut"],
+		]);
+	});
+
+	it("leaves championship matches and Swiss byes alone", () => {
+		const bracket = champ(m("c1", "swA", "chB", "Donut"));
+		const bye = m("s1", "swA", null, null);
+		const history = withSwissMapHistory(
+			[bracket, bye],
+			new Map([["swA", "chA"]]),
+		);
+		expect(history[0]).toBe(bracket);
+		expect(history[1].slot_a_id).toBe("chA");
+		expect(history[1].slot_b_id).toBeNull();
+	});
+
+	it("lets the bracket draw avoid maps a seat played in Swiss", () => {
+		// chA's Swiss seat played three of the four scripts. Without the
+		// re-key the fresh championship ids look unplayed and any script can come up.
+		const swiss = [
+			m("s1", "swA", "x", "Continent"),
+			m("s2", "swA", "y", "CoastalRainBasin"),
+			m("s3", "swA", "z", "AridPlateau"),
+		];
+		const history = withSwissMapHistory(
+			swiss,
+			new Map([
+				["swA", "chA"],
+				["swB", "chB"],
+			]),
+		);
+		for (let i = 0; i < 20; i++) {
+			const [a] = assignMapsToPairings(
+				[{ slot_a_id: "chA", slot_b_id: "chB" }],
+				POOL,
+				history,
+				`seed-${i}`,
+			);
+			expect(a.map_script).toBe("Donut");
+		}
+	});
+});
+
+describe("indexChampionshipSlotsBySwissSlot", () => {
+	it("maps each linked championship slot's source to its id", () => {
+		const bySwissSlot = indexChampionshipSlotsBySwissSlot([
+			{ slot_id: "swA", phase: "swiss", source_slot_id: null },
+			{ slot_id: "chA", phase: "championship", source_slot_id: "swA" },
+			// Created before migration 0065: no link, so no entry.
+			{ slot_id: "chOld", phase: "championship", source_slot_id: null },
+		]);
+		expect([...bySwissSlot]).toEqual([["swA", "chA"]]);
 	});
 });
