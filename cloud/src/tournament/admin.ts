@@ -47,7 +47,11 @@ import {
 	buildChampionshipFollowupRound,
 	buildChampionshipRound1,
 } from "./bracket";
-import { assignMapsToPairings, withSwissMapHistory } from "./maps";
+import {
+	assignMapsToPairings,
+	championshipSlotsBySource,
+	withSwissMapHistory,
+} from "./maps";
 import { pairSwissRound, type Pairing } from "./pairing";
 import { computeRecord, computeStandings, rankStandings } from "./standings";
 import { AuthzError, isTournamentBeta, requireTournamentAdmin } from "./authz";
@@ -2865,6 +2869,7 @@ export async function handleTransitionChampionship(
 
 	const statements: D1PreparedStatement[] = [];
 	const championshipSlotIds: Record<number, string> = {};
+	const championshipSlotBySwissSlot = new Map<string, string>();
 	// For R1 byes we need to snapshot the occupant on the match row at
 	// INSERT time. The championship slot row hasn't been committed yet
 	// (the statements batch flushes after this loop), so capture identity
@@ -2892,6 +2897,7 @@ export async function handleTransitionChampionship(
 		const seed = i + 1;
 		const newSlotId = nanoid(21);
 		championshipSlotIds[seed] = newSlotId;
+		championshipSlotBySwissSlot.set(sourceSlotId, newSlotId);
 		champIdentityById[newSlotId] = {
 			discord_username: sourceSlot.discord_username,
 			user_id: sourceSlot.user_id,
@@ -2937,12 +2943,6 @@ export async function handleTransitionChampionship(
 		slot_b_id: t.is_bye ? null : championshipSlotIds[t.seed_b]!,
 	}));
 	const seed = `${tournamentId}|championship|r1`;
-	const championshipSlotBySwissSlot = new Map(
-		seedOrder.map((swissSlotId, i) => [
-			swissSlotId,
-			championshipSlotIds[i + 1]!,
-		]),
-	);
 	const withMaps = assignMapsToPairings(
 		matchPairings,
 		mapPool,
@@ -3388,19 +3388,12 @@ export async function maybeAdvanceAfterMatchReport(
 					);
 					const mapPool = parseMapPool(tournament);
 					const slots = await loadSlots(env, tournament.tournament_id);
-					const championshipSlotBySwissSlot = new Map(
-						slots
-							.filter(
-								(s) => s.phase === "championship" && s.source_slot_id != null,
-							)
-							.map((s) => [s.source_slot_id!, s.slot_id]),
-					);
 					const built = buildChampionshipRoundStatements(
 						env,
 						tournament,
 						round.round_number + 1,
 						pairings,
-						withSwissMapHistory(matchRefs, championshipSlotBySwissSlot),
+						withSwissMapHistory(matchRefs, championshipSlotsBySource(slots)),
 						mapPool,
 					);
 					statements.push(...built.statements);

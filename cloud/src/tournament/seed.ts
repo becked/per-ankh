@@ -17,7 +17,11 @@ import {
 	buildChampionshipRound1,
 } from "./bracket";
 import { CANONICAL_MAP_SCRIPTS } from "./canonical-maps";
-import { assignMapsToPairings, withSwissMapHistory } from "./maps";
+import {
+	assignMapsToPairings,
+	championshipSlotsBySource,
+	withSwissMapHistory,
+} from "./maps";
 import { type Pairing, pairSwissRound } from "./pairing";
 import { computeStandings, rankStandings } from "./standings";
 import type {
@@ -437,12 +441,7 @@ export function planSeededTournament(
 			champSlotIdBySeed[seed] = slotId;
 		});
 
-		const championshipSlotBySwissSlot = new Map(
-			seedOrder.map((swissSlotId, i) => [
-				swissSlotId,
-				champSlotIdBySeed[i + 1],
-			]),
-		);
+		const championshipSlotBySwissSlot = championshipSlotsBySource(slots);
 
 		const round1 = buildChampionshipRound1(qualifiers);
 		bracketSize = round1.bracket_size;

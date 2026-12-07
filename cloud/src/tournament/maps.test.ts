@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { assignMap, assignMapsToPairings, withSwissMapHistory } from "./maps";
+import {
+	assignMap,
+	assignMapsToPairings,
+	championshipSlotsBySource,
+	withSwissMapHistory,
+} from "./maps";
 import { createRng } from "./rng";
 import type { MapPoolEntry, MatchRef } from "./types";
 
@@ -283,5 +288,17 @@ describe("withSwissMapHistory", () => {
 			);
 			expect(a.map_script).toBe("Donut");
 		}
+	});
+});
+
+describe("championshipSlotsBySource", () => {
+	it("maps each linked championship slot's source to its id", () => {
+		const bySource = championshipSlotsBySource([
+			{ slot_id: "swA", phase: "swiss", source_slot_id: null },
+			{ slot_id: "chA", phase: "championship", source_slot_id: "swA" },
+			// Created before migration 0065: no link, so no entry.
+			{ slot_id: "chOld", phase: "championship", source_slot_id: null },
+		]);
+		expect([...bySource]).toEqual([["swA", "chA"]]);
 	});
 });

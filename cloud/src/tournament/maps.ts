@@ -28,7 +28,7 @@
 // more option-variants is proportionally more likely.
 
 import { createRng } from "./rng";
-import type { MapPoolEntry, MatchRef } from "./types";
+import type { MapPoolEntry, MatchRef, Phase } from "./types";
 
 export interface PairingInput {
 	slot_a_id: string;
@@ -175,4 +175,22 @@ export function withSwissMapHistory(
 				}
 			: m,
 	);
+}
+
+// The lookup withSwissMapHistory takes, read from each championship slot's
+// source_slot_id. Slots without one (pre-0065) are left out.
+export function championshipSlotsBySource(
+	slots: readonly {
+		slot_id: string;
+		phase: Phase;
+		source_slot_id: string | null;
+	}[],
+): Map<string, string> {
+	const bySource = new Map<string, string>();
+	for (const s of slots) {
+		if (s.phase === "championship" && s.source_slot_id != null) {
+			bySource.set(s.source_slot_id, s.slot_id);
+		}
+	}
+	return bySource;
 }
