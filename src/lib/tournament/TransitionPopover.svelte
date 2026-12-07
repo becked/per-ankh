@@ -311,8 +311,8 @@
 				</p>
 			{:else}
 				<p class="opacity-70">
-					Auto-promote: every player at status "advanced" enters the bracket in
-					seeding-cascade order.
+					Auto-promote: every non-withdrawn player at status "advanced" enters
+					the bracket in the seed order shown above.
 				</p>
 			{/if}
 		</section>
