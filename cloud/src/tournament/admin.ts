@@ -1611,8 +1611,14 @@ async function forfeitPendingMatchesForSlot(
 // and match history remain with the seat. That is exactly why the guard below exists:
 // once either seat has a DECIDED match (complete, forfeit, or a bye — a bye is
 // +1 win), swapping occupants would silently hand one player's record to the
-// other, so the swap refuses. While everything is pending there is nothing to
+// other, so the swap refuses. While everything is pending there is no record to
 // misattribute and the swap is safe.
+//
+// A championship seat's map history is more than its own matches. From the
+// moment the seat exists, map draws count the Swiss maps of the seat it was
+// seeded from (source_slot_id, see withSwissMapHistory). Swapping two
+// championship occupants leaves those maps with the seats, so each player takes
+// on the other seat's Swiss maps, as a substitute does.
 export async function handleSwapSlots(
 	tournamentId: string,
 	request: Request,

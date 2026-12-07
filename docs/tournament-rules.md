@@ -211,7 +211,7 @@ This is the subtle follow-on to division sizing. Because advancement is a **thre
 
 - *In code:* `assignMap` / `assignMapsToPairings` (`maps.ts`); admin override `handlePatchMatchMap` (`admin.ts`).
 
-1. **Fresh base map:** prefer a script neither player has played earlier in the tournament (chosen uniformly among eligible instances). "Earlier in the tournament" includes Swiss: each championship slot records the Swiss slot it was seeded from (`source_slot_id`), and bracket draws count that seat's Swiss maps (`withSwissMapHistory`). History belongs to the seat, as in Swiss, so a substitute inherits the maps their slot played before they joined.
+1. **Fresh base map:** prefer a script neither player has played earlier in the tournament (chosen uniformly among eligible instances). "Earlier in the tournament" includes Swiss: each championship slot records the Swiss slot it was seeded from (`source_slot_id`), and bracket draws count that seat's Swiss maps (`withSwissMapHistory`). History belongs to the seat, as in Swiss, so a substitute inherits the maps their slot played before they joined. An occupant swap between two championship seats works the same way: each player takes on the Swiss maps of the seat they move into.
 2. **Forced repeat:** once every remaining script has been played by one of them, pick the script the pair has played fewest times, preferring a variant whose exact settings they haven't seen so it at least plays differently.
 3. **Secondary touch:** lightly spread distinct scripts across a single round's matches.
 
