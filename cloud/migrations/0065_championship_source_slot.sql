@@ -1,0 +1,11 @@
+-- Links each championship slot to the Swiss slot it was seeded from.
+--
+-- The transition to championship inserts fresh slot rows, and map
+-- anti-repeat (cloud/src/tournament/maps.ts) counts plays per slot_id. Without
+-- this link a championship slot has no map history, so bracket matches were
+-- drawn as if nobody had played anything in Swiss and repeated Swiss maps
+-- freely. The map assigner re-keys Swiss matches through this column.
+--
+-- NULL for Swiss slots, and for championship slots created before this
+-- migration (their brackets keep the old, history-blind draw).
+ALTER TABLE tournament_slots ADD COLUMN source_slot_id TEXT;

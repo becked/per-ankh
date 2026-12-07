@@ -136,6 +136,26 @@ describe("planSeededTournament", () => {
 		}
 	});
 
+	it("links each championship slot to the Swiss seat it was seeded from", () => {
+		const plan = planSeededTournament(
+			{
+				slug: "maps",
+				qualifiers: 6,
+				playersPerDivision: 8,
+				fill: "mid-championship",
+			},
+			idFactory(),
+		);
+		const swiss = plan.slots.filter((s) => s.phase === "swiss");
+		const champ = plan.slots.filter((s) => s.phase === "championship");
+		for (const s of swiss) expect(s.source_slot_id).toBeNull();
+		for (const s of champ) {
+			const source = swiss.find((x) => x.slot_id === s.source_slot_id);
+			expect(source?.user_id).toBe(s.user_id);
+		}
+		expect(new Set(champ.map((s) => s.source_slot_id)).size).toBe(champ.length);
+	});
+
 	it("complete fill plays the bracket to a champion with no pending matches", () => {
 		const plan = planSeededTournament(
 			{ slug: "done", qualifiers: 4, playersPerDivision: 4, fill: "complete" },

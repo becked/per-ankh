@@ -17,7 +17,7 @@ import {
 	buildChampionshipRound1,
 } from "./bracket";
 import { CANONICAL_MAP_SCRIPTS } from "./canonical-maps";
-import { assignMapsToPairings } from "./maps";
+import { assignMapsToPairings, withSwissMapHistory } from "./maps";
 import { type Pairing, pairSwissRound } from "./pairing";
 import { computeStandings, rankStandings } from "./standings";
 import type {
@@ -74,6 +74,8 @@ export interface SeedSlotRow {
 	// division stays unclaimed to exercise the stored-name fallback.
 	discord_id: string | null;
 	user_id: string | null;
+	// Championship slots: the Swiss slot seeded into this one (migration 0065).
+	source_slot_id: string | null;
 }
 
 export interface SeedRoundRow {
@@ -312,6 +314,7 @@ export function planSeededTournament(
 				discord_username: handle,
 				discord_id: discordId,
 				user_id: userId,
+				source_slot_id: null,
 			});
 			nameBySlot.set(slotId, handle);
 			userIdBySlot.set(slotId, userId);
@@ -426,12 +429,20 @@ export function planSeededTournament(
 				discord_username: username,
 				discord_id: source?.discord_id ?? null,
 				user_id: source?.user_id ?? null,
+				source_slot_id: sourceSlotId,
 			});
 			nameBySlot.set(slotId, username);
 			userIdBySlot.set(slotId, source?.user_id ?? null);
 			champSeedBySlot.set(slotId, seed);
 			champSlotIdBySeed[seed] = slotId;
 		});
+
+		const championshipSlotBySwissSlot = new Map(
+			seedOrder.map((swissSlotId, i) => [
+				swissSlotId,
+				champSlotIdBySeed[i + 1],
+			]),
+		);
 
 		const round1 = buildChampionshipRound1(qualifiers);
 		bracketSize = round1.bracket_size;
@@ -466,6 +477,7 @@ export function planSeededTournament(
 			userIdBySlot,
 			matches,
 			refs,
+			championshipSlotBySwissSlot,
 			makeId,
 			pendingLastReal: r1Partial,
 		});
@@ -511,6 +523,7 @@ export function planSeededTournament(
 				userIdBySlot,
 				matches,
 				refs,
+				championshipSlotBySwissSlot,
 				makeId,
 				pendingLastReal: partial,
 			});
@@ -595,6 +608,9 @@ interface EmitRoundArgs {
 	userIdBySlot: Map<string, string | null>;
 	matches: SeedMatchRow[];
 	refs: MatchRef[];
+	// Championship rounds: Swiss slot → the championship slot seeded from it,
+	// so the map draw sees Swiss history (withSwissMapHistory).
+	championshipSlotBySwissSlot?: ReadonlyMap<string, string>;
 	makeId: () => string;
 	// When true, the highest-index *real* (non-bye) match is left pending —
 	// used to render a round that's under way but not finished.
@@ -608,7 +624,10 @@ function emitDecidedRound(args: EmitRoundArgs): void {
 	const withMaps = assignMapsToPairings(
 		args.pairings,
 		args.pool,
-		args.refs,
+		withSwissMapHistory(
+			args.refs,
+			args.championshipSlotBySwissSlot ?? new Map(),
+		),
 		args.mapSeed,
 	);
 
