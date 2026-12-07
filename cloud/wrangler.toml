@@ -387,14 +387,7 @@ ASK_DAILY_BUDGET_CENTS = "50"
 # the summary shipped included. At the ceiling, a game without a summary stays
 # without one for the day and no attempt is recorded. An attempt is reserved
 # at the request's UTF-8 bytes as input tokens and the output cap, with
-# nothing cached. A game costs ~$0.0008 with nothing cached (at most ~$0.0011)
-# and ~$0.0005 at the cached share the eval saw, and its worst-case
-# reservation is at most ~$0.0044 (npm run eval:momentum-summary, 2026-12-06,
-# SUMMARY_PROMPT_VERSION 4). So 50 cents is ~595 games with nothing cached,
-# ~980 cached, and ~115 at the worst-case reservation. The 2026-11-29
-# production snapshot held 1,093 two-human games, 134 of them uploaded in its
-# last 30 days: a backlog of at most three days at the ceiling, and under half
-# a cent on an ordinary day.
+# nothing cached.
 MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS = "50"
 
 # === Explore ask limits ===

@@ -79,22 +79,10 @@ import {
 
 // ---------- Model ----------
 
-// THE SHIPPED MODEL AND EFFORT, picked by `npm run eval:momentum-summary` over
-// the 58 two-human games in test-data/saves/, one pass per configuration on
-// 2026-12-06, at SUMMARY_PROMPT_VERSION 4 and the model's default temperature:
-//
-//   model/effort   pass    mean $/game   median latency   slowest call
-//   flash/none     57/58   0.00084       2.3 s            3.4 s
-//   flash/low      58/58   0.00107       3.1 s            5.7 s
-//
-// Cost prices every input token as uncached. Flash at no reasoning had one
-// reply refused: its headline added the lead runs' turns into a number the
-// input does not write. A later view tries such a game again, up to
-// SUMMARY_MAX_CHECK_FAILURES (store.ts). Flash at no reasoning cost a fifth
-// less and answered sooner. The candidates are the Explore ask's models
-// (ASK_MODELS): Cloudflare-hosted with zero data retention, which this needs
-// for the reason the ask does, since player names and event-log text go to
-// the model. Pro could not be compared: Workers AI retired it on 2026-11-20.
+// THE SHIPPED MODEL AND EFFORT, picked by `npm run eval:momentum-summary`. The
+// candidates are the Explore ask's models (ASK_MODELS): Cloudflare-hosted with
+// zero data retention, which this needs for the reason the ask does, since
+// player names and event-log text go to the model.
 //
 // Typed `string` rather than as one of ASK_MODELS' literals, so the AI binding
 // takes its unknown-model overload, as ASK_MODEL is.
@@ -113,9 +101,7 @@ export const SUMMARY_MAX_OUTPUT_TOKENS = 2048;
 // How long the model call may run before the attempt is recorded as failed:
 // what the waitUntil limit (WAIT_UNTIL_LIMIT_MS, $lib/momentum-summary/limits)
 // leaves after the reads and the claim before the call and the write after
-// it. In the evals of 2026-12-05 and 2026-12-06, calls at the shipped model
-// and effort took at most 6.8 s, so 20 s is about three times the slowest call
-// seen.
+// it.
 export const SUMMARY_CALL_DEADLINE_MS = 20_000;
 
 // Recorded on every row, so a later regeneration command can select on it.
