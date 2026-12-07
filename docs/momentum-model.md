@@ -53,15 +53,15 @@ The missing intercept is deliberate: it is what *allows* the model to be **antis
 
 ### The current baked numbers
 
-Fitted on **471 deduped duels** (575 blobs scanned), L2 = 8 chosen by CV. Held-out AUC at 30/50/70% of game: **0.668 / 0.755 / 0.812**. Held-out calibration over a 10–90% progress grid: **Brier 0.198, ECE 0.034**. Weights (`MOMENTUM_WEIGHTS`, dimension order `growth, orders, science, eco, mil`):
+Fitted on **819 deduped duels** (1,123 blobs scanned), L2 = 8 chosen by CV. Held-out AUC at 30/50/70% of game: **0.669 / 0.752 / 0.802**. Held-out calibration over a 10–90% progress grid: **Brier 0.198, ECE 0.034**. Weights (`MOMENTUM_WEIGHTS`, dimension order `growth, orders, science, eco, mil`):
 
 | bucket | growth | orders | science | eco | mil |
 | --- | --- | --- | --- | --- | --- |
-| 0–30% | 0.3741 | 0.0977 | −0.0666 | 0.0950 | −0.0405 |
-| 30–50% | 0.6721 | 0.3522 | 0.2367 | 0.1321 | −0.1704 |
-| 50–70% | 0.5181 | 0.6952 | 0.6654 | 0.2236 | −0.0010 |
-| 70–85% | 0.4181 | 0.8896 | 0.9185 | 0.3122 | 0.6245 |
-| 85–100% | 0.3182 | 0.9338 | 0.7683 | 0.3973 | 1.2944 |
+| 0–30% | 0.3513 | 0.1658 | −0.0351 | −0.0018 | 0.0118 |
+| 30–50% | 0.6279 | 0.3804 | 0.2648 | 0.1513 | −0.1097 |
+| 50–70% | 0.4937 | 0.6610 | 0.6421 | 0.2528 | 0.0272 |
+| 70–85% | 0.3657 | 0.9527 | 0.7823 | 0.3866 | 0.3957 |
+| 85–100% | 0.3071 | 1.1488 | 0.6821 | 0.4584 | 1.1555 |
 
 These change on every refit — read them from `src/lib/generated/momentum.ts`, not from here. The **shape**, though, is a validated invariant: growth peaks early, military peaks last, and a corpus that inverts that fails the bake (§5). Note also that a decisive early military lead is worth roughly nothing to the model, and briefly *negative* around the 30–50% mark: early aggression in this corpus is not, by itself, evidence of winning.
 
@@ -69,22 +69,22 @@ These change on every refit — read them from `src/lib/generated/momentum.ts`, 
 
 The bake is a standalone refit against a **local corpus of game blobs** — the JSON that `/v1/games/:id` serves, one `<id>.json` per game, in the directory named by `MOMENTUM_CORPUS_DIR` in `.env`. It touches no live resource.
 
-- **Selection.** Finished duels only: exactly two humans, a known winner who is one of them, ≥ 10 turns, ≥ 5 scoreable turns (`prepGame`, `scripts/bake-momentum.ts:210`).
+- **Selection.** Finished duels only: exactly two humans, a known winner who is one of them, ≥ 10 turns, ≥ 5 scoreable turns (`prepGame`, `scripts/bake-momentum.ts:212`).
 - **Dedup.** A match both players uploaded appears as two blobs with one `xml_game_id`; the longer upload wins, so each match counts once. Games are then sorted by that id, which makes fold assignment deterministic — the same corpus always produces the same fit whatever order the directory listed.
 - **Standardiser.** Per-turn, per-dimension SD, smoothed over a **±7-turn** window. Raw per-turn SD jitter invents changes in the curve that no player made; widening from the original ±3 cut the `Σch − Δlog-odds` residual p95 by ~13% at no CV cost.
-- **Fit.** IRLS/Newton logistic, no intercept, L2-regularised (`fitLogistic`, `bake-momentum.ts:266`), run **per bucket** on rows in that progress band, with every row added twice — once negated with a flipped label — so antisymmetry holds by construction rather than by hope. A bucket with fewer than 40 rows is emitted as `null` and skipped by the interpolator.
-- **Regularisation.** L2 is chosen from `[0.5, 1, 2, 4, 8]` by 5-fold cross-validation **grouped by game**. Every turn of a game carries the same label, so row-level counts wildly overstate the independent evidence — ~471 matches, not tens of thousands of rows. The selection metric is mean per-game held-out log loss over a progress grid, games weighted equally. The SD normaliser stays corpus-wide: it is a per-turn scale, not a fitted parameter.
-- **Evaluation as scored.** Every held-out metric routes through the same piecewise-linear interpolation the scorer uses (`interpAt`, `bake-momentum.ts:437`) — the model as scored, never as fitted.
+- **Fit.** IRLS/Newton logistic, no intercept, L2-regularised (`fitLogistic`, `bake-momentum.ts:268`), run **per bucket** on rows in that progress band, with every row added twice — once negated with a flipped label — so antisymmetry holds by construction rather than by hope. A bucket with fewer than 40 rows is emitted as `null` and skipped by the interpolator.
+- **Regularisation.** L2 is chosen from `[0.5, 1, 2, 4, 8]` by 5-fold cross-validation **grouped by game**. Every turn of a game carries the same label, so row-level counts wildly overstate the independent evidence — ~800 matches, not tens of thousands of rows. The selection metric is mean per-game held-out log loss over a progress grid, games weighted equally. The SD normaliser stays corpus-wide: it is a per-turn scale, not a fitted parameter.
+- **Evaluation as scored.** Every held-out metric routes through the same piecewise-linear interpolation the scorer uses (`interpAt`, `bake-momentum.ts:439`) — the model as scored, never as fitted.
 - **Corpus era.** All balance eras are kept, deliberately. A 2×2 held-out test showed the extra ~170 old-era duels beating era purity (AUC 0.782 vs 0.773; the confident-wrong rate at 50–85% progress halved) — the features are per-turn-standardised differences, which are era-robust, and at ~200 modern duels sample size binds harder than balance drift. Revisit the cutoff when the modern corpus alone reaches ~350.
 
 ## 5. The validation suite — four ways the bake refuses to ship
 
 The bake **throws** rather than emit, on any of:
 
-1. **Thin corpus** — fewer than 100 usable duels (`bake-momentum.ts:338`).
-2. **Coverage** — median first scored turn > 8 (`:345`). This is the Gotcha-1 signature: if absent eco yields were treated as missing data rather than zero income, every chart starts late, and this is what catches it.
-3. **Shape** — growth's peak bucket must come before military's (`:545`). A corpus that fails this is mis-parsed, not differently balanced.
-4. **Calibration** — held-out Brier < 0.25 and 10-bin ECE ≤ 0.08 (`:614`). The UI renders `p` as a percentage, so **calibration, not discrimination, is the property the product claims**. Brier ≥ 0.25 means the scores beat nothing (always saying 50%). The ECE bound is ~4× the binning noise floor at this corpus size, so tripping it means genuine systematic miscalibration rather than sampling jitter.
+1. **Thin corpus** — fewer than 100 usable duels (`bake-momentum.ts:340`).
+2. **Coverage** — median first scored turn > 8 (`:347`). This is the Gotcha-1 signature: if absent eco yields were treated as missing data rather than zero income, every chart starts late, and this is what catches it.
+3. **Shape** — growth's peak bucket must come before military's (`:547`). A corpus that fails this is mis-parsed, not differently balanced.
+4. **Calibration** — held-out Brier < 0.25 and 10-bin ECE ≤ 0.08 (`:616`). The UI renders `p` as a percentage, so **calibration, not discrimination, is the property the product claims**. Brier ≥ 0.25 means the scores beat nothing (always saying 50%). The ECE bound is ~4× the binning noise floor at this corpus size, so tripping it means genuine systematic miscalibration rather than sampling jitter.
 
 ## 6. Where the code lives, and what generates what
 
@@ -144,5 +144,5 @@ When editing the scorer: change `src/lib/game-detail/momentum.ts`, then run `npm
 
 - **Not a forecast.** Weights key on progress through the match, which needs the final turn. There is no honest way to run this on an in-progress game as it stands.
 - **Not causal.** The panel's battle and event rows sit beside a change in the curve; they are data about the same window, not an attribution of the move to that event.
-- **Not opinion-free about the early game.** With growth the only dimension carrying real weight before 30% progress, an early curve is a growth curve. The held-out AUC at 30% (0.668) is the honest measure of how much that is worth.
+- **Not opinion-free about the early game.** In the 0–30% bucket, growth has the largest weight and orders has about half of it. Science, eco and military are near zero, so an early curve is mostly a growth curve. The held-out AUC at 30% (0.669) is the honest measure of how much that is worth.
 - **Not defined outside duels.** Three humans, an AI opponent, or an unknown winner means no curve — by construction, not by omission.
