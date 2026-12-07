@@ -974,7 +974,7 @@ Advance swiss → championship.
 - **Body:** `TransitionChampionshipSchema` — `{ override_ranks?: string[] }` (slot ids; bypasses auto-promotion).
 - **Response 201:** `{ status: "championship", round_id, matches, qualifier_count, bracket_size, byes, seed_order: string[] }`.
 - **Errors:** `409 INVALID_PHASE` (status ≠ swiss), `409` (pending swiss matches block, via auto-close), `400 INVALID_OVERRIDE` / `OVERRIDE_SLOT_NOT_IN_TOURNAMENT` / `OVERRIDE_SLOT_WRONG_PHASE`, `409 INSUFFICIENT_QUALIFIERS` (body includes `qualifier_count`, `ranked[]`), `500` (`SOURCE_SLOT_MISSING`, `MAP_CONFIG_INVALID`), plus auth/body codes.
-- **Notes:** Auto-ranks non-withdrawn qualifiers (losses → H2H → Buchholz cut-1 → opponents' Buchholz → cumulative → swiss seed) unless `override_ranks` is given. A substitute is then seeded on their own games (`autoChampionshipSeedOrder`), so the seed order is the standings response's `auto_seed`, which can differ from row order. Generates championship round 1 (with byes for non-power-of-2 fields).
+- **Notes:** Auto-ranks non-withdrawn qualifiers (losses → H2H → Buchholz cut-1 → opponents' Buchholz → cumulative → swiss seed) unless `override_ranks` is given. A substitute is then seeded on their own games, and same-record seeds may swap to avoid a Swiss rematch before the semifinals (both in `autoChampionshipSeedOrder`), so the seed order is the standings response's `auto_seed`, which can differ from row order. Generates championship round 1 (with byes for non-power-of-2 fields).
 
 ---
 
