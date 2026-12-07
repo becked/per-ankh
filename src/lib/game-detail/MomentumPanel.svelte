@@ -573,21 +573,21 @@
 			: undefined}{#if part.wonder}{part.text}{:else if part.player}<span
 				class="whitespace-nowrap font-semibold"
 				>{#if part.player.nation && getSpritePath("crests", part.player.nation)}<span
-						class="mr-[0.2em] inline-flex align-middle"
+						class="mr-[0.2em] inline-flex align-baseline"
 						><SpriteIcon
 							category="crests"
 							value={part.player.nation}
-							size={13}
+							size="0.85em"
 						/></span
 					>{/if}{part.text}</span
 			>{:else if part.color}<span style:color={part.color}>{part.text}</span
 			>{:else if sprite && getSpritePath(sprite.category, sprite.value)}<span
 				class="whitespace-nowrap"
-				><span class="mr-[0.2em] inline-flex align-middle" title={part.dim}
+				><span class="mr-[0.2em] inline-flex align-baseline" title={part.dim}
 					><SpriteIcon
 						category={sprite.category}
 						value={sprite.value}
-						size={13}
+						size="0.85em"
 						alt={part.dim}
 					/></span
 				>{part.text}</span
