@@ -1,7 +1,8 @@
-// The Workers AI REST call the evals make (npm run eval:screenshots and npm
-// run eval:ask). The Worker reaches the same models through its AI binding. A
-// script has no binding, so it calls the REST API with an account ID and a
-// token.
+// The Workers AI REST call the evals make. The Worker reaches the same models
+// through its AI binding. A script has no binding, so it calls the REST API
+// with an account ID and a token.
+
+import type { AiPrices } from "../../cloud/src/ai-usage";
 
 export interface WorkersAiCredentials {
 	accountId: string;
@@ -105,6 +106,19 @@ export class RateBucket {
 		this.refill();
 		this.tokens = 0;
 	}
+}
+
+// Retry delays for a model on the account's per-minute rate limit: long
+// enough for the limit to refill some calls.
+export const RATE_LIMIT_RETRY_DELAYS_MS = [5000, 15000, 30000, 60000];
+
+// What a call cost with every input token priced as uncached.
+export function uncachedCostUsd(
+	prices: AiPrices,
+	inputTokens: number,
+	outputTokens: number,
+): number {
+	return (inputTokens * prices.input + outputTokens * prices.output) / 1e6;
 }
 
 // One model call. Returns the envelope's `result` unread: the caller narrows

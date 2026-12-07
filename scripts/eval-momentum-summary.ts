@@ -81,9 +81,12 @@ import {
 	printJson,
 } from "./lib/cli";
 import { bold, dim, info, printTable, warn, type Column } from "./lib/format";
+import { mapLimit } from "./lib/map-limit";
 import {
+	RATE_LIMIT_RETRY_DELAYS_MS,
 	RateBucket,
 	runWorkersAi,
+	uncachedCostUsd,
 	workersAiCredentials,
 	type WorkersAiCredentials,
 } from "./lib/workers-ai";
@@ -159,10 +162,6 @@ function spread<T>(items: T[], n: number | undefined): T[] {
 const RATE_BUCKET_CAPACITY = 20;
 const RATE_BUCKET_REFILL_MS = 3000;
 
-// A 429 still comes when something else spends the account's calls. The
-// waits are long enough for the limit to refill several calls.
-const RETRY_DELAYS_MS = [5000, 15000, 30000, 60000];
-
 interface CallTiming {
 	attempts: number;
 	// The last attempt's, which is the one whose reply was read.
@@ -180,7 +179,7 @@ function runModel(
 		model,
 		body: inputs,
 		label: model,
-		retryDelaysMs: RETRY_DELAYS_MS,
+		retryDelaysMs: RATE_LIMIT_RETRY_DELAYS_MS,
 		headers: { "x-session-affinity": SUMMARY_SESSION_AFFINITY },
 		bucket,
 		onAttempt: ({ ms }) => {
@@ -210,14 +209,6 @@ interface GameRun {
 	// Attempts refused before the last.
 	retries: number;
 	error?: string;
-}
-
-// Every input token priced as uncached, as eval:ask's cost is. Read from
-// ASK_MODEL_PRICES rather than the ledger's costUsd, which prices only the
-// shipped model.
-function cost(model: ModelName, input: number, output: number): number {
-	const p = ASK_MODEL_PRICES[model];
-	return (input * p.input + output * p.output) / 1e6;
 }
 
 // One planned call: a game, on a model and effort.
@@ -262,7 +253,11 @@ async function runOne(
 			inputTokens: usage.inputTokens,
 			cachedInputTokens: usage.cachedInputTokens,
 			outputTokens: usage.outputTokens,
-			costUncached: cost(model, usage.inputTokens, usage.outputTokens),
+			costUncached: uncachedCostUsd(
+				ASK_MODEL_PRICES[model],
+				usage.inputTokens,
+				usage.outputTokens,
+			),
 			ms: timing.ms,
 			retries: Math.max(0, timing.attempts - 1),
 		};
@@ -287,25 +282,6 @@ async function runOne(
 // The rate bucket paces the calls. Two in flight keep up with it at the
 // shipped model's 2 to 3 s a call.
 const DEFAULT_CONCURRENCY = 2;
-
-async function pool<T, R>(
-	items: T[],
-	concurrency: number,
-	fn: (item: T) => Promise<R>,
-): Promise<R[]> {
-	const out: R[] = new Array(items.length);
-	let next = 0;
-	async function worker(): Promise<void> {
-		while (next < items.length) {
-			const i = next++;
-			out[i] = await fn(items[i]);
-		}
-	}
-	await Promise.all(
-		Array.from({ length: Math.min(concurrency, items.length) }, worker),
-	);
-	return out;
-}
 
 // ─── Report ─────────────────────────────────────────────────────────────────
 
@@ -620,7 +596,7 @@ function printDryRun(games: EvalGame[]): void {
 		);
 		for (const model of Object.keys(ASK_MODELS) as ModelName[]) {
 			info(
-				`  ${model}: at most ${usd(cost(model, worst.inputTokens, worst.outputTokens))} for the largest game's attempt.`,
+				`  ${model}: at most ${usd(uncachedCostUsd(ASK_MODEL_PRICES[model], worst.inputTokens, worst.outputTokens))} for the largest game's attempt.`,
 			);
 		}
 	}
@@ -704,7 +680,7 @@ async function main(): Promise<void> {
 
 	const concurrency = flagInt(flags, "concurrency", DEFAULT_CONCURRENCY);
 	const bucket = new RateBucket(RATE_BUCKET_CAPACITY, RATE_BUCKET_REFILL_MS);
-	const replies = await pool(plan, concurrency, (p) =>
+	const replies = await mapLimit(plan, concurrency, (p) =>
 		runOne(p, credentials, bucket),
 	);
 	const results: Result[] = plan.map((call, i) => ({ call, run: replies[i] }));

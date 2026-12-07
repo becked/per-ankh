@@ -58,8 +58,11 @@ import {
 } from "./eval-query-ask-questions";
 import { flagInt, flagString, parseFlags, printJson } from "./lib/cli";
 import { bold, dim, info, printTable, warn, type Column } from "./lib/format";
+import { mapLimit } from "./lib/map-limit";
 import {
+	RATE_LIMIT_RETRY_DELAYS_MS,
 	runWorkersAi,
+	uncachedCostUsd,
 	workersAiCredentials,
 	type WorkersAiCredentials,
 } from "./lib/workers-ai";
@@ -67,11 +70,6 @@ import {
 type ModelName = keyof typeof ASK_MODELS;
 
 // ─── The model call ─────────────────────────────────────────────────────────
-
-// Workers AI answers 429 once the account's per-minute inference rate is
-// reached. Four calls in flight reached it, so the waits are long enough for a
-// minute's window to move.
-const RETRY_DELAYS_MS = [5000, 15000, 30000, 60000];
 
 function runModel(
 	model: string,
@@ -82,7 +80,7 @@ function runModel(
 		model,
 		body: inputs,
 		label: model,
-		retryDelaysMs: RETRY_DELAYS_MS,
+		retryDelaysMs: RATE_LIMIT_RETRY_DELAYS_MS,
 		headers: { "x-session-affinity": ASK_SESSION_AFFINITY },
 	});
 }
@@ -139,11 +137,6 @@ function temperatureLabel(t: number | null): string {
 	return t == null ? "t=unset" : `t=${t}`;
 }
 
-function cost(model: ModelName, input: number, output: number): number {
-	const p = ASK_MODEL_PRICES[model];
-	return (input * p.input + output * p.output) / 1e6;
-}
-
 async function runOne(
 	model: ModelName,
 	effort: ReasoningEffort,
@@ -180,7 +173,7 @@ async function runOne(
 			inputTokens: input,
 			cachedInputTokens: cached,
 			outputTokens: output,
-			costUncached: cost(model, input, output),
+			costUncached: uncachedCostUsd(ASK_MODEL_PRICES[model], input, output),
 			ms: Date.now() - started,
 		};
 	} catch (e) {
@@ -202,25 +195,6 @@ async function runOne(
 // One call in flight by default. Four reached the account's per-minute
 // inference rate, and a 429 that outlasts the retries scores as an error.
 const DEFAULT_CONCURRENCY = 1;
-
-async function pool<T, R>(
-	items: T[],
-	concurrency: number,
-	fn: (item: T) => Promise<R>,
-): Promise<R[]> {
-	const out: R[] = new Array(items.length);
-	let next = 0;
-	async function worker(): Promise<void> {
-		while (next < items.length) {
-			const i = next++;
-			out[i] = await fn(items[i]);
-		}
-	}
-	await Promise.all(
-		Array.from({ length: Math.min(concurrency, items.length) }, worker),
-	);
-	return out;
-}
 
 // ─── The test set's own check ───────────────────────────────────────────────
 
@@ -430,7 +404,7 @@ async function main(): Promise<void> {
 	);
 
 	const concurrency = flagInt(flags, "concurrency", DEFAULT_CONCURRENCY);
-	const runs = await pool(plan, concurrency, (p) =>
+	const runs = await mapLimit(plan, concurrency, (p) =>
 		runOne(p.model, p.effort, p.temperature, p.q, credentials, today),
 	);
 
