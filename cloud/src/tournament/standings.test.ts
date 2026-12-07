@@ -525,29 +525,26 @@ describe("autoChampionshipSeedOrder", () => {
 			"D",
 		]);
 	});
-});
 
-describe("autoChampionshipSeedOrder — early rematches", () => {
-	function ranked(list: SlotStanding[]): RankedStanding[] {
-		return list.map((s, i) => ({ ...s, rank: i + 1, tied_with: [], h2h: 0 }));
-	}
-	const ids = ["A", "B", "C", "D", "E", "F", "G", "H"];
-	const field = () => ranked(ids.map((id) => standing(id, 3, 0)));
+	describe("early rematches", () => {
+		const ids = ["A", "B", "C", "D", "E", "F", "G", "H"];
+		const field = () => ranked(ids.map((id) => standing(id, 3, 0)));
 
-	it("keeps Swiss opponents apart until the semifinals", () => {
-		// Seeds 1 and 8 meet in an 8 bracket's first round.
-		const matches = [match("m1", 1, "A", "H", "A")];
-		expect(
-			autoChampionshipSeedOrder(field(), matches, CONFIG, new Map()),
-		).toEqual(["A", "B", "C", "D", "E", "F", "H", "G"]);
-	});
+		it("keeps Swiss opponents apart until the semifinals", () => {
+			// Seeds 1 and 8 meet in an 8 bracket's first round.
+			const matches = [match("m1", 1, "A", "H", "A")];
+			expect(
+				autoChampionshipSeedOrder(field(), matches, CONFIG, new Map()),
+			).toEqual(["A", "B", "C", "D", "E", "F", "H", "G"]);
+		});
 
-	it("doesn't count a game the sub inherited as one they played", () => {
-		// H's occupant took the seat after m1, so A never played them.
-		const matches = [match("m1", 1, "A", "H", "A")];
-		const inherited = new Map([["H", new Set(["m1"])]]);
-		expect(
-			autoChampionshipSeedOrder(field(), matches, CONFIG, inherited),
-		).toEqual(ids);
+		it("doesn't count a game the sub inherited as one they played", () => {
+			// H's occupant took the seat after m1, so A never played them.
+			const matches = [match("m1", 1, "A", "H", "A")];
+			const inherited = new Map([["H", new Set(["m1"])]]);
+			expect(
+				autoChampionshipSeedOrder(field(), matches, CONFIG, inherited),
+			).toEqual(ids);
+		});
 	});
 });

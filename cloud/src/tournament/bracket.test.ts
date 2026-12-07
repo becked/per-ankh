@@ -217,6 +217,34 @@ describe("avoidEarlyRematches", () => {
 		).toEqual(["s1", "s2", "s3", "s4", "s6", "s5", "s7", "s8"]);
 	});
 
+	it("keeps a quarter's two first-round matches apart in a 16 bracket", () => {
+		// A 16 bracket's R1 starts 1v16, 8v9, so seeds 1 and 9 share a quarter
+		// without sharing a match. s1 is alone on its record, so s9 trades
+		// places with s10, whose 7v10 match feeds another quarter.
+		const sixteen = Array.from({ length: 16 }, (_, i) => `s${i + 1}`);
+		const expected = [...sixteen];
+		[expected[8], expected[9]] = ["s10", "s9"];
+		expect(
+			avoidEarlyRematches(
+				sixteen,
+				(id) => (id === "s1" ? 0 : 1),
+				metOnly(["s1", "s9"]),
+			),
+		).toEqual(expected);
+	});
+
+	it("handles a field with byes", () => {
+		// 12 players fill a 16 bracket, so seeds 1-4 have byes. s4 (bye) and
+		// s5 (5v12) share a quarter; s5 trades places with s6, the lower of the
+		// two one-swap fixes.
+		const twelve = Array.from({ length: 12 }, (_, i) => `s${i + 1}`);
+		const expected = [...twelve];
+		[expected[4], expected[5]] = ["s6", "s5"];
+		expect(avoidEarlyRematches(twelve, () => 0, metOnly(["s4", "s5"]))).toEqual(
+			expected,
+		);
+	});
+
 	it("leaves brackets under 8 alone (their first round is the semifinal)", () => {
 		const four = ["s1", "s2", "s3", "s4"];
 		expect(avoidEarlyRematches(four, () => 0, metOnly(["s1", "s4"]))).toEqual(

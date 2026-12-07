@@ -84,10 +84,10 @@ export function avoidEarlyRematches(
 	if (size < 8) return [...order];
 	const r1 = standardBracketPairs(size);
 	const perQuarter = r1.length / 4;
-	const quarterOfSeat: number[] = []; // 0-based seed position → quarter
+	const quarterOfSeed: number[] = []; // 0-based seed → quarter
 	r1.forEach(([a, b], j) => {
-		quarterOfSeat[a - 1] = Math.floor(j / perQuarter);
-		quarterOfSeat[b - 1] = Math.floor(j / perQuarter);
+		quarterOfSeed[a - 1] = Math.floor(j / perQuarter);
+		quarterOfSeed[b - 1] = Math.floor(j / perQuarter);
 	});
 
 	const metPairs: Array<[number, number]> = [];
@@ -97,26 +97,26 @@ export function avoidEarlyRematches(
 		}
 	}
 	const group = order.map(groupOf);
-	const seatOf = order.map((_, i) => i); // player → seat
-	const playerAt = order.map((_, i) => i); // seat → player
+	const seedOf = order.map((_, i) => i); // player → 0-based seed
+	const playerAt = order.map((_, i) => i); // 0-based seed → player
 	const locked: boolean[] = new Array(n).fill(false);
 
-	const swapAt = (seat: number) => {
-		const p = playerAt[seat];
-		const q = playerAt[seat + 1];
-		playerAt[seat] = q;
-		playerAt[seat + 1] = p;
-		seatOf[p] = seat + 1;
-		seatOf[q] = seat;
+	const swapAt = (seed: number) => {
+		const p = playerAt[seed];
+		const q = playerAt[seed + 1];
+		playerAt[seed] = q;
+		playerAt[seed + 1] = p;
+		seedOf[p] = seed + 1;
+		seedOf[q] = seed;
 	};
-	const canSwap = (seat: number) =>
-		seat >= 0 &&
-		seat + 1 < n &&
-		!locked[seat] &&
-		!locked[seat + 1] &&
-		group[playerAt[seat]] === group[playerAt[seat + 1]];
+	const canSwap = (seed: number) =>
+		seed >= 0 &&
+		seed + 1 < n &&
+		!locked[seed] &&
+		!locked[seed + 1] &&
+		group[playerAt[seed]] === group[playerAt[seed + 1]];
 	const sameQuarter = ([p, q]: [number, number]) =>
-		quarterOfSeat[seatOf[p]] === quarterOfSeat[seatOf[q]];
+		quarterOfSeed[seedOf[p]] === quarterOfSeed[seedOf[q]];
 
 	let best: { rematches: number; swaps: number; playerAt: number[] } = {
 		rematches: Infinity,
@@ -142,17 +142,17 @@ export function avoidEarlyRematches(
 			return;
 		}
 		const [p, q] = metPairs[open];
-		const seats = [
-			...new Set([seatOf[p] - 1, seatOf[p], seatOf[q] - 1, seatOf[q]]),
+		const seeds = [
+			...new Set([seedOf[p] - 1, seedOf[p], seedOf[q] - 1, seedOf[q]]),
 		]
 			.filter(canSwap)
 			.sort((a, b) => b - a);
-		for (const seat of seats) {
-			swapAt(seat);
-			locked[seat] = locked[seat + 1] = true;
+		for (const seed of seeds) {
+			swapAt(seed);
+			locked[seed] = locked[seed + 1] = true;
 			search(accepted, swaps + 1);
-			locked[seat] = locked[seat + 1] = false;
-			swapAt(seat);
+			locked[seed] = locked[seed + 1] = false;
+			swapAt(seed);
 		}
 		search(new Set([...accepted, open]), swaps);
 	};

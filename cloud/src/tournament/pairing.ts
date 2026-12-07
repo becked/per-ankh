@@ -27,7 +27,7 @@
 // generated here.) Seeding and division assignment (both set
 // before the tournament starts) are the only levers that shape pairings.
 
-import { computeRecord } from "./standings";
+import { computeRecord, pairKey } from "./standings";
 import type { MatchRef, SlotRef, TournamentConfig } from "./types";
 
 export interface Pairing {
@@ -175,10 +175,6 @@ function buildPriorPairsSet(priorMatches: MatchRef[]): Set<string> {
 		set.add(pairKey(m.slot_a_id, m.slot_b_id));
 	}
 	return set;
-}
-
-function pairKey(a: string, b: string): string {
-	return a < b ? `${a}|${b}` : `${b}|${a}`;
 }
 
 function pairBucket(bucket: ActiveSlot[], priorPairs: Set<string>): Pairing[] {

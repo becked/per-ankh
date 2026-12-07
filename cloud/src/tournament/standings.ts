@@ -94,13 +94,23 @@ export function computeRecord(
 	return { slot_id: slotId, wins, losses, status };
 }
 
+// A match two slots played against each other. A bye has no opponent and a
+// pending match hasn't been played, so neither is a meeting.
+function isPlayedPairing(m: MatchRef): m is MatchRef & { slot_b_id: string } {
+	return m.status !== "pending" && m.status !== "bye" && m.slot_b_id !== null;
+}
+
+// The same key for a pair of slots whichever order they're given in.
+export function pairKey(a: string, b: string): string {
+	return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
 // Collect the set of opponent slot IDs a given slot has played, excluding
 // byes. Used by Buchholz computation.
 function collectOpponents(slotId: string, matches: MatchRef[]): string[] {
 	const opponents: string[] = [];
 	for (const m of matches) {
-		if (m.status === "pending" || m.status === "bye") continue;
-		if (m.slot_b_id === null) continue;
+		if (!isPlayedPairing(m)) continue;
 		if (m.slot_a_id === slotId) opponents.push(m.slot_b_id);
 		else if (m.slot_b_id === slotId) opponents.push(m.slot_a_id);
 	}
@@ -395,17 +405,15 @@ export function autoChampionshipSeedOrder(
 	);
 	const met = new Set<string>();
 	for (const m of matches) {
-		if (m.status === "pending" || m.status === "bye") continue;
-		if (m.slot_b_id === null) continue;
+		if (!isPlayedPairing(m)) continue;
 		if (inheritedBySlot.get(m.slot_a_id)?.has(m.match_id)) continue;
 		if (inheritedBySlot.get(m.slot_b_id)?.has(m.match_id)) continue;
-		met.add(`${m.slot_a_id}|${m.slot_b_id}`);
-		met.add(`${m.slot_b_id}|${m.slot_a_id}`);
+		met.add(pairKey(m.slot_a_id, m.slot_b_id));
 	}
 	return avoidEarlyRematches(
 		order,
 		(id) => fractionBySlot.get(id)!,
-		(a, b) => met.has(`${a}|${b}`),
+		(a, b) => met.has(pairKey(a, b)),
 	);
 }
 
