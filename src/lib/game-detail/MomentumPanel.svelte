@@ -509,11 +509,12 @@
 	};
 
 	// The summary's text in parts: each nation's name with its player, each
-	// other name with its colour (a city's at `turn`), each wonder's name,
-	// each number with the dimension it is a value of, and the text between. A number belongs to the dimension named
-	// nearest before it in its clause, or else the nearest after it ("lost
-	// 1,240 Military Power"). A number in a clause that names no dimension
-	// belongs to none.
+	// other name with its colour (a city's at `turn`), each wonder's name
+	// (kept apart so a city named like it is not coloured), each number with
+	// the dimension it is a value of, and the text between. A number belongs
+	// to the dimension named nearest before it in its clause, or else the
+	// nearest after it ("lost 1,240 Military Power"). A number in a clause
+	// that names no dimension belongs to none.
 	function summaryParts(text: string, turn: number): SummaryPart[] {
 		const ends = [...text.matchAll(CLAUSE_END)].map((m) => m.index);
 		const tokens = [...text.matchAll(summaryToken)].map((m) => ({
@@ -562,15 +563,15 @@
 
 <!-- The summary's text with each dimension's name in the game's colour for
      it, each nation's in semibold after its crest, each city's in the colour
-     of its holder at `turn`, and each wonder's in semibold. Each dimension's
+     of its holder at `turn`, and each wonder's plain. Each dimension's
      values follow the game's icon, as the Economy tab draws a yield amount.
      A value or nation whose sprite does not resolve is drawn bare, because
      SpriteIcon renders nothing for it. -->
 {#snippet summaryText(text: string, turn: number)}
 	{#each summaryParts(text, turn) as part, k (k)}{@const sprite = part.dim
 			? SUMMARY_DIMS.get(part.dim)
-			: undefined}{#if part.wonder}<span class="font-semibold">{part.text}</span
-			>{:else if part.player}<span class="whitespace-nowrap font-semibold"
+			: undefined}{#if part.wonder}{part.text}{:else if part.player}<span
+				class="whitespace-nowrap font-semibold"
 				>{#if part.player.nation && getSpritePath("crests", part.player.nation)}<span
 						class="mr-[0.2em] inline-flex align-middle"
 						><SpriteIcon
