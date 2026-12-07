@@ -53,10 +53,16 @@ import {
 	withSwissMapHistory,
 } from "./maps";
 import { pairSwissRound, type Pairing } from "./pairing";
-import { computeRecord, computeStandings, rankStandings } from "./standings";
+import {
+	autoChampionshipSeedOrder,
+	computeRecord,
+	computeStandings,
+	rankStandings,
+} from "./standings";
 import { AuthzError, isTournamentBeta, requireTournamentAdmin } from "./authz";
 import {
 	bumpTournamentUpdatedAt,
+	inheritedMatchIdsBySlot,
 	isMatchParticipant,
 	loadMatch,
 	loadMatches,
@@ -2837,9 +2843,13 @@ export async function handleTransitionChampionship(
 		const ranked = rankStandings(standings, matchRefs);
 		// Withdrawn slots are excluded even if they'd clinched the win
 		// threshold — an admin-withdrawn player won't play the bracket, so
-		// they must not be seeded into it.
-		const qualifiers = ranked.filter(
-			(r) => r.status === "advanced" && !r.withdrawn,
+		// they must not be seeded into it. Substitutes are seeded on their
+		// own games (see autoChampionshipSeedOrder).
+		const qualifiers = autoChampionshipSeedOrder(
+			ranked,
+			matchRefs,
+			config,
+			inheritedMatchIdsBySlot(slots, matches),
 		);
 
 		if (qualifiers.length < 2) {
@@ -2864,7 +2874,7 @@ export async function handleTransitionChampionship(
 				},
 			);
 		}
-		seedOrder = qualifiers.map((q) => q.slot_id);
+		seedOrder = qualifiers;
 	}
 
 	// Build bracket structure from the seed order. Bracket size rounds up

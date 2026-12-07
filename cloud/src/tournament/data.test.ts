@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseLinks, parseParts } from "./data";
-import type { MatchRow, TournamentRow } from "./data";
+import { inheritedMatchIdsBySlot, parseLinks, parseParts } from "./data";
+import type { MatchRow, SlotRow, TournamentRow } from "./data";
 
 // parseLinks only reads t.links; build a minimal row carrying just that column.
 function rowWithLinks(links: string): TournamentRow {
@@ -177,5 +177,64 @@ describe("parseParts", () => {
 		expect(parseParts(row)[0].streams).toEqual([
 			{ url: "https://safe.com", label: null },
 		]);
+	});
+});
+
+describe("inheritedMatchIdsBySlot", () => {
+	// Only the identity columns are read.
+	function seat(
+		slot_id: string,
+		user_id: string | null,
+		discord_username: string,
+	): SlotRow {
+		return { slot_id, user_id, discord_username } as SlotRow;
+	}
+	function played(
+		match_id: string,
+		a: [string, string | null, string | null],
+		b: [string, string | null, string | null] | null,
+		status: MatchRow["status"] = "complete",
+	): MatchRow {
+		return {
+			match_id,
+			status,
+			slot_a_id: a[0],
+			slot_a_user_id: a[1],
+			slot_a_username: a[2],
+			slot_b_id: b?.[0] ?? null,
+			slot_b_user_id: b?.[1] ?? null,
+			slot_b_username: b?.[2] ?? null,
+		} as MatchRow;
+	}
+
+	it("marks games the seat's earlier occupant played", () => {
+		const slots = [seat("S1", "u-sub", "sub"), seat("S2", "u2", "two")];
+		const matches = [
+			played("m1", ["S1", "u-old", "old"], ["S2", "u2", "two"]),
+			played("m2", ["S2", "u2", "two"], ["S1", "u-sub", "sub"]),
+		];
+		const out = inheritedMatchIdsBySlot(slots, matches);
+		expect([...(out.get("S1") ?? [])]).toEqual(["m1"]);
+		expect(out.has("S2")).toBe(false);
+	});
+
+	it("compares handles when the sub hasn't claimed the seat yet", () => {
+		const slots = [seat("S1", null, "sub")];
+		const matches = [
+			played("m1", ["S1", "u-old", "old"], null, "bye"),
+			played("m2", ["S1", null, "sub"], null, "bye"),
+		];
+		expect([
+			...(inheritedMatchIdsBySlot(slots, matches).get("S1") ?? []),
+		]).toEqual(["m1"]);
+	});
+
+	it("treats pending and unsnapshotted games as the occupant's own", () => {
+		const slots = [seat("S1", "u-sub", "sub")];
+		const matches = [
+			played("m1", ["S1", "u-old", "old"], null, "pending"),
+			played("m2", ["S1", null, null], null),
+		];
+		expect(inheritedMatchIdsBySlot(slots, matches).size).toBe(0);
 	});
 });

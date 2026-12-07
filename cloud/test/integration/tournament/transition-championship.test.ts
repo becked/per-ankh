@@ -158,6 +158,54 @@ describe("POST /v1/tournaments/:id/transition-championship", () => {
 		});
 	});
 
+	describe("substitutes are seeded on their own games", () => {
+		async function autoSeeds(t: TestTournament) {
+			const body = await expectOk<{
+				combined_qualifier_ranking: Array<{
+					slot_id: string;
+					auto_seed: number | null;
+				}>;
+			}>(
+				await request.get({
+					path: `/v1/tournaments/${t.tournamentId}/standings`,
+					as: t.admin,
+				}),
+			);
+			return body.combined_qualifier_ranking
+				.filter((c) => c.auto_seed != null)
+				.sort((a, b) => a.auto_seed! - b.auto_seed!)
+				.map((c) => c.slot_id);
+		}
+
+		it("drops a sub who inherited the seat's win to the last seed, in the preview and the transition", async () => {
+			const t = await makeSwissDoneTournament();
+			const before = await autoSeeds(t);
+			expect(before).toHaveLength(4);
+
+			// Substitute the top seed's occupant after their 1-0. The seat
+			// still qualifies, but the sub has played no games of their own,
+			// so they seed below everyone who won theirs.
+			const subbed = before[0];
+			await expectOk(
+				await request.patch({
+					path: `/v1/tournaments/${t.tournamentId}/slots/${subbed}`,
+					as: t.admin,
+					body: { discord_username: "late-sub" },
+				}),
+			);
+			const preview = await autoSeeds(t);
+			expect(preview).toEqual([...before.slice(1), subbed]);
+
+			const body = await expectOk<{ seed_order: string[] }>(
+				await request.post({
+					path: `/v1/tournaments/${t.tournamentId}/transition-championship`,
+					as: t.admin,
+				}),
+			);
+			expect(body.seed_order).toEqual(preview);
+		});
+	});
+
 	describe("underqualifier (INSUFFICIENT_QUALIFIERS)", () => {
 		it("returns 409 with near-qualifier list when fewer than 2 slots clinched", async () => {
 			// Set wins-to-advance higher than achievable in 1 round but
