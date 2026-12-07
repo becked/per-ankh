@@ -564,9 +564,9 @@
 <!-- The summary's text with each dimension's name in the game's colour for
      it, each nation's in semibold after its crest, each city's in the colour
      of its holder at `turn`, and each wonder's plain. Each dimension's
-     values follow the game's icon, as the Economy tab draws a yield amount.
-     A value or nation whose sprite does not resolve is drawn bare, because
-     SpriteIcon renders nothing for it. -->
+     values follow the game's icon, sized to the text. A value or nation
+     whose sprite does not resolve is drawn bare, because SpriteIcon renders
+     nothing for it. -->
 {#snippet summaryText(text: string, turn: number)}
 	{#each summaryParts(text, turn) as part, k (k)}{@const sprite = part.dim
 			? SUMMARY_DIMS.get(part.dim)

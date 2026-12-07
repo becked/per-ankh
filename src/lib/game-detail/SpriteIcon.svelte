@@ -10,7 +10,7 @@
 	}: {
 		category: SpriteCategory;
 		value: string;
-		// Pixels, or a CSS length such as "0.9em" to scale with the text.
+		// Pixels, or a CSS length such as "0.85em" to scale with the text.
 		size?: number | string;
 		alt?: string;
 		// Render the unit flag-glyph variant (units/<name>__ICON) instead of the
