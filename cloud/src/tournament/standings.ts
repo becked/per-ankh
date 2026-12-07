@@ -333,6 +333,59 @@ export function rankStandings(
 	return ranked;
 }
 
+// The bracket seed order the championship transition's auto path assigns:
+// qualifiers (advanced, not withdrawn) in cascade order, except that a
+// substitute is seeded on their own record. `inheritedBySlot` (slot_id →
+// match_ids the current occupant didn't play, from inheritedMatchIdsBySlot)
+// marks who is a sub.
+//
+// Why: the seat's record is what qualified it, and it stays the record in the
+// standings. But seeding is a statement about the player, and a sub who went
+// 2-1 after taking over a 1-0 seat did not go 3-1. A sub is placed by win
+// fraction among everyone else's records and goes last among equals, so a
+// 3-0 sub (3 of their own wins) sits at the bottom of the 3-0 group and a 2-1
+// sub sits between the 3-1 and 3-2 groups. Everyone else keeps the cascade
+// order, so the rule moves only subs.
+export function autoChampionshipSeedOrder(
+	ranked: RankedStanding[],
+	matches: MatchRef[],
+	config: TournamentConfig,
+	inheritedBySlot: ReadonlyMap<string, ReadonlySet<string>>,
+): string[] {
+	const winFraction = (r: { wins: number; losses: number }) =>
+		r.wins + r.losses === 0 ? -1 : r.wins / (r.wins + r.losses);
+	const qualifiers = ranked.filter(
+		(r) => r.status === "advanced" && !r.withdrawn,
+	);
+	const regulars: Array<{ slot_id: string; fraction: number }> = [];
+	const subs: Array<{ slot_id: string; fraction: number }> = [];
+	for (const q of qualifiers) {
+		const inherited = inheritedBySlot.get(q.slot_id);
+		if (!inherited || inherited.size === 0) {
+			regulars.push({ slot_id: q.slot_id, fraction: winFraction(q) });
+			continue;
+		}
+		const own = computeRecord(
+			q.slot_id,
+			matches.filter((m) => !inherited.has(m.match_id)),
+			config,
+		);
+		subs.push({ slot_id: q.slot_id, fraction: winFraction(own) });
+	}
+	// Stable: two subs on the same fraction keep cascade order.
+	subs.sort((a, b) => b.fraction - a.fraction);
+	const order: string[] = [];
+	let next = 0;
+	for (const r of regulars) {
+		while (next < subs.length && subs[next].fraction > r.fraction) {
+			order.push(subs[next++].slot_id);
+		}
+		order.push(r.slot_id);
+	}
+	while (next < subs.length) order.push(subs[next++].slot_id);
+	return order;
+}
+
 // Helper: group a list by a numeric key, preserving descending sort by key.
 // Items within the same key keep their input order (stable).
 function groupByKey<T>(items: T[], keyFn: (item: T) => number): T[][] {

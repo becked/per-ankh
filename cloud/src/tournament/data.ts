@@ -583,6 +583,46 @@ export function slotTimezone(
 	return row.user_timezone ?? row.timezone;
 }
 
+// Decided matches a seat's current occupant did not play, keyed slot_id →
+// match_ids. A substitution keeps the seat (and its record) but changes who
+// sits in it; the report-time snapshot (migration 0024) still names who
+// played each game. Seeding reads this so a substitute is seeded on their own
+// games rather than on results they inherited.
+//
+// Identity is the linked account when both the snapshot and the seat have
+// one, else the stored Discord handle (a free-text sub has no user_id until
+// they claim). A match with no snapshot is the occupant's own.
+export function inheritedMatchIdsBySlot(
+	slots: SlotRow[],
+	matches: MatchRow[],
+): Map<string, Set<string>> {
+	const slotById = new Map(slots.map((s) => [s.slot_id, s]));
+	const out = new Map<string, Set<string>>();
+	const check = (
+		slotId: string | null,
+		snapUserId: string | null,
+		snapUsername: string | null,
+		matchId: string,
+	) => {
+		const seat = slotId == null ? undefined : slotById.get(slotId);
+		if (!seat || (snapUserId == null && snapUsername == null)) return;
+		const sameOccupant =
+			snapUserId != null && seat.user_id != null
+				? snapUserId === seat.user_id
+				: snapUsername === seat.discord_username;
+		if (sameOccupant) return;
+		const set = out.get(seat.slot_id) ?? new Set<string>();
+		set.add(matchId);
+		out.set(seat.slot_id, set);
+	};
+	for (const m of matches) {
+		if (m.status === "pending") continue;
+		check(m.slot_a_id, m.slot_a_user_id, m.slot_a_username, m.match_id);
+		check(m.slot_b_id, m.slot_b_user_id, m.slot_b_username, m.match_id);
+	}
+	return out;
+}
+
 // Convert D1 rows → in-memory refs used by the pure-function algorithms.
 export function slotRowToRef(row: SlotRow): SlotRef {
 	return {

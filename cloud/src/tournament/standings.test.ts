@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+	autoChampionshipSeedOrder,
 	computeRecord,
 	computeStandings,
 	rankStandings,
+	type RankedStanding,
 	type SlotStanding,
 } from "./standings";
 import type { MatchRef, SlotRef, TournamentConfig } from "./types";
@@ -465,5 +467,62 @@ describe("rankStandings — full cascade", () => {
 		expect(ranked[1].rank).toBe(1);
 		expect(ranked[0].tied_with).toEqual(["b"]);
 		expect(ranked[1].tied_with).toEqual(["a"]);
+	});
+});
+
+describe("autoChampionshipSeedOrder", () => {
+	// Cascade output in the given order; the seeder only reads order, record,
+	// status and withdrawn.
+	function ranked(list: SlotStanding[]): RankedStanding[] {
+		return list.map((s, i) => ({ ...s, rank: i + 1, tied_with: [], h2h: 0 }));
+	}
+
+	it("is the qualifiers in cascade order when nobody was substituted", () => {
+		const r = ranked([
+			standing("A", 3, 0),
+			standing("W", 3, 0, { withdrawn: true }),
+			standing("B", 3, 1),
+			standing("C", 2, 2),
+		]);
+		expect(autoChampionshipSeedOrder(r, [], CONFIG, new Map())).toEqual([
+			"A",
+			"B",
+		]);
+	});
+
+	it("seeds a sub on their own games, last among equal records", () => {
+		// S's seat is 3-0 and ranks first, but its occupant took over after
+		// round 1: their own record is 2-0, which ties the 3-0 group on win
+		// fraction, so S goes to the bottom of it. T's seat is 3-1 with an
+		// inherited win: T went 2-1, between the 3-1 and 3-2 groups.
+		const r = ranked([
+			standing("S", 3, 0),
+			standing("A", 3, 0),
+			standing("B", 3, 0),
+			standing("T", 3, 1),
+			standing("C", 3, 1),
+			standing("D", 3, 2),
+		]);
+		const matches = [
+			match("s1", 1, "S", "x1", "S"),
+			match("s2", 2, "S", "x2", "S"),
+			match("s3", 3, "S", "x3", "S"),
+			match("t1", 1, "T", "y1", "T"),
+			match("t2", 2, "T", "y2", "y2"),
+			match("t3", 3, "T", "y3", "T"),
+			match("t4", 4, "T", "y4", "T"),
+		];
+		const inherited = new Map([
+			["S", new Set(["s1"])],
+			["T", new Set(["t1"])],
+		]);
+		expect(autoChampionshipSeedOrder(r, matches, CONFIG, inherited)).toEqual([
+			"A",
+			"B",
+			"S",
+			"C",
+			"T",
+			"D",
+		]);
 	});
 });

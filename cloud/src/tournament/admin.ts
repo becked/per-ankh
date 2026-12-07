@@ -53,10 +53,16 @@ import {
 	withSwissMapHistory,
 } from "./maps";
 import { pairSwissRound, type Pairing } from "./pairing";
-import { computeRecord, computeStandings, rankStandings } from "./standings";
+import {
+	autoChampionshipSeedOrder,
+	computeRecord,
+	computeStandings,
+	rankStandings,
+} from "./standings";
 import { AuthzError, isTournamentBeta, requireTournamentAdmin } from "./authz";
 import {
 	bumpTournamentUpdatedAt,
+	inheritedMatchIdsBySlot,
 	isMatchParticipant,
 	loadMatch,
 	loadMatches,
@@ -2739,8 +2745,10 @@ const NEXT_MATCH_NUMBER_OR_NULL_FOR_BYE_SQL = `CASE WHEN ? = 'bye' THEN NULL ELS
 //
 // Otherwise: auto-promote every slot with status='advanced' from both
 // divisions, rank them as a combined list via the seeding cascade
-// (wins → H2H → Buchholz cut-1 → cumulative), and use that as the bracket
-// seed order.
+// (losses → H2H → Buchholz cut-1 → opponents' Buchholz → cumulative →
+// swiss seed; see standings.ts), then move each substitute to the seed their
+// own games earn (autoChampionshipSeedOrder). The result is the bracket seed
+// order.
 // ----------------------------------------------------------------------
 
 export async function handleTransitionChampionship(
@@ -2837,9 +2845,13 @@ export async function handleTransitionChampionship(
 		const ranked = rankStandings(standings, matchRefs);
 		// Withdrawn slots are excluded even if they'd clinched the win
 		// threshold — an admin-withdrawn player won't play the bracket, so
-		// they must not be seeded into it.
-		const qualifiers = ranked.filter(
-			(r) => r.status === "advanced" && !r.withdrawn,
+		// they must not be seeded into it. Substitutes are seeded on their
+		// own games (see autoChampionshipSeedOrder).
+		const qualifiers = autoChampionshipSeedOrder(
+			ranked,
+			matchRefs,
+			config,
+			inheritedMatchIdsBySlot(slots, matches),
 		);
 
 		if (qualifiers.length < 2) {
@@ -2864,7 +2876,7 @@ export async function handleTransitionChampionship(
 				},
 			);
 		}
-		seedOrder = qualifiers.map((q) => q.slot_id);
+		seedOrder = qualifiers;
 	}
 
 	// Build bracket structure from the seed order. Bracket size rounds up

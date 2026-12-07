@@ -860,7 +860,7 @@ Tournament detail.
 ### `GET /v1/tournaments/:id/standings`
 Swiss standings per division + combined qualifier ranking.
 
-- **Response 200:** `{ tournament_id, divisions: { A: { name, standings: RankedStanding[] }, B: {...} }, combined_qualifier_ranking?: [...] }`. Per-row fields include `slot_id, rank, wins, losses, status, h2h, buchholz_cut1, opponents_buchholz, cumulative, division, display_name, user_id, slug, avatar_url, swiss_seed, withdrawn`; admins additionally see `signup_answer`, `timezone`, `slot_timezone` and `discord_username` (null for public). `timezone` is the occupant's scheduling zone already resolved account-first — `users.timezone` via the slot's `user_id`, else the slot's own column — so a substituted seat reports the player now in it. `slot_timezone` is that second column unresolved, which is what the roster's Zone editor seeds from and writes; it differs from `timezone` exactly when the occupant's account zone is outranking it.
+- **Response 200:** `{ tournament_id, divisions: { A: { name, standings: RankedStanding[] }, B: {...} }, combined_qualifier_ranking?: [...] }`. Per-row fields include `slot_id, rank, wins, losses, status, h2h, buchholz_cut1, opponents_buchholz, cumulative, division, display_name, user_id, slug, avatar_url, swiss_seed, withdrawn`; `combined_qualifier_ranking` rows also carry `auto_seed` (the bracket seed a transition without `override_ranks` would assign, null for non-qualifiers; a substitute is seeded on their own games, so it can differ from row order); admins additionally see `signup_answer`, `timezone`, `slot_timezone` and `discord_username` (null for public). `timezone` is the occupant's scheduling zone already resolved account-first — `users.timezone` via the slot's `user_id`, else the slot's own column — so a substituted seat reports the player now in it. `slot_timezone` is that second column unresolved, which is what the roster's Zone editor seeds from and writes; it differs from `timezone` exactly when the occupant's account zone is outranking it.
 - **Errors:** `404 TOURNAMENT_NOT_FOUND`, `429 RATE_LIMIT_TOURNAMENT_VIEW`.
 
 ### `GET /v1/tournaments/:id/bracket`
@@ -974,7 +974,7 @@ Advance swiss → championship.
 - **Body:** `TransitionChampionshipSchema` — `{ override_ranks?: string[] }` (slot ids; bypasses auto-promotion).
 - **Response 201:** `{ status: "championship", round_id, matches, qualifier_count, bracket_size, byes, seed_order: string[] }`.
 - **Errors:** `409 INVALID_PHASE` (status ≠ swiss), `409` (pending swiss matches block, via auto-close), `400 INVALID_OVERRIDE` / `OVERRIDE_SLOT_NOT_IN_TOURNAMENT` / `OVERRIDE_SLOT_WRONG_PHASE`, `409 INSUFFICIENT_QUALIFIERS` (body includes `qualifier_count`, `ranked[]`), `500` (`SOURCE_SLOT_MISSING`, `MAP_CONFIG_INVALID`), plus auth/body codes.
-- **Notes:** Auto-ranks non-withdrawn qualifiers (wins → H2H → Buchholz cut-1 → cumulative) unless `override_ranks` is given. Generates championship round 1 (with byes for non-power-of-2 fields).
+- **Notes:** Auto-ranks non-withdrawn qualifiers (losses → H2H → Buchholz cut-1 → opponents' Buchholz → cumulative → swiss seed) unless `override_ranks` is given. A substitute is then seeded on their own games (`autoChampionshipSeedOrder`), so the seed order is the standings response's `auto_seed`, which can differ from row order. Generates championship round 1 (with byes for non-power-of-2 fields).
 
 ---
 

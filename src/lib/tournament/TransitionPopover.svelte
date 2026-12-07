@@ -19,9 +19,12 @@
 
 	let open = $state(false);
 
-	// Auto-promote pool: everyone with status='advanced' in cascade order.
+	// Auto-promote pool, in the seed order the server will assign (the same
+	// function computes auto_seed and runs the transition).
 	const autoQualifiers = $derived(
-		combined.filter((c) => c.status === "advanced"),
+		combined
+			.filter((c) => c.auto_seed != null)
+			.sort((a, b) => a.auto_seed! - b.auto_seed!),
 	);
 
 	const needsOverride = $derived(autoQualifiers.length < 2);
@@ -308,8 +311,8 @@
 				</p>
 			{:else}
 				<p class="opacity-70">
-					Auto-promote: every player at status "advanced" enters the bracket in
-					seeding-cascade order.
+					Auto-promote: every non-withdrawn player at status "advanced" enters
+					the bracket in the seed order shown above.
 				</p>
 			{/if}
 		</section>

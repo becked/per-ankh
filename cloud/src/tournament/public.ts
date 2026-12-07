@@ -15,6 +15,7 @@ import { enforceReadRateLimit, type ReadBudget } from "../read-budget";
 import { logError } from "../log";
 import { isTournamentAdmin } from "./authz";
 import {
+	inheritedMatchIdsBySlot,
 	loadAdminRoster,
 	loadMatch,
 	loadMatches,
@@ -47,6 +48,7 @@ import {
 	tournamentViewPerHour,
 } from "./limits";
 import {
+	autoChampionshipSeedOrder,
 	computeStandings,
 	rankStandings,
 	type RankedStanding,
@@ -1352,6 +1354,7 @@ function buildStandingsResponse(
 				avatar_url: string | null;
 				swiss_seed: number | null;
 				withdrawn: boolean;
+				auto_seed: number | null;
 		  }>
 		| undefined = undefined;
 	if (tournament.status !== "setup") {
@@ -1362,6 +1365,20 @@ function buildStandingsResponse(
 			config,
 		);
 		const ranked = rankStandings(standings, swissMatchRefs);
+		// The seed each qualifier gets if the admin confirms the transition
+		// without an override. Computed here by the same function the
+		// transition runs, so the preview can't drift from the result.
+		const autoSeedBySlot = new Map(
+			autoChampionshipSeedOrder(
+				ranked,
+				swissMatchRefs,
+				config,
+				inheritedMatchIdsBySlot(
+					swissSlots,
+					swissMatches.map((m) => m.match),
+				),
+			).map((slotId, i) => [slotId, i + 1]),
+		);
 		combined_qualifier_ranking = ranked.map((r) => {
 			const id = slotIdentity.get(r.slot_id);
 			return {
@@ -1379,6 +1396,7 @@ function buildStandingsResponse(
 				avatar_url: id?.avatar_url ?? null,
 				swiss_seed: id?.swiss_seed ?? null,
 				withdrawn: r.withdrawn,
+				auto_seed: autoSeedBySlot.get(r.slot_id) ?? null,
 			};
 		});
 	}

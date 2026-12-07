@@ -13,7 +13,7 @@ This document describes the **current, implemented** rules of the tournament sub
 
 ## The one-paragraph model
 
-A tournament runs a **double-threshold early-exit Swiss** qualifier, split into two independent **divisions** purely for parallelism, then merges all qualifiers into **one single-elimination championship bracket**. You play Swiss rounds against opponents in your own division until you either **advance** (reach the win threshold) or are **eliminated** (reach the loss threshold) — you don't play a fixed number of rounds, you play until you clinch. Everyone who advances — no cap, no per-division cutoff — is ranked by a six-tier tiebreaker cascade and seeded 1-vs-N into the bracket. Win the final to be champion.
+A tournament runs a **double-threshold early-exit Swiss** qualifier, split into two independent **divisions** purely for parallelism, then merges all qualifiers into **one single-elimination championship bracket**. You play Swiss rounds against opponents in your own division until you either **advance** (reach the win threshold) or are **eliminated** (reach the loss threshold) — you don't play a fixed number of rounds, you play until you clinch. Everyone who advances — no cap, no per-division cutoff — is ranked by a six-tier tiebreaker cascade and seeded 1-vs-N into the bracket. A substitute who took over a seat mid-Swiss is seeded on their own games, not the seat's record. Win the final to be champion.
 
 > **vs. textbook Swiss (read this first):** Classic Swiss plays a _fixed number of rounds_ with _everyone playing every round_, then ranks by win-points and takes a top-N cut. Ours is different in three ways that drive most "wait, in Swiss it works like…" confusion: (1) it's **early-exit** — you stop playing once you clinch advance/elimination; (2) advancement is an **absolute win threshold**, not a top-N cut; (3) the primary ranking tier is **losses, not wins**, because every qualifier has the same win count by definition.
 
@@ -139,7 +139,7 @@ The rationale: a player who alternates win-loss-win-loss… is the slowest to re
 
 ### Tiebreaker cascade (seeding only)
 
-**Rule:** Qualifiers are sorted into bracket seeds 1, 2, 3… by a six-tier cascade. Each tier is consulted only to break ties left by the previous one. **Tiebreakers only set seeding — never who's in or out.**
+**Rule:** Qualifiers are sorted into bracket seeds 1, 2, 3… by a six-tier cascade. Each tier is consulted only to break ties left by the previous one. **Tiebreakers only set seeding — never who's in or out.** A substitute is the one exception to cascade order: they're seeded on their own games (see [Transition](#swiss--championship-transition)).
 
 - *In code:* `rankStandings` and the tier helpers in `standings.ts`.
 
@@ -158,12 +158,13 @@ The rationale: a player who alternates win-loss-win-loss… is the slowest to re
 
 ## Swiss → championship transition
 
-**Rule:** When Swiss is done, the admin transitions to championship. The system takes **every advanced, non-withdrawn slot from both divisions**, ranks them by the tiebreaker cascade into one combined list, and builds the bracket.
+**Rule:** When Swiss is done, the admin transitions to championship. The system takes **every advanced, non-withdrawn slot from both divisions**, ranks them by the tiebreaker cascade into one combined list, moves each substitute to the place their own games earn, and builds the bracket.
 
-- *In code:* `handleTransitionChampionship` (`admin.ts`); ranking via `computeStandings` + `rankStandings` (`standings.ts`).
+- *In code:* `handleTransitionChampionship` (`admin.ts`); ranking via `computeStandings` + `rankStandings`, seed order via `autoChampionshipSeedOrder` (`standings.ts`).
 
 - **Single combined pool** — both divisions merged; no per-division quota.
 - **Withdrawn slots are excluded** even if they'd reached the win threshold.
+- **Substitutes are seeded on their own games.** The seat's record decides whether it qualifies and stays its record in the standings, but a player who took over a seat mid-Swiss is seeded by the games they played themselves (the occupant snapshot on each match says who played it). They're placed by win fraction among everyone else's records and go last among equals: a sub who went 3-0 themselves seeds at the bottom of the 3-0 group, and a sub who went 2-1 seeds between the 3-1 and 3-2 groups. Everyone else keeps the cascade order. The standings response's `auto_seed` per row is this order, and it's what the transition preview shows.
 - **Minimum 2 qualifiers.** Fewer → `INSUFFICIENT_QUALIFIERS`. The admin can supply an explicit seed order via **`override_ranks`** to seed the bracket by hand (also the escape hatch when auto-qualification is too thin or the admin wants a manual seeding).
 
 ---

@@ -3168,9 +3168,9 @@ export interface SlotStanding {
 	discord_username: string | null;
 }
 
-// One entry in the combined-ranking response field. Spans both divisions
-// in seeding-cascade order; used by the championship-transition preview
-// to show admins exactly who will get which bracket seat.
+// One entry in the combined-ranking response field. Rows span both divisions
+// in seeding-cascade order. The championship-transition preview orders them
+// by `auto_seed`, which is the bracket seat each qualifier gets.
 export interface CombinedQualifier {
 	slot_id: string;
 	rank: number;
@@ -3187,6 +3187,10 @@ export interface CombinedQualifier {
 	display_name: string | null;
 	avatar_url: string | null;
 	swiss_seed: number | null;
+	// The bracket seed this slot gets if the championship transition runs
+	// without an override; null for anyone who doesn't qualify. Not always
+	// the row's position: a substitute is seeded on their own games.
+	auto_seed: number | null;
 }
 
 export interface StandingsResponse {
