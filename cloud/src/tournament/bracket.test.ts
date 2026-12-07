@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	avoidEarlyRematches,
 	buildChampionshipFollowupRound,
 	buildChampionshipRound1,
 	largestPowerOfTwoAtLeast,
@@ -167,5 +168,59 @@ describe("buildChampionshipFollowupRound", () => {
 		expect(buildChampionshipFollowupRound(8)).toHaveLength(4);
 		expect(buildChampionshipFollowupRound(4)).toHaveLength(2);
 		expect(buildChampionshipFollowupRound(2)).toHaveLength(1);
+	});
+});
+
+describe("avoidEarlyRematches", () => {
+	// An 8 bracket's R1 is 1v8, 4v5, 2v7, 3v6, so each quarter is one match.
+	const seeds = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"];
+	const groupsOf =
+		(groups: number[]) =>
+		(id: string): number =>
+			groups[seeds.indexOf(id)];
+	const metOnly =
+		(...pairs: Array<[string, string]>) =>
+		(a: string, b: string): boolean =>
+			pairs.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+
+	it("swaps two adjacent seeds with the same record to split a rematch", () => {
+		// s1 and s8 met in Swiss; s1 is alone on its record, so s8 trades
+		// places with s7.
+		expect(
+			avoidEarlyRematches(
+				seeds,
+				groupsOf([0, 1, 1, 1, 2, 2, 2, 2]),
+				metOnly(["s1", "s8"]),
+			),
+		).toEqual(["s1", "s2", "s3", "s4", "s5", "s6", "s8", "s7"]);
+	});
+
+	it("never swaps across records, so an unavoidable rematch stays", () => {
+		expect(
+			avoidEarlyRematches(
+				seeds,
+				groupsOf([0, 1, 2, 3, 4, 5, 6, 7]),
+				metOnly(["s1", "s8"]),
+			),
+		).toEqual(seeds);
+	});
+
+	it("uses one swap, and prefers moving the lower seeds", () => {
+		// s4 and s5 met. Swapping them with each other changes nothing, and
+		// s3↔s4 or s5↔s6 each fix it in one swap; the lower seeds move.
+		expect(
+			avoidEarlyRematches(
+				seeds,
+				groupsOf([0, 1, 1, 1, 1, 1, 1, 1]),
+				metOnly(["s4", "s5"]),
+			),
+		).toEqual(["s1", "s2", "s3", "s4", "s6", "s5", "s7", "s8"]);
+	});
+
+	it("leaves brackets under 8 alone (their first round is the semifinal)", () => {
+		const four = ["s1", "s2", "s3", "s4"];
+		expect(avoidEarlyRematches(four, () => 0, metOnly(["s1", "s4"]))).toEqual(
+			four,
+		);
 	});
 });

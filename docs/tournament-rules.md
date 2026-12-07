@@ -160,11 +160,13 @@ The rationale: a player who alternates win-loss-win-loss… is the slowest to re
 
 **Rule:** When Swiss is done, the admin transitions to championship. The system takes **every advanced, non-withdrawn slot from both divisions**, ranks them by the tiebreaker cascade into one combined list, moves each substitute to the place their own games earn, and builds the bracket.
 
-- *In code:* `handleTransitionChampionship` (`admin.ts`); ranking via `computeStandings` + `rankStandings`, seed order via `autoChampionshipSeedOrder` (`standings.ts`).
+- *In code:* `handleTransitionChampionship` (`admin.ts`); ranking via `computeStandings` + `rankStandings`, seed order via `autoChampionshipSeedOrder` (`standings.ts`), which applies the two adjustments below.
 
 - **Single combined pool** — both divisions merged; no per-division quota.
 - **Withdrawn slots are excluded** even if they'd reached the win threshold.
-- **Substitutes are seeded on their own games.** The seat's record decides whether it qualifies and stays its record in the standings, but a player who took over a seat mid-Swiss is seeded by the games they played themselves (the occupant snapshot on each match says who played it). They're placed by win fraction among everyone else's records and go last among equals: a sub who went 3-0 themselves seeds at the bottom of the 3-0 group, and a sub who went 2-1 seeds between the 3-1 and 3-2 groups. Everyone else keeps the cascade order. The standings response's `auto_seed` per row is this order, and it's what the transition preview shows.
+- **Substitutes are seeded on their own games.** The seat's record decides whether it qualifies and stays its record in the standings, but a player who took over a seat mid-Swiss is seeded by the games they played themselves (the occupant snapshot on each match says who played it). They're placed by win fraction among everyone else's records and go last among equals: a sub who went 3-0 themselves seeds at the bottom of the 3-0 group, and a sub who went 2-1 seeds between the 3-1 and 3-2 groups. Everyone else keeps the cascade order.
+- **No Swiss rematches before the semifinals.** If two players who met in Swiss would land in the same quarter of the bracket, adjacent seeds with the same record trade places to split them (`avoidEarlyRematches`, `bracket.ts`). Each seed moves at most one place and never across records; the fewest swaps win, and between equally small fixes the lower seeds move. A rematch that no such swap can split stays. "Met" is about the people in the seats, so a game a substitute inherited doesn't count. Brackets under 8 have no quarters, so nothing moves.
+- The standings response's `auto_seed` per row is the resulting order, and it's what the transition preview shows.
 - **Minimum 2 qualifiers.** Fewer → `INSUFFICIENT_QUALIFIERS`. The admin can supply an explicit seed order via **`override_ranks`** to seed the bracket by hand (also the escape hatch when auto-qualification is too thin or the admin wants a manual seeding).
 
 ---

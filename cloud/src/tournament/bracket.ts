@@ -57,6 +57,109 @@ export function standardBracketPairs(n: number): Array<[number, number]> {
 	return result;
 }
 
+// Nudge a seed order so two players who met in Swiss can't meet again before
+// the semifinals, i.e. don't land in the same quarter of the bracket.
+//
+// Why only small moves: the seed order is earned, so the fix may only swap
+// two adjacent seeds in the same group (the caller's `groupOf`, a record), and
+// each seed moves at most one place. Among the swap sets allowed, the one with
+// the fewest early rematches wins, then the one with the fewest swaps. Ties go
+// to the first found, and the search tries the lowest seeds' swaps first, so
+// between two equally small fixes the top of the bracket stays put. Brackets under 8
+// have no quarter to protect (their first round is the semifinal), so the
+// order comes back unchanged.
+//
+// The search branches on the first remaining early rematch: swap either
+// player up or down a place, or accept it. A rematch can only be undone by
+// moving one of its two players, so those branches cover every swap set, and
+// counting an accepted rematch as a cost is a valid lower bound. MAX_NODES caps
+// pathological inputs; real fields resolve in a few hundred nodes.
+export function avoidEarlyRematches(
+	order: readonly string[],
+	groupOf: (slotId: string) => number,
+	met: (a: string, b: string) => boolean,
+): string[] {
+	const n = order.length;
+	const size = largestPowerOfTwoAtLeast(n);
+	if (size < 8) return [...order];
+	const r1 = standardBracketPairs(size);
+	const perQuarter = r1.length / 4;
+	const quarterOfSeat: number[] = []; // 0-based seed position → quarter
+	r1.forEach(([a, b], j) => {
+		quarterOfSeat[a - 1] = Math.floor(j / perQuarter);
+		quarterOfSeat[b - 1] = Math.floor(j / perQuarter);
+	});
+
+	const metPairs: Array<[number, number]> = [];
+	for (let i = 0; i < n; i++) {
+		for (let j = i + 1; j < n; j++) {
+			if (met(order[i], order[j])) metPairs.push([i, j]);
+		}
+	}
+	const group = order.map(groupOf);
+	const seatOf = order.map((_, i) => i); // player → seat
+	const playerAt = order.map((_, i) => i); // seat → player
+	const locked: boolean[] = new Array(n).fill(false);
+
+	const swapAt = (seat: number) => {
+		const p = playerAt[seat];
+		const q = playerAt[seat + 1];
+		playerAt[seat] = q;
+		playerAt[seat + 1] = p;
+		seatOf[p] = seat + 1;
+		seatOf[q] = seat;
+	};
+	const canSwap = (seat: number) =>
+		seat >= 0 &&
+		seat + 1 < n &&
+		!locked[seat] &&
+		!locked[seat + 1] &&
+		group[playerAt[seat]] === group[playerAt[seat + 1]];
+	const sameQuarter = ([p, q]: [number, number]) =>
+		quarterOfSeat[seatOf[p]] === quarterOfSeat[seatOf[q]];
+
+	let best: { rematches: number; swaps: number; playerAt: number[] } = {
+		rematches: Infinity,
+		swaps: Infinity,
+		playerAt: [...playerAt],
+	};
+	const worse = (rematches: number, swaps: number) =>
+		rematches > best.rematches ||
+		(rematches === best.rematches && swaps >= best.swaps);
+	const MAX_NODES = 200_000;
+	let nodes = 0;
+
+	const search = (accepted: ReadonlySet<number>, swaps: number) => {
+		if (++nodes > MAX_NODES || worse(accepted.size, swaps)) return;
+		const open = metPairs.findIndex(
+			(pair, k) => !accepted.has(k) && sameQuarter(pair),
+		);
+		if (open === -1) {
+			const rematches = metPairs.filter(sameQuarter).length;
+			if (!worse(rematches, swaps)) {
+				best = { rematches, swaps, playerAt: [...playerAt] };
+			}
+			return;
+		}
+		const [p, q] = metPairs[open];
+		const seats = [
+			...new Set([seatOf[p] - 1, seatOf[p], seatOf[q] - 1, seatOf[q]]),
+		]
+			.filter(canSwap)
+			.sort((a, b) => b - a);
+		for (const seat of seats) {
+			swapAt(seat);
+			locked[seat] = locked[seat + 1] = true;
+			search(accepted, swaps + 1);
+			locked[seat] = locked[seat + 1] = false;
+			swapAt(seat);
+		}
+		search(new Set([...accepted, open]), swaps);
+	};
+	search(new Set(), 0);
+	return best.playerAt.map((p) => order[p]);
+}
+
 export function buildChampionshipRound1(
 	qualifierCount: number,
 ): ChampionshipRound1 {

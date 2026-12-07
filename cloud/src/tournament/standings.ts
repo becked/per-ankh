@@ -45,6 +45,7 @@
 //     entirely, the opponent's Buchholz is permanently deflated by the
 //     forfeiter's frozen win count. Acceptable — standard Swiss behavior.
 
+import { avoidEarlyRematches } from "./bracket";
 import type { MatchRef, SlotRef, SwissStatus, TournamentConfig } from "./types";
 
 export interface SlotRecord {
@@ -346,6 +347,11 @@ export function rankStandings(
 // 3-0 sub (3 of their own wins) sits at the bottom of the 3-0 group and a 2-1
 // sub sits between the 3-1 and 3-2 groups. Everyone else keeps the cascade
 // order, so the rule moves only subs.
+//
+// Then avoidEarlyRematches swaps adjacent seeds with the same record where
+// that keeps two players who met in Swiss apart until the semifinals. "Met"
+// is about the people now in the seats: a game a sub inherited isn't one they
+// played.
 export function autoChampionshipSeedOrder(
 	ranked: RankedStanding[],
 	matches: MatchRef[],
@@ -383,7 +389,24 @@ export function autoChampionshipSeedOrder(
 		order.push(r.slot_id);
 	}
 	while (next < subs.length) order.push(subs[next++].slot_id);
-	return order;
+
+	const fractionBySlot = new Map(
+		[...regulars, ...subs].map((e) => [e.slot_id, e.fraction]),
+	);
+	const met = new Set<string>();
+	for (const m of matches) {
+		if (m.status === "pending" || m.status === "bye") continue;
+		if (m.slot_b_id === null) continue;
+		if (inheritedBySlot.get(m.slot_a_id)?.has(m.match_id)) continue;
+		if (inheritedBySlot.get(m.slot_b_id)?.has(m.match_id)) continue;
+		met.add(`${m.slot_a_id}|${m.slot_b_id}`);
+		met.add(`${m.slot_b_id}|${m.slot_a_id}`);
+	}
+	return avoidEarlyRematches(
+		order,
+		(id) => fractionBySlot.get(id)!,
+		(a, b) => met.has(`${a}|${b}`),
+	);
 }
 
 // Helper: group a list by a numeric key, preserving descending sort by key.
