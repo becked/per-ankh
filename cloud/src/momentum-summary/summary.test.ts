@@ -9,8 +9,10 @@ import type { MomentumSwing } from "../momentum-swings";
 import {
 	checkSummary,
 	stretchNumbers,
+	stretchOpening,
 	stretchRows,
 	CITIES_FOUNDED_KIND,
+	CITIES_LOST_KIND,
 	MAX_HEADLINE_CHARS,
 	MAX_HEADLINE_TURNS,
 	MAX_STRETCH_LOG_ROWS,
@@ -101,7 +103,7 @@ const sources = (
 	religionFounders: new Map(),
 	languages: new Map(),
 	eventLogs,
-	dims: [],
+	numbers: [],
 	...more,
 });
 
@@ -120,25 +122,37 @@ const religionLink = (type: string, name: string): string =>
 // ---------- The row rules ----------
 
 describe("stretchRows", () => {
-	it("keeps a side's rows under its label and the rows only the two sides logged under none, and drops tech rows (rules 1 and 2)", () => {
+	it("keeps a side's rows under its label and the rows only the two sides logged under none, and drops tech, succession and occurrence rows (rules 1 and 2)", () => {
 		const points = pointsOf([0.5, 0.6, 0.7]);
 		const rows = stretchRows(
 			points,
 			swingOver(points),
 			sources([
-				log(3, "alice"),
+				log(
+					3,
+					"alice",
+					"TEAM_DIPLOMACY",
+					`Declared War on ${playerLink(1, "Carthage")}`,
+				),
 				log(3, "carol"),
 				log(3, null),
-				merged(3, [0, 1], "OCCURRENCE", "A Flood has started"),
+				merged(3, [0, 1], "LAW_ADOPTED", "Adopted Slavery"),
 				// Logged by a third player too: a third nation's event.
-				merged(3, [0, 5], "CHARACTER_SUCCESSION", "A new ruler"),
+				merged(
+					3,
+					[0, 5],
+					"TEAM_DIPLOMACY",
+					`Declared War on ${playerLink(1, "Carthage")}`,
+				),
 				log(4, "bob", "TECH_DISCOVERED"),
+				log(4, "bob", "CHARACTER_SUCCESSION"),
+				log(4, "bob", "OCCURRENCE", "A Flood has started near Utica!"),
 			]),
 		);
 		expect(rows.map((r) => [r.turn, r.kind, r.who])).toEqual([
 			// Each side by its label, not its player's name.
-			[3, "law adopted", "Rome"],
-			[3, "occurrence", null],
+			[3, "national diplomacy", "Rome"],
+			[3, "law adopted", null],
 		]);
 	});
 
@@ -216,44 +230,19 @@ describe("stretchRows", () => {
 		const rows = stretchRows(
 			points,
 			swingOver(points),
-			sources([
-				log(
-					3,
-					"alice",
-					"OCCURRENCE",
-					`A Flood has started near ${cityLink(13, "Sarissa")}`,
-				),
-			]),
+			sources(
+				[
+					log(
+						3,
+						"alice",
+						"RELIGION_FOUNDED",
+						`${religionLink("RELIGION_JUDAISM", "Judaism")} founded in ${cityLink(13, "Sarissa")}`,
+					),
+				],
+				{ religionFounders: new Map([["RELIGION_JUDAISM", 0]]) },
+			),
 		);
-		expect(rows.map((r) => r.text)).toEqual([
-			"A Flood has started near Sarissa",
-		]);
-	});
-
-	it("writes a succession as a new ruler for the side that logged it, without the ruler's name", () => {
-		const points = pointsOf([0.5, 0.6]);
-		const rows = stretchRows(
-			points,
-			swingOver(points),
-			sources([
-				// An abdication and the new ruler, logged at one turn.
-				log(
-					3,
-					"bob",
-					"CHARACTER_SUCCESSION",
-					"King Hanno the Great has abdicated the throne.",
-				),
-				log(
-					3,
-					"bob",
-					"CHARACTER_SUCCESSION",
-					"Новый правитель, Царь Алкета Новый , занял престол",
-				),
-			]),
-		);
-		expect(rows).toEqual([
-			{ kind: "succession", who: "Carthage", text: "new ruler", turn: 3 },
-		]);
+		expect(rows.map((r) => r.text)).toEqual(["Judaism founded in Sarissa"]);
 	});
 
 	it("leaves out the rows at the stretch's first point, which belong to the stretch before", () => {
@@ -266,12 +255,14 @@ describe("stretchRows", () => {
 		expect(rows.map((r) => r.turn)).toEqual([3]);
 	});
 
-	it("keeps Military Power rows only in a stretch that names Military Power (rule 3)", () => {
+	it("keeps Military Power rows only in a stretch that names Military Power, for the side whose Military Power it does not quote (rule 3)", () => {
 		// Side A loses 80 power at T4.
 		const points = pointsOf([0.5, 0.6, 0.7], { a: [100, 100, 20] });
-		expect(
-			stretchRows(points, swingOver(points), sources([], { dims: ["mil"] })),
-		).toEqual([
+		const rows = (numbers: StretchNumber[]) =>
+			stretchRows(points, swingOver(points), sources([], { numbers }));
+		const mil = (mover: "a" | "b") =>
+			number("mil", "Military Power", mover, ["100", "20"]);
+		expect(rows([mil("b")])).toEqual([
 			{
 				kind: "military power",
 				who: "Rome",
@@ -279,9 +270,10 @@ describe("stretchRows", () => {
 				turn: 4,
 			},
 		]);
-		expect(
-			stretchRows(points, swingOver(points), sources([], { dims: ["growth"] })),
-		).toEqual([]);
+		expect(rows([mil("a")])).toEqual([]);
+		expect(rows([number("growth", "Growth", "a", ["12.0", "30.0"])])).toEqual(
+			[],
+		);
 	});
 
 	it("gives a side's losses over several turns one row (rule 3)", () => {
@@ -289,8 +281,9 @@ describe("stretchRows", () => {
 		const points = pointsOf([0.5, 0.6, 0.7, 0.72, 0.75], {
 			a: [3000, 2920, 2920, 1920, 820],
 		});
+		const numbers = [number("mil", "Military Power", "b", ["100", "120"])];
 		expect(
-			stretchRows(points, swingOver(points), sources([], { dims: ["mil"] })),
+			stretchRows(points, swingOver(points), sources([], { numbers })),
 		).toEqual([
 			{
 				kind: "military power",
@@ -337,6 +330,49 @@ describe("stretchRows", () => {
 				turn: 3,
 				lastTurn: 5,
 			},
+		]);
+	});
+
+	it("counts each side's cities lost from the breach rows: a side that logged one and is not the player it links lost the city (rule 4)", () => {
+		const points = pointsOf([0.5, 0.6, 0.7, 0.72, 0.75]);
+		const breached = (id: number, by: string): string =>
+			`${cityLink(id, `City ${id}`)} breached by ${by}`;
+		const rows = stretchRows(
+			points,
+			swingOver(points),
+			sources([
+				// Carthage breaches Rome's city, and both sides log it.
+				merged(
+					3,
+					[0, 1],
+					"CITY_BREACHED",
+					breached(1, playerLink(1, "Carthage")),
+				),
+				// A third player breaches Rome's city.
+				merged(4, [0, 5], "CITY_BREACHED", breached(2, playerLink(5, "Hatti"))),
+				// Rebels take Rome's city, which only Rome logs.
+				log(
+					5,
+					"alice",
+					"CITY_BREACHED",
+					`${cityLink(3, "City 3")} captured by <link="HELP_LINK,HELP_SELECT_TRIBE,TRIBE_REBELS">Rebels</link>`,
+				),
+				// Rome breaches a third player's city.
+				merged(5, [0, 5], "CITY_BREACHED", breached(4, playerLink(0, "Rome"))),
+				// Rome breaches Carthage's city, and each side's copy is its own row.
+				log(6, "bob", "CITY_BREACHED", breached(5, playerLink(0, "Rome"))),
+				log(6, "alice", "CITY_BREACHED", breached(5, playerLink(0, "Rome"))),
+			]),
+		);
+		expect(rows).toEqual([
+			{
+				kind: CITIES_LOST_KIND,
+				who: "Rome",
+				text: "3",
+				turn: 3,
+				lastTurn: 5,
+			},
+			{ kind: CITIES_LOST_KIND, who: "Carthage", text: "1", turn: 6 },
 		]);
 	});
 
@@ -533,7 +569,7 @@ describe("stretchRows", () => {
 		// War between the two sides outranks every other kind.
 		expect(
 			kinds([
-				log(4, "alice", "OCCURRENCE"),
+				log(4, "alice", "LAW_ADOPTED"),
 				log(
 					6,
 					"alice",
@@ -541,7 +577,6 @@ describe("stretchRows", () => {
 					`Declared War on ${playerLink(1, "Carthage")}`,
 				),
 				log(7, "alice", "LAW_ADOPTED"),
-				log(10, "bob", "CHARACTER_SUCCESSION"),
 				log(
 					12,
 					"bob",
@@ -642,12 +677,49 @@ describe("stretchRows", () => {
 					"TEAM_DIPLOMACY",
 					`Заключено состояние Мира с ${playerLink(0, "Римом")}`,
 				),
-				log(4, "bob", "OCCURRENCE", "A Flood has started near Utica!"),
+				log(4, "bob", "LAW_ADOPTED", "Adopted Slavery"),
 			]),
 		);
 		expect(rows.map((r) => r.text)).toEqual([
 			"Made Peace with Carthage",
-			"A Flood has started near Utica!",
+			"Adopted Slavery",
+		]);
+	});
+
+	it("orders the rows by side: the side the stretch moved toward, then the other, then the rows only the two sides logged (rule 8)", () => {
+		const eventLogs = [
+			log(3, "bob", "LAW_ADOPTED", "Adopted Slavery"),
+			log(
+				4,
+				"alice",
+				"TEAM_DIPLOMACY",
+				`Declared War on ${playerLink(1, "Carthage")}`,
+			),
+		];
+		const order = (ps: number[], logs: EventLog[]) => {
+			const points = pointsOf(ps);
+			return stretchRows(points, swingOver(points), sources(logs)).map((r) => [
+				r.turn,
+				r.who,
+			]);
+		};
+		// Toward Rome, then toward Carthage.
+		expect(order([0.5, 0.6, 0.7], eventLogs)).toEqual([
+			[4, "Rome"],
+			[3, "Carthage"],
+		]);
+		expect(order([0.7, 0.6, 0.5], eventLogs)).toEqual([
+			[3, "Carthage"],
+			[4, "Rome"],
+		]);
+		expect(
+			order(
+				[0.7, 0.6, 0.5],
+				[merged(3, [0, 1], "LAW_ADOPTED", "Adopted Slavery"), eventLogs[1]],
+			),
+		).toEqual([
+			[4, "Rome"],
+			[3, null],
 		]);
 	});
 });
@@ -762,6 +834,71 @@ describe("stretchNumbers", () => {
 			["Money", "a"],
 			["Food", "b"],
 		]);
+	});
+});
+
+describe("stretchOpening", () => {
+	const label = (side: "a" | "b"): string =>
+		side === "a" ? "Rome" : "Carthage";
+
+	it("writes the line, then each number under its side, with its for the one side the line names, listed first", () => {
+		expect(
+			stretchOpening(
+				"Rome extended its lead.",
+				null,
+				[
+					number("eco", "Iron", "b", ["58.4", "9.4"]),
+					number("eco", "Food", "a", ["289.6", "400.7"]),
+					number("eco", "Stone", "b", ["119.8", "119.8"]),
+				],
+				label,
+			),
+		).toBe(
+			"Rome extended its lead, with its Food rising from 289.6 to 400.7, Carthage's Iron falling from 58.4 to 9.4, and Carthage's Stone going from 119.8 to 119.8.",
+		);
+	});
+
+	it("names the side of every number after a line that names both sides", () => {
+		expect(
+			stretchOpening(
+				"Rome closed the gap but Carthage stayed ahead.",
+				null,
+				[number("growth", "Growth", "a", ["38.0", "91.7"])],
+				label,
+			),
+		).toBe(
+			"Rome closed the gap but Carthage stayed ahead, with Rome's Growth rising from 38.0 to 91.7.",
+		);
+	});
+
+	it("says again where the stretch before extended the same side's lead", () => {
+		const mil = [number("mil", "Military Power", "a", ["1,070", "1,900"])];
+		expect(
+			stretchOpening(
+				"Rome extended its lead.",
+				"Rome extended its lead.",
+				mil,
+				label,
+			),
+		).toBe(
+			"Rome extended its lead again, with its Military Power rising from 1,070 to 1,900.",
+		);
+		expect(
+			stretchOpening(
+				"Rome closed the gap but Carthage stayed ahead.",
+				"Rome closed the gap but Carthage stayed ahead.",
+				[],
+				label,
+			),
+		).toBe("Rome closed the gap but Carthage stayed ahead.");
+		expect(
+			stretchOpening(
+				"Rome extended its lead.",
+				"Carthage extended its lead.",
+				[],
+				label,
+			),
+		).toBe("Rome extended its lead.");
 	});
 });
 
@@ -895,12 +1032,12 @@ describe("summaryInputFromBlob", () => {
 		expect(stretch.text).toContain("Ahead at T28: Carthage.");
 		// The stretch moved toward Rome, and Carthage held the lead throughout.
 		expect(stretch.text).toContain(
-			"What happened: Rome closed the gap but Carthage stayed ahead.",
+			"What happened: Rome closed the gap but Carthage stayed ahead, with Carthage's Orders falling from 34.3 to 20.2.",
 		);
 		// The next moved toward Carthage, which held the lead throughout.
 		expect(
 			input.stretches[input.stretches.indexOf(stretch) + 1].text,
-		).toContain("What happened: Carthage extended its lead.");
+		).toContain("What happened: Carthage extended its lead, with its ");
 		const n = input.stretches.indexOf(stretch) + 1;
 		const sentences = input.stretches.map((l, i) => ({
 			stretch: i + 1,
@@ -924,7 +1061,7 @@ describe("summaryInputFromBlob", () => {
 		);
 		expect(holder).toHaveLength(1);
 		expect(holder[0].text).toContain(
-			"What happened: Carthage took the lead at T23 and kept it to the end.",
+			"What happened: Carthage took the lead at T23 and kept it to the end, with its Orders rising from 28.0 to 41.5.",
 		);
 		for (const stretch of input.stretches) {
 			if (stretch !== holder[0])
@@ -945,16 +1082,19 @@ describe("summaryInputFromBlob", () => {
 		expect(input.message).toContain(
 			"Who was ahead, counting a new leader once it stayed ahead 5 turns: Rome from the start (21 turns), then Carthage (10 turns), then Rome to the end (8 turns).",
 		);
-		const lines = input.stretches.map((stretch) => stretch.text.split("\n")[2]);
-		expect(lines).toContain(
-			"What happened: Carthage took the lead at T23 and held it for 10 turns.",
+		// Each What happened line up to its numbers.
+		const lines = input.stretches.map(
+			(stretch) => stretch.text.split("\n")[2].split(", with ")[0],
 		);
 		expect(lines).toContain(
-			"What happened: Rome took the lead at T33 and kept it to the end.",
+			"What happened: Carthage took the lead at T23 and held it for 10 turns",
+		);
+		expect(lines).toContain(
+			"What happened: Rome took the lead at T33 and kept it to the end",
 		);
 	});
 
-	it("gives a stretch its named dimensions by the panel's names, each side's numbers and the side that moved them, and no percentages", () => {
+	it("gives a stretch its named dimensions by the panel's names, each side's numbers in its opening and the side that moved them, and no percentages", () => {
 		const input = summaryInputFromBlob(
 			blobOf([
 				seat(0, "alice", "NATION_ROME"),
@@ -976,8 +1116,10 @@ describe("summaryInputFromBlob", () => {
 			const name = panelName[stretch.topDims[0]];
 			const lines = stretch.text.split("\n");
 			expect(lines.some((l) => l.startsWith("Largest change"))).toBe(false);
-			expect(lines.find((l) => l.startsWith(`${name}: `))).toMatch(
-				/^[\w ]+: (Rome|Carthage) [\d.,-]+ to [\d.,-]+\.$/,
+			expect(lines[2]).toMatch(
+				new RegExp(
+					`^What happened: .+, with (?:its|Rome's|Carthage's) ${name} (?:rising|falling|going) from [\\d.,-]+ to [\\d.,-]+\\.$`,
+				),
 			);
 		}
 	});
@@ -1037,7 +1179,7 @@ const STRETCH_1 = stretchOf(
 			"Orders: Carthage 9.0 to 4.5.",
 			"Events:",
 			"- T13 to T15 cities founded: Rome: 2",
-			"- T14 succession: Carthage: new ruler",
+			"- T14 law adopted: Carthage: Adopted Slavery",
 		].join("\n"),
 	},
 );
@@ -1067,6 +1209,7 @@ function inputOf(stretches: SummaryStretch[]): SummaryInput {
 		b: { label: "Carthage", playerName: "bob", nation: "Carthage" },
 		finalTurn: 60,
 		winner: "a",
+		leadRunEnds: [12, 19, 60],
 		stretches,
 		message: [
 			"Side A: Rome (player alice, playing Rome)",
@@ -1424,6 +1567,15 @@ describe("checkSummary", () => {
 			/headline writes 99/,
 		);
 		expect(passes(reply(GOOD, "Rome held on to T60"))).toBe(true);
+	});
+
+	it("lets a headline write a lead run's last turn, which the input does not", () => {
+		expect(
+			passes(reply(GOOD, "Rome led from T13 to T19, and Rome won on T60.")),
+		).toBe(true);
+		expect(
+			refusal(reply(GOOD, "Rome led from T13 to T21, and Rome won on T60.")),
+		).toMatch(/headline writes 21/);
 	});
 
 	it("refuses arguments that are not the tool's shape", () => {

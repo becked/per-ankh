@@ -49,6 +49,62 @@ export interface WorkersAiCall {
 	retryDelaysMs: readonly number[];
 	// Sent beside the auth and content-type headers.
 	headers?: Record<string, string>;
+	// Taken from before every attempt, retries included.
+	bucket?: RateBucket;
+	// Called after every attempt with the time from sending the request to
+	// reading the whole response, and its HTTP status, or null for a request
+	// that threw. A wait before a retry or on the bucket is not in `ms`.
+	onAttempt?: (attempt: { ms: number; status: number | null }) => void;
+}
+
+/**
+ * The client's copy of the account's rate limit: `capacity` requests at once,
+ * refilling one every `refillMs`. take() waits until a request is free, so a
+ * run sends no request the account would refuse. A 429 means something else
+ * spent the account's requests, the Worker or another run, and refused()
+ * empties the copy to match.
+ */
+export class RateBucket {
+	private tokens: number;
+	private updated = Date.now();
+	// Callers wait in the order they asked.
+	private queue: Promise<void> = Promise.resolve();
+
+	constructor(
+		private readonly capacity: number,
+		private readonly refillMs: number,
+	) {
+		this.tokens = capacity;
+	}
+
+	private refill(): void {
+		const now = Date.now();
+		this.tokens = Math.min(
+			this.capacity,
+			this.tokens + (now - this.updated) / this.refillMs,
+		);
+		this.updated = now;
+	}
+
+	take(): Promise<void> {
+		const turn = this.queue.then(async () => {
+			this.refill();
+			if (this.tokens < 1) {
+				await new Promise((r) =>
+					setTimeout(r, Math.ceil((1 - this.tokens) * this.refillMs)),
+				);
+				this.refill();
+			}
+			this.tokens -= 1;
+		});
+		this.queue = turn;
+		return turn;
+	}
+
+	refused(): void {
+		this.refill();
+		this.tokens = 0;
+	}
 }
 
 // One model call. Returns the envelope's `result` unread: the caller narrows
@@ -63,6 +119,8 @@ export async function runWorkersAi(
 		if (attempt > 0) {
 			await new Promise((r) => setTimeout(r, call.retryDelaysMs[attempt - 1]));
 		}
+		await call.bucket?.take();
+		const sent = Date.now();
 		let res: Response;
 		try {
 			res = await fetch(url, {
@@ -75,10 +133,13 @@ export async function runWorkersAi(
 				body: JSON.stringify(call.body),
 			});
 		} catch (e) {
+			call.onAttempt?.({ ms: Date.now() - sent, status: null });
 			lastError = e instanceof Error ? e.message : String(e);
 			continue;
 		}
 		const text = await res.text();
+		call.onAttempt?.({ ms: Date.now() - sent, status: res.status });
+		if (res.status === 429) call.bucket?.refused();
 		// 429 and 5xx are worth another attempt. A 400 or a 403 is the request
 		// or the token, and fails the same way every time.
 		if (res.status === 429 || res.status >= 500) {

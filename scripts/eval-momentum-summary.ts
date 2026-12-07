@@ -18,13 +18,15 @@
 // saves of its own: pass `--saves` the primary checkout's test-data/saves.
 //
 // What code cannot check is read by hand: `--show` prints every game's
-// headline and sentences, which is the sample to read for causal wording and
-// for tone. The output carries player names; it stays on this machine.
+// headline and sentences, each stretch's sentences from every run one under
+// another, which is the sample to read for causal wording and for tone.
+// The output carries player names; it stays on this machine.
 //
 // COST is computed from each response's `usage`, with every input token priced
 // as uncached, as `npm run eval:ask` does. The cached-token count is reported
-// beside it. WALL TIME is one call's, including any wait on a 429 retry; one
-// call in flight at a time keeps those rare.
+// beside it. LATENCY is the time of the attempt whose reply was read, from
+// sending the request to reading the response. A wait before a retry, or for
+// the rate limit, is not in it; RETRIES counts the attempts that were refused.
 //
 // AUTH: the Workers AI REST API with CLOUDFLARE_ACCOUNT_ID and
 // CLOUDFLARE_AI_TOKEN (Workers AI Read and Edit), from the environment or the
@@ -59,6 +61,7 @@ import {
 	type SummaryBlob,
 	type SummaryInput,
 	type SummaryModelInputs,
+	type SummaryStretch,
 } from "../cloud/src/momentum-summary/summary";
 import { MAX_SWINGS } from "../cloud/src/momentum-swings";
 import { WAIT_UNTIL_LIMIT_MS } from "../src/lib/momentum-summary/limits";
@@ -69,6 +72,7 @@ import {
 } from "../src/lib/parser/parse-xml";
 import { extractAllGameData } from "../src/lib/parser/parsers/index";
 import { PARSER_VERSION } from "../src/lib/parser/types";
+import { escapeRegExp } from "../src/lib/utils/regex";
 import {
 	flagInt,
 	flagPositiveInt,
@@ -78,6 +82,7 @@ import {
 } from "./lib/cli";
 import { bold, dim, info, printTable, warn, type Column } from "./lib/format";
 import {
+	RateBucket,
 	runWorkersAi,
 	workersAiCredentials,
 	type WorkersAiCredentials,
@@ -145,14 +150,31 @@ function spread<T>(items: T[], n: number | undefined): T[] {
 
 // ─── The model call ─────────────────────────────────────────────────────────
 
-// As eval:ask: Workers AI answers 429 at the account's per-minute inference
-// rate, and the waits are long enough for a minute's window to move.
+// The account's rate limit on flash, measured on 2026-12-06 with this eval's
+// requests: a burst of 20 calls, then one every 3 s. After 60 s idle a burst
+// had 20 calls accepted, after about 33 s 11, after about 18 s 6. Calls in
+// flight do not raise the rate, so a run of N calls takes at least
+// (N - 20) * 3 s. The Worker's calls may draw on the same limit while a run
+// takes all of it.
+const RATE_BUCKET_CAPACITY = 20;
+const RATE_BUCKET_REFILL_MS = 3000;
+
+// A 429 still comes when something else spends the account's calls. The
+// waits are long enough for the limit to refill several calls.
 const RETRY_DELAYS_MS = [5000, 15000, 30000, 60000];
+
+interface CallTiming {
+	attempts: number;
+	// The last attempt's, which is the one whose reply was read.
+	ms: number;
+}
 
 function runModel(
 	model: string,
 	inputs: SummaryModelInputs,
 	credentials: WorkersAiCredentials,
+	bucket: RateBucket,
+	timing: CallTiming,
 ): Promise<unknown> {
 	return runWorkersAi(credentials, {
 		model,
@@ -160,12 +182,18 @@ function runModel(
 		label: model,
 		retryDelaysMs: RETRY_DELAYS_MS,
 		headers: { "x-session-affinity": SUMMARY_SESSION_AFFINITY },
+		bucket,
+		onAttempt: ({ ms }) => {
+			timing.attempts++;
+			timing.ms = ms;
+		},
 	});
 }
 
 interface GameRun {
 	model: ModelName;
 	effort: ReasoningEffort;
+	repeat: number;
 	file: string;
 	turningPoints: number;
 	pass: boolean;
@@ -177,7 +205,10 @@ interface GameRun {
 	cachedInputTokens: number;
 	outputTokens: number;
 	costUncached: number;
+	// LATENCY: the last attempt's.
 	ms: number;
+	// Attempts refused before the last.
+	retries: number;
 	error?: string;
 }
 
@@ -189,22 +220,32 @@ function cost(model: ModelName, input: number, output: number): number {
 	return (input * p.input + output * p.output) / 1e6;
 }
 
+// One planned call: a game, on a model and effort.
+interface PlannedCall {
+	model: ModelName;
+	effort: ReasoningEffort;
+	repeat: number;
+	game: EvalGame;
+}
+
 async function runOne(
-	model: ModelName,
-	effort: ReasoningEffort,
-	game: EvalGame,
+	p: PlannedCall,
 	credentials: WorkersAiCredentials,
+	bucket: RateBucket,
 ): Promise<GameRun> {
-	const started = Date.now();
+	const { model, effort } = p;
+	const timing: CallTiming = { attempts: 0, ms: 0 };
 	const base = {
 		model,
 		effort,
-		file: game.file,
-		turningPoints: game.input.stretches.length,
+		repeat: p.repeat,
+		file: p.game.file,
+		turningPoints: p.game.input.stretches.length,
 	};
 	try {
-		const outcome = await writeSummary(game.input, {
-			callModel: (inputs) => runModel(ASK_MODELS[model], inputs, credentials),
+		const outcome = await writeSummary(p.game.input, {
+			callModel: (inputs) =>
+				runModel(ASK_MODELS[model], inputs, credentials, bucket, timing),
 			effort,
 		});
 		const usage = outcome.usage ?? {
@@ -222,7 +263,8 @@ async function runOne(
 			cachedInputTokens: usage.cachedInputTokens,
 			outputTokens: usage.outputTokens,
 			costUncached: cost(model, usage.inputTokens, usage.outputTokens),
-			ms: Date.now() - started,
+			ms: timing.ms,
+			retries: Math.max(0, timing.attempts - 1),
 		};
 	} catch (e) {
 		return {
@@ -235,15 +277,16 @@ async function runOne(
 			cachedInputTokens: 0,
 			outputTokens: 0,
 			costUncached: 0,
-			ms: Date.now() - started,
+			ms: timing.ms,
+			retries: Math.max(0, timing.attempts - 1),
 			error: e instanceof Error ? e.message : String(e),
 		};
 	}
 }
 
-// One call in flight by default, as eval:ask: more reached the account's
-// per-minute inference rate, and a wait on a 429 counts in the wall time.
-const DEFAULT_CONCURRENCY = 1;
+// The rate bucket paces the calls. Two in flight keep up with it at the
+// shipped model's 2 to 3 s a call.
+const DEFAULT_CONCURRENCY = 2;
 
 async function pool<T, R>(
 	items: T[],
@@ -266,6 +309,11 @@ async function pool<T, R>(
 
 // ─── Report ─────────────────────────────────────────────────────────────────
 
+interface Result {
+	call: PlannedCall;
+	run: GameRun;
+}
+
 const usd = (n: number): string => `$${n.toFixed(5)}`;
 
 function quantile(sorted: number[], f: number): number {
@@ -274,12 +322,18 @@ function quantile(sorted: number[], f: number): number {
 		: sorted[Math.min(sorted.length - 1, Math.ceil(f * sorted.length) - 1)];
 }
 
-function summarize(runs: GameRun[]): void {
-	const groups = new Map<string, GameRun[]>();
-	for (const r of runs) {
-		const key = `${r.model}/${r.effort}`;
-		groups.set(key, [...(groups.get(key) ?? []), r]);
+function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
+	const groups = new Map<string, T[]>();
+	for (const item of items) {
+		const k = key(item);
+		groups.set(k, [...(groups.get(k) ?? []), item]);
 	}
+	return groups;
+}
+
+const runKey = (r: GameRun): string => `${r.model}/${r.effort}`;
+
+function summarize(runs: GameRun[]): void {
 	const cols: Column[] = [
 		{ header: "MODEL/EFFORT", width: 12 },
 		{ header: "PASS", width: 7, align: "right" },
@@ -292,18 +346,19 @@ function summarize(runs: GameRun[]): void {
 		{ header: "P50 MS", width: 7, align: "right" },
 		{ header: "P90 MS", width: 7, align: "right" },
 		{ header: "MAX MS", width: 7, align: "right" },
+		{ header: "RETRIES", width: 7, align: "right" },
 		{ header: ">DEADLINE", width: 9, align: "right" },
 		{ header: ">LIMIT", width: 6, align: "right" },
 	];
 	const rows: string[][] = [];
-	for (const [key, group] of groups) {
+	for (const group of groupBy(runs, runKey).values()) {
 		const ok = group.filter((r) => !r.error);
 		const n = Math.max(ok.length, 1);
 		const ms = ok.map((r) => r.ms).sort((a, b) => a - b);
 		const mean = (f: (r: GameRun) => number): string =>
 			String(Math.round(ok.reduce((s, r) => s + f(r), 0) / n));
 		rows.push([
-			key,
+			`${group[0].model}/${group[0].effort}`,
 			`${group.filter((r) => r.pass).length}/${group.length}`,
 			String(group.length - ok.length),
 			mean((r) => r.inputTokens),
@@ -314,6 +369,7 @@ function summarize(runs: GameRun[]): void {
 			String(quantile(ms, 0.5)),
 			String(quantile(ms, 0.9)),
 			String(ms.at(-1) ?? 0),
+			String(group.reduce((s, r) => s + r.retries, 0)),
 			String(ms.filter((t) => t > SUMMARY_CALL_DEADLINE_MS).length),
 			String(ms.filter((t) => t > WAIT_UNTIL_LIMIT_MS).length),
 		]);
@@ -322,7 +378,7 @@ function summarize(runs: GameRun[]): void {
 	printTable(cols, rows);
 	process.stdout.write(
 		dim(
-			`\n$/G prices every input token as uncached. >DEADLINE counts calls over SUMMARY_CALL_DEADLINE_MS (${SUMMARY_CALL_DEADLINE_MS} ms), >LIMIT over the ${WAIT_UNTIL_LIMIT_MS} ms waitUntil limit.\n`,
+			`\n$/G prices every input token as uncached. MS is the latency of the attempt whose reply was read. RETRIES counts refused attempts. >DEADLINE counts calls over SUMMARY_CALL_DEADLINE_MS (${SUMMARY_CALL_DEADLINE_MS} ms), >LIMIT over the ${WAIT_UNTIL_LIMIT_MS} ms waitUntil limit.\n`,
 		),
 	);
 }
@@ -339,24 +395,203 @@ function printFailures(runs: GameRun[]): void {
 	}
 }
 
-// The sample to read by hand: every headline and sentence, and the raw
-// arguments of a reply that failed a check.
-function printSample(runs: GameRun[]): void {
-	process.stdout.write(`\n${bold("Sample")}\n`);
-	for (const r of runs) {
-		process.stdout.write(`\n${bold(`${r.model}/${r.effort} ${r.file}`)}\n`);
-		if (r.summary) {
-			process.stdout.write(`  ${r.summary.headline}\n`);
-			for (const p of r.summary.points) {
-				process.stdout.write(
-					`  T${p.start_turn}–T${p.end_turn}  ${p.sentence}\n`,
-				);
-			}
-		} else {
-			process.stdout.write(
-				`  ${dim(`failed: ${r.error ?? r.failure}`)}\n  ${r.arguments ?? ""}\n`,
-			);
+// ─── Counts ─────────────────────────────────────────────────────────────────
+
+const HAPPENED = "What happened: ";
+
+function happenedLine(stretch: SummaryStretch): string {
+	const line = stretch.text.split("\n").find((l) => l.startsWith(HAPPENED));
+	if (line == null) {
+		throw new Error(`No "${HAPPENED}" line in stretch: ${stretch.text}`);
+	}
+	return line.slice(HAPPENED.length);
+}
+
+// What each change aims at, counted over a passed reply's points.
+interface PointCounts {
+	// The sentence opens with the "What happened" line as the input writes it,
+	// up to its full stop.
+	opensWithLine: boolean;
+	// The side the "What happened" line opens with, written three or more
+	// times. Counted as text, so "Babylonian" counts for "Babylonia".
+	subject3: boolean;
+	// One of the stretch's numbers in the first sentence, which ends at a full
+	// stop or a semicolon.
+	joined: boolean;
+	meanwhile: boolean;
+	// "its" more often than the "What happened" line writes it.
+	its: boolean;
+	// "its <number name>" after a side other than the one the number is.
+	itsOtherSide: boolean;
+}
+
+const wordPattern = (name: string): RegExp =>
+	new RegExp(
+		`(?<![\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`,
+		"gu",
+	);
+
+const itsCount = (text: string): number =>
+	(text.match(/\bits\b/gi) ?? []).length;
+
+// Whether "its <number name>" comes after a side other than the one whose
+// values the number is: the side named nearest before it. The checks read the
+// values a sentence writes, not the side it gives them to.
+function itsOtherSide(
+	sentence: string,
+	stretch: SummaryStretch,
+	input: SummaryInput,
+): boolean {
+	const lastBefore = (label: string, at: number): number => {
+		let last = -1;
+		for (const m of sentence.matchAll(wordPattern(label))) {
+			if ((m.index ?? 0) < at) last = m.index ?? 0;
 		}
+		return last;
+	};
+	return stretch.numbers.some((x) => {
+		const mover = x.mover === "a" ? input.a.label : input.b.label;
+		const its = new RegExp(`\\bits ${escapeRegExp(x.name)}\\b`, "gi");
+		return [...sentence.matchAll(its)].some((m) => {
+			const at = m.index ?? 0;
+			const a = lastBefore(input.a.label, at);
+			const b = lastBefore(input.b.label, at);
+			if (a < 0 && b < 0) return false;
+			return (a > b ? input.a.label : input.b.label) !== mover;
+		});
+	});
+}
+
+function countPoint(
+	sentence: string,
+	stretch: SummaryStretch,
+	input: SummaryInput,
+): PointCounts {
+	const line = happenedLine(stretch);
+	const subject = [input.a.label, input.b.label]
+		.filter((l) => line.startsWith(l))
+		.sort((x, y) => y.length - x.length)[0];
+	const first = sentence.split(/(?<=[.!?;])\s+/)[0];
+	return {
+		opensWithLine: sentence.startsWith(line.replace(/\.$/, "")),
+		subject3: subject != null && sentence.split(subject).length - 1 >= 3,
+		joined: stretch.numbers.some(
+			(x) => first.includes(x.from) || first.includes(x.to),
+		),
+		meanwhile: /\bmeanwhile\b/i.test(sentence),
+		its: itsCount(sentence) > itsCount(line),
+		itsOtherSide: itsOtherSide(sentence, stretch, input),
+	};
+}
+
+function printCounts(results: Result[]): void {
+	const cols: Column[] = [
+		{ header: "MODEL/EFFORT", width: 12 },
+		{ header: "POINTS", width: 6, align: "right" },
+		{ header: "OPENS WITH LINE", width: 15, align: "right" },
+		{ header: "SUBJECT 3+", width: 10, align: "right" },
+		{ header: "JOINED", width: 6, align: "right" },
+		{ header: "MEANWHILE", width: 9, align: "right" },
+		{ header: "ITS", width: 4, align: "right" },
+		{ header: "ITS OTHER SIDE", width: 14, align: "right" },
+	];
+	const rows: string[][] = [];
+	const flagged: string[] = [];
+	for (const group of groupBy(results, (r) => runKey(r.run)).values()) {
+		const counts: PointCounts[] = [];
+		for (const { call, run } of group) {
+			run.summary?.points.forEach((p, k) => {
+				const { input } = call.game;
+				const c = countPoint(p.sentence, input.stretches[k], input);
+				counts.push(c);
+				if (c.itsOtherSide) {
+					flagged.push(
+						`  ${run.file} T${p.start_turn}–T${p.end_turn}\n    ${p.sentence}`,
+					);
+				}
+			});
+		}
+		const n = (f: (c: PointCounts) => boolean): string =>
+			String(counts.filter(f).length);
+		rows.push([
+			`${group[0].run.model}/${group[0].run.effort}`,
+			String(counts.length),
+			n((c) => c.opensWithLine),
+			n((c) => c.subject3),
+			n((c) => c.joined),
+			n((c) => c.meanwhile),
+			n((c) => c.its),
+			n((c) => c.itsOtherSide),
+		]);
+	}
+	process.stdout.write(
+		`\n${bold("Counts")} ${dim("(points of passed replies)")}\n`,
+	);
+	printTable(cols, rows);
+	if (flagged.length > 0) {
+		process.stdout.write(`\n${bold('"its" after the other side')}\n`);
+		process.stdout.write(`${flagged.join("\n")}\n`);
+	}
+}
+
+// ─── The sample ─────────────────────────────────────────────────────────────
+
+function replyPoints(run: GameRun): { headline: string; points: unknown[] } {
+	let args: unknown;
+	try {
+		args = JSON.parse(run.arguments ?? "");
+	} catch {
+		args = null;
+	}
+	const record =
+		args != null && typeof args === "object"
+			? (args as Record<string, unknown>)
+			: {};
+	return {
+		headline: typeof record.headline === "string" ? record.headline : "",
+		points: Array.isArray(record.points) ? record.points : [],
+	};
+}
+
+// A refused reply's sentence for stretch `k`, from its raw arguments.
+function refusedSentence(run: GameRun, k: number): string {
+	const point = replyPoints(run).points.find(
+		(p) =>
+			p != null &&
+			typeof p === "object" &&
+			(p as Record<string, unknown>).stretch === k + 1,
+	) as Record<string, unknown> | undefined;
+	return typeof point?.sentence === "string" ? point.sentence : "";
+}
+
+// The sample to read by hand, by game and stretch: every run's headline, then
+// for each stretch its "What happened" line as summary.ts writes it and every
+// run's sentence for it, one under another. A refused reply's text is read
+// from its raw arguments.
+function printSample(results: Result[], label: (r: GameRun) => string): void {
+	const width = Math.max(...results.map((r) => label(r.run).length));
+	const tag = (r: GameRun): string =>
+		width > 0 ? `${label(r).padEnd(width)}  ` : "";
+	process.stdout.write(`\n${bold("Sample")}\n`);
+	for (const [file, group] of groupBy(results, (r) => r.call.game.file)) {
+		process.stdout.write(`\n${bold(file)}\n`);
+		for (const { run } of group) {
+			const text = run.summary
+				? run.summary.headline
+				: `${dim(`(${run.error ? `error: ${run.error}` : `refused: ${run.failure}`})`)} ${replyPoints(run).headline}`;
+			process.stdout.write(`  ${tag(run)}${text}\n`);
+		}
+		group[0].call.game.input.stretches.forEach((stretch, k) => {
+			process.stdout.write(
+				`\n  T${stretch.swing.startTurn}–T${stretch.swing.endTurn}  ${dim(`${HAPPENED}${happenedLine(stretch)}`)}\n`,
+			);
+			for (const { run } of group) {
+				const text = run.summary
+					? run.summary.points[k].sentence
+					: `${dim("(refused)")} ${refusedSentence(run, k)}`;
+				process.stdout.write(`  ${tag(run)}${text}\n`);
+			}
+		});
 	}
 }
 
@@ -405,7 +640,7 @@ function printHelp(): void {
 			"  --model M          flash | pro (default: both)",
 			"  --effort E[,E]     Reasoning efforts to try: none, low, high, max (default: none,low)",
 			"  --repeat N         Run each game N times (default 1)",
-			"  --concurrency N    Calls in flight at once (default 1)",
+			`  --concurrency N    Calls in flight at once (default ${DEFAULT_CONCURRENCY})`,
 			"  --show             Print every headline and sentence, for the manual read",
 			"  --json             Print every run as JSON",
 			"",
@@ -422,21 +657,9 @@ async function main(): Promise<void> {
 		return;
 	}
 
-	// Checked before the saves are parsed, which takes a couple of minutes.
+	// Checked before the saves are parsed, which takes a while.
 	const credentials =
 		flags["dry-run"] === true ? null : workersAiCredentials("parse the games");
-
-	const dir = resolve(flagString(flags, "saves") ?? DEFAULT_SAVES);
-	const games = spread(
-		loadGames(dir, flagString(flags, "only")),
-		flagPositiveInt(flags, "limit"),
-	);
-	if (games.length === 0) throw new Error("No two-human game to run");
-
-	if (credentials == null) {
-		printDryRun(games);
-		return;
-	}
 
 	const modelFlag = flagString(flags, "model");
 	const models: ModelName[] = modelFlag
@@ -455,23 +678,37 @@ async function main(): Promise<void> {
 	}
 	const repeats = flagInt(flags, "repeat", 1);
 
-	const plan: { model: ModelName; effort: ReasoningEffort; game: EvalGame }[] =
-		[];
+	const dir = resolve(flagString(flags, "saves") ?? DEFAULT_SAVES);
+	const games = spread(
+		loadGames(dir, flagString(flags, "only")),
+		flagPositiveInt(flags, "limit"),
+	);
+	if (games.length === 0) throw new Error("No two-human game to run");
+
+	if (credentials == null) {
+		printDryRun(games);
+		return;
+	}
+
+	const plan: PlannedCall[] = [];
 	for (const model of models) {
 		for (const effort of efforts) {
-			for (let i = 0; i < repeats; i++) {
-				for (const game of games) plan.push({ model, effort, game });
+			for (let repeat = 0; repeat < repeats; repeat++) {
+				for (const game of games) plan.push({ model, effort, repeat, game });
 			}
 		}
 	}
 	info(
-		`${plan.length} calls: ${models.join(", ")} × ${efforts.join(", ")} × ${repeats} × ${games.length} games.`,
+		`${plan.length} calls: ${models.join(", ")} × ${efforts.join(", ")} × ${repeats} × ${games.length} games. At the account's rate this takes at least ${Math.ceil((Math.max(0, plan.length - RATE_BUCKET_CAPACITY) * RATE_BUCKET_REFILL_MS) / 60_000)} minutes.`,
 	);
 
 	const concurrency = flagInt(flags, "concurrency", DEFAULT_CONCURRENCY);
-	const runs = await pool(plan, concurrency, (p) =>
-		runOne(p.model, p.effort, p.game, credentials),
+	const bucket = new RateBucket(RATE_BUCKET_CAPACITY, RATE_BUCKET_REFILL_MS);
+	const replies = await pool(plan, concurrency, (p) =>
+		runOne(p, credentials, bucket),
 	);
+	const results: Result[] = plan.map((call, i) => ({ call, run: replies[i] }));
+	const runs = results.map((r) => r.run);
 
 	if (flags.json === true) {
 		printJson(runs);
@@ -479,7 +716,17 @@ async function main(): Promise<void> {
 	}
 	summarize(runs);
 	printFailures(runs);
-	if (flags.show === true) printSample(runs);
+	printCounts(results);
+	if (flags.show === true) {
+		const label = (r: GameRun): string =>
+			[
+				models.length * efforts.length > 1 ? `${r.model}/${r.effort}` : "",
+				repeats > 1 ? `r${r.repeat + 1}` : "",
+			]
+				.filter((x) => x !== "")
+				.join(" ");
+		printSample(results, label);
+	}
 }
 
 main().catch((e: unknown) => {

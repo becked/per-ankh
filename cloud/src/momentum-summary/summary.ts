@@ -5,12 +5,13 @@
 //
 // The stretches are the swing selector's picks (momentum-swings.ts), in turn
 // order, so read in order the sentences are a summary of the game. For each
-// one the model reads which side was ahead at both ends, and what happened in
-// it, read off the lead runs (leadRuns); the dimension that moved the curve
-// most toward the side that gained, by the panel's name (namedDims), with the
-// values at both ends of the side whose change moved it more
-// (stretchNumbers); and the panel's turn summary rows inside the stretch
-// (momentum-rows.ts), selected by the row rules below, as the turns' events.
+// one the model reads which side was ahead at both ends; an opening sentence
+// written here (stretchOpening), which says what happened in it, read off the lead
+// runs (leadRuns), with the dimension that moved the curve most toward the
+// side that gained, by the panel's name (namedDims), and the values at both
+// ends of the side whose change moved it more (stretchNumbers); and the
+// panel's turn summary rows inside the stretch (momentum-rows.ts), selected
+// by the row rules below, as the turns' events.
 // For the headline it reads who was ahead over each part of the game, and for
 // how many turns. The input carries no percentages: the summary is about the
 // game, not the chart. The model answers through one tool, and the checks
@@ -229,6 +230,12 @@ export interface SummaryInput {
 	finalTurn: number;
 	/** Which side the save records as the winner; "other" is a third seat. */
 	winner: "a" | "b" | "both" | "other" | null;
+	/**
+	 * Each lead run's last turn. The message gives a run's length and not its
+	 * end, so a headline that says where a run ended writes a number the
+	 * message does not. The headline check accepts these.
+	 */
+	leadRunEnds: number[];
 	stretches: SummaryStretch[];
 	/** The user message. */
 	message: string;
@@ -237,12 +244,15 @@ export interface SummaryInput {
 // ---------- The row rules ----------
 
 // The event-log rows a stretch keeps besides its city counts and losses
-// (rule 7), at most one of each kind. In test-data/saves/, 129 of the 229
-// selected stretches have more kinds than that, and 22 have none.
+// (rule 7), at most one of each kind. In test-data/saves/, 71 of the 229
+// selected stretches have more kinds than that, and 28 have none.
 export const MAX_STRETCH_LOG_ROWS = 2;
 
 /** The kind of the row that counts one side's cities founded in a stretch. */
 export const CITIES_FOUNDED_KIND = "cities founded";
+
+/** The kind of the row that counts one side's cities lost in a stretch. */
+export const CITIES_LOST_KIND = "cities lost";
 
 // Rule 7's order of kinds: a row of an earlier kind is kept first. Rule 6
 // leaves only the diplomacy between the two sides: war, truce and peace
@@ -252,9 +262,7 @@ const EVENT_PRIORITY: readonly string[] = [
 	SUMMARY_ROW_KINDS.WONDER_ACTIVITY,
 	SUMMARY_ROW_KINDS.RELIGION_FOUNDED,
 	SUMMARY_ROW_KINDS.THEOLOGY_ESTABLISHED,
-	SUMMARY_ROW_KINDS.CHARACTER_SUCCESSION,
 	SUMMARY_ROW_KINDS.LAW_ADOPTED,
-	SUMMARY_ROW_KINDS.OCCURRENCE,
 ];
 
 /** What stretchRows reads besides the curve. */
@@ -278,26 +286,36 @@ export interface StretchRowSources {
 	 */
 	languages: ReadonlyMap<number, string>;
 	eventLogs: readonly EventLog[];
-	/** The stretch's named dimensions (SummaryStretch.topDims). */
-	dims: readonly string[];
+	/** The stretch's numbers (SummaryStretch.numbers). */
+	numbers: readonly StretchNumber[];
 }
 
 // Rule 1: the side that logged a row, "both" for a row only the two sides
 // logged, or null for a row another player logged. The parser merges an
 // event several players logged into one row with no player name, and keeps
 // who logged it in player_xml_ids, which a blob parsed before PARSER_VERSION
-// 2.14.0 does not have. Of the 379 rows the selected stretches in
-// test-data/saves/ keep, 1 is a row both sides logged.
+// 2.14.0 does not have. In the 58 two-human games in test-data/saves/, 7 of
+// the rows this reads and rule 2 keeps are rows both sides logged, all of them
+// law rows. None is among the 346 rows the selected stretches keep.
 function loggedBy(e: EventLog, src: StretchRowSources): 0 | 1 | "both" | null {
+	const seats = loggerSeats(e, src);
+	const loggers =
+		e.player_name != null ? 1 : new Set(e.player_xml_ids ?? []).size;
+	if (seats.length === 0 || seats.length < loggers) return null;
+	return seats.length === 2 ? "both" : seats[0];
+}
+
+// The two sides among a row's loggers: for a row one player logged, by its
+// player name; for a merged row, by player_xml_ids.
+function loggerSeats(e: EventLog, src: StretchRowSources): (0 | 1)[] {
 	if (e.player_name != null) {
 		const seat = src.playerNames.indexOf(e.player_name);
-		return seat === 0 || seat === 1 ? seat : null;
+		return seat === 0 || seat === 1 ? [seat] : [];
 	}
 	const owners = e.player_xml_ids ?? [];
-	if (owners.length === 0 || !owners.every((id) => src.playerIds.includes(id)))
-		return null;
-	const seats = new Set(owners.map((id) => src.playerIds.indexOf(id)));
-	return seats.size === 2 ? "both" : seats.has(0) ? 0 : 1;
+	return ([0, 1] as const).filter((seat) =>
+		owners.includes(src.playerIds[seat]),
+	);
 }
 
 // The rows the game logs to every player, AI seats included, whoever acted.
@@ -401,14 +419,20 @@ function inOtherLanguage(e: EventLog, src: StretchRowSources): boolean | null {
 	return languages.length > 0 ? !languages.includes(ENGLISH) : null;
 }
 
-// A succession row's text. The game's names the ruler ("King Philip II the
-// New has taken the throne"), which a sentence repeated. Player.addLeader
-// (Player.cs:11942) logs a succession only to the player whose ruler changed,
-// so the row's side is that player's. An abdication is logged there too, ahead
-// of the new ruler's row: all 37 in test-data/saves/ share a turn and a side
-// with one, so it reads the same, and rule 7's one row of a kind keeps one of
-// the two.
-const NEW_RULER_TEXT = "new ruler";
+// Rule 2: the log types a stretch leaves out. Science is a model dimension, so
+// the stretch's numbers already carry tech. A succession says only that a side
+// has a new ruler. In the 229 selected stretches in test-data/saves/ it took
+// 61 of the 379 rows rule 7 kept, and in the eval of 2026-12-06 three
+// sentences that wrote one as "saw a new ruler take power" were refused for
+// naming Military Power. An occurrence, such as a flood or an earthquake near
+// a city, is one the model can give as the cause of a change: in that eval one
+// sentence wrote a Military Power loss logged on the same turn as "lost 100
+// Military Power in a Volcanic Eruption near Ur".
+const DROPPED_LOG_TYPES: ReadonlySet<string> = new Set([
+	"TECH_DISCOVERED",
+	"CHARACTER_SUCCESSION",
+	"OCCURRENCE",
+]);
 
 // Rule 4: how many more cities one side has to found in a stretch than the
 // other for the stretch to count them. In an eval of the 198 legs selected
@@ -417,6 +441,55 @@ const NEW_RULER_TEXT = "new ruler";
 // 229 selected stretches have a city founded, and a gap of 2 keeps the count
 // in 51.
 const CITY_GAP = 2;
+
+// Rule 4: the turns each side lost a city in a stretch, read off the
+// CITY_BREACHED rows. A breached city leaves its owner at once, and becomes the
+// capturer's only after a holding period (Unit.doCityCapture, Unit.cs:2425;
+// City.setCaptureTurns, City.cs:2159), so the breach is when a side lost it. A
+// player's breach is logged to the old owner and to the capturer, with a link
+// to the capturer (Unit.cs:2512-2513). A tribe's is logged to the old owner
+// only, with a link to the tribe (Unit.cs:2524). So the side that lost the
+// city is a side that logged the row and is not the player its text links. In
+// test-data/saves/, 21 of the 229 selected stretches have one, in 18 games,
+// and 30 cities in all.
+function citiesLost(
+	swing: MomentumSwing,
+	src: StretchRowSources,
+): [number[], number[]] {
+	const turns: [number[], number[]] = [[], []];
+	for (const e of src.eventLogs) {
+		if (
+			e.log_type !== "CITY_BREACHED" ||
+			e.turn <= swing.startTurn ||
+			e.turn > swing.endTurn
+		)
+			continue;
+		const capturer = (e.description ?? "").match(LINKED_PLAYER)?.[1];
+		for (const seat of loggerSeats(e, src)) {
+			if (String(src.playerIds[seat]) !== capturer) turns[seat].push(e.turn);
+		}
+	}
+	return turns;
+}
+
+// One side's row that counts its cities of one kind, from the first turn to
+// the last.
+function cityCountRow(
+	kind: string,
+	who: string,
+	turns: readonly number[],
+): StretchRow {
+	const sorted = [...turns].sort((x, y) => x - y);
+	const first = sorted[0];
+	const last = sorted[sorted.length - 1];
+	return {
+		kind,
+		who,
+		text: String(sorted.length),
+		turn: first,
+		...(last > first ? { lastTurn: last } : {}),
+	};
+}
 
 // Whether a row's text opens with a link to a player, as the target of a war
 // writes it ("Persia (Bluntmagic) Declared War on us"), where the side that
@@ -495,18 +568,25 @@ function lossRows(
  *      dropped. A row the game logs to every player (LOGGED_TO_EVERY_PLAYER)
  *      is kept under the side its text links (linkedSide), and dropped when
  *      it links neither.
- *   2. Drop tech rows. Science is a model dimension, so the stretch's numbers
- *      already carry it.
+ *   2. Drop tech, succession and occurrence rows (DROPPED_LOG_TYPES).
  *   3. Keep Military Power rows only in a stretch that names Military Power,
- *      as one row per side for all of its losses there. A sentence that
- *      quotes one names the dimension, which the dimension check refuses in
- *      any other stretch. In test-data/saves/ this drops 87 of the 144
+ *      as one row per side for all of its losses there, and only for the side
+ *      whose Military Power the stretch's number does not give. A sentence
+ *      that quotes one names the dimension, which the dimension check refuses
+ *      in any other stretch. The number gives a side's change from the
+ *      stretch's first turn to its last. Its losses, summed over the turns it
+ *      fell, are a second figure for it, which differs wherever it gained in
+ *      between: "Greece's Military Power falling from 800 to 520" beside
+ *      "Greece lost 900". In test-data/saves/ this drops 87 of the 144
  *      Military Power rows in selected stretches. The 57 rows in the 30
- *      stretches that name it become 32.
+ *      stretches that name it become 32, one per side, and 18 without the
+ *      14 of the side the number gives. In 12 of those 14 the two figures
+ *      differed.
  *   4. Count each side's cities founded, as one row from its first city's
  *      turn to its last, where one side founded CITY_GAP more than the
  *      other: how many cities a side founded says more about the game than
- *      which ones.
+ *      which ones. Count each side's cities lost the same way, in every
+ *      stretch with one (citiesLost).
  *   5. Keep a wonder's row only at its completion (wonderLog).
  *   6. Keep a diplomacy row only between the two sides (betweenSides): a
  *      side's war or peace with a third nation is not about the duel.
@@ -517,6 +597,12 @@ function lossRows(
  *      language (inOtherLanguage, or for a wonder row whose loggers have no
  *      language, its text); then in log order. Of the two rows of one
  *      war at one turn, the declarer's (OPENS_WITH_PLAYER).
+ *   8. Order the rows by side: the side the stretch moved toward, then the
+ *      other side, then the rows only the two sides logged, each in turn
+ *      order with losses first within a turn. In turn order the sides
+ *      alternate: in the eval of 2026-12-06, events sentences written over
+ *      rows grouped by side switched between the sides 69 times, against 92
+ *      and 104 in two runs over rows in turn order.
  *
  * The panel's own four-row cap is per turn and stays in the panel.
  */
@@ -525,6 +611,8 @@ export function stretchRows(
 	swing: MomentumSwing,
 	src: StretchRowSources,
 ): StretchRow[] {
+	const label = (seat: number): string =>
+		seat === 0 ? src.labels.a : src.labels.b;
 	const cityTurns: [number[], number[]] = [[], []];
 	const logged: {
 		row: StretchRow;
@@ -542,7 +630,7 @@ export function stretchRows(
 			const seat = LOGGED_TO_EVERY_PLAYER.has(e.log_type)
 				? linkedSide(e, src)
 				: loggedBy(e, src);
-			if (seat == null || e.log_type === "TECH_DISCOVERED") continue;
+			if (seat == null || DROPPED_LOG_TYPES.has(e.log_type)) continue;
 			if (e.log_type === "CITY_FOUNDED") {
 				// A city is founded by one side; a merged row would be two.
 				if (seat !== "both") cityTurns[seat].push(turn);
@@ -555,7 +643,6 @@ export function stretchRows(
 				continue;
 			if (e.log_type === "TEAM_DIPLOMACY" && !betweenSides(e, seat, src))
 				continue;
-			if (e.log_type === "CHARACTER_SUCCESSION") row.text = NEW_RULER_TEXT;
 			const k = EVENT_PRIORITY.indexOf(row.kind);
 			logged.push({
 				row: {
@@ -563,8 +650,7 @@ export function stretchRows(
 					// The side's label, as the sentences name it: a player's
 					// name left the model to match it to a side, and it named
 					// the wrong one.
-					who:
-						seat === "both" ? null : seat === 0 ? src.labels.a : src.labels.b,
+					who: seat === "both" ? null : label(seat),
 					turn,
 				},
 				// A kind EVENT_PRIORITY does not list goes last.
@@ -625,21 +711,27 @@ export function stretchRows(
 	const cities = cityTurns.flatMap((turns, seat): StretchRow[] =>
 		!lopsided || turns.length === 0
 			? []
-			: [
-					{
-						kind: CITIES_FOUNDED_KIND,
-						who: seat === 0 ? src.labels.a : src.labels.b,
-						text: String(turns.length),
-						turn: turns[0],
-						...(turns.at(-1)! > turns[0] ? { lastTurn: turns.at(-1)! } : {}),
-					},
-				],
+			: [cityCountRow(CITIES_FOUNDED_KIND, label(seat), turns)],
 	);
-	const losses = src.dims.includes("mil")
-		? lossRows(points, swing, src.labels)
+	const lost = citiesLost(swing, src).flatMap((turns, seat): StretchRow[] =>
+		turns.length === 0
+			? []
+			: [cityCountRow(CITIES_LOST_KIND, label(seat), turns)],
+	);
+	const quoted = src.numbers.find((x) => x.dim === "mil");
+	const losses = quoted
+		? lossRows(points, swing, src.labels).filter(
+				(r) => r.who !== src.labels[quoted.mover],
+			)
 		: [];
-	// Turn order, losses first within a turn, as the panel orders its rows.
-	return [...losses, ...cities, ...kept].sort((x, y) => x.turn - y.turn);
+	// Rule 8. Within a side, turn order with losses first within a turn, as
+	// the panel orders its rows: the sort is stable.
+	const gainer = swing.pEnd >= swing.pStart ? src.labels.a : src.labels.b;
+	const side = (row: StretchRow): number =>
+		row.who === gainer ? 0 : row.who == null ? 2 : 1;
+	return [...losses, ...cities, ...lost, ...kept].sort(
+		(x, y) => side(x) - side(y) || x.turn - y.turn,
+	);
 }
 
 // ---------- The named dimensions and their numbers ----------
@@ -837,12 +929,63 @@ function whatHappened(
 		: `${label(gainer)} closed the gap but ${label(leader)} stayed ahead.`;
 }
 
+// "a and b", "a, b, and c".
+function listed(items: readonly string[]): string {
+	return items.length < 3
+		? items.join(" and ")
+		: `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}`;
+}
+
+const EXTENDED = " extended its lead.";
+
+/**
+ * A stretch's opening sentence, written here for the model to copy:
+ * whatHappened's line, then "with" and each of the stretch's numbers under the
+ * side it belongs to, as in "Babylonia extended its lead, with its Growth
+ * rising from 24.0 to 92.4." Where the model wrote the change itself, it
+ * chose whose number "its" meant, and after a line that names both sides a
+ * reader can take it for either: in the eval of 2026-12-06, 3 of 229 points
+ * wrote "its" for a number of the side other than the one named just before.
+ * So "its" stands only where the line names one side and the number is that
+ * side's, and that side's numbers come first, so no other side is named
+ * before an "its". None of 229 points did so with this opening. Where the
+ * stretch before also had "extended its lead" for the same side, the line
+ * says "again".
+ */
+export function stretchOpening(
+	happened: string,
+	before: string | null,
+	numbers: readonly StretchNumber[],
+	label: (side: "a" | "b") => string,
+): string {
+	const line =
+		happened === before && happened.endsWith(EXTENDED)
+			? `${happened.slice(0, -1)} again.`
+			: happened;
+	if (numbers.length === 0) return line;
+	const named = (["a", "b"] as const).filter((side) =>
+		wordIn(label(side), line),
+	);
+	const own = named.length === 1 ? named[0] : null;
+	// A stable sort: each side's numbers keep stretchNumbers' order.
+	const ordered = [...numbers].sort(
+		(x, y) => Number(x.mover !== own) - Number(y.mover !== own),
+	);
+	const clauses = ordered.map((x) => {
+		const [from, to] = [x.from, x.to].map((v) => Number(v.replace(/,/g, "")));
+		const verb = to > from ? "rising" : to < from ? "falling" : "going";
+		const whose = x.mover === own ? "its" : `${label(x.mover)}'s`;
+		return `${whose} ${x.name} ${verb} from ${x.from} to ${x.to}`;
+	});
+	return `${line.replace(/\.$/, "")}, with ${listed(clauses)}.`;
+}
+
 function stretchText(
 	n: number,
 	stretch: Omit<SummaryStretch, "text">,
 	sides: { a: SummarySide; b: SummarySide },
-	leadChanges: readonly LeadRun[],
-	finalTurn: number,
+	happened: string,
+	before: string | null,
 ): string {
 	const s = stretch.swing;
 	const label = (side: "a" | "b"): string => sides[side].label;
@@ -850,24 +993,20 @@ function stretchText(
 	const ahead = (pt: { aAhead: boolean }): string =>
 		label(pt.aAhead ? "a" : "b");
 	const gainer = label(s.pEnd >= s.pStart ? "a" : "b");
-	const numberLine = (x: StretchNumber): string =>
-		`${x.name}: ${label(x.mover)} ${x.from} to ${x.to}.`;
-	// The number line names the change. A line naming it again was copied
-	// into sentences as "the largest change toward Greece was Science".
+	// The opening names the change by its numbers. A line naming it again was
+	// copied into sentences as "the largest change toward Greece was Science".
+	// Eco's numbers are its yields, a clause each: named together ("the lead
+	// in Money, Iron and Wood moved toward Persia"), they were copied into
+	// sentences word for word.
 	const changes =
 		stretch.topDims.length === 0
 			? [`No number changed in ${gainer}'s favour.`]
 			: [];
-	// Eco's number lines are its yields, one each. A line naming them
-	// together ("the lead in Money, Iron and Wood moved toward Persia") was
-	// copied into sentences word for word.
-	const numbers = stretch.numbers.map(numberLine);
 	return [
 		`## Stretch ${n}: T${s.startTurn} to T${s.endTurn}`,
 		`Ahead at T${s.startTurn}: ${ahead(stretch.points[0])}. Ahead at T${s.endTurn}: ${ahead(stretch.points[stretch.points.length - 1])}.`,
-		`What happened: ${whatHappened(stretch, label, leadChanges, finalTurn)}`,
+		`What happened: ${stretchOpening(happened, before, stretch.numbers, label)}`,
 		...changes,
-		...numbers,
 		"Events:",
 		...(stretch.rows.length > 0 ? stretch.rows.map(rowLine) : ["- none"]),
 	].join("\n");
@@ -967,8 +1106,17 @@ export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 	// starts at the first scored turn, so there is always one.
 	const runLeaderA = (turn: number): boolean =>
 		runs.filter((r) => r.startTurn <= turn).at(-1)!.aAhead;
-	const stretches = momentumSwings(curve).map((swing, i): SummaryStretch => {
+	const label = (side: "a" | "b"): string => (side === "a" ? a : b).label;
+	const parts = momentumSwings(curve).map((swing) => {
 		const topDims = namedDims(swing, curve.points, curve.dims);
+		const numbers = stretchNumbers(
+			topDims,
+			curve.points[swing.startIndex],
+			curve.points[swing.endIndex],
+			ya,
+			yb,
+			swing.pEnd >= swing.pStart ? 1 : -1,
+		);
 		const rows = stretchRows(curve.points, swing, {
 			labels: { a: a.label, b: b.label },
 			playerNames,
@@ -976,7 +1124,7 @@ export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 			religionFounders,
 			languages,
 			eventLogs,
-			dims: topDims,
+			numbers,
 		});
 		const partial = {
 			swing,
@@ -985,14 +1133,7 @@ export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 				.slice(swing.startIndex, swing.endIndex + 1)
 				.map((pt) => ({ turn: pt.turn, aAhead: runLeaderA(pt.turn) })),
 			topDims,
-			numbers: stretchNumbers(
-				topDims,
-				curve.points[swing.startIndex],
-				curve.points[swing.endIndex],
-				ya,
-				yb,
-				swing.pEnd >= swing.pStart ? 1 : -1,
-			),
+			numbers,
 		};
 		// A run after the first starts at a lasting lead change. It falls
 		// inside the stretch that moves the curve onto its first turn.
@@ -1002,10 +1143,20 @@ export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 				(r) => r.startTurn > swing.startTurn && r.startTurn <= swing.endTurn,
 			);
 		return {
-			...partial,
-			text: stretchText(i + 1, partial, { a, b }, leadChanges, finalTurn),
+			partial,
+			happened: whatHappened(partial, label, leadChanges, finalTurn),
 		};
 	});
+	const stretches = parts.map(({ partial, happened }, i): SummaryStretch => ({
+		...partial,
+		text: stretchText(
+			i + 1,
+			partial,
+			{ a, b },
+			happened,
+			parts[i - 1]?.happened ?? null,
+		),
+	}));
 
 	// Each run's length, so the headline can tell the leads that decided the
 	// game from a brief one.
@@ -1045,7 +1196,12 @@ export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 			: "Neither side moved far ahead, so the game has no stretches. Write the headline only, and an empty list of points.",
 		...stretches.flatMap((stretch) => ["", stretch.text]),
 	].join("\n");
-	return { ...base, stretches, message };
+	return {
+		...base,
+		leadRunEnds: runs.map((r) => r.endTurn),
+		stretches,
+		message,
+	};
 }
 
 // ---------- The tool ----------
@@ -1108,7 +1264,7 @@ const GAME_NUMBER_NAMES = [
 export const SUMMARY_SYSTEM_PROMPT = [
 	"You write a short summary of one finished Old World game between two players, for the game's overview on Per-Ankh. Old World is a turn-based strategy game.",
 	"",
-	"The user message gives the two sides, which side was ahead over each part of the game and for how many turns, and the game's stretches: runs of turns, in order, over each of which the game moved toward one side. For each stretch it gives which side was ahead at its first and last turn, what happened in it, the number that changed most in favour of the side that gained, with the values at both ends of the side whose change moved it more, and its events.",
+	"The user message gives the two sides, which side was ahead over each part of the game and for how many turns, and the game's stretches: runs of turns, in order, over each of which the game moved toward one side. For each stretch it gives which side was ahead at its first and last turn, what happened in it, with the number that changed most in favour of the side that gained, and its events.",
 	"",
 	`Answer by calling the \`${SUMMARY_TOOL_NAME}\` tool once, with:`,
 	'- headline: one line on how the game went, in words: which side led over the parts of the game that decided it, and the result the message gives. Take who was ahead, and for how long, from the message\'s line on who was ahead. Do not list every change of lead. Name at most two turn numbers, such as T95. Do not write "first half" or "second half". For example: "Rome led for most of the game, though Carthage briefly led in the middle, and Rome won on T110."',
@@ -1116,12 +1272,11 @@ export const SUMMARY_SYSTEM_PROMPT = [
 	"",
 	"## Rules",
 	"",
-	'- Open each stretch with its "What happened" line, as the message writes it. Then say what changed in the numbers.',
+	'- Open each stretch with its "What happened" line, as the message writes it.',
 	`- Name numbers as the game does: ${GAME_NUMBER_NAMES.slice(0, -1).join(", ")} and ${GAME_NUMBER_NAMES[GAME_NUMBER_NAMES.length - 1]}.`,
-	"- Give the change the message lists for the stretch, with its start and end values as the message gives them, for the side the message names.",
 	"- Where a stretch lists no number that changed, give no numbers.",
 	'- Write in plain words, with no figures of speech: not "turned the tables", "swung", "pushed back" or "the balance".',
-	'- In the second sentence, give the stretch\'s events as things that happened in it. Write a count of cities in words, as "one city" or "three cities". Give no turn for an event. Where a stretch lists no events, write one sentence.',
+	'- In the second sentence, give the stretch\'s events as things that happened in it. Write a count of cities in words, as "one city" or "three cities". Give no turn for an event. Where a stretch lists no events, write one sentence. You may introduce the events of the side that did not gain with "Meanwhile".',
 	'- Never say that something caused a change. The events are what the game logged in the same turns, not causes. Do not write "because", "after", "thanks to", "led to", "due to", "as a result", "following", "drove", "driven" or "so", and do not join an event to a change with "as" or "when".',
 	'- Never evaluate play. Do not judge a decision or a player: no "mistake", "blunder", "brilliant", "strong", "weak" or "should have".',
 	"- Use only numbers that appear in that stretch's part of the message, written as they appear there.",
@@ -1353,7 +1508,8 @@ function leadClaims(
  *   * Every `stretch` is one of the selected stretches, none repeats, and
  *     every stretch has a sentence.
  *   * Every number in a sentence appears in that stretch's part of the input,
- *     and every number in the headline appears somewhere in the input.
+ *     and every number in the headline appears somewhere in the input or is
+ *     a lead run's last turn (SummaryInput.leadRunEnds).
  *   * A dimension a sentence names is one of the stretch's named dimensions.
  *   * A sentence that names a dimension writes the start and end values of
  *     the side whose change moved it more. For eco, every yield it names, or
@@ -1395,7 +1551,12 @@ export function checkSummary(
 			message: `The headline writes ${turns.size} turns, over ${MAX_HEADLINE_TURNS}`,
 		};
 	}
-	const allNumbers = numbersIn(input.message);
+	// In the eval of 2026-12-06, "Carthage led from T72 to T79" was refused
+	// for its 79, though Carthage's run of 8 turns from T72 ends there.
+	const allNumbers = new Set([
+		...numbersIn(input.message),
+		...input.leadRunEnds.map(String),
+	]);
 	for (const n of numbersIn(headline)) {
 		if (!allNumbers.has(n)) {
 			return {
