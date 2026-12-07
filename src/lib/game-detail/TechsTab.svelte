@@ -1307,10 +1307,7 @@
 													<span
 														class="whitespace-nowrap text-xs text-tan"
 														title={p.byCity
-															.map(
-																(c) =>
-																	`${cityName(c.name)} ×${c.count}`,
-															)
+															.map((c) => `${cityName(c.name)} ×${c.count}`)
 															.join(", ")}
 														><span class="text-gray-400"
 															>({p.count}×)&nbsp;</span

@@ -837,7 +837,8 @@
 															aria-hidden="true"
 														>
 															<span class="w-20 flex-none"></span>
-															<span class="h-px flex-1 bg-tan opacity-30"></span>
+															<span class="h-px flex-1 bg-tan opacity-30"
+															></span>
 														</div>
 													{/if}
 													<button
