@@ -49,7 +49,7 @@ import {
 } from "./bracket";
 import {
 	assignMapsToPairings,
-	championshipSlotsBySource,
+	indexChampionshipSlotsBySwissSlot,
 	withSwissMapHistory,
 } from "./maps";
 import { pairSwissRound, type Pairing } from "./pairing";
@@ -3393,7 +3393,10 @@ export async function maybeAdvanceAfterMatchReport(
 						tournament,
 						round.round_number + 1,
 						pairings,
-						withSwissMapHistory(matchRefs, championshipSlotsBySource(slots)),
+						withSwissMapHistory(
+							matchRefs,
+							indexChampionshipSlotsBySwissSlot(slots),
+						),
 						mapPool,
 					);
 					statements.push(...built.statements);

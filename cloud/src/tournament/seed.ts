@@ -19,7 +19,7 @@ import {
 import { CANONICAL_MAP_SCRIPTS } from "./canonical-maps";
 import {
 	assignMapsToPairings,
-	championshipSlotsBySource,
+	indexChampionshipSlotsBySwissSlot,
 	withSwissMapHistory,
 } from "./maps";
 import { type Pairing, pairSwissRound } from "./pairing";
@@ -441,7 +441,8 @@ export function planSeededTournament(
 			champSlotIdBySeed[seed] = slotId;
 		});
 
-		const championshipSlotBySwissSlot = championshipSlotsBySource(slots);
+		const championshipSlotBySwissSlot =
+			indexChampionshipSlotsBySwissSlot(slots);
 
 		const round1 = buildChampionshipRound1(qualifiers);
 		bracketSize = round1.bracket_size;

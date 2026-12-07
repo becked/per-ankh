@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	assignMap,
 	assignMapsToPairings,
-	championshipSlotsBySource,
+	indexChampionshipSlotsBySwissSlot,
 	withSwissMapHistory,
 } from "./maps";
 import { createRng } from "./rng";
@@ -291,14 +291,14 @@ describe("withSwissMapHistory", () => {
 	});
 });
 
-describe("championshipSlotsBySource", () => {
+describe("indexChampionshipSlotsBySwissSlot", () => {
 	it("maps each linked championship slot's source to its id", () => {
-		const bySource = championshipSlotsBySource([
+		const bySwissSlot = indexChampionshipSlotsBySwissSlot([
 			{ slot_id: "swA", phase: "swiss", source_slot_id: null },
 			{ slot_id: "chA", phase: "championship", source_slot_id: "swA" },
 			// Created before migration 0065: no link, so no entry.
 			{ slot_id: "chOld", phase: "championship", source_slot_id: null },
 		]);
-		expect([...bySource]).toEqual([["swA", "chA"]]);
+		expect([...bySwissSlot]).toEqual([["swA", "chA"]]);
 	});
 });

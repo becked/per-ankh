@@ -179,18 +179,18 @@ export function withSwissMapHistory(
 
 // The lookup withSwissMapHistory takes, read from each championship slot's
 // source_slot_id. Slots without one (pre-0065) are left out.
-export function championshipSlotsBySource(
+export function indexChampionshipSlotsBySwissSlot(
 	slots: readonly {
 		slot_id: string;
 		phase: Phase;
 		source_slot_id: string | null;
 	}[],
 ): Map<string, string> {
-	const bySource = new Map<string, string>();
+	const bySwissSlot = new Map<string, string>();
 	for (const s of slots) {
 		if (s.phase === "championship" && s.source_slot_id != null) {
-			bySource.set(s.source_slot_id, s.slot_id);
+			bySwissSlot.set(s.source_slot_id, s.slot_id);
 		}
 	}
-	return bySource;
+	return bySwissSlot;
 }
