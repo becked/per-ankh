@@ -94,8 +94,10 @@ export function computeRecord(
 	return { slot_id: slotId, wins, losses, status };
 }
 
-// A match two slots played against each other. A bye has no opponent and a
-// pending match hasn't been played, so neither is a meeting.
+// A decided match between two slots: complete or forfeit. A bye has no
+// opponent and a pending match isn't decided, so neither counts. A forfeit
+// counts though no game was played: it is an opponent for Buchholz and H2H,
+// and a meeting for the rematch swap.
 function isPlayedPairing(m: MatchRef): m is MatchRef & { slot_b_id: string } {
 	return m.status !== "pending" && m.status !== "bye" && m.slot_b_id !== null;
 }

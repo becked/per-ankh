@@ -3170,7 +3170,7 @@ export interface SlotStanding {
 
 // One entry in the combined-ranking response field. Rows span both divisions
 // in seeding-cascade order. The championship-transition preview orders them
-// by `auto_seed`, which is the bracket seat each qualifier gets.
+// by `auto_seed`, which is the bracket seed each qualifier gets.
 export interface CombinedQualifier {
 	slot_id: string;
 	rank: number;
