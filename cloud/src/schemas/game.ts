@@ -424,6 +424,15 @@ export const MAX_PLAYER_ACHIEVEMENTS = ACHIEVEMENT_COUNT * MAX_PLAYERS;
 //         122 seats. Additive and OPTIONAL: a blob below 2.32.0 has none and
 //         indexes no player_achievements rows, so a stored game needs a
 //         reparse, not a reindex, to gain them.
+// 2.33.0 — player_roster[].language: each seat's LANGUAGE_* type, which
+//         Player.writeGameXML (Player.cs:2464) writes only for a player that
+//         has one. A seat's event-log rows are written in it
+//         (Player.pushLogData, Player.cs:15834), so it tells which copy of a
+//         row logged to every player is in English, which the momentum
+//         summary prefers. Across test-data/saves/: 185 of 199 human seats
+//         and 1 of 113 AI seats have one. Additive and OPTIONAL: a blob below
+//         2.33.0 has none, and the summary then reads a wonder row's language
+//         off its text and prefers no copy of the other rows.
 export const KNOWN_PARSER_VERSIONS = new Set([
 	"2.0.0",
 	"2.1.0",
@@ -464,13 +473,14 @@ export const KNOWN_PARSER_VERSIONS = new Set([
 	"2.30.0",
 	"2.31.0",
 	"2.32.0",
+	"2.33.0",
 ]);
 
 // The latest accepted version. Echoed back on stats responses and
 // embedded in stats cache keys so a parser bump (after the matching
 // extraction code lands) naturally orphans every old entry. Bump in
 // lockstep with the `KNOWN_PARSER_VERSIONS` addition above.
-export const CURRENT_PARSER_VERSION = "2.32.0";
+export const CURRENT_PARSER_VERSION = "2.33.0";
 
 // ----- Reusable atoms -----
 
@@ -510,6 +520,10 @@ const PlayerRosterEntrySchema = v.object({
 	// above, and because every blob below 2.31.0 lacks it; `winningSeats`
 	// ($lib/winning-team) falls such a blob back to the single resolved seat.
 	team_id: v.optional(v.nullable(v.number())),
+	// The seat's language (2.33.0+), the one its event-log rows are written
+	// in. `v.optional` for the same deploy-gap reason, and because every blob
+	// below 2.33.0 lacks it.
+	language: v.optional(v.nullable(v.string())),
 });
 
 const PlayerInfoSchema = v.object({

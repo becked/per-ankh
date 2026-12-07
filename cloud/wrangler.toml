@@ -347,14 +347,15 @@ AD_HOC_QUERY_PER_HOUR = "300"
 # the same override caveat as the ceilings above. Every model call the Worker
 # makes is a row in ai_usage (cloud/src/ai-usage.ts), reserved at its worst
 # case before the call and settled with the tokens the reply reported, and
-# these three sum that table. Signup is open, so no per-account limit bounds
+# these four sum that table. Signup is open, so no per-account limit bounds
 # spend; these do.
 #
 # The monthly budget, in whole USD over the UTC calendar month, summed over
-# every feature: Explore ask, screenshot uploads, guide image uploads and guide
-# publishing. One pool, so whichever feature spends it, all four refuse until
-# the month turns. The invoice runs from the 5th, so one invoice can hold the
-# end of one month's budget and the start of the next: at most twice this.
+# every feature: Explore ask, screenshot uploads, guide image uploads, guide
+# publishing and momentum summaries. One pool, so whichever feature spends it,
+# all five refuse until the month turns. The invoice runs from the 5th, so one
+# invoice can hold the end of one month's budget and the start of the next: at
+# most twice this.
 AI_MONTHLY_BUDGET_USD = "10"
 # The classifier's daily ceiling, in whole cents over the UTC calendar day,
 # summed over the three classifier features and not Explore ask. Without it,
@@ -370,13 +371,24 @@ CLASSIFIER_DAILY_BUDGET_CENTS = "50"
 # Explore ask's daily ceiling, in whole cents over the UTC calendar day, summed
 # over the `ask` rows only. Without it, enough accounts asking at
 # GLOBAL_QUERY_ASKS_PER_HOUR could spend the month's pool in hours and switch
-# the classifiers off until the month turns; with it they pause Explore ask for
-# the day. A question costs ~$0.0031 with nothing cached and ~$0.0003 at the
-# cached share the eval saw (the costs are below), so 50 cents is ~160
-# questions with nothing cached, ~1,700 cached, and ~40 at the worst-case
-# reservation. With the classifier's 50, the two together spend at most $1 a
-# day, so the monthly pool lasts at least 10 days of both being abused.
+# the classifiers and the momentum summary off until the month turns; with it
+# they pause Explore ask for the day. A question costs ~$0.0031 with nothing
+# cached and ~$0.0003 at the cached share the eval saw (the costs are below),
+# so 50 cents is ~160 questions with nothing cached, ~1,700 cached, and ~40 at
+# the worst-case reservation. With the classifier's 50 and the momentum
+# summary's 50 below, the three together spend at most $1.50 a day, so the
+# monthly pool lasts at least six days of all three being abused.
 ASK_DAILY_BUDGET_CENTS = "50"
+# The momentum summary's daily ceiling, in whole cents over the UTC calendar
+# day, summed over the `momentum_summary` rows only (issue #406,
+# cloud/src/momentum-summary/). A summary is written once per two-human game,
+# on the first signed-in view of a game without one, so this bounds what a day
+# of first views spends, the backlog of games viewed for the first time since
+# the summary shipped included. At the ceiling, a game without a summary stays
+# without one for the day and no attempt is recorded. An attempt is reserved
+# at the request's UTF-8 bytes as input tokens and the output cap, with
+# nothing cached.
+MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS = "50"
 
 # === Explore ask limits ===
 # Limits on POST /v1/query/ask (issue #380), on the same lever and with the
@@ -454,6 +466,14 @@ CHALLENGE_LINK_VIEW_PER_HOUR = "600"
 # the game page. On the shared budget a link going round a busy server would
 # decide when the game pages start refusing.
 OG_CARD_VIEW_PER_HOUR = "600"
+
+# === Momentum summary status read limit ===
+# Per-IP hourly ceiling on GET /v1/games/:id/momentum-summary
+# (cloud/src/momentum-summary/handler.ts), on the same lever as the read
+# ceilings above. The Overview tab polls it while a summary attempt may be
+# running: at most 14 reads for the view that started the attempt, usually one,
+# and none once the summary is stored. So 600 is at least 40 such views an hour.
+MOMENTUM_SUMMARY_VIEW_PER_HOUR = "600"
 
 # === Screenshot upload limits ===
 # Hourly ceiling on screenshot upload ATTEMPTS per user, on the same lever and
@@ -681,6 +701,7 @@ AD_HOC_QUERY_PER_HOUR = "300"
 AI_MONTHLY_BUDGET_USD = "10"
 CLASSIFIER_DAILY_BUDGET_CENTS = "50"
 ASK_DAILY_BUDGET_CENTS = "50"
+MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS = "50"
 PER_USER_QUERY_ASKS_PER_DAY = "10"
 PER_IP_QUERY_ASKS_PER_HOUR = "60"
 GLOBAL_QUERY_ASKS_PER_HOUR = "300"
@@ -689,6 +710,7 @@ HOME_SUMMARY_VIEW_PER_HOUR = "600"
 CHALLENGE_VIEW_PER_HOUR = "600"
 CHALLENGE_LINK_VIEW_PER_HOUR = "600"
 OG_CARD_VIEW_PER_HOUR = "600"
+MOMENTUM_SUMMARY_VIEW_PER_HOUR = "600"
 PER_USER_SCREENSHOTS_PER_HOUR = "20"
 SCREENSHOT_VIEW_PER_HOUR = "600"
 PER_USER_SCREENSHOT_REPORTS_PER_HOUR = "20"

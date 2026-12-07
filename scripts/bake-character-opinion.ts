@@ -17,10 +17,10 @@
 //     <aiLawOpinion>, <aiJobOpinion>, plus the three succession flags
 //     `isSuccessionEligible` (Character.cs:3047) tests.
 //   relationship.xml     — <iOpinion> per relationship.
-//   council*.xml         — <iOpinion> per council seat, merged across the
-//     file family the way bake-tech-names.ts merges text-*.xml:
-//     council-btt.xml (Behind the Throne) adds COUNCIL_GRAND_VIZIER, a
-//     fourth seat that job.xml's own <Council> already names.
+//   council*.xml         — <iOpinion> per council seat, read across the
+//     file family: council-btt.xml (Behind the Throne) adds
+//     COUNCIL_GRAND_VIZIER, a fourth seat that job.xml's own <Council>
+//     already names.
 //   job.xml              — <iOpinion> per job.
 //   memory-*.xml         — six tables feeding one MemoryType enum, each entry
 //     carrying its own <iValue>/<iTurns> or deferring to a <MemoryLevel>.

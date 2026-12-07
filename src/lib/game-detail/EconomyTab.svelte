@@ -35,6 +35,7 @@
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
 	import {
+		cityName,
 		escapeHtml,
 		formatEnum,
 		formatInteger,
@@ -424,7 +425,7 @@
 						iconValue: crest,
 						color: player.color,
 						tooltipHtml: tooltip(
-							formatEnum(c.city_name, "CITYNAME_"),
+							cityName(c.city_name),
 							lines.join("<br/>"),
 							crest ? getSpritePath("crests", crest) : null,
 						),

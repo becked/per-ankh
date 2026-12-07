@@ -26,7 +26,9 @@ import {
 	MOMENTUM_WEIGHTS,
 } from "./generated/momentum";
 
-const ECO5 = [
+// The yields the eco dimension tallies. The Worker's momentum summary names
+// them when eco is one of a turning point's largest changes.
+export const ECO5 = [
 	"YIELD_MONEY",
 	"YIELD_FOOD",
 	"YIELD_IRON",
@@ -48,6 +50,22 @@ export interface MomentumInput {
 		player_id: number;
 		history: { turn: number; military_power: number | null }[];
 	}[];
+}
+
+/**
+ * The two human seats a momentum curve is drawn between, in roster order, or
+ * null unless the game has exactly two. AI seats are not counted, so a game
+ * with two humans and some AI gets a curve too. That is why this is not the
+ * /stats `duel` composition, which allows no AI (cloud/src/games-scope.ts).
+ *
+ * Every surface that asks whether a game has a curve asks here: the Overview
+ * tab's panel, the Worker's `momentum` column, and the momentum summary.
+ */
+export function twoHumanSeats<T extends { is_human?: boolean }>(
+	seats: readonly T[],
+): [T, T] | null {
+	const humans = seats.filter((s) => s.is_human);
+	return humans.length === 2 ? [humans[0], humans[1]] : null;
 }
 
 export interface MomentumPoint {
@@ -84,7 +102,9 @@ export interface MomentumCurve {
 
 type ByTurn = Map<number, number>;
 
-function yieldSeries(
+// One player's yield rates, by yield type and turn. Also read by the Worker's
+// momentum summary, for the ECO5 rates the scorer reduces to a tally.
+export function yieldSeries(
 	input: MomentumInput,
 	playerId: number,
 ): Map<string, ByTurn> {
@@ -109,6 +129,15 @@ function powerSeries(input: MomentumInput, playerId: number): ByTurn {
 }
 
 // ---------- Features / standardisation / scoring ----------
+
+/**
+ * The military dimension: the power gap relative to the two sides' mean
+ * power, because absolute power grows ~20× over a match. Also read by the
+ * Worker's momentum summary, to say which side's change moved it.
+ */
+export function relativePowerGap(pa: number, pb: number): number {
+	return (pa - pb) / Math.max(1, (pa + pb) / 2);
+}
 
 function featsAt(
 	ya: Map<string, ByTurn>,
@@ -144,8 +173,7 @@ function featsAt(
 		ordersA - ordersB,
 		sciA - sciB,
 		eco,
-		// Relative, because absolute power grows ~20× over a match.
-		(pa - pb) / Math.max(1, (pa + pb) / 2),
+		relativePowerGap(pa, pb),
 	];
 }
 

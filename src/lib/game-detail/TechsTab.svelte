@@ -22,6 +22,7 @@
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
 	import {
 		archetypeSpriteKey,
+		cityName,
 		deathReasonLabel,
 		formatArchetype,
 		formatEnum,
@@ -1306,10 +1307,7 @@
 													<span
 														class="whitespace-nowrap text-xs text-tan"
 														title={p.byCity
-															.map(
-																(c) =>
-																	`${formatEnum(c.name, "CITYNAME_")} ×${c.count}`,
-															)
+															.map((c) => `${cityName(c.name)} ×${c.count}`)
 															.join(", ")}
 														><span class="text-gray-400"
 															>({p.count}×)&nbsp;</span

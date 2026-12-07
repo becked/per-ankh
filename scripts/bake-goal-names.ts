@@ -27,13 +27,14 @@
 //
 // Run: npm run bake:goal-names
 
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { XMLParser } from "fast-xml-parser";
 
 import { resolveReferenceXml } from "./lib/paths.js";
+import { loadEnglishText } from "./lib/reference-xml.js";
 import { formatEnum } from "../src/lib/utils/formatting.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -43,10 +44,6 @@ const SIDECAR = resolve(REPO_ROOT, ".bake/goal-names.json");
 interface GoalEntry {
 	zType?: string;
 	Name?: string;
-}
-interface TextEntry {
-	zType?: string;
-	"en-US"?: string;
 }
 
 const parser = new XMLParser({
@@ -112,25 +109,10 @@ async function main(): Promise<void> {
 	const infosDir = resolve(xmlDir, "Infos");
 	const goalPath = resolve(infosDir, "goal.xml");
 
-	// Goal display names live in text-infos.xml; merge all text-*.xml for DLC.
-	const allFiles = await readdir(infosDir);
-	const textFiles = allFiles
-		.filter((f) => /^text-.*\.xml$/.test(f))
-		.map((f) => resolve(infosDir, f));
-
-	const [goalEntries, ...textFileEntries] = await Promise.all([
+	const [goalEntries, textByKey] = await Promise.all([
 		loadEntries<GoalEntry>(goalPath),
-		...textFiles.map((p) => loadEntries<TextEntry>(p)),
+		loadEnglishText(),
 	]);
-
-	const textByKey = new Map<string, string>();
-	for (const entries of textFileEntries) {
-		for (const t of entries) {
-			if (t.zType && t["en-US"]) {
-				textByKey.set(t.zType, t["en-US"]);
-			}
-		}
-	}
 
 	const overrides: Record<string, string> = {};
 	for (const goal of goalEntries) {
@@ -162,7 +144,7 @@ async function main(): Promise<void> {
 
 	const total = goalEntries.filter((g) => g.zType?.startsWith("GOAL_")).length;
 	console.log(
-		`bake-goal-names: ${Object.keys(sorted).length} overrides emitted (of ${total} goals, merged ${textFiles.length} text-*.xml files) → ${SIDECAR.replace(REPO_ROOT + "/", "")}`,
+		`bake-goal-names: ${Object.keys(sorted).length} overrides emitted (of ${total} goals) → ${SIDECAR.replace(REPO_ROOT + "/", "")}`,
 	);
 }
 

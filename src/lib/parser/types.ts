@@ -559,6 +559,13 @@ export interface PlayerRosterEntry {
 	// the save wrote no `<Team>` block — all 116 saves in test-data/saves/
 	// write one `<PlayerTeam>` per `<Player>`. PARSER_VERSION 2.31.0+.
 	team_id: number | null;
+	// The seat's language, a LANGUAGE_* type, which `Player.writeGameXML`
+	// (`Player.cs:2464`) writes only when the player has one. It is the
+	// language the seat's event-log rows are written in: `Player.pushLogData`
+	// (`Player.cs:15834`) switches to it, and a seat with none gets the
+	// language of the machine running the game. Null for such a seat.
+	// PARSER_VERSION 2.33.0+.
+	language: string | null;
 }
 
 // ---------- The envelope ----------
@@ -637,4 +644,4 @@ export interface FullGameData {
  * fixes, MINOR for additive fields, MAJOR for breaking schema changes.
  * Initial value `2.0.0` mirrors `FullGameData.version: 2`.
  */
-export const PARSER_VERSION = "2.32.0";
+export const PARSER_VERSION = "2.33.0";

@@ -25,7 +25,7 @@
 //
 // Run: npm run bake:ping-types
 
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,7 +33,7 @@ import { fileURLToPath } from "node:url";
 import { format as prettierFormat, resolveConfig } from "prettier";
 
 import { resolveReferenceXml } from "./lib/paths.js";
-import { parseReferenceEntries } from "./lib/reference-xml.js";
+import { loadEnglishText, parseReferenceEntries } from "./lib/reference-xml.js";
 import { stripMarkup } from "../src/lib/utils/formatting.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -56,10 +56,6 @@ interface PingEntry {
 	Name?: string;
 	LogText?: string;
 }
-interface TextEntry {
-	zType?: string;
-	"en-US"?: string;
-}
 
 // en-US values carry TextMeshPro markup and '~'-separated grammatical forms
 // ("Road~a Road~Roads"); take the bare first form, as bake-specialists does.
@@ -77,24 +73,11 @@ async function main(): Promise<void> {
 	const infosDir = resolve(resolveReferenceXml(), "Infos");
 
 	// Pin strings are split across text-infos.xml (the PING_* block) and
-	// text-helptext.xml (the Road link); merge every text-*.xml as the other
-	// name bakers do, so a DLC file can add one.
-	const textFiles = (await readdir(infosDir))
-		.filter((f) => /^text-.*\.xml$/.test(f))
-		.sort()
-		.map((f) => resolve(infosDir, f));
-
-	const [pingXml, ...textXmls] = await Promise.all([
+	// text-helptext.xml (the Road link).
+	const [pingXml, textByKey] = await Promise.all([
 		readFile(resolve(infosDir, "ping.xml"), "utf-8"),
-		...textFiles.map((p) => readFile(p, "utf-8")),
+		loadEnglishText(),
 	]);
-
-	const textByKey = new Map<string, string>();
-	for (const xml of textXmls) {
-		for (const t of parseReferenceEntries<TextEntry>(xml)) {
-			if (t.zType && t["en-US"]) textByKey.set(t.zType, t["en-US"]);
-		}
-	}
 
 	// `zType` is "" on the template entry, which is what drops it — and
 	// dropping it is what makes the array index the save's own integer.

@@ -52,7 +52,7 @@ Review correctness as normal, then check **fit** — contributions here work and
 
 **Documentation & Markdown.** Prose in Markdown (`*.md`, including `docs/`) is **soft-wrapped: one paragraph per line.** Never hard-wrap prose to a fixed column width — that's a code convention and wrong for prose. Lists/table rows still break per item; fenced code keeps its own formatting. (Prettier is disabled for `*.md`/`docs/`, so nothing reflows these — don't introduce the wrapping.)
 
-**TypeScript / Svelte.** Display backend enums with `formatEnum()` from `$lib/utils/formatting` — except where a baked display name exists, which is what the `nationName` / `civilizationName` / `characterName` / `cognomenName` / `techName` / `improvementDisplayName` / `projectDisplayName` wrappers are for (see **Copy** below).
+**TypeScript / Svelte.** Display backend enums with `formatEnum()` from `$lib/utils/formatting` — except where a baked display name exists, which is what the `nationName` / `civilizationName` / `characterName` / `cognomenName` / `traitName` / `cityName` / `techName` / `improvementDisplayName` / `projectDisplayName` wrappers are for (see **Copy** below).
 
 **Svelte 5 (runes).** Runes throughout — don't mix Svelte 4 patterns (they compile but cause silent rendering failures).
 

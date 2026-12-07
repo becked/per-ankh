@@ -294,6 +294,23 @@ export interface GameListItem {
 	players?: GameListPlayer[];
 }
 
+// A two-human game's momentum summary (issue #406): a headline and up to six
+// turning points, written once by the Worker from the curve's largest swings
+// (cloud/src/momentum-summary/). Each point is a turn range on the curve and
+// one or two sentences about it, in turn order.
+export interface MomentumSummary {
+	headline: string;
+	points: { start_turn: number; end_turn: number; sentence: string }[];
+}
+
+// Where a game's momentum summary stands (GET /v1/games/:id/momentum-summary):
+// the summary row's status, "none" when the game has no row, and the summary
+// once it is stored.
+export interface MomentumSummaryStatus {
+	status: "none" | "pending" | "done" | "failed";
+	summary?: MomentumSummary;
+}
+
 export interface CollectionInfo {
 	collection_id: number;
 	name: string;
@@ -1406,6 +1423,13 @@ export const cloudApi = {
 			// see gameCardImageUrl for what the other covers.
 			// Optional for the same legacy/observer safety as the fields above.
 			updated_at?: string | null;
+			// The momentum panel's written summary, once the Worker has stored
+			// one (issue #406). Absent until then.
+			momentum_summary?: MomentumSummary;
+			// True when this view may have started a summary attempt, which
+			// the Overview tab then polls getMomentumSummaryStatus for. Absent
+			// otherwise.
+			momentum_summary_pending?: boolean;
 		}
 	> => {
 		const res = await request(`/games/${id}`, opts);
@@ -1421,8 +1445,19 @@ export const cloudApi = {
 				user_slug?: string | null;
 				display_name?: string | null;
 				updated_at?: string | null;
+				momentum_summary?: MomentumSummary;
+				momentum_summary_pending?: boolean;
 			}
 		>;
+	},
+
+	// Signed-in only; a signed-out view never starts an attempt to wait for.
+	getMomentumSummaryStatus: async (
+		id: string,
+		opts?: CallOpts,
+	): Promise<MomentumSummaryStatus> => {
+		const res = await request(`/games/${id}/momentum-summary`, opts);
+		return res.json() as Promise<MomentumSummaryStatus>;
 	},
 
 	// Anonymous public read — no credentials, no auto-redirect to login.

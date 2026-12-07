@@ -1,3 +1,4 @@
+import { CITY_NAMES } from "../generated/city-names";
 import { COGNOMENS } from "../generated/cognomens";
 import { NAME_TEXT } from "../generated/name-text";
 import { NATION_NAMES } from "../generated/nation-names";
@@ -107,6 +108,33 @@ export function seatLabel(seat: {
 }
 
 /**
+ * Each player's label where the players of one game must be told apart: the
+ * nation's name, with the player's name appended when another player of the
+ * same game plays that nation (a player with no name gets `#` and the id).
+ * Takes every player of the game, AI included, because the AI seats are what
+ * the nation can collide with.
+ *
+ * The game-detail tabs label every player with it (`resolvePlayers`,
+ * `$lib/game-detail/helpers`), and the Worker names each side of the
+ * momentum summary with it (`cloud/src/momentum-summary/summary.ts`), so a
+ * sentence and the panel beside it name a side the same way.
+ */
+export function playerLabels(
+	players: readonly { id: number; playerName: string; nation: string | null }[],
+): string[] {
+	const nationCounts = new Map<string, number>();
+	for (const p of players) {
+		const key = p.nation ?? "";
+		nationCounts.set(key, (nationCounts.get(key) ?? 0) + 1);
+	}
+	return players.map((p) => {
+		const base = nationName(p.nation);
+		if ((nationCounts.get(p.nation ?? "") ?? 0) <= 1) return base;
+		return `${base} (${p.playerName.length > 0 ? p.playerName : `#${p.id}`})`;
+	});
+}
+
+/**
  * The cognomen Old World gives a ruler, from its `COGNOMEN_*` token — with the
  * article, as the game writes it ("the Wise", "alcaras the Wise").
  *
@@ -161,6 +189,23 @@ export function traitName(trait: string | null | undefined): string {
 	return (
 		(trait ? TRAIT_NAMES[trait] : undefined) ?? formatEnum(trait, "TRAIT_")
 	);
+}
+
+/**
+ * The name Old World gives a city, as `City.getName` (`City.cs:4304`) does:
+ * the text of its `CITYNAME_*` token, or else the custom name the save writes
+ * in its place.
+ *
+ * The token's text is not its title-cased id for 61 of the 611: `CITYNAME_ATHENS`
+ * is "Athenai" and `CITYNAME_PER_AMUN` is "Per-Amun". The baked table carries
+ * those, and `formatEnum` covers the rest. A custom name is no token, and is
+ * shown as written: 220 of the 2,531 cities in test-data/saves/ carry one
+ * ("Hippo Regius").
+ */
+export function cityName(city: string): string {
+	return city.startsWith("CITYNAME_")
+		? (CITY_NAMES[city] ?? formatEnum(city, "CITYNAME_"))
+		: city;
 }
 
 /**

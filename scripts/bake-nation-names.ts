@@ -38,38 +38,23 @@
 //
 // Run: npm run bake:nation-names
 
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { XMLParser } from "fast-xml-parser";
 
 import { resolveReferenceXml } from "./lib/paths.js";
+import { loadEnglishText, loadMasculineTextKeys } from "./lib/reference-xml.js";
 import { formatEnum } from "../src/lib/utils/formatting.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, "..");
 const SIDECAR = resolve(REPO_ROOT, ".bake/nation-names.json");
 
-// The gender whose text is the plain nation name; the feminine row is the
-// same name declined for a female ruler.
-const MASCULINE = "GRAMMATICAL_GENDER_MASCULINE";
-
 interface NationEntry {
 	zType?: string;
 	GenderedName?: string;
-}
-interface GenderedPair {
-	zIndex?: string;
-	zValue?: string;
-}
-interface GenderedTextEntry {
-	zType?: string;
-	Texts?: { Pair?: GenderedPair | GenderedPair[] };
-}
-interface TextEntry {
-	zType?: string;
-	"en-US"?: string;
 }
 
 const parser = new XMLParser({
@@ -99,41 +84,11 @@ async function main(): Promise<void> {
 	const infosDir = resolve(xmlDir, "Infos");
 	const nationPath = resolve(infosDir, "nation.xml");
 
-	const allFiles = await readdir(infosDir);
-	const genderedFiles = allFiles
-		.filter((f) => /^genderedText.*\.xml$/.test(f))
-		.map((f) => resolve(infosDir, f));
-	const textFiles = allFiles
-		.filter((f) => /^text-.*\.xml$/.test(f))
-		.map((f) => resolve(infosDir, f));
-
-	const [nationEntries, genderedFileEntries, textFileEntries] =
-		await Promise.all([
-			loadEntries<NationEntry>(nationPath),
-			Promise.all(genderedFiles.map((p) => loadEntries<GenderedTextEntry>(p))),
-			Promise.all(textFiles.map((p) => loadEntries<TextEntry>(p))),
-		]);
-
-	const textKeyByGendered = new Map<string, string>();
-	for (const entries of genderedFileEntries) {
-		for (const g of entries) {
-			if (!g.zType) continue;
-			const pairs = g.Texts?.Pair;
-			if (pairs == null) continue;
-			const list = Array.isArray(pairs) ? pairs : [pairs];
-			const masculine = list.find((p) => p.zIndex === MASCULINE);
-			if (masculine?.zValue) textKeyByGendered.set(g.zType, masculine.zValue);
-		}
-	}
-
-	const textByKey = new Map<string, string>();
-	for (const entries of textFileEntries) {
-		for (const t of entries) {
-			if (t.zType && t["en-US"]) {
-				textByKey.set(t.zType, t["en-US"]);
-			}
-		}
-	}
+	const [nationEntries, textKeyByGendered, textByKey] = await Promise.all([
+		loadEntries<NationEntry>(nationPath),
+		loadMasculineTextKeys(),
+		loadEnglishText(),
+	]);
 
 	const overrides: Record<string, string> = {};
 	for (const nation of nationEntries) {
@@ -168,7 +123,7 @@ async function main(): Promise<void> {
 		n.zType?.startsWith("NATION_"),
 	).length;
 	console.log(
-		`bake-nation-names: ${Object.keys(sorted).length} overrides emitted (of ${total} nations, merged ${genderedFiles.length} genderedText*.xml and ${textFiles.length} text-*.xml files) → ${SIDECAR.replace(REPO_ROOT + "/", "")}`,
+		`bake-nation-names: ${Object.keys(sorted).length} overrides emitted (of ${total} nations) → ${SIDECAR.replace(REPO_ROOT + "/", "")}`,
 	);
 }
 

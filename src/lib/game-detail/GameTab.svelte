@@ -166,6 +166,8 @@
 		{winningPlayerIds}
 		gameDetails={game.game_details}
 		eventLogs={game.event_logs}
+		momentumSummary={game.momentum_summary ?? null}
+		momentumSummaryPending={game.momentum_summary_pending ?? false}
 		players={resolvedPlayers}
 		playerHistory={game.player_history}
 		allYields={game.yield_history}
@@ -173,6 +175,7 @@
 		currentLaws={game.current_laws}
 		unitsProduced={game.units_produced}
 		cityStatistics={game.city_statistics}
+		tileOwnershipHistory={game.tile_ownership_history}
 		{victoryPoints}
 		{victoryPointsEnabled}
 		improvementData={game.improvement_data}

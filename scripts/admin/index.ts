@@ -16,6 +16,7 @@ import * as security from "./commands/security";
 import * as tournament from "./commands/tournament";
 import * as cache from "./commands/cache";
 import * as askSwitch from "./commands/ask";
+import * as momentumSummary from "./commands/momentum-summary";
 import * as duelEventTitles from "./commands/duel-event-titles";
 import * as reparse from "./commands/reparse";
 import * as reindex from "./commands/reindex";
@@ -125,6 +126,15 @@ function printHelp(): void {
 			"  ask status | off | on            Show or flip its off switch (one SESSIONS_KV",
 			"                                   key; reaches every location within a minute)",
 			"",
+			"Momentum summaries (the model-written text on a duel's momentum panel):",
+			"  momentum-summary status | off | on",
+			"                                   Show or flip its off switch (one SESSIONS_KV",
+			"                                   key), with the month's games",
+			"  momentum-summary failures        Games whose attempts failed, and why",
+			"  momentum-summary clear <game_id> | --all",
+			"                                   Delete stored summaries; each game's next",
+			"                                   signed-in view writes a new one",
+			"",
 			"Dev (local only):",
 			"  dev-login [--username NAME]      Provision a fake local user + session.",
 			"                                   Requires --local; refuses against remote.",
@@ -228,6 +238,8 @@ export async function main(argv: string[]): Promise<void> {
 			return cache.run(subArgs, opts);
 		case "ask":
 			return askSwitch.run(subArgs, opts);
+		case "momentum-summary":
+			return momentumSummary.run(subArgs, opts);
 		case "dev-login":
 			return devLogin.run(subArgs, opts);
 		case undefined:

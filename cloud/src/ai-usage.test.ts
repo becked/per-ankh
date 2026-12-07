@@ -85,7 +85,7 @@ describe("spendUsd", () => {
 		expect(
 			spendUsd([
 				{
-					feature: "momentum_summary",
+					feature: "newer_feature",
 					units: 1,
 					input_tokens: 1_000_000,
 					cached_input_tokens: 0,
@@ -97,12 +97,15 @@ describe("spendUsd", () => {
 });
 
 describe("dailyCeilingFeatures", () => {
-	it("gives Explore ask a ceiling of its own and the classifier features one between them", () => {
+	it("gives Explore ask and the momentum summary a ceiling each and the classifier features one between them", () => {
 		expect(dailyCeilingFeatures("ask")).toEqual(["ask"]);
 		expect(CLASSIFIER_FEATURES).toEqual([
 			"screenshot",
 			"guide_image",
 			"guide_text",
+		]);
+		expect(dailyCeilingFeatures("momentum_summary")).toEqual([
+			"momentum_summary",
 		]);
 	});
 });

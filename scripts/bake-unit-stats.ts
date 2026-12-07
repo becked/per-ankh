@@ -39,7 +39,7 @@
 // wonders dual-emit pattern). Committed; regenerate on Reference refresh.
 // Deterministic — re-running with the same XML is byte-identical.
 
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -48,6 +48,7 @@ import { format as prettierFormat, resolveConfig } from "prettier";
 
 import { stripMarkup } from "../src/lib/utils/formatting.js";
 import { resolveReferenceXml } from "./lib/paths.js";
+import { loadEnglishText, loadMasculineTextKeys } from "./lib/reference-xml.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, "..");
@@ -78,19 +79,6 @@ interface UnitEntry {
 	// prefers <RequiresReligion>; <BuildReligion> is the fallback.
 	RequiresReligion?: string;
 	BuildReligion?: string;
-}
-
-interface TextEntry {
-	zType?: string;
-	"en-US"?: string;
-}
-
-// fast-xml-parser collapses a single <Pair> to an object; zIndex is the
-// grammatical gender, zValue the TEXT_* key for that gender.
-type GenderedPair = { zIndex?: string; zValue?: string };
-interface GenderedTextEntry {
-	zType?: string;
-	Texts?: { Pair?: GenderedPair | GenderedPair[] };
 }
 
 interface ReligionEntry {
@@ -127,18 +115,6 @@ async function loadEntries<T>(path: string): Promise<T[]> {
 	const entry = parsed.Root?.Entry;
 	if (entry == null) return [];
 	return Array.isArray(entry) ? entry : [entry];
-}
-
-// Every Infos file matching `pattern`, flattened into one entry list — the
-// merge bake-specialists.ts and bake-improvement-names.ts do, because the
-// strings one name needs are spread across files (a unit's own name is in
-// text-unit.xml, the religion it substitutes in text-eoti.xml).
-async function loadMerged<T>(infosDir: string, pattern: RegExp): Promise<T[]> {
-	const files = (await readdir(infosDir)).filter((f) => pattern.test(f)).sort();
-	const lists = await Promise.all(
-		files.map((f) => loadEntries<T>(resolve(infosDir, f))),
-	);
-	return lists.flat();
 }
 
 // One noun out of a `~`-separated TEXT_* list: 0 singular, 1 the adjectival
@@ -207,30 +183,14 @@ async function formatTs(path: string, source: string): Promise<string> {
 
 async function main(): Promise<void> {
 	const infos = resolve(resolveReferenceXml(), "Infos");
-	const [entries, textEntries, genderedEntries, religionEntries] =
+	const [entries, textByKey, masculineText, religionEntries] =
 		await Promise.all([
 			loadEntries<UnitEntry>(resolve(infos, "unit.xml")),
-			loadMerged<TextEntry>(infos, /^text-.*\.xml$/),
-			loadMerged<GenderedTextEntry>(infos, /^genderedText.*\.xml$/),
+			loadEnglishText(),
+			loadMasculineTextKeys(),
 			loadEntries<ReligionEntry>(resolve(infos, "religion.xml")),
 		]);
 
-	const textByKey = new Map<string, string>();
-	for (const t of textEntries) {
-		if (t.zType && t["en-US"]) textByKey.set(t.zType, t["en-US"]);
-	}
-	// GenderType.NONE resolves to the masculine pair, so that is the only one
-	// a unit name ever reads.
-	const masculineText = new Map<string, string>();
-	for (const g of genderedEntries) {
-		if (!g.zType) continue;
-		const pairs = g.Texts?.Pair;
-		const list = pairs == null ? [] : Array.isArray(pairs) ? pairs : [pairs];
-		const masculine = list.find(
-			(pair) => pair.zIndex === "GRAMMATICAL_GENDER_MASCULINE",
-		);
-		if (masculine?.zValue) masculineText.set(g.zType, masculine.zValue);
-	}
 	const genderedNameOf = new Map(
 		religionEntries
 			.filter((r) => r.zType && r.GenderedName)

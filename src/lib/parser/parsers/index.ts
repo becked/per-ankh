@@ -336,6 +336,7 @@ export function extractAllGameData(
 		online_id: p.onlineId,
 		is_save_owner: p.isSaveOwner,
 		team_id: teamAssignments[p.xmlId] ?? null,
+		language: p.language,
 	}));
 
 	return {

@@ -108,6 +108,7 @@ import { XMLParser } from "fast-xml-parser";
 import { format as prettierFormat, resolveConfig } from "prettier";
 
 import { resolveReferenceXml } from "./lib/paths.js";
+import { loadEnglishText, loadMasculineTextKeys } from "./lib/reference-xml.js";
 import { stripMarkup } from "../src/lib/utils/formatting.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -230,13 +231,6 @@ function boolPairs(node: XmlNode, tag: string): Set<string> {
 }
 
 // ─── Name resolution ─────────────────────────────────────────────────────
-
-/**
- * `<GenderedName>` → genderedText.xml → `TEXT_*` → the en-US string. The
- * masculine form is the base noun; every entry that carries a feminine variant
- * carries the masculine one too, so there is no arm for a missing masculine.
- */
-const MASCULINE = "GRAMMATICAL_GENDER_MASCULINE";
 
 class Names {
 	/**
@@ -576,10 +570,6 @@ function tsLiteral(value: unknown, indent: string): string {
 
 async function main(): Promise<void> {
 	const infosDir = resolve(resolveReferenceXml(), "Infos");
-	const allFiles = await readdir(infosDir);
-	const textFiles = allFiles.filter((f) => /^text.*\.xml$/.test(f));
-	const genderedFiles = allFiles.filter((f) => /^genderedText.*\.xml$/.test(f));
-
 	const load = (f: string): Promise<XmlNode[]> =>
 		loadEntries(resolve(infosDir, f));
 
@@ -593,8 +583,8 @@ async function main(): Promise<void> {
 		opinionFamilyEntries,
 		effectPlayerEntries,
 		advantageEntries,
-		textGroups,
-		genderedGroups,
+		text,
+		gendered,
 	] = await Promise.all([
 		load("effectUnit.xml"),
 		load("unit.xml"),
@@ -605,34 +595,10 @@ async function main(): Promise<void> {
 		load("opinionFamily.xml"),
 		load("effectPlayer.xml"),
 		load("advantage.xml"),
-		Promise.all(textFiles.map(load)),
-		Promise.all(genderedFiles.map(load)),
+		loadEnglishText(),
+		loadMasculineTextKeys(),
 	]);
 
-	// Merge the base and DLC text tables, base first — the tech, project and
-	// trait name bakes merge them the same way.
-	const text = new Map<string, string>();
-	for (const group of textGroups) {
-		for (const entry of group) {
-			const key = str(entry, "zType");
-			const value = raw(entry, "en-US");
-			if (key != null && value != null && !text.has(key)) {
-				text.set(key, value);
-			}
-		}
-	}
-	const gendered = new Map<string, string>();
-	for (const group of genderedGroups) {
-		for (const entry of group) {
-			const key = str(entry, "zType");
-			const texts = entry.Texts;
-			if (key == null || texts == null || typeof texts !== "object") continue;
-			const pairs = asArray((texts as XmlNode).Pair as XmlNode | XmlNode[]);
-			const masculine = pairs.find((p) => str(p, "zIndex") === MASCULINE);
-			const chosen = str(masculine ?? pairs[0] ?? {}, "zValue");
-			if (chosen != null && !gendered.has(key)) gendered.set(key, chosen);
-		}
-	}
 	const names = new Names(text, gendered);
 
 	// Keyed tables. The first `<Entry>` of every Infos file is a template with

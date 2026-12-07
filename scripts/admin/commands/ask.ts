@@ -13,10 +13,11 @@
 // `status` also shows Workers AI spend from the `ai_usage` table, through the
 // same statements and prices the AI budgets use (cloud/src/ai-usage.ts): the
 // current UTC month for every feature, which is what the monthly budget sums,
-// and the current UTC day for Explore ask and for the classifier features,
-// which is what each daily ceiling sums. Explore ask shares the monthly budget
-// with the screenshot and guide classifiers, so its own spend alone does not
-// say whether it is about to pause.
+// and the current UTC day for Explore ask, for the classifier features and for
+// the momentum summary, which is what each daily ceiling sums. Explore ask
+// shares the monthly budget with the screenshot and guide classifiers and the
+// momentum summary, so its own spend alone does not say whether it is about to
+// pause.
 
 import { ASK_DISABLED_KEY } from "../../../cloud/src/query/ask";
 import {
@@ -25,19 +26,24 @@ import {
 	USAGE_SINCE_SQL,
 	type UsageRow,
 } from "../../../cloud/src/ai-usage";
-import { confirmYesNo } from "../../lib/confirm";
 import { type CommandOpts, printJson } from "../../lib/cli";
-import { info, ok, warn } from "../../lib/format";
-import { d1Query, getTarget, kvBulkDelete, kvList, kvPut } from "../wrangler";
+import { info } from "../../lib/format";
+import {
+	isSwitchedOff,
+	switchOff,
+	switchOn,
+	type KvSwitch,
+} from "../kv-switch";
+import { d1Query, getTarget } from "../wrangler";
 
 export async function run(argv: string[], opts: CommandOpts): Promise<void> {
 	switch (argv[0]) {
 		case "status":
 			return runStatus(opts);
 		case "off":
-			return runOff(opts);
+			return switchOff(ASK_SWITCH, opts);
 		case "on":
-			return runOn(opts);
+			return switchOn(ASK_SWITCH, opts);
 		case undefined:
 		case "--help":
 		case "-h":
@@ -54,8 +60,8 @@ function printHelp(): void {
 			"./per-ankh admin ask <subcommand>",
 			"",
 			"  status   Show whether the Explore ask input is on or off, the current",
-			"           UTC month's Workers AI spend by feature, and Explore ask's and",
-			"           the classifier's spend today",
+			"           UTC month's Workers AI spend by feature, and the spend today",
+			"           of Explore ask, the classifier and the momentum summary",
 			"  off      Switch it off: the endpoint refuses before calling the model",
 			"  on       Switch it back on",
 			"",
@@ -67,12 +73,7 @@ function printHelp(): void {
 	);
 }
 
-// Whether the key exists. Listed by prefix rather than read, because a list
-// answers "is it there" without depending on what the value says.
-async function isOff(): Promise<boolean> {
-	const keys = await kvList(ASK_DISABLED_KEY);
-	return keys.some((k) => k.name === ASK_DISABLED_KEY);
-}
+const ASK_SWITCH: KvSwitch = { key: ASK_DISABLED_KEY, name: "Explore ask" };
 
 // Four decimals: a question costs ~$0.0003 to ~$0.0031, so two decimals show
 // a normal day's spend as $0.00.
@@ -81,7 +82,7 @@ function usd(amount: number): string {
 }
 
 async function runStatus(opts: CommandOpts): Promise<void> {
-	const off = await isOff();
+	const off = await isSwitchedOff(ASK_DISABLED_KEY);
 	const month = await d1Query<UsageRow>(USAGE_SINCE_SQL.month);
 	const day = await d1Query<UsageRow>(USAGE_SINCE_SQL.day);
 	const monthSpendUsd = spendUsd(month);
@@ -89,6 +90,10 @@ async function runStatus(opts: CommandOpts): Promise<void> {
 	const classifierDaySpendUsd = spendUsd(
 		day,
 		dailyCeilingFeatures("classifier"),
+	);
+	const momentumSummaryDaySpendUsd = spendUsd(
+		day,
+		dailyCeilingFeatures("momentum_summary"),
 	);
 	if (opts.json) {
 		printJson({
@@ -102,6 +107,7 @@ async function runStatus(opts: CommandOpts): Promise<void> {
 			})),
 			ask_day_spend_usd: askDaySpendUsd,
 			classifier_day_spend_usd: classifierDaySpendUsd,
+			momentum_summary_day_spend_usd: momentumSummaryDaySpendUsd,
 		});
 		return;
 	}
@@ -114,42 +120,7 @@ async function runStatus(opts: CommandOpts): Promise<void> {
 	}
 	info(`Explore ask today (UTC): ${usd(askDaySpendUsd)} spent`);
 	info(`Classifier today (UTC): ${usd(classifierDaySpendUsd)} spent`);
-}
-
-async function runOff(opts: CommandOpts): Promise<void> {
-	if (await isOff()) {
-		warn(`Explore ask is already off on ${getTarget()}.`);
-		return;
-	}
-	if (
-		!opts.yes &&
-		!(await confirmYesNo(`Switch Explore ask OFF on ${getTarget()}?`))
-	) {
-		warn("Aborted.");
-		return;
-	}
-	// The value records when it was switched off. The endpoint reads only
-	// whether the key exists.
-	await kvPut(ASK_DISABLED_KEY, new Date().toISOString());
-	ok(
-		`Explore ask switched off on ${getTarget()}. Every location within about a minute.`,
-	);
-}
-
-async function runOn(opts: CommandOpts): Promise<void> {
-	if (!(await isOff())) {
-		warn(`Explore ask is already on on ${getTarget()}.`);
-		return;
-	}
-	if (
-		!opts.yes &&
-		!(await confirmYesNo(`Switch Explore ask back ON on ${getTarget()}?`))
-	) {
-		warn("Aborted.");
-		return;
-	}
-	await kvBulkDelete([ASK_DISABLED_KEY]);
-	ok(
-		`Explore ask switched on on ${getTarget()}. Every location within about a minute.`,
+	info(
+		`Momentum summary today (UTC): ${usd(momentumSummaryDaySpendUsd)} spent`,
 	);
 }

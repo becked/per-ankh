@@ -15,12 +15,14 @@ import type { StoryEvent } from "$lib/types/StoryEvent";
 import type { TechDiscoveryDataPoint } from "$lib/types/TechDiscoveryDataPoint";
 import type { ChartOption, LineSeriesOption } from "$lib/echarts";
 import {
+	cityName,
 	civilizationName,
 	cognomenName,
 	formatEnum,
 	toRomanNumeral,
 	characterName,
 	nationName,
+	playerLabels,
 } from "$lib/utils/formatting";
 import { toRgba } from "$lib/utils/color";
 import {
@@ -288,7 +290,7 @@ export const CITY_COLUMNS: CityColumn[] = [
 		defaultVisible: true,
 		getValue: (c) => c.city_name,
 		format: (v, city) => {
-			const name = formatEnum(v as string, "CITYNAME_");
+			const name = cityName(v as string);
 			return city.is_capital ? `★ ${name}` : name;
 		},
 	},
@@ -924,17 +926,16 @@ export function resolvePlayers(
 		const key = byId.get(id)!.nation ?? "";
 		nationCounts.set(key, (nationCounts.get(key) ?? 0) + 1);
 	}
+	const labels = playerLabels(order.map((id) => ({ id, ...byId.get(id)! })));
 
 	return order.map((id, ordinal) => {
 		const { playerName, nation } = byId.get(id)!;
 		const collides = (nationCounts.get(nation ?? "") ?? 0) > 1;
-		const base = nationName(nation);
-		const name = playerName.length > 0 ? playerName : `#${id}`;
 		return {
 			playerId: id,
 			playerName,
 			nation,
-			label: collides ? `${base} (${name})` : base,
+			label: labels[ordinal],
 			color: collides
 				? getChartColor(ordinal)
 				: getNationChartColor(nation, ordinal),

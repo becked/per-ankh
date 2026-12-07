@@ -16,6 +16,7 @@
 		"eval:screenshots": "tsx scripts/eval-screenshot-classifier.ts",
 		"eval:guides": "tsx scripts/eval-guide-classifier.ts",
 		"eval:ask": "tsx scripts/eval-query-ask.ts",
+		"eval:momentum-summary": "tsx scripts/eval-momentum-summary.ts",
 		"bake:terrain-3d": "tsx scripts/bake-terrain-3d.ts",
 		"bake:improvements": "tsx scripts/bake-improvements.ts",
 		"bake:resources": "tsx scripts/bake-resources.ts",
@@ -31,6 +32,7 @@
 		"bake:project-icons": "tsx scripts/bake-project-icons.ts",
 		"bake:project-names": "tsx scripts/bake-project-names.ts",
 		"bake:trait-names": "tsx scripts/bake-trait-names.ts",
+		"bake:city-names": "tsx scripts/bake-city-names.ts",
 		"bake:victory-ordering": "tsx scripts/bake-victory-ordering.ts",
 		"bake:map-options": "tsx scripts/bake-map-options.ts",
 		"bake:law-classes": "tsx scripts/bake-law-classes.ts",
@@ -48,6 +50,7 @@
 		"bake:crest-sprites": "tsx scripts/bake-crest-sprites.ts",
 		"bake:yield-colors": "tsx scripts/bake-yield-colors.ts",
 		"bake:wonders": "tsx scripts/bake-wonders.ts",
+		"bake:wonder-log-texts": "tsx scripts/bake-wonder-log-texts.ts",
 		"bake:victory-points": "tsx scripts/bake-victory-points.ts",
 		"bake:dynasty-traits": "tsx scripts/bake-dynasty-traits.ts",
 		"bake:theology-tiers": "tsx scripts/bake-theology-tiers.ts",
@@ -64,7 +67,7 @@
 		"bake:finalize": "tsx scripts/build-manifests.ts",
 		"bake:favicon": "node scripts/bake-favicon.mjs .",
 		"bake:og": "node scripts/make-og-default.mjs .",
-		"bake:all": "npm run bake:terrain-3d && npm run bake:improvements && npm run bake:resources && npm run bake:sprites && npm run bake:tech-names && npm run bake:improvement-names && npm run bake:improvement-builds && npm run bake:family-opinion && npm run bake:character-opinion && npm run bake:effect-units && npm run bake:game-setup && npm run bake:goal-names && npm run bake:name-text && npm run bake:nation-names && npm run bake:project-icons && npm run bake:project-names && npm run bake:trait-names && npm run bake:victory-ordering && npm run bake:map-options && npm run bake:law-classes && npm run bake:family-pools && npm run bake:atlas-pool && npm run bake:specialists && npm run bake:science-yields && npm run bake:unit-stats && npm run bake:starting-techs && npm run bake:tech-tree && npm run bake:family-classes && npm run bake:family-colors && npm run bake:civilization-colors && npm run bake:crest-sprites && npm run bake:yield-colors && npm run bake:orders-sources && npm run bake:ping-types && npm run bake:achievements && npm run bake:power-tiers && npm run bake:cognomens && npm run bake:wonders && npm run bake:victory-points && npm run bake:dynasty-traits && npm run bake:theology-tiers && npm run bake:challenge-mirror && npm run bake:finalize"
+		"bake:all": "npm run bake:terrain-3d && npm run bake:improvements && npm run bake:resources && npm run bake:sprites && npm run bake:tech-names && npm run bake:improvement-names && npm run bake:improvement-builds && npm run bake:family-opinion && npm run bake:character-opinion && npm run bake:effect-units && npm run bake:game-setup && npm run bake:goal-names && npm run bake:name-text && npm run bake:nation-names && npm run bake:project-icons && npm run bake:project-names && npm run bake:trait-names && npm run bake:city-names && npm run bake:victory-ordering && npm run bake:map-options && npm run bake:law-classes && npm run bake:family-pools && npm run bake:atlas-pool && npm run bake:specialists && npm run bake:science-yields && npm run bake:unit-stats && npm run bake:starting-techs && npm run bake:tech-tree && npm run bake:family-classes && npm run bake:family-colors && npm run bake:civilization-colors && npm run bake:crest-sprites && npm run bake:yield-colors && npm run bake:orders-sources && npm run bake:ping-types && npm run bake:achievements && npm run bake:power-tiers && npm run bake:cognomens && npm run bake:wonders && npm run bake:wonder-log-texts && npm run bake:victory-points && npm run bake:dynasty-traits && npm run bake:theology-tiers && npm run bake:challenge-mirror && npm run bake:finalize"
 	},
 	"license": "MIT",
 	"dependencies": {

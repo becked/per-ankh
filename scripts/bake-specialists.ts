@@ -65,6 +65,7 @@ import { fileURLToPath } from "node:url";
 import { XMLParser } from "fast-xml-parser";
 
 import { resolveReferenceXml } from "./lib/paths.js";
+import { loadEnglishText } from "./lib/reference-xml.js";
 import { formatEnum, stripMarkup } from "../src/lib/utils/formatting.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -90,10 +91,6 @@ interface ImprovementEntry {
 	// Absent on almost every improvement; the empty template element
 	// (improvement.xml:125) parses to "" rather than an object, hence the union.
 	AdjacentImprovementSpecialists?: { zValue?: string | string[] } | string;
-}
-interface TextEntry {
-	zType?: string;
-	"en-US"?: string;
 }
 
 // Emitted per-specialist shape (mirrored by the generated SpecialistInfo).
@@ -146,33 +143,21 @@ function displayName(
 async function main(): Promise<void> {
 	const infosDir = resolve(resolveReferenceXml(), "Infos");
 
-	// Class line names and per-tier names span multiple text-*.xml files; merge
-	// them all into one key→en-US lookup (same approach as improvement-names).
 	const allFiles = await readdir(infosDir);
-	const textFiles = allFiles
-		.filter((f) => /^text-.*\.xml$/.test(f))
-		.map((f) => resolve(infosDir, f));
 	const improvementFiles = allFiles
 		.filter((f) => IMPROVEMENT_FILE.test(f))
 		.sort()
 		.map((f) => resolve(infosDir, f));
 
-	const [specialistEntries, improvementEntryLists, textFileEntries] =
+	const [specialistEntries, improvementEntryLists, textByKey] =
 		await Promise.all([
 			loadEntries<SpecialistEntry>(resolve(infosDir, "specialist.xml")),
 			Promise.all(
 				improvementFiles.map((p) => loadEntries<ImprovementEntry>(p)),
 			),
-			Promise.all(textFiles.map((p) => loadEntries<TextEntry>(p))),
+			loadEnglishText(),
 		]);
 	const improvementEntries = improvementEntryLists.flat();
-
-	const textByKey = new Map<string, string>();
-	for (const entries of textFileEntries) {
-		for (const t of entries) {
-			if (t.zType && t["en-US"]) textByKey.set(t.zType, t["en-US"]);
-		}
-	}
 
 	const specialists: Record<string, SpecialistInfo> = {};
 	const classes: Record<string, SpecialistClassInfo> = {};

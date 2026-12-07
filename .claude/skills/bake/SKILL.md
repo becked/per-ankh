@@ -54,7 +54,7 @@ npm run bake:atlas-pool        # atlas-pool.ts (src/ AND cloud/src/; needs an ow
 npm run bake:family-pools      # cloud/src/generated/family-pools.ts — each nation's
                                # family pool, the baseline every cut rate is measured against
 npm run bake:owtt              # owtt.ts (needs a local owtt checkout, OWTT_DIR)
-npm run bake:momentum          # momentum.ts (src/ AND cloud/src/; fits on a local blob corpus)
+npm run bake:momentum          # momentum.ts (src/ AND cloud/src/; fits on a local blob corpus); --mirror-only regenerates the Worker's momentum*.ts mirrors
 npm run bake:family-opinion    # family-opinion.ts (opinion bands + their city-upkeep effect)
 npm run bake:character-opinion # character-opinion.ts (the coefficients a character's opinion
                                # of their own leader is summed from, and the bands that sum
@@ -137,7 +137,19 @@ npm run bake:trait-names       # trait-names.ts (TRAIT_NAMES override table — 
                                # instead of getting an empty one; the only name baker that
                                # resolves a link() against another info table, since
                                # TRAIT_ENVOY_TO_THE_HUNS names a tribe)
+npm run bake:city-names        # city-names.ts (CITY_NAMES override table — 61 of the 611
+                               # city names, read through cityName(); self-contained like
+                               # bake:trait-names. The game's name is what its event log
+                               # writes, so the momentum summary's city names match it and
+                               # not formatEnum: CITYNAME_ATHENS is "Athenai")
 npm run bake:wonders           # wonders.ts (src/ AND cloud/src/)
+npm run bake:wonder-log-texts  # cloud/src/generated/wonder-log-texts.ts (the text of a
+                               # wonder's three log rows, started / scrapped / completed,
+                               # in every language. The save keeps a WONDER_ACTIVITY row's
+                               # text and not which of the three it is, so the momentum
+                               # summary reads the kind off the text. Worker only. FAILS on
+                               # a brace token that is not an argument, on markup in the
+                               # text, and on two kinds that read the same in one language)
 npm run bake:victory-points    # victory-points.ts (every term of `Player.countVP` —
                                # culture tier, and the improvements/techs/projects
                                # that carry a VP-bearing <EffectPlayer>). Frontend
@@ -169,15 +181,15 @@ npm run bake:finalize          # Emits committed manifest TS modules + reconcile
 npm run bake:all               # Every baker above except owtt + momentum, then finalize
 ```
 
-`bake:all` runs 38 of the 41 bakers above, then `finalize`. The fences above group them by route, not by run order — which lives only in the `bake:all` chain in `package.json`, where a new baker goes at the position it needs to run. It deliberately omits `bake:owtt`, `bake:momentum` and `bake:card-fonts` — rerun those by hand when their sources change. Membership doesn't follow from what a baker reads: `bake:atlas-pool` needs an owtournamentatlas checkout and is in `bake:all`, while `bake:owtt` needs one of its own and isn't — so a new baker records its choice here either way. Separately, `bake:favicon` / `bake:og` generate site icons and OG images, and the UX-review bundle under `docs/ux-review/` is captured by `./per-ankh ux-review` (a CLI command, not an npm script).
+`bake:all` runs 44 of the 47 bakers above, then `finalize`. The fences above group them by route, not by run order — which lives only in the `bake:all` chain in `package.json`, where a new baker goes at the position it needs to run. It deliberately omits `bake:owtt`, `bake:momentum` and `bake:card-fonts` — rerun those by hand when their sources change. Membership doesn't follow from what a baker reads: `bake:atlas-pool` needs an owtournamentatlas checkout and is in `bake:all`, while `bake:owtt` needs one of its own and isn't — so a new baker records its choice here either way. Separately, `bake:favicon` / `bake:og` generate site icons and OG images, and the UX-review bundle under `docs/ux-review/` is captured by `./per-ankh ux-review` (a CLI command, not an npm script).
 
 ## Adding a name-override table
 
-The six `*-names` bakers are the same script with the nouns swapped, and `bake-name-text.ts` is the copy to crib from. The shape: read the info XML's `<zType>` + name key, resolve that key against every merged `text-*.xml` `<en-US>`, run it through `stripMarkup` (which already resolves OW's `link(...)` markup and plural forms), and **emit only entries whose resolved name differs from `formatEnum`** so the table holds real overrides and everything else falls through at runtime.
+The six `*-names` bakers are the same script with the nouns swapped, and `bake-name-text.ts` is the copy to crib from. The shape: read the info XML's `<zType>` + name key, resolve that key with `loadEnglishText()` (`scripts/lib/reference-xml.ts`, which merges every `text-*.xml` as the game does, change files last; `loadTextEntries()` keeps every language), run it through `stripMarkup` (which already resolves OW's `link(...)` markup and plural forms), and **emit only entries whose resolved name differs from `formatEnum`** so the table holds real overrides and everything else falls through at runtime.
 
 Two ways to land the output, and the choice is the one decision worth making. The sidecar route — five of the six — means four edits to `scripts/build-manifests.ts` (sidecar path const, `read*Sidecar`, `emit*Ts`, and the read/format/write/log quartet in `main`) plus a `package.json` entry in both `bake:*` and `bake:all`. The self-contained route — `bake-trait-names.ts`, joined by `bake-game-setup.ts` from outside the six — cribbing their emit from `bake-character-opinion.ts`, writes `src/lib/generated/` directly and needs no `build-manifests.ts` edit at all, which also means `bake:finalize` can't empty the table in a checkout where that baker hasn't run. Prefer it for a new table; the five predate it. It is also the only route a checkout without a pinacotheca tree can land at all, since `bake:finalize` throws on an empty atlas or sprite sidecar. One baker can emit more than one module, and should when its consumers sit in different chunks: rollup places a whole module in a chunk, so `bake-game-setup.ts` splits the setup vocabulary the home page's save cards reach from the Settings tab's row model, which only the lazy tab chunk reads.
 
-Two wrinkles the newer bakers handle. OW packs a string's grammatical variants into one `~`-separated field — `TEXT_NATION_HITTITE` is `Hatti~Hittite~a Hittite~Hittites` (noun ~ adjective ~ member ~ plural) — so take field 0 for the display form. And some infos reach their text through a second hop: `nation.xml` names a `<GenderedName>` that `genderedText*.xml` maps per grammatical gender to the `TEXT_*` key (take the masculine row) — `bake-nation-names.ts` is the one that does this.
+Two wrinkles the newer bakers handle. OW packs a string's grammatical variants into one `~`-separated field — `TEXT_NATION_HITTITE` is `Hatti~Hittite~a Hittite~Hittites` (noun ~ adjective ~ member ~ plural) — so take field 0 for the display form. And some infos reach their text through a second hop: `nation.xml` names a `<GenderedName>` that `genderedText*.xml` maps per grammatical gender to the `TEXT_*` key. Take the masculine row, the one the game reads when no gender is given: `loadMasculineTextKeys()` in `scripts/lib/reference-xml.ts` returns it for every entry.
 
 Reach for a table whenever a `zType`'s display name might diverge from its enum — that divergence is common and not cosmetic. `GAMEOPTION_NO_BONUS_IMPROVEMENTS` is "No Ancient Ruins" in game, `GAMEOPTION_PLAY_TO_WIN` is "Ruthless AI", every `DIFFICULTY_*` was remapped wholesale, and `VICTORYPOINT_HIGH` displays as "Very High" — which makes `formatEnum` off by a tier there and silently wrong rather than merely ugly. Assuming `formatEnum` is good enough is how wrong names ship.
 
