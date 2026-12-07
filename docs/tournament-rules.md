@@ -139,7 +139,7 @@ The rationale: a player who alternates win-loss-win-loss… is the slowest to re
 
 ### Tiebreaker cascade (seeding only)
 
-**Rule:** Qualifiers are sorted into bracket seeds 1, 2, 3… by a six-tier cascade. Each tier is consulted only to break ties left by the previous one. **Tiebreakers only set seeding — never who's in or out.**
+**Rule:** Qualifiers are sorted into bracket seeds 1, 2, 3… by a six-tier cascade. Each tier is consulted only to break ties left by the previous one. **Tiebreakers only set seeding — never who's in or out.** A substitute is the one exception to cascade order: they're seeded on their own games (see [Transition](#swiss--championship-transition)).
 
 - *In code:* `rankStandings` and the tier helpers in `standings.ts`.
 
@@ -158,7 +158,7 @@ The rationale: a player who alternates win-loss-win-loss… is the slowest to re
 
 ## Swiss → championship transition
 
-**Rule:** When Swiss is done, the admin transitions to championship. The system takes **every advanced, non-withdrawn slot from both divisions**, ranks them by the tiebreaker cascade into one combined list, and builds the bracket.
+**Rule:** When Swiss is done, the admin transitions to championship. The system takes **every advanced, non-withdrawn slot from both divisions**, ranks them by the tiebreaker cascade into one combined list, moves each substitute to the place their own games earn, and builds the bracket.
 
 - *In code:* `handleTransitionChampionship` (`admin.ts`); ranking via `computeStandings` + `rankStandings`, seed order via `autoChampionshipSeedOrder` (`standings.ts`).
 
