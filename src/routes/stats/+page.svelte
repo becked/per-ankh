@@ -15,6 +15,7 @@
 	import StatsHeader from "$lib/stats/StatsHeader.svelte";
 	import StatsView from "$lib/stats/StatsView.svelte";
 	import type { PageData } from "./$types";
+	import PageLayout from "$lib/ui/PageLayout.svelte";
 
 	let { data }: { data: PageData } = $props();
 
@@ -41,24 +42,26 @@
 	const gameCount = $derived(data.bundle.meta.game_count);
 </script>
 
+<!-- The facet row belongs to this view, not to the pair: Explore narrows the
+     corpus from its own builder, so a slice carried across the tabs would show
+     a filter that view never applied. Declared out here because a snippet
+     written directly inside PageLayout would be passed to it as a prop. -->
+{#snippet facets()}
+	<GlobalFacetRow
+		slice={data.slice}
+		nation={data.nation}
+		period={data.period}
+	/>
+{/snippet}
+
 <!-- StatsSkeleton (./StatsSkeleton.svelte) draws this page while a navigation
      to /stats is pending. Update it when this layout changes. -->
 <div class="flex flex-1 overflow-hidden">
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
-			<StatsHeader />
+			<PageLayout track="full">
+				<StatsHeader />
 
-			<div class="mx-auto max-w-screen-2xl">
-				<!-- The facet row belongs to this view, not to the pair: Explore narrows
-				     the corpus from its own builder, so a slice carried across the tabs
-				     would show a filter that view never applied. -->
-				{#snippet facets()}
-					<GlobalFacetRow
-						slice={data.slice}
-						nation={data.nation}
-						period={data.period}
-					/>
-				{/snippet}
 				{#if gameCount === 0}
 					<!-- No tabs to sit under, so the row leads the empty state. It is
 					     the only way out of a selection that matched nothing. -->
@@ -77,7 +80,7 @@
 						controls={facets}
 					/>
 				{/if}
-			</div>
+			</PageLayout>
 		</div>
 	</main>
 </div>

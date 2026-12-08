@@ -1,8 +1,23 @@
+import containerQueries from "@tailwindcss/container-queries";
+
 /** @type {import('tailwindcss').Config} */
 export default {
 	content: ["./src/**/*.{html,js,svelte,ts}"],
 	theme: {
 		extend: {
+			// Container sizes for @tailwindcss/container-queries. `wide` is just past
+			// the 96rem wide track (PageLayout), so nothing on that track reaches
+			// it: only a component on the full track of a wide display does. A
+			// card grid there auto-fills at about the width its cards have on the
+			// wide track, so the cards keep their size and a row holds more.
+			//
+			// The plugin's variants are emitted before the screen variants, so
+			// `@wide:` loses to an `xl:` on the same property. Stack it on the
+			// widest screen variant it overrides (`xl:@wide:grid-cols-4`), which
+			// emits it inside that screen's block, after the rule it replaces.
+			containers: {
+				wide: "100rem",
+			},
 			colors: {
 				// Channels live in src/app.css; the rgb(var(--x) / <alpha-value>)
 				// wiring lets every token take Tailwind opacity modifiers (bg-tan/15).
@@ -53,5 +68,5 @@ export default {
 			},
 		},
 	},
-	plugins: [],
+	plugins: [containerQueries],
 };

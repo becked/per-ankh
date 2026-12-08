@@ -2,6 +2,7 @@
 	import TournamentRowCard from "$lib/tournament/TournamentRowCard.svelte";
 	import CreateTournamentPopover from "$lib/tournament/CreateTournamentPopover.svelte";
 	import type { PageData } from "./$types";
+	import PageLayout from "$lib/ui/PageLayout.svelte";
 
 	let { data }: { data: PageData } = $props();
 
@@ -47,7 +48,7 @@
 <div class="flex flex-1 overflow-hidden">
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
-			<div class="mx-auto max-w-screen-2xl">
+			<PageLayout track="full">
 				<div class="mb-4 flex items-center justify-between gap-3">
 					<h1 class="text-2xl font-bold text-gray-200">Tournaments</h1>
 					{#if data.user?.is_beta}
@@ -73,7 +74,9 @@
 								</span>
 								<div class="h-px flex-1 bg-tan opacity-30"></div>
 							</div>
-							<div class="space-y-3">
+							<!-- Two cards a row on a wide display, each still wider than
+							     the stat row inside it needs. -->
+							<div class="grid gap-3 @wide/page:grid-cols-2">
 								{#each group.items as t (t.tournament_id)}
 									<TournamentRowCard
 										tournament={t}
@@ -85,7 +88,7 @@
 						</section>
 					{/each}
 				{/if}
-			</div>
+			</PageLayout>
 		</div>
 	</main>
 </div>

@@ -18,6 +18,7 @@
 		familyNationPicksTitle,
 	} from "./charts/families";
 	import { ALL_NATIONS, barChartHeight } from "./charts/helpers";
+	import { CHART_GRID_CLASS } from "$lib/ui/classes";
 
 	// showNationSelect — false where the page owns a nation control of its own
 	// (/stats); the panel then renders the cross-nation aggregate, which is the
@@ -47,33 +48,38 @@
 <!-- The two charts read from different columns (player_summaries
      .capital_family_class, .family_classes) and go empty independently, so each
      carries its own empty state rather than sharing one guard. -->
-{#if bundle.capitalFamilyWinRate.length > 0}
-	<ChartContainer
-		option={capitalFamilyWinLossOption(bundle)}
-		height={barChartHeight(bundle.capitalFamilyWinRate.length)}
-		title="Capital family"
-	/>
-{:else}
-	<p class="p-8 text-center italic text-brown">
-		No capital family data available.
-	</p>
-{/if}
-
-{#if nations.length === 0}
-	<p class="p-8 text-center italic text-brown">No family data available.</p>
-{:else}
-	{#if showNationSelect}
-		<NationSelect
-			value={nation}
-			{options}
-			onChange={(v) => (chosen = v)}
-			{toolbarFlush}
+<div class={CHART_GRID_CLASS}>
+	{#if bundle.capitalFamilyWinRate.length > 0}
+		<ChartContainer
+			option={capitalFamilyWinLossOption(bundle)}
+			height={barChartHeight(bundle.capitalFamilyWinRate.length)}
+			title="Capital family"
 		/>
+	{:else}
+		<p class="p-8 text-center italic text-brown">
+			No capital family data available.
+		</p>
 	{/if}
 
-	<ChartContainer
-		option={familyNationPicksOption(bundle, nation, showNationSelect)}
-		height={barChartHeight(familyClassRowCount(bundle, nation))}
-		title={familyNationPicksTitle(nation, showNationSelect)}
-	/>
-{/if}
+	{#if nations.length === 0}
+		<p class="p-8 text-center italic text-brown">No family data available.</p>
+	{:else}
+		<!-- The nation picker stays in the cell of the one chart it filters. -->
+		<div>
+			{#if showNationSelect}
+				<NationSelect
+					value={nation}
+					{options}
+					onChange={(v) => (chosen = v)}
+					{toolbarFlush}
+				/>
+			{/if}
+
+			<ChartContainer
+				option={familyNationPicksOption(bundle, nation, showNationSelect)}
+				height={barChartHeight(familyClassRowCount(bundle, nation))}
+				title={familyNationPicksTitle(nation, showNationSelect)}
+			/>
+		</div>
+	{/if}
+</div>

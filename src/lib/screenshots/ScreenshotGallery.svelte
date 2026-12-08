@@ -482,13 +482,14 @@
 	     maximum rather than a max-width on the panel, which is what keeps the
 	     cells flush: a capped panel inside a 1fr track would leave slack inside
 	     every cell instead of once at the end of the row.
-	     One, two, then three across. `lg` is where two fit (a 478px cell still
-	     seats the 288px picture with its text beside it) and `2xl` is where
-	     three do; one step earlier each would be a cell too narrow for the row
-	     the panel is. Three is the ceiling in practice — the page itself is
-	     capped at `screen-2xl`, which is narrower than four of these tracks. -->
+	     One, two, three, then four across. `lg` is where two fit (a 478px cell
+	     still seats the 288px picture with its text beside it), `2xl` is where
+	     three do, and a 122rem container is where four do; one step earlier
+	     each would be a cell too narrow for the row the panel is. The
+	     container is the page's (PageLayout): the screenshots view is on the
+	     full track, so only a wide display reaches four. -->
 	<div
-		class="grid grid-cols-[minmax(0,40rem)] gap-3 lg:grid-cols-[repeat(2,minmax(0,40rem))] 2xl:grid-cols-[repeat(3,minmax(0,40rem))]"
+		class="grid grid-cols-[minmax(0,40rem)] gap-3 lg:grid-cols-[repeat(2,minmax(0,40rem))] 2xl:grid-cols-[repeat(3,minmax(0,40rem))] 2xl:@[122rem]:grid-cols-[repeat(4,minmax(0,40rem))]"
 	>
 		{#each screenshots as shot (shot.screenshot_id)}
 			{@const uploaded = formatLongDate(shot.created_at)}
@@ -577,7 +578,7 @@
 	</div>
 {:else}
 	<div
-		class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+		class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 xl:@wide:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]"
 	>
 		{#each screenshots as shot (shot.screenshot_id)}
 			<!-- `surface-raised`, the step VideoCard takes in the tab beside this

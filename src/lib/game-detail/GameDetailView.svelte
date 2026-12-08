@@ -223,7 +223,10 @@
 	</Tabs.List>
 
 	{#each tabs as tab (tab.id)}
-		<Tabs.Content value={tab.id} class="tab-pane min-h-[400px]">
+		<!-- A size container, so a tab's grid adds columns from the width it
+		     actually has (`@wide:`): only the full track of a wide display
+		     gives it that much. -->
+		<Tabs.Content value={tab.id} class="tab-pane min-h-[400px] @container">
 			<GameTab {game} tab={tab.id} />
 		</Tabs.Content>
 	{/each}

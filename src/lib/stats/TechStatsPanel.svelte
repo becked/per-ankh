@@ -12,6 +12,7 @@
 		techTimingOption,
 	} from "./charts/tech";
 	import { ALL_NATIONS } from "./charts/helpers";
+	import { CHART_GRID_CLASS } from "$lib/ui/classes";
 
 	// showNationSelect — false where the page owns a nation control of its own
 	// (/stats); the panel then renders the cross-nation aggregate, which is the
@@ -61,14 +62,16 @@
 		/>
 	{/if}
 
-	<ChartContainer
-		option={techFirstOption(bundle, nation)}
-		height={firstHeight}
-		title="First tech researched"
-	/>
-	<ChartContainer
-		option={techTimingOption(bundle, nation)}
-		height={timingHeight}
-		title="Tech timing"
-	/>
+	<div class={CHART_GRID_CLASS}>
+		<ChartContainer
+			option={techFirstOption(bundle, nation)}
+			height={firstHeight}
+			title="First tech researched"
+		/>
+		<ChartContainer
+			option={techTimingOption(bundle, nation)}
+			height={timingHeight}
+			title="Tech timing"
+		/>
+	</div>
 {/if}

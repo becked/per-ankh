@@ -109,7 +109,9 @@
 			style="background-color: rgb(var(--color-surface-sunken));"
 		>
 			<h3 class={PROFILE_PANEL_HEADING_CLASS}>Drafts</h3>
-			<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			<ul
+				class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:@wide:grid-cols-[repeat(auto-fill,minmax(30rem,1fr))]"
+			>
 				{#each drafts as draft (draft.guide_id)}
 					<li>
 						<GuideCard guide={draft} />
@@ -129,7 +131,9 @@
 		{#if published.length === 0}
 			<div class="py-8 text-center text-sm text-gray-400">No guides.</div>
 		{:else}
-			<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			<ul
+				class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:@wide:grid-cols-[repeat(auto-fill,minmax(30rem,1fr))]"
+			>
 				{#each published as guide (guide.guide_id)}
 					<li>
 						<GuideCard {guide} />

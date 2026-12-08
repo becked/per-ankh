@@ -27,6 +27,7 @@
 	} from "$lib/tournament/views";
 	import { ZoneClock, setZoneClock } from "$lib/tournament/zone-context.svelte";
 	import type { LayoutData } from "./$types";
+	import PageLayout from "$lib/ui/PageLayout.svelte";
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
 
@@ -123,7 +124,7 @@
 <div class="flex flex-1 overflow-hidden">
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="view-scroll flex-1 overflow-y-auto px-4 pb-8 pt-4">
-			<div class="mx-auto max-w-screen-2xl">
+			<PageLayout track="full">
 				<!-- Shared header row: trail (+ Overview-only status badge) on the left,
 				     the persistent view toggle between it and the action cluster, the
 				     cluster on the right. One instance across tabs, so the toggle's pill
@@ -198,7 +199,7 @@
 						</div>
 					{/key}
 				</div>
-			</div>
+			</PageLayout>
 		</div>
 	</main>
 </div>
@@ -206,7 +207,7 @@
 <style>
 	/* Always reserve the scrollbar's gutter on the shared scroll container, so
 	   switching to a view that's short enough not to overflow (no scrollbar)
-	   doesn't widen the centred content and nudge it sideways. Scoped here
+	   doesn't widen the content and nudge it sideways. Scoped here
 	   rather than alongside the global scrollbar rules in src/app.css so only
 	   the tournament views get the reserved gutter. */
 	.view-scroll {

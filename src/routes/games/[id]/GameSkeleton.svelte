@@ -6,6 +6,7 @@
 	// it, so a change to one of their outlines belongs here too.
 	import type { RouteId } from "$app/types";
 	import TabBarSkeleton from "$lib/ui/TabBarSkeleton.svelte";
+	import PageLayout from "$lib/ui/PageLayout.svelte";
 
 	let { routeId }: { routeId: RouteId | null } = $props();
 </script>
@@ -27,14 +28,14 @@
 	<!-- The map view: the header in its own padded strip, the map filling the
 	     rest on the sprite-map backdrop. -->
 	<div class="px-4 pt-4">
-		<div class="mx-auto max-w-screen-2xl">
+		<PageLayout track="full">
 			{@render header()}
-		</div>
+		</PageLayout>
 	</div>
 	<div class="min-h-0 flex-1 bg-surface-deep"></div>
 {:else}
 	<div class="flex-1 overflow-hidden px-4 pb-8 pt-4">
-		<div class="mx-auto max-w-screen-2xl">
+		<PageLayout track="full">
 			{@render header()}
 			{#if routeId === "/games/[id]/screenshots"}
 				{#each Array.from({ length: 2 }, (_, i) => i) as i (i)}
@@ -53,6 +54,6 @@
 				<TabBarSkeleton />
 				<div class="h-[400px] rounded-lg bg-surface"></div>
 			{/if}
-		</div>
+		</PageLayout>
 	</div>
 {/if}

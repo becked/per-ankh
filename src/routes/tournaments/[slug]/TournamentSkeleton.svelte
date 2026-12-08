@@ -1,3 +1,7 @@
+<script lang="ts">
+	import PageLayout from "$lib/ui/PageLayout.svelte";
+</script>
+
 <!--
 	A tournament before its load lands (#397): the [slug] layout's header row —
 	trail, view tabs, action cluster — over the overview's header card and two
@@ -8,7 +12,7 @@
 	change to their outline belongs here too.
 -->
 <div class="flex-1 overflow-hidden px-4 pb-8 pt-4">
-	<div class="mx-auto max-w-screen-2xl">
+	<PageLayout track="full">
 		<div
 			class="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:grid lg:grid-cols-[2fr_auto_1fr]"
 		>
@@ -29,5 +33,5 @@
 				<div class="h-64 rounded-lg bg-surface-raised"></div>
 			</div>
 		{/each}
-	</div>
+	</PageLayout>
 </div>

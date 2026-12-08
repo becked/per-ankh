@@ -234,6 +234,37 @@ body {
 }
 
 /*
+ * Page width tracks, for PageLayout ($lib/ui/PageLayout.svelte). Named grid
+ * lines rather than one max-width: `wide` is centred at up to 96rem, and
+ * `full` is the whole width inside the page gutters. Below 96rem the two are
+ * the same width.
+ *
+ * The grid is also the `page` size container, so a section's wide-screen
+ * layout keys off the width it actually has (`@wide/page:`), gutters and
+ * scrollbar already taken out.
+ *
+ * Every track's minimum is 0, so a child's content cannot widen its track.
+ * A grid item spanning only such tracks gets no content-based minimum size,
+ * which keeps a wide table or chart shrinking with the page the way it did
+ * as a block child of a max-width wrapper.
+ */
+.page-tracks {
+	container: page / inline-size;
+	display: grid;
+	grid-template-columns:
+		[full-start] minmax(0, 1fr)
+		[wide-start] minmax(0, 96rem)
+		[wide-end] minmax(0, 1fr)
+		[full-end];
+}
+.page-tracks > * {
+	grid-column: wide;
+}
+.page-tracks[data-track="full"] > * {
+	grid-column: full;
+}
+
+/*
  * The map chrome's label/value rows: a two-column grid whose labels are the
  * small uppercase muted type the tile hover panel introduced. Shared by that
  * panel, the yield strip's tooltips and the city popover so the chrome reads

@@ -30,6 +30,7 @@
 	import { describeDraft } from "$lib/query/describe";
 	import QueryBuilder from "$lib/query/QueryBuilder.svelte";
 	import QueryResults from "$lib/query/QueryResults.svelte";
+	import PageLayout from "$lib/ui/PageLayout.svelte";
 	import { TABLE_FRAME_INSET_CLASS } from "$lib/ui/classes";
 	import type { PageData } from "./$types";
 
@@ -73,59 +74,67 @@
 <div class="flex flex-1 overflow-hidden">
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
-			<StatsHeader />
+			<PageLayout track="full">
+				<StatsHeader />
 
-			<div
-				class="mx-auto grid max-w-screen-2xl grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
-			>
-				<!-- The Question panel sits above the builder it fills: a question
+				<!-- Two columns, then three on a wide display: the left column's
+				     wrapper drops out (`contents`) and Question, Query and Results
+				     sit side by side. The Question panel keeps its own height
+				     there, rather than stretching to the builder's. -->
+				<div
+					class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:@wide/page:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]"
+				>
+					<!-- The Question panel sits above the builder it fills: a question
 				     asked there lands in the builder's controls as the model read
 				     it, where it can be checked and edited before asking again. -->
-				<div class="flex flex-col gap-4">
-					<Panel title="Question">
-						<PanelInset>
-							<AskQuestion {described} />
-						</PanelInset>
-					</Panel>
-					<Panel title="Query">
-						<QueryBuilder catalog={data.catalog} draft={data.draft} />
-					</Panel>
-				</div>
+					<div class="flex flex-col gap-4 @wide/page:contents">
+						<Panel title="Question" class="@wide/page:self-start">
+							<PanelInset>
+								<AskQuestion {described} />
+							</PanelInset>
+						</Panel>
+						<Panel title="Query">
+							<QueryBuilder catalog={data.catalog} draft={data.draft} />
+						</Panel>
+					</div>
 
-				<Panel title="Results" class="flex flex-col">
-					{#if data.error}
-						<div class="{FRAME} items-center">
-							<p class="flex-1 text-center text-sm text-orange">{data.error}</p>
-						</div>
-					{:else if data.result && source}
-						{#if data.result.rows.length > 0}
-							<QueryResults
-								result={data.result}
-								{source}
-								rosters={data.catalog.rosters}
-							/>
-						{:else}
-							<!-- An answer with no rows. QueryResults draws a frame only
+					<Panel title="Results" class="flex flex-col">
+						{#if data.error}
+							<div class="{FRAME} items-center">
+								<p class="flex-1 text-center text-sm text-orange">
+									{data.error}
+								</p>
+							</div>
+						{:else if data.result && source}
+							{#if data.result.rows.length > 0}
+								<QueryResults
+									result={data.result}
+									{source}
+									rosters={data.catalog.rosters}
+								/>
+							{:else}
+								<!-- An answer with no rows. QueryResults draws a frame only
 							     around a table, so the frame is drawn here instead: a
 							     question that matched nothing lands in the same box as
 							     one that did, rather than emptying the panel. -->
-							<div class="{FRAME} items-center">
-								<p
-									class="flex-1 text-center text-sm italic text-tan opacity-60"
-								>
-									No games match this question.
-								</p>
-							</div>
-						{/if}
-					{:else}
-						<!-- The frame the rows land in, with nothing in it yet. No copy
+								<div class="{FRAME} items-center">
+									<p
+										class="flex-1 text-center text-sm italic text-tan opacity-60"
+									>
+										No games match this question.
+									</p>
+								</div>
+							{/if}
+						{:else}
+							<!-- The frame the rows land in, with nothing in it yet. No copy
 						     inside it: a line here would be read as the answer to a
 						     question nobody has asked. -->
-						<div class={FRAME}></div>
-					{/if}
-					<div class={FOOTER_RESERVE}></div>
-				</Panel>
-			</div>
+							<div class={FRAME}></div>
+						{/if}
+						<div class={FOOTER_RESERVE}></div>
+					</Panel>
+				</div>
+			</PageLayout>
 		</div>
 	</main>
 </div>

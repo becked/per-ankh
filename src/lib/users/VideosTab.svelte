@@ -29,7 +29,9 @@
 	{#if videos.length === 0}
 		<div class="py-8 text-center text-sm text-gray-400">No recent videos.</div>
 	{:else}
-		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+		<div
+			class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:@wide:grid-cols-[repeat(auto-fill,minmax(30rem,1fr))]"
+		>
 			{#each videos as v (videoKey(v))}
 				<VideoCard video={v} showUploader={false} ownerCanFeature={isOwner} />
 			{/each}

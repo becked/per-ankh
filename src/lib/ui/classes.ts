@@ -183,3 +183,13 @@ export const TABLE_HEADER_TH_CLASS =
 	"sticky -top-4 z-10 cursor-pointer select-none whitespace-nowrap border-y border-surface bg-surface-sunken px-3 py-2 text-left text-[10px] font-bold uppercase tracking-wide text-gray-100 shadow-lg transition-colors hover:text-orange";
 export const TABLE_CELL_TD_CLASS =
 	"bg-surface p-3 text-left text-tan transition-colors duration-200 group-hover:bg-surface-hover";
+
+// ─── Chart grid ──────────────────────────────────────────────────────
+//
+// A panel's charts, one per row until two fit at 48rem each. Two of those
+// need 97.5rem, more than the 96rem wide track (PageLayout) ever gives, so on
+// that track this is the plain stack of charts it replaced. On the full track
+// of a wide display it adds a column per 48rem, and auto-fit spreads however
+// many charts there are across the row.
+export const CHART_GRID_CLASS =
+	"grid grid-cols-[repeat(auto-fit,minmax(min(100%,48rem),1fr))] gap-x-6";
