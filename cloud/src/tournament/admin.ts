@@ -2148,8 +2148,8 @@ export async function handleAddRoundMatch(
 
 	const matchId = nanoid(21);
 	// Column set mirrors buildSwissRoundStatements' pending-match INSERT:
-	// pick order defaults to slot_b (the player listed second chooses pick
-	// preference or pick order), occupant snapshots stay NULL while pending
+	// pick order defaults to slot_b (the player listed second chooses nation
+	// pick order or turn order), occupant snapshots stay NULL while pending
 	// and resolve live.
 	//
 	// Guarded write, not a plain INSERT: between the checks above and this
@@ -2174,7 +2174,7 @@ export async function handleAddRoundMatch(
 	// Numbered parameters throughout, so nextMatchNumberSql is handed its
 	// index explicitly (?7, the tournament id) rather than inheriting one
 	// from parse order. Pick order reuses ?4 (slot_b: the player listed
-	// second chooses pick preference or pick order), and the guards reuse
+	// second chooses nation pick order or turn order), and the guards reuse
 	// ?2–?4.
 	const write = await env.SHARE_DB.prepare(
 		`INSERT INTO tournament_matches
@@ -2979,7 +2979,7 @@ export async function handleTransitionChampionship(
 		const status = template.is_bye ? "bye" : "pending";
 		const winnerSlotId = template.is_bye ? p.slot_a_id : null;
 		// pick_order_winner_slot_id: defaults to slot_b for real matches
-		// (the player listed second chooses pick preference or pick order).
+		// (the player listed second chooses nation pick order or turn order).
 		// NULL for byes.
 		const pickOrderWinner = template.is_bye ? null : p.slot_b_id;
 		// Snapshot occupant for byes (status='bye' is non-pending). Pending

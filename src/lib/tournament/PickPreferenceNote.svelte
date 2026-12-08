@@ -1,7 +1,8 @@
 <!-- Shared pick rule note. Both Swiss divisions and the championship bracket
      store the slot listed second as each match's pick_order_winner_slot_id (see
-     cloud/src/tournament/admin.ts). That player chooses pick preference or pick
-     order, so the same rule line appears above each bracket.
+     cloud/src/tournament/admin.ts). That player chooses nation pick order or turn
+     order, and the other player gets the other choice. The same rule line
+     appears above each bracket.
      Spacing is left to the call site. -->
 <p class="flex items-center gap-1.5 text-xs text-tan opacity-70">
 	<svg
@@ -17,5 +18,6 @@
 			clip-rule="evenodd"
 		/>
 	</svg>
-	Second player listed gets the choice of pick preference or pick order
+	Second-listed player chooses one: nation pick order (pick first or second) or turn
+	order (play first or second). The other player then gets the other choice.
 </p>

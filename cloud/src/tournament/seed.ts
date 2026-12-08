@@ -669,7 +669,7 @@ function emitDecidedRound(args: EmitRoundArgs): void {
 			map_pool_id: p.map_pool_id,
 			map_script: p.map_script,
 			// Real matches default pick order to slot_b (the player listed second
-			// chooses pick preference or pick order); byes have no pick order.
+			// chooses nation pick order or turn order); byes have no pick order.
 			pick_order_winner_slot_id: isBye ? null : p.slot_b_id,
 			status,
 			winner_slot_id: winner,
