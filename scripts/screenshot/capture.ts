@@ -69,7 +69,7 @@ const PAGES: PageSpec[] = [
 ];
 
 // Desktop and mobile at ux-review's own dimensions, so a shot here reads
-// against the bundle in docs/ux-review; its middle (tablet, 768) width is
+// against a local ux-review bundle; its middle (tablet, 768) width is
 // dropped because it mostly repeats whichever of the two it sits between.
 //
 // These are deliberately the same two widths, not the right ones for every

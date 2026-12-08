@@ -88,11 +88,14 @@ test-data/guides/*
 !test-data/guides/README.md
 
 # Cross-OS screenshot runs (`./per-ankh screenshot capture`, and the CI
-# artifacts `gh run download` unpacks). Download-and-discard, unlike
-# docs/ux-review/, whose bundle is deliberately committed. Leading slash
+# artifacts `gh run download` unpacks). Download-and-discard. Leading slash
 # anchors this to the repo root — the default --out is CWD-relative — so it
 # can't also match the tracked scripts/screenshot/ module.
 /screenshot/
+
+# The UX-review bundle (`./per-ankh ux-review`). Each run regenerates it, and
+# it stays local.
+/docs/ux-review/
 
 # Game asset reference checkout (XML, source, graphics) — read by
 # scripts/bake-improvements.ts at bake time. Local-only; not committed.
