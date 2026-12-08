@@ -1,5 +1,13 @@
 # Changelog
 
+## [2026-12-07-1617b38] - 2026-12-07
+
+### Fixes
+
+- (tournament) describe the pick choice in the tournament admin's words — [b92c2db](https://github.com/becked/per-ankh/commit/b92c2dba6740969a107a65079764d4b863dd205d)
+- (tournament) explain the pick choice terms in tooltips — [d41d514](https://github.com/becked/per-ankh/commit/d41d51481a89360e8582f7deef14190ac9f91421)
+- (tournament) remove the space between a pick term and its period — [1617b38](https://github.com/becked/per-ankh/commit/1617b381601b5669afdd830fc39937b8de9f6c73)
+
 ## [2026-12-07-bfbf767] - 2026-12-07
 
 ### Fixes
