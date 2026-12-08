@@ -9,6 +9,7 @@
 // src/lib/tournament/slot-identity.ts.
 
 import { applyD1Migrations, env } from "cloudflare:test";
+import { nanoid } from "nanoid";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { makeTournament, makeUser } from "../../helpers/builders";
@@ -453,5 +454,108 @@ describe("slot swap — the zone travels with the occupant", () => {
 
 		expect(await slotColumn(a.slotId, "timezone")).toBe("Asia/Tokyo");
 		expect(await slotColumn(b.slotId, "timezone")).toBe("America/Chicago");
+	});
+});
+
+// A championship slot is a fresh row: the transition copies the occupant onto
+// it, links it to its Swiss seat through source_slot_id, and leaves the seat's
+// zone and signup answer behind. The bracket read is what reads them through.
+describe("bracket — a championship slot reads through to its Swiss seat", () => {
+	// The row the transition inserts (handleTransitionChampionship), seeded
+	// from one Swiss seat.
+	async function seedChampionshipSlot(
+		tournamentId: string,
+		swissSlotId: string,
+	): Promise<string> {
+		const slotId = nanoid(21);
+		await env.SHARE_DB.prepare(
+			`INSERT INTO tournament_slots
+			   (slot_id, tournament_id, phase, division, championship_seed,
+			    discord_username, discord_id, user_id, source_slot_id)
+			 SELECT ?, tournament_id, 'championship', NULL, 1,
+			        discord_username, discord_id, user_id, slot_id
+			 FROM tournament_slots WHERE slot_id = ?`,
+		)
+			.bind(slotId, swissSlotId)
+			.run();
+		return slotId;
+	}
+
+	async function setSwissSeat(
+		slotId: string,
+		timezone: string | null,
+		signupAnswer: string | null,
+	): Promise<void> {
+		await env.SHARE_DB.prepare(
+			"UPDATE tournament_slots SET timezone = ?, signup_answer = ? WHERE slot_id = ?",
+		)
+			.bind(timezone, signupAnswer, slotId)
+			.run();
+	}
+
+	async function bracketSlot(
+		tournamentId: string,
+		slotId: string,
+		as?: TestUser,
+	): Promise<{ timezone: string | null; signup_answer: string | null }> {
+		const body = await expectOk<{
+			slots: Array<{
+				slot_id: string;
+				timezone: string | null;
+				signup_answer: string | null;
+			}>;
+		}>(
+			await request.get({
+				path: `/v1/tournaments/${tournamentId}/bracket`,
+				...(as ? { as } : {}),
+			}),
+		);
+		const slot = body.slots.find((s) => s.slot_id === slotId);
+		if (!slot) throw new Error(`Slot ${slotId} not in bracket`);
+		return slot;
+	}
+
+	it("takes the Swiss seat's zone and signup answer", async () => {
+		const t = await makeTournament({ slotsPerDivision: 1 });
+		const seat = t.slotsByDivision.A[0];
+		await setSwissSeat(seat.slotId, "Asia/Tokyo", "evenings JST");
+		const champ = await seedChampionshipSlot(t.tournamentId, seat.slotId);
+
+		expect(await bracketSlot(t.tournamentId, champ, t.admin)).toEqual(
+			expect.objectContaining({
+				timezone: "Asia/Tokyo",
+				signup_answer: "evenings JST",
+			}),
+		);
+	});
+
+	it("keeps the occupant's account zone ahead of the Swiss seat's", async () => {
+		const player = await makeUser();
+		await setAccountZone(player, "Europe/Berlin");
+		const t = await makeTournament({
+			slotsPerDivision: 1,
+			slotOwners: { A: [player] },
+		});
+		const seat = t.slotsByDivision.A[0];
+		await setSwissSeat(seat.slotId, "Asia/Tokyo", null);
+		const champ = await seedChampionshipSlot(t.tournamentId, seat.slotId);
+
+		expect((await bracketSlot(t.tournamentId, champ, t.admin)).timezone).toBe(
+			"Europe/Berlin",
+		);
+	});
+
+	it("is null for a non-admin viewer", async () => {
+		const outsider = await makeUser();
+		const t = await makeTournament({ slotsPerDivision: 1 });
+		const seat = t.slotsByDivision.A[0];
+		await setSwissSeat(seat.slotId, "Asia/Tokyo", "evenings JST");
+		const champ = await seedChampionshipSlot(t.tournamentId, seat.slotId);
+		// Open signups so the setup gate doesn't 404 the non-admin read.
+		await openSignups(t.tournamentId);
+
+		expect(await bracketSlot(t.tournamentId, champ, outsider)).toEqual(
+			expect.objectContaining({ timezone: null, signup_answer: null }),
+		);
 	});
 });

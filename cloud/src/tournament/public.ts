@@ -1658,6 +1658,11 @@ function buildBracket(
 ) {
 	const champSlots = slots.filter((s) => s.phase === "championship");
 	const champRounds = rounds.filter((r) => r.phase === "championship");
+	// The Swiss seat each championship slot was seeded from (source_slot_id,
+	// migration 0065). The transition copies the occupant onto the new row but
+	// not the seat's zone or signup answer, so the scheduling DM reads those
+	// off the Swiss row, which `slots` already holds.
+	const slotById = new Map(slots.map((s) => [s.slot_id, s]));
 	const matchesByRound = new Map<string, MatchRow[]>();
 	for (const m of matches) {
 		const list = matchesByRound.get(m.round_id) ?? [];
@@ -1666,22 +1671,31 @@ function buildBracket(
 	}
 	return {
 		tournament_id: tournament.tournament_id,
-		slots: champSlots.map((s) => ({
-			slot_id: s.slot_id,
-			championship_seed: s.championship_seed,
-			display_name: slotDisplayName(s),
-			user_id: s.user_id,
-			// Bare `slug` — a bracket slot is user-shaped; the tournament's own
-			// slug is the URL that addressed this read (Decision 1, #186).
-			slug: s.user_slug,
-			avatar_url: slotAvatarUrl(s),
-			// Same admin-only scheduling zone the standings rows carry. A
-			// championship slot is a fresh seat that copies neither the Swiss
-			// slot's signup_answer nor its zone, so the account-first read in
-			// slotTimezone is the only thing that puts a timezone in a
-			// championship match's DM.
-			timezone: viewerIsAdmin ? slotTimezone(s) : null,
-		})),
+		slots: champSlots.map((s) => {
+			const swissSeat =
+				s.source_slot_id != null ? slotById.get(s.source_slot_id) : undefined;
+			return {
+				slot_id: s.slot_id,
+				championship_seed: s.championship_seed,
+				display_name: slotDisplayName(s),
+				user_id: s.user_id,
+				// Bare `slug` — a bracket slot is user-shaped; the tournament's own
+				// slug is the URL that addressed this read (Decision 1, #186).
+				slug: s.user_slug,
+				avatar_url: slotAvatarUrl(s),
+				// The admin-only scheduling zone the standings rows carry, with
+				// the Swiss seat's zone as one more rung after this slot's own.
+				// A pre-0065 slot has no source_slot_id and stops at slotTimezone.
+				timezone: viewerIsAdmin
+					? (slotTimezone(s) ?? swissSeat?.timezone ?? null)
+					: null,
+				// Admin-only, like the standings rows' signup_answer. The DM
+				// falls back to it when no zone resolves.
+				signup_answer: viewerIsAdmin
+					? (s.signup_answer ?? swissSeat?.signup_answer ?? null)
+					: null,
+			};
+		}),
 		rounds: champRounds.map((r) => ({
 			round_id: r.round_id,
 			round_number: r.round_number,

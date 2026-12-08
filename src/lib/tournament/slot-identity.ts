@@ -81,8 +81,8 @@ export function buildSlotMaps(
 	// snapshot — which is why the overlay runs second rather than the two
 	// sources merging. A championship slot is a different slot_id from the
 	// Swiss seat its occupant came from, so in practice this adds entries
-	// rather than replacing them; its zone has no signup answer behind it
-	// (the transition copies neither) and resolves from the account alone.
+	// rather than replacing them. The worker has already read its zone and
+	// signup answer through to that Swiss seat.
 	for (const s of bracket.slots) {
 		if (s.display_name) labels[s.slot_id] = s.display_name;
 		userIds[s.slot_id] = s.user_id;

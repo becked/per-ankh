@@ -866,9 +866,9 @@ Swiss standings per division + combined qualifier ranking.
 ### `GET /v1/tournaments/:id/bracket`
 Championship bracket.
 
-- **Response 200:** `{ tournament_id, slots: [{ slot_id, championship_seed, display_name, user_id, slug, avatar_url, timezone }], rounds: [{ round_id, round_number, status, matches: [<serializeMatch> & { total_turns }] }] }` (championship-phase only).
+- **Response 200:** `{ tournament_id, slots: [{ slot_id, championship_seed, display_name, user_id, slug, avatar_url, timezone, signup_answer }], rounds: [{ round_id, round_number, status, matches: [<serializeMatch> & { total_turns }] }] }` (championship-phase only).
 - **Errors:** `404 TOURNAMENT_NOT_FOUND`, `429 RATE_LIMIT_TOURNAMENT_VIEW`.
-- **Notes:** Admin-only `slot_*_discord_username` / `slot_*_discord_id` inside matches are null for public viewers, as is each slot's `timezone`. A championship slot copies neither the Swiss slot's `signup_answer` nor its `timezone`, so its zone resolves from the occupant's account alone.
+- **Notes:** Admin-only `slot_*_discord_username` / `slot_*_discord_id` inside matches are null for public viewers, as are each slot's `timezone` and `signup_answer`. A championship slot copies neither the Swiss slot's `signup_answer` nor its `timezone`, so the read takes both from the Swiss slot it was seeded from (`source_slot_id`). `timezone` resolves as the occupant's account zone, then the championship slot's own column, then the Swiss slot's. `signup_answer` is the championship slot's own, then the Swiss slot's. A championship slot created before migration 0065 has no `source_slot_id` and resolves from its own row alone.
 
 ### `GET /v1/tournaments/:id/stats`
 Competition stats (standings + caster leaderboard + player picks).

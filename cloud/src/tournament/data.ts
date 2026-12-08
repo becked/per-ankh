@@ -113,7 +113,8 @@ export interface SlotRow {
 	withdrawn_at: string | null;
 	// Championship slots only: the Swiss slot this one was seeded from
 	// (migration 0065). Feeds withSwissMapHistory so bracket map draws avoid
-	// Swiss repeats. NULL for Swiss slots and pre-0065 championship slots.
+	// Swiss repeats, and the bracket read's scheduling zone and signup answer.
+	// NULL for Swiss slots and pre-0065 championship slots.
 	source_slot_id: string | null;
 	created_at: string;
 }

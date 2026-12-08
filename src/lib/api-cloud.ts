@@ -3258,11 +3258,13 @@ export interface BracketSlot {
 	// championship-only slot has no standings row, so both loops must set it.
 	slug: string | null;
 	avatar_url: string | null;
-	// Same admin-only scheduling zone as SlotStanding.timezone. A championship
-	// slot is a fresh seat carrying neither the Swiss slot's signup_answer nor
-	// its zone, so the account-level half of the resolution is the only thing
-	// that ever fills this in.
+	// Same admin-only scheduling zone as SlotStanding.timezone, with one more
+	// rung: after the slot's own column, the zone of the Swiss seat it was
+	// seeded from. The transition copies the occupant but not the zone.
 	timezone: string | null;
+	// Admin-only, like SlotStanding.signup_answer: this slot's own answer, else
+	// the Swiss seat's. The DM falls back to it when no zone resolves.
+	signup_answer: string | null;
 }
 
 export interface BracketRound {
