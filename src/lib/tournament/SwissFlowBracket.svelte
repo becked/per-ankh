@@ -1,43 +1,16 @@
 <script lang="ts">
-	import { padMatchNumber } from "$lib/tournament/match-numbers";
-	import { resolve } from "$app/paths";
 	import type {
 		MapPoolEntry,
 		SlotStanding,
 		TournamentMatch,
 	} from "$lib/api-cloud";
-	import { SPRITE_MANIFEST } from "$lib/generated/sprite-manifest";
-	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
+	import BracketMatchCard from "$lib/tournament/BracketMatchCard.svelte";
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
-	import {
-		matchSlotArchetype,
-		matchSlotAvatarUrl,
-		matchSlotDisplayName,
-		matchSlotNation,
-		matchSlotOutcome,
-	} from "$lib/tournament/match-occupant";
-	import {
-		archetypeSpriteKey,
-		formatArchetype,
-		formatRecord,
-		nationName,
-	} from "$lib/utils/formatting";
-	import {
-		matchDisplayStatus,
-		MATCH_STATUS_LABEL,
-	} from "$lib/tournament/parts";
-	import { mapScriptLabel } from "$lib/tournament/map-scripts";
-	import {
-		distinguishingOptions,
-		mapPoolLabel,
-		poolEntryById,
-	} from "$lib/tournament/map-script-options";
-
-	const MAP_ICON = SPRITE_MANIFEST["icons/MAP_OVERVIEW"];
-
-	// Card status chip labels. "unscheduled" is intentionally absent — the most
-	// common pending state shows no chip, so only meaningful statuses stand out.
+	import { matchSlotOutcome } from "$lib/tournament/match-occupant";
+	import { formatRecord } from "$lib/utils/formatting";
+	import { matchDisplayStatus } from "$lib/tournament/parts";
+	import { distinguishingOptions } from "$lib/tournament/map-script-options";
 
 	type Props = {
 		winsToAdvance: number;
@@ -156,12 +129,6 @@
 		ro.observe(stage);
 		return () => ro.disconnect();
 	});
-
-	function handleMatchClick(matchId: string, e: MouseEvent) {
-		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-		e.preventDefault();
-		onMatchClick(matchId);
-	}
 
 	const labelOf = $derived.by(() => {
 		const out: Record<string, string> = {};
@@ -352,14 +319,6 @@
 		if (!slotId) return "BYE";
 		return labelOf[slotId] ?? "—";
 	}
-
-	// Match-cell label — prefer snapshot for non-pending matches so a later
-	// substitution doesn't rewrite a historical name.
-	function matchSlotLabel(m: TournamentMatch, side: "a" | "b"): string {
-		const slotId = side === "a" ? m.slot_a_id : m.slot_b_id;
-		if (!slotId) return "BYE";
-		return matchSlotDisplayName(m, side, labelOf) ?? "—";
-	}
 </script>
 
 <section
@@ -408,130 +367,19 @@
 						</div>
 						<div class="match-list">
 							{#each b.matches as m (m.match_id)}
-								{@const aWon = matchSlotOutcome(m, "a") === "won"}
-								{@const bWon = matchSlotOutcome(m, "b") === "won"}
-								{@const dstatus = matchDisplayStatus(m)}
-								{@const aOnPath =
-									highlightedSlot !== null && m.slot_a_id === highlightedSlot}
-								{@const bOnPath =
-									highlightedSlot !== null && m.slot_b_id === highlightedSlot}
-								{@const onPath = aOnPath || bOnPath}
-								<a
-									class="match"
-									class:dimmed={highlightedSlot !== null && !onPath}
-									class:on-path={onPath}
-									data-match-id={m.match_id}
-									href="{resolve('/tournaments/[slug]', {
-										slug: tournamentSlug,
-									})}?match={m.match_id}"
-									onclick={(e) => handleMatchClick(m.match_id, e)}
-								>
-									{#if m.match_number != null}
-										<span class="match-num"
-											>{padMatchNumber(m.match_number)}</span
-										>
-									{/if}
-									<div
-										class="match-row"
-										class:row-active={aOnPath}
-										data-slot-id={m.slot_a_id}
-										data-round={b.round}
-									>
-										<span
-											class="slot-hit"
-											role="presentation"
-											onmouseenter={() => (highlightedSlot = m.slot_a_id)}
-											onmouseleave={() => (highlightedSlot = null)}
-										>
-											{#if m.slot_a_id}
-												{@const aNation = matchSlotNation(m, "a")}
-												{@const aArchetype = matchSlotArchetype(m, "a")}
-												{#if aNation}
-													<SpriteIcon
-														category="crests"
-														value={aNation}
-														size={12}
-														alt={nationName(aNation)}
-													/>
-												{/if}
-												{#if aArchetype}
-													<SpriteIcon
-														category="traits-trimmed"
-														value={archetypeSpriteKey(aArchetype)}
-														size={12}
-														alt={formatArchetype(aArchetype)}
-													/>
-												{/if}
-												<PlayerAvatar
-													avatarUrl={matchSlotAvatarUrl(m, "a", avatarOf)}
-													size={12}
-												/>
-											{/if}
-											<span class="slot" class:winner={aWon}>
-												{matchSlotLabel(m, "a")}
-											</span>
-										</span>
-									</div>
-									<div
-										class="match-row"
-										class:row-active={bOnPath}
-										data-slot-id={m.slot_b_id}
-										data-round={b.round}
-									>
-										<span
-											class="slot-hit"
-											role="presentation"
-											onmouseenter={() => (highlightedSlot = m.slot_b_id)}
-											onmouseleave={() => (highlightedSlot = null)}
-										>
-											{#if m.slot_b_id}
-												{@const bNation = matchSlotNation(m, "b")}
-												{@const bArchetype = matchSlotArchetype(m, "b")}
-												{#if bNation}
-													<SpriteIcon
-														category="crests"
-														value={bNation}
-														size={12}
-														alt={nationName(bNation)}
-													/>
-												{/if}
-												{#if bArchetype}
-													<SpriteIcon
-														category="traits-trimmed"
-														value={archetypeSpriteKey(bArchetype)}
-														size={12}
-														alt={formatArchetype(bArchetype)}
-													/>
-												{/if}
-												<PlayerAvatar
-													avatarUrl={matchSlotAvatarUrl(m, "b", avatarOf)}
-													size={12}
-												/>
-											{/if}
-											<span class="slot" class:winner={bWon}>
-												{matchSlotLabel(m, "b")}
-											</span>
-										</span>
-									</div>
-									{#if m.map_script}
-										{@const entry = poolEntryById(mapPool, m.map_pool_id)}
-										{@const fullName = entry
-											? mapPoolLabel(entry, distinguishing, false)
-											: mapScriptLabel(m.map_script)}
-										{@const shortName = entry
-											? mapPoolLabel(entry, distinguishing, true)
-											: mapScriptLabel(m.map_script)}
-										<div class="map-row" title={fullName}>
-											<img class="map-icon" src={MAP_ICON} alt="" />
-											<span class="map-name">{shortName}</span>
-										</div>
-									{/if}
-									{#if dstatus && dstatus !== "unscheduled"}
-										<span class="status-chip status-{dstatus}"
-											>{MATCH_STATUS_LABEL[dstatus]}</span
-										>
-									{/if}
-								</a>
+								<BracketMatchCard
+									match={m}
+									displayStatus={matchDisplayStatus(m)}
+									liveLabels={labelOf}
+									liveAvatars={avatarOf}
+									{mapPool}
+									{distinguishing}
+									{tournamentSlug}
+									{onMatchClick}
+									round={b.round}
+									{highlightedSlot}
+									onSlotHover={(slotId) => (highlightedSlot = slotId)}
+								/>
 							{/each}
 						</div>
 					</div>
@@ -700,139 +548,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.2rem;
-	}
-
-	.match {
-		position: relative;
-		display: flex;
-		flex-direction: column;
-		gap: 0.15rem;
-		padding: 0.3rem 0.4rem;
-		border-radius: 0.25rem;
-		background-color: rgb(var(--color-surface));
-		color: rgb(var(--color-tan));
-		font-size: 0.75rem;
-		text-decoration: none;
-		transition: background-color 0.1s;
-		min-width: 0;
-	}
-	.match-num {
-		position: absolute;
-		top: 0.2rem;
-		right: 0.35rem;
-		font-variant-numeric: tabular-nums;
-		font-size: 0.6rem;
-		line-height: 1;
-		color: rgb(var(--color-tan));
-		opacity: 0.45;
-		pointer-events: none;
-	}
-
-	.match:hover {
-		background-color: rgb(var(--color-surface-sunken));
-	}
-
-	/* Hover-trace: a player's card stays lit on its path while every other
-	   card fades back, so the eye can follow one player across the rounds. */
-	.match.dimmed {
-		opacity: 0.2;
-		transition: opacity 0.12s;
-	}
-
-	.match.on-path {
-		background-color: rgb(var(--color-surface-raised));
-		box-shadow: inset 0 0 0 1px rgb(var(--color-tan-light) / 0.25);
-	}
-
-	.match-row.row-active {
-		margin: -0.1rem -0.2rem;
-		padding: 0.1rem 0.2rem;
-		border-radius: 0.2rem;
-		background-color: rgb(var(--color-tan-light) / 0.1);
-	}
-
-	.match-row {
-		display: flex;
-		align-items: center;
-		gap: 0.3rem;
-		min-width: 0;
-	}
-
-	/* Hover hit-area: hugs the avatar + name so the trace triggers on the
-	   player, not the empty space filling the rest of the card. Still shrinks
-	   (flex-shrink) so long names ellipsize within the card. */
-	.slot-hit {
-		display: flex;
-		align-items: center;
-		gap: 0.3rem;
-		min-width: 0;
-		flex: 0 1 auto;
-	}
-
-	.slot {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		flex: 1 1 auto;
-	}
-
-	.slot.winner {
-		color: rgb(var(--color-orange));
-		font-weight: 700;
-	}
-
-	.map-row {
-		display: flex;
-		align-items: center;
-		gap: 0.25rem;
-		min-width: 0;
-		margin-top: 0.15rem;
-	}
-
-	.map-icon {
-		flex-shrink: 0;
-		width: 0.8rem;
-		height: 0.8rem;
-		object-fit: contain;
-		opacity: 0.7;
-	}
-
-	.map-name {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-size: 0.6rem;
-		opacity: 0.6;
-		color: rgb(var(--color-tan));
-	}
-
-	/* Per-match status chip — scheduled / in progress / completed. Sits at the
-	   card's bottom edge; unscheduled matches render none. */
-	.status-chip {
-		align-self: flex-start;
-		margin-top: 0.15rem;
-		padding: 0.02rem 0.3rem;
-		border-radius: 0.2rem;
-		font-size: 0.55rem;
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.03em;
-		line-height: 1.5;
-	}
-	.status-scheduled {
-		background-color: rgb(var(--color-tan-light) / 0.14);
-		color: rgb(var(--color-tan-light));
-	}
-	.status-in_progress {
-		background-color: rgb(var(--color-orange) / 0.18);
-		color: rgb(var(--color-orange));
-	}
-	.status-completed {
-		background-color: rgb(var(--color-success) / 0.14);
-		color: rgb(var(--color-success));
-		opacity: 0.85;
 	}
 
 	.gutter {

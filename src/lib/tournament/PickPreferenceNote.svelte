@@ -1,9 +1,8 @@
 <!-- Shared pick rule note. Both Swiss divisions and the championship bracket
      store the slot listed second as each match's pick_order_winner_slot_id (see
      cloud/src/tournament/admin.ts). That player chooses pick preference or pick
-     order, so the same rule line appears alongside each.
-     Spacing is left to the call site since the note sits above the Swiss brackets
-     but below the championship bracket. -->
+     order, so the same rule line appears above each bracket.
+     Spacing is left to the call site. -->
 <p class="flex items-center gap-1.5 text-xs text-tan opacity-70">
 	<svg
 		xmlns="http://www.w3.org/2000/svg"

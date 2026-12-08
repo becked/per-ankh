@@ -1341,16 +1341,15 @@ setup (no matches) and complete (bracket/standings tell that story). -->
 								isComplete={data.tournament.status === "complete"}
 							/>
 						{:else}
+							<div class="mb-3">
+								<PickPreferenceNote />
+							</div>
 							<ChampionshipBracketTree
 								bracket={data.bracket}
 								tournamentSlug={data.tournament.slug}
 								mapPool={data.tournament.map_pool}
 								onMatchClick={openMatch}
-							>
-								{#snippet footer()}
-									<PickPreferenceNote />
-								{/snippet}
-							</ChampionshipBracketTree>
+							/>
 						{/if}
 					</div>
 				{/key}
