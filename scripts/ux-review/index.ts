@@ -10,8 +10,8 @@
 // files + manifest.json let the agent triage from the manifest, then read only
 // the shots it cares about. Per-file assets also keep git diffs sane.
 //
-// The walkthrough runs across four viewports (desktop / tablet / mobile /
-// wide) and two auth states:
+// The walkthrough runs across five viewports (desktop / tablet / mobile /
+// 1080p / wide) and two auth states:
 //
 //   Anonymous  — the signed-out surface. Only six routes render real
 //                content without a session: / , /games/[id] (14 tabs),
@@ -30,10 +30,11 @@
 //                /guides/edit/[id] (when that user has a guide),
 //                /challenges, /challenges/[number] (when local D1 has a
 //                challenge), /stats, /stats/explore, /tournaments,
-//                /tournaments/[slug], /tournaments/guide, /admin (5 tabs,
-//                when the auth user is the local ADMIN_DISCORD_ID), plus a
-//                redirect-verification note for /dashboard, /games,
-//                /auth/callback.
+//                /tournaments/[slug] (Overview, Matches, Stats, and Videos
+//                when the tournament has a playlist), /tournaments/guide,
+//                /admin (5 tabs, when the auth user is the local
+//                ADMIN_DISCORD_ID), plus a redirect-verification note for
+//                /dashboard, /games, /auth/callback.
 //
 // Auth mechanism: a session is just a `session` cookie carrying an opaque
 // token mapping in SESSIONS_KV to {user_id, discord_username} (see
@@ -108,8 +109,9 @@ function printHelp(): void {
 			"  ./per-ankh ux-review [--base-url URL] [--game-id ID] [--user-id ID]",
 			"                       [--auth-user-id ID]",
 			"",
-			"Walks four breakpoints (desktop/tablet/mobile/wide) across an anonymous and",
-			"a signed-in pass, writing shots/, manifest.json, README.md and index.html.",
+			"Walks five breakpoints (desktop/tablet/mobile/1080p/wide) across an",
+			"anonymous and a signed-in pass, writing shots/, manifest.json, README.md",
+			"and index.html.",
 			"Reads local D1/R2/KV only (wrangler --local); never touches production.",
 			"",
 			"Flags:",
