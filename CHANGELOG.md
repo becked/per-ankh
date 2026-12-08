@@ -1,5 +1,16 @@
 # Changelog
 
+## [2026-12-07-e2053b7] - 2026-12-07
+
+### Features
+
+- (tournament) draw championship cards the same as Swiss cards — [106f03f](https://github.com/becked/per-ankh/commit/106f03fe304383fa25dc963cf73964a9212049be)
+
+### Fixes
+
+- (tournament) a placeholder match's popover says only Map TBD — [a6b098c](https://github.com/becked/per-ankh/commit/a6b098cbb7c5c028df255bb8ec35abfb4afa1a99)
+- (tournament) read a championship slot's zone and signup answer from its Swiss seat — [e2053b7](https://github.com/becked/per-ankh/commit/e2053b74983e9c93dd2382f45e8b4a62da5bfbbb)
+
 ## [2026-12-07-413814d] - 2026-12-07
 
 ### Features
