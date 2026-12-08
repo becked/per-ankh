@@ -235,7 +235,9 @@
 		}
 		const r1Count = rounds[0].matches.length;
 		// Unit cell = match height + r1 gap, so adjacent R1 matches sit
-		// MATCH_H + R1_GAP apart center-to-center.
+		// MATCH_H + R1_GAP apart center-to-center. Centers shift up by half
+		// the gap so the first frame starts at 0 and the last ends at
+		// `height`: an overhang would scroll .bracket-scroll vertically.
 		const cell = MATCH_H + R1_GAP;
 
 		const positions: PositionedMatch[] = [];
@@ -245,7 +247,7 @@
 		rounds.forEach((round, rIdx) => {
 			const span = Math.pow(2, rIdx); // R1 matches per match in this round
 			round.matches.forEach((m, kIdx) => {
-				const centerY = (kIdx + 0.5) * span * cell;
+				const centerY = (kIdx + 0.5) * span * cell - R1_GAP / 2;
 				const top = centerY - MATCH_H / 2;
 				const left = rIdx * (MATCH_W + COL_GAP);
 				positions.push({
