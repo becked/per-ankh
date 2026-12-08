@@ -10,8 +10,8 @@
 // files + manifest.json let the agent triage from the manifest, then read only
 // the shots it cares about. Per-file assets also keep git diffs sane.
 //
-// The walkthrough runs across five viewports (desktop / tablet / mobile /
-// 1080p / wide) and two auth states:
+// The walkthrough runs across six viewports (desktop / tablet landscape /
+// tablet / mobile / 1080p / wide) and two auth states:
 //
 //   Anonymous  — the signed-out surface. Only six routes render real
 //                content without a session: / , /games/[id] (14 tabs),
@@ -109,9 +109,9 @@ function printHelp(): void {
 			"  ./per-ankh ux-review [--base-url URL] [--game-id ID] [--user-id ID]",
 			"                       [--auth-user-id ID]",
 			"",
-			"Walks five breakpoints (desktop/tablet/mobile/1080p/wide) across an",
-			"anonymous and a signed-in pass, writing shots/, manifest.json, README.md",
-			"and index.html.",
+			"Walks six breakpoints (desktop/tablet landscape/tablet/mobile/1080p/wide)",
+			"across an anonymous and a signed-in pass, writing shots/, manifest.json,",
+			"README.md and index.html.",
 			"Reads local D1/R2/KV only (wrangler --local); never touches production.",
 			"",
 			"Flags:",
