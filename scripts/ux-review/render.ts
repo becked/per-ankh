@@ -45,6 +45,9 @@ export function renderReadme({ meta, screens }: Bundle): string {
 			(meta.ids.guideSlug
 				? ` · guide page on \`/guides/${meta.ids.guideSlug}\``
 				: "") +
+			(meta.ids.challengeNumber != null
+				? ` · challenge page on \`/challenges/${meta.ids.challengeNumber}\``
+				: "") +
 			".\n",
 	);
 	lines.push("## How to review\n");

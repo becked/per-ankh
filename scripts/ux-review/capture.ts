@@ -14,10 +14,12 @@ import type { Breakpoint, CaptureRecord, Pass, ReviewIds } from "./types";
 
 // Captured at deviceScaleFactor 1, so the JPEG is the screen's CSS-pixel
 // width — small enough to commit, sharp enough for the lightbox to read type.
+// Wide is a 27-inch 2560×1440 display at 100% scaling.
 export const BREAKPOINTS: Breakpoint[] = [
 	{ id: "desktop", label: "Desktop", width: 1440, height: 900 },
 	{ id: "tablet", label: "Tablet", width: 768, height: 1024 },
 	{ id: "mobile", label: "Mobile", width: 390, height: 844 },
+	{ id: "wide", label: "Wide", width: 2560, height: 1440 },
 ];
 
 interface GameTab {
@@ -687,6 +689,56 @@ export async function captureAuth(
 	}
 	recs.push(
 		await captureSingle(page, baseUrl, {
+			id: "auth__challenges",
+			pass: "auth",
+			page: "challenges",
+			tab: null,
+			title: "Challenge Maps",
+			route: "/challenges",
+			state: "signed in",
+			errorHint: "Challenge list failed",
+		}),
+	);
+	if (ids.challengeNumber != null) {
+		recs.push(
+			await captureSingle(page, baseUrl, {
+				id: "auth__challenge",
+				pass: "auth",
+				page: "challenge",
+				tab: null,
+				title: `Challenge #${ids.challengeNumber}`,
+				route: `/challenges/${ids.challengeNumber}`,
+				state: "signed in",
+				errorHint: "Challenge page failed — the challenge may be gone",
+			}),
+		);
+	}
+	recs.push(
+		await captureSingle(page, baseUrl, {
+			id: "auth__stats",
+			pass: "auth",
+			page: "stats",
+			tab: null,
+			title: "Global Stats",
+			route: "/stats",
+			state: "signed in",
+			errorHint: "Global stats failed — session may not have been picked up",
+		}),
+	);
+	recs.push(
+		await captureSingle(page, baseUrl, {
+			id: "auth__stats-explore",
+			pass: "auth",
+			page: "stats-explore",
+			tab: null,
+			title: "Explore",
+			route: "/stats/explore",
+			state: "signed in",
+			errorHint: "Explore failed — session may not have been picked up",
+		}),
+	);
+	recs.push(
+		await captureSingle(page, baseUrl, {
 			id: "auth__tournaments",
 			pass: "auth",
 			page: "tournaments",
@@ -711,6 +763,18 @@ export async function captureAuth(
 			}),
 		);
 	}
+	recs.push(
+		await captureSingle(page, baseUrl, {
+			id: "auth__tournament-guide",
+			pass: "auth",
+			page: "tournament-guide",
+			tab: null,
+			title: "Tournament guide",
+			route: "/tournaments/guide",
+			state: "signed in",
+			errorHint: "Tournament guide failed",
+		}),
+	);
 	if (opts.isAdmin) {
 		recs.push(...(await captureAdmin(page, baseUrl, "auth")));
 	}

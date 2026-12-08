@@ -265,6 +265,21 @@ export async function discoverTournamentSlug(): Promise<string | null> {
 	}
 }
 
+// A challenge, for the challenge page. Random, for discoverGame's reason.
+// Null when local D1 has none, which drops that page.
+export async function discoverChallengeNumber(): Promise<number | null> {
+	try {
+		const rows = await d1Query<{ number: number }>(
+			"SELECT number FROM challenges ORDER BY RANDOM() LIMIT 1;",
+		);
+		return rows[0]?.number ?? null;
+	} catch (e: unknown) {
+		const msg = e instanceof Error ? e.message : String(e);
+		warn(`Challenge discovery failed (${msg}); skipping the challenge pages.`);
+		return null;
+	}
+}
+
 // Mint a session in local KV (the *preview* namespace `wrangler dev --local`
 // binds KV to — kvPut passes --preview for the local target) and
 // return the opaque token. The token value is arbitrary — readSession looks

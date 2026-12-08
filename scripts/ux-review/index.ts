@@ -10,8 +10,8 @@
 // files + manifest.json let the agent triage from the manifest, then read only
 // the shots it cares about. Per-file assets also keep git diffs sane.
 //
-// The walkthrough runs across three viewports (desktop / tablet / mobile) and
-// two auth states:
+// The walkthrough runs across four viewports (desktop / tablet / mobile /
+// wide) and two auth states:
 //
 //   Anonymous  — the signed-out surface. Only six routes render real
 //                content without a session: / , /games/[id] (14 tabs),
@@ -28,7 +28,9 @@
 //                /games/[id] and /games/[id]/map (owner only when that user
 //                owns the game picked), /games/[id]/screenshots, /guides/[slug],
 //                /guides/edit/[id] (when that user has a guide),
-//                /tournaments, /tournaments/[slug], /admin (5 tabs,
+//                /challenges, /challenges/[number] (when local D1 has a
+//                challenge), /stats, /stats/explore, /tournaments,
+//                /tournaments/[slug], /tournaments/guide, /admin (5 tabs,
 //                when the auth user is the local ADMIN_DISCORD_ID), plus a
 //                redirect-verification note for /dashboard, /games,
 //                /auth/callback.
@@ -62,6 +64,7 @@ import { info, ok } from "../lib/format";
 import { BREAKPOINTS, captureAnon, captureAuth } from "./capture";
 import {
 	deleteLocalSession,
+	discoverChallengeNumber,
 	discoverGame,
 	discoverGuide,
 	discoverScreenshotGame,
@@ -105,7 +108,7 @@ function printHelp(): void {
 			"  ./per-ankh ux-review [--base-url URL] [--game-id ID] [--user-id ID]",
 			"                       [--auth-user-id ID]",
 			"",
-			"Walks three breakpoints (desktop/tablet/mobile) across an anonymous and",
+			"Walks four breakpoints (desktop/tablet/mobile/wide) across an anonymous and",
 			"a signed-in pass, writing shots/, manifest.json, README.md and index.html.",
 			"Reads local D1/R2/KV only (wrangler --local); never touches production.",
 			"",
@@ -186,6 +189,8 @@ export async function main(argv: string[]): Promise<void> {
 	info("Looking for a published guide…");
 	const guide = await discoverGuide();
 	const ownGuideId = await lookupOwnGuideId(authUserId);
+	info("Looking for a challenge…");
+	const challengeNumber = await discoverChallengeNumber();
 	const ids: ReviewIds = {
 		gameId,
 		userId,
@@ -194,6 +199,7 @@ export async function main(argv: string[]): Promise<void> {
 		screenshotGameId: screenshotGame?.game_id ?? null,
 		guideSlug: guide?.slug ?? null,
 		ownGuideId,
+		challengeNumber,
 	};
 	const ownsGame = authUserId === gameOwnerId;
 	const ownsScreenshotGame = screenshotGame?.user_id === authUserId;
@@ -219,6 +225,11 @@ export async function main(argv: string[]): Promise<void> {
 			(ownGuideId
 				? `; editor on guide_id=${ownGuideId}`
 				: "; the signed-in user has no guide — editor skipped."),
+	);
+	info(
+		challengeNumber != null
+			? `challenge page on /challenges/${challengeNumber}`
+			: "No challenge in local D1 — challenge page skipped.",
 	);
 
 	info("Minting local session…");
