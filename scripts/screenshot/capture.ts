@@ -80,7 +80,7 @@ const PAGES: PageSpec[] = [
 // capture, at a deviceScaleFactor this one doesn't vary either.
 const BREAKPOINTS: Breakpoint[] = [
 	{ id: "desktop", label: "Desktop", width: 1440, height: 900 },
-	{ id: "mobile", label: "Mobile", width: 390, height: 844 },
+	{ id: "mobile", label: "Mobile", width: 375, height: 812 },
 ];
 
 export interface CaptureOpts {

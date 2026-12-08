@@ -25,7 +25,7 @@
 //
 // Still outside what it can see, both from that same section of #295: this
 // captures at deviceScaleFactor 1, so the half-pixel artifacts of Windows'
-// 1.25/1.5 scaling don't appear, and at 1440/390, so neither 1536 nor 1280
+// 1.25/1.5 scaling don't appear, and at 1440/375, so neither 1536 nor 1280
 // — the widths that scaling actually produces — is covered. §4 needs a
 // capture this one isn't.
 
