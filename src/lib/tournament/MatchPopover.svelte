@@ -990,9 +990,7 @@
 			class="rounded-lg p-3 text-xs text-tan opacity-70"
 			style="background-color: rgb(var(--color-surface-raised));"
 		>
-			This match is generated once the prior round finishes. Map, result, and
-			uploads aren't available yet — once both feeders report, the real match
-			takes over this cell.
+			Map TBD
 		</div>
 	{:else if match.game_id}
 		<!-- Result card: save-derived stats in three plain columns. -->
