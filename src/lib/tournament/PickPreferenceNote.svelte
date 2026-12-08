@@ -8,6 +8,8 @@
 	import { Tooltip } from "bits-ui";
 </script>
 
+<!-- Trigger and Portal touch on purpose: whitespace between them renders as a
+     space after the term, before the punctuation that follows it. -->
 {#snippet term(label: string, meaning: string)}
 	<Tooltip.Root>
 		<Tooltip.Trigger>
@@ -18,8 +20,7 @@
 					>{label}</span
 				>
 			{/snippet}
-		</Tooltip.Trigger>
-		<Tooltip.Portal>
+		</Tooltip.Trigger><Tooltip.Portal>
 			<Tooltip.Content
 				side="top"
 				sideOffset={6}
