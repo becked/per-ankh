@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026-12-07-bfbf767] - 2026-12-07
+
+### Fixes
+
+- (tournament) keep championship frames inside the bracket box — [bfbf767](https://github.com/becked/per-ankh/commit/bfbf767cdad823be11fc80016854c88b65aa7ee4)
+
 ## [2026-12-07-e2053b7] - 2026-12-07
 
 ### Features
