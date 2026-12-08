@@ -88,12 +88,13 @@ const USER_TABS: { label: string; param: string; optional?: boolean }[] = [
 // answers a direct visit with an empty archive. It is `optional` for USER_TABS'
 // reason: without the check, that empty state would be filed under Videos.
 //
+// Matches is captured on its All view rather than its default, Upcoming.
 // Stats opens on its Matches category, a table. Players is captured instead,
 // because its charts sit in CHART_GRID_CLASS, which the wide breakpoints change.
 const TOURNAMENT_VIEWS: { label: string; path: string; optional?: boolean }[] =
 	[
 		{ label: "Overview", path: "" },
-		{ label: "Matches", path: "/matches" },
+		{ label: "Matches", path: "/matches?view=all" },
 		{ label: "Stats", path: "/stats?category=players" },
 		{ label: "Videos", path: "/videos", optional: true },
 	];
