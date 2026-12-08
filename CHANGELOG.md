@@ -1,5 +1,36 @@
 # Changelog
 
+## [2026-12-07-413814d] - 2026-12-07
+
+### Features
+
+- (tournament) seed substitutes on their own games — [083ec1c](https://github.com/becked/per-ankh/commit/083ec1c15513c6cd0d266b01ccdc3b80ce0c05f3)
+- (tournament) keep Swiss opponents apart until the semifinals — [95025dd](https://github.com/becked/per-ankh/commit/95025dd6c6b2e75d923480ca95a3d46901301e71)
+
+### Fixes
+
+- (tournament) championship map draws see Swiss map history — [619588c](https://github.com/becked/per-ankh/commit/619588cddf2cef39718f89c2b6872588de3abee2)
+- (tournament) match the transition popover's auto-promote text to the seed order — [4c5592e](https://github.com/becked/per-ankh/commit/4c5592ee1b1fa338487ac196800d954d89e515b0)
+- (tournament) say the second player chooses pick preference or pick order — [0ac0c79](https://github.com/becked/per-ankh/commit/0ac0c7997d980e00a993f0e74955a9e079ab19c2)
+- (tournament) state the second player's pick choice in comments and the stats design doc — [43fc2c6](https://github.com/becked/per-ankh/commit/43fc2c60c998d1e938102d99ffa51edd3b4d928f)
+
+### Other
+
+- (tournament) build the championship slot lookup from source_slot_id — [6bc5aa0](https://github.com/becked/per-ankh/commit/6bc5aa0a693c0b9ba4fc9bc499a67be543c8b750)
+- (tournament) cover the source_slot_id write and the round-2 map draw — [ac8d65e](https://github.com/becked/per-ankh/commit/ac8d65e328999c69e2e0b3800dbda1f1f87d5d03)
+- (tournament) name the slot lookup helper after the map it returns — [b288c63](https://github.com/becked/per-ankh/commit/b288c63d5b493685b381fa9960b1794b2a0fff77)
+- (tournament) say a championship swap moves players onto seat Swiss maps — [f2fbcbd](https://github.com/becked/per-ankh/commit/f2fbcbdc55839eddc891b5bc28c6d8b23efc4e0b)
+- (tournament) qualify the championship-zone note for source_slot_id — [859231b](https://github.com/becked/per-ankh/commit/859231b89560435fde5f5d6b7c839528df47cd11)
+- (tournament) name the substitute exception where auto-seeding is described — [cae535e](https://github.com/becked/per-ankh/commit/cae535e4e450836fd9bf79842d4a0124063b2c14)
+- (tournament) say the transition preview orders qualifiers by auto_seed — [b45d5f6](https://github.com/becked/per-ankh/commit/b45d5f6fa56a149f9d525b252c07fc37c7c3d68c)
+- (tournament) name the substitute seeding exception in the guide and overview — [deefdba](https://github.com/becked/per-ankh/commit/deefdbaa10303b2b4bc96b6c188bfd2cc4597650)
+- (tournament) list the full seeding cascade in the transition comment — [94a4135](https://github.com/becked/per-ankh/commit/94a41357d4b32ffa2022cf6f5159dccbeda6465a)
+- (api) list the full seeding cascade in the transition notes — [4e279a8](https://github.com/becked/per-ankh/commit/4e279a8b0d6bc6ed0fd5d9598593c96c3fb7e6d9)
+- (tournament) describe the rematch swap wherever seeding is described — [892f237](https://github.com/becked/per-ankh/commit/892f237d547b3f2a126c1fe5d2f489b8a8a74ea0)
+- (tournament) share the slot pair key and test larger brackets — [387aa78](https://github.com/becked/per-ankh/commit/387aa781f1bd6f1b7df33238d0d49e3bfe5fb37e)
+- (tournament) reuse isPlayedPairing and pairKey, and name both seeding adjustments — [cf22449](https://github.com/becked/per-ankh/commit/cf22449884476355bff3c69414eecd165659de0c)
+- (tournament) name the rematch swap in the transition rule, and say a forfeit is a meeting — [4e834d3](https://github.com/becked/per-ankh/commit/4e834d321d78c7695fba4d1da200385921c36ca7)
+
 ## [2026-12-07-97d52e4] - 2026-12-07
 
 ### Features
