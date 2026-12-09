@@ -62,6 +62,9 @@ export function deriveMapTiles(
 			improvement_pillaged: t.improvementPillaged,
 			improvement_turns_left: t.improvementTurnsLeft,
 			has_road: t.hasRoad,
+			// Only a road tile's seed: the road layer is its one reader, and a
+			// u64 string on every tile would grow the blob for nothing.
+			init_seed: t.hasRoad ? t.initSeed : null,
 			specialist: tileSpecialist(t, freeSpecialists),
 			tribe_site: t.tribeSite,
 			river_w: t.riverW,

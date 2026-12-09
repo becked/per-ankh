@@ -141,6 +141,7 @@ export function reconstructMapTiles(
 			river_w: t.river_w,
 			river_sw: t.river_sw,
 			river_se: t.river_se,
+			init_seed: t.init_seed,
 			// Held-or-released gated: what a player built on the tile, which
 			// survives the owner.
 			improvement: developed ? t.improvement : null,

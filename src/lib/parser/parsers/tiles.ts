@@ -7,6 +7,7 @@ import {
 	isElement,
 	optInt,
 	optStr,
+	optU64Str,
 	parsePrefixedKeyedIntMap,
 	requireInt,
 } from "../parse-xml.js";
@@ -33,6 +34,11 @@ export interface Tile {
 	improvementTurnsLeft: number | null;
 	specialist: string | null;
 	hasRoad: boolean;
+	/** The tile's fixed random seed, `<InitSeed>` (Tile.writeGameXML,
+	 * Tile.cs:1078), as its decimal string: the game declares it `ulong`.
+	 * `Tile.shouldDrawRoadConnection` (Tile.cs:9517) seeds its road-to-water
+	 * pick with it. */
+	initSeed: string | null;
 	ownerPlayerXmlId: number | null;
 	/** XML id of the city whose territory this tile belongs to. Distinct
 	 * from `ownerPlayerXmlId` (the player) and from being a city center. */
@@ -175,6 +181,7 @@ export function parseTiles(root: Record<string, unknown>): Tile[] {
 			// fast-xml-parser represents <Road/> as `Road: ""`, so the key
 			// presence check correctly distinguishes "has road" from "no road".
 			hasRoad: "Road" in node,
+			initSeed: optU64Str(node.InitSeed),
 			ownerPlayerXmlId: parseLatestOwnerFromHistory(node.OwnerHistory),
 			cityTerritoryXmlId: optInt(node.CityTerritory),
 			tribeSite: optStr(node.TribeSite),

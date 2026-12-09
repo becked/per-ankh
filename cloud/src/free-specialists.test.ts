@@ -43,6 +43,7 @@ function tile(x: number, y: number, over: Partial<Tile> = {}): Tile {
 		improvementTurnsLeft: null,
 		specialist: null,
 		hasRoad: false,
+		initSeed: null,
 		ownerPlayerXmlId: 0,
 		cityTerritoryXmlId: 1,
 		tribeSite: null,

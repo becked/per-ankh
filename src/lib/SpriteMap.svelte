@@ -1226,6 +1226,135 @@
 		return current;
 	}
 
+	// An undirected segment between two map points. The keys are vertexKey's,
+	// so segments that meet at a point find each other.
+	interface ChainEdge {
+		a: [number, number];
+		b: [number, number];
+		aKey: string;
+		bKey: string;
+	}
+
+	function chainEdge(a: [number, number], b: [number, number]): ChainEdge {
+		return { a, b, aKey: vertexKey(a), bKey: vertexKey(b) };
+	}
+
+	// Chain undirected segments into polylines and Chaikin-smooth each one, so
+	// it reads as a curve rather than a run of straight pieces. From each
+	// unused segment the walk runs both ways and stops at any point where other
+	// than two segments meet: a junction or an end. It counts every segment
+	// there, used or not. Counting only the unused ones would let the last
+	// path into a junction run through it, and smoothing would then pull that
+	// path off the junction. Smoothing keeps an open path's ends, so paths that
+	// meet at a junction still meet there.
+	function chainAndSmooth(
+		edges: ChainEdge[],
+		iterations: number,
+	): [number, number][][] {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map used locally in function, not as reactive state
+		const adj = new Map<string, ChainEdge[]>();
+		for (const e of edges) {
+			const aList = adj.get(e.aKey);
+			if (aList) aList.push(e);
+			else adj.set(e.aKey, [e]);
+			const bList = adj.get(e.bKey);
+			if (bList) bList.push(e);
+			else adj.set(e.bKey, [e]);
+		}
+
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Set used locally in function, not as reactive state
+		const visited = new Set<ChainEdge>();
+		const paths: [number, number][][] = [];
+		for (const start of edges) {
+			if (visited.has(start)) continue;
+			visited.add(start);
+
+			const walk = (
+				fromKey: string,
+			): { edges: ChainEdge[]; endKey: string } => {
+				const out: ChainEdge[] = [];
+				let cur = fromKey;
+				for (;;) {
+					const here = adj.get(cur);
+					if (!here || here.length !== 2) break;
+					const next = here.find((e) => !visited.has(e));
+					if (!next) break;
+					visited.add(next);
+					out.push(next);
+					cur = next.aKey === cur ? next.bKey : next.aKey;
+				}
+				return { edges: out, endKey: cur };
+			};
+
+			const forward = walk(start.bKey);
+			const backward = walk(start.aKey);
+
+			// Assemble the ordered vertex list: backward edges in reverse, then
+			// the start edge, then forward edges, tracking the previous vertex
+			// key to know which endpoint to append next.
+			const path: [number, number][] = [];
+			let prevKey: string;
+			if (backward.edges.length > 0) {
+				const outermost = backward.edges[backward.edges.length - 1];
+				path.push(
+					outermost.aKey === backward.endKey ? outermost.a : outermost.b,
+				);
+				prevKey = backward.endKey;
+				for (let k = backward.edges.length - 1; k >= 0; k--) {
+					const e = backward.edges[k];
+					if (e.aKey === prevKey) {
+						path.push(e.b);
+						prevKey = e.bKey;
+					} else {
+						path.push(e.a);
+						prevKey = e.aKey;
+					}
+				}
+				if (start.aKey === prevKey) {
+					path.push(start.b);
+					prevKey = start.bKey;
+				} else {
+					path.push(start.a);
+					prevKey = start.aKey;
+				}
+			} else {
+				path.push(start.a);
+				path.push(start.b);
+				prevKey = start.bKey;
+			}
+			for (const e of forward.edges) {
+				if (e.aKey === prevKey) {
+					path.push(e.b);
+					prevKey = e.bKey;
+				} else {
+					path.push(e.a);
+					prevKey = e.aKey;
+				}
+			}
+
+			const closed =
+				path.length >= 3 &&
+				Math.abs(path[0][0] - path[path.length - 1][0]) < 0.01 &&
+				Math.abs(path[0][1] - path[path.length - 1][1]) < 0.01;
+
+			let smoothed: [number, number][];
+			if (closed) {
+				const unique = path.slice(0, -1);
+				smoothed =
+					unique.length >= 4 ? chaikinSmoothClosed(unique, iterations) : unique;
+				smoothed.push(smoothed[0]);
+			} else if (path.length >= 3) {
+				smoothed = chaikinSmoothOpen(path, iterations);
+			} else {
+				smoothed = path;
+			}
+
+			paths.push(smoothed);
+		}
+
+		return paths;
+	}
+
 	// Build inset, smoothed territory outlines for tiles grouped by `keyOf`.
 	// A tile joins the group `keyOf(tile)` (or is skipped when that returns
 	// null). Each group's outer boundary is inset toward the group's centroid
@@ -1374,13 +1503,6 @@
 			}
 		}
 
-		interface SubBorderEdge {
-			a: [number, number];
-			b: [number, number];
-			aKey: string;
-			bKey: string;
-		}
-
 		// Nation territory borders, keyed on owner_nation and coloured by the
 		// nation's civ colour. Nations without a known colour are skipped.
 		const borders = buildTerritoryOutline({
@@ -1418,7 +1540,7 @@
 		// so they sit between the two cities, like the in-game style. The (x,y)
 		// tie-break collects each shared edge from only one of the two tiles.
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map used locally in function, not as reactive state
-		const subEdgesByNation = new Map<string, SubBorderEdge[]>();
+		const subEdgesByNation = new Map<string, ChainEdge[]>();
 		for (const tile of mapTiles) {
 			if (!tile.owner_nation || !getCivilizationColor(tile.owner_nation))
 				continue;
@@ -1437,14 +1559,7 @@
 					neighbor.owner_city !== tile.owner_city &&
 					(tile.x < nx || (tile.x === nx && tile.y < ny))
 				) {
-					const a = verts[i];
-					const b = verts[i + 1];
-					const edge: SubBorderEdge = {
-						a,
-						b,
-						aKey: vertexKey(a),
-						bKey: vertexKey(b),
-					};
+					const edge = chainEdge(verts[i], verts[i + 1]);
 					const list = subEdgesByNation.get(nationKey);
 					if (list) list.push(edge);
 					else subEdgesByNation.set(nationKey, [edge]);
@@ -1452,11 +1567,8 @@
 			}
 		}
 
-		// Chain sub-border edges per nation. Sub-borders are undirected and can
-		// branch at multi-city junctions (3+ cities meeting at one vertex), so the
-		// walk from a starting edge proceeds in BOTH directions and stops as soon
-		// as a vertex has anything other than exactly one unvisited neighbor —
-		// either a branch point or a terminal.
+		// Chain and smooth each nation's sub-border edges. They branch where
+		// three cities meet.
 		const subBorders: NationBorder[] = [];
 		for (const [nationKey, subEdges] of subEdgesByNation) {
 			const colorHex = getCivilizationColor(nationKey);
@@ -1468,109 +1580,11 @@
 				rgb[2],
 				SUB_BORDER_ALPHA,
 			];
-
-			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map used locally in function, not as reactive state
-			const adj = new Map<string, SubBorderEdge[]>();
-			for (const e of subEdges) {
-				const aList = adj.get(e.aKey);
-				if (aList) aList.push(e);
-				else adj.set(e.aKey, [e]);
-				const bList = adj.get(e.bKey);
-				if (bList) bList.push(e);
-				else adj.set(e.bKey, [e]);
-			}
-
-			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Set used locally in function, not as reactive state
-			const visited = new Set<SubBorderEdge>();
-			for (const start of subEdges) {
-				if (visited.has(start)) continue;
-				visited.add(start);
-
-				const walk = (
-					fromKey: string,
-				): { edges: SubBorderEdge[]; endKey: string } => {
-					const out: SubBorderEdge[] = [];
-					let cur = fromKey;
-					for (;;) {
-						const candidates = adj.get(cur)?.filter((e) => !visited.has(e));
-						if (!candidates || candidates.length !== 1) break;
-						const next = candidates[0];
-						visited.add(next);
-						out.push(next);
-						cur = next.aKey === cur ? next.bKey : next.aKey;
-					}
-					return { edges: out, endKey: cur };
-				};
-
-				const forward = walk(start.bKey);
-				const backward = walk(start.aKey);
-
-				// Build the path vertex list: walk backward edges in reverse, then
-				// the start edge, then the forward edges. Track the previous vertex
-				// key to know which endpoint to push next.
-				const path: [number, number][] = [];
-				let prevKey: string;
-				if (backward.edges.length > 0) {
-					// Start from the outer end of the backward walk. The outermost
-					// backward edge has endKey as one of its endpoints — push the
-					// matching pixel position.
-					const outermost = backward.edges[backward.edges.length - 1];
-					path.push(
-						outermost.aKey === backward.endKey ? outermost.a : outermost.b,
-					);
-					prevKey = backward.endKey;
-					for (let k = backward.edges.length - 1; k >= 0; k--) {
-						const e = backward.edges[k];
-						if (e.aKey === prevKey) {
-							path.push(e.b);
-							prevKey = e.bKey;
-						} else {
-							path.push(e.a);
-							prevKey = e.aKey;
-						}
-					}
-					if (start.aKey === prevKey) {
-						path.push(start.b);
-						prevKey = start.bKey;
-					} else {
-						path.push(start.a);
-						prevKey = start.aKey;
-					}
-				} else {
-					path.push(start.a);
-					path.push(start.b);
-					prevKey = start.bKey;
-				}
-				for (const e of forward.edges) {
-					if (e.aKey === prevKey) {
-						path.push(e.b);
-						prevKey = e.bKey;
-					} else {
-						path.push(e.a);
-						prevKey = e.aKey;
-					}
-				}
-
-				const closed =
-					path.length >= 3 &&
-					Math.abs(path[0][0] - path[path.length - 1][0]) < 0.01 &&
-					Math.abs(path[0][1] - path[path.length - 1][1]) < 0.01;
-
-				let smoothed: [number, number][];
-				if (closed) {
-					const unique = path.slice(0, -1);
-					smoothed =
-						unique.length >= 4
-							? chaikinSmoothClosed(unique, NATION_BORDER_SMOOTH_ITERATIONS)
-							: unique;
-					smoothed.push(smoothed[0]);
-				} else if (path.length >= 3) {
-					smoothed = chaikinSmoothOpen(path, NATION_BORDER_SMOOTH_ITERATIONS);
-				} else {
-					smoothed = path;
-				}
-
-				subBorders.push({ path: smoothed, color, width: SUB_BORDER_WIDTH });
+			for (const path of chainAndSmooth(
+				subEdges,
+				NATION_BORDER_SMOOTH_ITERATIONS,
+			)) {
+				subBorders.push({ path, color, width: SUB_BORDER_WIDTH });
 			}
 		}
 
@@ -1600,134 +1614,182 @@
 	const RIVER_SMOOTH_ITERATIONS = 3;
 
 	function computeRivers(mapTiles: MapTile[]): RiverSegment[] {
-		interface RiverEdge {
-			a: [number, number];
-			b: [number, number];
-			aKey: string;
-			bKey: string;
-		}
-
 		// Collect every flagged river edge as an undirected segment.
-		const edges: RiverEdge[] = [];
+		const edges: ChainEdge[] = [];
 		for (const tile of mapTiles) {
 			if (!tile.river_se && !tile.river_sw && !tile.river_w) continue;
 			const [cx, cy] = hexToPixel(tile.x, tile.y);
 			const verts = hexPolygon(cx, cy);
-			const add = (a: [number, number], b: [number, number]) =>
-				edges.push({ a, b, aKey: vertexKey(a), bKey: vertexKey(b) });
-			if (tile.river_se) add(verts[2], verts[3]);
-			if (tile.river_sw) add(verts[3], verts[4]);
-			if (tile.river_w) add(verts[4], verts[5]);
+			if (tile.river_se) edges.push(chainEdge(verts[2], verts[3]));
+			if (tile.river_sw) edges.push(chainEdge(verts[3], verts[4]));
+			if (tile.river_w) edges.push(chainEdge(verts[4], verts[5]));
 		}
 
-		// Chain edges into polylines and Chaikin-smooth so they read as flowing
-		// waterways rather than angular hex fragments. Same branch-aware
-		// undirected walk as the city sub-borders: from each unvisited edge,
-		// walk both directions and stop at any vertex that isn't exactly one
-		// unvisited neighbour (a junction where rivers meet, or a terminal).
+		// Chained and smoothed so they read as flowing waterways rather than
+		// angular hex fragments.
+		return chainAndSmooth(edges, RIVER_SMOOTH_ITERATIONS).map((path) => ({
+			path,
+		}));
+	}
+
+	interface RoadSegment {
+		path: [number, number][];
+	}
+
+	// Roads follow the game's own renderer, `RoadRenderer.UpdateTileAssets` in
+	// the client: a tile draws its road under `Tile.shouldDrawRoad` (Tile.cs:9501)
+	// and an edge connects under `Tile.shouldDrawRoadConnection` (Tile.cs:9517).
+	// It draws a segment from centre to centre between two road tiles, a segment
+	// from the centre to the edge for every other connection, and a loop on a
+	// tile with none. One departure: an edge to any urban tile connects, where
+	// the game needs that tile to carry a road or to win a seeded pick. Water
+	// takes the game's own seeded pick (see `winsWaterPick`).
+	//
+	// The segments are then chained and smoothed like the rivers, so a road
+	// curves through a tile centre rather than turning at it.
+	const ROAD_RGBA: [number, number, number, number] = [244, 239, 230, 51];
+	// In world units, so a road keeps its share of the hex at every zoom the
+	// way the sprites do. A hex is HEX_H_SPACING (199) across.
+	const ROAD_WIDTH = 1;
+	const ROAD_SMOOTH_ITERATIONS = 3;
+	// The loop's radius as a share of the hex's, so it is foreshortened the way
+	// the hex is.
+	const ROAD_LOOP_SCALE = 0.25;
+	const ROAD_LOOP_POINTS = 16;
+	// The game walks a tile's edges NW, NE, E, SE, SW, W; these are those edges
+	// as indices into hexNeighbors' [NE, E, SE, SW, W, NW]. The order decides
+	// which edge of a river run carries that run's one segment.
+	const ROAD_EDGE_ORDER = [5, 0, 1, 2, 3, 4];
+
+	// `RandomStruct.Next` (the game's Mohawk.SystemCore): one step of its
+	// generator from `seed`, wrapping as C#'s ulong does, then the bits above
+	// the low 16 modulo `range`.
+	function gameRandomNext(seed: bigint, range: number): number {
+		const s = seed === 0n ? (1n << 64n) - 1n : seed;
+		const q = s / 127773n;
+		const next = BigInt.asUintN(64, 16807n * (s - q * 127773n) - 2836n * q);
+		return Number((next >> 16n) % BigInt(range));
+	}
+
+	function computeRoads(mapTiles: MapTile[]): RoadSegment[] {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map used locally in function, not as reactive state
-		const adj = new Map<string, RiverEdge[]>();
-		for (const e of edges) {
-			const aList = adj.get(e.aKey);
-			if (aList) aList.push(e);
-			else adj.set(e.aKey, [e]);
-			const bList = adj.get(e.bKey);
-			if (bList) bList.push(e);
-			else adj.set(e.bKey, [e]);
-		}
+		const tileMap = new Map<string, MapTile>();
+		for (const t of mapTiles) tileMap.set(`${t.x},${t.y}`, t);
 
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Set used locally in function, not as reactive state
-		const visited = new Set<RiverEdge>();
-		const segments: RiverSegment[] = [];
-		for (const start of edges) {
-			if (visited.has(start)) continue;
-			visited.add(start);
+		// TERRAIN_URBAN is the one terrain with bRoadFree, which shouldDrawRoad
+		// turns away. No improvement sets it.
+		const drawsRoad = (t: MapTile | undefined): boolean =>
+			t != null && t.has_road && t.terrain !== "TERRAIN_URBAN";
+		// TERRAIN_WATER is the one terrain with bWater.
+		const isWater = (t: MapTile | undefined): boolean =>
+			t?.terrain === "TERRAIN_WATER";
 
-			const walk = (
-				fromKey: string,
-			): { edges: RiverEdge[]; endKey: string } => {
-				const out: RiverEdge[] = [];
-				let cur = fromKey;
-				for (;;) {
-					const candidates = adj.get(cur)?.filter((e) => !visited.has(e));
-					if (!candidates || candidates.length !== 1) break;
-					const next = candidates[0];
-					visited.add(next);
-					out.push(next);
-					cur = next.aKey === cur ? next.bKey : next.aKey;
-				}
-				return { edges: out, endKey: cur };
+		const edges: ChainEdge[] = [];
+		const loops: RoadSegment[] = [];
+		for (const tile of mapTiles) {
+			if (!drawsRoad(tile)) continue;
+			const centre = hexToPixel(tile.x, tile.y);
+			const verts = hexPolygon(centre[0], centre[1]);
+			const neighbors = hexNeighbors(tile.x, tile.y).map(([nx, ny]) =>
+				tileMap.get(`${nx},${ny}`),
+			);
+			// A river on edge i. This tile flags its SE/SW/W edges; the other
+			// three are the facing neighbour's flags (see computeRivers).
+			const river = [
+				neighbors[0]?.river_sw ?? false,
+				neighbors[1]?.river_w ?? false,
+				tile.river_se,
+				tile.river_sw,
+				tile.river_w,
+				neighbors[5]?.river_se ?? false,
+			];
+			// `shouldDrawRoadConnection` joins a road to water on one edge per
+			// run of water around the tile. Edge i's run extends up to 3 edges
+			// clockwise and 4 anticlockwise while the neighbour is water. The
+			// road connects on edge i when the tile's seed picks i's neighbour
+			// from the run sorted by tile id. Sea water counts because
+			// ROADS_CONNECT_SALT_WATER_NETWORK is 1. The game also asks that the
+			// run share one area, and every unbroken run of water around a hex
+			// does: tiles next to each other around a hex are adjacent, and an
+			// area is a connected body of water (`Game.buildAreas`). Its check for
+			// a road or city in the run never fires on water. A blob from before
+			// 2.34.0 has no seed, so no water edge connects.
+			const winsWaterPick = (i: number): boolean => {
+				if (tile.init_seed == null) return false;
+				const run = [neighbors[i]];
+				for (let k = 1; k <= 3 && isWater(neighbors[(i + k) % 6]); k++)
+					run.push(neighbors[(i + k) % 6]);
+				for (let k = 1; k <= 4 && isWater(neighbors[(i - k + 12) % 6]); k++)
+					run.push(neighbors[(i - k + 12) % 6]);
+				// A tile's id is y * width + x, so (y, x) order is id order.
+				run.sort((a, b) => a!.y - b!.y || a!.x - b!.x);
+				const pick = gameRandomNext(BigInt(tile.init_seed), run.length);
+				return run[pick] === neighbors[i];
+			};
+			const connects = neighbors.map(
+				(n, i) =>
+					river[i] ||
+					drawsRoad(n) ||
+					(n != null && (n.is_city_center || n.terrain === "TERRAIN_URBAN")) ||
+					(isWater(n) && winsWaterPick(i)),
+			);
+
+			// `MarkRiverDirections`: a connection across a river edge stands for
+			// the whole run of river edges it sits in, so the run draws nothing
+			// more.
+			const drawn = [false, false, false, false, false, false];
+			const markRiverRun = (start: number) => {
+				for (let k = 0; k < 6 && river[(start + k) % 6]; k++)
+					drawn[(start + k) % 6] = true;
+				for (let k = 0; k < 6 && river[(start - k + 6) % 6]; k++)
+					drawn[(start - k + 6) % 6] = true;
+			};
+			const toEdge = (i: number) => {
+				const [a, b] = [verts[i], verts[i + 1]];
+				edges.push(chainEdge(centre, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]));
+				drawn[i] = true;
+				markRiverRun(i);
 			};
 
-			const forward = walk(start.bKey);
-			const backward = walk(start.aKey);
-
-			// Assemble the ordered vertex list: backward edges in reverse, then
-			// the start edge, then forward edges, tracking the previous vertex
-			// key to know which endpoint to append next.
-			const path: [number, number][] = [];
-			let prevKey: string;
-			if (backward.edges.length > 0) {
-				const outermost = backward.edges[backward.edges.length - 1];
-				path.push(
-					outermost.aKey === backward.endKey ? outermost.a : outermost.b,
-				);
-				prevKey = backward.endKey;
-				for (let k = backward.edges.length - 1; k >= 0; k--) {
-					const e = backward.edges[k];
-					if (e.aKey === prevKey) {
-						path.push(e.b);
-						prevKey = e.bKey;
-					} else {
-						path.push(e.a);
-						prevKey = e.aKey;
-					}
-				}
-				if (start.aKey === prevKey) {
-					path.push(start.b);
-					prevKey = start.bKey;
-				} else {
-					path.push(start.a);
-					prevKey = start.aKey;
-				}
-			} else {
-				path.push(start.a);
-				path.push(start.b);
-				prevKey = start.bKey;
+			// Road neighbours first, then cities, then every other connection.
+			for (const i of ROAD_EDGE_ORDER) {
+				const n = neighbors[i];
+				if (n === undefined || !drawsRoad(n)) continue;
+				drawn[i] = true;
+				markRiverRun(i);
+				// Each pair draws once, from the tile that sorts first.
+				if (n.x > tile.x || (n.x === tile.x && n.y > tile.y))
+					edges.push(chainEdge(centre, hexToPixel(n.x, n.y)));
 			}
-			for (const e of forward.edges) {
-				if (e.aKey === prevKey) {
-					path.push(e.b);
-					prevKey = e.bKey;
-				} else {
-					path.push(e.a);
-					prevKey = e.aKey;
-				}
+			for (const i of ROAD_EDGE_ORDER) {
+				const n = neighbors[i];
+				if (n?.is_city_center && !drawsRoad(n)) toEdge(i);
+			}
+			for (const i of ROAD_EDGE_ORDER) {
+				if (connects[i] && !drawn[i]) toEdge(i);
 			}
 
-			const closed =
-				path.length >= 3 &&
-				Math.abs(path[0][0] - path[path.length - 1][0]) < 0.01 &&
-				Math.abs(path[0][1] - path[path.length - 1][1]) < 0.01;
-
-			let smoothed: [number, number][];
-			if (closed) {
-				const unique = path.slice(0, -1);
-				smoothed =
-					unique.length >= 4
-						? chaikinSmoothClosed(unique, RIVER_SMOOTH_ITERATIONS)
-						: unique;
-				smoothed.push(smoothed[0]);
-			} else if (path.length >= 3) {
-				smoothed = chaikinSmoothOpen(path, RIVER_SMOOTH_ITERATIONS);
-			} else {
-				smoothed = path;
+			if (!connects.some(Boolean)) {
+				const rx = HEX_RADIUS_X * ROAD_LOOP_SCALE;
+				const ry = HEX_RADIUS_Y * ROAD_LOOP_SCALE;
+				const loop: [number, number][] = [];
+				for (let k = 0; k <= ROAD_LOOP_POINTS; k++) {
+					const angle = (2 * Math.PI * k) / ROAD_LOOP_POINTS;
+					loop.push([
+						centre[0] + rx * Math.cos(angle),
+						centre[1] + ry * Math.sin(angle),
+					]);
+				}
+				loops.push({ path: loop });
 			}
-
-			segments.push({ path: smoothed });
 		}
 
-		return segments;
+		return [
+			...chainAndSmooth(edges, ROAD_SMOOTH_ITERATIONS).map((path) => ({
+				path,
+			})),
+			...loops,
+		];
 	}
 
 	// Memoized derivatives — recomputed only when `tiles` change, not on
@@ -1746,6 +1808,15 @@
 		if (import.meta.env.DEV) console.time("computeRivers");
 		const result = computeRivers(tiles);
 		if (import.meta.env.DEV) console.timeEnd("computeRivers");
+		return result;
+	});
+	// Final turn only: the save writes a bare `<Road/>` with no turn it was
+	// built, so no earlier turn has a road network to draw.
+	const roads = $derived.by<RoadSegment[]>(() => {
+		if (!isFinalTurn || tiles.length === 0) return [];
+		if (import.meta.env.DEV) console.time("computeRoads");
+		const result = computeRoads(tiles);
+		if (import.meta.env.DEV) console.timeEnd("computeRoads");
 		return result;
 	});
 
@@ -1850,6 +1921,9 @@
 
 		deck = new Deck({
 			canvas: deckCanvas,
+			// The road layer draws each pixel once through the stencil, and a
+			// WebGL canvas has a stencil buffer only when the context asks for one.
+			deviceProps: { webgl: { stencil: true } },
 			width,
 			height: canvasHeight,
 			useDevicePixels: true,
@@ -1985,6 +2059,7 @@
 		if (!t3d || !ibm) return null;
 		const political = politicalData;
 		const riv = rivers;
+		const rds = roads;
 		const pol = showPolitical;
 		const unitsOn = unitsVisible;
 
@@ -2184,6 +2259,30 @@
 				capRounded: true,
 				pickable: false,
 			}),
+			// Over the rivers, so a road that crosses one stays continuous.
+			new PathLayer<RoadSegment>({
+				id: "roads",
+				data: rds,
+				getPath: (d: RoadSegment) => d.path,
+				getColor: ROAD_RGBA,
+				getWidth: ROAD_WIDTH,
+				widthUnits: "common",
+				widthMinPixels: 1,
+				jointRounded: true,
+				capRounded: true,
+				pickable: false,
+				// Translucent paths that meet at a tile centre would each draw
+				// their own end over it and leave a brighter dot. The first road
+				// fragment on a pixel passes and raises its stencil from 0, so
+				// every later one there fails. luma.gl compares against 0, and
+				// deck.gl clears the stencil to 0 every frame.
+				parameters: {
+					stencilCompare: "equal",
+					stencilPassOperation: "increment-clamp",
+					stencilFailOperation: "keep",
+					stencilDepthFailOperation: "keep",
+				},
+			}),
 			new PathLayer<NationBorder>({
 				id: "political-sub-borders",
 				data: political.subBorders,
@@ -2311,6 +2410,7 @@
 		void tiles;
 		void politicalData;
 		void rivers;
+		void roads;
 		void showPolitical;
 		void showUnits;
 		void isFinalTurn;
