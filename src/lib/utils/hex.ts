@@ -38,3 +38,17 @@ export function hexNeighbors(x: number, y: number): [number, number][] {
 		[x - 1, y + 1], // NW
 	];
 }
+
+export type TileLookup<T> = (x: number, y: number) => T | undefined;
+
+/**
+ * Looks tiles up by (x, y), the coordinates `hexNeighbors` returns. A
+ * coordinate off the map finds nothing.
+ */
+export function tileLookup<T extends { x: number; y: number }>(
+	tiles: Iterable<T>,
+): TileLookup<T> {
+	const byCoord = new Map<string, T>();
+	for (const t of tiles) byCoord.set(`${t.x},${t.y}`, t);
+	return (x, y) => byCoord.get(`${x},${y}`);
+}

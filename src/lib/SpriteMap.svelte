@@ -27,7 +27,8 @@
 		familyForOwner,
 		tribeCrestKey,
 	} from "$lib/game-detail/helpers";
-	import { hexNeighbors } from "$lib/utils/hex";
+	import { hexNeighbors, tileLookup, type TileLookup } from "$lib/utils/hex";
+	import { gameRandomNext } from "$lib/utils/game-random";
 	import { circularPng } from "$lib/utils/circular-image";
 	import MapTooltip from "$lib/MapTooltip.svelte";
 	import MapCityBanners, {
@@ -1365,13 +1366,13 @@
 	// stroke colour for a group, or null to drop it.
 	function buildTerritoryOutline(opts: {
 		mapTiles: MapTile[];
-		tileMap: Map<string, MapTile>;
+		tileAt: TileLookup<MapTile>;
 		vertexMap: Map<string, MapTile[]>;
 		keyOf: TerritoryKeyFn;
 		colorFor: TerritoryColorFn;
 		width: number;
 	}): NationBorder[] {
-		const { mapTiles, tileMap, vertexMap, keyOf, colorFor, width } = opts;
+		const { mapTiles, tileAt, vertexMap, keyOf, colorFor, width } = opts;
 
 		interface BoundaryEdge {
 			source: [number, number];
@@ -1422,7 +1423,7 @@
 
 			for (let i = 0; i < 6; i++) {
 				const [nx, ny] = neighbors[i];
-				const neighbor = tileMap.get(`${nx},${ny}`);
+				const neighbor = tileAt(nx, ny);
 				if (neighbor && keyOf(neighbor) === key) continue;
 				const src = insetPos[i];
 				const dst = insetPos[(i + 1) % 6];
@@ -1483,9 +1484,7 @@
 		// one no player holds. The colour no longer varies by tribe.
 		unownedCityTribes: ReadonlyMap<string, string>,
 	): PoliticalData {
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map used locally in function, not as reactive state
-		const tileMap = new Map<string, MapTile>();
-		for (const t of mapTiles) tileMap.set(`${t.x},${t.y}`, t);
+		const tileAt = tileLookup(mapTiles);
 
 		// Per-vertex list of meeting tiles, so adjacent same-nation tiles converge
 		// on the same inset position at shared corners. Adjacent tiles' boundary
@@ -1507,7 +1506,7 @@
 		// nation's civ colour. Nations without a known colour are skipped.
 		const borders = buildTerritoryOutline({
 			mapTiles,
-			tileMap,
+			tileAt,
 			vertexMap,
 			keyOf: (t) =>
 				t.owner_nation && getCivilizationColor(t.owner_nation)
@@ -1525,7 +1524,7 @@
 		// gives.
 		const unownedCityBorders = buildTerritoryOutline({
 			mapTiles,
-			tileMap,
+			tileAt,
 			vertexMap,
 			keyOf: (t) =>
 				!t.owner_nation && t.owner_city && unownedCityTribes.has(t.owner_city)
@@ -1550,7 +1549,7 @@
 			const neighbors = hexNeighbors(tile.x, tile.y);
 			for (let i = 0; i < 6; i++) {
 				const [nx, ny] = neighbors[i];
-				const neighbor = tileMap.get(`${nx},${ny}`);
+				const neighbor = tileAt(nx, ny);
 				if (
 					neighbor &&
 					neighbor.owner_nation === nationKey &&
@@ -1661,20 +1660,8 @@
 	// which edge of a river run carries that run's one segment.
 	const ROAD_EDGE_ORDER = [5, 0, 1, 2, 3, 4];
 
-	// `RandomStruct.Next` (the game's Mohawk.SystemCore): one step of its
-	// generator from `seed`, wrapping as C#'s ulong does, then the bits above
-	// the low 16 modulo `range`.
-	function gameRandomNext(seed: bigint, range: number): number {
-		const s = seed === 0n ? (1n << 64n) - 1n : seed;
-		const q = s / 127773n;
-		const next = BigInt.asUintN(64, 16807n * (s - q * 127773n) - 2836n * q);
-		return Number((next >> 16n) % BigInt(range));
-	}
-
 	function computeRoads(mapTiles: MapTile[]): RoadSegment[] {
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map used locally in function, not as reactive state
-		const tileMap = new Map<string, MapTile>();
-		for (const t of mapTiles) tileMap.set(`${t.x},${t.y}`, t);
+		const tileAt = tileLookup(mapTiles);
 
 		// TERRAIN_URBAN is the one terrain with bRoadFree, which shouldDrawRoad
 		// turns away. No improvement sets it.
@@ -1691,7 +1678,7 @@
 			const centre = hexToPixel(tile.x, tile.y);
 			const verts = hexPolygon(centre[0], centre[1]);
 			const neighbors = hexNeighbors(tile.x, tile.y).map(([nx, ny]) =>
-				tileMap.get(`${nx},${ny}`),
+				tileAt(nx, ny),
 			);
 			// A river on edge i. This tile flags its SE/SW/W edges; the other
 			// three are the facing neighbour's flags (see computeRivers).
