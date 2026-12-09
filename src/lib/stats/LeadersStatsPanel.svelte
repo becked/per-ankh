@@ -9,9 +9,9 @@
 	//
 	// Order is deliberate. The starting-archetype bar comes first because it is
 	// the chart that already existed and the one the home card teases, and the
-	// every-leader bar sits directly under it in the same unit — so "Tactician
-	// dominates" and "Tactician dominates the opening" are read against each
-	// other rather than on separate tabs.
+	// every-leader bar comes next in the same unit — so "Tactician dominates"
+	// and "Tactician dominates the opening" are read against each other rather
+	// than on separate tabs.
 
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import LeaderArchetypesPanel from "./LeaderArchetypesPanel.svelte";

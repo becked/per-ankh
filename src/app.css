@@ -243,9 +243,9 @@ body {
  * width before the 12rem tracks either side of it do: as a minmax() it would
  * share free space with them equally and start narrowing at 120rem.
  *
- * The grid is also the `page` size container, so a section's wide-screen
- * layout keys off the width it actually has (`@wide/page:`), gutters and
- * scrollbar already taken out.
+ * The grid is also the `page` size container, so a section can key a
+ * wide-screen layout off the width it actually has (`@wide/page:`), gutters
+ * and scrollbar already taken out.
  *
  * Every track's minimum is 0, so a child's content cannot widen its track.
  * A grid item spanning only such tracks gets no content-based minimum size,

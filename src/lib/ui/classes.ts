@@ -193,3 +193,9 @@ export const TABLE_CELL_TD_CLASS =
 // over the row.
 export const CHART_GRID_CLASS =
 	"grid grid-cols-[repeat(auto-fit,minmax(min(100%,48rem),1fr))] gap-x-6";
+
+// ─── Row card grid ───────────────────────────────────────────────────
+//
+// A list page's row cards (/challenges, /tournaments): one a row, then two a
+// row on a wide display, each still wider than the stat row inside it needs.
+export const ROW_CARD_GRID_CLASS = "grid gap-3 @wide/page:grid-cols-2";

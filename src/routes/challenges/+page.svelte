@@ -3,6 +3,7 @@
 	import ChallengeRowCard from "$lib/challenges/ChallengeRowCard.svelte";
 	import type { PageData } from "./$types";
 	import PageLayout from "$lib/ui/PageLayout.svelte";
+	import { ROW_CARD_GRID_CLASS } from "$lib/ui/classes";
 
 	let { data }: { data: PageData } = $props();
 
@@ -50,9 +51,7 @@
 								</span>
 								<div class="h-px flex-1 bg-tan opacity-30"></div>
 							</div>
-							<!-- Two cards a row on a wide display, each still wider than
-							     the stat row inside it needs. -->
-							<div class="grid gap-3 @wide/page:grid-cols-2">
+							<div class={ROW_CARD_GRID_CLASS}>
 								{#each group.items as challenge (challenge.challenge_id)}
 									<ChallengeRowCard {challenge} />
 								{/each}

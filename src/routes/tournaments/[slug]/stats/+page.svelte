@@ -385,8 +385,9 @@
 					{/if}
 				</section>
 
-				<!-- The bar above counts one leader per seat; this one counts all of
-			     them, in the same unit, so the two read against each other. -->
+				<!-- The bar before this one counts one leader per seat; this one
+				     counts all of them, in the same unit, so the two read against
+				     each other. -->
 				<section class="mb-8">
 					<h2 class="mb-3 text-base font-bold text-tan">Leader archetypes</h2>
 					<LeaderArchetypesPanel bundle={data.games} />

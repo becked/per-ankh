@@ -10,9 +10,11 @@
 	//         own.
 	//
 	// `track` picks it for every child. A section with a layout of its own for
-	// the extra width usually keys it off the `page` container this grid also
-	// is (`@wide/page:` in Tailwind). A route skeleton uses this component
-	// with its page's track, so it matches the page at every width.
+	// the extra width keys it off a size container. That is either the `page`
+	// container this grid also is (`@wide/page:` in Tailwind) or a closer
+	// `@container` (`@wide:`). A chart grid (CHART_GRID_CLASS) needs neither,
+	// because it fits its columns to its own width. A route skeleton uses this
+	// component with its page's track, so it matches the page at every width.
 	import type { Snippet } from "svelte";
 
 	let {
