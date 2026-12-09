@@ -158,6 +158,7 @@
 	<div
 		class="match-row"
 		class:row-active={highlightedSlot !== null && slotId === highlightedSlot}
+		class:beside-num={side === "a" && match.match_number != null}
 		data-slot-id={slotId}
 		data-round={round}
 	>
@@ -277,6 +278,13 @@
 		gap: 0.3rem;
 		min-width: 0;
 		flex: 0 1 auto;
+	}
+
+	/* The match number sits over the first row's right end. That row stops
+	   short of it by the number's width plus the row's gap, so a long name
+	   ellipsizes before the number instead of running under it. */
+	.match-row.beside-num .slot-hit {
+		margin-right: 1.45rem;
 	}
 
 	.slot {
