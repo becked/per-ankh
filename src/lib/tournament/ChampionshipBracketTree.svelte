@@ -41,6 +41,11 @@
 	const VERTICAL: Geometry = { matchW: 192, colGap: 64 };
 	const TWO_SIDED: Geometry = { matchW: 168, colGap: 40 };
 
+	// The widest the bracket can be drawn without scrolling sideways: the full
+	// page track's 120rem (`.page-tracks`, src/app.css), less the championship
+	// panel's 1rem padding on each side (routes/tournaments/[slug]/+page.svelte).
+	const MAX_BRACKET_W = 1888;
+
 	// Live (current-occupant) lookup maps used as fall-through for pending
 	// matches and for synthesized placeholder cells in unreported rounds.
 	const liveLabelBySlot = $derived.by(() => {
@@ -308,14 +313,22 @@
 	}
 
 	const vertical = $derived(layoutBracket(fullRounds, false, VERTICAL));
-	const twoSided = $derived(layoutBracket(fullRounds, true, TWO_SIDED));
+	// A two-sided bracket wider than the page can ever give it, 64 seats and
+	// up, keeps the vertical layout on wide displays too. `twoSided` is then
+	// the vertical layout, so the CSS switch picks the same positions at
+	// every size.
+	const twoSided = $derived.by(() => {
+		const layout = layoutBracket(fullRounds, true, TWO_SIDED);
+		return layout.width <= MAX_BRACKET_W ? layout : vertical;
+	});
 </script>
 
 {#if bracket.rounds.length === 0}
 	<p class="empty">The championship bracket hasn't started yet.</p>
 {:else}
 	<!-- Both layouts are positioned up front, and the page's `wide` container
-	     size picks one in CSS: vertical below it, two-sided at and above it.
+	     size picks one in CSS: vertical below it, two-sided at and above it
+	     when the bracket fits two-sided.
 	     The cards render once and only their position switches, so the page's
 	     `[data-match-id]` popover anchor always finds the card on screen, and
 	     the server draws the right layout before hydration. -->
