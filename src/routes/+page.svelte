@@ -307,15 +307,11 @@
 				On mobile the grid stacks in DOM order; `order` utilities lift the
 				guides and videos above the long games feed there, while
 				`lg:order-*` restores the desktop left→right arrangement.
-
-				On a wide display the row is three columns: the games feed, then
-				guides and videos side by side rather than stacked, so each card
-				stays about the width it has at the 96rem track.
 			-->
-			<div class="grid gap-4 lg:grid-cols-2 lg:@wide/page:grid-cols-3">
+			<div class="grid gap-4 lg:grid-cols-2">
 				<Panel
 					title="Recent Games"
-					class={`order-2 lg:order-1 ${hasRightColumn ? "" : "lg:col-span-2 lg:@wide/page:col-span-3"}`}
+					class={`order-2 lg:order-1 ${hasRightColumn ? "" : "lg:col-span-2"}`}
 				>
 					{#if data.recentGames.length === 0}
 						<p class="text-sm text-tan opacity-70">
@@ -326,7 +322,7 @@
 						<div
 							class={hasRightColumn
 								? "grid grid-cols-1 gap-3"
-								: "grid grid-cols-2 gap-3 @wide/page:grid-cols-3"}
+								: "grid grid-cols-2 gap-3"}
 						>
 							{#each data.recentGames as game (game.game_id)}
 								<RecentSaveCard {game} />
@@ -346,9 +342,7 @@
 				handles the responsive grid).
 				-->
 				{#if hasRightColumn}
-					<div
-						class="order-1 flex flex-col gap-4 self-start @wide/page:col-span-2 @wide/page:grid @wide/page:auto-cols-fr @wide/page:grid-flow-col @wide/page:items-start lg:order-2"
-					>
+					<div class="order-1 flex flex-col gap-4 self-start lg:order-2">
 						{#if hasGuides}
 							<GuidesPanel guides={data.guides} />
 						{/if}
