@@ -26,6 +26,8 @@ export type Pass = "anon" | "auth";
 //   ownGuideId        the signed-in user's most recently edited guide, which
 //                     the editor is captured on. Null when they have none,
 //                     which drops the editor.
+//   challengeNumber   the challenge the challenge page is captured on. Null
+//                     when local D1 has none, which drops that page.
 export interface ReviewIds {
 	gameId: string;
 	userId: string;
@@ -34,6 +36,7 @@ export interface ReviewIds {
 	screenshotGameId: string | null;
 	guideSlug: string | null;
 	ownGuideId: string | null;
+	challengeNumber: number | null;
 }
 
 // One (pass × page × tab) capture at one breakpoint. Exactly one of `buf`,

@@ -22,6 +22,7 @@
 	import { DISCORD_SIGN_IN_BTN } from "$lib/ui/classes";
 	import Panel from "$lib/ui/Panel.svelte";
 	import type { PageData } from "./$types";
+	import PageLayout from "$lib/ui/PageLayout.svelte";
 
 	let { data }: { data: PageData } = $props();
 
@@ -62,7 +63,7 @@
 
 <main class="isolate flex flex-1 flex-col overflow-hidden">
 	<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
-		<div class="mx-auto max-w-screen-2xl">
+		<PageLayout track="full">
 			<!--
 			The call to action, on one narrow full-width row: the pitch on the left,
 			the action on the right, stacking on mobile. Both viewers get the band —
@@ -353,6 +354,6 @@
 					</div>
 				{/if}
 			</div>
-		</div>
+		</PageLayout>
 	</div>
 </main>

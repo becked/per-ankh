@@ -1011,7 +1011,7 @@
 	     four unit types beside one with twelve holds the gap its neighbour's
 	     rows opened. Columns pack each card under the last instead.
 	     break-inside-avoid keeps a nation whole. -->
-	<div class="gap-4 lg:columns-2">
+	<div class="gap-4 lg:columns-2 lg:@wide:columns-3">
 		{#each nationCards as card (card.player.playerId)}
 			<div
 				class="mb-4 break-inside-avoid rounded-lg p-4"

@@ -6,7 +6,11 @@
 
 	import { Toolbar } from "bits-ui";
 	import ChartContainer from "$lib/ChartContainer.svelte";
-	import { STICKY_TOOLBAR_CLASS, TOGGLE_ITEM_CLASS } from "$lib/ui/classes";
+	import {
+		CHART_GRID_CLASS,
+		STICKY_TOOLBAR_CLASS,
+		TOGGLE_ITEM_CLASS,
+	} from "$lib/ui/classes";
 	import type { ChartBundleCore } from "./types";
 	import { YIELD_SERIES, yieldChartOption } from "./charts/yields";
 
@@ -121,17 +125,19 @@
 		{/if}
 	</Toolbar.Root>
 
-	{#each drawable as ys (ys.key)}
-		<ChartContainer
-			option={yieldChartOption(bundle, ys.key, ys.label, {
-				mode,
-				showBand,
-				showCount,
-				split,
-				countLabel,
-			})}
-			height="400px"
-			title={ys.label}
-		/>
-	{/each}
+	<div class={CHART_GRID_CLASS}>
+		{#each drawable as ys (ys.key)}
+			<ChartContainer
+				option={yieldChartOption(bundle, ys.key, ys.label, {
+					mode,
+					showBand,
+					showCount,
+					split,
+					countLabel,
+				})}
+				height="400px"
+				title={ys.label}
+			/>
+		{/each}
+	</div>
 {/if}

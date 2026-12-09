@@ -13,12 +13,31 @@ import { settle, shoot } from "../lib/page-capture";
 import type { Breakpoint, CaptureRecord, Pass, ReviewIds } from "./types";
 
 // Captured at deviceScaleFactor 1, so the JPEG is the screen's CSS-pixel
-// width — small enough to commit, sharp enough for the lightbox to read type.
+// width. That keeps the files small and still sharp enough for the lightbox
+// to read type.
+// Tablet landscape is 1024 wide, where Tailwind's `lg:` variants switch on, so
+// it shows those layouts at their narrowest. Mobile is the iPhone SE and mini
+// width, narrower than the 390 of most recent iPhones.
+// Desktop is 1080p, the most common desktop display. Its pages pass the `wide`
+// container size (tailwind.config.js), so it shows the wide-screen layouts
+// with less room than Wide gives them. Wide is a 27-inch 2560×1440 display at
+// 100% scaling.
 export const BREAKPOINTS: Breakpoint[] = [
-	{ id: "desktop", label: "Desktop", width: 1440, height: 900 },
+	{ id: "mobile", label: "Mobile", width: 375, height: 812 },
 	{ id: "tablet", label: "Tablet", width: 768, height: 1024 },
-	{ id: "mobile", label: "Mobile", width: 390, height: 844 },
+	{
+		id: "tablet-landscape",
+		label: "Tablet landscape",
+		width: 1024,
+		height: 768,
+	},
+	{ id: "laptop", label: "Laptop", width: 1440, height: 900 },
+	{ id: "desktop", label: "Desktop", width: 1920, height: 1080 },
+	{ id: "wide", label: "Wide", width: 2560, height: 1440 },
 ];
+
+// The breakpoint the viewer opens on: Desktop, the most common display.
+export const DEFAULT_BREAKPOINT_ID = "desktop";
 
 interface GameTab {
 	label: string;
@@ -75,6 +94,23 @@ const USER_TABS: { label: string; param: string; optional?: boolean }[] = [
 	{ label: "Stats", param: "stats" },
 	{ label: "Achievements", param: "achievements", optional: true },
 ];
+
+// A tournament's views, in the order TournamentViewTabs renders them. Each is
+// its own route under the [slug] layout, so we navigate by URL. Videos is in
+// the toggle only when the tournament has a playlist, and its route still
+// answers a direct visit with an empty archive. It is `optional` for USER_TABS'
+// reason: without the check, that empty state would be filed under Videos.
+//
+// Matches is captured on its All view rather than its default, Upcoming.
+// Stats opens on its Matches category, a table. Players is captured instead,
+// because its charts sit in CHART_GRID_CLASS, which the wide breakpoints change.
+const TOURNAMENT_VIEWS: { label: string; path: string; optional?: boolean }[] =
+	[
+		{ label: "Overview", path: "" },
+		{ label: "Matches", path: "/matches?view=all" },
+		{ label: "Stats", path: "/stats?category=players" },
+		{ label: "Videos", path: "/videos", optional: true },
+	];
 
 // /admin's tabs, in the order its Tabs.List renders them. Clicked rather than
 // navigated to, because the page holds the selection in client state
@@ -437,6 +473,58 @@ async function captureUserProfile(
 	return recs;
 }
 
+// Tournament detail — one record per view. The views are URL-driven like the
+// profile's tabs. Readiness is the view toggle in the [slug] layout's header,
+// which every view renders.
+async function captureTournament(
+	page: Page,
+	baseUrl: string,
+	pass: Pass,
+	tournamentSlug: string,
+	state: string,
+): Promise<CaptureRecord[]> {
+	const base = { pass, page: "tournament-detail", state };
+	const recs: CaptureRecord[] = [];
+	for (const { label, path, optional } of TOURNAMENT_VIEWS) {
+		const id = `${pass}__tournament-detail__${slug(label)}`;
+		const route = `/tournaments/${tournamentSlug}${path}`;
+		const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: "load" });
+		const landedPath = new URL(page.url()).pathname;
+		const views = page.getByRole("navigation", { name: "Tournament views" });
+		const ready = await views
+			.waitFor({ state: "visible", timeout: 10_000 })
+			.then(() => true)
+			.catch(() => false);
+		if (ready && optional) {
+			const link = views.getByRole("link", { name: label, exact: true });
+			if ((await link.count()) === 0) continue;
+		}
+		if (!resp || !resp.ok() || !ready || landedPath !== route.split("?")[0]) {
+			recs.push({
+				...base,
+				id,
+				tab: label,
+				route,
+				title: label,
+				error: `Tournament ${label} unavailable (beta gate or missing) (status ${
+					resp ? resp.status() : "none"
+				}, landed ${landedPath})`,
+			});
+			continue;
+		}
+		await settle(page);
+		recs.push({
+			...base,
+			id,
+			tab: label,
+			route,
+			title: label,
+			buf: await shoot(page),
+		});
+	}
+	return recs;
+}
+
 // /admin — click through every tab. Yields one record per tab. Same shape as
 // game detail, for the same reason: the tabs are different jobs on one page
 // rather than one view, so a single shot of whichever one happens to be active
@@ -687,6 +775,56 @@ export async function captureAuth(
 	}
 	recs.push(
 		await captureSingle(page, baseUrl, {
+			id: "auth__challenges",
+			pass: "auth",
+			page: "challenges",
+			tab: null,
+			title: "Challenge Maps",
+			route: "/challenges",
+			state: "signed in",
+			errorHint: "Challenge list failed",
+		}),
+	);
+	if (ids.challengeNumber != null) {
+		recs.push(
+			await captureSingle(page, baseUrl, {
+				id: "auth__challenge",
+				pass: "auth",
+				page: "challenge",
+				tab: null,
+				title: `Challenge #${ids.challengeNumber}`,
+				route: `/challenges/${ids.challengeNumber}`,
+				state: "signed in",
+				errorHint: "Challenge page failed — the challenge may be gone",
+			}),
+		);
+	}
+	recs.push(
+		await captureSingle(page, baseUrl, {
+			id: "auth__stats",
+			pass: "auth",
+			page: "stats",
+			tab: null,
+			title: "Global Stats",
+			route: "/stats",
+			state: "signed in",
+			errorHint: "Global stats failed — session may not have been picked up",
+		}),
+	);
+	recs.push(
+		await captureSingle(page, baseUrl, {
+			id: "auth__stats-explore",
+			pass: "auth",
+			page: "stats-explore",
+			tab: null,
+			title: "Explore",
+			route: "/stats/explore",
+			state: "signed in",
+			errorHint: "Explore failed — session may not have been picked up",
+		}),
+	);
+	recs.push(
+		await captureSingle(page, baseUrl, {
 			id: "auth__tournaments",
 			pass: "auth",
 			page: "tournaments",
@@ -699,18 +837,27 @@ export async function captureAuth(
 	);
 	if (opts.tournamentSlug) {
 		recs.push(
-			await captureSingle(page, baseUrl, {
-				id: "auth__tournament-detail",
-				pass: "auth",
-				page: "tournament-detail",
-				tab: null,
-				title: `Tournament: ${opts.tournamentSlug}`,
-				route: `/tournaments/${opts.tournamentSlug}`,
-				state: "signed in",
-				errorHint: "Tournament detail unavailable (beta gate or missing)",
-			}),
+			...(await captureTournament(
+				page,
+				baseUrl,
+				"auth",
+				opts.tournamentSlug,
+				"signed in",
+			)),
 		);
 	}
+	recs.push(
+		await captureSingle(page, baseUrl, {
+			id: "auth__tournament-guide",
+			pass: "auth",
+			page: "tournament-guide",
+			tab: null,
+			title: "Tournament guide",
+			route: "/tournaments/guide",
+			state: "signed in",
+			errorHint: "Tournament guide failed",
+		}),
+	);
 	if (opts.isAdmin) {
 		recs.push(...(await captureAdmin(page, baseUrl, "auth")));
 	}

@@ -68,9 +68,10 @@ const PAGES: PageSpec[] = [
 	},
 ];
 
-// Desktop and mobile at ux-review's own dimensions, so a shot here reads
-// against the bundle in docs/ux-review; its middle (tablet, 768) width is
-// dropped because it mostly repeats whichever of the two it sits between.
+// Laptop and mobile at ux-review's own dimensions, so a shot here reads
+// against a local ux-review bundle. Its tablet width (768) is dropped because
+// it mostly repeats whichever of the two it sits between. Its 1024, 1920 and
+// 2560 widths are not captured here.
 //
 // These are deliberately the same two widths, not the right ones for every
 // question: #295 §4 wants 1536 and 1280 — 1920 over Windows' 1.25 and 1.5
@@ -79,8 +80,8 @@ const PAGES: PageSpec[] = [
 // bundle is what makes the two comparable; a scaling row is a second
 // capture, at a deviceScaleFactor this one doesn't vary either.
 const BREAKPOINTS: Breakpoint[] = [
-	{ id: "desktop", label: "Desktop", width: 1440, height: 900 },
-	{ id: "mobile", label: "Mobile", width: 390, height: 844 },
+	{ id: "laptop", label: "Laptop", width: 1440, height: 900 },
+	{ id: "mobile", label: "Mobile", width: 375, height: 812 },
 ];
 
 export interface CaptureOpts {

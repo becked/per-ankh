@@ -5,6 +5,7 @@ import { escapeHtml } from "$lib/utils/formatting";
 
 import { LIGHTBOX_CSS, LIGHTBOX_HTML, LIGHTBOX_JS } from "../lib/shot-lightbox";
 
+import { DEFAULT_BREAKPOINT_ID } from "./capture";
 import type { ReviewMeta, Screen } from "./types";
 
 const PASS_LABELS = {
@@ -19,8 +20,15 @@ const PAGE_LABELS: Record<string, string> = {
 	"game-screenshots": "Screenshots view",
 	"user-profile": "User profile",
 	account: "Account",
+	guide: "Guide",
+	"guide-editor": "Guide editor",
+	challenges: "Challenge Maps",
+	challenge: "Challenge",
+	stats: "Global Stats",
+	"stats-explore": "Explore",
 	tournaments: "Tournaments",
 	"tournament-detail": "Tournament detail",
+	"tournament-guide": "Tournament guide",
 	admin: "Admin",
 	redirects: "Redirect routes",
 };
@@ -44,6 +52,9 @@ export function renderReadme({ meta, screens }: Bundle): string {
 				: "") +
 			(meta.ids.guideSlug
 				? ` · guide page on \`/guides/${meta.ids.guideSlug}\``
+				: "") +
+			(meta.ids.challengeNumber != null
+				? ` · challenge page on \`/challenges/${meta.ids.challengeNumber}\``
 				: "") +
 			".\n",
 	);
@@ -189,7 +200,7 @@ const PASS_LABEL = {
 const PAGE_LABEL = ${JSON.stringify(PAGE_LABELS)};
 const order = DATA.screens.map((s) => s.id);
 let curId = order[0];
-let curBp = DATA.breakpoints[0].id;
+let curBp = ${JSON.stringify(DEFAULT_BREAKPOINT_ID)};
 
 function byId(id) { return DATA.screens.find((s) => s.id === id); }
 

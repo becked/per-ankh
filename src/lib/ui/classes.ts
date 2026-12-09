@@ -183,3 +183,19 @@ export const TABLE_HEADER_TH_CLASS =
 	"sticky -top-4 z-10 cursor-pointer select-none whitespace-nowrap border-y border-surface bg-surface-sunken px-3 py-2 text-left text-[10px] font-bold uppercase tracking-wide text-gray-100 shadow-lg transition-colors hover:text-orange";
 export const TABLE_CELL_TD_CLASS =
 	"bg-surface p-3 text-left text-tan transition-colors duration-200 group-hover:bg-surface-hover";
+
+// ─── Chart grid ──────────────────────────────────────────────────────
+//
+// A panel's charts, one per row until two fit at 48rem each. Two of those
+// need 97.5rem, more than the 96rem wide track (PageLayout) ever gives, so on
+// that track this is the plain stack of charts it replaced. On the 120rem full
+// track of a wide display it is two across, and auto-fit spreads a lone chart
+// over the row.
+export const CHART_GRID_CLASS =
+	"grid grid-cols-[repeat(auto-fit,minmax(min(100%,48rem),1fr))] gap-x-6";
+
+// ─── Row card grid ───────────────────────────────────────────────────
+//
+// A list page's row cards (/challenges, /tournaments): one a row, then two a
+// row on a wide display, each still wider than the stat row inside it needs.
+export const ROW_CARD_GRID_CLASS = "grid gap-3 @wide/page:grid-cols-2";

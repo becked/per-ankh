@@ -29,7 +29,11 @@
 	import { wonderOverviewOption } from "./charts/wonders";
 	import { expansionWinRateOption } from "./charts/cities";
 	import type { ChartBundleCore, RecordsBundle, StatsCategory } from "./types";
-	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
+	import {
+		CHART_GRID_CLASS,
+		TAB_BAR_CLASS,
+		TAB_TRIGGER_CLASS,
+	} from "$lib/ui/classes";
 
 	// showNationSelect — whether the per-nation panels (Families, Laws, Tech)
 	// carry their own nation dropdown. /stats passes false: that page has a
@@ -201,22 +205,24 @@
 			{:else if section.id === "tech"}
 				<TechStatsPanel {bundle} {showNationSelect} toolbarFlush />
 			{:else}
-				{#each section.specs as spec (spec.id)}
-					{#if spec.hasData(bundle)}
-						{@const opt = titled(buildOption(spec.id), spec)}
-						{#if opt}
-							<ChartContainer
-								option={opt}
-								height={spec.height?.(bundle) ?? "400px"}
-								title={spec.title}
-							/>
+				<div class={CHART_GRID_CLASS}>
+					{#each section.specs as spec (spec.id)}
+						{#if spec.hasData(bundle)}
+							{@const opt = titled(buildOption(spec.id), spec)}
+							{#if opt}
+								<ChartContainer
+									option={opt}
+									height={spec.height?.(bundle) ?? "400px"}
+									title={spec.title}
+								/>
+							{/if}
+						{:else}
+							<p class="p-8 text-center italic text-tan opacity-60">
+								{spec.emptyMessage?.(bundle) ?? "Not enough data."}
+							</p>
 						{/if}
-					{:else}
-						<p class="p-8 text-center italic text-tan opacity-60">
-							{spec.emptyMessage?.(bundle) ?? "Not enough data."}
-						</p>
-					{/if}
-				{/each}
+					{/each}
+				</div>
 			{/if}
 		</Tabs.Content>
 	{/each}

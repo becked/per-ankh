@@ -2,13 +2,13 @@
 	// /stats/explore — Explore, the second view of Global Stats: the builder
 	// over the catalog, and the rows it returns.
 	//
-	// The page is two columns, each on its own half: the question on the left,
-	// the results on the right. The left column takes a question two ways, in
-	// two panels. The Question panel takes it typed in plain language, and the
-	// Query panel under it takes it composed in the builder. The first becomes
-	// the second (AskQuestion). Nothing is asked until "Ask" is pressed, so
-	// arriving here costs no read budget and the first thing on screen is an
-	// empty builder rather than a number nobody asked for.
+	// The page takes a question two ways, in two panels. The Question panel
+	// runs across the top and takes it typed in plain language. Under it are
+	// two columns, each on its own half: the Query panel on the left takes it
+	// composed in the builder, and the results are on the right. The first
+	// becomes the second (AskQuestion). Nothing is asked until "Ask" is
+	// pressed, so arriving here costs no read budget and the first thing on
+	// screen is an empty builder rather than a number nobody asked for.
 	//
 	// Both panels render on arrival, and so does the frame the rows sit in —
 	// empty, at a height that reads as a waiting table rather than as a seam.
@@ -30,6 +30,7 @@
 	import { describeDraft } from "$lib/query/describe";
 	import QueryBuilder from "$lib/query/QueryBuilder.svelte";
 	import QueryResults from "$lib/query/QueryResults.svelte";
+	import PageLayout from "$lib/ui/PageLayout.svelte";
 	import { TABLE_FRAME_INSET_CLASS } from "$lib/ui/classes";
 	import type { PageData } from "./$types";
 
@@ -52,13 +53,13 @@
 	// rows, so the constant is shared rather than restyled here.
 	//
 	// It grows to the panel's height so an empty one opens level with the
-	// question box and ends level with the builder's last subpanel, rather than
-	// at a height of its own. The minimum is what the stacked single-column
-	// layout falls back on, where the panels are separate grid rows and there
-	// is no sibling height to fill.
+	// builder's first subpanel and ends level with its last, rather than at a
+	// height of its own. The minimum is what the stacked single-column layout
+	// falls back on, where the panels are separate grid rows and there is no
+	// sibling height to fill.
 	const FRAME = `${TABLE_FRAME_INSET_CLASS} min-h-[16rem] flex-1`;
 
-	// The builder's Ask/Reset row, reserved. The left column and this panel are
+	// The builder's Ask/Reset row, reserved. The Query panel and this panel are
 	// grid siblings and stretch together, so a frame that simply filled this
 	// one would end level with those buttons — below the last subpanel, which
 	// is what the frame is being lined up with. `h-7` is the Ask button
@@ -73,59 +74,62 @@
 <div class="flex flex-1 overflow-hidden">
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
-			<StatsHeader />
+			<PageLayout track="full">
+				<StatsHeader />
 
-			<div
-				class="mx-auto grid max-w-screen-2xl grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
-			>
 				<!-- The Question panel sits above the builder it fills: a question
 				     asked there lands in the builder's controls as the model read
 				     it, where it can be checked and edited before asking again. -->
-				<div class="flex flex-col gap-4">
-					<Panel title="Question">
-						<PanelInset>
-							<AskQuestion {described} />
-						</PanelInset>
-					</Panel>
+				<Panel title="Question" class="mb-4">
+					<PanelInset>
+						<AskQuestion {described} />
+					</PanelInset>
+				</Panel>
+
+				<div
+					class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+				>
 					<Panel title="Query">
 						<QueryBuilder catalog={data.catalog} draft={data.draft} />
 					</Panel>
-				</div>
 
-				<Panel title="Results" class="flex flex-col">
-					{#if data.error}
-						<div class="{FRAME} items-center">
-							<p class="flex-1 text-center text-sm text-orange">{data.error}</p>
-						</div>
-					{:else if data.result && source}
-						{#if data.result.rows.length > 0}
-							<QueryResults
-								result={data.result}
-								{source}
-								rosters={data.catalog.rosters}
-							/>
-						{:else}
-							<!-- An answer with no rows. QueryResults draws a frame only
+					<Panel title="Results" class="flex flex-col">
+						{#if data.error}
+							<div class="{FRAME} items-center">
+								<p class="flex-1 text-center text-sm text-orange">
+									{data.error}
+								</p>
+							</div>
+						{:else if data.result && source}
+							{#if data.result.rows.length > 0}
+								<QueryResults
+									result={data.result}
+									{source}
+									rosters={data.catalog.rosters}
+								/>
+							{:else}
+								<!-- An answer with no rows. QueryResults draws a frame only
 							     around a table, so the frame is drawn here instead: a
 							     question that matched nothing lands in the same box as
 							     one that did, rather than emptying the panel. -->
-							<div class="{FRAME} items-center">
-								<p
-									class="flex-1 text-center text-sm italic text-tan opacity-60"
-								>
-									No games match this question.
-								</p>
-							</div>
-						{/if}
-					{:else}
-						<!-- The frame the rows land in, with nothing in it yet. No copy
+								<div class="{FRAME} items-center">
+									<p
+										class="flex-1 text-center text-sm italic text-tan opacity-60"
+									>
+										No games match this question.
+									</p>
+								</div>
+							{/if}
+						{:else}
+							<!-- The frame the rows land in, with nothing in it yet. No copy
 						     inside it: a line here would be read as the answer to a
 						     question nobody has asked. -->
-						<div class={FRAME}></div>
-					{/if}
-					<div class={FOOTER_RESERVE}></div>
-				</Panel>
-			</div>
+							<div class={FRAME}></div>
+						{/if}
+						<div class={FOOTER_RESERVE}></div>
+					</Panel>
+				</div>
+			</PageLayout>
 		</div>
 	</main>
 </div>

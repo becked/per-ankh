@@ -9,9 +9,9 @@
 	//
 	// Order is deliberate. The starting-archetype bar comes first because it is
 	// the chart that already existed and the one the home card teases, and the
-	// every-leader bar sits directly under it in the same unit — so "Tactician
-	// dominates" and "Tactician dominates the opening" are read against each
-	// other rather than on separate tabs.
+	// every-leader bar comes next in the same unit — so "Tactician dominates"
+	// and "Tactician dominates the opening" are read against each other rather
+	// than on separate tabs.
 
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import LeaderArchetypesPanel from "./LeaderArchetypesPanel.svelte";
@@ -24,32 +24,38 @@
 		visibleTraitRowCount,
 	} from "./charts/leaders";
 	import type { ChartBundleCore } from "./types";
+	import { CHART_GRID_CLASS } from "$lib/ui/classes";
 
 	let { bundle }: { bundle: ChartBundleCore } = $props();
 </script>
 
-{#if bundle.startingArchetypeWinRate.length > 0}
-	<ChartContainer
-		option={startingArchetypeWinLossOption(bundle, "Starting archetype")}
-		height={barChartHeight(bundle.startingArchetypeWinRate.length)}
-		title="Starting archetype"
-	/>
-{:else}
-	<p class="p-8 text-center italic text-tan opacity-60">
-		{ARCHETYPE_EMPTY_MESSAGE}
-	</p>
-{/if}
+<div class={CHART_GRID_CLASS}>
+	{#if bundle.startingArchetypeWinRate.length > 0}
+		<ChartContainer
+			option={startingArchetypeWinLossOption(bundle, "Starting archetype")}
+			height={barChartHeight(bundle.startingArchetypeWinRate.length)}
+			title="Starting archetype"
+		/>
+	{:else}
+		<p class="p-8 text-center italic text-tan opacity-60">
+			{ARCHETYPE_EMPTY_MESSAGE}
+		</p>
+	{/if}
 
-<LeaderArchetypesPanel {bundle} chartTitle="Leader archetypes" />
+	<!-- One cell: the panel's band switch and count row belong to its chart. -->
+	<div>
+		<LeaderArchetypesPanel {bundle} chartTitle="Leader archetypes" />
+	</div>
 
-{#if bundle.startingTraitWinRate.length > 0}
-	<ChartContainer
-		option={startingTraitWinLossOption(bundle, "Starting leader traits")}
-		height={barChartHeight(visibleTraitRowCount(bundle))}
-		title="Starting leader traits"
-	/>
-{:else}
-	<p class="p-8 text-center italic text-tan opacity-60">
-		{TRAIT_EMPTY_MESSAGE}
-	</p>
-{/if}
+	{#if bundle.startingTraitWinRate.length > 0}
+		<ChartContainer
+			option={startingTraitWinLossOption(bundle, "Starting leader traits")}
+			height={barChartHeight(visibleTraitRowCount(bundle))}
+			title="Starting leader traits"
+		/>
+	{:else}
+		<p class="p-8 text-center italic text-tan opacity-60">
+			{TRAIT_EMPTY_MESSAGE}
+		</p>
+	{/if}
+</div>

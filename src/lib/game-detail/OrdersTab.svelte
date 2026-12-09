@@ -6,6 +6,7 @@
 	// game's own calculation (see orders.ts). Works for any player count —
 	// cards render per player, duel or FFA.
 	import ChartContainer from "$lib/ChartContainer.svelte";
+	import { CHART_GRID_CLASS } from "$lib/ui/classes";
 	import type { PlayerHistory } from "$lib/types/PlayerHistory";
 	import type { YieldHistory } from "$lib/types/YieldHistory";
 	import type { PlayerLaw } from "$lib/types/PlayerLaw";
@@ -258,25 +259,32 @@
 {/snippet}
 
 <div class="space-y-4">
-	{#if ordersChart}
-		<div
-			class="rounded-lg p-4"
-			style="background-color: rgb(var(--color-surface));"
-		>
-			<ChartContainer option={ordersChart} height="400px" title="Orders" />
-		</div>
-	{/if}
+	<!-- The chart grid has no row gap of its own. It relies on each chart's
+	     bottom margin, which here sits inside the panel, so gap-y-4 keeps the
+	     panels apart when they stack. -->
+	{#if ordersChart || legitimacyChart}
+		<div class="{CHART_GRID_CLASS} gap-y-4">
+			{#if ordersChart}
+				<div
+					class="rounded-lg p-4"
+					style="background-color: rgb(var(--color-surface));"
+				>
+					<ChartContainer option={ordersChart} height="400px" title="Orders" />
+				</div>
+			{/if}
 
-	{#if legitimacyChart}
-		<div
-			class="rounded-lg p-4"
-			style="background-color: rgb(var(--color-surface));"
-		>
-			<ChartContainer
-				option={legitimacyChart}
-				height="400px"
-				title="Legitimacy"
-			/>
+			{#if legitimacyChart}
+				<div
+					class="rounded-lg p-4"
+					style="background-color: rgb(var(--color-surface));"
+				>
+					<ChartContainer
+						option={legitimacyChart}
+						height="400px"
+						title="Legitimacy"
+					/>
+				</div>
+			{/if}
 		</div>
 	{/if}
 

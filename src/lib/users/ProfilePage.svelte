@@ -32,6 +32,7 @@
 	import { pendingUrlOnThisPath } from "$lib/utils/pending-url";
 	import type { ProfilePageData } from "$lib/users/profile-load";
 	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
+	import PageLayout from "$lib/ui/PageLayout.svelte";
 
 	let { data }: { data: ProfilePageData } = $props();
 
@@ -147,7 +148,7 @@
 <div class="flex flex-1 overflow-hidden">
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="profile-scroll flex-1 overflow-y-auto px-4 pb-8 pt-4">
-			<div class="mx-auto max-w-screen-2xl">
+			<PageLayout track="full">
 				<!--
 					Profile card: identity (left) + all-time stat boxes (right),
 					styled like the / game-card stat panels. The stats are over the
@@ -234,7 +235,11 @@
 					</div>
 				</div>
 
-				<Tabs.Root value={data.tab} onValueChange={onTabChange}>
+				<Tabs.Root
+					value={data.tab}
+					onValueChange={onTabChange}
+					class="@container"
+				>
 					<!-- Tabs live inside the light-brown panel; the list is a floating
 					     chip bar matching the stats subtabs. -->
 					<div
@@ -385,15 +390,15 @@
 						{/if}
 					</div>
 				</Tabs.Root>
-			</div>
+			</PageLayout>
 		</div>
 	</main>
 </div>
 
 <style>
 	/* Always reserve the scrollbar's gutter, so switching to a tab short enough
-	   not to overflow — Suggested, at twelve cards — doesn't widen the centred
-	   content and shove the scope selector sideways. Same fix, and scoped for the
+	   not to overflow — Suggested, at twelve cards — doesn't widen the content
+	   and shove the scope selector sideways. Same fix, and scoped for the
 	   same reason, as the tournament layout's .view-scroll. */
 	.profile-scroll {
 		scrollbar-gutter: stable;

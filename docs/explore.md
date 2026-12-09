@@ -1,6 +1,6 @@
 # Explore
 
-Explore is the `/stats/explore` page. It has two panels on the left. The "Query" panel is a builder: you choose what to count and how to split it, and the server turns that into one SQL query over the public games. The "Question" panel above it takes a question in plain English, and an AI model turns it into a builder query.
+Explore is the `/stats/explore` page. It has two panels for asking. The "Query" panel is a builder: you choose what to count and how to split it, and the server turns that into one SQL query over the public games. The "Question" panel runs across the page above it and takes a question in plain English, and an AI model turns it into a builder query.
 
 ## Query builder
 

@@ -246,8 +246,11 @@
 	     wide enough that it doesn't — on its way to the ~430px the card was
 	     laid out at, back when the list was its own max-w-4xl page. At 1280
 	     exactly the column is 396px and the chip does wrap, which is the case
-	     the basis above is set for. -->
-	<div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+	     the basis above is set for. On a wide container the row fills at
+	     that ~430px instead of stretching three cards across it. -->
+	<div
+		class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 xl:@wide:grid-cols-[repeat(auto-fill,minmax(27rem,1fr))]"
+	>
 		{#each opponents as o (o.user_id)}
 			{@render opponentCard(o)}
 		{/each}

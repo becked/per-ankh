@@ -2,7 +2,11 @@
 	import type { YieldHistory } from "$lib/types/YieldHistory";
 	import { ToggleGroup } from "bits-ui";
 	import ChartContainer from "$lib/ChartContainer.svelte";
-	import { STICKY_TOOLBAR_CLASS, TOGGLE_ITEM_CLASS } from "$lib/ui/classes";
+	import {
+		CHART_GRID_CLASS,
+		STICKY_TOOLBAR_CLASS,
+		TOGGLE_ITEM_CLASS,
+	} from "$lib/ui/classes";
 	import {
 		type ChartFilterKey,
 		type YieldMode,
@@ -83,28 +87,30 @@
 	{#if allYields.length === 0}
 		<p class="p-8 text-center italic text-tan">No yield data available</p>
 	{:else}
-		{#each YIELD_CHART_CONFIG as config (config.yieldType)}
-			{@const chartOption = createYieldChartOption(
-				allYields,
-				config.yieldType,
-				config.title,
-				config.yAxisLabel,
-				chartFilters[config.filterKey],
-				yieldMode,
-			)}
-			{#if chartOption}
-				<!-- scroll-mt clears the sticky mode toggle, which the chart
+		<div class={CHART_GRID_CLASS}>
+			{#each YIELD_CHART_CONFIG as config (config.yieldType)}
+				{@const chartOption = createYieldChartOption(
+					allYields,
+					config.yieldType,
+					config.title,
+					config.yAxisLabel,
+					chartFilters[config.filterKey],
+					yieldMode,
+				)}
+				{#if chartOption}
+					<!-- scroll-mt clears the sticky mode toggle, which the chart
 				     scrolled to would otherwise land under: the toggle's bottom
 				     sits 62px into the scroll port, and 80 leaves it about the
 				     gap the charts keep between themselves. -->
-				<div data-yield-type={config.yieldType} class="scroll-mt-20">
-					<ChartContainer
-						option={chartOption}
-						height="400px"
-						title={config.title}
-					/>
-				</div>
-			{/if}
-		{/each}
+					<div data-yield-type={config.yieldType} class="scroll-mt-20">
+						<ChartContainer
+							option={chartOption}
+							height="400px"
+							title={config.title}
+						/>
+					</div>
+				{/if}
+			{/each}
+		</div>
 	{/if}
 </div>

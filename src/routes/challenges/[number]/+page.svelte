@@ -32,6 +32,7 @@
 	import { saveBlobAs } from "$lib/utils/download";
 	import { formatRelativeToNow } from "$lib/utils/formatting";
 	import type { PageData } from "./$types";
+	import PageLayout from "$lib/ui/PageLayout.svelte";
 
 	let { data }: { data: PageData } = $props();
 
@@ -173,7 +174,7 @@
 <div class="flex flex-1 overflow-hidden">
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
-			<div class="mx-auto max-w-screen-2xl">
+			<PageLayout>
 				<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
 						<Breadcrumb {crumbs} class="min-w-0" />
@@ -454,7 +455,7 @@
 						{/if}
 					</Panel>
 				</div>
-			</div>
+			</PageLayout>
 		</div>
 	</main>
 </div>

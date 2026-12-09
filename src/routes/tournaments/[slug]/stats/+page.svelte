@@ -59,7 +59,11 @@
 	} from "$lib/tournament/stats-charts";
 	import { loadCircularAvatars } from "$lib/utils/avatars";
 	import type { PageData } from "./$types";
-	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
+	import {
+		CHART_GRID_CLASS,
+		TAB_BAR_CLASS,
+		TAB_TRIGGER_CLASS,
+	} from "$lib/ui/classes";
 
 	let { data }: { data: PageData } = $props();
 
@@ -307,35 +311,37 @@
 
 		<!-- Players — standings + per-player nation picks (Plane A) -->
 		<Tabs.Content value="players">
-			<section class="mb-8">
-				<h2 class="mb-3 text-base font-bold text-tan">Standings</h2>
-				{#if standingsRows.length > 0}
-					<ChartContainer
-						option={standingsOption(standingsRows, standingsAvatars)}
-						height={barChartHeight(standingsRows.length)}
-						title="Standings"
-					/>
-				{:else}
-					<p class="p-8 text-center italic text-tan opacity-60">
-						No games played yet.
-					</p>
-				{/if}
-			</section>
+			<div class={CHART_GRID_CLASS}>
+				<section class="mb-8">
+					<h2 class="mb-3 text-base font-bold text-tan">Standings</h2>
+					{#if standingsRows.length > 0}
+						<ChartContainer
+							option={standingsOption(standingsRows, standingsAvatars)}
+							height={barChartHeight(standingsRows.length)}
+							title="Standings"
+						/>
+					{:else}
+						<p class="p-8 text-center italic text-tan opacity-60">
+							No games played yet.
+						</p>
+					{/if}
+				</section>
 
-			<section class="mb-8">
-				<h2 class="mb-3 text-base font-bold text-tan">Nation picks</h2>
-				{#if playerPicks.length > 0}
-					<ChartContainer
-						option={playerPicksOption(playerPicks, playerPicksAvatars)}
-						height={barChartHeight(playerPicks.length)}
-						title="Nation picks"
-					/>
-				{:else}
-					<p class="p-8 text-center italic text-tan opacity-60">
-						No completed games yet.
-					</p>
-				{/if}
-			</section>
+				<section class="mb-8">
+					<h2 class="mb-3 text-base font-bold text-tan">Nation picks</h2>
+					{#if playerPicks.length > 0}
+						<ChartContainer
+							option={playerPicksOption(playerPicks, playerPicksAvatars)}
+							height={barChartHeight(playerPicks.length)}
+							title="Nation picks"
+						/>
+					{:else}
+						<p class="p-8 text-center italic text-tan opacity-60">
+							No completed games yet.
+						</p>
+					{/if}
+				</section>
+			</div>
 		</Tabs.Content>
 
 		<!-- Nations — nation win rate (Plane B1) -->
@@ -363,44 +369,47 @@
 		     stats catalog's Leaders panel renders, so the two pages can't drift on
 		     what a band means or on which counts it prints. -->
 		<Tabs.Content value="leaders">
-			<section class="mb-8">
-				<h2 class="mb-3 text-base font-bold text-tan">Starting archetype</h2>
-				{#if startingArchetypes.length > 0}
-					<ChartContainer
-						option={startingArchetypeWinLossOption(data.games)}
-						height={barChartHeight(startingArchetypes.length)}
-						title="Starting archetype"
-					/>
-				{:else}
-					<p class="p-8 text-center italic text-tan opacity-60">
-						{ARCHETYPE_EMPTY_MESSAGE}
-					</p>
-				{/if}
-			</section>
+			<div class={CHART_GRID_CLASS}>
+				<section class="mb-8">
+					<h2 class="mb-3 text-base font-bold text-tan">Starting archetype</h2>
+					{#if startingArchetypes.length > 0}
+						<ChartContainer
+							option={startingArchetypeWinLossOption(data.games)}
+							height={barChartHeight(startingArchetypes.length)}
+							title="Starting archetype"
+						/>
+					{:else}
+						<p class="p-8 text-center italic text-tan opacity-60">
+							{ARCHETYPE_EMPTY_MESSAGE}
+						</p>
+					{/if}
+				</section>
 
-			<!-- The bar above counts one leader per seat; this one counts all of
-			     them, in the same unit, so the two read against each other. -->
-			<section class="mb-8">
-				<h2 class="mb-3 text-base font-bold text-tan">Leader archetypes</h2>
-				<LeaderArchetypesPanel bundle={data.games} />
-			</section>
+				<!-- The bar before this one counts one leader per seat; this one
+				     counts all of them, in the same unit, so the two read against
+				     each other. -->
+				<section class="mb-8">
+					<h2 class="mb-3 text-base font-bold text-tan">Leader archetypes</h2>
+					<LeaderArchetypesPanel bundle={data.games} />
+				</section>
 
-			<section class="mb-8">
-				<h2 class="mb-3 text-base font-bold text-tan">
-					Starting leader traits
-				</h2>
-				{#if startingTraits.length > 0}
-					<ChartContainer
-						option={startingTraitWinLossOption(data.games)}
-						height={barChartHeight(visibleTraitRowCount(data.games))}
-						title="Starting leader traits"
-					/>
-				{:else}
-					<p class="p-8 text-center italic text-tan opacity-60">
-						{TRAIT_EMPTY_MESSAGE}
-					</p>
-				{/if}
-			</section>
+				<section class="mb-8">
+					<h2 class="mb-3 text-base font-bold text-tan">
+						Starting leader traits
+					</h2>
+					{#if startingTraits.length > 0}
+						<ChartContainer
+							option={startingTraitWinLossOption(data.games)}
+							height={barChartHeight(visibleTraitRowCount(data.games))}
+							title="Starting leader traits"
+						/>
+					{:else}
+						<p class="p-8 text-center italic text-tan opacity-60">
+							{TRAIT_EMPTY_MESSAGE}
+						</p>
+					{/if}
+				</section>
+			</div>
 		</Tabs.Content>
 
 		<!-- Wonders — when each wonder lands (a P25–P75 bar colored by the

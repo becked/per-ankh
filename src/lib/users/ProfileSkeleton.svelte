@@ -10,6 +10,7 @@
 		type ProfileTab,
 	} from "$lib/users/profile-tabs";
 	import { TAB_BAR_CLASS, TAB_CHIP_CLASS } from "$lib/ui/classes";
+	import PageLayout from "$lib/ui/PageLayout.svelte";
 
 	// The pending navigation's ?tab=.
 	let { tab }: { tab: string | null } = $props();
@@ -29,7 +30,7 @@
 </script>
 
 <div class="flex-1 overflow-hidden px-4 pb-8 pt-4">
-	<div class="mx-auto max-w-screen-2xl">
+	<PageLayout track="full">
 		<!-- Profile card: avatar and name, the four all-time stat boxes, the
 		     scope selector at the right. -->
 		<div class="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -58,5 +59,5 @@
 			</div>
 			<div class="h-96 rounded-lg bg-surface"></div>
 		</div>
-	</div>
+	</PageLayout>
 </div>

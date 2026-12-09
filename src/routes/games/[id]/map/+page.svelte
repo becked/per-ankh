@@ -37,6 +37,7 @@
 		tilesByXmlId,
 	} from "$lib/game-detail/reconstruct-map-tiles";
 	import SpriteMap from "$lib/SpriteMap.svelte";
+	import PageLayout from "$lib/ui/PageLayout.svelte";
 
 	let { data }: { data: PageData } = $props();
 	const game = $derived(data.game);
@@ -316,7 +317,7 @@
      Update it when this layout changes. -->
 <main class="isolate flex flex-1 flex-col overflow-hidden">
 	<div class="px-4 pt-4">
-		<div class="mx-auto max-w-screen-2xl">
+		<PageLayout track="full">
 			<GameHeader
 				{game}
 				isOwner={data.isOwner}
@@ -324,14 +325,14 @@
 				tournamentLink={data.tournamentLink}
 				challengeLink={data.challengeLink}
 			/>
-		</div>
+		</PageLayout>
 	</div>
 
 	{#if game.map_tiles.length === 0}
 		<div class="px-4">
-			<p class="mx-auto max-w-screen-2xl italic text-tan">
-				No map data available for this game.
-			</p>
+			<PageLayout track="full">
+				<p class="italic text-tan">No map data available for this game.</p>
+			</PageLayout>
 		</div>
 	{:else}
 		<div class="relative min-h-0 flex-1">

@@ -9,6 +9,7 @@
 	import GameHeader from "$lib/game-detail/GameHeader.svelte";
 	import { getGameScreenshots } from "$lib/game-detail/screenshots-context.svelte";
 	import ScreenshotGallery from "$lib/screenshots/ScreenshotGallery.svelte";
+	import PageLayout from "$lib/ui/PageLayout.svelte";
 
 	let { data }: { data: PageData } = $props();
 	const game = $derived(data.game);
@@ -21,7 +22,7 @@
 <div class="flex flex-1 overflow-hidden">
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
-			<div class="mx-auto max-w-screen-2xl">
+			<PageLayout track="full">
 				<GameHeader
 					{game}
 					isOwner={data.isOwner}
@@ -56,7 +57,7 @@
 						gameName={data.gameName}
 					/>
 				{/if}
-			</div>
+			</PageLayout>
 		</div>
 	</main>
 </div>

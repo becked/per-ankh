@@ -13,6 +13,7 @@
 		openingLawsTitle,
 	} from "./charts/laws";
 	import { ALL_NATIONS } from "./charts/helpers";
+	import { CHART_GRID_CLASS } from "$lib/ui/classes";
 
 	// showNationSelect — false where the page owns a nation control of its own
 	// (/stats); the panel then renders the cross-nation aggregate, which is the
@@ -74,14 +75,16 @@
 		/>
 	{/if}
 
-	<ChartContainer
-		option={lawTimingOption(bundle, nation)}
-		height={timingHeight}
-		title="Law adoption"
-	/>
-	<ChartContainer
-		option={openingLawsOption(bundle, nation, showNationSelect, countLabel)}
-		height={sequenceHeight}
-		title={openingLawsTitle(nation, showNationSelect)}
-	/>
+	<div class={CHART_GRID_CLASS}>
+		<ChartContainer
+			option={lawTimingOption(bundle, nation)}
+			height={timingHeight}
+			title="Law adoption"
+		/>
+		<ChartContainer
+			option={openingLawsOption(bundle, nation, showNationSelect, countLabel)}
+			height={sequenceHeight}
+			title={openingLawsTitle(nation, showNationSelect)}
+		/>
+	</div>
 {/if}

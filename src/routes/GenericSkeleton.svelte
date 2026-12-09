@@ -4,13 +4,14 @@
 	// panel, so the click is answered at once. It claims nothing about the page
 	// it stands in for, which is why it is this plain.
 	import PanelSkeleton from "$lib/ui/PanelSkeleton.svelte";
+	import PageLayout from "$lib/ui/PageLayout.svelte";
 </script>
 
 <div class="flex-1 overflow-hidden px-4 pb-8 pt-4">
-	<div class="mx-auto max-w-screen-2xl">
+	<PageLayout>
 		<span class="mb-4 block h-6 w-56 rounded bg-surface"></span>
 		<PanelSkeleton>
 			<div class="h-80 rounded-lg bg-surface-deep"></div>
 		</PanelSkeleton>
-	</div>
+	</PageLayout>
 </div>
