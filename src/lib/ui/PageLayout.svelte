@@ -3,13 +3,15 @@
 	// grid lines `.page-tracks` in src/app.css defines.
 	//
 	//   wide  data views at the width the app's layouts were drawn for (96rem),
-	//         centred. A page with no wide-screen layout stays here.
-	//   full  up to 120rem, centred, for a page whose layout uses the extra
-	//         width of a wide display.
+	//         centred. A page whose sections should not grow past it stays
+	//         here.
+	//   full  up to 120rem, centred, for a page whose sections use the extra
+	//         width of a wide display, by stretching or with a layout of their
+	//         own.
 	//
-	// `track` picks it for every child. A page on `full` gives each section a
-	// layout for the extra width, usually from the `page` container this grid
-	// also is (`@wide/page:` in Tailwind). A route skeleton uses this component
+	// `track` picks it for every child. A section with a layout of its own for
+	// the extra width usually keys it off the `page` container this grid also
+	// is (`@wide/page:` in Tailwind). A route skeleton uses this component
 	// with its page's track, so it matches the page at every width.
 	import type { Snippet } from "svelte";
 

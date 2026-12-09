@@ -26,8 +26,8 @@
 </script>
 
 <main class="flex-1 overflow-y-auto px-4 py-8">
-	<Breadcrumb {crumbs} class="mb-4" />
 	<PageLayout>
+		<Breadcrumb {crumbs} class="mb-4" />
 		<div class="grid gap-x-[4.5rem] gap-y-6 md:grid-cols-2">
 			<!-- Left column: the overview flow. -->
 			<div>

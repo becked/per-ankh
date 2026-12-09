@@ -13,12 +13,14 @@
 // The walkthrough runs across six viewports (mobile / tablet / tablet
 // landscape / laptop / desktop / wide) and two auth states:
 //
-//   Anonymous  — the signed-out surface. Only six routes render real
-//                content without a session: / , /games/[id] (14 tabs),
-//                /games/[id]/map, /games/[id]/screenshots, /users/[user_id]
-//                (3 tabs, plus Screenshots and Guides on a profile that has
-//                them), /guides/[slug]. Everything else answers 401
-//                with the sign-in card in place of the page.
+//   Anonymous  — the signed-out surface, walked on six routes: / ,
+//                /games/[id] (14 tabs), /games/[id]/map,
+//                /games/[id]/screenshots, /users/[user_id] (3 tabs, plus
+//                Screenshots and Guides on a profile that has them),
+//                /guides/[slug]. A gated route answers 401 with the
+//                sign-in card in place of the page. /challenges,
+//                /challenges/[number] and /tournaments/guide are not gated,
+//                and the signed-in pass captures them.
 //
 //   Signed in  — the same browser with a real session cookie minted for a
 //                local user (the local ADMIN_DISCORD_ID user by default, so
@@ -95,8 +97,8 @@ const OUT_DIR = path.resolve("docs", "ux-review");
 const SHOTS_DIR = path.join(OUT_DIR, "shots");
 
 // The files emitted alongside shots/. Named so the pre-run clear can remove
-// exactly these and leave anything hand-authored in the directory alone
-// (docs/ux-review/review.html is a hand-written analysis that lives there).
+// exactly these and leave a hand-written file in the directory alone. Git
+// does not track the directory, so such a file is local to one checkout.
 const GENERATED_FILES = ["manifest.json", "README.md", "index.html"];
 
 const KNOWN_FLAGS = new Set([
@@ -293,9 +295,8 @@ export async function main(argv: string[]): Promise<void> {
 
 	const browser = await chromium.launch({ headless: true });
 	try {
-		// Clear only the files this script owns. docs/ux-review also holds
-		// hand-authored analysis (review.html) that a regeneration must not
-		// destroy, so the output dir itself is never removed.
+		// Clear only the files this script owns, and never the output dir
+		// itself, so a hand-written file kept there survives a regeneration.
 		await rm(SHOTS_DIR, { recursive: true, force: true });
 		for (const f of GENERATED_FILES) {
 			await rm(path.join(OUT_DIR, f), { force: true });

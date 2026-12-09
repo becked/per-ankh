@@ -123,4 +123,3 @@ Dark and warm-brown. Tokens live in `src/app.css` `:root` as space-separated RGB
 
 - Do not design a "signed in with no games" state — it does not exist; see the data contract.
 - `docs/archive/per-ankh-home-redesign-spec.html` is a **superseded** earlier redesign, kept for history only. It describes a page predating the two-page merge.
-- `docs/ux-review/review.html` is a ranked QA defect list from a ten-expert panel that states outright it read no source code, and its home screenshots depict the pre-rebuild page. Not a model for this work, and not a description of the current page.

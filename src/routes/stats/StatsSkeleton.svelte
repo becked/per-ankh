@@ -6,6 +6,7 @@
 	// pending. It mirrors +page.svelte and explore/+page.svelte, so a change to
 	// one of their outlines belongs here too.
 	import type { RouteId } from "$app/types";
+	import { CHART_GRID_CLASS } from "$lib/ui/classes";
 	import PageLayout from "$lib/ui/PageLayout.svelte";
 	import PanelSkeleton from "$lib/ui/PanelSkeleton.svelte";
 	import TabBarSkeleton from "$lib/ui/TabBarSkeleton.svelte";
@@ -47,7 +48,7 @@
 			</div>
 		{:else}
 			<!-- Charts: StatsView's category bar, the facet row StatsView puts under
-		     it, and two chart frames. -->
+		     it, and two chart frames in the chart grid. -->
 			<div>
 				<TabBarSkeleton />
 				<div class="mb-4 flex justify-end gap-2">
@@ -55,7 +56,7 @@
 						<span class="h-7 w-28 rounded bg-surface"></span>
 					{/each}
 				</div>
-				<div class="px-4 pb-4">
+				<div class="{CHART_GRID_CLASS} px-4 pb-4">
 					{#each Array.from({ length: 2 }, (_, i) => i) as i (i)}
 						<div class="mb-6 h-[400px] rounded-lg bg-surface-raised"></div>
 					{/each}
