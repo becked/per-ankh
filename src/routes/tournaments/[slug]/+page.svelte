@@ -999,472 +999,455 @@
 	onConfirmTransition={transitionChampionship}
 />
 
-<!-- On a wide display the next-match and up-next panels move to a side column
-     beside the brackets and standings, which keep three fifths of the row:
-     about the width they were drawn for. Only while one of the panels is
-     showing, so a tournament in setup, or a visitor with no match, keeps the
-     whole width. -->
-<div
-	class="@wide/page:items-start @wide/page:gap-x-4 @wide/page:has-[>aside>section]:grid @wide/page:has-[>aside>section]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
->
-	<aside class="@wide/page:col-start-2 @wide/page:row-start-1">
-		<!-- Your own next match, directly under the header's progress bar: the reason
+<!-- Your own next match, directly under the header's progress bar: the reason
 most players open the page, and the only place an unscheduled match of theirs
 is visible at all (every other view partitions by scheduled time). Hides itself
 for anonymous viewers, non-participants, and once you're out. -->
-		<TournamentNextMatchPanel
-			tournament={data.tournament}
-			matches={data.matches}
-			{placeholders}
-			zone={clock.zone}
-			{slotLabels}
-			{slotUserIds}
-			{slotSlugs}
-			{slotAvatars}
-			{slotSchedulingZones}
-			{user}
-			{isAdmin}
-			onSubstitute={isAdmin ? substituteSlot : undefined}
-		/>
+<TournamentNextMatchPanel
+	tournament={data.tournament}
+	matches={data.matches}
+	{placeholders}
+	zone={clock.zone}
+	{slotLabels}
+	{slotUserIds}
+	{slotSlugs}
+	{slotAvatars}
+	{slotSchedulingZones}
+	{user}
+	{isAdmin}
+	onSubstitute={isAdmin ? substituteSlot : undefined}
+/>
 
-		<!-- Live & upcoming matches, surfaced on the overview page while the
+<!-- Live & upcoming matches, surfaced on the overview page while the
 tournament is running — the most-used view mid-tournament. Hidden in
 setup (no matches) and complete (bracket/standings tell that story). -->
-		{#if showLiveMatches}
-			<TournamentUpNextPanel
-				tournament={data.tournament}
-				matches={data.matches}
-				zone={clock.zone}
-				{slotLabels}
-				{slotUserIds}
-				{slotSlugs}
-				{slotAvatars}
-				{slotSchedulingZones}
-				{user}
-				{isAdmin}
-				onSubstitute={isAdmin ? substituteSlot : undefined}
-			/>
-		{/if}
-	</aside>
+{#if showLiveMatches}
+	<TournamentUpNextPanel
+		tournament={data.tournament}
+		matches={data.matches}
+		zone={clock.zone}
+		{slotLabels}
+		{slotUserIds}
+		{slotSlugs}
+		{slotAvatars}
+		{slotSchedulingZones}
+		{user}
+		{isAdmin}
+		onSubstitute={isAdmin ? substituteSlot : undefined}
+	/>
+{/if}
 
-	<div class="@wide/page:col-start-1 @wide/page:row-start-1">
-		{#if data.tournament.status === "setup"}
-			{#if isAdmin}
-				<!-- Left column stacks Overview + Signups; Maps sits in the right
+{#if data.tournament.status === "setup"}
+	{#if isAdmin}
+		<!-- Left column stacks Overview + Signups; Maps sits in the right
 		column at its natural height (items-start), so there's blank space
 		to the right of Signups until the maps panel grows as maps are added. -->
-				<div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-					<div>
-						<TournamentOverviewPanel tournament={data.tournament} />
-						<TournamentConfigurationPanel
-							tournament={data.tournament}
-							divACount={slotsA.length}
-							divBCount={slotsB.length}
+		<div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+			<div>
+				<TournamentOverviewPanel tournament={data.tournament} />
+				<TournamentConfigurationPanel
+					tournament={data.tournament}
+					divACount={slotsA.length}
+					divBCount={slotsB.length}
+				/>
+			</div>
+			<TournamentMapsPanel tournament={data.tournament} />
+		</div>
+	{/if}
+
+	<section
+		class="mb-6 rounded-lg p-4"
+		style="background-color: rgb(var(--color-surface));"
+	>
+		<h2 class="mb-3 text-sm font-bold text-tan">Slots</h2>
+
+		{#if isAdmin}
+			<div
+				class="mb-3 flex flex-wrap items-end gap-2 rounded-lg p-3"
+				style="background-color: rgb(var(--color-surface-raised));"
+			>
+				<label class="block min-w-[14rem] text-xs text-tan">
+					Player
+					<div class="mt-1">
+						<UserAutocomplete
+							value={newSlotUsername}
+							onValueChange={(v) => (newSlotUsername = v)}
+							onSelectUser={(u) => (newSlotUserId = u?.user_id ?? null)}
+							disabled={busy}
+							inputClass="bg-surface focus:outline-none"
+							onEnter={() => {
+								if (!busy && newSlotUsername.trim()) addSlot();
+							}}
+							inputAttrs={{
+								"data-1p-ignore": "true",
+								"data-lpignore": "true",
+								"data-bwignore": "true",
+								"data-form-type": "other",
+							}}
 						/>
 					</div>
-					<TournamentMapsPanel tournament={data.tournament} />
-				</div>
-			{/if}
-
-			<section
-				class="mb-6 rounded-lg p-4"
-				style="background-color: rgb(var(--color-surface));"
-			>
-				<h2 class="mb-3 text-sm font-bold text-tan">Slots</h2>
-
-				{#if isAdmin}
-					<div
-						class="mb-3 flex flex-wrap items-end gap-2 rounded-lg p-3"
-						style="background-color: rgb(var(--color-surface-raised));"
+				</label>
+				<div class="text-xs text-tan">
+					<span class="block">Division</span>
+					<RadioGroup
+						value={newSlotDivision}
+						onChange={(v) => (newSlotDivision = v as Division)}
+						ariaLabel="Division"
+						class="mt-1 flex gap-3"
 					>
-						<label class="block min-w-[14rem] text-xs text-tan">
-							Player
-							<div class="mt-1">
-								<UserAutocomplete
-									value={newSlotUsername}
-									onValueChange={(v) => (newSlotUsername = v)}
-									onSelectUser={(u) => (newSlotUserId = u?.user_id ?? null)}
-									disabled={busy}
-									inputClass="bg-surface focus:outline-none"
-									onEnter={() => {
-										if (!busy && newSlotUsername.trim()) addSlot();
-									}}
-									inputAttrs={{
-										"data-1p-ignore": "true",
-										"data-lpignore": "true",
-										"data-bwignore": "true",
-										"data-form-type": "other",
-									}}
-								/>
-							</div>
+						<label class="flex cursor-pointer items-center gap-1">
+							<RadioItem value="A" />
+							{data.tournament.division_a_name}
 						</label>
-						<div class="text-xs text-tan">
-							<span class="block">Division</span>
-							<RadioGroup
-								value={newSlotDivision}
-								onChange={(v) => (newSlotDivision = v as Division)}
-								ariaLabel="Division"
-								class="mt-1 flex gap-3"
-							>
-								<label class="flex cursor-pointer items-center gap-1">
-									<RadioItem value="A" />
-									{data.tournament.division_a_name}
-								</label>
-								<label class="flex cursor-pointer items-center gap-1">
-									<RadioItem value="B" />
-									{data.tournament.division_b_name}
-								</label>
-							</RadioGroup>
-						</div>
-						<button
-							type="button"
-							class="rounded border border-tan px-3 py-1.5 text-xs text-tan disabled:opacity-50"
-							onclick={addSlot}
-							disabled={busy || !newSlotUsername.trim()}
-						>
-							Add slot
-						</button>
-					</div>
-				{:else if !hasAnyStandings}
-					<p class="mb-3 text-xs text-tan opacity-70">
-						{#if data.tournament.signups_open}
-							Players will appear here as they sign up.
-						{:else}
-							The tournament hasn't started yet. Players will appear here as
-							they're added.
-						{/if}
-					</p>
+						<label class="flex cursor-pointer items-center gap-1">
+							<RadioItem value="B" />
+							{data.tournament.division_b_name}
+						</label>
+					</RadioGroup>
+				</div>
+				<button
+					type="button"
+					class="rounded border border-tan px-3 py-1.5 text-xs text-tan disabled:opacity-50"
+					onclick={addSlot}
+					disabled={busy || !newSlotUsername.trim()}
+				>
+					Add slot
+				</button>
+			</div>
+		{:else if !hasAnyStandings}
+			<p class="mb-3 text-xs text-tan opacity-70">
+				{#if data.tournament.signups_open}
+					Players will appear here as they sign up.
+				{:else}
+					The tournament hasn't started yet. Players will appear here as they're
+					added.
 				{/if}
+			</p>
+		{/if}
 
-				<div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
-					{#each ["A", "B"] as const as div (div)}
-						{@const slots = localOrder[div]}
-						{@const draggable = isAdmin && !busy}
-						<div
-							class="rounded-lg p-3"
-							style="background-color: rgb(var(--color-surface-raised));"
+		<div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+			{#each ["A", "B"] as const as div (div)}
+				{@const slots = localOrder[div]}
+				{@const draggable = isAdmin && !busy}
+				<div
+					class="rounded-lg p-3"
+					style="background-color: rgb(var(--color-surface-raised));"
+				>
+					<h3 class="mb-2 text-xs uppercase text-tan opacity-70">
+						{data.standings.divisions[div].name}
+					</h3>
+					{#if slots.length === 0}
+						<p
+							class="text-xs text-tan opacity-50"
+							class:outline={isAdmin &&
+								dragSlotId &&
+								dragOver?.division === div}
+							class:outline-orange={isAdmin &&
+								dragSlotId &&
+								dragOver?.division === div}
+							ondragover={(e) => onSlotDragOverEmpty(div, e)}
+							ondrop={(e) => onSlotDrop(div, e)}
+							role="presentation"
 						>
-							<h3 class="mb-2 text-xs uppercase text-tan opacity-70">
-								{data.standings.divisions[div].name}
-							</h3>
-							{#if slots.length === 0}
-								<p
-									class="text-xs text-tan opacity-50"
-									class:outline={isAdmin &&
-										dragSlotId &&
-										dragOver?.division === div}
-									class:outline-orange={isAdmin &&
-										dragSlotId &&
-										dragOver?.division === div}
-									ondragover={(e) => onSlotDragOverEmpty(div, e)}
-									ondrop={(e) => onSlotDrop(div, e)}
-									role="presentation"
-								>
-									No slots yet.
-								</p>
-							{:else}
-								<table class="w-full text-xs text-tan">
-									<thead>
-										<tr class="border-b border-black">
-											{#if isAdmin}
-												<th class="w-4"></th>
-											{/if}
-											<th class="py-1 pr-2 text-left">#</th>
-											<th class="py-1 pr-2 text-left">Player</th>
-											{#if isAdmin}
-												<th
-													class="py-1 pr-2 text-right"
-													title="Timezone the scheduling DM will print — the player's account zone when they have set one, else the seat's own"
-													>Zone</th
-												>
-											{/if}
-											<th class="py-1 text-right">Claimed</th>
-											{#if isAdmin}
-												<th class="py-1 pl-2 text-right"></th>
-											{/if}
-										</tr>
-									</thead>
-									<tbody>
-										{#each slots as s, idx (s.slot_id)}
-											{@const showRowTarget =
-												dragSlotId !== null &&
-												dragSlotId !== s.slot_id &&
-												dragOver?.division === div &&
-												dragOver.index === idx}
-											<tr
-												class="border-b border-black border-opacity-30 last:border-0"
-												class:opacity-40={dragSlotId === s.slot_id}
-												class:bg-orange={showRowTarget}
-												class:bg-opacity-20={showRowTarget}
-												draggable={draggable ? "true" : "false"}
-												ondragstart={(e) => onSlotDragStart(s.slot_id, e)}
-												ondragend={onSlotDragEnd}
-												ondragover={(e) => onSlotDragOverRow(div, idx, e)}
-												ondrop={(e) => onSlotDrop(div, e)}
+							No slots yet.
+						</p>
+					{:else}
+						<table class="w-full text-xs text-tan">
+							<thead>
+								<tr class="border-b border-black">
+									{#if isAdmin}
+										<th class="w-4"></th>
+									{/if}
+									<th class="py-1 pr-2 text-left">#</th>
+									<th class="py-1 pr-2 text-left">Player</th>
+									{#if isAdmin}
+										<th
+											class="py-1 pr-2 text-right"
+											title="Timezone the scheduling DM will print — the player's account zone when they have set one, else the seat's own"
+											>Zone</th
+										>
+									{/if}
+									<th class="py-1 text-right">Claimed</th>
+									{#if isAdmin}
+										<th class="py-1 pl-2 text-right"></th>
+									{/if}
+								</tr>
+							</thead>
+							<tbody>
+								{#each slots as s, idx (s.slot_id)}
+									{@const showRowTarget =
+										dragSlotId !== null &&
+										dragSlotId !== s.slot_id &&
+										dragOver?.division === div &&
+										dragOver.index === idx}
+									<tr
+										class="border-b border-black border-opacity-30 last:border-0"
+										class:opacity-40={dragSlotId === s.slot_id}
+										class:bg-orange={showRowTarget}
+										class:bg-opacity-20={showRowTarget}
+										draggable={draggable ? "true" : "false"}
+										ondragstart={(e) => onSlotDragStart(s.slot_id, e)}
+										ondragend={onSlotDragEnd}
+										ondragover={(e) => onSlotDragOverRow(div, idx, e)}
+										ondrop={(e) => onSlotDrop(div, e)}
+									>
+										{#if isAdmin}
+											<td
+												class="select-none py-1 pr-1 text-center text-tan opacity-40"
+												class:cursor-grab={draggable}
+												aria-label="Drag to reorder"
 											>
-												{#if isAdmin}
-													<td
-														class="select-none py-1 pr-1 text-center text-tan opacity-40"
-														class:cursor-grab={draggable}
-														aria-label="Drag to reorder"
-													>
-														⋮⋮
-													</td>
-												{/if}
-												<td class="py-1 pr-2 font-mono">
-													{s.swiss_seed ?? s.rank}
-												</td>
-												<td class="py-1 pr-2">
-													<!-- Name links to the claiming player; the "Claimed" ✓
+												⋮⋮
+											</td>
+										{/if}
+										<td class="py-1 pr-2 font-mono">
+											{s.swiss_seed ?? s.rank}
+										</td>
+										<td class="py-1 pr-2">
+											<!-- Name links to the claiming player; the "Claimed" ✓
 											     column beside it is literally this same user_id.
 											     Avatar stays unlinked for the reason SwissStandings
 											     documents (the admin row's name lives inside the
 											     substitute editor). -->
-													<span class="flex items-start gap-1">
-														<PlayerAvatar avatarUrl={s.avatar_url} size={15} />
-														{#if isAdmin}
-															<SlotUsernameCell
-																slotId={s.slot_id}
-																userId={s.user_id}
-																slug={s.slug}
-																username={s.display_name}
-																handle={s.discord_username}
-																answer={s.signup_answer}
-																editAnswer
-																disabled={busy}
-																onSubstitute={(u, userId, answer) =>
-																	substituteSlot(s.slot_id, u, userId, answer)}
-															/>
-														{:else}
-															<ProfileLink
-																userId={s.user_id}
-																slug={s.slug}
-																class="hover:underline"
-															>
-																<span>
-																	{s.display_name ??
-																		`slot ${s.slot_id.slice(0, 6)}`}
-																</span>
-															</ProfileLink>
-														{/if}
-													</span>
-												</td>
+											<span class="flex items-start gap-1">
+												<PlayerAvatar avatarUrl={s.avatar_url} size={15} />
 												{#if isAdmin}
-													<td class="py-1 pr-2 text-right">
-														<SlotTimezoneCell
-															resolved={s.timezone}
-															seatZone={s.slot_timezone}
-															disabled={busy}
-															onSave={(zone) =>
-																setSlotTimezone(s.slot_id, zone)}
-														/>
-													</td>
+													<SlotUsernameCell
+														slotId={s.slot_id}
+														userId={s.user_id}
+														slug={s.slug}
+														username={s.display_name}
+														handle={s.discord_username}
+														answer={s.signup_answer}
+														editAnswer
+														disabled={busy}
+														onSubstitute={(u, userId, answer) =>
+															substituteSlot(s.slot_id, u, userId, answer)}
+													/>
+												{:else}
+													<ProfileLink
+														userId={s.user_id}
+														slug={s.slug}
+														class="hover:underline"
+													>
+														<span>
+															{s.display_name ??
+																`slot ${s.slot_id.slice(0, 6)}`}
+														</span>
+													</ProfileLink>
 												{/if}
-												<td class="py-1 text-right">
-													{s.user_id ? "✓" : "—"}
-												</td>
-												{#if isAdmin}
-													<td class="py-1 pl-2 text-right">
-														<button
-															type="button"
-															class="text-xs text-tan opacity-50 hover:text-red-400 hover:opacity-100 disabled:opacity-20"
-															onclick={() => deleteSlot(s.slot_id)}
-															disabled={busy}
-															aria-label="Delete slot"
-														>
-															×
-														</button>
-													</td>
-												{/if}
-											</tr>
-										{/each}
-									</tbody>
-								</table>
-								{#if isAdmin && dragSlotId && dragSourceDivision !== div}
-									{@const showEndTarget =
-										dragOver?.division === div &&
-										dragOver.index === slots.length}
-									<div
-										class="mt-1 rounded border border-dashed py-2"
-										class:border-orange={showEndTarget}
-										class:bg-orange={showEndTarget}
-										class:bg-opacity-20={showEndTarget}
-										class:border-black={!showEndTarget}
-										class:opacity-60={!showEndTarget}
-										ondragover={(e) => onSlotDragOverEnd(div, e)}
-										ondrop={(e) => onSlotDrop(div, e)}
-										role="presentation"
-									></div>
-								{/if}
-							{/if}
-						</div>
-					{/each}
+											</span>
+										</td>
+										{#if isAdmin}
+											<td class="py-1 pr-2 text-right">
+												<SlotTimezoneCell
+													resolved={s.timezone}
+													seatZone={s.slot_timezone}
+													disabled={busy}
+													onSave={(zone) => setSlotTimezone(s.slot_id, zone)}
+												/>
+											</td>
+										{/if}
+										<td class="py-1 text-right">
+											{s.user_id ? "✓" : "—"}
+										</td>
+										{#if isAdmin}
+											<td class="py-1 pl-2 text-right">
+												<button
+													type="button"
+													class="text-xs text-tan opacity-50 hover:text-red-400 hover:opacity-100 disabled:opacity-20"
+													onclick={() => deleteSlot(s.slot_id)}
+													disabled={busy}
+													aria-label="Delete slot"
+												>
+													×
+												</button>
+											</td>
+										{/if}
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+						{#if isAdmin && dragSlotId && dragSourceDivision !== div}
+							{@const showEndTarget =
+								dragOver?.division === div && dragOver.index === slots.length}
+							<div
+								class="mt-1 rounded border border-dashed py-2"
+								class:border-orange={showEndTarget}
+								class:bg-orange={showEndTarget}
+								class:bg-opacity-20={showEndTarget}
+								class:border-black={!showEndTarget}
+								class:opacity-60={!showEndTarget}
+								ondragover={(e) => onSlotDragOverEnd(div, e)}
+								ondrop={(e) => onSlotDrop(div, e)}
+								role="presentation"
+							></div>
+						{/if}
+					{/if}
 				</div>
-			</section>
-		{:else if !hasAnyStandings}
-			<section
-				class="mb-6 rounded-lg p-6 text-center"
-				style="background-color: rgb(var(--color-surface));"
-			>
-				<p class="text-sm text-tan opacity-70">No standings available yet.</p>
-			</section>
-		{:else}
-			{#if data.bracket.rounds.length > 0}
-				<!-- Bracket diagram and standings share one card and are
+			{/each}
+		</div>
+	</section>
+{:else if !hasAnyStandings}
+	<section
+		class="mb-6 rounded-lg p-6 text-center"
+		style="background-color: rgb(var(--color-surface));"
+	>
+		<p class="text-sm text-tan opacity-70">No standings available yet.</p>
+	</section>
+{:else}
+	{#if data.bracket.rounds.length > 0}
+		<!-- Bracket diagram and standings share one card and are
 		     toggled (not stacked), matching the Swiss divisions. -->
-				<Tabs.Root
-					bind:value={championshipView}
-					class="mb-3 rounded-lg p-4 pb-2"
+		<Tabs.Root
+			bind:value={championshipView}
+			class="mb-3 rounded-lg p-4 pb-2"
+			style="background-color: rgb(var(--color-surface));"
+		>
+			<div
+				class="mb-3 flex items-center justify-between gap-3 rounded-lg px-3 py-2"
+				style="background-color: rgb(var(--color-surface-raised));"
+			>
+				<h2 class="text-lg font-bold text-tan">Championship</h2>
+				<Tabs.List
+					class="relative grid shrink-0 grid-cols-2 overflow-hidden rounded-lg border-2 border-surface"
 					style="background-color: rgb(var(--color-surface));"
 				>
 					<div
-						class="mb-3 flex items-center justify-between gap-3 rounded-lg px-3 py-2"
-						style="background-color: rgb(var(--color-surface-raised));"
+						class="pointer-events-none absolute inset-y-0 left-0 w-1/2 transition-transform duration-200 ease-out"
+						style:background-color="rgb(var(--color-surface-raised))"
+						style:transform={championshipView === "standings"
+							? "translateX(100%)"
+							: "translateX(0)"}
+					></div>
+					<Tabs.Trigger value="diagram" class={viewTriggerClass}>
+						Bracket
+					</Tabs.Trigger>
+					<Tabs.Trigger value="standings" class={viewTriggerClass}>
+						Standings
+					</Tabs.Trigger>
+				</Tabs.List>
+			</div>
+			<div class="view-stack">
+				{#key championshipView}
+					<div
+						class="view-pane"
+						in:fade={{ duration: 200 }}
+						out:fade={{ duration: 200 }}
 					>
-						<h2 class="text-lg font-bold text-tan">Championship</h2>
-						<Tabs.List
-							class="relative grid shrink-0 grid-cols-2 overflow-hidden rounded-lg border-2 border-surface"
-							style="background-color: rgb(var(--color-surface));"
-						>
-							<div
-								class="pointer-events-none absolute inset-y-0 left-0 w-1/2 transition-transform duration-200 ease-out"
-								style:background-color="rgb(var(--color-surface-raised))"
-								style:transform={championshipView === "standings"
-									? "translateX(100%)"
-									: "translateX(0)"}
-							></div>
-							<Tabs.Trigger value="diagram" class={viewTriggerClass}>
-								Bracket
-							</Tabs.Trigger>
-							<Tabs.Trigger value="standings" class={viewTriggerClass}>
-								Standings
-							</Tabs.Trigger>
-						</Tabs.List>
-					</div>
-					<div class="view-stack">
-						{#key championshipView}
-							<div
-								class="view-pane"
-								in:fade={{ duration: 200 }}
-								out:fade={{ duration: 200 }}
-							>
-								{#if championshipView === "standings"}
-									<ChampionshipStandings
-										bracket={data.bracket}
-										isComplete={data.tournament.status === "complete"}
-									/>
-								{:else}
-									<div class="mb-3">
-										<PickPreferenceNote />
-									</div>
-									<ChampionshipBracketTree
-										bracket={data.bracket}
-										tournamentSlug={data.tournament.slug}
-										mapPool={data.tournament.map_pool}
-										onMatchClick={openMatch}
-									/>
-								{/if}
+						{#if championshipView === "standings"}
+							<ChampionshipStandings
+								bracket={data.bracket}
+								isComplete={data.tournament.status === "complete"}
+							/>
+						{:else}
+							<div class="mb-3">
+								<PickPreferenceNote />
 							</div>
-						{/key}
+							<ChampionshipBracketTree
+								bracket={data.bracket}
+								tournamentSlug={data.tournament.slug}
+								mapPool={data.tournament.map_pool}
+								onMatchClick={openMatch}
+							/>
+						{/if}
 					</div>
-				</Tabs.Root>
-			{/if}
+				{/key}
+			</div>
+		</Tabs.Root>
+	{/if}
 
-			{#each ["A", "B"] as const as division (division)}
-				{@const divisionData = data.standings.divisions[division]}
-				{#if divisionData.standings.length > 0}
-					<!-- Bracket diagram and standings share one card and are
+	{#each ["A", "B"] as const as division (division)}
+		{@const divisionData = data.standings.divisions[division]}
+		{#if divisionData.standings.length > 0}
+			<!-- Bracket diagram and standings share one card and are
 			     toggled (not stacked) to keep the page compact. -->
-					<Tabs.Root
-						bind:value={swissView[division]}
-						class="mb-3 rounded-lg p-4"
+			<Tabs.Root
+				bind:value={swissView[division]}
+				class="mb-3 rounded-lg p-4"
+				style="background-color: rgb(var(--color-surface));"
+			>
+				<div
+					class="mb-3 flex items-center justify-between gap-3 rounded-lg px-3 py-2"
+					style="background-color: rgb(var(--color-surface-raised));"
+				>
+					<h2 class="text-lg font-bold text-tan">
+						{divisionData.name}
+					</h2>
+					<Tabs.List
+						class="relative grid shrink-0 grid-cols-2 overflow-hidden rounded-lg border-2 border-surface"
 						style="background-color: rgb(var(--color-surface));"
 					>
 						<div
-							class="mb-3 flex items-center justify-between gap-3 rounded-lg px-3 py-2"
-							style="background-color: rgb(var(--color-surface-raised));"
+							class="pointer-events-none absolute inset-y-0 left-0 w-1/2 transition-transform duration-200 ease-out"
+							style:background-color="rgb(var(--color-surface-raised))"
+							style:transform={swissView[division] === "standings"
+								? "translateX(100%)"
+								: "translateX(0)"}
+						></div>
+						<Tabs.Trigger value="diagram" class={viewTriggerClass}>
+							Rounds
+						</Tabs.Trigger>
+						<Tabs.Trigger value="standings" class={viewTriggerClass}>
+							Standings
+						</Tabs.Trigger>
+					</Tabs.List>
+				</div>
+				<div class="view-stack">
+					{#key swissView[division]}
+						<div
+							class="view-pane"
+							in:fade={{ duration: 200 }}
+							out:fade={{ duration: 200 }}
 						>
-							<h2 class="text-lg font-bold text-tan">
-								{divisionData.name}
-							</h2>
-							<Tabs.List
-								class="relative grid shrink-0 grid-cols-2 overflow-hidden rounded-lg border-2 border-surface"
-								style="background-color: rgb(var(--color-surface));"
-							>
-								<div
-									class="pointer-events-none absolute inset-y-0 left-0 w-1/2 transition-transform duration-200 ease-out"
-									style:background-color="rgb(var(--color-surface-raised))"
-									style:transform={swissView[division] === "standings"
-										? "translateX(100%)"
-										: "translateX(0)"}
-								></div>
-								<Tabs.Trigger value="diagram" class={viewTriggerClass}>
-									Rounds
-								</Tabs.Trigger>
-								<Tabs.Trigger value="standings" class={viewTriggerClass}>
-									Standings
-								</Tabs.Trigger>
-							</Tabs.List>
-						</div>
-						<div class="view-stack">
-							{#key swissView[division]}
-								<div
-									class="view-pane"
-									in:fade={{ duration: 200 }}
-									out:fade={{ duration: 200 }}
-								>
-									{#if swissView[division] === "standings"}
-										<SwissStandings
-											divisionName=""
-											standings={divisionData.standings}
-											isViewerAdmin={isAdmin}
-											{busy}
-											onSubstitute={data.tournament.status === "championship"
-												? undefined
-												: substituteSlot}
-											onSetTimezone={isAdmin ? setSlotTimezone : undefined}
-											onWithdraw={data.tournament.status === "swiss"
-												? withdrawSlot
-												: undefined}
-											onReinstate={data.tournament.status === "swiss"
-												? reinstateSlot
-												: undefined}
-											onSwap={data.tournament.status === "swiss"
-												? swapSlots
-												: undefined}
-											opponentBySlot={swissOpponentBySlot}
-											onAddMatch={openRoundByDivision[division].roundId
-												? (slotId, otherSlotId) =>
-														addMatch(division, slotId, otherSlotId)
-												: undefined}
-											unpairedInOpenRound={openRoundByDivision[division]
-												.unpaired}
-										/>
-									{:else}
-										<div class="mb-3">
-											<PickPreferenceNote />
-										</div>
-										<SwissFlowBracket
-											winsToAdvance={data.tournament.swiss_wins_to_advance}
-											lossesToEliminate={data.tournament
-												.swiss_losses_to_eliminate}
-											maxRounds={data.tournament.swiss_max_rounds}
-											standings={divisionData.standings}
-											matches={matchesByDivision[division]}
-											tournamentSlug={data.tournament.slug}
-											mapPool={data.tournament.map_pool}
-											onMatchClick={openMatch}
-										/>
-									{/if}
+							{#if swissView[division] === "standings"}
+								<SwissStandings
+									divisionName=""
+									standings={divisionData.standings}
+									isViewerAdmin={isAdmin}
+									{busy}
+									onSubstitute={data.tournament.status === "championship"
+										? undefined
+										: substituteSlot}
+									onSetTimezone={isAdmin ? setSlotTimezone : undefined}
+									onWithdraw={data.tournament.status === "swiss"
+										? withdrawSlot
+										: undefined}
+									onReinstate={data.tournament.status === "swiss"
+										? reinstateSlot
+										: undefined}
+									onSwap={data.tournament.status === "swiss"
+										? swapSlots
+										: undefined}
+									opponentBySlot={swissOpponentBySlot}
+									onAddMatch={openRoundByDivision[division].roundId
+										? (slotId, otherSlotId) =>
+												addMatch(division, slotId, otherSlotId)
+										: undefined}
+									unpairedInOpenRound={openRoundByDivision[division].unpaired}
+								/>
+							{:else}
+								<div class="mb-3">
+									<PickPreferenceNote />
 								</div>
-							{/key}
+								<SwissFlowBracket
+									winsToAdvance={data.tournament.swiss_wins_to_advance}
+									lossesToEliminate={data.tournament.swiss_losses_to_eliminate}
+									maxRounds={data.tournament.swiss_max_rounds}
+									standings={divisionData.standings}
+									matches={matchesByDivision[division]}
+									tournamentSlug={data.tournament.slug}
+									mapPool={data.tournament.map_pool}
+									onMatchClick={openMatch}
+								/>
+							{/if}
 						</div>
-					</Tabs.Root>
-				{/if}
-			{/each}
+					{/key}
+				</div>
+			</Tabs.Root>
 		{/if}
-	</div>
-</div>
+	{/each}
+{/if}
 <!-- Match detail. Page-level (its data bundle is assembled here and both
      brackets link to it) and anchored to the bracket cell carrying the open
      match's id; open is driven by the `?match=` shallow-routing deep link. -->
