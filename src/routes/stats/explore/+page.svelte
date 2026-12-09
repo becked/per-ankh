@@ -2,13 +2,13 @@
 	// /stats/explore — Explore, the second view of Global Stats: the builder
 	// over the catalog, and the rows it returns.
 	//
-	// The page is two columns, each on its own half: the question on the left,
-	// the results on the right. The left column takes a question two ways, in
-	// two panels. The Question panel takes it typed in plain language, and the
-	// Query panel under it takes it composed in the builder. The first becomes
-	// the second (AskQuestion). Nothing is asked until "Ask" is pressed, so
-	// arriving here costs no read budget and the first thing on screen is an
-	// empty builder rather than a number nobody asked for.
+	// The page takes a question two ways, in two panels. The Question panel
+	// runs across the top and takes it typed in plain language. Under it are
+	// two columns, each on its own half: the Query panel on the left takes it
+	// composed in the builder, and the results are on the right. The first
+	// becomes the second (AskQuestion). Nothing is asked until "Ask" is
+	// pressed, so arriving here costs no read budget and the first thing on
+	// screen is an empty builder rather than a number nobody asked for.
 	//
 	// Both panels render on arrival, and so does the frame the rows sit in —
 	// empty, at a height that reads as a waiting table rather than as a seam.
@@ -53,13 +53,13 @@
 	// rows, so the constant is shared rather than restyled here.
 	//
 	// It grows to the panel's height so an empty one opens level with the
-	// question box and ends level with the builder's last subpanel, rather than
-	// at a height of its own. The minimum is what the stacked single-column
-	// layout falls back on, where the panels are separate grid rows and there
-	// is no sibling height to fill.
+	// builder's first subpanel and ends level with its last, rather than at a
+	// height of its own. The minimum is what the stacked single-column layout
+	// falls back on, where the panels are separate grid rows and there is no
+	// sibling height to fill.
 	const FRAME = `${TABLE_FRAME_INSET_CLASS} min-h-[16rem] flex-1`;
 
-	// The builder's Ask/Reset row, reserved. The left column and this panel are
+	// The builder's Ask/Reset row, reserved. The Query panel and this panel are
 	// grid siblings and stretch together, so a frame that simply filled this
 	// one would end level with those buttons — below the last subpanel, which
 	// is what the frame is being lined up with. `h-7` is the Ask button
@@ -77,26 +77,21 @@
 			<PageLayout track="full">
 				<StatsHeader />
 
-				<!-- Two columns, then three on a wide display: the left column's
-				     wrapper drops out (`contents`) and Question, Query and Results
-				     sit side by side. The Question panel keeps its own height
-				     there, rather than stretching to the builder's. -->
-				<div
-					class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:@wide/page:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]"
-				>
-					<!-- The Question panel sits above the builder it fills: a question
+				<!-- The Question panel sits above the builder it fills: a question
 				     asked there lands in the builder's controls as the model read
 				     it, where it can be checked and edited before asking again. -->
-					<div class="flex flex-col gap-4 @wide/page:contents">
-						<Panel title="Question" class="@wide/page:self-start">
-							<PanelInset>
-								<AskQuestion {described} />
-							</PanelInset>
-						</Panel>
-						<Panel title="Query">
-							<QueryBuilder catalog={data.catalog} draft={data.draft} />
-						</Panel>
-					</div>
+				<Panel title="Question" class="mb-4">
+					<PanelInset>
+						<AskQuestion {described} />
+					</PanelInset>
+				</Panel>
+
+				<div
+					class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+				>
+					<Panel title="Query">
+						<QueryBuilder catalog={data.catalog} draft={data.draft} />
+					</Panel>
 
 					<Panel title="Results" class="flex flex-col">
 						{#if data.error}

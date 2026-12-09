@@ -23,24 +23,23 @@
 		</div>
 
 		{#if explore}
-			<!-- Explore: the Question and Query panels beside Results, whose frame
-		     and footer reserve set that panel's height. -->
+			<!-- Explore: the Question panel across the top, then the Query panel
+		     beside Results, whose frame and footer reserve set that panel's
+		     height. -->
+			<PanelSkeleton class="mb-4">
+				<div class="h-24 rounded-lg bg-surface-deep"></div>
+			</PanelSkeleton>
 			<div
-				class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:@wide/page:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]"
+				class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
 			>
-				<div class="flex flex-col gap-4 @wide/page:contents">
-					<PanelSkeleton class="@wide/page:self-start">
-						<div class="h-24 rounded-lg bg-surface-deep"></div>
-					</PanelSkeleton>
-					<PanelSkeleton>
-						<div class="flex flex-col gap-3">
-							{#each Array.from({ length: 5 }, (_, i) => i) as i (i)}
-								<div class="h-14 rounded-lg bg-surface-deep"></div>
-							{/each}
-							<span class="h-7"></span>
-						</div>
-					</PanelSkeleton>
-				</div>
+				<PanelSkeleton>
+					<div class="flex flex-col gap-3">
+						{#each Array.from({ length: 5 }, (_, i) => i) as i (i)}
+							<div class="h-14 rounded-lg bg-surface-deep"></div>
+						{/each}
+						<span class="h-7"></span>
+					</div>
+				</PanelSkeleton>
 				<PanelSkeleton class="flex flex-col">
 					<div class="min-h-[16rem] flex-1 rounded-lg bg-surface-deep"></div>
 					<div class="mt-3 h-7"></div>
