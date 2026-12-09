@@ -62,6 +62,7 @@ import { chromium } from "playwright";
 import { setTarget } from "../admin/wrangler";
 import { flagString, parseFlags } from "../lib/cli";
 import { info, ok } from "../lib/format";
+import { mapLimit } from "../lib/map-limit";
 import { BREAKPOINTS, captureAnon, captureAuth } from "./capture";
 import {
 	deleteLocalSession,
@@ -80,6 +81,12 @@ import { renderIndexHtml, renderReadme } from "./render";
 import type { CaptureRecord, ReviewIds, Screen } from "./types";
 
 const DEFAULT_BASE_URL = "http://localhost:1420";
+
+// Passes captured at once. Each pass is mostly settle()'s waits, which
+// overlap freely. What more passes contend for is Chromium's one GPU process,
+// which draws every context's pages in software and can slow a page past
+// settle()'s fixed wait, so the shot catches it half drawn.
+const CONCURRENCY = 6;
 
 // Resolved against the cwd, which is the repo root — ./per-ankh only runs
 // from there, since tsx resolves the tsconfig path aliases the CLI's other
@@ -160,17 +167,40 @@ export async function main(argv: string[]): Promise<void> {
 	// first query.
 	setTarget("local");
 
-	let gameId: string;
-	let gameOwnerId: string;
-	if (gameIdArg) {
-		gameId = gameIdArg;
-		gameOwnerId = await lookupGameOwner(gameId);
-	} else {
+	// Each lookup is a wrangler spawn, and the spawn is most of its cost, so
+	// the lookups run together: these first, then the two that need the
+	// signed-in user.
+	if (!gameIdArg) {
 		info("Discovering a public game whose blob is present in local R2…");
-		const found = await discoverGame();
-		gameId = found.game_id;
-		gameOwnerId = found.user_id;
 	}
+	info("Looking for a public game that holds a screenshot…");
+	info("Looking for a published guide…");
+	info("Looking for a challenge…");
+	const [
+		game,
+		adminUserId,
+		tournamentSlug,
+		screenshotGame,
+		guide,
+		challengeNumber,
+	] = await Promise.all([
+		gameIdArg
+			? lookupGameOwner(gameIdArg).then((user_id) => ({
+					game_id: gameIdArg,
+					user_id,
+				}))
+			: discoverGame(),
+		authUserIdArg ? null : lookupAdminUserId(),
+		discoverTournamentSlug(),
+		// A second game, for the screenshots view alone: the walked game is
+		// random and almost never has a screenshot, so that view would
+		// otherwise be captured empty every run.
+		discoverScreenshotGame(),
+		discoverGuide(),
+		discoverChallengeNumber(),
+	]);
+	const gameId = game.game_id;
+	const gameOwnerId = game.user_id;
 	// The publicly-viewed profile is the game's owner unless pinned, so the
 	// anonymous pass shows the profile behind the game it just walked.
 	const userId = userIdArg ?? gameOwnerId;
@@ -180,19 +210,11 @@ export async function main(argv: string[]): Promise<void> {
 	// the session to the game's owner instead would drop /admin and the
 	// tournament beta gate from nearly every bundle. Falls back to the
 	// profile user where the checkout has no local admin.
-	const authUserId = authUserIdArg ?? (await lookupAdminUserId()) ?? userId;
-	const { discordUsername, isAdmin } = await lookupAuthUser(authUserId);
-	const tournamentSlug = await discoverTournamentSlug();
-	// A second game, for the screenshots view alone: the walked game is random
-	// and almost never has a screenshot, so that view would otherwise be
-	// captured empty every run.
-	info("Looking for a public game that holds a screenshot…");
-	const screenshotGame = await discoverScreenshotGame();
-	info("Looking for a published guide…");
-	const guide = await discoverGuide();
-	const ownGuideId = await lookupOwnGuideId(authUserId);
-	info("Looking for a challenge…");
-	const challengeNumber = await discoverChallengeNumber();
+	const authUserId = authUserIdArg ?? adminUserId ?? userId;
+	const [{ discordUsername, isAdmin }, ownGuideId] = await Promise.all([
+		lookupAuthUser(authUserId),
+		lookupOwnGuideId(authUserId),
+	]);
 	const ids: ReviewIds = {
 		gameId,
 		userId,
@@ -238,7 +260,10 @@ export async function main(argv: string[]): Promise<void> {
 	const token = await mintLocalSession(authUserId, discordUsername);
 
 	// First writer (the first breakpoint's pass) sets a screen's metadata;
-	// later breakpoints only add their shot or error.
+	// later breakpoints only add their shot or error. The passes run
+	// concurrently, so their records are merged here afterwards, in
+	// breakpoint order, which keeps the manifest's screen order the same from
+	// run to run.
 	const screens = new Map<string, Screen>();
 	async function mergeRecord(bpId: string, rec: CaptureRecord): Promise<void> {
 		let s = screens.get(rec.id);
@@ -277,44 +302,45 @@ export async function main(argv: string[]): Promise<void> {
 		}
 		await mkdir(SHOTS_DIR, { recursive: true });
 
-		for (const bp of BREAKPOINTS) {
-			const viewport = { width: bp.width, height: bp.height };
-			info(`=== ${bp.label} (${bp.width}×${bp.height}) ===`);
-
-			// Anonymous pass.
-			const anonCtx = await browser.newContext({
-				viewport,
-				deviceScaleFactor: 1,
-			});
-			const anon = await anonCtx.newPage();
-			info("[anon] capturing…");
-			for (const rec of await captureAnon(anon, baseUrl, ids)) {
-				await mergeRecord(bp.id, rec);
-			}
-			await anonCtx.close();
-
-			// Signed-in pass — same viewport, with the session cookie. localhost
-			// :1420 and :8787 are same-site, so one Lax cookie on host `localhost`
-			// reaches both SSR loads and client → Worker fetches.
-			const authCtx = await browser.newContext({
-				viewport,
-				deviceScaleFactor: 1,
-			});
-			await authCtx.addCookies([
-				{ name: "session", value: token, domain: "localhost", path: "/" },
-			]);
-			const auth = await authCtx.newPage();
-			info("[auth] capturing…");
-			for (const rec of await captureAuth(auth, baseUrl, ids, {
-				isAdmin,
-				tournamentSlug,
-				ownsGame,
-				ownsScreenshotGame,
-				ownsGuide,
-			})) {
-				await mergeRecord(bp.id, rec);
-			}
-			await authCtx.close();
+		// Every pass has its own browser context, so the passes share nothing
+		// but the session token.
+		const passes = BREAKPOINTS.flatMap((bp) =>
+			(["anon", "auth"] as const).map((pass) => ({ bp, pass })),
+		);
+		const results = await mapLimit(
+			passes,
+			CONCURRENCY,
+			async ({ bp, pass }) => {
+				const ctx = await browser.newContext({
+					viewport: { width: bp.width, height: bp.height },
+					deviceScaleFactor: 1,
+				});
+				if (pass === "auth") {
+					// localhost :1420 and :8787 are same-site, so one Lax cookie on
+					// host `localhost` reaches both SSR loads and client → Worker
+					// fetches.
+					await ctx.addCookies([
+						{ name: "session", value: token, domain: "localhost", path: "/" },
+					]);
+				}
+				const page = await ctx.newPage();
+				info(`[${bp.label} ${pass}] capturing…`);
+				const recs =
+					pass === "anon"
+						? await captureAnon(page, baseUrl, ids)
+						: await captureAuth(page, baseUrl, ids, {
+								isAdmin,
+								tournamentSlug,
+								ownsGame,
+								ownsScreenshotGame,
+								ownsGuide,
+							});
+				await ctx.close();
+				return recs;
+			},
+		);
+		for (const [i, recs] of results.entries()) {
+			for (const rec of recs) await mergeRecord(passes[i].bp.id, rec);
 		}
 	} finally {
 		await browser.close();

@@ -65,19 +65,27 @@ async function hasBlob(gameId: string): Promise<boolean> {
 
 // The first candidate whose blob is present, probed a round at a time. Null
 // when none of them has one; what that means is the caller's to decide.
-async function firstWithBlob(candidates: GameRow[]): Promise<GameRow | null> {
+// `purpose` names the search in its log lines, since the walked game and the
+// screenshots game are probed at the same time.
+async function firstWithBlob(
+	candidates: GameRow[],
+	purpose: string,
+): Promise<GameRow | null> {
 	for (let i = 0; i < candidates.length; i += PROBE_BATCH) {
 		const batch = candidates.slice(i, i + PROBE_BATCH);
 		const present = await Promise.all(batch.map((r) => hasBlob(r.game_id)));
 		const hit = present.indexOf(true);
 		if (hit !== -1) {
 			info(
-				`  ${batch[hit].game_id}: blob present ` +
+				`  [${purpose}] ${batch[hit].game_id}: blob present ` +
 					`(probe ${i + hit + 1} of ${candidates.length})`,
 			);
 			return batch[hit];
 		}
-		info(`  ${i + batch.length}/${candidates.length} probed, no blob yet…`);
+		info(
+			`  [${purpose}] ${i + batch.length}/${candidates.length} probed, ` +
+				"no blob yet…",
+		);
 	}
 	return null;
 }
@@ -110,7 +118,7 @@ export async function discoverGame(): Promise<GameRow> {
 		);
 	}
 
-	const found = await firstWithBlob(candidates);
+	const found = await firstWithBlob(candidates, "game");
 	if (found) return found;
 	throw new Error(
 		`Probed all ${candidates.length} public games; none has a blob in local ` +
@@ -154,7 +162,10 @@ export async function discoverScreenshotGame(): Promise<GameRow | null> {
 		warn(`Screenshot-game discovery failed (${msg}); skipping that view.`);
 		return null;
 	}
-	return firstWithBlob(rows.filter((r) => r.game_id && r.user_id));
+	return firstWithBlob(
+		rows.filter((r) => r.game_id && r.user_id),
+		"screenshots",
+	);
 }
 
 export interface GuideRow {
