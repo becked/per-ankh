@@ -13,6 +13,13 @@ export type MapTile = { x: number, y: number, terrain: string | null, height: st
  */
 improvement_turns_left?: number | null, has_road: boolean,
 /**
+ * The game's `<InitSeed>` for a tile with a road, as its u64 decimal string;
+ * null on a tile without one. It seeds the pick of which water neighbour a
+ * road connects to (`Tile.shouldDrawRoadConnection`). Optional: absent on
+ * blobs parsed before PARSER_VERSION 2.34.0.
+ */
+init_seed?: string | null,
+/**
  * The specialist the GAME reads off this tile — `Tile.getSpecialist`: the one
  * the save recorded, or the free one a neighbouring improvement gives the tile
  * when none is stored. `Tile.writeGameXML` guards `<Specialist>` on the STORED

@@ -433,6 +433,17 @@ export const MAX_PLAYER_ACHIEVEMENTS = ACHIEVEMENT_COUNT * MAX_PLAYERS;
 //         and 1 of 113 AI seats have one. Additive and OPTIONAL: a blob below
 //         2.33.0 has none, and the summary then reads a wonder row's language
 //         off its text and prefers no copy of the other rows.
+// 2.34.0 — map_tiles[].init_seed: a road tile's `<InitSeed>`
+//         (Tile.writeGameXML, Tile.cs:1078), the seed of the game's pick of
+//         which water neighbour a road connects to
+//         (Tile.shouldDrawRoadConnection, Tile.cs:9517). A decimal string,
+//         because the game declares it ulong and 186,808 of the 365,567
+//         seeds in test-data/saves/ exceed 2^63. Only on road tiles: the
+//         map's road layer is its one reader. Builds up to 1.0.62837 write
+//         no InitSeed (7 of the 100 saves), so their road tiles get null.
+//         Additive and OPTIONAL: below 2.34.0 the field is absent and the
+//         road layer connects no road to water, so a stored game needs a
+//         reparse, not a reindex.
 export const KNOWN_PARSER_VERSIONS = new Set([
 	"2.0.0",
 	"2.1.0",
@@ -474,13 +485,14 @@ export const KNOWN_PARSER_VERSIONS = new Set([
 	"2.31.0",
 	"2.32.0",
 	"2.33.0",
+	"2.34.0",
 ]);
 
 // The latest accepted version. Echoed back on stats responses and
 // embedded in stats cache keys so a parser bump (after the matching
 // extraction code lands) naturally orphans every old entry. Bump in
 // lockstep with the `KNOWN_PARSER_VERSIONS` addition above.
-export const CURRENT_PARSER_VERSION = "2.33.0";
+export const CURRENT_PARSER_VERSION = "2.34.0";
 
 // ----- Reusable atoms -----
 

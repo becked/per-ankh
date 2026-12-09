@@ -176,6 +176,19 @@ export function optI64Str(val: unknown): string | null {
 	}
 }
 
+const U64_MAX = (1n << 64n) - 1n;
+
+/**
+ * Optional u64 field, returned as its decimal string for the same reason as
+ * `optI64Str`. For a value the game declares `ulong`, which `optI64Str`
+ * would null above 2^63. Non-integer or out-of-range strings normalize to
+ * null.
+ */
+export function optU64Str(val: unknown): string | null {
+	if (typeof val !== "string" || !/^\d+$/.test(val)) return null;
+	return BigInt(val) <= U64_MAX ? val : null;
+}
+
 export function optInt(val: unknown): number | null {
 	if (val === undefined || val === null || val === "") return null;
 	const n = parseInt(String(val), 10);

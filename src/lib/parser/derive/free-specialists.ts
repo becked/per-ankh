@@ -77,7 +77,7 @@ import {
 	ADJACENT_IMPROVEMENT_SPECIALISTS,
 	ELIGIBLE_IMPROVEMENTS,
 } from "../../generated/specialists.js";
-import { hexNeighbors } from "../../utils/hex.js";
+import { hexNeighbors, tileLookup } from "../../utils/hex.js";
 import type { Tile } from "../parsers/tiles.js";
 
 /**
@@ -125,10 +125,7 @@ export function deriveFreeSpecialists(
 	}
 	if (sources.length === 0) return free;
 
-	// (x, y) → tile, the lookup `hexNeighbors` answers into — the same keying
-	// the Techs tab's adjacency science uses.
-	const tileAt = new Map<string, Tile>();
-	for (const t of tiles) tileAt.set(`${t.x},${t.y}`, t);
+	const tileAt = tileLookup(tiles);
 
 	const teamOf = (t: Tile): number | null => {
 		if (t.ownerPlayerXmlId === null) return null;
@@ -140,7 +137,7 @@ export function deriveFreeSpecialists(
 		if (sourceTeam === null) continue;
 
 		for (const [nx, ny] of hexNeighbors(source.x, source.y)) {
-			const neighbour = tileAt.get(`${nx},${ny}`);
+			const neighbour = tileAt(nx, ny);
 			if (neighbour === undefined) continue;
 			// A stored specialist shadows the free one entirely.
 			if (neighbour.specialist !== null) continue;

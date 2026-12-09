@@ -85,7 +85,7 @@ import {
 	nationName,
 	traitName,
 } from "$lib/utils/formatting";
-import { hexNeighbors } from "$lib/utils/hex";
+import { hexNeighbors, tileLookup } from "$lib/utils/hex";
 import {
 	storyEventType,
 	storyEventsFor,
@@ -1073,8 +1073,7 @@ export function scienceBreakdown(
 		if (rules.length > 0) cityRules.set(city.city_name, rules);
 	}
 
-	const tileAt = new Map<string, MapTile>();
-	for (const t of tiles) tileAt.set(`${t.x},${t.y}`, t);
+	const tileAt = tileLookup(tiles);
 	for (const t of tiles) {
 		const improvement = activeImprovement(t);
 		if (improvement == null) continue;
@@ -1102,7 +1101,7 @@ export function scienceBreakdown(
 			{ improvement: string; rate: number; count: number }
 		>();
 		for (const [nx, ny] of hexNeighbors(t.x, t.y)) {
-			const n = tileAt.get(`${nx},${ny}`);
+			const n = tileAt(nx, ny);
 			if (n == null) continue;
 			if (n.resource != null) resources += 1;
 			const nImprovement = activeImprovement(n);
