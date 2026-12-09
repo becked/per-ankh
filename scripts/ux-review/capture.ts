@@ -9,7 +9,7 @@
 
 import type { Page } from "playwright";
 
-import { settle, shoot } from "../lib/page-capture";
+import { settle, shootFullLength } from "../lib/page-capture";
 import type { Breakpoint, CaptureRecord, Pass, ReviewIds } from "./types";
 
 // Captured at deviceScaleFactor 1, so the JPEG is the screen's CSS-pixel
@@ -172,96 +172,6 @@ function slug(s: string): string {
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, "-")
 		.replace(/^-|-$/g, "");
-}
-
-// --- Full-length shots ---------------------------------------------------
-//
-// shoot() yields one viewport, because the app never scrolls the document.
-// Each route scrolls one `flex-1 overflow-y-auto` slot under the shell's
-// `h-screen` column (src/routes/+layout.svelte), so a taller viewport makes
-// the slot taller by the same amount. A shot therefore grows the viewport by
-// however far the slot overflows, shoots, and goes back to the breakpoint's
-// height for the next screen.
-
-// The tallest a shot grows to, in breakpoint heights. A longer page, such as
-// home, is cut off at the bottom.
-const MAX_SHOT_VIEWPORTS = 2;
-
-// Growing can bring content into view that lengthens the page once it loads.
-// The viewport grows again for that, this many times at most.
-const MAX_GROW_ROUNDS = 3;
-
-// The longest wait for images after a growth, in ms: settle()'s fixed wait.
-const GROWN_IMAGES_TIMEOUT_MS = 900;
-
-// How far the page's scroll slot runs past its visible height, in CSS px.
-// The slot is the largest scroller that no other scroller contains. Size
-// alone can't pick it: a table wrapper that scrolls sideways also computes
-// `overflow-y: auto`, and inside the slot it can be taller than the slot's
-// visible box. A view with no scroller, such as the map, has nothing to grow
-// and keeps its one-viewport shot.
-async function slotOverflow(page: Page): Promise<number> {
-	return page.evaluate(() => {
-		const scrollers = [...document.querySelectorAll("*")].filter((el) => {
-			const { overflowY } = getComputedStyle(el);
-			return overflowY === "auto" || overflowY === "scroll";
-		});
-		let slot: Element | null = null;
-		let slotArea = 0;
-		for (const el of scrollers) {
-			if (scrollers.some((s) => s !== el && s.contains(el))) continue;
-			const area = el.clientWidth * el.clientHeight;
-			if (area > slotArea) {
-				slot = el;
-				slotArea = area;
-			}
-		}
-		return slot ? slot.scrollHeight - slot.clientHeight : 0;
-	});
-}
-
-// Waits until every image on screen has loaded. A growth brings lazy images
-// (`loading="lazy"`) on screen, and they start loading then. settle() would
-// not wait for them: a resize is no navigation, so its networkidle wait
-// returns at once and only its fixed wait is left.
-async function waitForOnScreenImages(page: Page): Promise<void> {
-	await page
-		.waitForFunction(
-			() =>
-				[...document.images].every((img) => {
-					const r = img.getBoundingClientRect();
-					const onScreen =
-						r.width > 0 &&
-						r.height > 0 &&
-						r.bottom > 0 &&
-						r.top < window.innerHeight &&
-						r.right > 0 &&
-						r.left < window.innerWidth;
-					return !onScreen || img.complete;
-				}),
-			undefined,
-			{ timeout: GROWN_IMAGES_TIMEOUT_MS },
-		)
-		.catch(() => {});
-}
-
-async function shootFullLength(page: Page): Promise<Buffer> {
-	const viewport = page.viewportSize();
-	if (!viewport) return shoot(page);
-	const maxHeight = viewport.height * MAX_SHOT_VIEWPORTS;
-	try {
-		let height = viewport.height;
-		for (let round = 0; round < MAX_GROW_ROUNDS; round++) {
-			const overflow = await slotOverflow(page);
-			if (overflow <= 0 || height >= maxHeight) break;
-			height = Math.min(height + overflow, maxHeight);
-			await page.setViewportSize({ width: viewport.width, height });
-			await waitForOnScreenImages(page);
-		}
-		return await shoot(page);
-	} finally {
-		await page.setViewportSize(viewport);
-	}
 }
 
 // --- Per-screen capture --------------------------------------------------
