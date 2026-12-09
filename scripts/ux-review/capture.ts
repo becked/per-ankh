@@ -6,10 +6,14 @@
 // a *fresh navigation* at that viewport — components that pick a layout at
 // mount (responsive nav, ECharts/deck.gl sizing) won't re-derive it on a
 // resize, so we re-navigate rather than resize a live page.
+//
+// The one resize of a live page is shootFullLength's (../lib/page-capture.ts).
+// It changes only the height, so a layout picked from the width at mount
+// stays, and it restores the height after the shot.
 
 import type { Page } from "playwright";
 
-import { settle, shoot } from "../lib/page-capture";
+import { settle, shootFullLength } from "../lib/page-capture";
 import type { Breakpoint, CaptureRecord, Pass, ReviewIds } from "./types";
 
 // Captured at deviceScaleFactor 1, so the JPEG is the screen's CSS-pixel
@@ -216,7 +220,7 @@ async function captureSingle(
 		};
 	}
 	await settle(page);
-	return { ...rec, buf: await shoot(page) };
+	return { ...rec, buf: await shootFullLength(page) };
 }
 
 // Home, with one or more of its feeds stubbed empty. Yields one record.
@@ -286,7 +290,7 @@ async function captureHomeCold(
 		await wordmark.first().click();
 		await page.waitForURL((u) => u.pathname === "/", { timeout: 10_000 });
 		await settle(page);
-		return { ...spec, buf: await shoot(page) };
+		return { ...spec, buf: await shootFullLength(page) };
 	} catch (e: unknown) {
 		const msg = e instanceof Error ? e.message : String(e);
 		return { ...spec, error: `Cold-state capture failed: ${msg}` };
@@ -347,7 +351,7 @@ async function captureGameDetail(
 			id,
 			tab: label,
 			title: label,
-			buf: await shoot(page),
+			buf: await shootFullLength(page),
 		});
 	}
 	return recs;
@@ -467,7 +471,7 @@ async function captureUserProfile(
 			tab: label,
 			route: url,
 			title: label,
-			buf: await shoot(page),
+			buf: await shootFullLength(page),
 		});
 	}
 	return recs;
@@ -519,7 +523,7 @@ async function captureTournament(
 			tab: label,
 			route,
 			title: label,
-			buf: await shoot(page),
+			buf: await shootFullLength(page),
 		});
 	}
 	return recs;
@@ -573,7 +577,7 @@ async function captureAdmin(
 			id,
 			tab: label,
 			title: label,
-			buf: await shoot(page),
+			buf: await shootFullLength(page),
 		});
 	}
 	return recs;

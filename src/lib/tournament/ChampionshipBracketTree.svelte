@@ -28,13 +28,23 @@
 
 	// Box / spacing geometry. Each match sits in a fixed-size frame so the
 	// bracket math stays exact regardless of slot name length (long names
-	// ellipsize). MATCH_W is SwissFlowBracket's round-column width; MATCH_H fits
-	// the round label plus a card with both player rows, the map row and the
-	// status chip.
-	const MATCH_W = 192;
+	// ellipsize). MATCH_H fits the round label plus a card with both player
+	// rows, the map row and the status chip.
 	const MATCH_H = 122;
-	const COL_GAP = 64;
 	const R1_GAP = 16; // extra vertical gap between adjacent R1 matches
+
+	// Column geometry per layout. The vertical layout's card is
+	// SwissFlowBracket's round-column width. The two-sided layout narrows the
+	// card and the gap so a 32-seat bracket's nine columns fit the full page
+	// track at 1920 wide.
+	type Geometry = { matchW: number; colGap: number };
+	const VERTICAL: Geometry = { matchW: 192, colGap: 64 };
+	const TWO_SIDED: Geometry = { matchW: 168, colGap: 40 };
+
+	// The widest the bracket can be drawn without scrolling sideways: the full
+	// page track's 120rem (`.page-tracks`, src/app.css), less the championship
+	// panel's 1rem padding on each side (routes/tournaments/[slug]/+page.svelte).
+	const MAX_BRACKET_W = 1888;
 
 	// Live (current-occupant) lookup maps used as fall-through for pending
 	// matches and for synthesized placeholder cells in unreported rounds.
@@ -61,40 +71,6 @@
 		return `Round ${roundNumber}`;
 	}
 
-	// Build positioned match list + connector path list.
-	type PositionedMatch = {
-		match_id: string;
-		round_index: number; // 0-based
-		match_index: number; // 0-based within the round
-		slot_a_id: string | null;
-		slot_b_id: string | null;
-		winner_slot_id: string | null;
-		map_pool_id: string | null;
-		map_script: string | null;
-		left: number;
-		top: number;
-		centerY: number;
-		status: "pending" | "complete" | "forfeit" | "bye";
-		// Parts-refined status for the card chip (null on placeholders/byes).
-		display_status: MatchDisplayStatus | null;
-		is_placeholder: boolean;
-		// Server-assigned "Match N" (null on byes and synthesized placeholders).
-		match_number: number | null;
-		// Snapshot-derived fields propagated from the underlying real match
-		// (migration 0024). NULL on synthesized placeholders and on
-		// still-pending matches.
-		slot_a_display_name: string | null;
-		slot_a_user_id: string | null;
-		slot_a_avatar_url: string | null;
-		slot_a_nation: string | null;
-		slot_a_archetype: string | null;
-		slot_b_display_name: string | null;
-		slot_b_user_id: string | null;
-		slot_b_avatar_url: string | null;
-		slot_b_nation: string | null;
-		slot_b_archetype: string | null;
-	};
-
 	// A match in the bracket model: either a real DB match or a synthesized
 	// placeholder standing in for a future round.
 	type BracketMatch = {
@@ -105,10 +81,14 @@
 		map_pool_id: string | null;
 		map_script: string | null;
 		status: "pending" | "complete" | "forfeit" | "bye";
+		// Parts-refined status for the card chip (null on placeholders/byes).
 		display_status: MatchDisplayStatus | null;
 		is_placeholder: boolean;
 		// Server-assigned "Match N" (null on byes and synthesized placeholders).
 		match_number: number | null;
+		// Snapshot-derived fields propagated from the underlying real match
+		// (migration 0024). NULL on synthesized placeholders and on
+		// still-pending matches.
 		slot_a_display_name: string | null;
 		slot_a_user_id: string | null;
 		slot_a_avatar_url: string | null;
@@ -223,161 +203,224 @@
 		return model;
 	});
 
-	const layout = $derived.by(() => {
-		const rounds = fullRounds;
+	type Box = { left: number; top: number; centerY: number };
+
+	type BracketLayout = {
+		matchW: number;
+		// Indexed like fullRounds: boxes[roundIndex][matchIndex].
+		boxes: Box[][];
+		connectors: string[];
+		// One per column, left to right.
+		headers: { title: string; left: number }[];
+		width: number;
+		height: number;
+	};
+
+	// Positions every match, connector and round header for one layout.
+	//
+	// Vertical: one column per round, left to right, with all of round 1
+	// stacked in the first column.
+	//
+	// Two-sided: the first half of every round before the final runs left to
+	// right from the left edge, and the second half mirrors it from the right
+	// edge. The final sits in the middle column. A match's feeders (2k and
+	// 2k+1 in the round before) always fall in the same half as the match, so
+	// the split needs no reordering.
+	function layoutBracket(
+		rounds: BracketRoundModel[],
+		twoSided: boolean,
+		{ matchW, colGap }: Geometry,
+	): BracketLayout {
 		if (rounds.length === 0) {
 			return {
-				matches: [] as PositionedMatch[],
-				connectors: [] as string[],
+				matchW,
+				boxes: [],
+				connectors: [],
+				headers: [],
 				width: 0,
 				height: 0,
 			};
 		}
+		const totalRounds = rounds.length;
+		const finalIdx = totalRounds - 1;
+		const columns = twoSided ? 2 * totalRounds - 1 : totalRounds;
+		const colLeft = (col: number) => col * (matchW + colGap);
+
+		// Round-1 matches in the tallest column: all of them in the vertical
+		// layout, half in the two-sided one. A final-only bracket has one.
 		const r1Count = rounds[0].matches.length;
+		const rows = twoSided ? Math.max(1, r1Count / 2) : r1Count;
 		// Unit cell = match height + r1 gap, so adjacent R1 matches sit
 		// MATCH_H + R1_GAP apart center-to-center. Centers shift up by half
 		// the gap so the first frame starts at 0 and the last ends at
 		// `height`: an overhang would scroll .bracket-scroll vertically.
 		const cell = MATCH_H + R1_GAP;
+		const height = rows * cell - R1_GAP; // last row doesn't need trailing gap
 
-		const positions: PositionedMatch[] = [];
-		// Index per round of match positions for connector wiring.
-		const centersByRound: number[][] = rounds.map(() => []);
-
-		rounds.forEach((round, rIdx) => {
+		const boxes = rounds.map((round, rIdx) => {
 			const span = Math.pow(2, rIdx); // R1 matches per match in this round
-			round.matches.forEach((m, kIdx) => {
-				const centerY = (kIdx + 0.5) * span * cell - R1_GAP / 2;
-				const top = centerY - MATCH_H / 2;
-				const left = rIdx * (MATCH_W + COL_GAP);
-				positions.push({
-					match_id: m.match_id,
-					round_index: rIdx,
-					match_index: kIdx,
-					slot_a_id: m.slot_a_id,
-					slot_b_id: m.slot_b_id,
-					winner_slot_id: m.winner_slot_id,
-					map_pool_id: m.map_pool_id,
-					map_script: m.map_script,
-					left,
-					top,
-					centerY,
-					status: m.status,
-					display_status: m.display_status,
-					is_placeholder: m.is_placeholder,
-					match_number: m.match_number,
-					slot_a_display_name: m.slot_a_display_name,
-					slot_a_user_id: m.slot_a_user_id,
-					slot_a_avatar_url: m.slot_a_avatar_url,
-					slot_a_nation: m.slot_a_nation,
-					slot_a_archetype: m.slot_a_archetype,
-					slot_b_display_name: m.slot_b_display_name,
-					slot_b_user_id: m.slot_b_user_id,
-					slot_b_avatar_url: m.slot_b_avatar_url,
-					slot_b_nation: m.slot_b_nation,
-					slot_b_archetype: m.slot_b_archetype,
-				});
-				centersByRound[rIdx][kIdx] = centerY;
+			const half = round.matches.length / 2;
+			return round.matches.map((_m, kIdx) => {
+				let col = rIdx;
+				let row = kIdx;
+				if (twoSided && rIdx !== finalIdx && kIdx >= half) {
+					col = columns - 1 - rIdx;
+					row = kIdx - half;
+				}
+				// The final sits half-way down: level with both semifinals in
+				// the two-sided layout, and where the formula puts it anyway in
+				// the vertical one.
+				const centerY =
+					rIdx === finalIdx
+						? height / 2
+						: (row + 0.5) * span * cell - R1_GAP / 2;
+				return { left: colLeft(col), top: centerY - MATCH_H / 2, centerY };
 			});
 		});
 
-		// Connectors: for each match in round R+1, draw two elbow paths from
-		// the right edge of feeder matches 2k and 2k+1 in round R, into the
-		// left edge of the target match.
+		// Connectors: each match after round 1 takes an elbow path from each
+		// of its feeders, out of the feeder's edge that faces it and into its
+		// own facing edge.
 		const connectors: string[] = [];
-		for (let r = 1; r < rounds.length; r++) {
-			rounds[r].matches.forEach((_target, kIdx) => {
-				const targetCenter = centersByRound[r][kIdx];
-				if (targetCenter == null) return;
-				const targetLeft = r * (MATCH_W + COL_GAP);
-				const sourceRight = (r - 1) * (MATCH_W + COL_GAP) + MATCH_W;
-				const midX = (sourceRight + targetLeft) / 2;
+		for (let r = 1; r < totalRounds; r++) {
+			boxes[r].forEach((target, kIdx) => {
 				for (const fk of [2 * kIdx, 2 * kIdx + 1]) {
-					const sourceCenter = centersByRound[r - 1]?.[fk];
-					if (sourceCenter == null) continue;
+					const feeder = boxes[r - 1][fk];
+					if (feeder == null) continue;
+					const fromLeft = feeder.left < target.left;
+					const x1 = fromLeft ? feeder.left + matchW : feeder.left;
+					const x2 = fromLeft ? target.left : target.left + matchW;
+					const midX = (x1 + x2) / 2;
 					connectors.push(
-						`M ${sourceRight} ${sourceCenter} L ${midX} ${sourceCenter} L ${midX} ${targetCenter} L ${targetLeft} ${targetCenter}`,
+						`M ${x1} ${feeder.centerY} L ${midX} ${feeder.centerY} L ${midX} ${target.centerY} L ${x2} ${target.centerY}`,
 					);
 				}
 			});
 		}
 
-		const width = rounds.length * MATCH_W + (rounds.length - 1) * COL_GAP;
-		const height = r1Count * cell - R1_GAP; // last row doesn't need trailing gap
+		// The two-sided right half counts its rounds back down from the final.
+		const headers = Array.from({ length: columns }, (_, col) => {
+			const rIdx = col < totalRounds ? col : columns - 1 - col;
+			return {
+				title: roundTitle(rounds[rIdx].round_number, totalRounds),
+				left: colLeft(col),
+			};
+		});
 
-		return { matches: positions, connectors, width, height };
+		const width = columns * matchW + (columns - 1) * colGap;
+
+		return { matchW, boxes, connectors, headers, width, height };
+	}
+
+	const vertical = $derived(layoutBracket(fullRounds, false, VERTICAL));
+	// A two-sided bracket wider than the page can ever give it, 64 seats and
+	// up, keeps the vertical layout on wide displays too. `twoSided` is then
+	// the vertical layout, so the CSS switch picks the same positions at
+	// every size.
+	const twoSided = $derived.by(() => {
+		const layout = layoutBracket(fullRounds, true, TWO_SIDED);
+		return layout.width <= MAX_BRACKET_W ? layout : vertical;
 	});
 </script>
 
 {#if bracket.rounds.length === 0}
 	<p class="empty">The championship bracket hasn't started yet.</p>
 {:else}
+	<!-- Both layouts are positioned up front, and the page's `wide` container
+	     size picks one in CSS: vertical below it, two-sided at and above it
+	     when the bracket fits two-sided.
+	     The cards render once and only their position switches, so the page's
+	     `[data-match-id]` popover anchor always finds the card on screen, and
+	     the server draws the right layout before hydration. -->
 	<div class="bracket-scroll">
 		<div
-			class="bracket"
-			style:width="{layout.width}px"
-			style:height="{layout.height + 32}px"
+			class="bracket w-[var(--vertical-width)] @wide/page:w-[var(--two-sided-width)]"
+			style:--vertical-width="{vertical.width}px"
+			style:--two-sided-width="{twoSided.width}px"
+			style:--vertical-match-w="{vertical.matchW}px"
+			style:--two-sided-match-w="{twoSided.matchW}px"
 		>
-			<div class="round-headers" style:width="{layout.width}px">
-				{#each fullRounds as round, i (round.round_id)}
-					<div
-						class="round-header"
-						style:left="{i * (MATCH_W + COL_GAP)}px"
-						style:width="{MATCH_W}px"
-					>
-						{roundTitle(round.round_number, fullRounds.length)}
-					</div>
-				{/each}
-			</div>
+			{@render roundHeaders(vertical, "@wide/page:hidden")}
+			{@render roundHeaders(twoSided, "hidden @wide/page:block")}
 
-			<div class="canvas" style:height="{layout.height}px">
-				<svg
-					class="connectors"
-					viewBox="0 0 {layout.width} {layout.height}"
-					preserveAspectRatio="none"
-					style:width="{layout.width}px"
-					style:height="{layout.height}px"
-					aria-hidden="true"
-				>
-					{#each layout.connectors as d, i (i)}
-						<path {d} class="connector" />
-					{/each}
-				</svg>
+			<div
+				class="canvas h-[var(--vertical-height)] @wide/page:h-[var(--two-sided-height)]"
+				style:--vertical-height="{vertical.height}px"
+				style:--two-sided-height="{twoSided.height}px"
+			>
+				{@render connectorPaths(vertical, "@wide/page:hidden")}
+				{@render connectorPaths(twoSided, "hidden @wide/page:block")}
 
-				{#each layout.matches as m (m.match_id)}
-					<!-- Both real matches and synthesized placeholder cells render as
-					     anchors so admins can open the match popover from either. The
-					     popover detects placeholders by match_id and renders a
-					     stripped-down preview (no map / no retro / no upload; the
-					     substitute pencil stays live on resolved feeder sides). -->
-					<div
-						class="match-frame"
-						class:placeholder={m.is_placeholder}
-						style:left="{m.left}px"
-						style:top="{m.top}px"
-						style:width="{MATCH_W}px"
-						style:height="{MATCH_H}px"
-					>
-						<div class="round-label font-mono">
-							{roundTitle(m.round_index + 1, fullRounds.length)}
+				{#each fullRounds as round, rIdx (round.round_id)}
+					{#each round.matches as m, kIdx (m.match_id)}
+						{@const v = vertical.boxes[rIdx][kIdx]}
+						{@const s = twoSided.boxes[rIdx][kIdx]}
+						<!-- Both real matches and synthesized placeholder cells render as
+						     anchors so admins can open the match popover from either. The
+						     popover detects placeholders by match_id and renders a
+						     stripped-down preview (no map / no retro / no upload; the
+						     substitute pencil stays live on resolved feeder sides). -->
+						<div
+							class="match-frame left-[var(--vertical-left)] top-[var(--vertical-top)] w-[var(--vertical-match-w)] @wide/page:left-[var(--two-sided-left)] @wide/page:top-[var(--two-sided-top)] @wide/page:w-[var(--two-sided-match-w)]"
+							class:placeholder={m.is_placeholder}
+							style:--vertical-left="{v.left}px"
+							style:--vertical-top="{v.top}px"
+							style:--two-sided-left="{s.left}px"
+							style:--two-sided-top="{s.top}px"
+							style:height="{MATCH_H}px"
+						>
+							<div class="round-label font-mono">
+								{roundTitle(round.round_number, fullRounds.length)}
+							</div>
+							<BracketMatchCard
+								match={m}
+								displayStatus={m.display_status}
+								liveLabels={liveLabelBySlot}
+								liveAvatars={liveAvatarBySlot}
+								{mapPool}
+								{distinguishing}
+								{tournamentSlug}
+								{onMatchClick}
+								placeholder={m.is_placeholder}
+							/>
 						</div>
-						<BracketMatchCard
-							match={m}
-							displayStatus={m.display_status}
-							liveLabels={liveLabelBySlot}
-							liveAvatars={liveAvatarBySlot}
-							{mapPool}
-							{distinguishing}
-							{tournamentSlug}
-							{onMatchClick}
-							placeholder={m.is_placeholder}
-						/>
-					</div>
+					{/each}
 				{/each}
 			</div>
 		</div>
 	</div>
 {/if}
+
+<!-- `visibility` holds the classes that show this layout's copy only on its
+     side of the `wide` container size. -->
+{#snippet roundHeaders(layout: BracketLayout, visibility: string)}
+	<div class="round-headers {visibility}">
+		{#each layout.headers as header, i (i)}
+			<div
+				class="round-header"
+				style:left="{header.left}px"
+				style:width="{layout.matchW}px"
+			>
+				{header.title}
+			</div>
+		{/each}
+	</div>
+{/snippet}
+
+{#snippet connectorPaths(layout: BracketLayout, visibility: string)}
+	<svg
+		class="connectors {visibility}"
+		viewBox="0 0 {layout.width} {layout.height}"
+		preserveAspectRatio="none"
+		style:width="{layout.width}px"
+		style:height="{layout.height}px"
+		aria-hidden="true"
+	>
+		{#each layout.connectors as d, i (i)}
+			<path {d} class="connector" />
+		{/each}
+	</svg>
+{/snippet}
 
 <style>
 	.empty {
