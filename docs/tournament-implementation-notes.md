@@ -310,11 +310,13 @@ tournament.
 
 ### 1. ~~Championship bracket visualization (cards vs SVG)~~ — shipped
 
-Closed: `ChampionshipBracketTree.svelte` is a left-to-right SVG tree
+Closed: `ChampionshipBracketTree.svelte` is an SVG tree
 with elbow connectors (commit `336c5af`). Swiss phase got
 `SwissFlowBracket.svelte` instead of standings tables at the same time.
 Power-of-2 advance count means no bye geometry to worry about.
 Subsequent polish in `a242f8a` tightened the round-column min-width.
+
+The tree has two layouts (#448). At the page's `wide` container size it is two-sided. The first half of each round before the final runs in from the left edge, and the second half mirrors it from the right edge. The final sits in the middle column. Below that size, the tree runs left to right with one column per round. A bracket too wide for two sides, 64 seats and up, runs left to right at every size.
 
 ### 2. Cross-match analytics pages
 
