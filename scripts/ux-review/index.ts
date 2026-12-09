@@ -88,7 +88,7 @@ const DEFAULT_BASE_URL = "http://localhost:1420";
 // overlap freely. What more passes contend for is Chromium's one GPU process,
 // which draws every context's pages in software and can slow a page past
 // settle()'s fixed wait, so the shot catches it half drawn.
-const CONCURRENCY = 6;
+const CONCURRENCY = 12;
 
 // Resolved against the cwd, which is the repo root — ./per-ankh only runs
 // from there, since tsx resolves the tsconfig path aliases the CLI's other
