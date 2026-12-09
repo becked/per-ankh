@@ -28,13 +28,18 @@
 
 	// Box / spacing geometry. Each match sits in a fixed-size frame so the
 	// bracket math stays exact regardless of slot name length (long names
-	// ellipsize). MATCH_W is SwissFlowBracket's round-column width; MATCH_H fits
-	// the round label plus a card with both player rows, the map row and the
-	// status chip.
-	const MATCH_W = 192;
+	// ellipsize). MATCH_H fits the round label plus a card with both player
+	// rows, the map row and the status chip.
 	const MATCH_H = 122;
-	const COL_GAP = 64;
 	const R1_GAP = 16; // extra vertical gap between adjacent R1 matches
+
+	// Column geometry per layout. The vertical layout's card is
+	// SwissFlowBracket's round-column width. The two-sided layout narrows the
+	// card and the gap so a 32-seat bracket's nine columns fit the full page
+	// track at 1920 wide.
+	type Geometry = { matchW: number; colGap: number };
+	const VERTICAL: Geometry = { matchW: 192, colGap: 64 };
+	const TWO_SIDED: Geometry = { matchW: 168, colGap: 40 };
 
 	// Live (current-occupant) lookup maps used as fall-through for pending
 	// matches and for synthesized placeholder cells in unreported rounds.
@@ -196,6 +201,7 @@
 	type Box = { left: number; top: number; centerY: number };
 
 	type BracketLayout = {
+		matchW: number;
 		// Indexed like fullRounds: boxes[roundIndex][matchIndex].
 		boxes: Box[][];
 		connectors: string[];
@@ -205,169 +211,104 @@
 		height: number;
 	};
 
-	const EMPTY_LAYOUT: BracketLayout = {
-		boxes: [],
-		connectors: [],
-		headers: [],
-		width: 0,
-		height: 0,
-	};
+	// Positions every match, connector and round header for one layout.
+	//
+	// Vertical: one column per round, left to right, with all of round 1
+	// stacked in the first column.
+	//
+	// Two-sided: the first half of every round before the final runs left to
+	// right from the left edge, and the second half mirrors it from the right
+	// edge. The final sits in the middle column. A match's feeders (2k and
+	// 2k+1 in the round before) always fall in the same half as the match, so
+	// the split needs no reordering.
+	function layoutBracket(
+		rounds: BracketRoundModel[],
+		twoSided: boolean,
+		{ matchW, colGap }: Geometry,
+	): BracketLayout {
+		if (rounds.length === 0) {
+			return {
+				matchW,
+				boxes: [],
+				connectors: [],
+				headers: [],
+				width: 0,
+				height: 0,
+			};
+		}
+		const totalRounds = rounds.length;
+		const finalIdx = totalRounds - 1;
+		const columns = twoSided ? 2 * totalRounds - 1 : totalRounds;
+		const colLeft = (col: number) => col * (matchW + colGap);
 
-	// Unit cell = match height + r1 gap, so adjacent R1 matches sit
-	// MATCH_H + R1_GAP apart center-to-center. Centers shift up by half the
-	// gap so the first frame starts at 0 and the last ends at the stack's
-	// height: an overhang would scroll .bracket-scroll vertically.
-	const CELL = MATCH_H + R1_GAP;
+		// Round-1 matches in the tallest column: all of them in the vertical
+		// layout, half in the two-sided one. A final-only bracket has one.
+		const r1Count = rounds[0].matches.length;
+		const rows = twoSided ? Math.max(1, r1Count / 2) : r1Count;
+		// Unit cell = match height + r1 gap, so adjacent R1 matches sit
+		// MATCH_H + R1_GAP apart center-to-center. Centers shift up by half
+		// the gap so the first frame starts at 0 and the last ends at
+		// `height`: an overhang would scroll .bracket-scroll vertically.
+		const cell = MATCH_H + R1_GAP;
+		const height = rows * cell - R1_GAP; // last row doesn't need trailing gap
 
-	// Center of the row-th match in a column whose matches each span `span`
-	// round-1 rows.
-	const rowCenter = (row: number, span: number) =>
-		(row + 0.5) * span * CELL - R1_GAP / 2;
+		const boxes = rounds.map((round, rIdx) => {
+			const span = Math.pow(2, rIdx); // R1 matches per match in this round
+			const half = round.matches.length / 2;
+			return round.matches.map((_m, kIdx) => {
+				let col = rIdx;
+				let row = kIdx;
+				if (twoSided && rIdx !== finalIdx && kIdx >= half) {
+					col = columns - 1 - rIdx;
+					row = kIdx - half;
+				}
+				// The final sits half-way down: level with both semifinals in
+				// the two-sided layout, and where the formula puts it anyway in
+				// the vertical one.
+				const centerY =
+					rIdx === finalIdx
+						? height / 2
+						: (row + 0.5) * span * cell - R1_GAP / 2;
+				return { left: colLeft(col), top: centerY - MATCH_H / 2, centerY };
+			});
+		});
 
-	// Height of a column of `rows` round-1 matches; the last row doesn't need
-	// a trailing gap.
-	const stackHeight = (rows: number) => rows * CELL - R1_GAP;
-
-	const colLeft = (col: number) => col * (MATCH_W + COL_GAP);
-
-	const columnsWidth = (columns: number) =>
-		columns * MATCH_W + (columns - 1) * COL_GAP;
-
-	const place = (col: number, centerY: number): Box => ({
-		left: colLeft(col),
-		top: centerY - MATCH_H / 2,
-		centerY,
-	});
-
-	// Each match after round 1 takes a path from each of its feeders (2k and
-	// 2k+1 in the round before). Between columns it is an elbow out of the
-	// feeder's side edge that faces the match and into the match's facing
-	// side edge. Within the two-sided middle column it is a straight line
-	// between the facing top and bottom edges.
-	function connectorsFor(boxes: Box[][]): string[] {
-		const paths: string[] = [];
-		for (let r = 1; r < boxes.length; r++) {
+		// Connectors: each match after round 1 takes an elbow path from each
+		// of its feeders, out of the feeder's edge that faces it and into its
+		// own facing edge.
+		const connectors: string[] = [];
+		for (let r = 1; r < totalRounds; r++) {
 			boxes[r].forEach((target, kIdx) => {
 				for (const fk of [2 * kIdx, 2 * kIdx + 1]) {
 					const feeder = boxes[r - 1][fk];
 					if (feeder == null) continue;
-					if (feeder.left === target.left) {
-						const x = target.left + MATCH_W / 2;
-						const fromAbove = feeder.centerY < target.centerY;
-						const y1 = fromAbove ? feeder.top + MATCH_H : feeder.top;
-						const y2 = fromAbove ? target.top : target.top + MATCH_H;
-						paths.push(`M ${x} ${y1} L ${x} ${y2}`);
-						continue;
-					}
 					const fromLeft = feeder.left < target.left;
-					const x1 = fromLeft ? feeder.left + MATCH_W : feeder.left;
-					const x2 = fromLeft ? target.left : target.left + MATCH_W;
+					const x1 = fromLeft ? feeder.left + matchW : feeder.left;
+					const x2 = fromLeft ? target.left : target.left + matchW;
 					const midX = (x1 + x2) / 2;
-					paths.push(
+					connectors.push(
 						`M ${x1} ${feeder.centerY} L ${midX} ${feeder.centerY} L ${midX} ${target.centerY} L ${x2} ${target.centerY}`,
 					);
 				}
 			});
 		}
-		return paths;
-	}
 
-	// One column per round, left to right, with all of round 1 stacked in the
-	// first column.
-	function verticalLayout(rounds: BracketRoundModel[]): BracketLayout {
-		if (rounds.length === 0) return EMPTY_LAYOUT;
-		const boxes = rounds.map((round, rIdx) => {
-			const span = 2 ** rIdx; // R1 matches per match in this round
-			return round.matches.map((_m, kIdx) =>
-				place(rIdx, rowCenter(kIdx, span)),
-			);
-		});
-		return {
-			boxes,
-			connectors: connectorsFor(boxes),
-			headers: rounds.map((round, rIdx) => ({
-				title: roundTitle(round.round_number, rounds.length),
-				left: colLeft(rIdx),
-			})),
-			width: columnsWidth(rounds.length),
-			height: stackHeight(rounds[0].matches.length),
-		};
-	}
-
-	// Every round before the semifinal splits in half. The first half runs
-	// left to right from the left edge, and the second half mirrors it from
-	// the right edge. The middle column stacks the semifinal the left half
-	// feeds, the final, and the semifinal the right half feeds, so a 32-seat
-	// bracket is seven columns. A match's feeders (2k and 2k+1 in the round
-	// before) always fall in the same half as the match, so the split needs no
-	// reordering.
-	function twoSidedLayout(rounds: BracketRoundModel[]): BracketLayout {
-		if (rounds.length === 0) return EMPTY_LAYOUT;
-		const totalRounds = rounds.length;
-		const finalIdx = totalRounds - 1;
-		const semiIdx = totalRounds - 2; // -1 in a final-only bracket
-		// Columns per side: one for each round before the semifinal.
-		const sideColumns = Math.max(0, semiIdx);
-		const middleCol = sideColumns;
-		const columns = 2 * sideColumns + 1;
-
-		// The middle column's matches sit a column gap apart, so its
-		// connectors are as long as the ones between columns. When the sides
-		// are shorter than the middle column (an 8-seat bracket), they are
-		// centered on it.
-		const middleStep = MATCH_H + COL_GAP;
-		const middleHeight = semiIdx >= 0 ? 3 * MATCH_H + 2 * COL_GAP : MATCH_H;
-		const sideHeight =
-			sideColumns > 0 ? stackHeight(rounds[0].matches.length / 2) : 0;
-		const height = Math.max(sideHeight, middleHeight);
-		const sideTop = (height - sideHeight) / 2;
-		const middle = height / 2;
-
-		const boxes = rounds.map((round, rIdx) => {
-			if (rIdx === finalIdx) {
-				return round.matches.map(() => place(middleCol, middle));
-			}
-			if (rIdx === semiIdx) {
-				return round.matches.map((_m, kIdx) =>
-					place(middleCol, middle + (kIdx === 0 ? -middleStep : middleStep)),
-				);
-			}
-			const span = 2 ** rIdx; // R1 matches per match in this round
-			const half = round.matches.length / 2;
-			return round.matches.map((_m, kIdx) =>
-				kIdx < half
-					? place(rIdx, sideTop + rowCenter(kIdx, span))
-					: place(columns - 1 - rIdx, sideTop + rowCenter(kIdx - half, span)),
-			);
-		});
-
-		// The middle column's header names both rounds it holds. The right
-		// side counts its rounds back down from the middle.
-		const finalTitle = roundTitle(rounds[finalIdx].round_number, totalRounds);
-		const middleTitle =
-			semiIdx >= 0
-				? `${roundTitle(rounds[semiIdx].round_number, totalRounds)} · ${finalTitle}`
-				: finalTitle;
+		// The two-sided right half counts its rounds back down from the final.
 		const headers = Array.from({ length: columns }, (_, col) => {
-			if (col === middleCol) return { title: middleTitle, left: colLeft(col) };
-			const rIdx = col < middleCol ? col : columns - 1 - col;
+			const rIdx = col < totalRounds ? col : columns - 1 - col;
 			return {
 				title: roundTitle(rounds[rIdx].round_number, totalRounds),
 				left: colLeft(col),
 			};
 		});
 
-		return {
-			boxes,
-			connectors: connectorsFor(boxes),
-			headers,
-			width: columnsWidth(columns),
-			height,
-		};
+		const width = columns * matchW + (columns - 1) * colGap;
+
+		return { matchW, boxes, connectors, headers, width, height };
 	}
 
-	const vertical = $derived(verticalLayout(fullRounds));
-	const twoSided = $derived(twoSidedLayout(fullRounds));
+	const vertical = $derived(layoutBracket(fullRounds, false, VERTICAL));
+	const twoSided = $derived(layoutBracket(fullRounds, true, TWO_SIDED));
 </script>
 
 {#if bracket.rounds.length === 0}
@@ -383,6 +324,8 @@
 			class="bracket w-[var(--vertical-width)] @wide/page:w-[var(--two-sided-width)]"
 			style:--vertical-width="{vertical.width}px"
 			style:--two-sided-width="{twoSided.width}px"
+			style:--vertical-match-w="{vertical.matchW}px"
+			style:--two-sided-match-w="{twoSided.matchW}px"
 		>
 			{@render roundHeaders(vertical, "@wide/page:hidden")}
 			{@render roundHeaders(twoSided, "hidden @wide/page:block")}
@@ -405,13 +348,12 @@
 						     stripped-down preview (no map / no retro / no upload; the
 						     substitute pencil stays live on resolved feeder sides). -->
 						<div
-							class="match-frame left-[var(--vertical-left)] top-[var(--vertical-top)] @wide/page:left-[var(--two-sided-left)] @wide/page:top-[var(--two-sided-top)]"
+							class="match-frame left-[var(--vertical-left)] top-[var(--vertical-top)] w-[var(--vertical-match-w)] @wide/page:left-[var(--two-sided-left)] @wide/page:top-[var(--two-sided-top)] @wide/page:w-[var(--two-sided-match-w)]"
 							class:placeholder={m.is_placeholder}
 							style:--vertical-left="{v.left}px"
 							style:--vertical-top="{v.top}px"
 							style:--two-sided-left="{s.left}px"
 							style:--two-sided-top="{s.top}px"
-							style:width="{MATCH_W}px"
 							style:height="{MATCH_H}px"
 						>
 							<div class="round-label font-mono">
@@ -444,7 +386,7 @@
 			<div
 				class="round-header"
 				style:left="{header.left}px"
-				style:width="{MATCH_W}px"
+				style:width="{layout.matchW}px"
 			>
 				{header.title}
 			</div>
