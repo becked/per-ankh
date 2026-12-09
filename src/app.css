@@ -251,6 +251,10 @@ body {
  * A grid item spanning only such tracks gets no content-based minimum size,
  * which keeps a wide table or chart shrinking with the page the way it did
  * as a block child of a max-width wrapper.
+ *
+ * MAX_BRACKET_W (src/lib/tournament/ChampionshipBracketTree.svelte) is the
+ * full track's 120rem in px, less the championship panel's padding. Change it
+ * with this track.
  */
 .page-tracks {
 	container: page / inline-size;

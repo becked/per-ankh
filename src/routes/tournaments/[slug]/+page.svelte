@@ -1298,7 +1298,10 @@ setup (no matches) and complete (bracket/standings tell that story). -->
 {:else}
 	{#if data.bracket.rounds.length > 0}
 		<!-- Bracket diagram and standings share one card and are
-		     toggled (not stacked), matching the Swiss divisions. -->
+		     toggled (not stacked), matching the Swiss divisions.
+		     MAX_BRACKET_W (ChampionshipBracketTree.svelte) subtracts this
+		     card's p-4 from the full track's width. Change it with the
+		     padding. -->
 		<Tabs.Root
 			bind:value={championshipView}
 			class="mb-3 rounded-lg p-4 pb-2"
