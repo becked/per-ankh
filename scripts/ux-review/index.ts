@@ -10,8 +10,8 @@
 // files + manifest.json let the agent triage from the manifest, then read only
 // the shots it cares about.
 //
-// The walkthrough runs across six viewports (desktop / tablet landscape /
-// tablet / mobile / 1080p / wide) and two auth states:
+// The walkthrough runs across six viewports (mobile / tablet / tablet
+// landscape / laptop / desktop / wide) and two auth states:
 //
 //   Anonymous  — the signed-out surface. Only six routes render real
 //                content without a session: / , /games/[id] (14 tabs),
@@ -109,7 +109,7 @@ function printHelp(): void {
 			"  ./per-ankh ux-review [--base-url URL] [--game-id ID] [--user-id ID]",
 			"                       [--auth-user-id ID]",
 			"",
-			"Walks six breakpoints (desktop/tablet landscape/tablet/mobile/1080p/wide)",
+			"Walks six breakpoints (mobile/tablet/tablet landscape/laptop/desktop/wide)",
 			"across an anonymous and a signed-in pass, writing shots/, manifest.json,",
 			"README.md and index.html.",
 			"Reads local D1/R2/KV only (wrangler --local); never touches production.",
@@ -237,8 +237,8 @@ export async function main(argv: string[]): Promise<void> {
 	info("Minting local session…");
 	const token = await mintLocalSession(authUserId, discordUsername);
 
-	// First writer (desktop pass) sets a screen's metadata; later breakpoints
-	// only add their shot or error.
+	// First writer (the first breakpoint's pass) sets a screen's metadata;
+	// later breakpoints only add their shot or error.
 	const screens = new Map<string, Screen>();
 	async function mergeRecord(bpId: string, rec: CaptureRecord): Promise<void> {
 		let s = screens.get(rec.id);

@@ -18,23 +18,26 @@ import type { Breakpoint, CaptureRecord, Pass, ReviewIds } from "./types";
 // Tablet landscape is 1024 wide, where Tailwind's `lg:` variants switch on, so
 // it shows those layouts at their narrowest. Mobile is the iPhone SE and mini
 // width, narrower than the 390 of most recent iPhones.
-// 1080p is the most common desktop display. Its pages pass the `wide`
+// Desktop is 1080p, the most common desktop display. Its pages pass the `wide`
 // container size (tailwind.config.js), so it shows the wide-screen layouts
 // with less room than Wide gives them. Wide is a 27-inch 2560×1440 display at
 // 100% scaling.
 export const BREAKPOINTS: Breakpoint[] = [
-	{ id: "desktop", label: "Desktop", width: 1440, height: 900 },
+	{ id: "mobile", label: "Mobile", width: 375, height: 812 },
+	{ id: "tablet", label: "Tablet", width: 768, height: 1024 },
 	{
 		id: "tablet-landscape",
 		label: "Tablet landscape",
 		width: 1024,
 		height: 768,
 	},
-	{ id: "tablet", label: "Tablet", width: 768, height: 1024 },
-	{ id: "mobile", label: "Mobile", width: 375, height: 812 },
-	{ id: "hd", label: "1080p", width: 1920, height: 1080 },
+	{ id: "laptop", label: "Laptop", width: 1440, height: 900 },
+	{ id: "desktop", label: "Desktop", width: 1920, height: 1080 },
 	{ id: "wide", label: "Wide", width: 2560, height: 1440 },
 ];
+
+// The breakpoint the viewer opens on: Desktop, the most common display.
+export const DEFAULT_BREAKPOINT_ID = "desktop";
 
 interface GameTab {
 	label: string;

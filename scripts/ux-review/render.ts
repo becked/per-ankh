@@ -5,6 +5,7 @@ import { escapeHtml } from "$lib/utils/formatting";
 
 import { LIGHTBOX_CSS, LIGHTBOX_HTML, LIGHTBOX_JS } from "../lib/shot-lightbox";
 
+import { DEFAULT_BREAKPOINT_ID } from "./capture";
 import type { ReviewMeta, Screen } from "./types";
 
 const PASS_LABELS = {
@@ -192,7 +193,7 @@ const PASS_LABEL = {
 const PAGE_LABEL = ${JSON.stringify(PAGE_LABELS)};
 const order = DATA.screens.map((s) => s.id);
 let curId = order[0];
-let curBp = DATA.breakpoints[0].id;
+let curBp = ${JSON.stringify(DEFAULT_BREAKPOINT_ID)};
 
 function byId(id) { return DATA.screens.find((s) => s.id === id); }
 

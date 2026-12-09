@@ -68,7 +68,7 @@ const PAGES: PageSpec[] = [
 	},
 ];
 
-// Desktop and mobile at ux-review's own dimensions, so a shot here reads
+// Laptop and mobile at ux-review's own dimensions, so a shot here reads
 // against a local ux-review bundle. Its tablet width (768) is dropped because
 // it mostly repeats whichever of the two it sits between. Its 1024, 1920 and
 // 2560 widths are not captured here.
@@ -80,7 +80,7 @@ const PAGES: PageSpec[] = [
 // bundle is what makes the two comparable; a scaling row is a second
 // capture, at a deviceScaleFactor this one doesn't vary either.
 const BREAKPOINTS: Breakpoint[] = [
-	{ id: "desktop", label: "Desktop", width: 1440, height: 900 },
+	{ id: "laptop", label: "Laptop", width: 1440, height: 900 },
 	{ id: "mobile", label: "Mobile", width: 375, height: 812 },
 ];
 
