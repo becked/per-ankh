@@ -1,5 +1,47 @@
 # Changelog
 
+## [2026-12-09-802434e] - 2026-12-09
+
+### Features
+
+- (screenshot) capture a game page in the OS matrix — [1d21747](https://github.com/becked/per-ankh/commit/1d2174738b1ea08c68674ca1afc5b54b28b45e35)
+- (ux-review) capture 2560x1440 and the routes the walk skipped — [cd6a618](https://github.com/becked/per-ankh/commit/cd6a6181d545663371e75f4c5d772207a3bc8fcc)
+- (layout) lay pages out on width tracks and use wide displays — [1b1c862](https://github.com/becked/per-ankh/commit/1b1c862de3670c3fb12a5bcf330d1c4f336892a2)
+- (ux-review) capture 1080p and the tournament's other views — [3d6f228](https://github.com/becked/per-ankh/commit/3d6f228bfc14e339b804c2e63e33290dd36e30d3)
+- (ux-review) capture tournament Matches on its All view — [678a751](https://github.com/becked/per-ankh/commit/678a751da21be526565baefbeca6f939c44d0669)
+- (ux-review) capture 1024x768 and narrow Mobile to 375 — [2c015bb](https://github.com/becked/per-ankh/commit/2c015bbebf9067f2d2b3408059f337394370637e)
+- (ux-review) order breakpoints by width and open on 1920 — [d0c9983](https://github.com/becked/per-ankh/commit/d0c9983c4d570632423be81e8eb0f0c5b0200475)
+- (layout) cap the full track at 120rem — [1499e73](https://github.com/becked/per-ankh/commit/1499e73c0290f6ec45fa1d50cffc3677aacd54b3)
+- (layout) put Explore's Question panel across the page — [d24c5e5](https://github.com/becked/per-ankh/commit/d24c5e596a48e99c3a39b173b05260f640af3883)
+- (layout) keep the tournament overview in one column — [968697d](https://github.com/becked/per-ankh/commit/968697db3228878a594b3550c9b293ecf135dbbb)
+- (layout) keep the home page's games row in two columns — [a4a6fed](https://github.com/becked/per-ankh/commit/a4a6fed83e963cb397bd32ddfa8d061a87107a4c)
+- (tournament) two-sided championship bracket on wide displays — [52cfe4f](https://github.com/becked/per-ankh/commit/52cfe4f483cff1f481838ab829e3cce91e2b195d)
+- (tournament) stack the semifinals and final in the middle column — [24fa3df](https://github.com/becked/per-ankh/commit/24fa3df0bcb83196343b698327e3c611a003c410)
+- (ux-review) capture each screen past the fold — [3f2b768](https://github.com/becked/per-ankh/commit/3f2b76843920183647368f7b14c63fe9991ff877)
+- (tournament) put the final between the semifinals on wide displays — [ad4a95f](https://github.com/becked/per-ankh/commit/ad4a95f1656fbb49da6b01aa97dd6afcc1c7bd5b)
+
+### Fixes
+
+- (screenshot) match ux-review's 375x812 Mobile size — [2e156d9](https://github.com/becked/per-ankh/commit/2e156d96588683c7f45041457ebf0f1bd7036c5f)
+- address the PR #446 fit review — [739bcae](https://github.com/becked/per-ankh/commit/739bcaefc07b324fd26e5870e5d9930e4ae72d0d)
+- address the second PR #446 fit review — [14d09de](https://github.com/becked/per-ankh/commit/14d09de1de5eecf8248b3041b9f88046aca0dbd6)
+- (tournament) keep the first row's name clear of the match number — [dc51f04](https://github.com/becked/per-ankh/commit/dc51f0441baca9968b96c6aca38a916ac9781d4e)
+- (tournament) keep a bracket too wide for two sides vertical — [e8e4944](https://github.com/becked/per-ankh/commit/e8e494488302a568b053e27a5ee3876fc2727236)
+
+### Performance
+
+- (ux-review) capture passes in parallel and run lookups together — [3e9f002](https://github.com/becked/per-ankh/commit/3e9f002d54a5396ef240140cdb7432f7829bf889)
+
+### Other
+
+- stop tracking the docs/ux-review bundle — [18d904e](https://github.com/becked/per-ankh/commit/18d904ea7b52154223963945a9ad7d4a32545234)
+- (scripts) update capture comments for six widths and a local bundle — [9acd972](https://github.com/becked/per-ankh/commit/9acd972cd3db194761a3243b1eb6584a15f7a47c)
+- (ux-review) share the full-length shot from the capture module — [2d48a0c](https://github.com/becked/per-ankh/commit/2d48a0c22514c7f827246c8276ce7d0604b1ad1f)
+- (ux-review) run every capture pass at once by count — [dfdcca4](https://github.com/becked/per-ankh/commit/dfdcca48cef727f9c64a7048eb46ee91bc063836)
+- (tournament) name MAX_BRACKET_W where its inputs are set — [cee578a](https://github.com/becked/per-ankh/commit/cee578a0d87cde1b8aaf0ccc5220f6f0275cd42e)
+- (tournament) describe the two-sided championship bracket — [f5c19a3](https://github.com/becked/per-ankh/commit/f5c19a3faf7a6313504ede4a0dd0b498ea2db55a)
+- (ux-review) say what growing the viewport does to a shot — [48a5559](https://github.com/becked/per-ankh/commit/48a555936a40be65ff76659481b4345a16d4b9a1)
+
 ## [2026-12-07-1617b38] - 2026-12-07
 
 ### Fixes
