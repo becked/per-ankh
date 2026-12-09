@@ -46,6 +46,10 @@ export async function shoot(page: Page): Promise<Buffer> {
 // the slot taller by the same amount. A shot therefore grows the viewport by
 // however far the slot overflows, shoots, and goes back to the breakpoint's
 // height for the next screen.
+//
+// Growing the viewport also grows anything sized in `vh`, such as the guide
+// editor's `min-h-[40vh]` text area. Such an element comes out taller in the
+// shot than a user sees it at the breakpoint.
 
 // The tallest a shot grows to, in breakpoint heights. A longer page, such as
 // home, is cut off at the bottom.

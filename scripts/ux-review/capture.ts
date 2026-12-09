@@ -6,6 +6,10 @@
 // a *fresh navigation* at that viewport — components that pick a layout at
 // mount (responsive nav, ECharts/deck.gl sizing) won't re-derive it on a
 // resize, so we re-navigate rather than resize a live page.
+//
+// The one resize of a live page is shootFullLength's (../lib/page-capture.ts).
+// It changes only the height, so a layout picked from the width at mount
+// stays, and it restores the height after the shot.
 
 import type { Page } from "playwright";
 
