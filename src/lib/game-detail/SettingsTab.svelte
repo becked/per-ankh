@@ -178,9 +178,7 @@
 </section>
 
 {#if sections.length > 0}
-	<div
-		class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 xl:@wide:grid-cols-[repeat(auto-fill,minmax(30rem,1fr))]"
-	>
+	<div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
 		{#each sections as section (section.key)}
 			<Panel title={section.label}>
 				<PanelInset>

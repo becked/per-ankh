@@ -485,9 +485,7 @@
 	style="background-color: rgb(var(--color-surface));"
 >
 	<h3 class="mb-3 text-base font-bold text-tan">Nations</h3>
-	<div
-		class="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3 xl:@wide:grid-cols-[repeat(auto-fill,minmax(30rem,1fr))]"
-	>
+	<div class="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
 		{#each playerOverviews as player (player.playerId)}
 			{@const borderColor = player.color}
 			<div

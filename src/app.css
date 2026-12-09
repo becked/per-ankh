@@ -236,8 +236,12 @@ body {
 /*
  * Page width tracks, for PageLayout ($lib/ui/PageLayout.svelte). Named grid
  * lines rather than one max-width: `wide` is centred at up to 96rem, and
- * `full` is the whole width inside the page gutters. Below 96rem the two are
- * the same width.
+ * `full` at up to 120rem. Below 96rem the two are the same width, and the
+ * page gutters are the scroll container's padding at every width.
+ *
+ * `wide` is a fixed min(100%, 96rem) rather than a minmax(), so it takes the
+ * width before the 12rem tracks either side of it do: as a minmax() it would
+ * share free space with them equally and start narrowing at 120rem.
  *
  * The grid is also the `page` size container, so a section's wide-screen
  * layout keys off the width it actually has (`@wide/page:`), gutters and
@@ -252,10 +256,11 @@ body {
 	container: page / inline-size;
 	display: grid;
 	grid-template-columns:
-		[full-start] minmax(0, 1fr)
-		[wide-start] minmax(0, 96rem)
-		[wide-end] minmax(0, 1fr)
-		[full-end];
+		minmax(0, 1fr)
+		[full-start] minmax(0, 12rem)
+		[wide-start] min(100%, 96rem)
+		[wide-end] minmax(0, 12rem)
+		[full-end] minmax(0, 1fr);
 }
 .page-tracks > * {
 	grid-column: wide;

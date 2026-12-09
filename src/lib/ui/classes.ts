@@ -188,8 +188,8 @@ export const TABLE_CELL_TD_CLASS =
 //
 // A panel's charts, one per row until two fit at 48rem each. Two of those
 // need 97.5rem, more than the 96rem wide track (PageLayout) ever gives, so on
-// that track this is the plain stack of charts it replaced. On the full track
-// of a wide display it adds a column per 48rem, and auto-fit spreads however
-// many charts there are across the row.
+// that track this is the plain stack of charts it replaced. On the 120rem full
+// track of a wide display it is two across, and auto-fit spreads a lone chart
+// over the row.
 export const CHART_GRID_CLASS =
 	"grid grid-cols-[repeat(auto-fit,minmax(min(100%,48rem),1fr))] gap-x-6";

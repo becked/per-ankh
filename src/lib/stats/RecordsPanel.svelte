@@ -163,9 +163,7 @@
 {:else if Object.keys(payload.records).length === 0}
 	<p class="p-8 text-center italic text-brown">No record data available.</p>
 {:else}
-	<!-- A size container, so the card grid fills from its own width: only on
-	     the full track of a wide display is it that wide. -->
-	<section class="mb-6 @container">
+	<section class="mb-6">
 		<Toolbar.Root
 			class="{STICKY_TOOLBAR_CLASS} mb-3 flex-wrap gap-3 {toolbarFlush
 				? '-ml-4'
@@ -220,9 +218,7 @@
 				No records on this board yet.
 			</p>
 		{:else}
-			<div
-				class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:@wide:grid-cols-[repeat(auto-fill,minmax(30rem,1fr))]"
-			>
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
 				{#each cards as card (card.key)}
 					<div class="rounded-lg bg-surface p-3">
 						<div class="mb-2 flex items-baseline justify-between gap-2">

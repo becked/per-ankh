@@ -90,9 +90,7 @@
 		Achievements Unlocked: {cards.length}
 	</p>
 
-	<ul
-		class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 xl:@wide:grid-cols-[repeat(auto-fill,minmax(30rem,1fr))]"
-	>
+	<ul class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
 		{#each cards as card (card.achievement)}
 			<li class="flex gap-3 rounded-lg bg-surface p-3">
 				<!-- Fixed box: SpriteIcon renders nothing for a glyph that doesn't
