@@ -84,12 +84,6 @@ import type { CaptureRecord, ReviewIds, Screen } from "./types";
 
 const DEFAULT_BASE_URL = "http://localhost:1420";
 
-// Passes captured at once. Each pass is mostly settle()'s waits, which
-// overlap freely. What more passes contend for is Chromium's one GPU process,
-// which draws every context's pages in software and can slow a page past
-// settle()'s fixed wait, so the shot catches it half drawn.
-const CONCURRENCY = 12;
-
 // Resolved against the cwd, which is the repo root — ./per-ankh only runs
 // from there, since tsx resolves the tsconfig path aliases the CLI's other
 // command modules import against the cwd.
@@ -308,9 +302,14 @@ export async function main(argv: string[]): Promise<void> {
 		const passes = BREAKPOINTS.flatMap((bp) =>
 			(["anon", "auth"] as const).map((pass) => ({ bp, pass })),
 		);
+		// Every pass runs at once. Each is mostly settle()'s waits, which
+		// overlap freely. What the passes contend for is Chromium's one GPU
+		// process, which draws every context's pages in software and can slow
+		// a page past settle()'s fixed wait, so the shot catches it half
+		// drawn. If shots come out half drawn, cap this below passes.length.
 		const results = await mapLimit(
 			passes,
-			CONCURRENCY,
+			passes.length,
 			async ({ bp, pass }) => {
 				const ctx = await browser.newContext({
 					viewport: { width: bp.width, height: bp.height },
