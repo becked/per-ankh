@@ -13,7 +13,8 @@ import { settle, shoot } from "../lib/page-capture";
 import type { Breakpoint, CaptureRecord, Pass, ReviewIds } from "./types";
 
 // Captured at deviceScaleFactor 1, so the JPEG is the screen's CSS-pixel
-// width — small enough to commit, sharp enough for the lightbox to read type.
+// width. That keeps the files small and still sharp enough for the lightbox
+// to read type.
 // Tablet landscape is 1024 wide, where Tailwind's `lg:` variants switch on, so
 // it shows those layouts at their narrowest. Mobile is the iPhone SE and mini
 // width, narrower than the 390 of most recent iPhones.

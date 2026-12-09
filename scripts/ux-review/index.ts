@@ -8,7 +8,7 @@
 // standalone JPGs visually but can't pull an image out of a base64 data: URI
 // embedded in HTML, and a multi-MB inlined file is unreadable to it. Separate
 // files + manifest.json let the agent triage from the manifest, then read only
-// the shots it cares about. Per-file assets also keep git diffs sane.
+// the shots it cares about.
 //
 // The walkthrough runs across six viewports (desktop / tablet landscape /
 // tablet / mobile / 1080p / wide) and two auth states:
