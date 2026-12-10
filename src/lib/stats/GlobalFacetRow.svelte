@@ -123,9 +123,12 @@
 
 <svelte:window onclick={handleClickOutside} onkeydown={handleKeydown} />
 
-<div class="flex flex-wrap items-center gap-2">
+<!-- On a phone the row wraps, and a list hung from its own trigger's right
+     edge ran off the left of the screen. There each list hangs from the row
+     instead, at the row's full width. -->
+<div class="relative flex flex-wrap items-center gap-2">
 	{#each menus as menu (menu.facet)}
-		<div class="facet-select relative">
+		<div class="facet-select relative max-sm:static">
 			<button
 				type="button"
 				onclick={() => (openMenu = openMenu === menu.facet ? null : menu.facet)}
@@ -151,7 +154,7 @@
 
 			{#if openMenu === menu.facet}
 				<div
-					class="action-popover absolute right-0 top-full z-50 mt-2 max-h-80 w-56 overflow-y-auto rounded border-2 border-black bg-blue-gray p-2 shadow-lg"
+					class="action-popover absolute right-0 top-full z-50 mt-2 max-h-80 w-56 overflow-y-auto rounded border-2 border-black bg-blue-gray p-2 shadow-lg max-sm:left-0 max-sm:w-auto"
 					role="menu"
 					tabindex="-1"
 				>

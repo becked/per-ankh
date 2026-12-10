@@ -23,6 +23,7 @@
 	import Panel from "$lib/ui/Panel.svelte";
 	import type { PageData } from "./$types";
 	import PageLayout from "$lib/ui/PageLayout.svelte";
+	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
 
 	let { data }: { data: PageData } = $props();
 
@@ -59,11 +60,39 @@
 	// drops out entirely rather than rendering its own empty state — the
 	// drop-a-region rule the videos column and the stats panel follow.
 	const hasScreenshots = $derived(data.screenshots.length > 0);
+
+	// On a phone the page leads with the games feed (#454), above the call to
+	// action, and its cards stay one to a row.
+	const phone = $derived(phoneLayout.current);
 </script>
+
+{#snippet recentGames(klass: string)}
+	<Panel title="Recent Games" class={klass}>
+		{#if data.recentGames.length === 0}
+			<p class="text-sm text-tan opacity-70">
+				No public saves yet. Be the first — upload a save and toggle visibility
+				to public.
+			</p>
+		{:else}
+			<div
+				class={phone || hasRightColumn
+					? "grid grid-cols-1 gap-3"
+					: "grid grid-cols-2 gap-3"}
+			>
+				{#each data.recentGames as game (game.game_id)}
+					<RecentSaveCard {game} />
+				{/each}
+			</div>
+		{/if}
+	</Panel>
+{/snippet}
 
 <main class="isolate flex flex-1 flex-col overflow-hidden">
 	<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
 		<PageLayout track="full">
+			{#if phone}
+				{@render recentGames("mb-4")}
+			{/if}
 			<!--
 			The call to action, on one narrow full-width row: the pitch on the left,
 			the action on the right, stacking on mobile. Both viewers get the band —
@@ -309,27 +338,11 @@
 				`lg:order-*` restores the desktop left→right arrangement.
 			-->
 			<div class="grid gap-4 lg:grid-cols-2">
-				<Panel
-					title="Recent Games"
-					class={`order-2 lg:order-1 ${hasRightColumn ? "" : "lg:col-span-2"}`}
-				>
-					{#if data.recentGames.length === 0}
-						<p class="text-sm text-tan opacity-70">
-							No public saves yet. Be the first — upload a save and toggle
-							visibility to public.
-						</p>
-					{:else}
-						<div
-							class={hasRightColumn
-								? "grid grid-cols-1 gap-3"
-								: "grid grid-cols-2 gap-3"}
-						>
-							{#each data.recentGames as game (game.game_id)}
-								<RecentSaveCard {game} />
-							{/each}
-						</div>
-					{/if}
-				</Panel>
+				{#if !phone}
+					{@render recentGames(
+						`order-2 lg:order-1 ${hasRightColumn ? "" : "lg:col-span-2"}`,
+					)}
+				{/if}
 
 				<!--
 				The right column on desktop, full-width on smaller screens. `self-start`

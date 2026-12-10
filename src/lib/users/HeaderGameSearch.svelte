@@ -28,10 +28,14 @@
 		user,
 		class: className = "",
 		style = "",
+		autofocus = false,
 	}: {
 		user: UserMe;
 		class?: string;
 		style?: string;
+		// The phone header opens the search from an icon, and the field takes
+		// focus when it appears.
+		autofocus?: boolean;
 	} = $props();
 
 	// Players sit above the games in a fixed-height dropdown, so a generous
@@ -204,12 +208,12 @@
 		<!-- SearchInput's own default placeholder is "Search". Clearing empties
 		     `query`, which the debounce effect above already treats as "reset":
 		     results dropped, dropdown closed, in-flight request aborted. -->
-		<SearchInput bind:value={query} variant="dark" clearable />
+		<SearchInput bind:value={query} variant="dark" clearable {autofocus} />
 	</div>
 
 	{#if open}
 		<div
-			class="absolute right-0 z-50 mt-1 w-72 overflow-hidden rounded-lg border-2 border-black bg-surface shadow-lg"
+			class="absolute right-0 z-50 mt-1 w-full overflow-hidden rounded-lg border-2 border-black bg-surface shadow-lg"
 		>
 			{#if rows.length === 0}
 				<div class="px-3 py-2 text-xs text-tan opacity-70">

@@ -8,6 +8,7 @@
 	import { syncSignInHint } from "$lib/auth/sign-in-hint.svelte";
 	import SignInDialogHost from "$lib/auth/SignInDialogHost.svelte";
 	import { syncFeatured } from "$lib/featured-videos.svelte";
+	import { confirmPhoneLayout } from "$lib/ui/phone-layout.svelte";
 	import Toaster from "$lib/ui/Toaster.svelte";
 	import ConfirmDialogHost from "$lib/ui/ConfirmDialogHost.svelte";
 	import {
@@ -45,6 +46,12 @@
 	// is module state, and the hint is client-only.
 	$effect(() => {
 		syncSignInHint(data.user);
+	});
+
+	// From here on the width picks the phone layout, not the request
+	// (see phone-layout.svelte.ts).
+	$effect(() => {
+		confirmPhoneLayout();
 	});
 
 	// Carry a tab that was open across a deploy onto the new build. Client JS
@@ -159,8 +166,15 @@
 		children take remaining space via flex-1. Pages either fill the
 		slot (flex-1 flex-col overflow-hidden, with their own internal
 		scroll) or scroll the slot directly (flex-1 overflow-y-auto).
+
+		h-dvh rather than h-screen (100vh): a phone browser's toolbars cover
+		the bottom of a 100vh box. The safe-area padding keeps the chrome clear
+		of a notch and the home indicator, which app.html's viewport-fit=cover
+		lets the page draw under.
 	-->
-	<div class="flex h-screen flex-col overflow-hidden bg-blue-gray">
+	<div
+		class="flex h-dvh flex-col overflow-hidden bg-blue-gray pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]"
+	>
 		<CloudHeader user={data.user} />
 		<SignedOutBanner user={data.user} />
 		<SteamAwardsStrip />

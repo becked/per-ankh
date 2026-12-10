@@ -6,6 +6,6 @@
 
 <div class={TAB_BAR_CLASS}>
 	{#each Array.from({ length: 12 }, (_, i) => i) as i (i)}
-		<span class="h-8 w-20 rounded bg-surface"></span>
+		<span class="h-8 w-20 shrink-0 rounded bg-surface"></span>
 	{/each}
 </div>

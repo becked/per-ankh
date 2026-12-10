@@ -246,7 +246,9 @@
 		     empty, so the strip goes rather than reading as nine dashes — its
 		     wrapper with it, or the top bar keeps the gap the strip sat in. -->
 		{#if player && hasYieldRates(game.yield_history, player)}
-			<div class="pointer-events-auto">
+			<!-- Scrolls sideways where the strip is wider than the screen, so a
+			     phone reaches every yield. -->
+			<div class="pointer-events-auto max-w-full overflow-x-auto">
 				<MapYieldStrip
 					allYields={game.yield_history}
 					yieldPrices={game.yield_price_history ?? []}

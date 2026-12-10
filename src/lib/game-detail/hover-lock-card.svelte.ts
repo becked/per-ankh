@@ -17,8 +17,14 @@
 // panel to its hex, so the map has one vocabulary rather than a card that
 // pinned on a click beside tiles that lock on a right-click. Unlocking hands
 // the card back to the pointer instead of closing it, as unlocking a tile
-// hands its hex back to the hover panel. Locking is pointer-only: the map view
-// is desktop-only (#270).
+// hands its hex back to the hover panel. On a touch screen a long press is
+// the right-click (SpriteMap synthesizes one, #454).
+//
+// A touch screen has no hover to leave. A tap opens the card through the
+// mouse events the browser emulates after it, and the next tap anywhere,
+// the card's own scroll included, emulates the pointer leaving. So under a
+// coarse pointer the card stays until its ✕, Escape, or a tap on another
+// marker.
 //
 // Neither card answers an outside click, locked or not — the page passes
 // `interactOutsideBehavior: "ignore"` in both states. The card is portaled to
@@ -114,6 +120,7 @@ export class HoverLockCard<K extends string | number> {
 	leave(): void {
 		this.#cancelOpen();
 		if (this.key === null || this.locked) return;
+		if (window.matchMedia("(pointer: coarse)").matches) return;
 		this.cancelClose();
 		this.#closeTimer = setTimeout(() => {
 			this.#closeTimer = null;

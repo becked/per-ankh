@@ -744,6 +744,75 @@
 		if (tile) onToggleLock(tile);
 	}
 
+	// A long press is the right-click on a touch screen (#454). iOS Safari
+	// fires no contextmenu for one, and Android Chrome fires its own while the
+	// finger is down, so the native one is swallowed and both get a contextmenu
+	// dispatched from this timer on whatever the finger is on. Everything that
+	// answers a right-click then answers it unchanged: handleContextMenu over
+	// the canvas, a banner's own handler over a banner. A second finger is a
+	// pinch and a move past the slop is a pan; either drops the press.
+	const LONG_PRESS_MS = 500;
+	const LONG_PRESS_SLOP_PX = 10;
+	let touchesDown = 0;
+	let press: {
+		pointerId: number;
+		x: number;
+		y: number;
+		timer: ReturnType<typeof setTimeout>;
+	} | null = null;
+
+	function cancelPress(): void {
+		if (press === null) return;
+		clearTimeout(press.timer);
+		press = null;
+	}
+
+	function handlePointerDown(e: PointerEvent): void {
+		if (e.pointerType !== "touch") return;
+		touchesDown += 1;
+		cancelPress();
+		if (touchesDown > 1) return;
+		const { clientX, clientY, target } = e;
+		press = {
+			pointerId: e.pointerId,
+			x: clientX,
+			y: clientY,
+			timer: setTimeout(() => {
+				press = null;
+				target?.dispatchEvent(
+					new MouseEvent("contextmenu", {
+						bubbles: true,
+						cancelable: true,
+						clientX,
+						clientY,
+					}),
+				);
+			}, LONG_PRESS_MS),
+		};
+	}
+
+	function handlePointerMove(e: PointerEvent): void {
+		if (press === null || e.pointerId !== press.pointerId) return;
+		const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y);
+		if (moved > LONG_PRESS_SLOP_PX) cancelPress();
+	}
+
+	function handlePointerEnd(e: PointerEvent): void {
+		if (e.pointerType !== "touch") return;
+		touchesDown = Math.max(0, touchesDown - 1);
+		if (press?.pointerId === e.pointerId) cancelPress();
+	}
+
+	// Android's own long-press contextmenu, which would toggle the lock a
+	// second time. The timer's is untrusted and passes.
+	function swallowNativeTouchMenu(e: MouseEvent): void {
+		if (!e.isTrusted || touchesDown === 0) return;
+		e.preventDefault();
+		e.stopPropagation();
+	}
+
+	$effect(() => cancelPress);
+
 	// Resolve the crest sprite key for whoever holds a tile's city — the value
 	// `getSpritePath("crests", …)` takes, so without the CREST_ prefix it adds.
 	//
@@ -2565,10 +2634,19 @@
 {/snippet}
 
 <!-- The container carries the right-click, for the reason handleContextMenu
-     gives; the gesture is pointer-only (#270), and no role describes a box
-     holding the canvas and its overlays. -->
+     gives, and the long press that stands in for it on a touch screen; the
+     gesture is pointer-only (#270), and no role describes a box holding the
+     canvas and its overlays. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="sprite-map-container" oncontextmenu={handleContextMenu}>
+<div
+	class="sprite-map-container"
+	oncontextmenu={handleContextMenu}
+	oncontextmenucapture={swallowNativeTouchMenu}
+	onpointerdown={handlePointerDown}
+	onpointermove={handlePointerMove}
+	onpointerup={handlePointerEnd}
+	onpointercancel={handlePointerEnd}
+>
 	<canvas bind:this={deckCanvas} class="sprite-map-canvas"></canvas>
 
 	{@render zoomControls()}
@@ -2624,6 +2702,11 @@
 		height: 100%;
 		overflow: hidden;
 		background-color: rgb(var(--color-surface-deep));
+		/* A long press is the lock gesture here, not iOS's text selection
+		   and its callout. */
+		-webkit-touch-callout: none;
+		-webkit-user-select: none;
+		user-select: none;
 	}
 
 	.sprite-map-canvas {

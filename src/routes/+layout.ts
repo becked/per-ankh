@@ -27,9 +27,14 @@ import type { LayoutLoad } from "./$types";
 // shared by several views (the game route's) — SvelteKit merges parent +
 // child data so the child's value wins. The root +layout.svelte renders one OG/
 // Twitter block from `data.meta`.
+//
+// `phoneHint` comes from the server load (+layout.server.ts) and is passed
+// through, because a universal load's return replaces the server data.
 export const load: LayoutLoad = async ({
 	fetch,
+	data,
 }): Promise<{
+	phoneHint: boolean;
 	user: UserMe | null;
 	meta: PageMeta;
 	myTournaments: MyTournamentEntry[];
@@ -89,6 +94,7 @@ export const load: LayoutLoad = async ({
 			[myTournamentsPromise, adminTournamentsPromise, featuredVideosPromise],
 		);
 		return {
+			phoneHint: data.phoneHint,
 			user,
 			meta: DEFAULT_META,
 			myTournaments,
@@ -99,6 +105,7 @@ export const load: LayoutLoad = async ({
 		// Network errors etc. — header just renders signed-out state.
 		// Page-level loads will surface real errors when they fire.
 		return {
+			phoneHint: data.phoneHint,
 			user: null,
 			meta: DEFAULT_META,
 			myTournaments: [],

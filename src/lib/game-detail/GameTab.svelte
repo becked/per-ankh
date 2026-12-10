@@ -7,7 +7,7 @@
 	// GameTabState), so it outlives the tab.
 	import type { cloudApi } from "$lib/api-cloud";
 	import ChunkFallback from "$lib/ui/ChunkFallback.svelte";
-	import { leadPlayerId, resolveGamePlayers, uploaderPlayer } from "./helpers";
+	import { gameSeatIds, resolveGamePlayers } from "./helpers";
 	import { hasVictoryPoints, victoryPointsByPlayer } from "./victory-points";
 	import { winningSeats } from "$lib/winning-team";
 	import { turnPositions } from "$lib/turn-order";
@@ -81,31 +81,11 @@
 	// playerId + unique label + color. Mirror-match safe (nation alone isn't).
 	const resolvedPlayers = $derived(resolveGamePlayers(game));
 
-	// The uploader's seat, resolved once for every tab that leads with it.
-	// `uploader_player_index` is the seat they claimed (null = observer upload),
-	// `uploader_nation` the raw pick beside it. Not `user_nation`, which the
-	// Worker COALESCEs to the first human for display and so never reads as
-	// "nobody claimed a seat".
-	const uploaderPlayerId = $derived(
-		uploaderPlayer(
-			resolvedPlayers,
-			game.uploader_player_index ?? null,
-			game.uploader_nation ?? null,
-		)?.playerId ?? null,
-	);
-
-	// The seat the file was written from, which carries the lead when the
-	// upload claimed none. Only blobs at PARSER_VERSION 2.27.0+ record it —
-	// `leadPlayerId` falls through to the lowest human seat for the rest.
-	const saveOwnerPlayerId = $derived(
-		game.player_roster.find((p) => p.is_save_owner)?.player_index ?? null,
-	);
-
-	// The one seat every per-player surface leads with, resolved once here
-	// rather than per tab so all of them agree.
-	const leadId = $derived(
-		leadPlayerId(resolvedPlayers, uploaderPlayerId, saveOwnerPlayerId),
-	);
+	// The uploader's seat and the seat every per-player surface leads with,
+	// resolved once here rather than per tab so all of them agree.
+	const seats = $derived(gameSeatIds(game, resolvedPlayers));
+	const uploaderPlayerId = $derived(seats.uploaderPlayerId);
+	const leadId = $derived(seats.leadPlayerId);
 
 	// Every seat on the winning team. Old World decides a win per team
 	// (`Game.isWinnerTeam`), and the blob resolves it to the lowest seat on

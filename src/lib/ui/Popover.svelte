@@ -11,8 +11,17 @@
 	//   2. Externally-anchored: omit `trigger`, control `open` from the parent,
 	//      and pass `customAnchor` (a selector string or element). Used by the
 	//      match popover, whose trigger is a bracket cell rendered elsewhere.
-	import { Popover } from "bits-ui";
+	//
+	// On a phone the panel opens as a bottom sheet instead (#454): a bits-ui
+	// Dialog pinned to the foot of the screen at full width, because a panel
+	// anchored beside its trigger runs off a 375px screen. The anchor, side,
+	// align and width props don't apply to it. A sheet the page dismisses
+	// ("close") dims the page behind it, and a tap there closes it. A sheet the
+	// pointer owns ("ignore", the map's cards) leaves the page live behind it
+	// and carries its own close button instead.
+	import { Dialog, Popover } from "bits-ui";
 	import type { Snippet } from "svelte";
+	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
 	import type { Measurable } from "$lib/ui/types";
 
 	type Side = "top" | "right" | "bottom" | "left";
@@ -142,33 +151,93 @@
 		}
 		restorePreFocus(event);
 	}
+
+	const sheet = $derived(phoneLayout.current);
+	const sheetIsModal = $derived(interactOutsideBehavior !== "ignore");
 </script>
 
-<Popover.Root bind:open {onOpenChange}>
-	{#if trigger}
-		<Popover.Trigger>
-			{#snippet child({ props })}
-				{@render trigger({ props })}
-			{/snippet}
-		</Popover.Trigger>
-	{/if}
-	<Popover.Portal>
-		<Popover.Content
-			{side}
-			{align}
-			{sideOffset}
-			{customAnchor}
-			{updatePositionStrategy}
-			{interactOutsideBehavior}
-			onOpenAutoFocus={handleOpenAutoFocus}
-			onCloseAutoFocus={handleCloseAutoFocus}
-			{onpointerenter}
-			{onpointerleave}
-			{oncontextmenu}
-			aria-label={ariaLabel}
-			class="z-50 max-h-[85vh] overflow-y-auto rounded-lg text-tan {frameClass} {contentClass}"
-		>
-			{@render children()}
-		</Popover.Content>
-	</Popover.Portal>
-</Popover.Root>
+{#if sheet}
+	<Dialog.Root bind:open {onOpenChange}>
+		{#if trigger}
+			<Dialog.Trigger>
+				{#snippet child({ props })}
+					{@render trigger({ props })}
+				{/snippet}
+			</Dialog.Trigger>
+		{/if}
+		<Dialog.Portal>
+			{#if sheetIsModal}
+				<Dialog.Overlay class="fixed inset-0 z-50 bg-black/60" />
+			{/if}
+			<Dialog.Content
+				{interactOutsideBehavior}
+				trapFocus={sheetIsModal}
+				preventScroll={sheetIsModal}
+				onOpenAutoFocus={handleOpenAutoFocus}
+				onCloseAutoFocus={handleCloseAutoFocus}
+				{onpointerenter}
+				{onpointerleave}
+				{oncontextmenu}
+				aria-label={ariaLabel}
+				class="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-lg text-tan {frameClass}"
+			>
+				{#if !sheetIsModal}
+					<div class="flex justify-end">
+						<Dialog.Close
+							class="-mr-1 -mt-1 p-1 text-tan opacity-70 transition-colors hover:text-orange hover:opacity-100"
+							aria-label="Close"
+						>
+							<svg
+								xmlns="http://www.w3.org/2000/svg"
+								class="h-5 w-5"
+								fill="none"
+								viewBox="0 0 24 24"
+								stroke="currentColor"
+								stroke-width="2"
+								aria-hidden="true"
+							>
+								<path
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									d="M6 18L18 6M6 6l12 12"
+								/>
+							</svg>
+						</Dialog.Close>
+					</div>
+				{/if}
+				{@render children()}
+				<!-- Clear of the home indicator. -->
+				<div class="h-[env(safe-area-inset-bottom)]"></div>
+			</Dialog.Content>
+		</Dialog.Portal>
+	</Dialog.Root>
+{:else}
+	<Popover.Root bind:open {onOpenChange}>
+		{#if trigger}
+			<Popover.Trigger>
+				{#snippet child({ props })}
+					{@render trigger({ props })}
+				{/snippet}
+			</Popover.Trigger>
+		{/if}
+		<Popover.Portal>
+			<Popover.Content
+				{side}
+				{align}
+				{sideOffset}
+				{customAnchor}
+				{updatePositionStrategy}
+				{interactOutsideBehavior}
+				onOpenAutoFocus={handleOpenAutoFocus}
+				onCloseAutoFocus={handleCloseAutoFocus}
+				{onpointerenter}
+				{onpointerleave}
+				{oncontextmenu}
+				aria-label={ariaLabel}
+				class="z-50 max-h-[85vh] overflow-y-auto rounded-lg text-tan {frameClass} {contentClass}"
+			>
+				{@render children()}
+			</Popover.Content>
+		</Popover.Portal>
+	</Popover.Root>
+{/if}

@@ -9,6 +9,11 @@
 	// (CastControls) on a scheduled sitting the viewer isn't playing in.
 	//
 	// Columns are keyed off the shared registry (matches-table.ts).
+	//
+	// On a phone each row is a card instead of a table row (#454): the
+	// matchup on top, then each other column under its label, with the actions
+	// last. The cells are the same snippet in both. A sortable mount keeps its
+	// sort as a row of the column labels above the cards.
 	import type {
 		TournamentMatch,
 		TournamentMatchPartStream,
@@ -51,11 +56,13 @@
 		type MatchTableTournament,
 	} from "$lib/tournament/matches-table";
 	import {
+		COARSE_TAP_TARGET,
 		FRAMED_TABLE_ROW,
 		FRAMED_TABLE_TD,
 		FRAMED_TABLE_TH,
 		FRAMED_TABLE_WRAPPER,
 	} from "$lib/ui/classes";
+	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
 	import type { ScheduleZone } from "$lib/tournament/schedule";
 	import { clockFaceIs12Hour } from "$lib/stores/clock-face.svelte";
 	import {
@@ -147,10 +154,18 @@
 
 	const distinguishing = $derived(distinguishingOptions(tournament.map_pool));
 
+	const asCards = $derived(phoneLayout.current);
+
 	// Whether this mount shows the "Match N" handle as its own column — a
 	// property of the table, not of any row, so the Match cell reads it rather
-	// than re-scanning the column list per cell.
-	const showsNumberColumn = $derived(columns.some((c) => c.key === "number"));
+	// than re-scanning the column list per cell. A card has no columns, so
+	// its matchup always carries the number.
+	const showsNumberColumn = $derived(
+		!asCards && columns.some((c) => c.key === "number"),
+	);
+	const cardColumns = $derived(
+		columns.filter((c) => c.key !== "number" && c.key !== "matchup"),
+	);
 
 	// Part rows key by match+part (part ids are only unique within a match — the
 	// 0029 backfill mints "p1" per migrated match); match rows key by match id.
@@ -219,7 +234,7 @@
 			<ProfileLink
 				userId={matchSlotUserId(m, side, slotUserIds)}
 				slug={matchSlotSlug(m, side, slotSlugs)}
-				class="inline-flex min-w-0 items-center gap-1 hover:underline"
+				class="inline-flex min-w-0 items-center gap-1 hover:underline {COARSE_TAP_TARGET}"
 			>
 				<PlayerAvatar
 					avatarUrl={matchSlotAvatarUrl(m, side, slotAvatars)}
@@ -246,7 +261,7 @@
 		href={s.url}
 		target="_blank"
 		rel="noopener noreferrer"
-		class="inline-flex items-center gap-1 text-tan hover:underline"
+		class="inline-flex items-center gap-1 text-tan hover:underline {COARSE_TAP_TARGET}"
 	>
 		<svg
 			xmlns="http://www.w3.org/2000/svg"
@@ -268,291 +283,344 @@
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {/snippet}
 
-<div class={FRAMED_TABLE_WRAPPER}>
-	<table class="w-full border-collapse text-sm">
-		<thead>
-			<tr>
-				{#each columns as column (column.key)}
-					{@const sortable = !!onSort && column.label !== ""}
-					<th
-						class={thClass(sortable)}
-						onclick={sortable ? () => onSort?.(column.key) : undefined}
+<!-- One column's cell for one row, shared by the table and the phone cards. -->
+{#snippet cell(row: MatchRow, key: string)}
+	{@const m = row.match}
+	{#if key === "number"}
+		{#if m.match_number != null}
+			<span class="opacity-75">{padMatchNumber(m.match_number)}</span>
+		{/if}
+	{:else if key === "matchup"}
+		{@const bracketLabel = matchBracketLabel(tournament, m)}
+		{@const entry = poolEntryById(tournament.map_pool, m.map_pool_id)}
+		<div class="flex flex-col gap-0.5">
+			<span
+				class="inline-flex items-center gap-2 {asCards
+					? 'flex-wrap gap-y-0.5'
+					: ''}"
+			>
+				<!-- Inline handle only when the surface doesn't already
+				     show it as its own # column. -->
+				{#if m.match_number != null && !showsNumberColumn}
+					<span class="shrink-0 opacity-75">
+						{padMatchNumber(m.match_number)}
+					</span>
+				{/if}
+				{@render playerCell(m, "a")}
+				<span class="shrink-0 opacity-60">v</span>
+				{@render playerCell(m, "b")}
+			</span>
+			<!-- Bracket + map as subtext under the matchup, so a row reads the
+			     same on every surface (the Cast tab's old two-line layout, now
+			     shared by all match tables). -->
+			{#if bracketLabel || entry}
+				<span class="text-xs opacity-75">
+					{bracketLabel}
+					{#if entry}
+						{#if bracketLabel}·{/if}
+						{#if mapInAtlas(entry)}
+							<!-- External atlas image, not an app route. -->
+							<!-- eslint-disable svelte/no-navigation-without-resolve -->
+							<a
+								href={atlasMapUrl(entry)}
+								target="_blank"
+								rel="noopener noreferrer"
+								class="hover:text-orange hover:underline {COARSE_TAP_TARGET}"
+							>
+								{mapPoolLabel(entry, distinguishing, true)}
+							</a>
+							<!-- eslint-enable svelte/no-navigation-without-resolve -->
+						{:else}
+							{mapPoolLabel(entry, distinguishing, true)}
+						{/if}
+					{/if}
+				</span>
+			{/if}
+		</div>
+	{:else if key === "time"}
+		{#if row.part}
+			{@const live = isLive?.(row) ?? false}
+			<div class="flex items-center gap-2">
+				<span
+					>{formatScheduledInZone(row.part.scheduled_at, zone, use12Hour)}</span
+				>
+				{#if live}
+					<span
+						class="inline-flex items-center gap-1 rounded bg-orange/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-orange"
 					>
-						<span class="inline-flex items-center gap-1">
-							{column.label}
-							{#if sortable && sortColumn === column.key}
-								<span class="text-orange">
-									{sortDirection === "asc" ? "↑" : "↓"}
-								</span>
+						<span class="h-1.5 w-1.5 rounded-full bg-orange"></span>
+						Live
+					</span>
+				{/if}
+			</div>
+			<div class="text-xs opacity-75">
+				{formatRelativeToNow(row.part.scheduled_at, zone)}{#if row.split}
+					· Pt {row.partNumber}{/if}
+			</div>
+		{:else}
+			{@const g = matchStatusGroup(m)}
+			{@const instant = matchSortInstant(m)}
+			{@const t = formatScheduledInZone(instant, zone, use12Hour)}
+			{#if instant}
+				{@const rel = formatRelativeToNow(instant, zone)}
+				<!-- A real instant (scheduled or overdue): show it with the same
+				     relative subtext the part rows carry. An overdue (in-progress)
+				     match keeps its last-started time visible; the relative subtext
+				     ("2h ago") is what conveys how overdue it is. -->
+				<div>{t}</div>
+				{#if rel}<div class="text-xs opacity-75">{rel}</div>{/if}
+			{:else if g === "completed"}
+				<!-- Completed matches get a badge mirroring the Live one (same
+				     pill shape + alpha fill, success color instead of orange). -->
+				<span
+					class="inline-flex items-center gap-1 rounded bg-success/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-success"
+				>
+					<span class="h-1.5 w-1.5 rounded-full bg-success"></span>
+					Completed
+				</span>
+			{:else if m.is_placeholder}
+				<!-- A bracket cell the backend hasn't generated yet: there's
+				     nothing to schedule until the feeding round reports, so it
+				     reads as waiting rather than as an unscheduled match
+				     somebody forgot. Same wording as the match card's chip. -->
+				<span class="opacity-70">Awaiting prior round</span>
+			{:else}
+				Not scheduled
+			{/if}
+		{/if}
+	{:else if key === "broadcast"}
+		{@const casters = rowCasters(row)}
+		{@const streams = rowStreams(row)}
+		{@const pendingSitting = rowIsPendingSitting(row)}
+		<!-- Main line: the first stream + "by {streamer} with
+		     {co-casters}". Further streams (a match's extra POVs/VODs —
+		     often labeled "part 2", "part 3") stack as subtext beneath. Each
+		     piece is optional — a caster-only row is just the name(s) (no
+		     "by"); a casterless pending sitting shows the "needs a caster"
+		     flag; the cast buttons live in the trailing actions column. -->
+		<div class="flex flex-col items-start gap-0.5">
+			{#if streams.length > 0 || casters.length > 0}
+				<div class="flex items-center gap-x-1.5">
+					<!-- First stream, a little smaller than the caster name. -->
+					{#if streams.length > 0}
+						<span class="text-xs">
+							{@render streamLink(streams[0])}
+						</span>
+					{/if}
+					<!-- Streamer (index 0), then any co-casters introduced by a
+					     muted "with"; the whole group prefixed with a small "by"
+					     when a stream precedes. -->
+					{#if casters.length > 0}
+						{#if streams.length > 0}
+							<span class="text-[10px] opacity-60">by</span>
+						{/if}
+						<span class="inline-flex items-center gap-1.5">
+							<span class="inline-flex items-center gap-1">
+								<!-- Free-text casters (an admin typed a name) carry a
+								     null user_id and stay unlinked. -->
+								<ProfileLink
+									userId={casters[0].user_id}
+									slug={casters[0].slug}
+									class="inline-flex items-center gap-1 hover:underline {COARSE_TAP_TARGET}"
+								>
+									<PlayerAvatar avatarUrl={casters[0].avatar_url} size={16} />
+									{casters[0].display_name ?? casters[0].name}
+								</ProfileLink>
+							</span>
+							{#if casters.length > 1}
+								<span class="text-[10px] opacity-60">with</span>
+								{#each casters.slice(1) as c, i (i)}
+									{#if i > 0}<span class="opacity-40">,</span>{/if}
+									<span class="inline-flex items-center gap-1 opacity-70">
+										<ProfileLink
+											userId={c.user_id}
+											slug={c.slug}
+											class="inline-flex items-center gap-1 hover:underline {COARSE_TAP_TARGET}"
+										>
+											<PlayerAvatar avatarUrl={c.avatar_url} size={16} />
+											{c.display_name ?? c.name}
+										</ProfileLink>
+									</span>
+								{/each}
 							{/if}
 						</span>
-					</th>
-				{/each}
-			</tr>
-		</thead>
-		<tbody>
-			{#each rows as row (rowKey(row))}
-				{@const m = row.match}
-				<tr
-					class="{onRowClick ? 'cursor-pointer ' : ''}{FRAMED_TABLE_ROW}"
-					onclick={onRowClick
-						? (e) => {
-								if (!isLinkClick(e)) onRowClick(m, e);
-							}
-						: undefined}
+					{/if}
+				</div>
+			{/if}
+			<!-- Streams 2..N as muted subtext lines, one per line. -->
+			{#each streams.slice(1) as s, i (i)}
+				<span class="text-xs opacity-70">{@render streamLink(s)}</span>
+			{/each}
+			<!-- Casterless pending sitting: the recruiting flag (the buttons
+			     that act on it are in the actions column). -->
+			{#if pendingSitting && casters.length === 0}
+				<span
+					class="rounded bg-orange/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-orange"
+					>needs a caster</span
 				>
+			{/if}
+			<!-- Nothing to show: no caster, no stream, and not a castable
+			     sitting (e.g. a completed match with no VOD). -->
+			{#if casters.length === 0 && streams.length === 0 && !pendingSitting}
+				<span>—</span>
+			{/if}
+		</div>
+	{:else if key === "game"}
+		<!-- The uploaded save's game page — the row's clickable access
+		     to the game itself. "—" when no save is linked (pending, or
+		     a forfeit/bye reported without one). -->
+		{#if m.game_id != null}
+			<a
+				href={resolve("/games/[id]", { id: m.game_id })}
+				class="inline-flex items-center gap-1 text-tan hover:text-orange hover:underline {COARSE_TAP_TARGET}"
+			>
+				<SpriteIcon category="icons" value="REPLAY" size={18} alt="" />
+				View game
+			</a>
+		{:else}
+			<span class="opacity-60">—</span>
+		{/if}
+	{:else if key === "actions"}
+		<!-- Trailing header-less column, right-aligned so the buttons line
+		     up across rows. Two branches split on whether the row has a time
+		     yet: a match awaiting one gets Schedule (its two players, or an
+		     admin), a scheduled sitting gets the cast buttons (anyone not
+		     playing in it). Disjoint by construction, so the {:else} is
+		     readability, not arbitration. -->
+		{#if rowCanSchedule(row, slotUserIds, user, isAdmin)}
+			<!-- Right-aligned to match CastControls' own justify-end, and
+			     stopPropagation for the same reason it has it: acting on a row
+			     shouldn't also open the match card behind it. -->
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
+			<div
+				class="flex justify-end"
+				onclick={(e) => e.stopPropagation()}
+				onkeydown={(e) => e.stopPropagation()}
+			>
+				<SchedulePopover match={m} {tournament} />
+			</div>
+		{:else if rowIsCastableByViewer(row, slotUserIds, user)}
+			<CastControls {row} {tournament} {user} />
+		{/if}
+	{/if}
+{/snippet}
+
+{#if asCards}
+	{@const sortable = onSort
+		? columns.filter((c) => c.label !== "")
+		: ([] as MatchColumn[])}
+	{#if sortable.length > 0}
+		<div
+			class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold uppercase tracking-wide text-gray-100"
+		>
+			<span class="opacity-60">Sort</span>
+			{#each sortable as column (column.key)}
+				<button
+					type="button"
+					class="inline-flex min-h-6 items-center gap-1 uppercase transition-colors hover:text-orange"
+					onclick={() => onSort?.(column.key)}
+				>
+					{column.label}
+					{#if sortColumn === column.key}
+						<span class="text-orange">
+							{sortDirection === "asc" ? "↑" : "↓"}
+						</span>
+					{/if}
+				</button>
+			{/each}
+		</div>
+	{/if}
+	<div
+		class="flex flex-col overflow-hidden rounded-lg border border-black text-sm"
+	>
+		{#each rows as row (rowKey(row))}
+			{@const m = row.match}
+			<!-- The table rows' click, with no keyboard path of their own: the
+			     row's links and buttons are its keyboard access. -->
+			<div
+				role="presentation"
+				class="flex flex-col gap-2 px-3 py-2.5 text-tan {onRowClick
+					? 'cursor-pointer '
+					: ''}{FRAMED_TABLE_ROW}"
+				onclick={onRowClick
+					? (e) => {
+							if (!isLinkClick(e)) onRowClick(m, e);
+						}
+					: undefined}
+			>
+				{@render cell(row, "matchup")}
+				{#each cardColumns as column (column.key)}
+					{#if column.key === "actions"}
+						<div class="flex justify-end empty:hidden">
+							{@render cell(row, column.key)}
+						</div>
+					{:else}
+						<div>
+							<div
+								class="text-[10px] font-bold uppercase tracking-wide text-gray-100 opacity-70"
+							>
+								{column.label}
+							</div>
+							{@render cell(row, column.key)}
+						</div>
+					{/if}
+				{/each}
+			</div>
+		{:else}
+			<div class="p-8 text-center italic text-tan">{emptyMessage}</div>
+		{/each}
+	</div>
+{:else}
+	<div class={FRAMED_TABLE_WRAPPER}>
+		<table class="w-full border-collapse text-sm">
+			<thead>
+				<tr>
 					{#each columns as column (column.key)}
-						<td class={FRAMED_TABLE_TD}>
-							{#if column.key === "number"}
-								{#if m.match_number != null}
-									<span class="opacity-75"
-										>{padMatchNumber(m.match_number)}</span
-									>
-								{/if}
-							{:else if column.key === "matchup"}
-								{@const bracketLabel = matchBracketLabel(tournament, m)}
-								{@const entry = poolEntryById(
-									tournament.map_pool,
-									m.map_pool_id,
-								)}
-								<div class="flex flex-col gap-0.5">
-									<span class="inline-flex items-center gap-2">
-										<!-- Inline handle only when the surface doesn't already
-										     show it as its own # column. -->
-										{#if m.match_number != null && !showsNumberColumn}
-											<span class="shrink-0 opacity-75">
-												{padMatchNumber(m.match_number)}
-											</span>
-										{/if}
-										{@render playerCell(m, "a")}
-										<span class="shrink-0 opacity-60">v</span>
-										{@render playerCell(m, "b")}
+						{@const sortable = !!onSort && column.label !== ""}
+						<th
+							class={thClass(sortable)}
+							onclick={sortable ? () => onSort?.(column.key) : undefined}
+						>
+							<span class="inline-flex items-center gap-1">
+								{column.label}
+								{#if sortable && sortColumn === column.key}
+									<span class="text-orange">
+										{sortDirection === "asc" ? "↑" : "↓"}
 									</span>
-									<!-- Bracket + map as subtext under the matchup, so a row reads the
-									     same on every surface (the Cast tab's old two-line layout, now
-									     shared by all match tables). -->
-									{#if bracketLabel || entry}
-										<span class="text-xs opacity-75">
-											{bracketLabel}
-											{#if entry}
-												{#if bracketLabel}·{/if}
-												{#if mapInAtlas(entry)}
-													<!-- External atlas image, not an app route. -->
-													<!-- eslint-disable svelte/no-navigation-without-resolve -->
-													<a
-														href={atlasMapUrl(entry)}
-														target="_blank"
-														rel="noopener noreferrer"
-														class="hover:text-orange hover:underline"
-													>
-														{mapPoolLabel(entry, distinguishing, true)}
-													</a>
-													<!-- eslint-enable svelte/no-navigation-without-resolve -->
-												{:else}
-													{mapPoolLabel(entry, distinguishing, true)}
-												{/if}
-											{/if}
-										</span>
-									{/if}
-								</div>
-							{:else if column.key === "time"}
-								{#if row.part}
-									{@const live = isLive?.(row) ?? false}
-									<div class="flex items-center gap-2">
-										<span
-											>{formatScheduledInZone(
-												row.part.scheduled_at,
-												zone,
-												use12Hour,
-											)}</span
-										>
-										{#if live}
-											<span
-												class="inline-flex items-center gap-1 rounded bg-orange/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-orange"
-											>
-												<span class="h-1.5 w-1.5 rounded-full bg-orange"></span>
-												Live
-											</span>
-										{/if}
-									</div>
-									<div class="text-xs opacity-75">
-										{formatRelativeToNow(
-											row.part.scheduled_at,
-											zone,
-										)}{#if row.split}
-											· Pt {row.partNumber}{/if}
-									</div>
-								{:else}
-									{@const g = matchStatusGroup(m)}
-									{@const instant = matchSortInstant(m)}
-									{@const t = formatScheduledInZone(instant, zone, use12Hour)}
-									{#if instant}
-										{@const rel = formatRelativeToNow(instant, zone)}
-										<!-- A real instant (scheduled or overdue): show it with the same
-										     relative subtext the part rows carry. An overdue (in-progress)
-										     match keeps its last-started time visible; the relative subtext
-										     ("2h ago") is what conveys how overdue it is. -->
-										<div>{t}</div>
-										{#if rel}<div class="text-xs opacity-75">{rel}</div>{/if}
-									{:else if g === "completed"}
-										<!-- Completed matches get a badge mirroring the Live one (same
-										     pill shape + alpha fill, success color instead of orange). -->
-										<span
-											class="inline-flex items-center gap-1 rounded bg-success/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-success"
-										>
-											<span class="h-1.5 w-1.5 rounded-full bg-success"></span>
-											Completed
-										</span>
-									{:else if m.is_placeholder}
-										<!-- A bracket cell the backend hasn't generated yet: there's
-										     nothing to schedule until the feeding round reports, so it
-										     reads as waiting rather than as an unscheduled match
-										     somebody forgot. Same wording as the match card's chip. -->
-										<span class="opacity-70">Awaiting prior round</span>
-									{:else}
-										Not scheduled
-									{/if}
 								{/if}
-							{:else if column.key === "broadcast"}
-								{@const casters = rowCasters(row)}
-								{@const streams = rowStreams(row)}
-								{@const pendingSitting = rowIsPendingSitting(row)}
-								<!-- Main line: the first stream + "by {streamer} with
-								     {co-casters}". Further streams (a match's extra POVs/VODs —
-								     often labeled "part 2", "part 3") stack as subtext beneath. Each
-								     piece is optional — a caster-only row is just the name(s) (no
-								     "by"); a casterless pending sitting shows the "needs a caster"
-								     flag; the cast buttons live in the trailing actions column. -->
-								<div class="flex flex-col items-start gap-0.5">
-									{#if streams.length > 0 || casters.length > 0}
-										<div class="flex items-center gap-x-1.5">
-											<!-- First stream, a little smaller than the caster name. -->
-											{#if streams.length > 0}
-												<span class="text-xs">
-													{@render streamLink(streams[0])}
-												</span>
-											{/if}
-											<!-- Streamer (index 0), then any co-casters introduced by a
-											     muted "with"; the whole group prefixed with a small "by"
-											     when a stream precedes. -->
-											{#if casters.length > 0}
-												{#if streams.length > 0}
-													<span class="text-[10px] opacity-60">by</span>
-												{/if}
-												<span class="inline-flex items-center gap-1.5">
-													<span class="inline-flex items-center gap-1">
-														<!-- Free-text casters (an admin typed a name) carry a
-														     null user_id and stay unlinked. -->
-														<ProfileLink
-															userId={casters[0].user_id}
-															slug={casters[0].slug}
-															class="inline-flex items-center gap-1 hover:underline"
-														>
-															<PlayerAvatar
-																avatarUrl={casters[0].avatar_url}
-																size={16}
-															/>
-															{casters[0].display_name ?? casters[0].name}
-														</ProfileLink>
-													</span>
-													{#if casters.length > 1}
-														<span class="text-[10px] opacity-60">with</span>
-														{#each casters.slice(1) as c, i (i)}
-															{#if i > 0}<span class="opacity-40">,</span>{/if}
-															<span
-																class="inline-flex items-center gap-1 opacity-70"
-															>
-																<ProfileLink
-																	userId={c.user_id}
-																	slug={c.slug}
-																	class="inline-flex items-center gap-1 hover:underline"
-																>
-																	<PlayerAvatar
-																		avatarUrl={c.avatar_url}
-																		size={16}
-																	/>
-																	{c.display_name ?? c.name}
-																</ProfileLink>
-															</span>
-														{/each}
-													{/if}
-												</span>
-											{/if}
-										</div>
-									{/if}
-									<!-- Streams 2..N as muted subtext lines, one per line. -->
-									{#each streams.slice(1) as s, i (i)}
-										<span class="text-xs opacity-70"
-											>{@render streamLink(s)}</span
-										>
-									{/each}
-									<!-- Casterless pending sitting: the recruiting flag (the buttons
-									     that act on it are in the actions column). -->
-									{#if pendingSitting && casters.length === 0}
-										<span
-											class="rounded bg-orange/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-orange"
-											>needs a caster</span
-										>
-									{/if}
-									<!-- Nothing to show: no caster, no stream, and not a castable
-									     sitting (e.g. a completed match with no VOD). -->
-									{#if casters.length === 0 && streams.length === 0 && !pendingSitting}
-										<span>—</span>
-									{/if}
-								</div>
-							{:else if column.key === "game"}
-								<!-- The uploaded save's game page — the row's clickable access
-								     to the game itself. "—" when no save is linked (pending, or
-								     a forfeit/bye reported without one). -->
-								{#if m.game_id != null}
-									<a
-										href={resolve("/games/[id]", { id: m.game_id })}
-										class="inline-flex items-center gap-1 text-tan hover:text-orange hover:underline"
-									>
-										<SpriteIcon
-											category="icons"
-											value="REPLAY"
-											size={18}
-											alt=""
-										/>
-										View game
-									</a>
-								{:else}
-									<span class="opacity-60">—</span>
-								{/if}
-							{:else if column.key === "actions"}
-								<!-- Trailing header-less column, right-aligned so the buttons line
-								     up across rows. Two branches split on whether the row has a time
-								     yet: a match awaiting one gets Schedule (its two players, or an
-								     admin), a scheduled sitting gets the cast buttons (anyone not
-								     playing in it). Disjoint by construction, so the {:else} is
-								     readability, not arbitration. -->
-								{#if rowCanSchedule(row, slotUserIds, user, isAdmin)}
-									<!-- Right-aligned to match CastControls' own justify-end, and
-									     stopPropagation for the same reason it has it: acting on a row
-									     shouldn't also open the match card behind it. -->
-									<!-- svelte-ignore a11y_no_static_element_interactions -->
-									<div
-										class="flex justify-end"
-										onclick={(e) => e.stopPropagation()}
-										onkeydown={(e) => e.stopPropagation()}
-									>
-										<SchedulePopover match={m} {tournament} />
-									</div>
-								{:else if rowIsCastableByViewer(row, slotUserIds, user)}
-									<CastControls {row} {tournament} {user} />
-								{/if}
-							{/if}
-						</td>
+							</span>
+						</th>
 					{/each}
 				</tr>
-			{:else}
-				<tr>
-					<td colspan={columns.length} class="p-8 text-center italic text-tan">
-						{emptyMessage}
-					</td>
-				</tr>
-			{/each}
-		</tbody>
-	</table>
-</div>
+			</thead>
+			<tbody>
+				{#each rows as row (rowKey(row))}
+					{@const m = row.match}
+					<tr
+						class="{onRowClick ? 'cursor-pointer ' : ''}{FRAMED_TABLE_ROW}"
+						onclick={onRowClick
+							? (e) => {
+									if (!isLinkClick(e)) onRowClick(m, e);
+								}
+							: undefined}
+					>
+						{#each columns as column (column.key)}
+							<td class={FRAMED_TABLE_TD}>
+								{@render cell(row, column.key)}
+							</td>
+						{/each}
+					</tr>
+				{:else}
+					<tr>
+						<td
+							colspan={columns.length}
+							class="p-8 text-center italic text-tan"
+						>
+							{emptyMessage}
+						</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	</div>
+{/if}

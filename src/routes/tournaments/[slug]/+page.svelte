@@ -15,6 +15,7 @@
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import { synthesizeChampionshipPlaceholders } from "$lib/tournament/bracket-placeholders";
 	import ChampionshipBracketTree from "$lib/tournament/ChampionshipBracketTree.svelte";
+	import ChampionshipRoundList from "$lib/tournament/ChampionshipRoundList.svelte";
 	import ChampionshipStandings from "$lib/tournament/ChampionshipStandings.svelte";
 	import PickPreferenceNote from "$lib/tournament/PickPreferenceNote.svelte";
 	import MatchPopover from "$lib/tournament/MatchPopover.svelte";
@@ -23,6 +24,7 @@
 	import SlotTimezoneCell from "$lib/tournament/SlotTimezoneCell.svelte";
 	import SlotUsernameCell from "$lib/tournament/SlotUsernameCell.svelte";
 	import SwissFlowBracket from "$lib/tournament/SwissFlowBracket.svelte";
+	import SwissRoundList from "$lib/tournament/SwissRoundList.svelte";
 	import SwissStandings from "$lib/tournament/SwissStandings.svelte";
 	import { matchSlotOutcome } from "$lib/tournament/match-occupant";
 	import TournamentHeader from "$lib/tournament/TournamentHeader.svelte";
@@ -53,6 +55,8 @@
 	import { toast } from "$lib/ui/toast";
 	import RadioGroup from "$lib/ui/RadioGroup.svelte";
 	import RadioItem from "$lib/ui/RadioItem.svelte";
+	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
+	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
 	import type { PageData } from "./$types";
 
 	let { data }: { data: PageData } = $props();
@@ -76,6 +80,25 @@
 	// (swissView is initialised below instead of here, beside its championship
 	// sibling: its default reads openMatchId, which isn't declared yet.)
 	let championshipView = $state<"diagram" | "standings">("diagram");
+
+	// On a phone (#454) the championship and the two divisions are one at a
+	// time, picked on a segmented switch, and each bracket is a list of rounds
+	// (ChampionshipRoundList, SwissRoundList). The switch opens on the
+	// championship once there is one. Its labels wrap: a division's name is
+	// the admin's to choose and can be far wider than a third of the screen.
+	const phone = $derived(phoneLayout.current);
+	type PhoneSection = Division | "championship";
+	const phoneSections = $derived<{ key: PhoneSection; label: string }[]>([
+		...(["A", "B"] as const)
+			.filter((d) => data.standings.divisions[d].standings.length > 0)
+			.map((d) => ({ key: d, label: data.standings.divisions[d].name })),
+		...(data.bracket.rounds.length > 0
+			? [{ key: "championship" as const, label: "Championship" }]
+			: []),
+	]);
+	let phoneSection = $state<PhoneSection>(
+		untrack(() => (data.bracket.rounds.length > 0 ? "championship" : "A")),
+	);
 	// Segmented switch: the triggers are transparent text laid over a sliding
 	// highlight thumb (see each Tabs.List), so the lit surface-raised segment animates
 	// across rather than the fill swapping. text-center + the grid-cols-2 track
@@ -1295,58 +1318,89 @@ setup (no matches) and complete (bracket/standings tell that story). -->
 	>
 		<p class="text-sm text-tan opacity-70">No standings available yet.</p>
 	</section>
+{:else if phone}
+	<div class="mb-3">
+		<SegmentedSwitch
+			items={phoneSections}
+			value={phoneSection}
+			onChange={(key) => (phoneSection = key)}
+			ariaLabel="Bracket"
+			itemClass="!whitespace-normal"
+		/>
+	</div>
+	{#if phoneSection === "championship"}
+		{@render championshipCard()}
+	{:else}
+		{@render divisionCard(phoneSection)}
+	{/if}
 {:else}
 	{#if data.bracket.rounds.length > 0}
-		<!-- Bracket diagram and standings share one card and are
-		     toggled (not stacked), matching the Swiss divisions.
-		     MAX_BRACKET_W (ChampionshipBracketTree.svelte) subtracts this
-		     card's p-4 from the full track's width. Change it with the
-		     padding. -->
-		<Tabs.Root
-			bind:value={championshipView}
-			class="mb-3 rounded-lg p-4 pb-2"
-			style="background-color: rgb(var(--color-surface));"
+		{@render championshipCard()}
+	{/if}
+	{#each ["A", "B"] as const as division (division)}
+		{@render divisionCard(division)}
+	{/each}
+{/if}
+
+{#snippet championshipCard()}
+	<!-- Bracket diagram and standings share one card and are
+	     toggled (not stacked), matching the Swiss divisions.
+	     MAX_BRACKET_W (ChampionshipBracketTree.svelte) subtracts this
+	     card's p-4 from the full track's width. Change it with the
+	     padding. -->
+	<Tabs.Root
+		bind:value={championshipView}
+		class="mb-3 rounded-lg p-4 pb-2"
+		style="background-color: rgb(var(--color-surface));"
+	>
+		<div
+			class="mb-3 flex items-center justify-between gap-3 rounded-lg px-3 py-2"
+			style="background-color: rgb(var(--color-surface-raised));"
 		>
-			<div
-				class="mb-3 flex items-center justify-between gap-3 rounded-lg px-3 py-2"
-				style="background-color: rgb(var(--color-surface-raised));"
+			<h2 class="text-lg font-bold text-tan">Championship</h2>
+			<Tabs.List
+				class="relative grid shrink-0 grid-cols-2 overflow-hidden rounded-lg border-2 border-surface"
+				style="background-color: rgb(var(--color-surface));"
 			>
-				<h2 class="text-lg font-bold text-tan">Championship</h2>
-				<Tabs.List
-					class="relative grid shrink-0 grid-cols-2 overflow-hidden rounded-lg border-2 border-surface"
-					style="background-color: rgb(var(--color-surface));"
+				<div
+					class="pointer-events-none absolute inset-y-0 left-0 w-1/2 transition-transform duration-200 ease-out"
+					style:background-color="rgb(var(--color-surface-raised))"
+					style:transform={championshipView === "standings"
+						? "translateX(100%)"
+						: "translateX(0)"}
+				></div>
+				<Tabs.Trigger value="diagram" class={viewTriggerClass}>
+					Bracket
+				</Tabs.Trigger>
+				<Tabs.Trigger value="standings" class={viewTriggerClass}>
+					Standings
+				</Tabs.Trigger>
+			</Tabs.List>
+		</div>
+		<div class="view-stack">
+			{#key championshipView}
+				<div
+					class="view-pane"
+					in:fade={{ duration: 200 }}
+					out:fade={{ duration: 200 }}
 				>
-					<div
-						class="pointer-events-none absolute inset-y-0 left-0 w-1/2 transition-transform duration-200 ease-out"
-						style:background-color="rgb(var(--color-surface-raised))"
-						style:transform={championshipView === "standings"
-							? "translateX(100%)"
-							: "translateX(0)"}
-					></div>
-					<Tabs.Trigger value="diagram" class={viewTriggerClass}>
-						Bracket
-					</Tabs.Trigger>
-					<Tabs.Trigger value="standings" class={viewTriggerClass}>
-						Standings
-					</Tabs.Trigger>
-				</Tabs.List>
-			</div>
-			<div class="view-stack">
-				{#key championshipView}
-					<div
-						class="view-pane"
-						in:fade={{ duration: 200 }}
-						out:fade={{ duration: 200 }}
-					>
-						{#if championshipView === "standings"}
-							<ChampionshipStandings
+					{#if championshipView === "standings"}
+						<ChampionshipStandings
+							bracket={data.bracket}
+							isComplete={data.tournament.status === "complete"}
+						/>
+					{:else}
+						<div class="mb-3">
+							<PickPreferenceNote />
+						</div>
+						{#if phone}
+							<ChampionshipRoundList
 								bracket={data.bracket}
-								isComplete={data.tournament.status === "complete"}
+								tournamentSlug={data.tournament.slug}
+								mapPool={data.tournament.map_pool}
+								onMatchClick={openMatch}
 							/>
 						{:else}
-							<div class="mb-3">
-								<PickPreferenceNote />
-							</div>
 							<ChampionshipBracketTree
 								bracket={data.bracket}
 								tournamentSlug={data.tournament.slug}
@@ -1354,85 +1408,97 @@ setup (no matches) and complete (bracket/standings tell that story). -->
 								onMatchClick={openMatch}
 							/>
 						{/if}
-					</div>
-				{/key}
-			</div>
-		</Tabs.Root>
-	{/if}
-
-	{#each ["A", "B"] as const as division (division)}
-		{@const divisionData = data.standings.divisions[division]}
-		{#if divisionData.standings.length > 0}
-			<!-- Bracket diagram and standings share one card and are
-			     toggled (not stacked) to keep the page compact. -->
-			<Tabs.Root
-				bind:value={swissView[division]}
-				class="mb-3 rounded-lg p-4"
-				style="background-color: rgb(var(--color-surface));"
-			>
-				<div
-					class="mb-3 flex items-center justify-between gap-3 rounded-lg px-3 py-2"
-					style="background-color: rgb(var(--color-surface-raised));"
-				>
-					<h2 class="text-lg font-bold text-tan">
-						{divisionData.name}
-					</h2>
-					<Tabs.List
-						class="relative grid shrink-0 grid-cols-2 overflow-hidden rounded-lg border-2 border-surface"
-						style="background-color: rgb(var(--color-surface));"
-					>
-						<div
-							class="pointer-events-none absolute inset-y-0 left-0 w-1/2 transition-transform duration-200 ease-out"
-							style:background-color="rgb(var(--color-surface-raised))"
-							style:transform={swissView[division] === "standings"
-								? "translateX(100%)"
-								: "translateX(0)"}
-						></div>
-						<Tabs.Trigger value="diagram" class={viewTriggerClass}>
-							Rounds
-						</Tabs.Trigger>
-						<Tabs.Trigger value="standings" class={viewTriggerClass}>
-							Standings
-						</Tabs.Trigger>
-					</Tabs.List>
+					{/if}
 				</div>
-				<div class="view-stack">
-					{#key swissView[division]}
-						<div
-							class="view-pane"
-							in:fade={{ duration: 200 }}
-							out:fade={{ duration: 200 }}
-						>
-							{#if swissView[division] === "standings"}
-								<SwissStandings
-									divisionName=""
+			{/key}
+		</div>
+	</Tabs.Root>
+{/snippet}
+
+{#snippet divisionCard(division: Division)}
+	{@const divisionData = data.standings.divisions[division]}
+	{#if divisionData.standings.length > 0}
+		<!-- Bracket diagram and standings share one card and are
+		     toggled (not stacked) to keep the page compact. -->
+		<Tabs.Root
+			bind:value={swissView[division]}
+			class="mb-3 rounded-lg p-4"
+			style="background-color: rgb(var(--color-surface));"
+		>
+			<div
+				class="mb-3 flex items-center justify-between gap-3 rounded-lg px-3 py-2"
+				style="background-color: rgb(var(--color-surface-raised));"
+			>
+				<h2 class="text-lg font-bold text-tan">
+					{divisionData.name}
+				</h2>
+				<Tabs.List
+					class="relative grid shrink-0 grid-cols-2 overflow-hidden rounded-lg border-2 border-surface"
+					style="background-color: rgb(var(--color-surface));"
+				>
+					<div
+						class="pointer-events-none absolute inset-y-0 left-0 w-1/2 transition-transform duration-200 ease-out"
+						style:background-color="rgb(var(--color-surface-raised))"
+						style:transform={swissView[division] === "standings"
+							? "translateX(100%)"
+							: "translateX(0)"}
+					></div>
+					<Tabs.Trigger value="diagram" class={viewTriggerClass}>
+						Rounds
+					</Tabs.Trigger>
+					<Tabs.Trigger value="standings" class={viewTriggerClass}>
+						Standings
+					</Tabs.Trigger>
+				</Tabs.List>
+			</div>
+			<div class="view-stack">
+				{#key swissView[division]}
+					<div
+						class="view-pane"
+						in:fade={{ duration: 200 }}
+						out:fade={{ duration: 200 }}
+					>
+						{#if swissView[division] === "standings"}
+							<SwissStandings
+								divisionName=""
+								standings={divisionData.standings}
+								isViewerAdmin={isAdmin}
+								{busy}
+								onSubstitute={data.tournament.status === "championship"
+									? undefined
+									: substituteSlot}
+								onSetTimezone={isAdmin ? setSlotTimezone : undefined}
+								onWithdraw={data.tournament.status === "swiss"
+									? withdrawSlot
+									: undefined}
+								onReinstate={data.tournament.status === "swiss"
+									? reinstateSlot
+									: undefined}
+								onSwap={data.tournament.status === "swiss"
+									? swapSlots
+									: undefined}
+								opponentBySlot={swissOpponentBySlot}
+								onAddMatch={openRoundByDivision[division].roundId
+									? (slotId, otherSlotId) =>
+											addMatch(division, slotId, otherSlotId)
+									: undefined}
+								unpairedInOpenRound={openRoundByDivision[division].unpaired}
+							/>
+						{:else}
+							<div class="mb-3">
+								<PickPreferenceNote />
+							</div>
+							{#if phone}
+								<SwissRoundList
+									winsToAdvance={data.tournament.swiss_wins_to_advance}
+									lossesToEliminate={data.tournament.swiss_losses_to_eliminate}
 									standings={divisionData.standings}
-									isViewerAdmin={isAdmin}
-									{busy}
-									onSubstitute={data.tournament.status === "championship"
-										? undefined
-										: substituteSlot}
-									onSetTimezone={isAdmin ? setSlotTimezone : undefined}
-									onWithdraw={data.tournament.status === "swiss"
-										? withdrawSlot
-										: undefined}
-									onReinstate={data.tournament.status === "swiss"
-										? reinstateSlot
-										: undefined}
-									onSwap={data.tournament.status === "swiss"
-										? swapSlots
-										: undefined}
-									opponentBySlot={swissOpponentBySlot}
-									onAddMatch={openRoundByDivision[division].roundId
-										? (slotId, otherSlotId) =>
-												addMatch(division, slotId, otherSlotId)
-										: undefined}
-									unpairedInOpenRound={openRoundByDivision[division].unpaired}
+									matches={matchesByDivision[division]}
+									tournamentSlug={data.tournament.slug}
+									mapPool={data.tournament.map_pool}
+									onMatchClick={openMatch}
 								/>
 							{:else}
-								<div class="mb-3">
-									<PickPreferenceNote />
-								</div>
 								<SwissFlowBracket
 									winsToAdvance={data.tournament.swiss_wins_to_advance}
 									lossesToEliminate={data.tournament.swiss_losses_to_eliminate}
@@ -1444,13 +1510,14 @@ setup (no matches) and complete (bracket/standings tell that story). -->
 									onMatchClick={openMatch}
 								/>
 							{/if}
-						</div>
-					{/key}
-				</div>
-			</Tabs.Root>
-		{/if}
-	{/each}
-{/if}
+						{/if}
+					</div>
+				{/key}
+			</div>
+		</Tabs.Root>
+	{/if}
+{/snippet}
+
 <!-- Match detail. Page-level (its data bundle is assembled here and both
      brackets link to it) and anchored to the bracket cell carrying the open
      match's id; open is driven by the `?match=` shallow-routing deep link. -->

@@ -1,4 +1,5 @@
 import containerQueries from "@tailwindcss/container-queries";
+import plugin from "tailwindcss/plugin";
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -68,5 +69,14 @@ export default {
 			},
 		},
 	},
-	plugins: [containerQueries],
+	plugins: [
+		containerQueries,
+		// The touch changes a tablet shares with a phone (#454): larger tap
+		// targets and the map's long-press hint. A width can't say a screen is
+		// touched, so these key on the primary pointer. Tailwind 4 ships this
+		// variant under the same name.
+		plugin(({ addVariant }) => {
+			addVariant("pointer-coarse", "@media (pointer: coarse)");
+		}),
+	],
 };

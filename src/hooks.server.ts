@@ -180,5 +180,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 	);
 	response.headers.set("Report-To", reportToHeader);
 
+	// The SSR'd page is the phone layout or the desktop one depending on these
+	// two request headers (src/routes/+layout.server.ts), so a cache must not
+	// hand one device's page to another.
+	if (response.headers.get("content-type")?.startsWith("text/html")) {
+		response.headers.append("Vary", "User-Agent, Sec-CH-UA-Mobile");
+	}
+
 	return response;
 };
