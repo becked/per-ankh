@@ -4,7 +4,7 @@ Status: **proposal, not built.** Written 2026-12-10 for feedback before any code
 
 ## The idea
 
-Anyone signed in to Per-Ankh can predict the championship bracket: who wins each match, and who wins the whole tournament. Correct predictions earn points, and a leaderboard shows who is best at predicting. There is no money involved, real or pretend. It is just for fun.
+Anyone signed in to Per-Ankh can predict the championship bracket, whether or not they played in the tournament: who wins each match, and who wins the whole tournament. Correct predictions earn points, and a leaderboard shows who is best at predicting. There is no money involved, real or pretend. It is just for fun.
 
 It is optional. Predictions sit behind their own **Predictions** tab on the bracket, so anyone who doesn't care about them, including the players, never has to see them.
 
