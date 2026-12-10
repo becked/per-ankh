@@ -18,7 +18,8 @@
 	// align and width props don't apply to it. A sheet the page dismisses
 	// ("close") dims the page behind it, and a tap there closes it. A sheet the
 	// pointer owns ("ignore", the map's cards) leaves the page live behind it
-	// and carries its own close button instead.
+	// and carries its own close button instead, unless the caller turns it off
+	// (`sheetClose`).
 	import { Dialog, Popover } from "bits-ui";
 	import type { Snippet } from "svelte";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
@@ -41,6 +42,7 @@
 		frameClass = "border-4 border-surface-raised bg-blue-gray p-5 shadow-lg",
 		ariaLabel,
 		autoFocus = true,
+		sheetClose = true,
 		onOpenChange,
 		onpointerenter,
 		onpointerleave,
@@ -84,6 +86,10 @@
 		// closes, focus returns, panel opens. With it false nothing moves, so
 		// there is nothing to restore on close either.
 		autoFocus?: boolean;
+		// Whether a sheet the pointer owns carries its own close button. The
+		// map's cards turn it off while locked, when the card's header has a ✕
+		// that closes it, so a phone doesn't show two.
+		sheetClose?: boolean;
 		// eslint-disable-next-line no-unused-vars -- parameter in callback signature
 		onOpenChange?: (open: boolean) => void;
 		// Pointer crossings on the panel itself, for a caller that opens on
@@ -181,7 +187,7 @@
 				aria-label={ariaLabel}
 				class="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-lg text-tan {frameClass}"
 			>
-				{#if !sheetIsModal}
+				{#if !sheetIsModal && sheetClose}
 					<div class="flex justify-end">
 						<Dialog.Close
 							class="-mr-1 -mt-1 p-1 text-tan opacity-70 transition-colors hover:text-orange hover:opacity-100"

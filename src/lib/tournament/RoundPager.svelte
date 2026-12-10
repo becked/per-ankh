@@ -51,13 +51,19 @@
 		step(dx < 0 ? 1 : -1);
 	}
 
-	// A swipe can land on a chip the tab bar has scrolled out of view.
+	// A swipe, or the round it opens on, can be a chip the tab bar has
+	// scrolled out of view. Only the bar scrolls to it: scrollIntoView also
+	// scrolls the page, and on load it moved the page down to the bar.
 	let listEl = $state<HTMLElement | null>(null);
 	$effect(() => {
 		value;
-		listEl
-			?.querySelector<HTMLElement>('[data-state="active"]')
-			?.scrollIntoView({ block: "nearest", inline: "nearest" });
+		const list = listEl;
+		const chip = list?.querySelector<HTMLElement>('[data-state="active"]');
+		if (!list || !chip) return;
+		const bar = list.getBoundingClientRect();
+		const box = chip.getBoundingClientRect();
+		if (box.left < bar.left) list.scrollLeft += box.left - bar.left;
+		else if (box.right > bar.right) list.scrollLeft += box.right - bar.right;
 	});
 </script>
 

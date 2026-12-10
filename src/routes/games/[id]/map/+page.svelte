@@ -388,6 +388,7 @@
 		frameClass="{CHROME_PANEL_CLASS} p-3"
 		ariaLabel="City detail"
 		autoFocus={false}
+		sheetClose={!cityCard.locked}
 		onpointerenter={() => cityCard.cancelClose()}
 		onpointerleave={() => cityCard.leave()}
 		oncontextmenu={suppressCardContextMenu}
@@ -420,6 +421,7 @@
 		frameClass="{CHROME_PANEL_CLASS} p-3"
 		ariaLabel="Unit detail"
 		autoFocus={false}
+		sheetClose={!unitCard.locked}
 		onpointerenter={() => unitCard.cancelClose()}
 		onpointerleave={() => unitCard.leave()}
 		oncontextmenu={suppressCardContextMenu}

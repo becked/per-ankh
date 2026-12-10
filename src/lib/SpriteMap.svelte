@@ -2702,11 +2702,17 @@
 		height: 100%;
 		overflow: hidden;
 		background-color: rgb(var(--color-surface-deep));
-		/* A long press is the lock gesture here, not iOS's text selection
-		   and its callout. */
-		-webkit-touch-callout: none;
-		-webkit-user-select: none;
-		user-select: none;
+	}
+
+	/* A long press is the lock gesture on a touch screen, not iOS's text
+	   selection and its callout. Touch only, so a mouse can still select the
+	   text of a locked tile panel. */
+	@media (pointer: coarse) {
+		.sprite-map-container {
+			-webkit-touch-callout: none;
+			-webkit-user-select: none;
+			user-select: none;
+		}
 	}
 
 	.sprite-map-canvas {
