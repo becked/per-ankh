@@ -5,7 +5,7 @@
 	// (far right). Auth-aware via the `user` prop.
 	//
 	// On a phone (under `sm`) the row has to fit 375px: the search folds to an
-	// icon that opens it over the whole header, and Upload drops its label.
+	// icon that opens it over the whole header, and Upload is hidden.
 
 	import { afterNavigate } from "$app/navigation";
 	import { resolve } from "$app/paths";
@@ -175,7 +175,7 @@
 		<!-- eslint-disable svelte/no-navigation-without-resolve -->
 		<a
 			href={uploadHref}
-			class="inline-flex items-center gap-1.5 rounded border border-tan px-2 py-1 text-xs font-semibold text-tan transition-colors hover:border-orange hover:text-orange"
+			class="inline-flex items-center gap-1.5 rounded border border-tan px-2 py-1 text-xs font-semibold text-tan transition-colors hover:border-orange hover:text-orange max-sm:hidden"
 			aria-label="Upload saves"
 			title="Upload saves"
 		>
@@ -194,7 +194,7 @@
 					d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M7.5 7.5L12 3m0 0l4.5 4.5M12 3v13.5"
 				/>
 			</svg>
-			<span class="max-sm:hidden">Upload</span>
+			<span>Upload</span>
 		</a>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{#if user}

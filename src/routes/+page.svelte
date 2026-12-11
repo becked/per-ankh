@@ -61,10 +61,20 @@
 	// drop-a-region rule the videos column and the stats panel follow.
 	const hasScreenshots = $derived(data.screenshots.length > 0);
 
-	// On a phone the page leads with the games feed (#454), above the call to
-	// action, and its cards stay one to a row.
+	// On a phone (#454) the call to action leads, then the featured tournament on
+	// a row of its own, then the games feed with its cards one to a row, then
+	// the rest of the page in its desktop order.
 	const phone = $derived(phoneLayout.current);
 </script>
+
+{#snippet featuredTournament(featured: NonNullable<PageData["featured"]>)}
+	<FeaturedTournamentPanel
+		tournament={featured.tournament}
+		standings={featured.standings}
+		bracket={featured.bracket}
+		matches={featured.matches}
+	/>
+{/snippet}
 
 {#snippet recentGames(klass: string)}
 	<Panel title="Recent Games" class={klass}>
@@ -90,9 +100,6 @@
 <main class="isolate flex flex-1 flex-col overflow-hidden">
 	<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
 		<PageLayout track="full">
-			{#if phone}
-				{@render recentGames("mb-4")}
-			{/if}
 			<!--
 			The call to action, on one narrow full-width row: the pitch on the left,
 			the action on the right, stacking on mobile. Both viewers get the band —
@@ -238,20 +245,26 @@
 				</div>
 			</section>
 
+			{#if phone}
+				{#if data.featured}
+					<div class="mb-4">
+						{@render featuredTournament(data.featured)}
+					</div>
+				{/if}
+				{@render recentGames("mb-4")}
+			{/if}
+
 			<!--
 			Row 1 — the live half of the page: the featured tournament on the left,
 			the season boards on the right. Both halves are about people playing
 			right now, which is what the page leads with once a visitor knows what
-			the site is (the call to action above answers that).
+			the site is (the call to action above answers that). On a phone the
+			featured tournament is above the games feed instead, and this row holds
+			only the season boards.
 			-->
 			<div class="mb-4 grid gap-4 lg:grid-cols-2">
-				{#if data.featured}
-					<FeaturedTournamentPanel
-						tournament={data.featured.tournament}
-						standings={data.featured.standings}
-						bracket={data.featured.bracket}
-						matches={data.featured.matches}
-					/>
+				{#if data.featured && !phone}
+					{@render featuredTournament(data.featured)}
 				{/if}
 
 				<!--
