@@ -4213,11 +4213,13 @@ async function streamZipFromR2(
 // A save ZIP as an attachment. Access-Control-Expose-Headers is set
 // per-response (not in the global CORS helper) so cross-origin JS in the
 // browser can read Content-Disposition to pick the filename. Shared by the
-// save download and the challenge-map download (challenges/handlers.ts).
+// save download, the challenge-map download (challenges/handlers.ts) and the
+// admin download, which passes its own `cacheControl`.
 export function zipResponse(
 	zip: ZipBody,
 	filename: string,
 	cors: Record<string, string>,
+	cacheControl = "private, max-age=300",
 ): Response {
 	return new Response(zip.body, {
 		status: 200,
@@ -4225,7 +4227,7 @@ export function zipResponse(
 			"Content-Type": "application/zip",
 			"Content-Length": String(zip.size),
 			"Content-Disposition": buildContentDisposition(filename),
-			"Cache-Control": "private, max-age=300",
+			"Cache-Control": cacheControl,
 			...cors,
 			Vary: "Cookie, Origin",
 			"Access-Control-Expose-Headers": "Content-Disposition",
@@ -4418,18 +4420,7 @@ export async function handleAdminDownload(
 	if (!obj) return errorResponse("Save missing", 404, cors, "BLOB_MISSING");
 
 	const filename = buildSaveFilename(row.display_name ?? row.game_name, gameId);
-	return new Response(obj.body, {
-		status: 200,
-		headers: {
-			"Content-Type": "application/zip",
-			"Content-Length": String(obj.size),
-			"Content-Disposition": buildContentDisposition(filename),
-			"Cache-Control": "private, max-age=0",
-			...cors,
-			Vary: "Cookie, Origin",
-			"Access-Control-Expose-Headers": "Content-Disposition",
-		},
-	});
+	return zipResponse(obj, filename, cors, "private, max-age=0");
 }
 
 // One of the two admin endpoints reachable without a session: `./per-ankh

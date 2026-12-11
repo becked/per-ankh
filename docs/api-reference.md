@@ -321,7 +321,7 @@ Download the raw save ZIP.
 - **Path:** `id` (21-char).
 - **Response 200:** `application/zip` with `Content-Disposition`; `Cache-Control: private, max-age=300`. The owner gets the stored ZIP as a stream. Anyone else gets it with the `Email` attribute of every `<Player>` blanked.
 - **Errors:** `401 UNAUTHORIZED`, `404` (`NOT_FOUND`, `BLOB_MISSING`), `429` (`RATE_LIMIT_USER` / `_IP`), `500 SAVE_UNREADABLE` (a non-owner's download of a stored ZIP the blanking cannot read).
-- **Notes:** Auth-gated because the ZIP retains `online_id` (the JSON GET strips it for anon). `download` bucket: 50/hr per user, 100/hr per IP.
+- **Notes:** Auth-gated because the ZIP retains `online_id` (the JSON GET strips it for anon). `download` bucket: 50/hr per user, 100/hr per IP. A refused download (`500 SAVE_UNREADABLE`) counts against it.
 
 ### `GET /v1/games/:id`
 Fetch the parsed game blob (JSON).
@@ -1244,7 +1244,7 @@ Download the map ZIP.
 - **Auth:** Session (the raw save carries the creator's `online_id`, the same reason `GET /v1/games/:id/download` requires one).
 - **Response 200:** `application/zip` with the `Email` attribute of every `<Player>` blanked, for every downloader including the creator; `Content-Disposition: attachment; filename="Challenge N title.zip"` (via `buildSaveFilename`).
 - **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `429` (`RATE_LIMIT_USER` / `_IP`), `500 SAVE_UNREADABLE` (a stored map the blanking cannot read).
-- **Notes:** Shares the game download budgets (50/hr per user, 100/hr per IP) and records a `download` event, so a map download and a save download draw on one allowance.
+- **Notes:** Shares the game download budgets (50/hr per user, 100/hr per IP) and records a `download` event, so a map download and a save download draw on one allowance. A refused download (`500 SAVE_UNREADABLE`) records one too.
 
 ---
 

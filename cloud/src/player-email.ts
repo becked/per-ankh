@@ -85,7 +85,9 @@ export function blankPlayerEmails(zip: Uint8Array): Uint8Array {
 		at += piece.length;
 	});
 	if (at !== total) {
-		throw new Error(`Archive rewrite gave ${total} bytes, then ${at}`);
+		throw new SaveArchiveError(
+			`Archive rewrite gave ${total} bytes, then ${at}`,
+		);
 	}
 	return result;
 }
