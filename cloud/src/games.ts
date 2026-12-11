@@ -4085,7 +4085,6 @@ export async function handleGameDownload(
 	// cache exists for. See cloud/src/blob-cache.ts.
 	const zip = await readZipDownload(env, `saves/${gameId}.zip`, !isOwner, cors);
 	if (!zip) return errorResponse("Save missing", 404, cors, "BLOB_MISSING");
-	const refused = zip instanceof Response;
 
 	// Prefer the owner's renamed title for the downloaded filename so the
 	// .zip matches what they see in the UI; fall back to the save's original
@@ -4100,14 +4099,7 @@ export async function handleGameDownload(
 		`INSERT INTO events (event_type, game_id, user_id, ip_address, metadata)
 		 VALUES ('download', ?, ?, ?, ?)`,
 	)
-		.bind(
-			gameId,
-			userId,
-			ip,
-			JSON.stringify(
-				refused ? { size: 0, refused: "SAVE_UNREADABLE" } : { size: zip.size },
-			),
-		)
+		.bind(gameId, userId, ip, JSON.stringify(downloadEventMetadata(zip)))
 		.run()
 		.catch((e: unknown) => {
 			logError("audit_event_log_failed", e, {
@@ -4116,7 +4108,7 @@ export async function handleGameDownload(
 			});
 		});
 
-	if (refused) return zip;
+	if (zip instanceof Response) return zip;
 	return zipResponse(zip, filename, cors);
 }
 
@@ -4189,6 +4181,18 @@ export async function readZipDownload(
 		logError("save_archive_unreadable", e, { r2_key: key });
 		return errorResponse("Save unreadable", 500, cors, "SAVE_UNREADABLE");
 	}
+}
+
+// The size and outcome a download event records for readZipDownload's
+// result: the bytes served, or 0 and the refusal's code. Shared by the
+// save download and the challenge-map download (challenges/handlers.ts).
+export function downloadEventMetadata(zip: ZipBody | Response): {
+	size: number;
+	refused?: "SAVE_UNREADABLE";
+} {
+	return zip instanceof Response
+		? { size: 0, refused: "SAVE_UNREADABLE" }
+		: { size: zip.size };
 }
 
 // The stored save ZIP at `key`, unread, or null when R2 holds no object

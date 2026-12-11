@@ -144,6 +144,27 @@ describe("blankPlayerEmails", () => {
 		view.setUint32(central + 24, 0xfffffffe, true);
 		expect(() => blankPlayerEmails(zip)).toThrow(/Uncompressed size over/);
 	});
+
+	it("refuses a Zip64 extra field that runs past the end of the archive", () => {
+		// The central directory entry ends at the end of the buffer, so its
+		// 4-byte extra data is the end of central directory record's last 4
+		// bytes: the high half of the directory offset (0x0001, the Zip64 id)
+		// and the comment length (0, the field's data size). The saturated
+		// uncompressed size sends the reader to that field for 8 bytes.
+		const length = 65604;
+		const zip = new Uint8Array(length);
+		const view = viewOf(zip);
+		const central = 65536;
+		view.setUint32(central, 0x02014b50, true);
+		view.setUint32(central + 24, 0xffffffff, true);
+		view.setUint16(central + 28, 18, true);
+		view.setUint16(central + 30, 4, true);
+		const eocd = length - 22;
+		view.setUint32(eocd, 0x06054b50, true);
+		view.setUint16(eocd + 10, 1, true);
+		view.setUint32(eocd + 16, central, true);
+		expect(() => blankPlayerEmails(zip)).toThrow(/Malformed Zip64 extra field/);
+	});
 });
 
 describe("PlayerEmailScanner", () => {

@@ -21,6 +21,7 @@ import { buildAvatarUrl } from "../auth";
 import {
 	buildSaveFilename,
 	countEventsSince,
+	downloadEventMetadata,
 	enforceDownloadRateLimit,
 	isBlobLike,
 	MAX_BLOB_COMPRESSED,
@@ -498,7 +499,6 @@ export async function handleChallengeMap(
 		return errorResponse("Map not found", 404, cors, "NOT_FOUND");
 	}
 	// A refused download is recorded too, as in handleGameDownload.
-	const refused = zip instanceof Response;
 	env.EVENTS_DB.prepare(
 		`INSERT INTO events (event_type, user_id, ip_address, metadata)
 		 VALUES ('download', ?, ?, ?)`,
@@ -508,9 +508,7 @@ export async function handleChallengeMap(
 			ip,
 			JSON.stringify({
 				challenge_id: row.challenge_id,
-				...(refused
-					? { size: 0, refused: "SAVE_UNREADABLE" }
-					: { size: zip.size }),
+				...downloadEventMetadata(zip),
 			}),
 		)
 		.run()
@@ -520,7 +518,7 @@ export async function handleChallengeMap(
 				challenge_id: row.challenge_id,
 			});
 		});
-	if (refused) return zip;
+	if (zip instanceof Response) return zip;
 	return zipResponse(
 		zip,
 		buildSaveFilename(`Challenge ${row.number} ${row.title}`, row.challenge_id),

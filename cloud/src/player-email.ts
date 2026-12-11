@@ -199,14 +199,23 @@ function readCentralDirectory(zip: Uint8Array): Entry[] {
 		);
 
 		// Zip64 extended information: each field present only when its
-		// 32-bit slot above is saturated, in this order.
+		// 32-bit slot above is saturated, in this order. A field that runs past
+		// the extra data is refused here, because reading it could run past the
+		// archive too.
 		const extraEnd = p + 46 + nameLength + extraLength;
 		for (let x = p + 46 + nameLength; x + 4 <= extraEnd; x += 4 + u16(x + 2)) {
 			if (u16(x) !== 0x0001) continue;
 			let f = x + 4;
-			if (size === 0xffffffff) ((size = u64(f)), (f += 8));
-			if (compressedSize === 0xffffffff) ((compressedSize = u64(f)), (f += 8));
-			if (offset === 0xffffffff) offset = u64(f);
+			const next = () => {
+				if (f + 8 > extraEnd) {
+					throw new SaveArchiveError("Malformed Zip64 extra field");
+				}
+				f += 8;
+				return u64(f - 8);
+			};
+			if (size === 0xffffffff) size = next();
+			if (compressedSize === 0xffffffff) compressedSize = next();
+			if (offset === 0xffffffff) offset = next();
 			break;
 		}
 

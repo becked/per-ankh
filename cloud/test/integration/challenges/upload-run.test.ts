@@ -15,6 +15,7 @@ import {
 	type ErrorBody,
 } from "../../helpers/assertions";
 import { makeSiteAdmin, makeUser, type TestUser } from "../../helpers/builders";
+import { pollUntil } from "../../helpers/poll";
 import { postMultipart, request } from "../../helpers/requests";
 import { buildUploadFormData } from "../../helpers/save-blob";
 import { blankPlayerEmails } from "../../../src/player-email";
@@ -125,6 +126,26 @@ async function loadSubmission(gameId: string): Promise<SubmissionRow | null> {
 	)
 		.bind(gameId)
 		.first<SubmissionRow>();
+}
+
+// The R2 key the challenge's map is stored under.
+async function mapR2Key(challengeId: string): Promise<string> {
+	const row = await env.SHARE_DB.prepare(
+		"SELECT map_r2_key FROM challenges WHERE challenge_id = ?",
+	)
+		.bind(challengeId)
+		.first<{ map_r2_key: string }>();
+	return row!.map_r2_key;
+}
+
+// The metadata of each download event recorded for the user.
+async function downloadEvents(user: TestUser): Promise<unknown[]> {
+	const { results } = await env.SHARE_DB.prepare(
+		"SELECT metadata FROM events WHERE event_type = 'download' AND user_id = ?",
+	)
+		.bind(user.userId)
+		.all<{ metadata: string }>();
+	return results.map((r) => JSON.parse(r.metadata));
 }
 
 async function closeChallenge(challengeId: string): Promise<void> {
@@ -258,13 +279,35 @@ describe("downloading a challenge map", () => {
 			expect(new Uint8Array(await map.arrayBuffer())).toEqual(blanked);
 		}
 
-		const row = await env.SHARE_DB.prepare(
-			"SELECT map_r2_key FROM challenges WHERE challenge_id = ?",
-		)
-			.bind(challenge.challenge_id)
-			.first<{ map_r2_key: string }>();
-		const obj = await env.SHARE_BUCKET.get(row!.map_r2_key);
+		const obj = await env.SHARE_BUCKET.get(
+			await mapR2Key(challenge.challenge_id),
+		);
 		expect(new Uint8Array(await obj!.arrayBuffer())).toEqual(posted);
+	});
+
+	it("refuses a stored map it cannot read, and records the refused download", async () => {
+		const creator = await makeUser();
+		const runner = await makeUser();
+		const { challenge } = await createChallenge(creator);
+		await env.SHARE_BUCKET.put(
+			await mapR2Key(challenge.challenge_id),
+			new TextEncoder().encode("not a zip archive"),
+		);
+
+		const res = await request.get({
+			path: `/v1/challenges/${challenge.number}/map`,
+			as: runner,
+		});
+		await expectErrorCode(res, { status: 500, code: "SAVE_UNREADABLE" });
+		// The audit INSERT is fire-and-forget; poll.
+		await pollUntil(async () => (await downloadEvents(runner)).length > 0);
+		expect(await downloadEvents(runner)).toEqual([
+			{
+				challenge_id: challenge.challenge_id,
+				size: 0,
+				refused: "SAVE_UNREADABLE",
+			},
+		]);
 	});
 });
 
