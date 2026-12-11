@@ -1,0 +1,118 @@
+---
+name: fit-loop
+description: >-
+  Run fit reviews on a PR or the current branch in a loop until a review comes
+  back clean. Each round, a fresh subagent reviews with the pr-review skill,
+  this session fixes the findings, a second fresh subagent checks the fixes,
+  and the round is committed. Use when the user types /fit-loop or asks to run
+  the fit-review loop. Invoking it approves the per-round commits and the
+  ux-review screenshots. It never pushes.
+metadata:
+  type: project
+  depends-on: .claude/skills/pr-review/SKILL.md
+---
+
+# Fit-review loop
+
+Each review round runs in a subagent that starts with no context. The reviewer is not anchored on earlier rounds, so the user doesn't need to clear context between reviews. Fixes are made in this session. The loop stops when a review finds only soft findings and findings already on `origin/main`, when a finding needs the user's decision, or after five rounds.
+
+## What invoking this skill approves
+
+- One commit per round, on the current branch.
+- `./per-ankh ux-review` in the review subagent, when the dev server is already running.
+- The edits that fix the round's findings.
+
+It does not approve a push, creating or switching a branch, an amend, a rebase, starting the dev server, writes to local D1, or fixing soft findings and findings already on `origin/main`. The approval ends when the loop stops. The one exception is a stop to ask for a decision: the user's answer resumes the loop.
+
+## Setup
+
+1. The argument is a PR number. With no argument, review the current branch against `origin/main`.
+2. Check that `git status --porcelain` is empty. If it isn't, stop and list the dirty files. The loop's commits must hold only its own fixes.
+3. With a PR number, run `gh pr view <n> --json number,title,body,baseRefName,headRefName,headRefOid`. Check that HEAD is the PR head or descends from it: `git merge-base --is-ancestor <headRefOid> HEAD`. If it isn't, stop and name the branch to check out. Don't check it out.
+4. Run `git fetch origin`. The base is `origin/<baseRefName>`, or `origin/main` with no PR.
+5. Run the checks once on the starting commit and record which ones fail:
+
+   ```bash
+   npm run lint && npm run check              # frontend (repo root)
+   (cd cloud && npm run typecheck && npm test)  # cloud Worker
+   ```
+
+   Run the cloud half even when the frontend half fails. A failure in this baseline is not the loop's. Each round compares against it.
+6. Find the ordinal for the first round. Look for commits since the base whose subject says `address the <ordinal> fit review`. The first round takes the next ordinal after the latest one. With none, it is `first`.
+7. Start an empty settled list. It holds decisions the user makes during the loop.
+
+## Each round
+
+### 1. Review
+
+Spawn a `general-purpose` subagent and wait for it. Don't pass it earlier findings or this session's reasoning. It starts from the code. Its prompt says:
+
+- Load the `pr-review` skill and follow its protocol in full.
+- For protocol step 3, check the dev server with `curl -s -o /dev/null -w '%{http_code}' http://localhost:1420`. If it answers, run `./per-ankh ux-review` and read the changed surfaces next to their siblings. If it doesn't answer, skip step 3. Never start the dev server.
+- The PR number, title and body, or the branch name. The base ref.
+- The SHAs and subjects of the branch's `address the <ordinal> fit review` commits. These are the fix commits that protocol step 2 reads first.
+- The settled list, as decisions the user has made. Don't raise them again.
+- Read only. No edits, commits or local D1 writes.
+- The output format below.
+
+Each finding in the output has:
+
+- `file:line`.
+- Origin: `pr`, `fix` or `main`, as `pr-review` step 5 labels it.
+- `soft: yes` or `soft: no`, as `pr-review` step 5 defines it.
+- `decision: yes` or `decision: no`. A finding is a decision when its fix picks between user-visible behaviors, replaces or deletes a working mechanism, or changes the rendering approach. A finding whose fix matches an existing pattern, or follows a `CLAUDE.md` rule, is not. Extracting copies into one helper under rule 6 is not a decision.
+- Full sentences: the problem, the evidence, then what to do.
+
+The output ends with the surfaces ux-review captured, or with "ux-review skipped: dev server not running".
+
+### 2. Triage
+
+1. Verify each finding before acting on it. Open the cited file and line, and run the grep the finding depends on. Drop a finding the code doesn't support, and say why in the round report.
+2. If every remaining finding is soft or has origin `main`, stop. See [Stopping](#stopping).
+3. If a finding that is not soft and not `main` has `decision: yes`, stop and ask. Give each decision finding its options and a recommendation. List the other findings as the planned fixes. Fix nothing until the user answers. Add the answer to the settled list, then continue at step 3.
+
+### 3. Fix
+
+Fix each finding that is not soft and does not have origin `main`. Before moving to the next finding, check the fix:
+
+- Grep for siblings of the changed pattern: other call sites, other writers and readers of the same field, other copies of the idiom. This is `pr-review` step 2, run at fix time.
+- If the fix changes a behavior or a claim, grep for the old claim in `docs/api-reference.md` Notes, `docs/tournament-rules.md`, the design docs under `docs/`, and code comments.
+- Check every case the changed rule covers, beyond the one the finding names. On #457, the sixth round hid a cancelled pick by treating every void pick as no pick. A forfeit is void too, so the fix also hid picks on forfeited matches.
+
+### 4. Fix check
+
+Spawn a second `general-purpose` subagent and wait for it. Its prompt says:
+
+- Review only the uncommitted changes: `git diff`, plus untracked files from `git status --porcelain`.
+- Which finding each change addresses.
+- For each change, look for siblings left unchanged, docs and comments that still state the old behavior, and other cases of the same rule that the change breaks.
+- Read only. No ux-review.
+- The output format from step 1.
+
+Verify its findings and fix them in this round, with the same triage rules. Don't run the fix check twice in one round. The next round's review covers these fixes.
+
+### 5. Checks
+
+Run the checks from setup step 5. Fix any failure that is not in the baseline. If a new failure can't be fixed within the round's findings, stop and report it.
+
+### 6. Commit
+
+- Stage the changed files by name. Never `git add -A` or `git add .`.
+- The subject follows the branch's existing commit subjects, with `address the <ordinal> fit review`. For example, `fix(predictions): address the seventh fit review`.
+- The body has one paragraph per finding or group of related findings. Each says what was wrong and what changed. `git show -s 0ca5e036` is an example.
+- Follow the commit rules in `CLAUDE.md`. No trailers. Never `--no-verify`.
+
+### 7. Next round
+
+Report the round in a few lines: the commit, the findings fixed, the findings dropped, and the soft and `main` findings left. Then start the next round at step 1. Stop after the fifth round of this run.
+
+## Stopping
+
+Report:
+
+- Why the loop stopped: a clean review, a decision, the round cap, or a check failure.
+- Each commit, by SHA and subject.
+- The soft findings and the findings with origin `main`, as a worklist. Each item has `file:line`, the problem and the suggested fix.
+- The dropped findings, and why each was dropped.
+- Baseline check failures, by name.
+- Whether ux-review ran in each round.
