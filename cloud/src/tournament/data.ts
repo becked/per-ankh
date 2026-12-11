@@ -181,6 +181,10 @@ export interface MatchRow {
 	// Persisted global "Match N" (migration 0030): assigned append-only per
 	// tournament at round-generation; NULL for byes (never numbered).
 	match_number: number | null;
+	// When predictions on this match close (migration 0066). Written by the
+	// schedule writer, a revert to pending, and a substitution; read through
+	// isPredictionLocked (predictions.ts), never compared directly.
+	prediction_lock_at: string | null;
 	created_at: string;
 }
 
@@ -352,6 +356,7 @@ const MATCH_COLUMN_NAMES = [
 	"parts",
 	"parts_rev",
 	"match_number",
+	"prediction_lock_at",
 	"created_at",
 ] as const;
 const MATCH_COLUMNS = MATCH_COLUMN_NAMES.join(", ");
@@ -584,6 +589,23 @@ export function slotTimezone(
 	return row.user_timezone ?? row.timezone;
 }
 
+// One seat occupant, as recorded at some moment: the 0024 match snapshot,
+// a prediction's pick-time seats (0066), or a live slot.
+export interface SeatOccupant {
+	user_id: string | null;
+	username: string | null;
+}
+
+// Whether two records of a seat name the same person. Identity is the linked
+// account when both have one, else the stored Discord handle (a free-text sub
+// has no user_id until they claim, and claiming doesn't make them someone
+// else).
+export function sameOccupant(a: SeatOccupant, b: SeatOccupant): boolean {
+	return a.user_id != null && b.user_id != null
+		? a.user_id === b.user_id
+		: a.username === b.username;
+}
+
 // Decided matches a seat's current occupant did not play, keyed slot_id →
 // match_ids. A substitution keeps the seat (and its record) but changes who
 // sits in it; the report-time snapshot (migration 0024) still names who
@@ -591,9 +613,8 @@ export function slotTimezone(
 // own games rather than on results they inherited, and the rematch swap
 // doesn't count an inherited game as one they played.
 //
-// Identity is the linked account when both the snapshot and the seat have
-// one, else the stored Discord handle (a free-text sub has no user_id until
-// they claim). A match with no snapshot is the occupant's own.
+// Identity is sameOccupant's rule. A match with no snapshot is the
+// occupant's own.
 export function inheritedMatchIdsBySlot(
 	slots: SlotRow[],
 	matches: MatchRow[],
@@ -608,11 +629,13 @@ export function inheritedMatchIdsBySlot(
 	) => {
 		const seat = slotId == null ? undefined : slotById.get(slotId);
 		if (!seat || (snapUserId == null && snapUsername == null)) return;
-		const sameOccupant =
-			snapUserId != null && seat.user_id != null
-				? snapUserId === seat.user_id
-				: snapUsername === seat.discord_username;
-		if (sameOccupant) return;
+		if (
+			sameOccupant(
+				{ user_id: snapUserId, username: snapUsername },
+				{ user_id: seat.user_id, username: seat.discord_username },
+			)
+		)
+			return;
 		const set = out.get(seat.slot_id) ?? new Set<string>();
 		set.add(matchId);
 		out.set(seat.slot_id, set);

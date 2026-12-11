@@ -248,6 +248,7 @@ export type RateLimitedEventType =
 	| "tournament_create"
 	| "tournament_export"
 	| "tournament_schedule"
+	| "tournament_prediction"
 	| "global_stats_view"
 	| "ad_hoc_query_view"
 	| "season_view"

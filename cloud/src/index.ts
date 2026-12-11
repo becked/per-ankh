@@ -151,6 +151,13 @@ import {
 	handleUncastMatchPart,
 } from "./tournament/player";
 import {
+	handleDeleteChampionPrediction,
+	handleDeleteMatchPrediction,
+	handleSetChampionPrediction,
+	handleSetMatchPrediction,
+	handleTournamentPredictions,
+} from "./tournament/predictions";
+import {
 	handleGlobalRecords,
 	handleGlobalStats,
 	handleHomeSummary,
@@ -1051,6 +1058,15 @@ const ROUTES: RouteSpec[] = [
 		method: "GET",
 		match: {
 			kind: "regex",
+			regex: tournamentPath("/predictions"),
+		},
+		route: "GET /v1/tournaments/:id/predictions",
+		handler: (r, e, m) => handleTournamentPredictions(m![1], r, e),
+	},
+	{
+		method: "GET",
+		match: {
+			kind: "regex",
 			regex: tournamentPath("/stats/games"),
 		},
 		route: "GET /v1/tournaments/:id/stats/games",
@@ -1166,6 +1182,44 @@ const ROUTES: RouteSpec[] = [
 		route:
 			"DELETE /v1/tournaments/:id/matches/:match_id/parts/:part_id/casters/me",
 		handler: (r, e, m) => handleUncastMatchPart(m![1], m![2], m![3], r, e),
+	},
+	{
+		method: "POST",
+		match: {
+			kind: "regex",
+			regex:
+				/^\/v1\/tournaments\/([A-Za-z0-9_-]{21})\/matches\/([A-Za-z0-9_-]{21})\/prediction$/,
+		},
+		route: "POST /v1/tournaments/:id/matches/:match_id/prediction",
+		handler: (r, e, m) => handleSetMatchPrediction(m![1], m![2], r, e),
+	},
+	{
+		method: "DELETE",
+		match: {
+			kind: "regex",
+			regex:
+				/^\/v1\/tournaments\/([A-Za-z0-9_-]{21})\/matches\/([A-Za-z0-9_-]{21})\/prediction$/,
+		},
+		route: "DELETE /v1/tournaments/:id/matches/:match_id/prediction",
+		handler: (r, e, m) => handleDeleteMatchPrediction(m![1], m![2], r, e),
+	},
+	{
+		method: "POST",
+		match: {
+			kind: "regex",
+			regex: /^\/v1\/tournaments\/([A-Za-z0-9_-]{21})\/predictions\/champion$/,
+		},
+		route: "POST /v1/tournaments/:id/predictions/champion",
+		handler: (r, e, m) => handleSetChampionPrediction(m![1], r, e),
+	},
+	{
+		method: "DELETE",
+		match: {
+			kind: "regex",
+			regex: /^\/v1\/tournaments\/([A-Za-z0-9_-]{21})\/predictions\/champion$/,
+		},
+		route: "DELETE /v1/tournaments/:id/predictions/champion",
+		handler: (r, e, m) => handleDeleteChampionPrediction(m![1], r, e),
 	},
 	{
 		method: "PATCH",

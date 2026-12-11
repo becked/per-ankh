@@ -26,6 +26,12 @@ export const TOURNAMENT_ADMIN_ACTIONS_PER_HOUR = 30;
 // handful of edits per match per player.
 export const TOURNAMENT_SCHEDULE_ACTIONS_PER_HOUR = 60;
 
+// Per-user budget for championship prediction writes (predictions.ts): making,
+// changing or clearing a match pick or the champion pick. Every write counts,
+// refused or not. A 16-match round is 16 picks, so this leaves room to change
+// your mind many times over.
+export const TOURNAMENT_PREDICTION_ACTIONS_PER_HOUR = 120;
+
 // Per-IP budget for the tournament page reads: the page read, detail,
 // standings, bracket, rounds, matches, match detail, all three stats
 // endpoints, the video archive, and the profile Tournaments tab. Scraper

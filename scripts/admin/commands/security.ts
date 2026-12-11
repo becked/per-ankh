@@ -100,6 +100,10 @@ export async function runNukeUser(
 		// drops. Nothing re-derives it afterwards (syncMatchCasters only runs on a
 		// parts write), which is the intended end state for a nuked user.
 		`DELETE FROM tournament_match_casters WHERE user_id = ${sqlStr(userId)}`,
+		// Championship predictions (migration 0066): the user's own picks. The
+		// FK cascades, but this path doesn't rely on it.
+		`DELETE FROM tournament_predictions WHERE user_id = ${sqlStr(userId)}`,
+		`DELETE FROM tournament_champion_predictions WHERE user_id = ${sqlStr(userId)}`,
 	]);
 
 	info("Deleting user record...");

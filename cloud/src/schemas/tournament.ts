@@ -447,6 +447,12 @@ export const CastMatchPartSchema = v.object({
 	stream_url: v.optional(StreamUrlSchema),
 });
 
+// POST …/matches/:match_id/prediction and POST …/predictions/champion: the
+// seat the caller picks to win (predictions.ts).
+export const PredictionPickSchema = v.object({
+	slot_id: v.pipe(v.string(), v.regex(nanoid21Regex)),
+});
+
 export const ReportMatchSchema = v.object({
 	winner_slot_id: v.pipe(v.string(), v.regex(nanoid21Regex)),
 	game_id: v.optional(v.nullable(v.pipe(v.string(), v.regex(nanoid21Regex)))),

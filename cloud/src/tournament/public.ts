@@ -1164,7 +1164,7 @@ async function setupGateHides(
 // the tournament — standings, bracket, rounds, matches, match detail, the
 // stats endpoints and the video archive. A setup-hidden tournament answers the
 // same 404 as a missing one.
-async function loadViewableTournament(
+export async function loadViewableTournament(
 	env: TournamentPublicEnv,
 	request: Request,
 	idOrSlug: string,
@@ -2529,6 +2529,15 @@ export async function loadUserIdentitiesForMatches(
 			}
 		}
 	}
+	return loadUserIdentities(env, userIds);
+}
+
+// user_id → UserIdentity for any set of users: the match readers above and
+// the predictions leaderboard (predictions.ts).
+export async function loadUserIdentities(
+	env: TournamentEnv,
+	userIds: Iterable<string>,
+): Promise<Map<string, UserIdentity>> {
 	const map = new Map<string, UserIdentity>();
 	for (const ids of chunk([...userIds], CHUNK_SIZE)) {
 		const res = await env.SHARE_DB.prepare(
@@ -2635,6 +2644,7 @@ function splitMatchWithRound(row: MatchWithRoundRow): MatchWithRound {
 			parts: row.parts,
 			parts_rev: row.parts_rev,
 			match_number: row.match_number,
+			prediction_lock_at: row.prediction_lock_at,
 			created_at: row.created_at,
 		},
 		round: {

@@ -71,6 +71,7 @@ function match(over: Partial<MatchRow> = {}): MatchRow {
 		parts: "[]",
 		parts_rev: 0,
 		match_number: null,
+		prediction_lock_at: null,
 		created_at: "2026-01-01",
 		...over,
 	};
