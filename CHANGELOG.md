@@ -1,5 +1,41 @@
 # Changelog
 
+## [2026-12-11-75c5f71] - 2026-12-11
+
+### Features
+
+- (predictions) championship match and champion picks, scored by round — [4ee0bc0](https://github.com/becked/per-ankh/commit/4ee0bc0e310cf1a8e44454fbc2687a8e531a46f0)
+- (predictions) Predictions tab with picks, champion and leaderboard — [66e847d](https://github.com/becked/per-ankh/commit/66e847d3b36912e844afd1389216c67d5cdefd73)
+
+### Fixes
+
+- blank every Player Email when a save ZIP is served to another user — [e77792a](https://github.com/becked/per-ankh/commit/e77792a6fbf8b3d18810743a1d24c20d1b37e81f)
+- count a refused save download against the download budget — [6255c3c](https://github.com/becked/per-ankh/commit/6255c3ceb8527114c117970ce53b4fee9b2d1b39)
+- refuse a Zip64 extra field that runs past the entry as an unreadable save — [1db1fd5](https://github.com/becked/per-ankh/commit/1db1fd5cb5c84197565cb733f52bcf62a5dc851e)
+- refuse a nondeterministic archive rewrite as an unreadable save — [66322dc](https://github.com/becked/per-ankh/commit/66322dc31b29d44ee4610072716d9f1a6f6c2e5c)
+- address the fit review of the Player Email blanking — [65fb979](https://github.com/becked/per-ankh/commit/65fb979eeefe8636346d024b9b804290e5ea3629)
+- (predictions) don't move the lock on a substitution — [934a5a2](https://github.com/becked/per-ankh/commit/934a5a29f5616463dcb2002314ded644b8eb3802)
+- (predictions) backfill prediction_lock_at for scheduled matches — [9279342](https://github.com/becked/per-ankh/commit/92793425abfab37eebed60047f577050ab236134)
+- (predictions) record the prediction budget after the write commits — [9d5c422](https://github.com/becked/per-ankh/commit/9d5c422834d4c63af088ad5fa3d6dfbf7f381ecf)
+- (predictions) serve the points per round from the Worker — [7e171ef](https://github.com/becked/per-ankh/commit/7e171ef5755efefeeddc3e6c6f9ffe7c128b0aad)
+- (predictions) hide the tab on a complete tournament nobody predicted — [1165b02](https://github.com/becked/per-ankh/commit/1165b02e23749a5c81f9e076920d3d45aa3fd606)
+- (predictions) match the page to the sign-in and participant idioms — [4a09b41](https://github.com/becked/per-ankh/commit/4a09b41abe0be1e00057702eb4d5907f90532f27)
+- (predictions) address the second fit review — [5c59880](https://github.com/becked/per-ankh/commit/5c59880c3f5054e9388380d3fdf85fb0a7d54372)
+- (predictions) address the third fit review — [974c789](https://github.com/becked/per-ankh/commit/974c789346f43d51c5f02dcc47f2e3bd5d7f14d8)
+- (predictions) address the fourth fit review — [aacfa91](https://github.com/becked/per-ankh/commit/aacfa910074e431386812c6b9fd6930e4581267c)
+- (predictions) address the fifth fit review — [83943ed](https://github.com/becked/per-ankh/commit/83943edeb89a6f1961e2067f493fa2c0b2c40ecb)
+- (predictions) address the sixth fit review — [39b79b4](https://github.com/becked/per-ankh/commit/39b79b46f6d99ebf243ebb952e52c51d49b9677c)
+- (predictions) address the seventh fit review — [0ca5e03](https://github.com/becked/per-ankh/commit/0ca5e036c28aca1038462b849ee2853c94221950)
+
+### Other
+
+- use the browser parser's ZIP limit in the upload handlers — [0881122](https://github.com/becked/per-ankh/commit/08811224cab2021064906c9e7d46aef9692153f0)
+- propose championship bracket predictions — [92e7246](https://github.com/becked/per-ankh/commit/92e72464a2c6a7aee01f33846d904e803602efb7)
+- predictions are open to every signed-in user — [fb6cd2b](https://github.com/becked/per-ankh/commit/fb6cd2bcc51fdcc33dd7213d8b0339da751faad0)
+- fold group feedback into the predictions proposal — [65c8840](https://github.com/becked/per-ankh/commit/65c884039e39ee6a64fed0ab544363a681a9a201)
+- (predictions) rules section, API reference, design status — [cca3b8c](https://github.com/becked/per-ankh/commit/cca3b8c46d72f9174f0fa7f853241ef52bc8f59c)
+- (predictions) add the predictions read to the budget and caller lists — [8d17a6a](https://github.com/becked/per-ankh/commit/8d17a6afa1c06f7300d84e5a72f3b732c5cfdf1d)
+
 ## [2026-12-10-d5074c7] - 2026-12-10
 
 ### Features
