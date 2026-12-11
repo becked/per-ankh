@@ -1,5 +1,27 @@
 # Changelog
 
+## [2026-12-10-d5074c7] - 2026-12-10
+
+### Features
+
+- (map) draw roads on the game map — [447479f](https://github.com/becked/per-ankh/commit/447479f8b63a67cf81b5a38897c1a611d2919698)
+- lay the app out for phones (#454) — [b3aec73](https://github.com/becked/per-ankh/commit/b3aec732f5cdf87d8eb38de32cd80ad3f7b0c60b)
+
+### Fixes
+
+- phone layout fixes from review (#454) — [bee7ced](https://github.com/becked/per-ankh/commit/bee7cedf2facf025522fe84b0d0e0da0294cf435)
+- reorder the phone home page and trim its game cards (#454) — [08f8b29](https://github.com/becked/per-ankh/commit/08f8b2955af2f36aad1b011d15a30029b1e9c073)
+- phone layout fixes from the second review (#454) — [17b74dc](https://github.com/becked/per-ankh/commit/17b74dc93f8643eaa923bba1ca419824d53b44a1)
+- phone layout fixes from the third review (#454) — [ac21493](https://github.com/becked/per-ankh/commit/ac2149334e87ac0364807c74377bbb83fa2f2b50)
+- frame the phone bracket lists' match cards (#454) — [1687196](https://github.com/becked/per-ankh/commit/1687196f04d77b65abec4c063ae49e070c94aeca)
+- give the matches view switch its own row on a phone (#454) — [45f7e15](https://github.com/becked/per-ankh/commit/45f7e15510195108aadb9b7a46fcb9c567b9dee7)
+- lay out the phone match card by section, time first (#454) — [d5074c7](https://github.com/becked/per-ankh/commit/d5074c7e04fcf7526019a0d63f41c0fb42e67f98)
+
+### Other
+
+- (map) move the RNG port and tile lookup out of SpriteMap — [0e81765](https://github.com/becked/per-ankh/commit/0e817653e80bb91a8f60dde119f569f03e71250d)
+- look tiles up with tileLookup in the Techs tab and free specialists — [1130e00](https://github.com/becked/per-ankh/commit/1130e00407868a8b6ad48ac1eb01ea3016544fd9)
+
 ## [2026-12-09-802434e] - 2026-12-09
 
 ### Features
