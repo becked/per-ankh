@@ -1,9 +1,9 @@
 <script lang="ts">
 	// The tournament's top-level views as a segmented tab group (Overview, Matches,
 	// Stats, Videos when a playlist is configured, and Predictions once the
-	// championship has started). Lives in the centre of
-	// the tournament header — between the title and the action cluster — on every
-	// tournament view surface, so "which view am I on" reads at a glance. These are
+	// championship has started). Lives in the centre of the tournament header —
+	// between the title and the action cluster — on every tournament view
+	// surface, so "which view am I on" reads at a glance. These are
 	// cross-route links (not a bits-ui Tabs panel); the active tab is matched on
 	// the *exact* route id, not a pathname prefix, so Overview
 	// ("/tournaments/[slug]") doesn't also light up on its /matches and /stats
@@ -58,8 +58,11 @@
 				]
 			: []),
 		// Predictions are for the championship bracket, so the tab appears once
-		// there is one to predict and stays for the final leaderboard.
-		...(tournament.status === "championship" || tournament.status === "complete"
+		// there is one to predict. On a complete tournament it stays only when
+		// someone predicted: one that finished without picks, every tournament
+		// before predictions existed among them, would open an empty leaderboard.
+		...(tournament.status === "championship" ||
+		(tournament.status === "complete" && tournament.has_predictions)
 			? [
 					{
 						view: "predictions" as const,

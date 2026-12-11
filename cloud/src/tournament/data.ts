@@ -316,6 +316,23 @@ export async function loadAdminRoster(
 	return res.results ?? [];
 }
 
+// Whether anyone has made a championship prediction in this tournament
+// (migration 0066). The detail carries it so a complete tournament shows its
+// Predictions tab only when there is a leaderboard behind it.
+export async function loadHasPredictions(
+	env: TournamentEnv,
+	tournamentId: string,
+): Promise<boolean> {
+	const row = await env.SHARE_DB.prepare(
+		`SELECT EXISTS (SELECT 1 FROM tournament_predictions WHERE tournament_id = ?1)
+		     OR EXISTS (SELECT 1 FROM tournament_champion_predictions WHERE tournament_id = ?1)
+		     AS has_predictions`,
+	)
+		.bind(tournamentId)
+		.first<{ has_predictions: number }>();
+	return row?.has_predictions === 1;
+}
+
 export async function loadRounds(
 	env: TournamentEnv,
 	tournamentId: string,

@@ -378,6 +378,22 @@ describe("championship predictions", () => {
 		expect(await spent()).toBe(1);
 	});
 
+	it("the tournament detail says whether anyone has predicted", async () => {
+		const { t, semis } = await setup();
+		const [m] = semis;
+		const hasPredictions = async () =>
+			(
+				await expectOk<{ tournament: { has_predictions: boolean } }>(
+					await request.get({ path: `/v1/tournaments/${t.slug}/page` }),
+				)
+			).tournament.has_predictions;
+		expect(await hasPredictions()).toBe(false);
+		expect(
+			(await pickChampion(t, await makeUser(), m.slot_a_id)).status,
+		).toBe(204);
+		expect(await hasPredictions()).toBe(true);
+	});
+
 	it("only championship matches take picks", async () => {
 		const { t } = await setup();
 		const alice = await makeUser();

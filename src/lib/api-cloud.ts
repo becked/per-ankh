@@ -3074,6 +3074,9 @@ export interface TournamentDetail {
 	// Admin-set YouTube playlist URL whose uploads feed the Videos tab. Null when
 	// unset — the Videos tab is hidden entirely in that case.
 	youtube_playlist_url: string | null;
+	// Whether anyone has made a championship prediction. A complete tournament
+	// shows its Predictions tab only when this is true.
+	has_predictions: boolean;
 	slot_counts: {
 		swiss: number;
 		championship: number;
