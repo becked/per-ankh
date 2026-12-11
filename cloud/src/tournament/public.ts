@@ -1179,8 +1179,8 @@ async function setupGateHides(
 // loadTournamentForViewer plus the setup gate: the preamble of every
 // per-tournament read whose body does not say whether the viewer administers
 // the tournament — standings, bracket, rounds, matches, match detail, the
-// stats endpoints and the video archive. A setup-hidden tournament answers the
-// same 404 as a missing one.
+// stats endpoints, the video archive and the predictions read (predictions.ts).
+// A setup-hidden tournament answers the same 404 as a missing one.
 export async function loadViewableTournament(
 	env: TournamentPublicEnv,
 	request: Request,

@@ -74,7 +74,7 @@ The leaderboard counts only results that are in, so it updates as each match is 
 This part is technical and can be skipped by everyone else.
 
 - **Rate limit:** 120 prediction writes per user per hour.
-- **Storage:** a new `tournament_predictions` table (tournament, match, user, picked slot, timestamps) and one champion pick per user per tournament.
+- **Storage:** a new `tournament_predictions` table (tournament, match, user, picked slot, who sat in each seat when the pick was made, timestamps), a `tournament_champion_predictions` table with one champion pick per user per tournament (the picked slot and its occupant at the time), and a `prediction_lock_at` column on the match.
 - **Points:** `16 >> (roundsInBracket − roundNumber)`, so they count back from the Final whatever the bracket size. Byes (`status='bye'`) take no picks; forfeits (`status='forfeit'`) score nothing either way.
 - **Lock time:** stored on the match. It is set from the earliest part's `scheduled_at` and may move only while it is still in the future; once it has passed it never moves again. That keeps a match locked if a played part is rescheduled or an admin reverts the result to `pending`. A match with no lock time locks when it leaves `pending`.
 - **Substitutes:** each pick records who sat in each seat when it was made. A change of occupant voids the picks on that seat's matches when they are read; no row is deleted. The lock time doesn't move, so a match whose first part has passed stays closed. A champion pick on the outgoing player is void the same way.
