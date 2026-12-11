@@ -31,6 +31,7 @@
 		FRAMED_TABLE_TD,
 		FRAMED_TABLE_TH,
 		FRAMED_TABLE_WRAPPER,
+		PILL_CLASS,
 		SECONDARY_BTN,
 	} from "$lib/ui/classes";
 	import Panel from "$lib/ui/Panel.svelte";
@@ -315,7 +316,7 @@
 										</ProfileLink>
 										{#if row.champion_correct}
 											<span
-												class="rounded bg-success/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-success"
+												class="{PILL_CLASS} bg-success/15 text-success"
 												title="Picked the champion">Champion</span
 											>
 										{/if}
@@ -349,7 +350,10 @@
 
 {#snippet pickButton(pm: PredictionMatch, m: TournamentMatch, side: "a" | "b")}
 	{@const slotId = side === "a" ? m.slot_a_id : m.slot_b_id}
-	{@const picked = slotId != null && pm.my_pick?.slot_id === slotId}
+	{@const picked =
+		slotId != null &&
+		pm.my_pick?.slot_id === slotId &&
+		pm.my_pick.outcome !== "void"}
 	{@const outcome = picked ? pm.my_pick?.outcome : null}
 	{@const won = matchSlotOutcome(m, side) === "won"}
 	{#if slotId}

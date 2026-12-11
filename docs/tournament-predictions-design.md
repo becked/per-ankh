@@ -12,7 +12,7 @@ It is optional. Predictions and the leaderboard sit behind their own **Predictio
 
 This is not a March Madness bracket that you fill in all at once. Each match is predicted on its own, at its own time. You make two kinds of prediction.
 
-**1. Match picks.** For each championship match, pick the player you think will win. A round is worth more the closer it is to the Final:
+**1. Match picks.** For each championship match, pick the player you think will win. A round is worth more the closer it is to the Final. In a 32-seat bracket the rounds score:
 
 | Round | Points per correct pick |
 |---|---|
