@@ -1188,7 +1188,7 @@ Every championship match's pick count, the viewer's own picks, and the leaderboa
 
 - **Auth:** Public. Signed out, every `my_pick` is null, every `can_pick` false, and `champion.eligible_slot_ids` empty.
 - **Response 200:** `{ total_rounds, round_points, champion_points, matches: PredictionMatch[], champion: { open, pick_count, split, my_pick, eligible_slot_ids }, leaderboard: PredictionLeaderboardRow[] }`. `round_points` is what a correct pick is worth in each round, round 1 first (`[1, 2, 4, 8, 16]` in a 32-seat bracket; empty before the championship has a round).
-  - `PredictionMatch` — `{ match_id, round_number, points, locked, pick_count, split, my_pick: { slot_id, outcome: "open"|"locked"|"correct"|"wrong"|"void" } | null, can_pick }`. `split` (slot_id → picks) is null until the match is decided. `can_pick` is false once locked, for a bye, and for a player in the match.
+  - `PredictionMatch` — `{ match_id, round_number, points, locked, pick_count, split, my_pick: { slot_id, outcome: "open"|"locked"|"correct"|"wrong"|"void" } | null, can_pick }`. `split` (slot_id → picks) is null until the match is decided. `can_pick` is false once locked and for a player in the match.
   - `champion.split` is null until the tournament is complete; `champion.my_pick.outcome` is `"pending"|"correct"|"wrong"|"void"`.
   - `PredictionLeaderboardRow` — `{ user_id, display_name, avatar_url, slug, points, correct, champion_correct }`, ranked by points, then a correct champion pick, then points from the later rounds.
 - **Errors:** `404 TOURNAMENT_NOT_FOUND`, `429 RATE_LIMIT_TOURNAMENT_VIEW`.
@@ -1202,7 +1202,7 @@ Pick the winner of a championship match, or change the pick.
 - **Body:** `PredictionPickSchema` — `{ slot_id }`, one of the match's two slots.
 - **Response:** `204 No Content` (refetch to see the result).
 - **Errors:** `400 INVALID_BODY` / `SLOT_NOT_IN_MATCH`, `401 UNAUTHORIZED`, `403 PARTICIPANT_CANNOT_PREDICT`, `404 MATCH_NOT_FOUND`, `409 NOT_PREDICTABLE` (a Swiss match or a bye) / `PREDICTION_LOCKED`, `429 RATE_LIMIT_TOURNAMENT_PREDICTION`.
-- **Notes:** A match locks at its earliest scheduled part's start, or when it is reported if it has none. The pick records who sits in each seat, which is what voids it after a substitution.
+- **Notes:** A match locks at its earliest scheduled part's start, or when it is reported if it has none. The pick records who sits in each seat, which is what voids it after a substitution. The insert is conditioned on the match's status and lock as the handler read them, so a result or reschedule that lands mid-request answers `409 PREDICTION_LOCKED`.
 
 ### `DELETE /v1/tournaments/:id/matches/:match_id/prediction`
 Clear your pick on a match.
@@ -1219,7 +1219,7 @@ Pick the tournament champion, or change the pick.
 - **Body:** `PredictionPickSchema` — `{ slot_id }`, a championship slot that is neither withdrawn nor knocked out.
 - **Response:** `204 No Content`.
 - **Errors:** `400 INVALID_BODY` / `SLOT_NOT_ELIGIBLE`, `401 UNAUTHORIZED`, `404 TOURNAMENT_NOT_FOUND`, `409 PREDICTION_LOCKED`, `429 RATE_LIMIT_TOURNAMENT_PREDICTION`.
-- **Notes:** Open while the tournament is in `championship` and any first-round match is still unlocked; fixed after that.
+- **Notes:** Open while the tournament is in `championship` and any first-round match is still unlocked; fixed after that. The insert is conditioned on the status and lock of the first-round match that locks last, as the handler read them, so a change to it mid-request answers `409 PREDICTION_LOCKED`.
 
 ### `DELETE /v1/tournaments/:id/predictions/champion`
 Clear your champion pick while it is still open.

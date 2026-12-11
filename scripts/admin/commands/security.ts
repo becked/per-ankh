@@ -22,7 +22,8 @@ import { type CommandOpts, parseFlags } from "../../lib/cli";
 // tournament_match_casters.user_id). D1 enforces FKs, so a bare DELETE FROM
 // users throws for anyone who ever touched a tournament — we clear those
 // references first (null the nullable ones, delete the NOT NULL / own rows).
-// The 0024/0025 slot_a/b_user_id and caster_user_id columns are plain TEXT
+// The 0024/0025 slot_a/b_user_id and caster_user_id columns, and the 0066
+// prediction seat columns (slot_a/b_user_id, picked_user_id), are plain TEXT
 // with no FK, so they don't block and are left as a historical snapshot.
 //
 // Any new table that FK-references users(user_id) has to be cleared before the

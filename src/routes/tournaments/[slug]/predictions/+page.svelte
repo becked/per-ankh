@@ -221,7 +221,7 @@
 						</button>
 					{/if}
 				</div>
-			{:else if !champion.open && champion.my_pick == null && user != null}
+			{:else if champion.my_pick == null && user != null}
 				<p class="text-muted">Champion picks are closed.</p>
 			{/if}
 			<p class="text-xs text-muted">

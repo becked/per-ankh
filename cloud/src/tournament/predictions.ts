@@ -51,9 +51,9 @@ import {
 import { authedSession, type TournamentPlayerEnv } from "./player";
 
 // The Final is worth this much; each round before it is worth half the next.
-export const FINAL_POINTS = 16;
+const FINAL_POINTS = 16;
 // A correct champion pick is worth the same as a correct Final pick.
-export const CHAMPION_POINTS = 16;
+const CHAMPION_POINTS = 16;
 
 // ---------------------------------------------------------------------------
 // Pure rules (unit-tested in predictions.test.ts)
@@ -178,7 +178,7 @@ function pickStands(
 
 // A pick's outcome. Forfeits are a wash: no pick on one counts, so nobody gains
 // from arranging one.
-export function pickOutcome(
+function pickOutcome(
 	match: MatchRow,
 	pickedSlotId: string,
 	stands: boolean,
@@ -289,19 +289,30 @@ function championshipView(
 	};
 }
 
-// The champion pick is open until every Round of 32 (first championship
-// round) match has locked.
-function championOpen(
+// The champion pick is open until every first-round match has locked. This
+// returns the open first-round match that locks last, the one whose lock
+// closes the pick (a match with no lock time locks only when decided, so it
+// counts as last), or null once the pick has closed.
+function championCloser(
 	tournament: TournamentRow,
 	view: ChampionshipView,
 	now: number,
-): boolean {
-	if (tournament.status !== "championship") return false;
+): MatchRow | null {
+	if (tournament.status !== "championship") return null;
 	const round1 = view.rounds[0];
-	if (!round1) return false;
-	return view.matches.some(
-		(m) => m.round_id === round1.round_id && !isPredictionLocked(m, now),
-	);
+	if (!round1) return null;
+	let closer: MatchRow | null = null;
+	for (const m of view.matches) {
+		if (m.round_id !== round1.round_id || isPredictionLocked(m, now)) continue;
+		const later =
+			closer == null ||
+			(closer.prediction_lock_at != null &&
+				(m.prediction_lock_at == null ||
+					parseInstant(m.prediction_lock_at) >
+						parseInstant(closer.prediction_lock_at)));
+		if (later) closer = m;
+	}
+	return closer;
 }
 
 // Seats knocked out of the championship: the loser of every decided match.
@@ -321,14 +332,16 @@ function championOutcome(
 	eliminated: Set<string>,
 ): "pending" | "correct" | "wrong" | "void" {
 	const pickedSeat = seat(pick.picked_user_id, pick.picked_username);
-	if (view.final) {
+	// The winning seat is judged by who played the Final, from its snapshot.
+	if (view.final && pick.picked_slot_id === view.final.winner_slot_id) {
 		const winnerIsA = view.final.winner_slot_id === view.final.slot_a_id;
 		const winnerSeat = winnerIsA
 			? seat(view.final.slot_a_user_id, view.final.slot_a_username)
 			: seat(view.final.slot_b_user_id, view.final.slot_b_username);
-		if (pick.picked_slot_id !== view.final.winner_slot_id) return "wrong";
 		return sameOccupant(pickedSeat, winnerSeat) ? "correct" : "void";
 	}
+	// Any other seat is void once someone else holds it, before the Final and
+	// after it alike.
 	const slot = view.slotById.get(pick.picked_slot_id);
 	if (
 		!slot ||
@@ -336,7 +349,9 @@ function championOutcome(
 	) {
 		return "void";
 	}
-	return eliminated.has(pick.picked_slot_id) ? "wrong" : "pending";
+	return view.final || eliminated.has(pick.picked_slot_id)
+		? "wrong"
+		: "pending";
 }
 
 // ---------------------------------------------------------------------------
@@ -499,7 +514,7 @@ export async function handleTournamentPredictions(
 		};
 	});
 
-	const champOpen = championOpen(tournament, view, now);
+	const champOpen = championCloser(tournament, view, now) != null;
 	const champSplit = new Map<string, number>();
 	let champCount = 0;
 	let myChampion: PredictionsResponse["champion"]["my_pick"] = null;
@@ -619,6 +634,24 @@ async function recordPredictionWrite(
 		});
 }
 
+function matchPicksClosed(cors: Record<string, string>): Response {
+	return errorResponse(
+		"Predictions on this match are closed",
+		409,
+		cors,
+		"PREDICTION_LOCKED",
+	);
+}
+
+function championPicksClosed(cors: Record<string, string>): Response {
+	return errorResponse(
+		"Champion picks are closed",
+		409,
+		cors,
+		"PREDICTION_LOCKED",
+	);
+}
+
 // The championship match a match-pick write targets, with every refusal that
 // doesn't depend on the body.
 async function predictableMatch(
@@ -641,14 +674,7 @@ async function predictableMatch(
 			"NOT_PREDICTABLE",
 		);
 	}
-	if (isPredictionLocked(match, Date.now())) {
-		return errorResponse(
-			"Predictions on this match are closed",
-			409,
-			cors,
-			"PREDICTION_LOCKED",
-		);
-	}
+	if (isPredictionLocked(match, Date.now())) return matchPicksClosed(cors);
 	if (await isMatchParticipant(env, match, userId)) {
 		return errorResponse(
 			"Players can't predict their own match",
@@ -690,11 +716,18 @@ export async function handleSetMatchPrediction(
 	}
 	const slots = await loadSlots(env, tournamentId);
 	const [a, b] = matchSeats(match, new Map(slots.map((s) => [s.slot_id, s])));
-	await env.SHARE_DB.prepare(
+	// Conditioned on the status and lock predictableMatch read, so a result or
+	// reschedule that lands mid-request refuses the pick instead of storing it
+	// on a closed match.
+	const write = await env.SHARE_DB.prepare(
 		`INSERT INTO tournament_predictions
 		   (match_id, user_id, tournament_id, picked_slot_id,
 		    slot_a_user_id, slot_a_username, slot_b_user_id, slot_b_username)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		 SELECT ?, ?, ?, ?, ?, ?, ?, ?
+		 WHERE EXISTS (
+		   SELECT 1 FROM tournament_matches
+		   WHERE match_id = ? AND status = 'pending' AND prediction_lock_at IS ?
+		 )
 		 ON CONFLICT (match_id, user_id) DO UPDATE SET
 		   picked_slot_id = excluded.picked_slot_id,
 		   slot_a_user_id = excluded.slot_a_user_id,
@@ -712,8 +745,11 @@ export async function handleSetMatchPrediction(
 			a.username,
 			b?.user_id ?? null,
 			b?.username ?? null,
+			matchId,
+			match.prediction_lock_at,
 		)
 		.run();
+	if (write.meta.changes === 0) return matchPicksClosed(cors);
 	await recordPredictionWrite(env, auth.userId);
 	return new Response(null, { status: 204, headers: cors });
 }
@@ -744,13 +780,14 @@ export async function handleDeleteMatchPrediction(
 	return new Response(null, { status: 204, headers: cors });
 }
 
-// The tournament and its championship view for a champion-pick write, refused
-// once the pick has closed.
+// The tournament's championship view for a champion-pick write, and the
+// match whose lock closes the pick (championCloser). Refused once the pick has
+// closed.
 async function openChampionView(
 	env: TournamentPlayerEnv,
 	tournamentId: string,
 	cors: Record<string, string>,
-): Promise<{ view: ChampionshipView } | Response> {
+): Promise<{ view: ChampionshipView; closer: MatchRow } | Response> {
 	const tournament = await loadTournamentById(env, tournamentId);
 	if (!tournament) return tournamentNotFound(cors);
 	const [slots, rounds, matches] = await Promise.all([
@@ -759,15 +796,9 @@ async function openChampionView(
 		loadMatches(env, tournamentId),
 	]);
 	const view = championshipView(tournament, slots, rounds, matches);
-	if (!championOpen(tournament, view, Date.now())) {
-		return errorResponse(
-			"Champion picks are closed",
-			409,
-			cors,
-			"PREDICTION_LOCKED",
-		);
-	}
-	return { view };
+	const closer = championCloser(tournament, view, Date.now());
+	if (closer == null) return championPicksClosed(cors);
+	return { view, closer };
 }
 
 export async function handleSetChampionPrediction(
@@ -782,7 +813,7 @@ export async function handleSetChampionPrediction(
 	if (!auth.ok) return auth.response;
 	const opened = await openChampionView(env, tournamentId, cors);
 	if (opened instanceof Response) return opened;
-	const { view } = opened;
+	const { view, closer } = opened;
 	const slot = view.slotById.get(body.body.slot_id);
 	if (
 		!slot ||
@@ -797,10 +828,16 @@ export async function handleSetChampionPrediction(
 			"SLOT_NOT_ELIGIBLE",
 		);
 	}
-	await env.SHARE_DB.prepare(
+	// Conditioned on the closing match as openChampionView read it, for the
+	// match pick's reason.
+	const write = await env.SHARE_DB.prepare(
 		`INSERT INTO tournament_champion_predictions
 		   (tournament_id, user_id, picked_slot_id, picked_user_id, picked_username)
-		 VALUES (?, ?, ?, ?, ?)
+		 SELECT ?, ?, ?, ?, ?
+		 WHERE EXISTS (
+		   SELECT 1 FROM tournament_matches
+		   WHERE match_id = ? AND status = 'pending' AND prediction_lock_at IS ?
+		 )
 		 ON CONFLICT (tournament_id, user_id) DO UPDATE SET
 		   picked_slot_id = excluded.picked_slot_id,
 		   picked_user_id = excluded.picked_user_id,
@@ -813,8 +850,11 @@ export async function handleSetChampionPrediction(
 			slot.slot_id,
 			slot.user_id,
 			slot.discord_username,
+			closer.match_id,
+			closer.prediction_lock_at,
 		)
 		.run();
+	if (write.meta.changes === 0) return championPicksClosed(cors);
 	await recordPredictionWrite(env, auth.userId);
 	return new Response(null, { status: 204, headers: cors });
 }

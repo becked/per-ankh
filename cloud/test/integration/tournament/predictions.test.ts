@@ -355,6 +355,29 @@ describe("championship predictions", () => {
 		});
 	});
 
+	it("a champion pick on a replaced player stays void once the tournament is complete", async () => {
+		const { t, semis } = await setup();
+		const [s1, s2] = semis;
+		const alice = await makeUser();
+		expect((await pickChampion(t, alice, s2.slot_b_id!)).status).toBe(204);
+		await substitute(t, s2.slot_b_id!);
+		expect((await read(t, alice)).champion).toMatchObject({
+			pick_count: 0,
+			my_pick: { outcome: "void" },
+		});
+
+		await report(t, s1.match_id, s1.slot_a_id);
+		await report(t, s2.match_id, s2.slot_a_id);
+		const [final] = await championshipMatches(t, 2);
+		await report(t, final.match_id, s1.slot_a_id);
+
+		expect((await read(t, alice)).champion).toMatchObject({
+			pick_count: 0,
+			split: {},
+			my_pick: { outcome: "void" },
+		});
+	});
+
 	it("spends the prediction budget only on a write that commits", async () => {
 		const { t, semis } = await setup();
 		const [m] = semis;
