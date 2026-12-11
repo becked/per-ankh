@@ -10,8 +10,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { makeSiteAdmin, makeUser, type TestUser } from "../../helpers/builders";
 import { pollUntil } from "../../helpers/poll";
+import { downloadEvents } from "../../helpers/rate-limit";
 import { postMultipart, request } from "../../helpers/requests";
-import { buildUploadFormData } from "../../helpers/save-blob";
+import { buildUploadFormData, postedSaveZip } from "../../helpers/save-blob";
 import { blankPlayerEmails } from "../../../src/player-email";
 
 beforeAll(async () => {
@@ -27,7 +28,7 @@ async function publicGame(
 	playerEmails?: readonly string[],
 ): Promise<{ gameId: string; posted: Uint8Array }> {
 	const form = await buildUploadFormData({ winnerIndex: 0, playerEmails });
-	const posted = new Uint8Array(await (form.get("save") as Blob).arrayBuffer());
+	const posted = await postedSaveZip(form);
 	const { game_id } = await expectOk<{ game_id: string }>(
 		await postMultipart({ path: "/v1/games", form, as: owner }),
 	);
@@ -47,16 +48,6 @@ async function download(path: string, as: TestUser): Promise<Uint8Array> {
 
 function xmlOf(zip: Uint8Array): string {
 	return new TextDecoder().decode(Object.values(unzipSync(zip))[0]);
-}
-
-// The metadata of each download event recorded for the game.
-async function downloadEvents(gameId: string): Promise<unknown[]> {
-	const { results } = await env.SHARE_DB.prepare(
-		"SELECT metadata FROM events WHERE event_type = 'download' AND game_id = ?",
-	)
-		.bind(gameId)
-		.all<{ metadata: string }>();
-	return results.map((r) => JSON.parse(r.metadata));
 }
 
 describe("GET /v1/games/:id/download blanks Player Email for anyone but the owner", () => {
@@ -123,8 +114,10 @@ describe("GET /v1/games/:id/download blanks Player Email for anyone but the owne
 		});
 		await expectErrorCode(res, { status: 500, code: "SAVE_UNREADABLE" });
 		// The audit INSERT is fire-and-forget; poll.
-		await pollUntil(async () => (await downloadEvents(gameId)).length > 0);
-		expect(await downloadEvents(gameId)).toEqual([
+		await pollUntil(
+			async () => (await downloadEvents("game_id", gameId)).length > 0,
+		);
+		expect(await downloadEvents("game_id", gameId)).toEqual([
 			{ size: 0, refused: "SAVE_UNREADABLE" },
 		]);
 	});

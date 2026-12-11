@@ -20,7 +20,6 @@ export interface Player {
 	isHuman: boolean;
 	isSaveOwner: boolean;
 	onlineId: string | null;
-	email: string | null;
 	// The LANGUAGE_* type the player's event-log rows are written in, or null
 	// for a player the save records none for.
 	language: string | null;
@@ -93,7 +92,6 @@ export function parsePlayers(
 			isHuman,
 			isSaveOwner: false,
 			onlineId,
-			email: optAttrStr(node["@_Email"]),
 			language: optAttrStr(node["@_Language"]),
 			aiControlledToTurn,
 			difficulty: playerDifficulties[xmlId] ?? null,

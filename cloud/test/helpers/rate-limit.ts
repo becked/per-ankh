@@ -1,4 +1,4 @@
-// Rate-limit scaffolding shared by the read-budget tests.
+// Rate-limit scaffolding shared by the budget tests.
 //
 // A budget is spent by rows in `events`, so a test exhausts one by seeding it
 // rather than by making thousands of requests. The insert is a recursive CTE
@@ -28,6 +28,22 @@ export async function seedEvents(
 	)
 		.bind(count, eventType, ip)
 		.run();
+}
+
+/**
+ * The metadata of each `download` event whose `column` is `value`. These are
+ * the rows the download budget counts.
+ */
+export async function downloadEvents(
+	column: "user_id" | "game_id",
+	value: string,
+): Promise<unknown[]> {
+	const { results } = await env.SHARE_DB.prepare(
+		`SELECT metadata FROM events WHERE event_type = 'download' AND ${column} = ?`,
+	)
+		.bind(value)
+		.all<{ metadata: string }>();
+	return results.map((r) => JSON.parse(r.metadata));
 }
 
 /**

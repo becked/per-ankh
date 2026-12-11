@@ -16,8 +16,9 @@ import {
 } from "../../helpers/assertions";
 import { makeSiteAdmin, makeUser, type TestUser } from "../../helpers/builders";
 import { pollUntil } from "../../helpers/poll";
+import { downloadEvents } from "../../helpers/rate-limit";
 import { postMultipart, request } from "../../helpers/requests";
-import { buildUploadFormData } from "../../helpers/save-blob";
+import { buildUploadFormData, postedSaveZip } from "../../helpers/save-blob";
 import { blankPlayerEmails } from "../../../src/player-email";
 import { CURRENT_PARSER_VERSION } from "../../../src/schemas/game";
 
@@ -138,16 +139,6 @@ async function mapR2Key(challengeId: string): Promise<string> {
 	return row!.map_r2_key;
 }
 
-// The metadata of each download event recorded for the user.
-async function downloadEvents(user: TestUser): Promise<unknown[]> {
-	const { results } = await env.SHARE_DB.prepare(
-		"SELECT metadata FROM events WHERE event_type = 'download' AND user_id = ?",
-	)
-		.bind(user.userId)
-		.all<{ metadata: string }>();
-	return results.map((r) => JSON.parse(r.metadata));
-}
-
 async function closeChallenge(challengeId: string): Promise<void> {
 	await env.SHARE_DB.prepare(
 		`UPDATE challenges SET closes_at = datetime('now', '-1 hour')
@@ -249,9 +240,7 @@ describe("downloading a challenge map", () => {
 		const creator = await makeUser();
 		const runner = await makeUser();
 		const form = await mapForm(nanoid(12), ["creator@example.com"]);
-		const posted = new Uint8Array(
-			await (form.get("save") as Blob).arrayBuffer(),
-		);
+		const posted = await postedSaveZip(form);
 		form.set(
 			"meta",
 			JSON.stringify({
@@ -300,8 +289,10 @@ describe("downloading a challenge map", () => {
 		});
 		await expectErrorCode(res, { status: 500, code: "SAVE_UNREADABLE" });
 		// The audit INSERT is fire-and-forget; poll.
-		await pollUntil(async () => (await downloadEvents(runner)).length > 0);
-		expect(await downloadEvents(runner)).toEqual([
+		await pollUntil(
+			async () => (await downloadEvents("user_id", runner.userId)).length > 0,
+		);
+		expect(await downloadEvents("user_id", runner.userId)).toEqual([
 			{
 				challenge_id: challenge.challenge_id,
 				size: 0,

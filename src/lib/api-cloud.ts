@@ -1566,8 +1566,9 @@ export const cloudApi = {
 		}>;
 	},
 
-	// Download the raw save .zip for a game. Auth required (any logged-in
-	// user); the Worker enforces is_public-or-owner. Throws
+	// Download the save .zip for a game: the stored bytes for the owner, and
+	// every <Player> Email blanked for anyone else. Auth required (any
+	// logged-in user); the Worker enforces is_public-or-owner. Throws
 	// UnauthorizedError on 401 — caller should open the sign-in dialog
 	// ($lib/auth/sign-in). Throws ApiError(404) on private-not-owned (existence
 	// hidden) and ApiError(429) on rate limit.

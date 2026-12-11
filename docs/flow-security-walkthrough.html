@@ -1402,13 +1402,13 @@ sequenceDiagram
 				<article class="flow-card" id="f8">
 					<div class="flow-card-head">
 						<span class="flow-card-tag">F8</span>
-						<span class="flow-card-title">Save download (raw ZIP)</span>
+						<span class="flow-card-title">Save download</span>
 					</div>
 					<div class="flow-card-meta">
 						<div class="k">Route</div>
 						<div class="v"><code>GET /v1/games/:id/download</code> (auth required)</div>
 						<div class="k">Sources</div>
-						<div class="v"><code>cloud/src/games.ts:1504-1592</code></div>
+						<div class="v"><code>cloud/src/games.ts</code> (<code>handleGameDownload</code>, <code>readZipDownload</code>) &middot; <code>cloud/src/player-email.ts</code></div>
 					</div>
 
 					<div class="mermaid-frame">
@@ -1439,11 +1439,20 @@ sequenceDiagram
         alt over 100/h per IP
             API-->>B: 429 RATE_LIMIT_IP
         end
-        API->>R2: GET saves/abc.zip<br/>(stream body)
+        alt owner
+            API->>R2: GET saves/abc.zip<br/>(stream body)
+        else anyone else
+            API->>R2: GET saves/abc.zip<br/>(read whole)
+            API->>API: blankPlayerEmails<br/>every Player Email blanked
+        end
         API->>API: buildSaveFilename(game_name)<br/>strip control, path sep,<br/>quotes; clamp 120 chars
         API->>API: buildContentDisposition<br/>ASCII fallback + RFC 5987 UTF-8
         API->>D1: INSERT events download<br/>(fire-and-forget)
-        API-->>B: 200 stream<br/>Content-Type application/zip<br/>Content-Disposition attachment;<br/>filename + filename*=UTF-8''<br/>Cache-Control private, max-age=300<br/>Access-Control-Expose-Headers:<br/>Content-Disposition
+        alt archive unreadable
+            API-->>B: 500 SAVE_UNREADABLE
+        else
+            API-->>B: 200<br/>Content-Type application/zip<br/>Content-Disposition attachment;<br/>filename + filename*=UTF-8''<br/>Cache-Control private, max-age=300<br/>Access-Control-Expose-Headers:<br/>Content-Disposition
+        end
     end
 						</div>
 					</div>
@@ -1453,8 +1462,9 @@ sequenceDiagram
 						<li><strong>1-3.</strong> Auth required even for download of public games — the raw ZIP contains the original OnlineIDs that the JSON path strips. Authed-only download gives a per-user audit trail.</li>
 						<li><strong>4-7.</strong> 404 for private non-owner — existence is not disclosed (matches F7 and F10 patterns).</li>
 						<li><strong>8-11.</strong> Two rate limits in series: per-user (50/h) is the meaningful one since auth is required; per-IP (100/h) catches one user spamming from one IP without bypassing the per-user limit.</li>
-						<li><strong>12-14.</strong> Filename sanitization is the only place user-supplied data (the game name) flows into a response header. Path separators, control chars, drive colons, quotes are all stripped. RFC 6266 + 5987 emit both an ASCII fallback and a UTF-8 form.</li>
-						<li><strong>15-16.</strong> R2 body streamed straight through — no buffering, memory-safe at the 50MB R2 ceiling. <code>Access-Control-Expose-Headers</code> lets cross-origin JS read the Content-Disposition so the browser uses the right filename.</li>
+						<li><strong>11-13.</strong> The owner gets the stored bytes, streamed straight through with no buffering. A bulk reparse posts them back, and the dedup key is their hash. Anyone else gets a copy read whole inside the Worker, with the <code>Email</code> attribute of every <code>&lt;Player&gt;</code> blanked (<code>readZipDownload</code>, <code>cloud/src/player-email.ts</code>). R2 keeps the save as uploaded.</li>
+						<li><strong>14-15.</strong> Filename sanitization is the only place user-supplied data (the game name) flows into a response header. Path separators, control chars, drive colons, quotes are all stripped. RFC 6266 + 5987 emit both an ASCII fallback and a UTF-8 form.</li>
+						<li><strong>16-18.</strong> A refused download records the event too, because the budget counts these rows and the refusal still read the whole archive. An archive the blanking cannot read is refused with <code>500 SAVE_UNREADABLE</code> and is never served as stored. <code>Access-Control-Expose-Headers</code> lets cross-origin JS read the Content-Disposition so the browser uses the right filename.</li>
 					</ol>
 
 					<div class="boundary-note">
@@ -1472,7 +1482,7 @@ sequenceDiagram
 						Content-Disposition header injection — attacker could split the
 						response into an arbitrary header set. Today the strip pattern
 						covers <code>[\x00-\x1f\x7f]</code>. <strong>If auth is
-						bypassed:</strong> raw ZIPs (with full PII) become anonymously
+						bypassed:</strong> ZIPs, every OnlineID included, become anonymously
 						downloadable from any public game URL, undoing the
 						<code>stripOnlineIds</code> protection.
 					</div>

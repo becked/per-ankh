@@ -315,7 +315,7 @@ The caller's games whose `parser_version` differs from a target (drives bulk rep
 - **Errors:** `401 UNAUTHORIZED`, `400 INVALID_QUERY`.
 
 ### `GET /v1/games/:id/download`
-Download the raw save ZIP.
+Download the save ZIP.
 
 - **Auth:** Session (any logged-in user). The game must be `is_public=1` **or** the caller must be the owner, else `404` (hides existence).
 - **Path:** `id` (21-char).

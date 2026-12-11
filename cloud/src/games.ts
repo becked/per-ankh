@@ -4114,8 +4114,7 @@ export async function handleGameDownload(
 
 // The download budget: per-user limit (meaningful — auth-bound) + per-IP
 // backstop. Shared by the save download and the challenge-map download
-// (challenges/handlers.ts), which both stream a ZIP from R2 and both record
-// a `download` event.
+// (challenges/handlers.ts), which both record a `download` event.
 export async function enforceDownloadRateLimit(
 	env: GamesEnv,
 	userId: string,
@@ -4169,9 +4168,13 @@ export async function readZipDownload(
 ): Promise<ZipBody | Response | null> {
 	if (!blank) return streamZipFromR2(env, key);
 	const endR2 = beginR2Op();
-	const obj = await env.SHARE_BUCKET.get(key);
-	const stored = obj && new Uint8Array(await obj.arrayBuffer());
-	endR2();
+	let stored: Uint8Array | null;
+	try {
+		const obj = await env.SHARE_BUCKET.get(key);
+		stored = obj ? new Uint8Array(await obj.arrayBuffer()) : null;
+	} finally {
+		endR2();
+	}
 	if (!stored) return null;
 	try {
 		const zip = blankPlayerEmails(stored);

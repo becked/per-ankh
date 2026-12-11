@@ -294,6 +294,11 @@ export async function buildUploadFormData(
 	return form;
 }
 
+// The ZIP a buildUploadFormData form posts as its `save` part.
+export async function postedSaveZip(form: FormData): Promise<Uint8Array> {
+	return new Uint8Array(await (form.get("save") as Blob).arrayBuffer());
+}
+
 // The entry's modification time, fixed so the same fixture always gives the
 // same archive bytes. A local-time Date because fflate writes the DOS time
 // with the local-time getters.
@@ -301,8 +306,8 @@ const SAVE_ZIP_MTIME = new Date(2026, 0, 1, 12, 0, 0);
 
 // A save ZIP the way the game writes one: a single XML entry, UTF-8 with a
 // BOM, and one `<Player>` per human seat. It carries nothing the parsed blob
-// is built from; the worker never parses it.
-function buildSaveZip(
+// is built from.
+export function buildSaveZip(
 	nonce: string,
 	humans: number,
 	playerEmails: readonly string[] = [],

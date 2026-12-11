@@ -57,9 +57,11 @@ bytes the browser caches are the bytes R2 holds.
 
 Reads are deliberately boring. The Worker fetches the gzipped blob, applies a
 thin per-viewer transform (strip `online_id` PII for anonymous viewers, inject
-the owner's visibility flag and uploader identity), and returns it. Raw-save
-downloads skip even that — the R2 body streams straight through the Worker as a
-`ReadableStream`, so a 50MB save never buffers in Worker memory.
+the owner's visibility flag and uploader identity), and returns it. An owner's
+save download skips even that — the R2 body streams straight through the Worker
+as a `ReadableStream`, so a 50MB save never buffers in Worker memory. A download
+by anyone else is read whole, so the Worker can blank the email address the
+game writes for each player.
 
 Storage split:
 

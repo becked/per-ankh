@@ -19,7 +19,7 @@ import { expectOk } from "../../helpers/assertions";
 import { makeUser } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 import { seedGame } from "../../helpers/games";
-import { buildUploadFormData } from "../../helpers/save-blob";
+import { buildSaveZip } from "../../helpers/save-blob";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
@@ -182,11 +182,7 @@ describe("blob_cache on the access log", () => {
 		const owner = await makeUser();
 		const viewer = await makeUser();
 		const gameId = await seedGame(owner, { isPublic: true });
-		const form = await buildUploadFormData({ winnerIndex: 0 });
-		await env.SHARE_BUCKET.put(
-			`saves/${gameId}.zip`,
-			await (form.get("save") as Blob).arrayBuffer(),
-		);
+		await env.SHARE_BUCKET.put(`saves/${gameId}.zip`, buildSaveZip(gameId, 2));
 
 		const { response, line } = await accessLog(() =>
 			request.get({ path: `/v1/games/${gameId}/download`, as: viewer }),
