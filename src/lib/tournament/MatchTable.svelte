@@ -517,7 +517,7 @@
 			{#each sortable as column (column.key)}
 				<button
 					type="button"
-					class="inline-flex min-h-6 items-center gap-1 uppercase transition-colors hover:text-orange"
+					class="inline-flex items-center gap-1 uppercase transition-colors hover:text-orange {COARSE_TAP_TARGET}"
 					onclick={() => onSort?.(column.key)}
 				>
 					{column.label}

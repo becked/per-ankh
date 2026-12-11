@@ -20,6 +20,7 @@
 		swissSlotLookups,
 		type StatusChip,
 	} from "$lib/tournament/swiss-flow";
+	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
 	import { formatRecord } from "$lib/utils/formatting";
 
 	let {
@@ -90,7 +91,7 @@
 						<ProfileLink
 							userId={slots.userIds[c.slot_id] ?? null}
 							slug={slots.slugs[c.slot_id] ?? null}
-							class="flex min-h-6 min-w-0 flex-1 items-center gap-2 hover:underline"
+							class="flex min-w-0 flex-1 items-center gap-2 hover:underline {COARSE_TAP_TARGET}"
 						>
 							<PlayerAvatar avatarUrl={slots.avatars[c.slot_id]} size={16} />
 							<span class="truncate">{slots.labels[c.slot_id] ?? "—"}</span>

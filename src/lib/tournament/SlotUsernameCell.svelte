@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { UserSearchResult } from "$lib/api-cloud";
 	import ProfileLink from "$lib/ProfileLink.svelte";
+	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
 	import UserAutocomplete from "$lib/ui/UserAutocomplete.svelte";
 	import PencilMark from "$lib/ui/PencilMark.svelte";
 
@@ -164,7 +165,7 @@
 {:else}
 	<span class="inline-flex flex-col gap-0.5">
 		<span class="inline-flex items-center gap-1">
-			<ProfileLink {userId} {slug} class="hover:underline">
+			<ProfileLink {userId} {slug} class="hover:underline {COARSE_TAP_TARGET}">
 				<span class:opacity-60={!username}>
 					{username ?? `slot ${slotId.slice(0, 6)}`}
 				</span>

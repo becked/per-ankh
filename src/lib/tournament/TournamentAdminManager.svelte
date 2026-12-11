@@ -14,6 +14,7 @@
 		type UserSearchResult,
 	} from "$lib/api-cloud";
 	import ProfileLink from "$lib/ProfileLink.svelte";
+	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
 	import { toast } from "$lib/ui/toast";
 	import UserAutocomplete from "$lib/ui/UserAutocomplete.svelte";
 
@@ -99,7 +100,7 @@
 						<ProfileLink
 							userId={admin.user_id}
 							slug={admin.slug}
-							class="flex min-w-0 items-center gap-2 hover:underline"
+							class="flex min-w-0 items-center gap-2 hover:underline {COARSE_TAP_TARGET}"
 						>
 							<img
 								src={admin.avatar_url}

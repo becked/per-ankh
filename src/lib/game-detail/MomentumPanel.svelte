@@ -81,8 +81,8 @@
 	let pinned = $state<number | null>(null);
 
 	// ─── Summary arrival ──────────────────────────────────────────────
-	// The Overview tab can hand over a summary after the panel is drawn, when
-	// its poll finds the one this view started. The summary's column (its row,
+	// GameMomentum can hand over a summary after the panel is drawn, when its
+	// poll finds the one this view started. The summary's column (its row,
 	// below lg) then opens over SUMMARY_OPEN_MS and the text fades in, instead
 	// of the detail card snapping to two thirds in one frame. In a column the
 	// text waits until the column is open: laid out at the column's opening

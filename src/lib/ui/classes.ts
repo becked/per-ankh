@@ -29,12 +29,20 @@ export const DESTRUCTIVE_BTN =
 export const DESTRUCTIVE_FILLED_BTN =
 	"rounded bg-brown px-4 py-2 text-sm font-bold text-tan transition-colors hover:bg-brown/80 disabled:cursor-not-allowed disabled:opacity-50";
 
-// A link in a dense row, at least 24px tall under a touch pointer (#454):
-// the match rows' profile, map and stream links, the stats records, the
-// profile's games table, the Swiss and championship standings, the Swiss
-// flow's advanced and eliminated chips, the tournament Slots list, the
-// featured videos' uploader, the challenge page's creator and leaderboard,
-// and the /players ladder. A mouse keeps the row's density.
+// A link or button in a dense row, at least 24px tall under a touch pointer
+// (#454). A mouse keeps the row's density. Used by:
+// - the match rows' profile, map and stream links, and the sort bar over
+//   the phone's match cards
+// - the stats records and Explore's result rows
+// - the profile's games table and the /players ladder
+// - the Swiss and championship standings and the tournament Slots list,
+//   admin rows included (SlotUsernameCell)
+// - the Swiss flow's advanced and eliminated chips, and the phone round
+//   list's (SwissRoundList)
+// - the tournament admins list
+// - the home season boards and the featured videos' uploader
+// - the challenge page's creator and leaderboard
+// - the screenshot and guide moderation queues
 export const COARSE_TAP_TARGET =
 	"pointer-coarse:inline-flex pointer-coarse:min-h-6 pointer-coarse:items-center";
 
