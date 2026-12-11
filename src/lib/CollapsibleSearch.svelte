@@ -51,7 +51,8 @@
 
 <svelte:window onclick={handleClickOutside} />
 
-<div class="collapsible-search">
+<!-- min-w-0 lets a crowded flex row shrink the open field. -->
+<div class="collapsible-search min-w-0">
 	{#if expanded}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div

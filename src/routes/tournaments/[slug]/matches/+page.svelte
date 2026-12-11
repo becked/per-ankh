@@ -406,9 +406,11 @@
 
 <!-- Controls card: title + copy tools (left), the Upcoming/Casts/All view
      toggle (center), Calendar (right). The UTC/Local clock now lives in
-     the top-right action cluster with Links/Settings. -->
+     the top-right action cluster with Links/Settings. On a phone a third of
+     the row is too narrow for the toggle's labels, so the toggle takes a
+     full-width row of its own under the title and Calendar. -->
 <div
-	class="mb-4 grid grid-cols-3 items-center gap-3 rounded-lg px-3 py-2"
+	class="mb-4 grid grid-cols-3 items-center gap-3 rounded-lg px-3 py-2 max-sm:grid-cols-[auto_minmax(0,1fr)]"
 	style="background-color: rgb(var(--color-surface-raised));"
 >
 	<div class="flex items-center gap-2 justify-self-start">
@@ -514,19 +516,21 @@
 		value={view === "calendar" ? null : view}
 		onChange={(key) => (view = key)}
 		ariaLabel="View"
-		class="justify-self-center"
+		class="justify-self-center max-sm:order-last max-sm:col-span-2 max-sm:justify-self-stretch"
 	/>
 
 	<!-- Right cluster: search + Calendar toggle. (The UTC/Local clock moved
 	     to the top-right action cluster.) -->
-	<div class="flex items-center gap-2 justify-self-end">
+	<div
+		class="flex items-center gap-2 justify-self-end max-sm:justify-end max-sm:justify-self-stretch"
+	>
 		<!-- Header search: an icon that expands inline to filter whichever
 		     match table is open (live/all/cast). Hidden in the calendar view,
 		     which is not a table. Shares searchTerm across the tabs. -->
 		{#if view !== "calendar"}
 			<CollapsibleSearch
 				bind:value={searchTerm}
-				class="w-44"
+				class="w-44 max-w-full"
 				ariaLabel="Search matches"
 			/>
 		{/if}
