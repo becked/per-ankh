@@ -22,6 +22,7 @@
 	import UserAutocomplete from "$lib/ui/UserAutocomplete.svelte";
 	import type { PageData } from "./$types";
 	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
+	import { plural } from "$lib/utils/formatting";
 
 	let { data }: { data: PageData } = $props();
 
@@ -274,9 +275,8 @@
 										? "Every game in this section is on the current parser version."
 										: "All games are on the current parser version."}
 								{:else}
-									{data.outOfDateGames.length}
-									{data.outOfDateGames.length === 1 ? "game" : "games"} across {ownerCount}
-									{ownerCount === 1 ? "user" : "users"}.
+									{plural(data.outOfDateGames.length, "game")} across
+									{plural(ownerCount, "user")}.
 								{/if}
 							</div>
 							<button
@@ -317,8 +317,7 @@
 										? "No games in this section."
 										: "No games to reindex."}
 								{:else}
-									{data.allGames.length}
-									{data.allGames.length === 1 ? "game" : "games"}.
+									{plural(data.allGames.length, "game")}.
 								{/if}
 							</div>
 							<button

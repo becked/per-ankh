@@ -79,6 +79,9 @@ export const RETENTION_BUCKETS: readonly RetentionBucket[] = [
 			// Caster self-service ledger (player.ts): inserted per cast/uncast,
 			// read only by the 1h schedule budget. Metadata-free by design.
 			"tournament_schedule",
+			// Prediction write ledger (predictions.ts): inserted per pick write,
+			// read only by the 1h prediction budget. Metadata-free.
+			"tournament_prediction",
 			// Challenge page reads (challenges/handlers.ts): list and detail.
 			// Same 1h counter role, metadata-free.
 			"challenge_view",

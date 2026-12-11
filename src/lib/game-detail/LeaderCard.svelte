@@ -14,6 +14,7 @@
 		formatArchetype,
 		formatEnum,
 		isArchetypeTrait,
+		plural,
 		traitName,
 	} from "$lib/utils/formatting";
 	import { getCivilizationColor } from "$lib/config";
@@ -76,7 +77,7 @@
 		GOAL_NAMES[g.goal_type] ?? formatEnum(g.goal_type, "GOAL_");
 
 	const yearsLabel = $derived(
-		`Reign ${reign.start}–${reign.end} (${reign.years} ${reign.years === 1 ? "year" : "years"})`,
+		`Reign ${reign.start}–${reign.end} (${plural(reign.years, "year")})`,
 	);
 
 	const ratingBlocks = $derived([

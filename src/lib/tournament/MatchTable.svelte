@@ -65,6 +65,7 @@
 		FRAMED_TABLE_TD,
 		FRAMED_TABLE_TH,
 		FRAMED_TABLE_WRAPPER,
+		PILL_CLASS,
 	} from "$lib/ui/classes";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
 	import type { ScheduleZone } from "$lib/tournament/schedule";
@@ -373,7 +374,7 @@
 				>
 				{#if live}
 					<span
-						class="inline-flex items-center gap-1 rounded bg-orange/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-orange"
+						class="inline-flex items-center gap-1 {PILL_CLASS} bg-orange/15 text-orange"
 					>
 						<span class="h-1.5 w-1.5 rounded-full bg-orange"></span>
 						Live
@@ -400,7 +401,7 @@
 				<!-- Completed matches get a badge mirroring the Live one (same
 				     pill shape + alpha fill, success color instead of orange). -->
 				<span
-					class="inline-flex items-center gap-1 rounded bg-success/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-success"
+					class="inline-flex items-center gap-1 {PILL_CLASS} bg-success/15 text-success"
 				>
 					<span class="h-1.5 w-1.5 rounded-full bg-success"></span>
 					Completed

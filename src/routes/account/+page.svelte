@@ -20,7 +20,11 @@
 	import Terms from "$lib/terms/Terms.svelte";
 	import { acceptsCurrentTerms } from "$lib/terms/effective";
 	import Select from "$lib/ui/Select.svelte";
-	import { formatGameTitle, formatLongDate } from "$lib/utils/formatting";
+	import {
+		formatGameTitle,
+		formatLongDate,
+		plural,
+	} from "$lib/utils/formatting";
 	import { timeZoneOptions } from "$lib/utils/timezones";
 	import { isNewer } from "$lib/utils/semver";
 	import { ensureUrlScheme } from "$lib/utils/url";
@@ -29,7 +33,11 @@
 	import { profileHref } from "$lib/utils/profile-href";
 	import type { Snippet } from "svelte";
 	import type { PageData } from "./$types";
-	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
+	import {
+		PILL_CLASS,
+		TAB_BAR_CLASS,
+		TAB_TRIGGER_CLASS,
+	} from "$lib/ui/classes";
 
 	let { data }: { data: PageData } = $props();
 
@@ -682,9 +690,7 @@
 							{#if outOfDateGames.length === 0}
 								All games are on the current parser version.
 							{:else}
-								{outOfDateGames.length}
-								{outOfDateGames.length === 1 ? "game" : "games"} on an older parser
-								version.
+								{plural(outOfDateGames.length, "game")} on an older parser version.
 							{/if}
 						</div>
 						<button
@@ -695,7 +701,7 @@
 						>
 							{outOfDateGames.length === 0
 								? "All games up to date"
-								: `Reparse ${outOfDateGames.length} ${outOfDateGames.length === 1 ? "game" : "games"}`}
+								: `Reparse ${plural(outOfDateGames.length, "game")}`}
 						</button>
 					</div>
 
@@ -725,7 +731,7 @@
 										</span>
 										{#if isOutdated(game)}
 											<span
-												class="shrink-0 rounded bg-orange/20 px-1.5 py-0.5 text-[10px] font-bold text-orange"
+												class="shrink-0 {PILL_CLASS} bg-orange/20 text-orange"
 											>
 												outdated
 											</span>

@@ -22,7 +22,8 @@ import { type CommandOpts, parseFlags } from "../../lib/cli";
 // tournament_match_casters.user_id). D1 enforces FKs, so a bare DELETE FROM
 // users throws for anyone who ever touched a tournament — we clear those
 // references first (null the nullable ones, delete the NOT NULL / own rows).
-// The 0024/0025 slot_a/b_user_id and caster_user_id columns are plain TEXT
+// The 0024/0025 slot_a/b_user_id and caster_user_id columns, and the 0066
+// prediction seat columns (slot_a/b_user_id, picked_user_id), are plain TEXT
 // with no FK, so they don't block and are left as a historical snapshot.
 //
 // Any new table that FK-references users(user_id) has to be cleared before the
@@ -100,6 +101,10 @@ export async function runNukeUser(
 		// drops. Nothing re-derives it afterwards (syncMatchCasters only runs on a
 		// parts write), which is the intended end state for a nuked user.
 		`DELETE FROM tournament_match_casters WHERE user_id = ${sqlStr(userId)}`,
+		// Championship predictions (migration 0066): the user's own picks. The
+		// FK cascades, but this path doesn't rely on it.
+		`DELETE FROM tournament_predictions WHERE user_id = ${sqlStr(userId)}`,
+		`DELETE FROM tournament_champion_predictions WHERE user_id = ${sqlStr(userId)}`,
 	]);
 
 	info("Deleting user record...");

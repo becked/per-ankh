@@ -17,6 +17,7 @@ import { isTournamentAdmin } from "./authz";
 import {
 	inheritedMatchIdsBySlot,
 	loadAdminRoster,
+	loadHasPredictions,
 	loadMatch,
 	loadMatches,
 	loadRounds,
@@ -518,6 +519,7 @@ function buildTournamentDetail(
 	adminRoster: AdminRosterRow[],
 	viewerUserId: string | null,
 	is_viewer_admin: boolean,
+	has_predictions: boolean,
 ) {
 	// The per-phase totals, and the per-division swiss counts for the signup
 	// modal's "Division A (5 players)" hint.
@@ -582,6 +584,10 @@ function buildTournamentDetail(
 		// Null hides the Videos tab; the videos themselves come from the
 		// separate /videos read.
 		youtube_playlist_url: tournament.youtube_playlist_url,
+		// Whether any championship prediction exists (loadHasPredictions).
+		// Public: the Predictions tab shows on a complete tournament only when
+		// there is a leaderboard to open.
+		has_predictions,
 		viewer_slot,
 		// Lets the frontend show observer-upload affordances without a second
 		// round-trip. False for anonymous viewers.
@@ -612,11 +618,13 @@ export async function handleTournamentDetail(
 	const { session, tournament } = loaded;
 	// session is null for anonymous viewers (public reads), so
 	// isTournamentAdmin resolves false for them.
-	const [is_viewer_admin, slots, adminRoster] = await Promise.all([
-		isTournamentAdmin(env, session?.data ?? null, tournament.tournament_id),
-		loadSlots(env, tournament.tournament_id),
-		loadAdminRoster(env, tournament.tournament_id),
-	]);
+	const [is_viewer_admin, slots, adminRoster, hasPredictions] =
+		await Promise.all([
+			isTournamentAdmin(env, session?.data ?? null, tournament.tournament_id),
+			loadSlots(env, tournament.tournament_id),
+			loadAdminRoster(env, tournament.tournament_id),
+			loadHasPredictions(env, tournament.tournament_id),
+		]);
 	if (setupGated(tournament) && !is_viewer_admin) {
 		return tournamentNotFound(cors);
 	}
@@ -627,6 +635,7 @@ export async function handleTournamentDetail(
 			adminRoster,
 			session?.data.user_id ?? null,
 			is_viewer_admin,
+			hasPredictions,
 		),
 		200,
 		cors,
@@ -657,14 +666,21 @@ export async function handleTournamentPage(
 	if (loaded instanceof Response) return loaded;
 	const { session, tournament } = loaded;
 	const tournamentId = tournament.tournament_id;
-	const [isViewerAdmin, slots, rounds, matchesWithRound, adminRoster] =
-		await Promise.all([
-			isTournamentAdmin(env, session?.data ?? null, tournamentId),
-			loadSlots(env, tournamentId),
-			loadRounds(env, tournamentId),
-			loadMatchesWithRound(env, tournamentId),
-			loadAdminRoster(env, tournamentId),
-		]);
+	const [
+		isViewerAdmin,
+		slots,
+		rounds,
+		matchesWithRound,
+		adminRoster,
+		hasPredictions,
+	] = await Promise.all([
+		isTournamentAdmin(env, session?.data ?? null, tournamentId),
+		loadSlots(env, tournamentId),
+		loadRounds(env, tournamentId),
+		loadMatchesWithRound(env, tournamentId),
+		loadAdminRoster(env, tournamentId),
+		loadHasPredictions(env, tournamentId),
+	]);
 	if (setupGated(tournament) && !isViewerAdmin) {
 		return tournamentNotFound(cors);
 	}
@@ -684,6 +700,7 @@ export async function handleTournamentPage(
 				adminRoster,
 				session?.data.user_id ?? null,
 				isViewerAdmin,
+				hasPredictions,
 			),
 			standings: buildStandingsResponse(
 				tournament,
@@ -1162,9 +1179,9 @@ async function setupGateHides(
 // loadTournamentForViewer plus the setup gate: the preamble of every
 // per-tournament read whose body does not say whether the viewer administers
 // the tournament — standings, bracket, rounds, matches, match detail, the
-// stats endpoints and the video archive. A setup-hidden tournament answers the
-// same 404 as a missing one.
-async function loadViewableTournament(
+// stats endpoints, the video archive and the predictions read (predictions.ts).
+// A setup-hidden tournament answers the same 404 as a missing one.
+export async function loadViewableTournament(
 	env: TournamentPublicEnv,
 	request: Request,
 	idOrSlug: string,
@@ -2529,6 +2546,15 @@ export async function loadUserIdentitiesForMatches(
 			}
 		}
 	}
+	return loadUserIdentities(env, userIds);
+}
+
+// user_id → UserIdentity for any set of users: the match readers above and
+// the predictions leaderboard (predictions.ts).
+export async function loadUserIdentities(
+	env: TournamentEnv,
+	userIds: Iterable<string>,
+): Promise<Map<string, UserIdentity>> {
 	const map = new Map<string, UserIdentity>();
 	for (const ids of chunk([...userIds], CHUNK_SIZE)) {
 		const res = await env.SHARE_DB.prepare(
@@ -2635,6 +2661,7 @@ function splitMatchWithRound(row: MatchWithRoundRow): MatchWithRound {
 			parts: row.parts,
 			parts_rev: row.parts_rev,
 			match_number: row.match_number,
+			prediction_lock_at: row.prediction_lock_at,
 			created_at: row.created_at,
 		},
 		round: {

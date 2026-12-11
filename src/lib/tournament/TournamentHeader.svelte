@@ -12,7 +12,7 @@
 	} from "$lib/api-cloud";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
-	import { formatShortDate } from "$lib/utils/formatting";
+	import { formatShortDate, plural } from "$lib/utils/formatting";
 	import PlayerAvatar from "./PlayerAvatar.svelte";
 	import SignupPopover from "./SignupPopover.svelte";
 	import TransitionPopover from "./TransitionPopover.svelte";
@@ -110,7 +110,7 @@
 		laneLabel: string,
 	): string {
 		if (r.current) return `Matches reported — ${laneLabel}`;
-		const matches = `${r.total} ${r.total === 1 ? "match" : "matches"}`;
+		const matches = plural(r.total, "match", "matches");
 		return r.projected
 			? `Swiss ${index + 1} — ${matches} projected`
 			: `Swiss ${index + 1} — ${r.done} of ${matches} reported`;
@@ -150,7 +150,7 @@
 	const playersLabel = $derived(
 		(statusMeta.key === "in-progress" || statusMeta.key === "complete") &&
 			playerCount > 0
-			? `${playerCount} ${playerCount === 1 ? "player" : "players"}`
+			? plural(playerCount, "player")
 			: null,
 	);
 

@@ -28,6 +28,7 @@
 		formatEnum,
 		formatInteger,
 		nationName,
+		plural,
 		turnLabel,
 	} from "$lib/utils/formatting";
 	import {
@@ -445,7 +446,7 @@
 		const parts: string[] = [];
 		if (m.prev) {
 			const c = m.prev.character;
-			const years = `reigned ${m.prev.reignYears} ${m.prev.reignYears === 1 ? "year" : "years"}`;
+			const years = `reigned ${plural(m.prev.reignYears, "year")}`;
 			parts.push(
 				rulerBlockHtml(
 					c,
@@ -1096,7 +1097,7 @@
 								<span style="color: {t.player.color};">{t.player.label}</span>
 								+{t.total}
 								<SpriteIcon category="yields" value="YIELD_SCIENCE" size={12} />
-								({t.count} event{t.count === 1 ? "" : "s"})
+								({plural(t.count, "event")})
 							</span>
 						{/each}
 					</div>

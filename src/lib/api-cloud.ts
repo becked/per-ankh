@@ -2305,6 +2305,18 @@ export const cloudApi = {
 		return res.json() as Promise<VideoArchive>;
 	},
 
+	// Championship predictions: every match's pick counts, the viewer's own
+	// picks and the leaderboard. Public; a signed-out read has no `my_pick` and
+	// `can_pick` false everywhere. Ids only — the page names the players from
+	// the bracket the tournament layout already loaded.
+	getTournamentPredictions: async (
+		idOrSlug: string,
+		opts?: CallOpts,
+	): Promise<PredictionsResponse> => {
+		const res = await request(`/tournaments/${idOrSlug}/predictions`, opts);
+		return res.json() as Promise<PredictionsResponse>;
+	},
+
 	getGameTournamentLink: async (
 		gameId: string,
 		opts?: CallOpts,
@@ -2850,6 +2862,64 @@ export const cloudApi = {
 		);
 	},
 
+	// Pick the winner of a championship match, or change the pick. Open to any
+	// signed-in user who isn't playing in it, until the match locks. Responds
+	// 204 — callers refresh via invalidateAll.
+	setMatchPrediction: async (
+		tournamentId: string,
+		matchId: string,
+		slotId: string,
+		opts?: CallOpts,
+	): Promise<void> => {
+		await request(
+			`/tournaments/${tournamentId}/matches/${matchId}/prediction`,
+			{
+				...opts,
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ slot_id: slotId }),
+			},
+		);
+	},
+
+	// Clear the viewer's pick on a match. Same gates as setting it. 204.
+	clearMatchPrediction: async (
+		tournamentId: string,
+		matchId: string,
+		opts?: CallOpts,
+	): Promise<void> => {
+		await request(
+			`/tournaments/${tournamentId}/matches/${matchId}/prediction`,
+			{ ...opts, method: "DELETE" },
+		);
+	},
+
+	// Pick the tournament champion, or change the pick, until the last first-
+	// round match locks. 204.
+	setChampionPrediction: async (
+		tournamentId: string,
+		slotId: string,
+		opts?: CallOpts,
+	): Promise<void> => {
+		await request(`/tournaments/${tournamentId}/predictions/champion`, {
+			...opts,
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ slot_id: slotId }),
+		});
+	},
+
+	// Clear the viewer's champion pick while it is still open. 204.
+	clearChampionPrediction: async (
+		tournamentId: string,
+		opts?: CallOpts,
+	): Promise<void> => {
+		await request(`/tournaments/${tournamentId}/predictions/champion`, {
+			...opts,
+			method: "DELETE",
+		});
+	},
+
 	retroEditMatch: async (
 		tournamentId: string,
 		matchId: string,
@@ -3004,6 +3074,9 @@ export interface TournamentDetail {
 	// Admin-set YouTube playlist URL whose uploads feed the Videos tab. Null when
 	// unset — the Videos tab is hidden entirely in that case.
 	youtube_playlist_url: string | null;
+	// Whether anyone has made a championship prediction. A complete tournament
+	// shows its Predictions tab only when this is true.
+	has_predictions: boolean;
 	slot_counts: {
 		swiss: number;
 		championship: number;
@@ -3246,6 +3319,66 @@ export interface TournamentCompetitionStats {
 	standings: StandingsResponse;
 	caster_leaderboard: CasterLeaderboardEntry[];
 	player_picks: PlayerPicksEntry[];
+}
+
+// GET /v1/tournaments/:id/predictions — mirrors PredictionsResponse in
+// cloud/src/tournament/predictions.ts. Everything is keyed by match_id and
+// slot_id; names and avatars come from the bracket.
+
+// A pick's state: still changeable, locked in, scored, or cancelled (the
+// matchup changed under it, or the match was a forfeit).
+export type PredictionPickOutcome =
+	"open" | "locked" | "correct" | "wrong" | "void";
+
+export interface PredictionMatch {
+	match_id: string;
+	round_number: number;
+	// What a correct pick on this match is worth.
+	points: number;
+	locked: boolean;
+	// Picks that still describe this matchup. Always shown.
+	pick_count: number;
+	// slot_id → picks. Null until the match is decided, so nobody sees the
+	// split while it can still be played.
+	split: Record<string, number> | null;
+	my_pick: { slot_id: string; outcome: PredictionPickOutcome } | null;
+	// Whether the viewer can make or change a pick right now.
+	can_pick: boolean;
+}
+
+export interface PredictionLeaderboardRow {
+	user_id: string;
+	// 1-based. Rows the tie-breaks can't separate share a rank (1, 1, 3).
+	rank: number;
+	avatar_url: string | null;
+	display_name: string | null;
+	slug: string | null;
+	points: number;
+	correct: number;
+	champion_correct: boolean;
+}
+
+export interface PredictionsResponse {
+	// Championship rounds in the full bracket (log2 of its size).
+	total_rounds: number;
+	// What a correct pick is worth in each round, round 1 first.
+	round_points: number[];
+	champion_points: number;
+	matches: PredictionMatch[];
+	champion: {
+		open: boolean;
+		pick_count: number;
+		// slot_id → picks. Null until the tournament is complete.
+		split: Record<string, number> | null;
+		my_pick: {
+			slot_id: string;
+			outcome: "pending" | "correct" | "wrong" | "void";
+		} | null;
+		// Seats the viewer may pick as champion right now (still in, not
+		// withdrawn). Empty when the pick is closed or the viewer is signed out.
+		eligible_slot_ids: string[];
+	};
+	leaderboard: PredictionLeaderboardRow[];
 }
 
 export interface BracketSlot {

@@ -26,14 +26,22 @@ export const TOURNAMENT_ADMIN_ACTIONS_PER_HOUR = 30;
 // handful of edits per match per player.
 export const TOURNAMENT_SCHEDULE_ACTIONS_PER_HOUR = 60;
 
+// Per-user budget for championship prediction writes (predictions.ts): making,
+// changing or clearing a match pick or the champion pick. Counted per write
+// that commits, like the schedule budget; a refused write costs nothing. A
+// clear with no pick to remove succeeds, so it counts too. A 16-match round is
+// 16 picks, so this leaves room to change your mind many times over.
+export const TOURNAMENT_PREDICTION_ACTIONS_PER_HOUR = 120;
+
 // Per-IP budget for the tournament page reads: the page read, detail,
 // standings, bracket, rounds, matches, match detail, all three stats
-// endpoints, the video archive, and the profile Tournaments tab. Scraper
-// User-Agents bypass.
+// endpoints, the video archive, the predictions read, and the profile
+// Tournaments tab. Scraper User-Agents bypass.
 //
 // Counted in *reads*, and every read charges — there is no cheaper class of
 // read and no caller who pays less (see enforceReadRateLimit). A cold
-// /tournaments/[slug] makes one, the page read; the stats page makes three. So
+// /tournaments/[slug] makes one, the page read; the predictions page makes two,
+// and two more per pick, which refreshes both; the stats page makes three. So
 // this number is roughly 2400 tournament page loads an hour, or 800 of the
 // stats page, and it means the same thing whether the visitor arrived by a
 // server-rendered load or by clicking through a hydrated one.

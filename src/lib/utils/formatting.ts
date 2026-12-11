@@ -295,6 +295,22 @@ export function toRomanNumeral(value: number): string {
 }
 
 /**
+ * A count with its noun, singular for exactly 1. The plural defaults to the
+ * noun plus "s"; pass it when the word doesn't take one ("city", "cities").
+ *
+ * @example
+ * plural(1, "unit") // "1 unit"
+ * plural(3, "city", "cities") // "3 cities"
+ */
+export function plural(
+	n: number,
+	noun: string,
+	pluralNoun = `${noun}s`,
+): string {
+	return `${n} ${n === 1 ? noun : pluralNoun}`;
+}
+
+/**
  * A number of turns with its noun, so a one-turn span doesn't read "1 turns".
  * The game has no plural-aware string of its own — its own turn counts carry a
  * label instead ("Turns: {0}", TEXT_HOF_TOOLTIP_TURNS) — so the plural is ours.
@@ -304,7 +320,7 @@ export function toRomanNumeral(value: number): string {
  * turnCount(4) // "4 turns"
  */
 export function turnCount(turns: number): string {
-	return `${turns} ${turns === 1 ? "turn" : "turns"}`;
+	return plural(turns, "turn");
 }
 
 /**

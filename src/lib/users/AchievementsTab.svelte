@@ -18,6 +18,7 @@
 		formatDate,
 		formatEnum,
 		formatGameTitle,
+		plural,
 	} from "$lib/utils/formatting";
 
 	let { achievements }: { achievements: EarnedAchievement[] } = $props();
@@ -110,7 +111,7 @@
 						</div>
 					{/if}
 					<div class="mt-1.5 text-xs text-tan opacity-60">
-						{card.game_count === 1 ? "1 game" : `${card.game_count} games`}
+						{plural(card.game_count, "game")}
 						· first in
 						<a
 							href={resolve("/games/[id]", { id: card.first.game_id })}

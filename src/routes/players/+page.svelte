@@ -6,7 +6,7 @@
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
-	import { cognomenName } from "$lib/utils/formatting";
+	import { cognomenName, plural } from "$lib/utils/formatting";
 	import { pendingUrlOnThisPath } from "$lib/utils/pending-url";
 	import { profileHref } from "$lib/utils/profile-href";
 	import { isLinkClick } from "$lib/utils/row-click";
@@ -304,7 +304,7 @@
 	// The tally names the board it counts, so a career total and a season's
 	// can't be read for each other on a page where one switch swaps them.
 	const viewerTally = $derived(
-		`${viewerTotal} ${viewerTotal === 1 ? "game" : "games"} · ${
+		`${plural(viewerTotal, "game")} · ${
 			data.board === "all" ? "All time" : data.selected.label
 		}`,
 	);
@@ -521,8 +521,7 @@
 							></div>
 						</div>
 						<span class="whitespace-nowrap text-xs text-tan">
-							{nextRung.games - viewerTotal}
-							{nextRung.games - viewerTotal === 1 ? "game" : "games"} to reach
+							{plural(nextRung.games - viewerTotal, "game")} to reach
 							<span class="font-semibold italic text-gray-200"
 								>{cognomenName(nextRung.type)}</span
 							>

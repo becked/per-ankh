@@ -101,9 +101,11 @@ const USER_TABS: { label: string; param: string; optional?: boolean }[] = [
 
 // A tournament's views, in the order TournamentViewTabs renders them. Each is
 // its own route under the [slug] layout, so we navigate by URL. Videos is in
-// the toggle only when the tournament has a playlist, and its route still
-// answers a direct visit with an empty archive. It is `optional` for USER_TABS'
-// reason: without the check, that empty state would be filed under Videos.
+// the toggle only when the tournament has a playlist, and Predictions only
+// during the championship or on a complete tournament someone predicted. Both
+// routes still answer a direct visit, with an empty archive or leaderboard.
+// They are `optional` for USER_TABS' reason: without the check, that empty
+// state would be filed under the view.
 //
 // Matches is captured on its All view rather than its default, Upcoming.
 // Stats opens on its Matches category, a table. Players is captured instead,
@@ -114,6 +116,7 @@ const TOURNAMENT_VIEWS: { label: string; path: string; optional?: boolean }[] =
 		{ label: "Matches", path: "/matches?view=all" },
 		{ label: "Stats", path: "/stats?category=players" },
 		{ label: "Videos", path: "/videos", optional: true },
+		{ label: "Predictions", path: "/predictions", optional: true },
 	];
 
 // /admin's tabs, in the order its Tabs.List renders them. Clicked rather than

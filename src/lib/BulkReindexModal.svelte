@@ -8,6 +8,7 @@
 
 	import { cloudApi, ApiError, type AdminGameIdListItem } from "$lib/api-cloud";
 	import HieroglyphParade from "$lib/HieroglyphParade.svelte";
+	import { plural } from "$lib/utils/formatting";
 
 	type RowStatus =
 		| { kind: "queued" }
@@ -108,7 +109,7 @@
 		<HieroglyphParade active={phase === "running"} />
 		<div class="mb-4 mt-4 flex items-center justify-between">
 			<h2 class="font-serif text-xl text-tan">
-				Reindex {rows.length} game{rows.length === 1 ? "" : "s"}
+				Reindex {plural(rows.length, "game")}
 			</h2>
 			{#if phase === "idle"}
 				<button

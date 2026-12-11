@@ -38,6 +38,7 @@ function mkMatch(parts: MatchPart[]): MatchRow {
 		parts: JSON.stringify(parts),
 		parts_rev: 1,
 		match_number: 1,
+		prediction_lock_at: null,
 		created_at: "2026-07-05T00:00:00Z",
 	};
 }

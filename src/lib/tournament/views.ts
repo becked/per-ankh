@@ -17,7 +17,8 @@
 // for the tabs' hrefs, where a relative path is a feature.
 import type { RouteId } from "$app/types";
 
-export type TournamentView = "overview" | "matches" | "stats" | "videos";
+export type TournamentView =
+	"overview" | "matches" | "stats" | "videos" | "predictions";
 
 /**
  * The tournament view a route id names, or null off the tournament views (the
@@ -33,13 +34,15 @@ export function tournamentView(routeId: RouteId | null): TournamentView | null {
 			return "stats";
 		case "/tournaments/[slug]/videos":
 			return "videos";
+		case "/tournaments/[slug]/predictions":
+			return "predictions";
 		default:
 			return null;
 	}
 }
 
 // What each view is called wherever it's named in navigation: the tabs on every
-// view, and — for the three that sit under Overview — the crumb leaf. Overview
+// view, and — for the views that sit under Overview — the crumb leaf. Overview
 // reads its label here too even though its crumb is the tournament's own name,
 // so renaming a view stays one edit.
 export const TOURNAMENT_VIEW_LABELS: Record<TournamentView, string> = {
@@ -47,4 +50,5 @@ export const TOURNAMENT_VIEW_LABELS: Record<TournamentView, string> = {
 	matches: "Matches",
 	stats: "Stats",
 	videos: "Videos",
+	predictions: "Predictions",
 };

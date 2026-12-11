@@ -58,6 +58,7 @@
 	import RadioItem from "$lib/ui/RadioItem.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
+	import { turnCount } from "$lib/utils/formatting";
 	import type { PageData } from "./$types";
 
 	let { data }: { data: PageData } = $props();
@@ -426,8 +427,7 @@
 			const turns = finalMatch.total_turns ?? null;
 			let finalSummary = "Won the final";
 			if (mapName) finalSummary += ` on ${mapName}`;
-			if (turns != null)
-				finalSummary += ` in ${turns} turn${turns === 1 ? "" : "s"}`;
+			if (turns != null) finalSummary += ` in ${turnCount(turns)}`;
 
 			// Ids (and the slugs that shape their URLs) resolve from the same live
 			// slot maps the labels above do, so the hero's name and its link can't

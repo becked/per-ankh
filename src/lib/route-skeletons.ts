@@ -77,6 +77,7 @@ const ROUTE_SKELETONS: Record<RouteId, SkeletonKey> = {
 	"/tournaments/[slug]/matches": "tournament",
 	"/tournaments/[slug]/stats": "tournament",
 	"/tournaments/[slug]/videos": "tournament",
+	"/tournaments/[slug]/predictions": "tournament",
 };
 
 export function skeletonFor(routeId: RouteId | null): SkeletonKey {

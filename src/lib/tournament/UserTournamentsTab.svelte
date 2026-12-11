@@ -42,7 +42,7 @@
 		type MatchRow,
 	} from "$lib/tournament/matches-table";
 	import { matchParts } from "$lib/tournament/parts";
-	import { PROFILE_PANEL_HEADING_CLASS } from "$lib/ui/classes";
+	import { PILL_CLASS, PROFILE_PANEL_HEADING_CLASS } from "$lib/ui/classes";
 
 	let { record }: { record: UserTournamentsResponse } = $props();
 
@@ -144,9 +144,7 @@
 		>
 			{t.name}
 		</a>
-		<span
-			class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide {meta.chipClass}"
-		>
+		<span class="{PILL_CLASS} {meta.chipClass}">
 			{meta.label}
 		</span>
 	</span>

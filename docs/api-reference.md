@@ -23,6 +23,7 @@ This reference is drift-guarded: `cloud/src/routes-doc.test.ts` asserts it docum
 - [Tournaments — matches](#tournaments--matches)
 - [Tournaments — admins](#tournaments--admins)
 - [Tournaments — player self-service](#tournaments--player-self-service)
+- [Tournaments — predictions](#tournaments--predictions)
 - [Tournament export](#tournament-export)
 - [Challenge maps](#challenge-maps----v1challenges) — `/v1/challenges/*`
 - [Site admin: games](#site-admin-games) — `/v1/admin/games/*`
@@ -100,7 +101,7 @@ The three tournament read buckets are split by the *surface that spends them*, n
 | Bucket | Limit | Applies to |
 | --- | --- | --- |
 | `anon_read` | 200 / hr per IP | anonymous game reads (`GET /v1/games/:id`, `public-recent`) |
-| `tournament_view` | 2400 reads / hr per IP | the tournament page reads: the page read, detail, standings, bracket, rounds, matches, match detail, all three stats endpoints, the video archive, and the profile Tournaments tab — plus the **home page**, whose Featured Tournament panel spends 1 (the page read) per load. 1 read per tournament page load (3 on stats, 4 with the Records tab open), so ~2400 page loads an hour. The ceiling was set when a page load was ~4 reads; its per-page figure is open in issue #364. The ceiling is the `TOURNAMENT_VIEW_PER_HOUR` var, so it can be retuned mid-event with `wrangler secret put` instead of a redeploy — until the next deploy restores the `wrangler.toml` value |
+| `tournament_view` | 2400 reads / hr per IP | the tournament page reads: the page read, detail, standings, bracket, rounds, matches, match detail, all three stats endpoints, the video archive, the predictions read, and the profile Tournaments tab — plus the **home page**, whose Featured Tournament panel spends 1 (the page read) per load. 1 read per tournament page load (2 on predictions, plus 2 per pick, which refreshes both; 3 on stats, 4 with the Records tab open), so ~2400 page loads an hour. The ceiling was set when a page load was ~4 reads; its per-page figure is open in issue #364. The ceiling is the `TOURNAMENT_VIEW_PER_HOUR` var, so it can be retuned mid-event with `wrangler secret put` instead of a redeploy — until the next deploy restores the `wrangler.toml` value |
 | `tournament_list_view` | 600 reads / hr per IP | `GET /v1/tournaments` — the `/tournaments` index and the admin dashboard. Its own budget, not `tournament_view`'s: a list read on a busy index must not decide when `/tournaments/[slug]` starts refusing. Own ceiling var (`TOURNAMENT_LIST_VIEW_PER_HOUR`), retuned the same way |
 | `og_card_view` | 600 reads / hr per IP | `GET /v1/games/:id/card.png`. Its own budget: this meters whatever fetched a link someone pasted into a chat, where `anon_read` meters people reading the page — on one bucket a link going round a busy server would decide when the game pages start refusing. Own ceiling var (`OG_CARD_VIEW_PER_HOUR`) |
 | `momentum_summary_view` | 600 reads / hr per IP | `GET /v1/games/:id/momentum-summary`. Its own budget: the route is signed-in only and polled, where `anon_read` meters signed-out game reads. A view that starts a summary attempt polls at most 14 times and usually once, and no view polls once the summary is stored. Own ceiling var (`MOMENTUM_SUMMARY_VIEW_PER_HOUR`) |
@@ -114,6 +115,7 @@ The three tournament read buckets are split by the *surface that spends them*, n
 | `tournament_export` | 30 / hr per user | `GET /v1/tournaments/:id/export` |
 | `tournament_admin` | 30 / hr per user | tournament admin mutations |
 | `tournament_schedule` | 60 / hr per user | match schedule + caster self-service |
+| `tournament_prediction` | 120 / hr per user | the four prediction writes (match pick and champion pick, set and clear); counted per write that commits, so a refused one costs nothing. A clear with no pick to remove answers 204 and counts |
 | `tournament_create` | 5 / hr per user | `POST /v1/tournaments` |
 | `challenge_view` | 600 reads / hr per IP | the challenge pages: `GET /v1/challenges` and `GET /v1/challenges/:number`. Own ceiling var (`CHALLENGE_VIEW_PER_HOUR`), retuned like the tournament ones |
 | `challenge_link_view` | 600 reads / hr per IP | `GET /v1/games/:id/challenge-link`. Its own budget for the `tournament_link_view` reason: every game-page render calls it, and sharing would let a `/games/*` crawl 429 the challenge pages. Own ceiling var (`CHALLENGE_LINK_VIEW_PER_HOUR`) |
@@ -853,7 +855,7 @@ Everything a tournament page loads, in one read: the detail, the standings, the 
 Tournament detail.
 
 - **Path:** the tournament id or its slug, like the reads below. The route key keeps the `:slug` spelling it has always had.
-- **Response 200:** `{ tournament_id, slug, name, description, status, division_a_name, division_b_name, swiss_wins_to_advance, swiss_losses_to_eliminate, swiss_max_rounds, map_pool, links, slot_counts: { swiss, championship, swiss_by_division: { A, B } }, signups_open, signup_question, collect_timezone, youtube_playlist_url, viewer_slot: { slot_id, division, swiss_seed } | null, is_viewer_admin, is_viewer_creator, owner: { display_name, avatar_url } | null, admins: [...], starts_at, completed_at, created_at, updated_at }`.
+- **Response 200:** `{ tournament_id, slug, name, description, status, division_a_name, division_b_name, swiss_wins_to_advance, swiss_losses_to_eliminate, swiss_max_rounds, map_pool, links, slot_counts: { swiss, championship, swiss_by_division: { A, B } }, signups_open, signup_question, collect_timezone, youtube_playlist_url, has_predictions, viewer_slot: { slot_id, division, swiss_seed } | null, is_viewer_admin, is_viewer_creator, owner: { display_name, avatar_url } | null, admins: [...], starts_at, completed_at, created_at, updated_at }`.
 - **Errors:** `404 TOURNAMENT_NOT_FOUND` (missing, or setup-phase to a non-admin), `429 RATE_LIMIT_TOURNAMENT_VIEW`.
 - **Notes:** `viewer_slot`, `is_viewer_admin`, `is_viewer_creator` require a session (else null/false).
 
@@ -1071,8 +1073,8 @@ Set a match's scheduled sittings (times, casters, streams).
 - **Path:** `id`, `match_id` (21-char).
 - **Body:** `PatchMatchPartsSchema` — `parts` (≤30) of `{ id?, scheduled_at (nullable ISO-8601), casters (≤10) of { user_id?, name? }, streams (≤20) of { url (YouTube/Twitch allowlist), label? } }`; `expected_rev?` (int, for CAS).
 - **Response 200:** `{ match: { ...row, parts } }`.
-- **Errors:** `401 UNAUTHORIZED`, `404 MATCH_NOT_FOUND`, `403 NOT_MATCH_PARTICIPANT`, `429 RATE_LIMIT_TOURNAMENT_SCHEDULE` (60/hr), `409 MATCH_NOT_PENDING` (bye), `403 NOT_TOURNAMENT_ADMIN` (participant editing a decided match), `400 INVALID_USER_ID`, `409 CONFLICT` (`parts_rev` CAS mismatch), plus body codes.
-- **Notes:** Replace-all over the parts list, guarded by a `parts_rev` CAS (last-write-wins when `expected_rev` is omitted). Linked casters snapshot their canonical username. Decided matches are editable admin-only (participants blocked to prevent stream-wipe by the loser).
+- **Errors:** `401 UNAUTHORIZED`, `404 MATCH_NOT_FOUND`, `403 NOT_MATCH_PARTICIPANT`, `429 RATE_LIMIT_TOURNAMENT_SCHEDULE` (60/hr), `409 MATCH_NOT_PENDING` (bye), `403 NOT_TOURNAMENT_ADMIN` (participant editing a decided match), `400 INVALID_USER_ID`, `409 CONFLICT` (`parts_rev` CAS mismatch, or the match's prediction lock changed since the read), plus body codes.
+- **Notes:** Replace-all over the parts list, guarded by a `parts_rev` CAS (last-write-wins when `expected_rev` is omitted). The write also sets the match's prediction lock (`lockAfterScheduleEdit`). It is conditioned on the lock it read as well, because a revert to pending moves the lock without bumping `parts_rev`. Linked casters snapshot their canonical username. Decided matches are editable admin-only (participants blocked to prevent stream-wipe by the loser).
 
 ### `POST /v1/tournaments/:id/matches/:match_id/parts/:part_id/casters/me`
 Add yourself as a caster on a match part.
@@ -1174,6 +1176,59 @@ Dismiss the "claim your slot" banner.
 - **Response 200:** `{ dismissed: number }` (rows updated; `0` on a repeat call).
 - **Errors:** `401 UNAUTHORIZED`, `404 NO_SLOT_IN_TOURNAMENT`.
 - **Notes:** Idempotent; requires you to own a slot in the tournament.
+
+---
+
+## Tournaments — predictions
+
+Championship predictions (`docs/tournament-predictions-design.md`, `cloud/src/tournament/predictions.ts`): any signed-in user picks the winner of each championship match before it locks, plus one champion. A correct match pick scores `16 >> (total_rounds − round_number)`, so the Final is worth 16 and each round before it half the next; a correct champion pick is worth 16. Nobody else's picks on a match are visible until it is decided. The writes take the 21-char tournament id, not the slug.
+
+### `GET /v1/tournaments/:id/predictions`
+Every championship match's pick count, the viewer's own picks, and the leaderboard.
+
+- **Auth:** Public. Signed out, every `my_pick` is null, every `can_pick` false, and `champion.eligible_slot_ids` empty.
+- **Response 200:** `{ total_rounds, round_points, champion_points, matches: PredictionMatch[], champion: { open, pick_count, split, my_pick, eligible_slot_ids }, leaderboard: PredictionLeaderboardRow[] }`. `round_points` is what a correct pick is worth in each round, round 1 first (`[1, 2, 4, 8, 16]` in a 32-seat bracket; empty before the championship has a round).
+  - `PredictionMatch` — `{ match_id, round_number, points, locked, pick_count, split, my_pick: { slot_id, outcome: "open"|"locked"|"correct"|"wrong"|"void" } | null, can_pick }`. `split` (slot_id → picks) is null until the match is decided. `can_pick` is false once locked and for a player in the match.
+  - `champion.split` is null until the tournament is complete; `champion.my_pick.outcome` is `"pending"|"correct"|"wrong"|"void"`.
+  - `PredictionLeaderboardRow` — `{ user_id, rank, display_name, avatar_url, slug, points, correct, champion_correct }`, ranked by points, then a correct champion pick, then points from the later rounds. Rows still tied after all three share a `rank` (1, 1, 3).
+- **Errors:** `404 TOURNAMENT_NOT_FOUND`, `429 RATE_LIMIT_TOURNAMENT_VIEW`.
+- **Notes:** Ids only; clients name the players from the bracket read. Byes are omitted. A pick is `void` when a substitute changed either seat after it was made, or when the match was a forfeit; void picks score nothing and are left out of `pick_count` and `split`. Points are computed from current results on every read, so an admin edit or revert shows up with nothing to recompute. Uncached.
+
+### `POST /v1/tournaments/:id/matches/:match_id/prediction`
+Pick the winner of a championship match, or change the pick.
+
+- **Auth:** Session (any logged-in user who isn't a participant in the match).
+- **Path:** `id`, `match_id` (both 21-char).
+- **Body:** `PredictionPickSchema` — `{ slot_id }`, one of the match's two slots.
+- **Response:** `204 No Content` (refetch to see the result).
+- **Errors:** `400 INVALID_BODY` / `SLOT_NOT_IN_MATCH`, `401 UNAUTHORIZED`, `403 PARTICIPANT_CANNOT_PREDICT`, `404 MATCH_NOT_FOUND`, `409 NOT_PREDICTABLE` (a Swiss match or a bye) / `PREDICTION_LOCKED`, `429 RATE_LIMIT_TOURNAMENT_PREDICTION`.
+- **Notes:** A match locks at its earliest scheduled part's start, or when it is reported if it has none. The pick records who sits in each seat, which is what voids it after a substitution. The insert is conditioned on the match's status and lock as the handler read them, so a result or reschedule that lands mid-request answers `409 PREDICTION_LOCKED`.
+
+### `DELETE /v1/tournaments/:id/matches/:match_id/prediction`
+Clear your pick on a match.
+
+- **Auth:** Session.
+- **Path:** `id`, `match_id` (both 21-char).
+- **Response:** `204 No Content`.
+- **Errors:** `401 UNAUTHORIZED`, `403 PARTICIPANT_CANNOT_PREDICT`, `404 MATCH_NOT_FOUND`, `409 NOT_PREDICTABLE` / `PREDICTION_LOCKED`, `429 RATE_LIMIT_TOURNAMENT_PREDICTION`.
+- **Notes:** The delete is conditioned on the match's status and lock as the handler read them, like the pick, so a result or reschedule that lands mid-request answers `409 PREDICTION_LOCKED`. Clearing when there is no pick answers 204.
+
+### `POST /v1/tournaments/:id/predictions/champion`
+Pick the tournament champion, or change the pick.
+
+- **Auth:** Session (anyone, players included; a player may pick themselves).
+- **Body:** `PredictionPickSchema` — `{ slot_id }`, a championship slot that is neither withdrawn nor knocked out.
+- **Response:** `204 No Content`.
+- **Errors:** `400 INVALID_BODY` / `SLOT_NOT_ELIGIBLE`, `401 UNAUTHORIZED`, `404 TOURNAMENT_NOT_FOUND`, `409 PREDICTION_LOCKED`, `429 RATE_LIMIT_TOURNAMENT_PREDICTION`.
+- **Notes:** Open while the tournament is in `championship` and any first-round match is still unlocked; fixed after that. The insert is conditioned on the status and lock of the first-round match that locks last, as the handler read them, so a change to it mid-request answers `409 PREDICTION_LOCKED`.
+
+### `DELETE /v1/tournaments/:id/predictions/champion`
+Clear your champion pick while it is still open.
+
+- **Auth:** Session.
+- **Response:** `204 No Content`.
+- **Errors:** `401 UNAUTHORIZED`, `404 TOURNAMENT_NOT_FOUND`, `409 PREDICTION_LOCKED`, `429 RATE_LIMIT_TOURNAMENT_PREDICTION`.
+- **Notes:** The delete is conditioned the same way as the champion pick, on the first-round match that locks last. Clearing when there is no pick answers 204.
 
 ---
 

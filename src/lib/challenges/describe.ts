@@ -16,6 +16,7 @@ import {
 	cognomenName,
 	formatEnum,
 	nationName,
+	plural,
 	traitName,
 	unitName,
 } from "$lib/utils/formatting";
@@ -26,10 +27,6 @@ import {
 	type Criterion,
 	type Objective,
 } from "./types";
-
-function plural(n: number, noun: string, pluralNoun = `${noun}s`): string {
-	return `${n} ${n === 1 ? noun : pluralNoun}`;
-}
 
 const byTurn = (turn: number | undefined): string =>
 	turn === undefined ? "" : ` by turn ${turn}`;
