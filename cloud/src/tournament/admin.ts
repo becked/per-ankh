@@ -49,10 +49,13 @@ import {
 } from "./bracket";
 import {
 	assignMapsToPairings,
+	assignMap,
 	indexChampionshipSlotsBySwissSlot,
+	mapDrawHistory,
 	withSwissMapHistory,
 } from "./maps";
 import { pairSwissRound, type Pairing } from "./pairing";
+import { createSecureRng } from "./rng";
 import {
 	autoChampionshipSeedOrder,
 	computeRecord,
@@ -2012,6 +2015,104 @@ export async function handlePatchMatchMap(
 		"match_map_patched",
 		{
 			match_id: matchId,
+		},
+	);
+	return jsonResponse({ match: updated }, 200, cors);
+}
+
+// ----------------------------------------------------------------------
+// POST /v1/tournaments/:id/matches/:match_id/map/redraw — draw another map
+// for a pending match, by the same rules as round generation
+// ----------------------------------------------------------------------
+//
+// The use case is a map script with a game bug: the admin wants "another valid
+// map for this match", not a pick from the whole pool. The engine is
+// assignMap, fed the history round generation would have seen (mapDrawHistory)
+// minus the match itself, and the pool minus the current script so the script
+// always changes. The rng is not the per-round seeded one: a redraw has to be
+// able to answer differently the second time it is asked.
+export async function handleRedrawMatchMap(
+	tournamentId: string,
+	matchId: string,
+	request: Request,
+	env: TournamentAdminEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const a = await authedTournament(tournamentId, request, env);
+	if (!a.ok) return a.response;
+	const match = await loadMatch(env, matchId);
+	if (!match) {
+		return errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND");
+	}
+	// Scope to the URL's tournament first, as handlePatchMatchMap does.
+	const round = await loadRound(env, match.round_id);
+	if (!round || round.tournament_id !== tournamentId) {
+		return errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND");
+	}
+	if (match.status === "bye" || match.slot_b_id === null) {
+		return errorResponse("A bye has no map", 409, cors, "MATCH_IS_BYE");
+	}
+	if (match.status !== "pending") {
+		return errorResponse(
+			"Can only redraw the map of a pending match",
+			409,
+			cors,
+			"MATCH_NOT_PENDING",
+		);
+	}
+	const poolResult = parseMapPoolOrError(a.tournament, cors);
+	if (!poolResult.ok) return poolResult.response;
+	const pool = poolResult.pool.filter((e) => e.script !== match.map_script);
+	if (pool.length === 0) {
+		return errorResponse(
+			"The map pool has no map script other than the current one",
+			409,
+			cors,
+			"NO_ALTERNATIVE_MAP",
+		);
+	}
+
+	const matches = await loadMatches(env, tournamentId);
+	const history = mapDrawHistory(
+		round,
+		await matchRefsForTournament(env, tournamentId, matches),
+		await loadSlots(env, tournamentId),
+		matchId,
+	);
+	const usedScriptsThisRound = new Set(
+		matches
+			.filter(
+				(m) =>
+					m.round_id === match.round_id &&
+					m.match_id !== matchId &&
+					m.map_script !== null,
+			)
+			.map((m) => m.map_script!),
+	);
+	const entry = assignMap(
+		match.slot_a_id,
+		match.slot_b_id,
+		pool,
+		history,
+		createSecureRng(),
+		usedScriptsThisRound,
+	);
+	await env.SHARE_DB.prepare(
+		"UPDATE tournament_matches SET map_pool_id = ?, map_script = ? WHERE match_id = ?",
+	)
+		.bind(entry.id, entry.script, matchId)
+		.run();
+	await bumpTournamentUpdatedAt(env, tournamentId);
+	const updated = await loadMatch(env, matchId);
+	await logTournamentAdminAction(
+		env,
+		a.userId,
+		tournamentId,
+		"match_map_redrawn",
+		{
+			match_id: matchId,
+			from_map_pool_id: match.map_pool_id,
+			to_map_pool_id: entry.id,
 		},
 	);
 	return jsonResponse({ match: updated }, 200, cors);

@@ -23,6 +23,7 @@
 	import { padMatchNumber } from "$lib/tournament/match-numbers";
 	import { matchBracketLabel } from "$lib/tournament/bracket-label";
 	import CopyButton from "$lib/tournament/CopyButton.svelte";
+	import { COMPACT_BTN } from "$lib/ui/classes";
 	import CopyMark from "$lib/ui/CopyMark.svelte";
 	import CheckMark from "$lib/ui/CheckMark.svelte";
 	import PencilMark from "$lib/ui/PencilMark.svelte";
@@ -707,6 +708,16 @@
 		if (ok !== null) editMode = "none";
 	}
 
+	// Redraw is its own save: it replaces the draft in the select, so the
+	// editor closes on success like Save does.
+	async function redrawMap() {
+		const ok = await runAction(
+			() => cloudApi.redrawMatchMap(tournament.tournament_id, match.match_id),
+			{ setBusy: (b) => (busy = b), success: "Map redrawn" },
+		);
+		if (ok !== null) editMode = "none";
+	}
+
 	function openRetroEdit() {
 		retroWinnerSlotId = match.winner_slot_id;
 		retroStatus =
@@ -1339,14 +1350,27 @@
 			<h3 class="text-xs font-bold text-tan">Change map</h3>
 			<label class="text-xs text-tan">
 				Map
-				<Select
-					value={mapPoolIdInput}
-					onChange={(v) => (mapPoolIdInput = v ?? "")}
-					options={mapSelectOptions}
-					placeholder="(no map set)"
-					ariaLabel="Map"
-					class="mt-1 w-full"
-				/>
+				<div class="mt-1 flex items-center gap-2">
+					<Select
+						value={mapPoolIdInput}
+						onChange={(v) => (mapPoolIdInput = v ?? "")}
+						options={mapSelectOptions}
+						placeholder="(no map set)"
+						ariaLabel="Map"
+						class="w-full"
+					/>
+					{#if match.slot_b_id}
+						<button
+							type="button"
+							class="{COMPACT_BTN} shrink-0"
+							onclick={redrawMap}
+							disabled={busy}
+							title="Draw another map neither player has played, by the same rules as round generation"
+						>
+							Redraw
+						</button>
+					{/if}
+				</div>
 			</label>
 			<FormFooter
 				onCancel={() => (editMode = "none")}

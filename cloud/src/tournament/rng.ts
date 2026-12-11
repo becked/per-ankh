@@ -24,6 +24,16 @@ export function createRng(seed: string): () => number {
 	};
 }
 
+// Non-deterministic counterpart of createRng, for draws an admin triggers by
+// hand ("redraw") where the same inputs must be able to give a new answer.
+export function createSecureRng(): () => number {
+	const word = new Uint32Array(1);
+	return () => {
+		crypto.getRandomValues(word);
+		return word[0] / 4294967296;
+	};
+}
+
 // Fisher-Yates shuffle in-place. Caller passes its own RNG so the shuffle
 // is deterministic per the caller's seed.
 export function shuffle<T>(arr: T[], rng: () => number): T[] {

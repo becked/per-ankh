@@ -2783,6 +2783,23 @@ export const cloudApi = {
 		});
 	},
 
+	// Draw another map for a pending match by the same rules as round
+	// generation (never the current script; fresh for both players when the
+	// pool allows). Admin only.
+	redrawMatchMap: async (
+		tournamentId: string,
+		matchId: string,
+		opts?: CallOpts,
+	): Promise<void> => {
+		await request(
+			`/tournaments/${tournamentId}/matches/${matchId}/map/redraw`,
+			{
+				...opts,
+				method: "POST",
+			},
+		);
+	},
+
 	// Replace the scheduled parts of a match. Pending matches: admin or either
 	// participant; decided matches (attach streams after the game): admin only.
 	// Replace-all: send the full ordered parts list. Each caster's user_id

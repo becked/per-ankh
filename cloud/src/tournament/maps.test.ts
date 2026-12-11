@@ -3,6 +3,7 @@ import {
 	assignMap,
 	assignMapsToPairings,
 	indexChampionshipSlotsBySwissSlot,
+	mapDrawHistory,
 	withSwissMapHistory,
 } from "./maps";
 import { createRng } from "./rng";
@@ -300,5 +301,39 @@ describe("indexChampionshipSlotsBySwissSlot", () => {
 			{ slot_id: "chOld", phase: "championship", source_slot_id: null },
 		]);
 		expect([...bySwissSlot]).toEqual([["swA", "chA"]]);
+	});
+});
+
+describe("mapDrawHistory", () => {
+	const swiss = [
+		m("s1", "swA", "swB", "Continent"),
+		{ ...m("s2", "x", "y", "Donut"), division: "B" as const },
+		m("self", "swA", "swC", "AridPlateau"),
+	];
+	const slots = [
+		{ slot_id: "chA", phase: "championship" as const, source_slot_id: "swA" },
+	];
+
+	it("keeps a Swiss draw to its own division and drops the match itself", () => {
+		const history = mapDrawHistory(
+			{ phase: "swiss", division: "A" },
+			swiss,
+			slots,
+			"self",
+		);
+		expect(history.map((r) => r.match_id)).toEqual(["s1"]);
+	});
+
+	it("gives a championship draw every match, Swiss seats re-keyed", () => {
+		const history = mapDrawHistory(
+			{ phase: "championship", division: null },
+			swiss,
+			slots,
+			"self",
+		);
+		expect(history.map((r) => [r.match_id, r.slot_a_id])).toEqual([
+			["s1", "chA"],
+			["s2", "x"],
+		]);
 	});
 });

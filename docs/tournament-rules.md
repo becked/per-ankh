@@ -212,13 +212,13 @@ This is the subtle follow-on to division sizing. Because advancement is a **thre
 
 **Rule:** Every non-bye match is **auto-assigned** a map from the tournament's pool when its round is generated — **nobody picks**. The assignment prioritizes a map script that **neither player has played yet**.
 
-- *In code:* `assignMap` / `assignMapsToPairings` (`maps.ts`); admin override `handlePatchMatchMap` (`admin.ts`).
+- *In code:* `assignMap` / `assignMapsToPairings` (`maps.ts`); admin override `handlePatchMatchMap` and redraw `handleRedrawMatchMap` (`admin.ts`).
 
 1. **Fresh base map:** prefer a script neither player has played earlier in the tournament (chosen uniformly among eligible instances). "Earlier in the tournament" includes Swiss: each championship slot records the Swiss slot it was seeded from (`source_slot_id`), and bracket draws count that seat's Swiss maps (`withSwissMapHistory`). History belongs to the seat, as in Swiss, so a substitute inherits the maps their slot played before they joined. An occupant swap between two championship seats works the same way: each player takes on the Swiss maps of the seat they move into.
 2. **Forced repeat:** once every remaining script has been played by one of them, pick the script the pair has played fewest times, preferring a variant whose exact settings they haven't seen so it at least plays differently.
 3. **Secondary touch:** lightly spread distinct scripts across a single round's matches.
 
-Selection is seeded by a deterministic per-round PRNG so retries are stable. Byes get no map (`map_pool_id=null`). An admin can change the map of a **pending or bye** match (`handlePatchMatchMap`); once a match is reported its map is locked. Repeat-avoidance depends on the pool having enough distinct base scripts.
+Selection is seeded by a deterministic per-round PRNG so retries are stable. Byes get no map (`map_pool_id=null`). An admin can change the map of a **pending or bye** match (`handlePatchMatchMap`); once a match is reported its map is locked. An admin can also **redraw** a pending match's map (`POST …/matches/:match_id/map/redraw`, e.g. when a script has a game bug): it runs the same engine over the pool minus the match's current script, so the script always changes and, where the pool allows, neither player has played it (a championship match counts each seat's Swiss maps), with a random rather than per-round-seeded draw; if the pool has no other script the redraw is refused. Repeat-avoidance depends on the pool having enough distinct base scripts.
 
 ---
 
