@@ -13,6 +13,7 @@
 		escapeHtml,
 		nationName,
 	} from "$lib/utils/formatting";
+	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
 	import { withEndStateTotal } from "$lib/utils/victory-point-series";
 	import { winnerTileLabel } from "$lib/winning-team";
 	import {
@@ -27,6 +28,10 @@
 	} from "$lib/config";
 
 	let { game }: { game: PublicRecentGame } = $props();
+
+	// On a phone (#454) Player and Winner take a row each, Turns sits beside
+	// Multiplayer (or Prosperity), and the featured-player row is dropped.
+	const phone = $derived(phoneLayout.current);
 
 	// Sort uploader first, then by player_index — anchors sparkline colors.
 	const orderedPlayers = $derived(
@@ -260,6 +265,15 @@
 	);
 </script>
 
+{#snippet turnsTile()}
+	<StatTile label="Turns">
+		{#snippet icon()}
+			<SpriteIcon category="icons" value="TURN" size={10} alt="Turns" />
+		{/snippet}
+		{game.total_turns}
+	</StatTile>
+{/snippet}
+
 <div
 	class="relative rounded-lg p-3 transition duration-150 hover:-translate-y-0.5 hover:shadow-lg"
 	style="background-color: rgb(var(--color-surface-raised));"
@@ -314,10 +328,15 @@
 
 	<!-- Game header stats: Player / Winner / Victory Type / Map / Difficulty.
 	     Mirrors the row at the top of GameDetailView (Turns lives on the
-	     featured-player row below). Inner boxes use the section bg color
-	     so they sit visually "inside" the card. -->
-	<div class="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-		<StatTile label="Player">
+	     featured-player row below, except on a phone, where it ends this row).
+	     Inner boxes use the section bg color so they sit visually "inside" the
+	     card. -->
+	<div
+		class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 {phone
+			? 'mb-3'
+			: 'mb-2'}"
+	>
+		<StatTile label="Player" class={phone ? "col-span-2" : ""}>
 			{#snippet icon()}
 				{#if humanNation}
 					<SpriteIcon
@@ -331,7 +350,7 @@
 			{humanNation ? nationName(humanNation) : "—"}
 		</StatTile>
 
-		<StatTile label="Winner">
+		<StatTile label="Winner" class={phone ? "col-span-2" : ""}>
 			{#snippet icon()}
 				<SpriteIcon
 					category="icons"
@@ -391,12 +410,16 @@
 				{game.difficulty ? prosperityName(game.difficulty) : "—"}
 			</StatTile>
 		{/if}
+
+		{#if phone}
+			{@render turnsTile()}
+		{/if}
 	</div>
 
 	<!-- Featured-player stats: Cities / Techs / Laws / VP / Turns. Same box style
 	     as the row above. Icons are sourced from pinacotheca:
 	     CITY_FOUNDED / TECH_DISCOVERED / LAW_ADOPTED / STATS. -->
-	{#if featured && (featured.cities_total != null || featured.techs_completed != null || featured.laws_count != null || featured.final_points != null)}
+	{#if !phone && featured && (featured.cities_total != null || featured.techs_completed != null || featured.laws_count != null || featured.final_points != null)}
 		<div class="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
 			<StatTile label="Cities">
 				{#snippet icon()}
@@ -437,12 +460,7 @@
 				{/snippet}
 				{featured.final_points ?? "—"}
 			</StatTile>
-			<StatTile label="Turns">
-				{#snippet icon()}
-					<SpriteIcon category="icons" value="TURN" size={10} alt="Turns" />
-				{/snippet}
-				{game.total_turns}
-			</StatTile>
+			{@render turnsTile()}
 		</div>
 	{/if}
 

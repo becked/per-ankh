@@ -3,7 +3,11 @@
 	// wordmark on the left, the always-open search centered between them,
 	// and a right-aligned cluster of upload, avatar, and the hamburger menu
 	// (far right). Auth-aware via the `user` prop.
+	//
+	// On a phone (under `sm`) the row has to fit 375px: the search folds to an
+	// icon that opens it over the whole header, and Upload is hidden.
 
+	import { afterNavigate } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import HeaderGameSearch from "$lib/users/HeaderGameSearch.svelte";
@@ -18,6 +22,13 @@
 	let isMenuOpen = $state(false);
 	let isAboutModalOpen = $state(false);
 	let signingOut = $state(false);
+	// The phone search, open over the header row.
+	let isSearchOpen = $state(false);
+
+	// Picking a result navigates, and the search has done its job.
+	afterNavigate(() => {
+		isSearchOpen = false;
+	});
 
 	// Upload link carries the current page as `?from=` so the upload flow's
 	// Done button returns the user here rather than to a fixed default. Omit it
@@ -71,14 +82,16 @@
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === "Escape" && isMenuOpen) closeMenu();
+		if (event.key !== "Escape") return;
+		if (isMenuOpen) closeMenu();
+		else if (isSearchOpen) isSearchOpen = false;
 	}
 </script>
 
 <svelte:window onclick={handleClickOutside} onkeydown={handleKeydown} />
 
 <header
-	class="relative flex w-full shrink-0 items-center gap-4 border-b-[3px] border-black bg-blue-gray px-4 pb-2 pt-2"
+	class="relative flex w-full shrink-0 items-center gap-2 border-b-[3px] border-black bg-blue-gray px-4 pb-2 pt-2 sm:gap-4"
 >
 	<!--
 		Left: hieroglyph wordmark. Always routes to / — the home page is the
@@ -106,11 +119,26 @@
 	-->
 	<div class="flex flex-1 justify-center">
 		{#if user}
-			<!-- w-72 matches the results dropdown, so it lands flush under the
-			     input rather than offset from it. -->
-			<HeaderGameSearch {user} class="w-72" />
+			<HeaderGameSearch {user} class="w-72 max-sm:hidden" />
 		{/if}
 	</div>
+
+	{#if user && isSearchOpen}
+		<!-- The phone search: over the whole header row, so the field gets the
+		     full width. -->
+		<div
+			class="absolute inset-0 z-40 flex items-center gap-2 bg-blue-gray px-4 sm:hidden"
+		>
+			<HeaderGameSearch {user} class="min-w-0 flex-1" autofocus />
+			<button
+				type="button"
+				class="shrink-0 px-2 py-1 text-xs font-semibold text-tan transition-colors hover:text-orange"
+				onclick={() => (isSearchOpen = false)}
+			>
+				Close
+			</button>
+		</div>
+	{/if}
 
 	<!--
 		Right: upload shortcut, avatar/sign-in, then the hamburger menu on the
@@ -118,12 +146,36 @@
 		signed-out visitor meets the sign-in card there.
 	-->
 	<div class="flex flex-shrink-0 items-center gap-2">
+		{#if user}
+			<button
+				type="button"
+				class="inline-flex items-center rounded border border-tan p-1.5 text-tan transition-colors hover:border-orange hover:text-orange sm:hidden"
+				onclick={() => (isSearchOpen = true)}
+				aria-label="Search"
+			>
+				<svg
+					xmlns="http://www.w3.org/2000/svg"
+					class="h-3.5 w-3.5"
+					fill="none"
+					viewBox="0 0 24 24"
+					stroke="currentColor"
+					stroke-width="2"
+					aria-hidden="true"
+				>
+					<path
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+					/>
+				</svg>
+			</button>
+		{/if}
 		<!-- uploadHref is built from resolve("/upload") with a sanitized ?from=
 		     query that resolve()'s branded types can't express. -->
 		<!-- eslint-disable svelte/no-navigation-without-resolve -->
 		<a
 			href={uploadHref}
-			class="inline-flex items-center gap-1.5 rounded border border-tan px-2 py-1 text-xs font-semibold text-tan transition-colors hover:border-orange hover:text-orange"
+			class="inline-flex items-center gap-1.5 rounded border border-tan px-2 py-1 text-xs font-semibold text-tan transition-colors hover:border-orange hover:text-orange max-sm:hidden"
 			aria-label="Upload saves"
 			title="Upload saves"
 		>
@@ -204,9 +256,9 @@
 					class="absolute right-0 z-50 mt-2 w-40 rounded border-2 border-black bg-blue-gray shadow-lg"
 				>
 					<!--
-						The destinations lead the menu, the same in both states: /players and
-						/challenges are public, and /stats is a page gate, so a signed-out
-						visitor who opens it meets the sign-in card there. The roster gives a
+						The destinations lead the menu, the same in both states: /players,
+						/challenges and /tournaments are public, and /stats is a page gate,
+						so a signed-out visitor who opens it meets the sign-in card there. The roster gives a
 						signed-out viewer reading a shared game or a profile a way to it that
 						is not a trip back to the home page for its button. The dividers keep
 						the destinations reading as destinations rather than account actions,
@@ -226,6 +278,13 @@
 						onclick={closeMenu}
 					>
 						Challenges
+					</a>
+					<a
+						href={resolve("/tournaments")}
+						class="block w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
+						onclick={closeMenu}
+					>
+						Tournaments
 					</a>
 					<div class="border-t border-black"></div>
 					<a

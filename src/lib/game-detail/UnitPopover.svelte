@@ -13,6 +13,7 @@
 	// and the save carries no unit history of any kind, so unlike the city card
 	// there is no per-turn zone to split off — the whole card is one vintage,
 	// which is why it has no turn input.
+	import MapLockHint from "./MapLockHint.svelte";
 	import type { cloudApi } from "$lib/api-cloud";
 	import {
 		archetypeSpriteKey,
@@ -358,7 +359,7 @@
 						title="Unlock">✕</button
 					>
 				{:else}
-					<p class="text-[10px] italic text-muted">Right-click to lock</p>
+					<p class="text-[10px] italic text-muted"><MapLockHint /></p>
 				{/if}
 			</div>
 		</header>

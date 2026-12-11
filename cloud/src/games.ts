@@ -3412,11 +3412,11 @@ export async function handleGameDetail(
 	// per-cookie entry, so both reach it.
 	//
 	// The response cannot carry the attempt's result. It carries
-	// `momentum_summary_pending` instead, and the Overview tab asks
-	// GET /v1/games/:id/momentum-summary for the result. The attempt can still
-	// refuse after the response is sent: the off switch, a curve too short to
-	// score, the claim and the AI ledger are all checked inside it. So the flag
-	// says only that an attempt may be running.
+	// `momentum_summary_pending` instead, and game detail's momentum chart
+	// (GameMomentum.svelte) asks GET /v1/games/:id/momentum-summary for the
+	// result. The attempt can still refuse after the response is sent: the off
+	// switch, a curve too short to score, the claim and the AI ledger are all
+	// checked inside it. So the flag says only that an attempt may be running.
 	const roster = (parsed as { player_roster?: { is_human?: boolean }[] })
 		.player_roster;
 	const summaryPending =

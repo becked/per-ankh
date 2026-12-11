@@ -5,6 +5,7 @@
 	import SlotTimezoneCell from "$lib/tournament/SlotTimezoneCell.svelte";
 	import SlotUsernameCell from "$lib/tournament/SlotUsernameCell.svelte";
 	import SlotPickerPopover from "$lib/tournament/SlotPickerPopover.svelte";
+	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
 	import { formatRecord } from "$lib/utils/formatting";
 
 	let {
@@ -196,165 +197,173 @@
 	{#if standings.length === 0}
 		<p class="text-xs text-tan opacity-70">No slots yet.</p>
 	{:else}
-		<table class="w-full text-xs text-tan">
-			<thead>
-				<tr class="border-b border-black text-left">
-					<th class="py-1 pr-2">#</th>
-					<th class="py-1 pr-2">Player</th>
-					{#if showZone}
+		<!-- Its own sideways scroll on a phone: the tiebreak columns are wider
+		     than the screen, and the page around it should not scroll with
+		     them. Phone only, because a scroll box clips the admin's inline
+		     username dropdown (UserAutocomplete), which isn't portaled. -->
+		<div class="max-sm:overflow-x-auto">
+			<table class="w-full text-xs text-tan">
+				<thead>
+					<tr class="border-b border-black text-left">
+						<th class="py-1 pr-2">#</th>
+						<th class="py-1 pr-2">Player</th>
+						{#if showZone}
+							<th
+								class="py-1 pr-2 text-right"
+								title="Timezone the scheduling DM will print — the player's account zone when they have set one, else the seat's own"
+								>Zone</th
+							>
+						{/if}
+						<th class="py-1 pr-2 text-right">W-L</th>
 						<th
 							class="py-1 pr-2 text-right"
-							title="Timezone the scheduling DM will print — the player's account zone when they have set one, else the seat's own"
-							>Zone</th
+							title="Buchholz cut-1 (strength of schedule)">Buchholz</th
 						>
-					{/if}
-					<th class="py-1 pr-2 text-right">W-L</th>
-					<th
-						class="py-1 pr-2 text-right"
-						title="Buchholz cut-1 (strength of schedule)">Buchholz</th
-					>
-					<th
-						class="py-1 pr-2 text-right"
-						title="Opponents' Buchholz (depth of schedule)"
-						>Opponents Strength</th
-					>
-					<th class="py-1 text-right" title="Cumulative running win total"
-						>Cumulative</th
-					>
-				</tr>
-			</thead>
-			<tbody>
-				{#each standings as s (s.slot_id)}
-					<tr
-						class="border-b border-black border-opacity-30 last:border-0"
-						class:opacity-60={s.status === "eliminated" || s.withdrawn}
-					>
-						<td class="py-1 pr-2 font-mono">{s.rank}</td>
-						<td class="py-1 pr-2">
-							<!-- The name links to the claiming player's profile; the avatar
+						<th
+							class="py-1 pr-2 text-right"
+							title="Opponents' Buchholz (depth of schedule)"
+							>Opponents Strength</th
+						>
+						<th class="py-1 text-right" title="Cumulative running win total"
+							>Cumulative</th
+						>
+					</tr>
+				</thead>
+				<tbody>
+					{#each standings as s (s.slot_id)}
+						<tr
+							class="border-b border-black border-opacity-30 last:border-0"
+							class:opacity-60={s.status === "eliminated" || s.withdrawn}
+						>
+							<td class="py-1 pr-2 font-mono">{s.rank}</td>
+							<td class="py-1 pr-2">
+								<!-- The name links to the claiming player's profile; the avatar
 							     doesn't. The admin row renders its name inside the substitute
 							     editor, which can't sit inside an anchor, so linking the avatar
 							     too would mean two adjacent links to one profile on that row
 							     and a different link target between admin and non-admin rows of
 							     the same table. -->
-							<span class="flex items-center gap-1">
-								<PlayerAvatar avatarUrl={s.avatar_url} size={15} />
-								{#if isViewerAdmin && onSubstitute}
-									<SlotUsernameCell
-										slotId={s.slot_id}
-										userId={s.user_id}
-										slug={s.slug}
-										username={s.display_name}
-										handle={s.discord_username}
-										disabled={busy}
-										onSubstitute={(u, userId) =>
-											onSubstitute(s.slot_id, u, userId)}
-									/>
-								{:else}
-									<ProfileLink
-										userId={s.user_id}
-										slug={s.slug}
-										class="hover:underline"
-									>
-										<span class:line-through={s.withdrawn}>{slotLabel(s)}</span>
-									</ProfileLink>
-								{/if}
-								{#if s.withdrawn}
-									<!-- Withdrawn takes display precedence over the W/L-derived
+								<span class="flex items-center gap-1">
+									<PlayerAvatar avatarUrl={s.avatar_url} size={15} />
+									{#if isViewerAdmin && onSubstitute}
+										<SlotUsernameCell
+											slotId={s.slot_id}
+											userId={s.user_id}
+											slug={s.slug}
+											username={s.display_name}
+											handle={s.discord_username}
+											disabled={busy}
+											onSubstitute={(u, userId) =>
+												onSubstitute(s.slot_id, u, userId)}
+										/>
+									{:else}
+										<ProfileLink
+											userId={s.user_id}
+											slug={s.slug}
+											class="hover:underline {COARSE_TAP_TARGET}"
+										>
+											<span class:line-through={s.withdrawn}
+												>{slotLabel(s)}</span
+											>
+										</ProfileLink>
+									{/if}
+									{#if s.withdrawn}
+										<!-- Withdrawn takes display precedence over the W/L-derived
 									     status: a withdrawn player is out regardless of record. -->
-									<span
-										class="rounded border border-black border-opacity-40 px-1 text-[10px] uppercase leading-tight opacity-70"
-										title="Withdrawn by an admin — excluded from future rounds"
-									>
-										WD
-									</span>
-								{:else}
-									<span
-										class="text-orange"
-										class:opacity-50={s.status === "active"}
-										title={statusTitle(s.status)}
-									>
-										{statusBadge(s.status)}
-									</span>
-								{/if}
-								{#if isViewerAdmin && ((onWithdraw && onReinstate) || onSwap || onAddMatch)}
-									<span class="ml-auto inline-flex items-center gap-1">
-										{#if onSwap && !s.withdrawn}
-											{@const eligible = isSwapEligible(s)}
-											<SlotPickerPopover
-												candidates={eligible ? swapCandidatesFor(s) : []}
-												disabled={busy}
-												actionLabel="Swap"
-												ariaLabel="Swap with player"
-												ineligibleReason={eligible
-													? null
-													: "Can't swap — already has a result this phase"}
-												titleEnabled="Swap this player's seat with another same-division pending player"
-												titleEmpty="No swap-eligible players (others have results this round)"
-												onSelect={(otherSlotId) =>
-													onSwap?.(s.slot_id, otherSlotId)}
-											/>
-										{/if}
-										{#if onAddMatch && isPairEligible(s)}
-											<SlotPickerPopover
-												candidates={pairCandidatesFor(s)}
-												disabled={busy}
-												actionLabel="Pair"
-												ariaLabel="Pair against player"
-												titleEnabled="Add a match to the open round between this player and a picked partner"
-												titleEmpty="No other unpaired active players in this division"
-												onSelect={(otherSlotId) =>
-													onAddMatch?.(s.slot_id, otherSlotId)}
-											/>
-										{/if}
-										{#if onWithdraw && onReinstate}
-											{#if s.withdrawn}
-												<button
-													type="button"
-													class="rounded border border-black border-opacity-50 px-1.5 text-[10px] text-tan opacity-60 transition-opacity hover:opacity-100 disabled:opacity-30"
+										<span
+											class="rounded border border-black border-opacity-40 px-1 text-[10px] uppercase leading-tight opacity-70"
+											title="Withdrawn by an admin — excluded from future rounds"
+										>
+											WD
+										</span>
+									{:else}
+										<span
+											class="text-orange"
+											class:opacity-50={s.status === "active"}
+											title={statusTitle(s.status)}
+										>
+											{statusBadge(s.status)}
+										</span>
+									{/if}
+									{#if isViewerAdmin && ((onWithdraw && onReinstate) || onSwap || onAddMatch)}
+										<span class="ml-auto inline-flex items-center gap-1">
+											{#if onSwap && !s.withdrawn}
+												{@const eligible = isSwapEligible(s)}
+												<SlotPickerPopover
+													candidates={eligible ? swapCandidatesFor(s) : []}
 													disabled={busy}
-													onclick={() => onReinstate(s.slot_id)}
-													title="Reinstate this player (takes effect from the next round)"
-												>
-													Reinstate
-												</button>
-											{:else}
-												<button
-													type="button"
-													class="rounded border border-black border-opacity-50 px-1.5 text-[10px] text-tan opacity-60 transition-opacity hover:opacity-100 disabled:opacity-30"
-													disabled={busy}
-													onclick={() => onWithdraw(s.slot_id)}
-													title="Withdraw this player — removes them from all future rounds"
-												>
-													Withdraw
-												</button>
+													actionLabel="Swap"
+													ariaLabel="Swap with player"
+													ineligibleReason={eligible
+														? null
+														: "Can't swap — already has a result this phase"}
+													titleEnabled="Swap this player's seat with another same-division pending player"
+													titleEmpty="No swap-eligible players (others have results this round)"
+													onSelect={(otherSlotId) =>
+														onSwap?.(s.slot_id, otherSlotId)}
+												/>
 											{/if}
-										{/if}
-									</span>
-								{/if}
-							</span>
-						</td>
-						{#if showZone}
-							<td class="py-1 pr-2 text-right">
-								<SlotTimezoneCell
-									resolved={s.timezone}
-									seatZone={s.slot_timezone}
-									disabled={busy}
-									onSave={(zone) => onSetTimezone?.(s.slot_id, zone)}
-								/>
+											{#if onAddMatch && isPairEligible(s)}
+												<SlotPickerPopover
+													candidates={pairCandidatesFor(s)}
+													disabled={busy}
+													actionLabel="Pair"
+													ariaLabel="Pair against player"
+													titleEnabled="Add a match to the open round between this player and a picked partner"
+													titleEmpty="No other unpaired active players in this division"
+													onSelect={(otherSlotId) =>
+														onAddMatch?.(s.slot_id, otherSlotId)}
+												/>
+											{/if}
+											{#if onWithdraw && onReinstate}
+												{#if s.withdrawn}
+													<button
+														type="button"
+														class="rounded border border-black border-opacity-50 px-1.5 text-[10px] text-tan opacity-60 transition-opacity hover:opacity-100 disabled:opacity-30"
+														disabled={busy}
+														onclick={() => onReinstate(s.slot_id)}
+														title="Reinstate this player (takes effect from the next round)"
+													>
+														Reinstate
+													</button>
+												{:else}
+													<button
+														type="button"
+														class="rounded border border-black border-opacity-50 px-1.5 text-[10px] text-tan opacity-60 transition-opacity hover:opacity-100 disabled:opacity-30"
+														disabled={busy}
+														onclick={() => onWithdraw(s.slot_id)}
+														title="Withdraw this player — removes them from all future rounds"
+													>
+														Withdraw
+													</button>
+												{/if}
+											{/if}
+										</span>
+									{/if}
+								</span>
 							</td>
-						{/if}
-						<td class="py-1 pr-2 text-right font-mono">
-							{formatRecord(s.wins, s.losses)}
-						</td>
-						<td class="py-1 pr-2 text-right font-mono">{s.buchholz_cut1}</td>
-						<td class="py-1 pr-2 text-right font-mono"
-							>{s.opponents_buchholz}</td
-						>
-						<td class="py-1 text-right font-mono">{s.cumulative}</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
+							{#if showZone}
+								<td class="py-1 pr-2 text-right">
+									<SlotTimezoneCell
+										resolved={s.timezone}
+										seatZone={s.slot_timezone}
+										disabled={busy}
+										onSave={(zone) => onSetTimezone?.(s.slot_id, zone)}
+									/>
+								</td>
+							{/if}
+							<td class="py-1 pr-2 text-right font-mono">
+								{formatRecord(s.wins, s.losses)}
+							</td>
+							<td class="py-1 pr-2 text-right font-mono">{s.buchholz_cut1}</td>
+							<td class="py-1 pr-2 text-right font-mono"
+								>{s.opponents_buchholz}</td
+							>
+							<td class="py-1 text-right font-mono">{s.cumulative}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
 	{/if}
 </section>

@@ -15,6 +15,7 @@
 	import type { PlayedGamesRow } from "$lib/api-cloud";
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
+	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
 	import Panel from "$lib/ui/Panel.svelte";
 
 	let {
@@ -49,9 +50,11 @@
 					<ProfileLink
 						userId={player.user_id}
 						slug={player.slug}
-						class="relative z-20 min-w-0 flex-1 truncate text-tan transition-colors hover:text-orange"
+						class="relative z-20 min-w-0 flex-1 text-tan transition-colors hover:text-orange {COARSE_TAP_TARGET}"
 					>
-						{player.display_name}
+						<!-- Truncated on a span: a touch pointer makes the link a flex box,
+						     which draws no ellipsis for its own text. -->
+						<span class="block truncate">{player.display_name}</span>
 					</ProfileLink>
 					<span class="shrink-0 font-bold text-bright">{player.total}</span>
 				</li>

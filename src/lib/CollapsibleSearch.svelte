@@ -1,10 +1,13 @@
 <script lang="ts">
-	// A search control that collapses to a single icon and expands to an inline
-	// input when clicked — the same interaction as the app header's game search
-	// (CloudHeader/HeaderGameSearch), but as a plain value filter rather than a
-	// navigational lookup. It collapses again on Escape or when focus leaves while
-	// empty; a non-empty term always stays expanded so an active filter is never
-	// hidden behind the icon.
+	// A filter's search field that collapses to a single icon and expands to an
+	// inline input when clicked. It collapses again on Escape or when focus
+	// leaves while empty. A non-empty term always stays expanded, so an active
+	// filter is never hidden behind the icon.
+	//
+	// The header's phone search (CloudHeader) also opens from an icon, but it
+	// is a separate control because its close rule is the opposite. It looks a
+	// game or a player up and navigates, so it closes once a result navigates
+	// and on its Close button, whatever its term.
 	import SearchInput from "$lib/SearchInput.svelte";
 
 	let {

@@ -4,6 +4,7 @@
 	import type { PlayedGamesRow } from "$lib/api-cloud";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
+	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
 	import { cognomenName } from "$lib/utils/formatting";
 	import { pendingUrlOnThisPath } from "$lib/utils/pending-url";
@@ -587,7 +588,7 @@
 											slug={u.slug}
 											class="flex items-center gap-1.5 font-semibold {you
 												? 'text-orange'
-												: 'text-gray-200'} transition-colors hover:text-orange"
+												: 'text-gray-200'} transition-colors hover:text-orange {COARSE_TAP_TARGET}"
 										>
 											<img
 												src={u.avatar_url}

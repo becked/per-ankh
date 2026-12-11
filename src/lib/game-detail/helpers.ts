@@ -1092,6 +1092,39 @@ export function leadPlayerId(
 }
 
 /**
+ * The uploader's seat and the seat a game's views lead with, from the whole
+ * game. GameTab hands both to its tabs, and a game's phone recap leads its
+ * momentum chart with the second (#454).
+ *
+ * The uploader's seat is the one `uploader_player_index` names, with
+ * `uploader_nation` the raw pick beside it. Not `user_nation`, which the Worker
+ * COALESCEs to the first human for display and so never reads as "nobody
+ * claimed a seat". The save owner's seat carries the lead when the upload
+ * claimed none; only blobs at PARSER_VERSION 2.27.0+ record it, and
+ * {@link leadPlayerId} falls through to the lowest human seat for the rest.
+ */
+export function gameSeatIds(
+	game: Pick<FullGameData, "player_roster"> & {
+		uploader_player_index?: number | null;
+		uploader_nation?: string | null;
+	},
+	players: DetailPlayer[],
+): { uploaderPlayerId: number | null; leadPlayerId: number | null } {
+	const uploaderPlayerId =
+		uploaderPlayer(
+			players,
+			game.uploader_player_index ?? null,
+			game.uploader_nation ?? null,
+		)?.playerId ?? null;
+	const saveOwnerPlayerId =
+		game.player_roster.find((p) => p.is_save_owner)?.player_index ?? null;
+	return {
+		uploaderPlayerId,
+		leadPlayerId: leadPlayerId(players, uploaderPlayerId, saveOwnerPlayerId),
+	};
+}
+
+/**
  * Canonical per-player display order for the detail tabs: the seat the view
  * leads with ({@link leadPlayerId}) first, then the rest in their existing
  * order.

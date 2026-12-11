@@ -29,6 +29,23 @@ export const DESTRUCTIVE_BTN =
 export const DESTRUCTIVE_FILLED_BTN =
 	"rounded bg-brown px-4 py-2 text-sm font-bold text-tan transition-colors hover:bg-brown/80 disabled:cursor-not-allowed disabled:opacity-50";
 
+// A link or button in a dense row, at least 24px tall under a touch pointer
+// (#454). A mouse keeps the row's density. Used by:
+// - the match rows' profile, map and stream links, and the sort bar over
+//   the phone's match cards
+// - the stats records and Explore's result rows
+// - the profile's games table and the /players ladder
+// - the Swiss and championship standings and the tournament Slots list,
+//   admin rows included (SlotUsernameCell)
+// - the Swiss flow's advanced and eliminated chips, and the phone round
+//   list's (SwissRoundList)
+// - the tournament admins list
+// - the home season boards and the featured videos' uploader
+// - the challenge page's creator and leaderboard
+// - the screenshot and guide moderation queues
+export const COARSE_TAP_TARGET =
+	"pointer-coarse:inline-flex pointer-coarse:min-h-6 pointer-coarse:items-center";
+
 export const INPUT_CLASS =
 	"rounded border border-input bg-surface-raised p-1.5 focus:border-input-focus focus:outline-none";
 
@@ -72,16 +89,22 @@ export const SUNKEN_TRAY_CLASS =
 	"mb-4 flex w-fit flex-wrap items-center rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
 
 // The chip bar a Tabs.List sits in. Game detail's analysis tabs, StatsView's
-// categories, the profile's tabs, the tournament stats tabs, and /account and
+// categories, the profile's tabs, the tournament stats tabs, the round bar
+// over a tournament's bracket views on a phone (RoundPager), and /account and
 // /admin, which centre it with mx-auto. The route skeletons draw the same bar
 // while those pages load.
-export const TAB_BAR_CLASS = `${SUNKEN_TRAY_CLASS} gap-1`;
+//
+// On a phone the bar is one row that scrolls sideways rather than wrapping
+// to four rows above the content. Its chips don't shrink, which is why
+// TAB_CHIP_CLASS holds its label to one line.
+export const TAB_BAR_CLASS = `${SUNKEN_TRAY_CLASS} gap-1 max-sm:max-w-full max-sm:flex-nowrap max-sm:overflow-x-auto`;
 
 // One chip on a TAB_BAR_CLASS bar, without a state: the shape TAB_TRIGGER_CLASS
 // adds its states to, and the one the profile skeleton lights by hand.
 // TabBarSkeleton ($lib/ui/TabBarSkeleton.svelte) draws its blank chips at this
 // class's height. Update it when the padding or type size changes.
-export const TAB_CHIP_CLASS = "rounded px-3 py-1.5 text-sm font-bold text-tan";
+export const TAB_CHIP_CLASS =
+	"shrink-0 whitespace-nowrap rounded px-3 py-1.5 text-sm font-bold text-tan";
 
 // A Tabs.Trigger on a TAB_BAR_CLASS bar. Off sits at `surface`, on fills to
 // the step above it.
@@ -124,6 +147,12 @@ export const SITE_STRIP_CLASS =
 export const SITE_STRIP_CLOSE_BTN =
 	"absolute right-4 top-1/2 -translate-y-1/2 px-1 text-lg leading-none text-tan opacity-60 hover:opacity-100";
 
+// Padding that keeps a box filling the viewport clear of a phone's notch and
+// home indicator (#454): the root layout's chrome and game detail's
+// full-screen phone tab.
+export const SAFE_AREA_PADDING_CLASS =
+	"pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]";
+
 // ─── The framed table ────────────────────────────────────────────────
 //
 // The framed-box table treatment the tournament match table introduced and
@@ -165,12 +194,15 @@ export const FRAMED_TABLE_ROW =
 // The frame is a flex row because the data tabs stand a filter column beside
 // the table; the table goes in a `min-w-0 flex-1 overflow-x-auto` child, and
 // a mount with no filter column keeps that child so the two read the same.
+// On a phone TABLE_FRAME_CLASS is a column, with the filters above the
+// table, because the filter column beside it left the table about 110px.
+// The inset frame holds no filter column and stays a row.
 //
 // Here rather than in $lib/game-detail/helpers because a surface outside the
 // game-detail tabs needs these four strings and not that module's baked
 // tables.
 const TABLE_FRAME_BASE = "flex gap-4 rounded-lg p-3";
-export const TABLE_FRAME_CLASS = `${TABLE_FRAME_BASE} bg-blue-gray`;
+export const TABLE_FRAME_CLASS = `${TABLE_FRAME_BASE} bg-blue-gray max-sm:flex-col`;
 // The same frame on the inset step, for a table that sits inside a Panel
 // rather than on the page: Explore's results, where the frame is a sibling of
 // the builder's PanelInset boxes across the gap and reads as one of them. Two
@@ -198,4 +230,8 @@ export const CHART_GRID_CLASS =
 //
 // A list page's row cards (/challenges, /tournaments): one a row, then two a
 // row on a wide display, each still wider than the stat row inside it needs.
-export const ROW_CARD_GRID_CLASS = "grid gap-3 @wide/page:grid-cols-2";
+// The one column is `grid-cols-1` (minmax(0, 1fr)) rather than the implicit
+// auto track, which grows to a card's longest unbroken title and pushed the
+// cards past a phone's edge.
+export const ROW_CARD_GRID_CLASS =
+	"grid grid-cols-1 gap-3 @wide/page:grid-cols-2";

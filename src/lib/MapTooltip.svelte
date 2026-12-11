@@ -1,4 +1,5 @@
 <script lang="ts">
+	import MapLockHint from "$lib/game-detail/MapLockHint.svelte";
 	import type { MapTile } from "$lib/types/MapTile";
 	import { cityName, formatEnum, nationName } from "$lib/utils/formatting";
 	import { getCivilizationColor } from "$lib/config";
@@ -245,7 +246,7 @@
 			title="Unlock">✕</button
 		>
 	{:else}
-		<p class="lock-hint">Right-click to lock</p>
+		<p class="lock-hint"><MapLockHint /></p>
 	{/if}
 </div>
 

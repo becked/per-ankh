@@ -10,6 +10,7 @@
 	// the card is three zones and nothing crosses between them: an identity
 	// header, what's true at the selected turn, and the end-of-game record —
 	// the last split into two columns, its statistics beside its territory.
+	import MapLockHint from "./MapLockHint.svelte";
 	import type { cloudApi } from "$lib/api-cloud";
 	import type { MapTile } from "$lib/types/MapTile";
 	import type { UnitInfo } from "$lib/parser/types";
@@ -532,7 +533,7 @@
 						title="Unlock">✕</button
 					>
 				{:else}
-					<p class="text-[10px] italic text-muted">Right-click to lock</p>
+					<p class="text-[10px] italic text-muted"><MapLockHint /></p>
 				{/if}
 			</div>
 		</header>

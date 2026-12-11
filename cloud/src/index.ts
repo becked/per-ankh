@@ -601,10 +601,10 @@ const ROUTES: RouteSpec[] = [
 		handler: (r, e, m) => handleGameChallengeLink(m![1], r, e),
 	},
 	{
-		// The Overview tab's poll while a momentum summary attempt may be
-		// running. Not staleTolerant: it is one read, and the session's first
-		// read runs on the primary anyway. Not sharedCache: the body depends on
-		// the session's visibility check.
+		// Game detail's momentum chart (GameMomentum.svelte) polls this while a
+		// momentum summary attempt may be running. Not staleTolerant: it is one
+		// read, and the session's first read runs on the primary anyway. Not
+		// sharedCache: the body depends on the session's visibility check.
 		method: "GET",
 		match: {
 			kind: "regex",

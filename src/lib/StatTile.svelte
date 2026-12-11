@@ -15,11 +15,16 @@
 		// string rather than a snippet, matching `label`: the line is the
 		// value's own annotation, not a slot for arbitrary markup.
 		sub?: string;
+		// Placement in the caller's grid, such as a column span.
+		class?: string;
 	}
-	let { label, icon, children, sub }: Props = $props();
+	let { label, icon, children, sub, class: className = "" }: Props = $props();
 </script>
 
-<div class="rounded p-2" style="background-color: rgb(var(--color-surface));">
+<div
+	class="rounded p-2 {className}"
+	style="background-color: rgb(var(--color-surface));"
+>
 	<p class="mb-0.5 flex items-center gap-1 text-[10px] font-bold text-gray-400">
 		{@render icon?.()}
 		{label}

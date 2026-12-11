@@ -114,7 +114,7 @@
 	<div class="flex items-stretch gap-1">
 		{#each groups as group, i (i)}
 			<div
-				class="flex h-8 items-stretch divide-x divide-tan/20 overflow-hidden {CHROME_PANEL_CLASS}"
+				class="flex h-8 shrink-0 items-stretch divide-x divide-tan/20 overflow-hidden {CHROME_PANEL_CLASS}"
 			>
 				{#each group as slot (slot.yieldType)}
 					<Tooltip.Root>

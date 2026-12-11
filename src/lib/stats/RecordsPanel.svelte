@@ -19,7 +19,11 @@
 	import { Toolbar } from "bits-ui";
 	import { resolve } from "$app/paths";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
-	import { STICKY_TOOLBAR_CLASS, TOGGLE_ITEM_CLASS } from "$lib/ui/classes";
+	import {
+		COARSE_TAP_TARGET,
+		STICKY_TOOLBAR_CLASS,
+		TOGGLE_ITEM_CLASS,
+	} from "$lib/ui/classes";
 	import CountRow from "$lib/ui/CountRow.svelte";
 	import { nationName } from "$lib/utils/formatting";
 	import { YIELD_SERIES } from "./charts/yields";
@@ -252,7 +256,7 @@
 								<li class="contents">
 									<span class="text-right text-brown">{i + 1}</span>
 									<a
-										class="flex min-w-0 items-baseline gap-1.5 truncate text-tan hover:underline"
+										class="flex min-w-0 items-baseline gap-1.5 truncate text-tan hover:underline {COARSE_TAP_TARGET}"
 										href={resolve("/games/[id]", { id: row.game_id })}
 										title="T{row.turn} of {payload.recordGames[row.game_id]
 											?.turns ?? '?'} — open the game"

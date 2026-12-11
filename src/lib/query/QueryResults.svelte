@@ -19,7 +19,11 @@
 	// names one (PLAYER_USER_ID_SQL, cloud/src/query/catalog.ts).
 
 	import ProfileLink from "$lib/ProfileLink.svelte";
-	import { TABLE_CLASS, TABLE_FRAME_INSET_CLASS } from "$lib/ui/classes";
+	import {
+		COARSE_TAP_TARGET,
+		TABLE_CLASS,
+		TABLE_FRAME_INSET_CLASS,
+	} from "$lib/ui/classes";
 	import type { CatalogSource, QueryCatalog, QueryResult } from "./types";
 	import ValueIcon from "./ValueIcon.svelte";
 	import { valueLabel, vocabularyFor } from "./vocabularies";
@@ -141,7 +145,7 @@
 										<ProfileLink
 											userId={asString(row[`${column.key}_id`])}
 											slug={asString(row[`${column.key}_slug`])}
-											class="transition-colors hover:text-orange"
+											class="transition-colors hover:text-orange {COARSE_TAP_TARGET}"
 										>
 											{row[column.key]}
 										</ProfileLink>

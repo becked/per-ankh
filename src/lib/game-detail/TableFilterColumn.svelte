@@ -23,12 +23,15 @@
 	} = $props();
 </script>
 
-<aside class="w-48 shrink-0">
+<!-- Above the table on a phone (TABLE_FRAME_CLASS), where it takes the
+     frame's width. -->
+<aside class="w-48 shrink-0 max-sm:w-full">
 	<!--
 		mt-1.5 offsets the table's leading row-gap (border-spacing-y) so the
-		first control aligns with the styled header row.
+		first control aligns with the styled header row. Above the table
+		there is no row to align with.
 	-->
-	<div class="mt-1.5 space-y-2">
+	<div class="mt-1.5 space-y-2 max-sm:mt-0">
 		<SearchInput
 			bind:value={search}
 			placeholder={searchPlaceholder}

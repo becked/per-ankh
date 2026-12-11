@@ -1427,7 +1427,7 @@ export const cloudApi = {
 			// one (issue #406). Absent until then.
 			momentum_summary?: MomentumSummary;
 			// True when this view may have started a summary attempt, which
-			// the Overview tab then polls getMomentumSummaryStatus for. Absent
+			// GameMomentum then polls getMomentumSummaryStatus for. Absent
 			// otherwise.
 			momentum_summary_pending?: boolean;
 		}

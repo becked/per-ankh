@@ -1,18 +1,34 @@
 <script lang="ts">
+	// A game's analysis view: the summary row, then the tabs.
+	//
+	// On a phone (#454) the tab bar gives way to a recap and a list: the
+	// summary row, the momentum chart of a two-human game with its written
+	// summary, then one row per tab. A row opens its tab full screen, as a
+	// shallow-routed history entry, so the browser's Back closes it.
+	import { Dialog, Tabs } from "bits-ui";
+	import { pushState, replaceState } from "$app/navigation";
+	import { page } from "$app/state";
 	import type { cloudApi } from "$lib/api-cloud";
-	import { Tabs } from "bits-ui";
+	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
 	import { formatEnum, nationName } from "$lib/utils/formatting";
 	import { mapScriptLabel } from "$lib/map-settings";
 	import { winningSeats } from "$lib/winning-team";
 	import SpriteIcon from "./SpriteIcon.svelte";
+	import GameMomentum from "./GameMomentum.svelte";
 	import GameTab from "./GameTab.svelte";
+	import { gameSeatIds, resolveGamePlayers } from "./helpers";
 	import {
 		GameTabState,
 		gameTabs,
 		resolveTabId,
 		setGameTabState,
+		type GameTabId,
 	} from "./game-tabs.svelte";
-	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
+	import {
+		SAFE_AREA_PADDING_CLASS,
+		TAB_BAR_CLASS,
+		TAB_TRIGGER_CLASS,
+	} from "$lib/ui/classes";
 
 	let { game }: { game: Awaited<ReturnType<typeof cloudApi.getGame>> } =
 		$props();
@@ -25,16 +41,24 @@
 
 	let activeTab = $state<string>("overview");
 
+	const phone = $derived(phoneLayout.current);
+
 	// Deep-link the active tab via the URL hash (#military), so a reload or a
 	// shared link restores the tab instead of falling back to Overview. The
 	// hash isn't sent to the server, so SSR renders Overview and the client
 	// switches on mount (one frame); a clean, non-history-polluting replaceState
-	// keeps the URL in sync as the user changes tabs.
+	// keeps the URL in sync as the user changes tabs. On a phone a hash opens
+	// its tab full screen (`linkedTab` below).
 	$effect(() => {
 		const fromHash = window.location.hash.replace(/^#/, "");
-		if (fromHash) activeTab = resolveTabId(fromHash);
+		if (fromHash) {
+			activeTab = resolveTabId(fromHash);
+			linkedTab = activeTab;
+		}
 	});
 	$effect(() => {
+		// The phone's open tab owns the hash through its history entries.
+		if (phone) return;
 		const target = activeTab === "overview" ? "" : `#${activeTab}`;
 		if (window.location.hash !== target) {
 			history.replaceState(
@@ -44,6 +68,39 @@
 			);
 		}
 	});
+
+	// ─── The phone's full-screen tab ──────────────────────────────────
+	// The tab a phone has open, or null for the recap and its list. One the
+	// list opened rides on its history entry (page.state); one a shared link
+	// opened has no entry of its own, so it is held here until closed.
+	let linkedTab = $state<string | null>(null);
+	const pushedTab = $derived(
+		(page.state as { gameTab?: string }).gameTab ?? null,
+	);
+	const openTabId = $derived(phone ? (pushedTab ?? linkedTab) : null);
+	const openTab = $derived(tabs.find((t) => t.id === openTabId) ?? null);
+
+	function openPhoneTab(id: GameTabId): void {
+		activeTab = id;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the page's own path, already resolved; only the hash changes
+		pushState(`${page.url.pathname}${page.url.search}#${id}`, {
+			gameTab: id,
+		});
+	}
+
+	function closePhoneTab(): void {
+		if (pushedTab !== null) {
+			history.back();
+			return;
+		}
+		linkedTab = null;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the page's own path, already resolved; only the hash is dropped
+		replaceState(`${page.url.pathname}${page.url.search}`, {});
+	}
+
+	// The recap's momentum chart leads with the seat the tabs lead with.
+	const players = $derived(resolveGamePlayers(game));
+	const leadPlayerId = $derived(gameSeatIds(game, players).leadPlayerId);
 
 	// ─── Derived display values ───────────────────────────────────────
 	// Source of truth is the games row's user_nation, which the cloud Worker
@@ -211,26 +268,99 @@
 	</div>
 </div>
 
-<!-- Tabs -->
-<Tabs.Root bind:value={activeTab}>
-	<!-- Tab Navigation -->
-	<Tabs.List class={TAB_BAR_CLASS}>
-		{#each tabs as tab (tab.id)}
-			<Tabs.Trigger value={tab.id} class={TAB_TRIGGER_CLASS}
-				>{tab.label}</Tabs.Trigger
-			>
-		{/each}
-	</Tabs.List>
+{#if phone}
+	<GameMomentum
+		{players}
+		{leadPlayerId}
+		totalTurns={gameDetails.total_turns}
+		playerHistory={game.player_history}
+		allYields={game.yield_history}
+		cities={game.city_statistics.cities}
+		tileOwnershipHistory={game.tile_ownership_history}
+		eventLogs={game.event_logs}
+		momentumSummary={game.momentum_summary ?? null}
+		momentumSummaryPending={game.momentum_summary_pending ?? false}
+	/>
 
-	{#each tabs as tab (tab.id)}
-		<!-- A size container, so a tab's grid adds columns from the width it
+	<nav
+		class="divide-y divide-black overflow-hidden rounded-lg bg-surface"
+		aria-label="Analysis"
+	>
+		{#each tabs as tab (tab.id)}
+			<button
+				type="button"
+				class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-bold text-tan transition-colors hover:bg-surface-hover"
+				onclick={() => openPhoneTab(tab.id)}
+			>
+				<span class="flex w-5 flex-none justify-center">
+					<SpriteIcon
+						category={tab.icon.category}
+						value={tab.icon.value}
+						size={20}
+						alt=""
+					/>
+				</span>
+				<span class="flex-1">{tab.label}</span>
+				<span class="text-tan opacity-60" aria-hidden="true">›</span>
+			</button>
+		{/each}
+	</nav>
+
+	<Dialog.Root
+		open={openTab !== null}
+		onOpenChange={(o) => {
+			if (!o) closePhoneTab();
+		}}
+	>
+		<Dialog.Portal>
+			<Dialog.Content
+				class="fixed inset-0 z-40 flex flex-col bg-blue-gray {SAFE_AREA_PADDING_CLASS}"
+			>
+				{#if openTab}
+					<header
+						class="flex shrink-0 items-center gap-2 border-b-[3px] border-black px-2 py-2"
+					>
+						<button
+							type="button"
+							class="flex items-center gap-1 rounded px-2 py-1 text-sm font-bold text-tan transition-colors hover:text-orange"
+							onclick={closePhoneTab}
+						>
+							<span aria-hidden="true">‹</span>
+							Back
+						</button>
+						<Dialog.Title class="truncate text-lg font-bold text-tan">
+							{openTab.label}
+						</Dialog.Title>
+					</header>
+					<div class="tab-pane min-h-0 flex-1 overflow-y-auto p-4 @container">
+						<GameTab {game} tab={openTab.id} />
+					</div>
+				{/if}
+			</Dialog.Content>
+		</Dialog.Portal>
+	</Dialog.Root>
+{:else}
+	<!-- Tabs -->
+	<Tabs.Root bind:value={activeTab}>
+		<!-- Tab Navigation -->
+		<Tabs.List class={TAB_BAR_CLASS}>
+			{#each tabs as tab (tab.id)}
+				<Tabs.Trigger value={tab.id} class={TAB_TRIGGER_CLASS}
+					>{tab.label}</Tabs.Trigger
+				>
+			{/each}
+		</Tabs.List>
+
+		{#each tabs as tab (tab.id)}
+			<!-- A size container, so a tab's grid adds columns from the width it
 		     actually has (`@wide:`): only the full track of a wide display
 		     gives it that much. -->
-		<Tabs.Content value={tab.id} class="tab-pane min-h-[400px] @container">
-			<GameTab {game} tab={tab.id} />
-		</Tabs.Content>
-	{/each}
-</Tabs.Root>
+			<Tabs.Content value={tab.id} class="tab-pane min-h-[400px] @container">
+				<GameTab {game} tab={tab.id} />
+			</Tabs.Content>
+		{/each}
+	</Tabs.Root>
+{/if}
 
 <style>
 	/* Custom fade-in animation for tab switching */

@@ -1,5 +1,9 @@
 <script lang="ts">
 	import PageLayout from "$lib/ui/PageLayout.svelte";
+	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
+
+	// A phone shows one section card under the switch that picks it (#454).
+	const phone = $derived(phoneLayout.current);
 </script>
 
 <!--
@@ -25,7 +29,10 @@
 		</div>
 
 		<div class="mb-3 h-16 rounded-lg bg-surface"></div>
-		{#each Array.from({ length: 2 }, (_, i) => i) as i (i)}
+		{#if phone}
+			<div class="mb-3 h-8 rounded-lg bg-surface"></div>
+		{/if}
+		{#each Array.from({ length: phone ? 1 : 2 }, (_, i) => i) as i (i)}
 			<div class="mb-3 rounded-lg bg-surface p-4">
 				<!-- 48px: the card's view toggle is 32px tall, and the row adds
 				     py-2 around it. -->

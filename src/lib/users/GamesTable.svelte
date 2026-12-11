@@ -27,6 +27,7 @@
 	import Select from "$lib/ui/Select.svelte";
 	import type { SelectOption } from "$lib/ui/types";
 	import {
+		COARSE_TAP_TARGET,
 		FRAMED_TABLE_ROW,
 		FRAMED_TABLE_TD,
 		FRAMED_TABLE_TH,
@@ -421,7 +422,7 @@
 												<ProfileLink
 													userId={selfSeat.user_id}
 													slug={selfSeat.slug}
-													class="flex min-w-0 items-center gap-1 hover:underline"
+													class="flex min-w-0 items-center gap-1 hover:underline {COARSE_TAP_TARGET}"
 												>
 													{#if selfSeat.is_human}
 														<PlayerAvatar
@@ -479,7 +480,7 @@
 												<ProfileLink
 													userId={opponent.user_id}
 													slug={opponent.slug}
-													class="flex min-w-0 items-center gap-1 hover:underline"
+													class="flex min-w-0 items-center gap-1 hover:underline {COARSE_TAP_TARGET}"
 												>
 													{#if opponent.is_human}
 														<PlayerAvatar
@@ -508,7 +509,7 @@
 									     neither a name nor map data to label it with. -->
 									<a
 										href={resolve("/games/[id]", { id: game.game_id })}
-										class="text-xs opacity-75 hover:underline"
+										class="text-xs opacity-75 hover:underline {COARSE_TAP_TARGET}"
 									>
 										{subtext || "View game"}
 									</a>

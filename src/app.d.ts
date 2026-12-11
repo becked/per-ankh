@@ -9,7 +9,13 @@ declare namespace App {
 		signInReason?: string;
 	}
 	// interface Locals {}
-	// interface PageData {}
+	interface PageData {
+		// The server's pick of the phone layout, from the root
+		// +layout.server.ts. Read it through phoneLayout
+		// ($lib/ui/phone-layout.svelte), which hands over to the width once
+		// the page hydrates.
+		phoneHint?: boolean;
+	}
 	// interface PageState {}
 	// interface Platform {}
 }

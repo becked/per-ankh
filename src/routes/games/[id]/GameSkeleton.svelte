@@ -7,6 +7,7 @@
 	import type { RouteId } from "$app/types";
 	import TabBarSkeleton from "$lib/ui/TabBarSkeleton.svelte";
 	import PageLayout from "$lib/ui/PageLayout.svelte";
+	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
 
 	let { routeId }: { routeId: RouteId | null } = $props();
 </script>
@@ -42,8 +43,9 @@
 					<div class="mb-4 h-80 rounded-lg bg-surface"></div>
 				{/each}
 			{:else}
-				<!-- The analyst view: GameDetailView's summary row, its tab bar,
-				     and the tab pane's minimum height. -->
+				<!-- The analyst view: GameDetailView's summary row, then its tab
+				     bar and the tab pane's minimum height, or on a phone the list
+				     of tabs. -->
 				<div class="mb-6 rounded-lg bg-surface p-4">
 					<div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
 						{#each Array.from({ length: 5 }, (_, i) => i) as i (i)}
@@ -51,8 +53,18 @@
 						{/each}
 					</div>
 				</div>
-				<TabBarSkeleton />
-				<div class="h-[400px] rounded-lg bg-surface"></div>
+				{#if phoneLayout.current}
+					<div
+						class="divide-y divide-black overflow-hidden rounded-lg bg-surface"
+					>
+						{#each Array.from({ length: 13 }, (_, i) => i) as i (i)}
+							<div class="h-11"></div>
+						{/each}
+					</div>
+				{:else}
+					<TabBarSkeleton />
+					<div class="h-[400px] rounded-lg bg-surface"></div>
+				{/if}
 			{/if}
 		</PageLayout>
 	</div>

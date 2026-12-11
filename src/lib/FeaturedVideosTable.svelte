@@ -16,7 +16,7 @@
 	import type { FeaturedVideo } from "$lib/api-cloud";
 	import { videoKey } from "$lib/featured-videos.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
-	import { ROW_ACTION_BTN } from "$lib/ui/classes";
+	import { COARSE_TAP_TARGET, ROW_ACTION_BTN } from "$lib/ui/classes";
 	import { formatDate, platformLabel } from "$lib/utils/formatting";
 
 	let {
@@ -100,7 +100,7 @@
 										<ProfileLink
 											userId={video.user_id}
 											slug={video.slug}
-											class="hover:underline"
+											class="hover:underline {COARSE_TAP_TARGET}"
 										>
 											{video.display_name}
 										</ProfileLink>

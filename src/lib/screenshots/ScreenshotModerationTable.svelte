@@ -24,7 +24,11 @@
 	} from "$lib/api-cloud";
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import { screenshotReportReasonLabel } from "$lib/screenshots/report-reasons";
-	import { ROW_ACTION_BTN, ROW_QUIET_ACTION_BTN } from "$lib/ui/classes";
+	import {
+		COARSE_TAP_TARGET,
+		ROW_ACTION_BTN,
+		ROW_QUIET_ACTION_BTN,
+	} from "$lib/ui/classes";
 	import { confirmDialog } from "$lib/ui/confirm";
 	import StarMark from "$lib/ui/StarMark.svelte";
 	import { toast } from "$lib/ui/toast";
@@ -167,7 +171,7 @@
 				<ProfileLink
 					userId={shot.uploader.user_id}
 					slug={shot.uploader.slug}
-					class="font-bold hover:underline"
+					class="font-bold hover:underline {COARSE_TAP_TARGET}"
 				>
 					{shot.uploader.display_name ?? "Unknown"}
 				</ProfileLink>
@@ -205,7 +209,7 @@
 								— <ProfileLink
 									userId={report.reporter.user_id}
 									slug={report.reporter.slug}
-									class="hover:underline"
+									class="hover:underline {COARSE_TAP_TARGET}"
 								>
 									{report.reporter.display_name ?? "Unknown"}
 								</ProfileLink>, {formatDate(report.created_at)}

@@ -22,6 +22,7 @@
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import { confirmDialog } from "$lib/ui/confirm";
 	import {
+		COARSE_TAP_TARGET,
 		DESTRUCTIVE_BTN,
 		INPUT_CLASS,
 		PRIMARY_BTN,
@@ -233,7 +234,7 @@
 						<ProfileLink
 							userId={challenge.creator.user_id}
 							slug={challenge.creator.slug}
-							class="hover:underline"
+							class="hover:underline {COARSE_TAP_TARGET}"
 						>
 							<span class="font-bold text-tan"
 								>{challenge.creator.display_name}</span
@@ -416,7 +417,7 @@
 														<ProfileLink
 															userId={row.user.user_id}
 															slug={row.user.slug}
-															class="hover:underline"
+															class="hover:underline {COARSE_TAP_TARGET}"
 														>
 															{row.user.display_name}
 														</ProfileLink>

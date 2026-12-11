@@ -443,7 +443,7 @@
 							{/if}
 						</span>
 						<span class="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-							<span class="flex items-center gap-1.5">
+							<span class="flex min-w-0 items-center gap-1.5">
 								{#if natA}
 									<SpriteIcon
 										category="crests"
@@ -452,12 +452,14 @@
 										alt={nationName(natA)}
 									/>
 								{/if}
-								<span class="font-bold {wonA ? 'text-orange' : 'text-tan'}">
+								<span
+									class="truncate font-bold {wonA ? 'text-orange' : 'text-tan'}"
+								>
 									{a.slot_a_display_name ?? "—"}
 								</span>
 							</span>
 							<span class="text-xs text-muted">v</span>
-							<span class="flex items-center gap-1.5">
+							<span class="flex min-w-0 items-center gap-1.5">
 								{#if natB}
 									<SpriteIcon
 										category="crests"
@@ -466,7 +468,9 @@
 										alt={nationName(natB)}
 									/>
 								{/if}
-								<span class="font-bold {wonB ? 'text-orange' : 'text-tan'}">
+								<span
+									class="truncate font-bold {wonB ? 'text-orange' : 'text-tan'}"
+								>
 									{a.slot_b_display_name ?? "—"}
 								</span>
 							</span>
