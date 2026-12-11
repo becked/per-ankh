@@ -388,9 +388,9 @@ describe("championship predictions", () => {
 				)
 			).tournament.has_predictions;
 		expect(await hasPredictions()).toBe(false);
-		expect(
-			(await pickChampion(t, await makeUser(), m.slot_a_id)).status,
-		).toBe(204);
+		expect((await pickChampion(t, await makeUser(), m.slot_a_id)).status).toBe(
+			204,
+		);
 		expect(await hasPredictions()).toBe(true);
 	});
 

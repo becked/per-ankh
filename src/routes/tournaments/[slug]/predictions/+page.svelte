@@ -18,11 +18,13 @@
 		roundTitle,
 	} from "$lib/tournament/championship-rounds";
 	import {
+		isMatchParticipant,
 		matchSlotAvatarUrl,
 		matchSlotDisplayName,
 		matchSlotOutcome,
 	} from "$lib/tournament/match-occupant";
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
+	import { buildSlotMaps } from "$lib/tournament/slot-identity";
 	import {
 		COARSE_TAP_TARGET,
 		FRAMED_TABLE_ROW,
@@ -46,6 +48,11 @@
 	// a pending match, and the only source for the champion pick, which names a
 	// seat rather than a match.
 	const live = $derived(championshipLiveSlots(data.bracket));
+	// Who sits in each seat, for "you're playing in this one": the map the
+	// overview and matches pages hand isMatchParticipant.
+	const slotUserIds = $derived(
+		buildSlotMaps(data.standings, data.bracket).userIds,
+	);
 	const bracketMatchById = $derived(
 		new Map(
 			data.bracket.rounds.flatMap((r) => r.matches.map((m) => [m.match_id, m])),
@@ -81,7 +88,18 @@
 	let busy = $state(false);
 	const setBusy = (b: boolean) => (busy = b);
 
+	// A pick button is live while the match is open: for a signed-in viewer
+	// when the server says they may pick, and for a signed-out one so the click
+	// can open the sign-in dialog (the #428 pattern, as on CastControls).
+	function pickable(pm: PredictionMatch): boolean {
+		return user == null ? !pm.locked : pm.can_pick;
+	}
+
 	function pick(pm: PredictionMatch, slotId: string) {
+		if (user == null) {
+			signInDialog({ reason: "Sign in to predict this match." });
+			return;
+		}
 		// Clicking the player you already picked clears the pick. A cancelled
 		// pick (the matchup changed) is re-made instead, so it counts again.
 		const clearing =
@@ -134,10 +152,10 @@
 		if (m.status === "forfeit") return "Forfeit: doesn't count";
 		if (pm.my_pick?.outcome === "void") return "Cancelled: the matchup changed";
 		if (m.status !== "pending") return null;
-		if (user != null && !pm.can_pick && !pm.locked) {
+		if (pm.locked) return "Locked";
+		if (isMatchParticipant(m, slotUserIds, user)) {
 			return "You're playing in this one";
 		}
-		if (pm.locked) return "Locked";
 		return null;
 	}
 </script>
@@ -146,27 +164,13 @@
 	<p class="text-sm text-tan">
 		Pick the winner of each match before it starts.
 		{#if roundPointsLine}
-			Correct picks score {roundPointsLine} points by round, and the champion
-			pick is worth {predictions.champion_points}.
+			Correct picks score {roundPointsLine} points by round, and the champion pick
+			is worth {predictions.champion_points}.
 		{:else}
 			The champion pick is worth {predictions.champion_points}.
 		{/if}
-		Picks stay hidden until a match is over, and players can't pick their own
-		matches.
+		Picks stay hidden until a match is over, and players can't pick their own matches.
 	</p>
-
-	{#if user == null}
-		<p class="flex flex-wrap items-center gap-2 text-sm text-tan">
-			<button
-				type="button"
-				class={SECONDARY_BTN}
-				onclick={() => signInDialog({ reason: "Sign in to predict." })}
-			>
-				Sign in
-			</button>
-			to make predictions.
-		</p>
-	{/if}
 
 	<Panel title="Champion">
 		<div class="flex flex-col gap-2 text-sm text-tan">
@@ -188,7 +192,18 @@
 					</span>
 				</div>
 			{/if}
-			{#if champion.open && user != null}
+			{#if champion.open && user == null}
+				<div>
+					<button
+						type="button"
+						class={SECONDARY_BTN}
+						onclick={() =>
+							signInDialog({ reason: "Sign in to pick a champion." })}
+					>
+						Pick a champion
+					</button>
+				</div>
+			{:else if champion.open}
 				<div class="flex flex-wrap items-center gap-2">
 					<Select
 						value={champion.my_pick?.slot_id ?? ""}
@@ -293,7 +308,7 @@
 										</ProfileLink>
 										{#if row.champion_correct}
 											<span
-												class="rounded bg-success-surface px-1 text-[10px] text-success"
+												class="rounded bg-success/15 px-1 text-[10px] text-success"
 												title="Picked the champion">Champion</span
 											>
 										{/if}
@@ -336,7 +351,7 @@
 			class="flex w-full items-center gap-1.5 rounded border px-2 py-1 text-left text-tan transition-colors enabled:hover:border-orange disabled:cursor-default {picked
 				? 'border-orange bg-surface-hover'
 				: 'border-input'}"
-			disabled={busy || !pm.can_pick}
+			disabled={busy || !pickable(pm)}
 			aria-pressed={picked}
 			onclick={() => pick(pm, slotId)}
 		>
