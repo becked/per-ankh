@@ -57,3 +57,19 @@ CREATE INDEX idx_champion_predictions_user ON tournament_champion_predictions(us
 -- whose first sitting has passed stays closed to the new matchup. A match with
 -- no lock time closes when it leaves 'pending'.
 ALTER TABLE tournament_matches ADD COLUMN prediction_lock_at TEXT;
+
+-- Backfill: a match already scheduled when this lands would otherwise keep a
+-- NULL lock and take picks through its sittings until its schedule is next
+-- edited. Same rule as lockAfterScheduleEdit with no current lock: the
+-- earliest scheduled part, stored as written. julianday() orders the instants,
+-- because the schema accepts any ISO offset and the strings alone don't sort;
+-- a value it can't read is skipped rather than sorted first as NULL.
+UPDATE tournament_matches
+SET prediction_lock_at = (
+    SELECT json_extract(p.value, '$.scheduled_at')
+    FROM json_each(tournament_matches.parts) AS p
+    WHERE julianday(json_extract(p.value, '$.scheduled_at')) IS NOT NULL
+    ORDER BY julianday(json_extract(p.value, '$.scheduled_at'))
+    LIMIT 1
+)
+WHERE status = 'pending';
