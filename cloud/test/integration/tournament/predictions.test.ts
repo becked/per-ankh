@@ -165,7 +165,8 @@ describe("championship predictions", () => {
 		expect((await pick(t, m.match_id, alice, m.slot_a_id)).status).toBe(204);
 		expect((await pick(t, m.match_id, bob, m.slot_b_id!)).status).toBe(204);
 
-		const before = entry(await read(t, alice), m.match_id);
+		const beforeRead = await read(t, alice);
+		const before = entry(beforeRead, m.match_id);
 		expect(before).toMatchObject({
 			pick_count: 2,
 			split: null,
@@ -174,6 +175,8 @@ describe("championship predictions", () => {
 			can_pick: true,
 			my_pick: { slot_id: m.slot_a_id, outcome: "open" },
 		});
+		// Both on 0 points: a full tie shares the rank.
+		expect(beforeRead.leaderboard.map((r) => r.rank)).toEqual([1, 1]);
 		const anon = entry(await read(t), m.match_id);
 		expect(anon).toMatchObject({
 			pick_count: 2,
@@ -189,10 +192,12 @@ describe("championship predictions", () => {
 			my_pick: { outcome: "correct" },
 			locked: true,
 		});
-		expect(after.leaderboard.map((r) => [r.user_id, r.points])).toEqual([
-			[alice.userId, 8],
-			[bob.userId, 0],
-		]);
+		expect(after.leaderboard.map((r) => [r.user_id, r.points, r.rank])).toEqual(
+			[
+				[alice.userId, 8, 1],
+				[bob.userId, 0, 2],
+			],
+		);
 	});
 
 	it("players can't predict their own match, only the others", async () => {

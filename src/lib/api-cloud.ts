@@ -3348,6 +3348,8 @@ export interface PredictionMatch {
 
 export interface PredictionLeaderboardRow {
 	user_id: string;
+	// 1-based. Rows the tie-breaks can't separate share a rank (1, 1, 3).
+	rank: number;
 	avatar_url: string | null;
 	display_name: string | null;
 	slug: string | null;

@@ -29,9 +29,8 @@ export const TOURNAMENT_SCHEDULE_ACTIONS_PER_HOUR = 60;
 // Per-user budget for championship prediction writes (predictions.ts): making,
 // changing or clearing a match pick or the champion pick. Counted per write
 // that commits, like the schedule budget; a refused write costs nothing. A
-// clear with no pick to remove succeeds, so it counts too. A
-// 16-match round is 16 picks, so this leaves room to change your mind many
-// times over.
+// clear with no pick to remove succeeds, so it counts too. A 16-match round is
+// 16 picks, so this leaves room to change your mind many times over.
 export const TOURNAMENT_PREDICTION_ACTIONS_PER_HOUR = 120;
 
 // Per-IP budget for the tournament page reads: the page read, detail,

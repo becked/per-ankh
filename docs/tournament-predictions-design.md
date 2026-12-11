@@ -61,6 +61,8 @@ It lives on the Predictions tab. Ranked by total points. Ties are broken by:
 1. A correct champion pick.
 2. More points from the later rounds (Final, then Semifinal, and so on).
 
+Players still tied after both share a rank.
+
 The leaderboard counts only results that are in, so it updates as each match is reported.
 
 ## How it is built

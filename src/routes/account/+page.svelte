@@ -33,7 +33,11 @@
 	import { profileHref } from "$lib/utils/profile-href";
 	import type { Snippet } from "svelte";
 	import type { PageData } from "./$types";
-	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
+	import {
+		PILL_CLASS,
+		TAB_BAR_CLASS,
+		TAB_TRIGGER_CLASS,
+	} from "$lib/ui/classes";
 
 	let { data }: { data: PageData } = $props();
 
@@ -727,7 +731,7 @@
 										</span>
 										{#if isOutdated(game)}
 											<span
-												class="shrink-0 rounded bg-orange/20 px-1.5 py-0.5 text-[10px] font-bold text-orange"
+												class="shrink-0 {PILL_CLASS} bg-orange/20 text-orange"
 											>
 												outdated
 											</span>

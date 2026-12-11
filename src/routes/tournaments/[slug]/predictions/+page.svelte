@@ -93,6 +93,14 @@
 		return user == null ? !pm.locked : pm.can_pick;
 	}
 
+	// The viewer's pick unless it was cancelled. A cancelled pick reads as no
+	// pick: no seat shows it, and choosing that seat again re-makes it.
+	function standingPick<P extends { outcome: string }>(
+		pick: P | null,
+	): P | null {
+		return pick?.outcome === "void" ? null : pick;
+	}
+
 	function pick(pm: PredictionMatch, slotId: string) {
 		if (user == null) {
 			signInDialog({ reason: "Sign in to predict this match." });
@@ -100,8 +108,7 @@
 		}
 		// Clicking the player you already picked clears the pick. A cancelled
 		// pick (the matchup changed) is re-made instead, so it counts again.
-		const clearing =
-			pm.my_pick?.slot_id === slotId && pm.my_pick.outcome !== "void";
+		const clearing = standingPick(pm.my_pick)?.slot_id === slotId;
 		void runAction(
 			() =>
 				clearing
@@ -212,9 +219,7 @@
 					<!-- A cancelled pick reads as no pick, so choosing the same seat
 					     again (the substitute) re-makes it, as the match buttons do. -->
 					<Select
-						value={champion.my_pick?.outcome === "void"
-							? ""
-							: (champion.my_pick?.slot_id ?? "")}
+						value={standingPick(champion.my_pick)?.slot_id ?? ""}
 						onChange={(v) => v != null && pickChampion(v)}
 						options={championOptions}
 						placeholder="Pick a champion"
@@ -294,13 +299,13 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each predictions.leaderboard as row, i (row.user_id)}
+						{#each predictions.leaderboard as row (row.user_id)}
 							{@const isViewer = row.user_id === user?.user_id}
 							<tr class={FRAMED_TABLE_ROW}>
 								<td
 									class="{FRAMED_TABLE_TD} border-l-2 font-mono {isViewer
 										? 'border-orange'
-										: 'border-transparent'}">{i + 1}</td
+										: 'border-transparent'}">{row.rank}</td
 								>
 								<td class={FRAMED_TABLE_TD}>
 									<span class="flex items-center gap-1">
@@ -350,11 +355,9 @@
 
 {#snippet pickButton(pm: PredictionMatch, m: TournamentMatch, side: "a" | "b")}
 	{@const slotId = side === "a" ? m.slot_a_id : m.slot_b_id}
-	{@const picked =
-		slotId != null &&
-		pm.my_pick?.slot_id === slotId &&
-		pm.my_pick.outcome !== "void"}
-	{@const outcome = picked ? pm.my_pick?.outcome : null}
+	{@const mine = m.status === "forfeit" ? pm.my_pick : standingPick(pm.my_pick)}
+	{@const picked = slotId != null && mine?.slot_id === slotId}
+	{@const outcome = picked ? mine?.outcome : null}
 	{@const won = matchSlotOutcome(m, side) === "won"}
 	{#if slotId}
 		<button

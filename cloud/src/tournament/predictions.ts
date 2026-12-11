@@ -374,6 +374,8 @@ export interface PredictionMatch {
 
 export interface PredictionLeaderboardRow extends UserIdentity {
 	user_id: string;
+	// 1-based. Rows compareTallies can't separate share a rank (1, 1, 3).
+	rank: number;
 	points: number;
 	correct: number;
 	champion_correct: boolean;
@@ -537,23 +539,30 @@ export async function handleTournamentPredictions(
 	}
 
 	const identities = await loadUserIdentities(env, tallies.keys());
-	const leaderboard: PredictionLeaderboardRow[] = [...tallies.entries()]
-		.sort(
-			([ua, a], [ub, b]) =>
-				compareTallies(a, b) ||
-				(identities.get(ua)?.display_name ?? ua).localeCompare(
-					identities.get(ub)?.display_name ?? ub,
-				),
-		)
-		.map(([userId, t]) => ({
+	const sorted = [...tallies.entries()].sort(
+		([ua, a], [ub, b]) =>
+			compareTallies(a, b) ||
+			(identities.get(ua)?.display_name ?? ua).localeCompare(
+				identities.get(ub)?.display_name ?? ub,
+			),
+	);
+	// A tie the tie-breaks can't separate shares a rank, as tied standings do
+	// (rankStandings): the order within it is only alphabetical.
+	const leaderboard: PredictionLeaderboardRow[] = [];
+	for (const [i, [userId, t]] of sorted.entries()) {
+		const prev = leaderboard[i - 1];
+		leaderboard.push({
 			user_id: userId,
+			rank:
+				prev && compareTallies(sorted[i - 1][1], t) === 0 ? prev.rank : i + 1,
 			avatar_url: identities.get(userId)?.avatar_url ?? null,
 			display_name: identities.get(userId)?.display_name ?? null,
 			slug: identities.get(userId)?.slug ?? null,
 			points: t.points,
 			correct: t.correct,
 			champion_correct: t.champion,
-		}));
+		});
+	}
 
 	const body: PredictionsResponse = {
 		total_rounds: view.totalRounds,

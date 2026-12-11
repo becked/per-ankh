@@ -247,7 +247,7 @@ Selection is seeded by a deterministic per-round PRNG so retries are stable. Bye
 - **Substitutes:** a pick records who sat in each seat when it was made (the same identity rule as the occupant snapshot, `sameOccupant`). If a seat's occupant changes, the pick is void at read time. A substitution doesn't move the lock: a match whose first sitting is still ahead stays open and takes picks on the new matchup, and a match whose first sitting has passed stays closed, so nothing on it counts. A champion pick on a replaced player is void too.
 - **Champion pick** is open while any first-round championship match is still unlocked, and is limited to seats still in the bracket and not withdrawn.
 - **Reveal:** a match's split (picks per seat) is returned once it is decided; the champion split once the tournament is `complete`.
-- **Leaderboard:** total points, then a correct champion, then points from the latest round down. Computed from current results on every read, so admin edits need no recompute.
+- **Leaderboard:** total points, then a correct champion, then points from the latest round down. Players still tied share a rank. Computed from current results on every read, so admin edits need no recompute.
 - **Rate limit:** 120 prediction writes per user per hour (`TOURNAMENT_PREDICTION_ACTIONS_PER_HOUR`).
 
 ---

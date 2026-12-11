@@ -1,9 +1,10 @@
 <script lang="ts">
 	// The tournament's top-level views as a segmented tab group (Overview, Matches,
-	// Stats, Videos when a playlist is configured, and Predictions once the
-	// championship has started). Lives in the centre of the tournament header —
-	// between the title and the action cluster — on every tournament view
-	// surface, so "which view am I on" reads at a glance. These are
+	// Stats, Videos when a playlist is configured, and Predictions during the
+	// championship or on a complete tournament someone predicted). Lives in the
+	// centre of the tournament header — between the title and the action
+	// cluster — on every tournament view surface, so "which view am I on" reads
+	// at a glance. These are
 	// cross-route links (not a bits-ui Tabs panel); the active tab is matched on
 	// the *exact* route id, not a pathname prefix, so Overview
 	// ("/tournaments/[slug]") doesn't also light up on its /matches and /stats

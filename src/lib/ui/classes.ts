@@ -168,8 +168,9 @@ export const BRACKET_FRAME_CLASS = `${BRACKET_FRAME_BASE} border-tan-light/[0.08
 export const BRACKET_PLACEHOLDER_FRAME_CLASS = `${BRACKET_FRAME_BASE} border-dashed border-tan-light/[0.12]`;
 
 // A small uppercase pill: MatchTable's Live and Completed badges, the profile
-// Tournaments tab's status chip, and the predictions leaderboard's Champion
-// badge. The caller adds the fill and the text colour.
+// Tournaments tab's status chip, the predictions leaderboard's Champion badge,
+// and the account page's outdated-game badge. The caller adds the fill and the
+// text colour.
 export const PILL_CLASS =
 	"rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide";
 
