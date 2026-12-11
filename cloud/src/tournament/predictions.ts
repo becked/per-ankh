@@ -634,6 +634,27 @@ async function recordPredictionWrite(
 		});
 }
 
+// The guard on every pick write, set or clear: the match is still pending
+// with the lock the handler read, so a result or reschedule that lands
+// mid-request refuses the write instead of letting it change a closed match.
+// Binds the match_id, then the lock as read.
+const OPEN_AS_READ = `EXISTS (
+	SELECT 1 FROM tournament_matches
+	WHERE match_id = ? AND status = 'pending' AND prediction_lock_at IS ?
+)`;
+
+// A clear that removed nothing either found no pick or found the match
+// closed. This tells the two apart.
+async function openAsRead(
+	env: TournamentPlayerEnv,
+	match: Pick<MatchRow, "match_id" | "prediction_lock_at">,
+): Promise<boolean> {
+	const row = await env.SHARE_DB.prepare(`SELECT ${OPEN_AS_READ} AS open`)
+		.bind(match.match_id, match.prediction_lock_at)
+		.first<{ open: number }>();
+	return row?.open === 1;
+}
+
 function matchPicksClosed(cors: Record<string, string>): Response {
 	return errorResponse(
 		"Predictions on this match are closed",
@@ -716,18 +737,12 @@ export async function handleSetMatchPrediction(
 	}
 	const slots = await loadSlots(env, tournamentId);
 	const [a, b] = matchSeats(match, new Map(slots.map((s) => [s.slot_id, s])));
-	// Conditioned on the status and lock predictableMatch read, so a result or
-	// reschedule that lands mid-request refuses the pick instead of storing it
-	// on a closed match.
 	const write = await env.SHARE_DB.prepare(
 		`INSERT INTO tournament_predictions
 		   (match_id, user_id, tournament_id, picked_slot_id,
 		    slot_a_user_id, slot_a_username, slot_b_user_id, slot_b_username)
 		 SELECT ?, ?, ?, ?, ?, ?, ?, ?
-		 WHERE EXISTS (
-		   SELECT 1 FROM tournament_matches
-		   WHERE match_id = ? AND status = 'pending' AND prediction_lock_at IS ?
-		 )
+		 WHERE ${OPEN_AS_READ}
 		 ON CONFLICT (match_id, user_id) DO UPDATE SET
 		   picked_slot_id = excluded.picked_slot_id,
 		   slot_a_user_id = excluded.slot_a_user_id,
@@ -771,11 +786,15 @@ export async function handleDeleteMatchPrediction(
 		cors,
 	);
 	if (match instanceof Response) return match;
-	await env.SHARE_DB.prepare(
-		"DELETE FROM tournament_predictions WHERE match_id = ? AND user_id = ?",
+	const write = await env.SHARE_DB.prepare(
+		`DELETE FROM tournament_predictions
+		 WHERE match_id = ? AND user_id = ? AND ${OPEN_AS_READ}`,
 	)
-		.bind(matchId, auth.userId)
+		.bind(matchId, auth.userId, matchId, match.prediction_lock_at)
 		.run();
+	if (write.meta.changes === 0 && !(await openAsRead(env, match))) {
+		return matchPicksClosed(cors);
+	}
 	await recordPredictionWrite(env, auth.userId);
 	return new Response(null, { status: 204, headers: cors });
 }
@@ -828,16 +847,12 @@ export async function handleSetChampionPrediction(
 			"SLOT_NOT_ELIGIBLE",
 		);
 	}
-	// Conditioned on the closing match as openChampionView read it, for the
-	// match pick's reason.
+	// Guarded on the match whose lock closes the pick, as openChampionView read it.
 	const write = await env.SHARE_DB.prepare(
 		`INSERT INTO tournament_champion_predictions
 		   (tournament_id, user_id, picked_slot_id, picked_user_id, picked_username)
 		 SELECT ?, ?, ?, ?, ?
-		 WHERE EXISTS (
-		   SELECT 1 FROM tournament_matches
-		   WHERE match_id = ? AND status = 'pending' AND prediction_lock_at IS ?
-		 )
+		 WHERE ${OPEN_AS_READ}
 		 ON CONFLICT (tournament_id, user_id) DO UPDATE SET
 		   picked_slot_id = excluded.picked_slot_id,
 		   picked_user_id = excluded.picked_user_id,
@@ -869,11 +884,16 @@ export async function handleDeleteChampionPrediction(
 	if (!auth.ok) return auth.response;
 	const opened = await openChampionView(env, tournamentId, cors);
 	if (opened instanceof Response) return opened;
-	await env.SHARE_DB.prepare(
-		"DELETE FROM tournament_champion_predictions WHERE tournament_id = ? AND user_id = ?",
+	const { closer } = opened;
+	const write = await env.SHARE_DB.prepare(
+		`DELETE FROM tournament_champion_predictions
+		 WHERE tournament_id = ? AND user_id = ? AND ${OPEN_AS_READ}`,
 	)
-		.bind(tournamentId, auth.userId)
+		.bind(tournamentId, auth.userId, closer.match_id, closer.prediction_lock_at)
 		.run();
+	if (write.meta.changes === 0 && !(await openAsRead(env, closer))) {
+		return championPicksClosed(cors);
+	}
 	await recordPredictionWrite(env, auth.userId);
 	return new Response(null, { status: 204, headers: cors });
 }

@@ -6,7 +6,7 @@ How championship predictions work, written for players. The mechanics as impleme
 
 Anyone signed in to Per-Ankh can predict the championship bracket, whether or not they played in the tournament: who wins each match, and who wins the whole tournament. Correct predictions earn points, and a leaderboard shows who is best at predicting. There is no money involved, real or pretend. It is just for fun.
 
-It is optional. Predictions and the leaderboard sit behind their own **Predictions** tab on the bracket, so anyone who doesn't care about them, including the players, never has to see them.
+It is optional. Predictions and the leaderboard sit behind their own **Predictions** tab on the tournament page, so anyone who doesn't care about them, including the players, never has to see them.
 
 ## How you play
 
@@ -17,18 +17,18 @@ This is not a March Madness bracket that you fill in all at once. Each match is 
 | Round | Points per correct pick |
 |---|---|
 | Final | 16 |
-| Semifinals | 8 |
-| Quarterfinals | 4 |
-| Round of 16 | 2 |
-| Round of 32 | 1 |
+| Semifinal | 8 |
+| Quarterfinal | 4 |
+| Round 2 | 2 |
+| Round 1 | 1 |
 
 In a full bracket every round is worth 16 points in total, so calling the Final matters as much as calling the whole first round. Points always count back from the Final, so a smaller bracket simply has fewer rounds.
 
-A **bye** is not a match, so there is nothing to pick and no points. This year has 31 players, so one Round of 32 seat is a bye and that round has 15 matches to pick.
+A **bye** is not a match, so there is nothing to pick and no points. In a 31-player bracket one Round 1 seat is a bye, so that round has 15 matches to pick.
 
 You can pick a match any time until it **locks**, and you can change your pick until then. A match locks when its first session is scheduled to start. If a match has no start time set, it locks when its result is reported. Each match locks on its own; nothing else locks at the end of the first round. A later round's matches appear once the round before it is finished, and you pick them then.
 
-**2. Champion pick.** Pick the one player you think will win the tournament. It is worth **16 bonus points**. This is the only pick with a single deadline: you can change it until the last Round of 32 match locks, and then it is fixed for the rest of the tournament. If your champion is knocked out, the pick stays on your card, crossed out, and scores nothing.
+**2. Champion pick.** Pick the one player you think will win the tournament. It is worth **16 bonus points**. This is the only pick with a single deadline: you can change it until the last Round 1 match locks, and then it is fixed for the rest of the tournament. If your champion is knocked out, your pick is marked knocked out and scores nothing.
 
 ## What people can see, and when
 
@@ -46,7 +46,7 @@ Champion picks follow the same idea. Only the number of champion picks is shown 
 
 - **Players cannot predict their own matches.** This avoids any question of someone picking against themselves. They can still predict every other match, and their champion pick can be anyone, themselves included.
 - **Picks lock before the game starts,** so nobody can pick after watching the opening of a stream.
-- **Joining late is fine.** Because each match locks on its own, predictions can open at any point during the Round of 32. Someone who joins late misses the matches that have already started, so they start a little behind, but they can still play.
+- **Joining late is fine.** Because each match locks on its own, predictions can open at any point during Round 1. Someone who joins late misses the matches that have already started, so they start a little behind, but they can still play.
 
 ## Unusual cases
 
@@ -59,7 +59,7 @@ Champion picks follow the same idea. Only the number of champion picks is shown 
 It lives on the Predictions tab. Ranked by total points. Ties are broken by:
 
 1. A correct champion pick.
-2. More points from the later rounds (Final, then Semifinals, and so on).
+2. More points from the later rounds (Final, then Semifinal, and so on).
 
 The leaderboard counts only results that are in, so it updates as each match is reported.
 

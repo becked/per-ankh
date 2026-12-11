@@ -378,6 +378,42 @@ describe("championship predictions", () => {
 		});
 	});
 
+	it("clears a pick while it is open, answers 204 when there is none, and refuses once locked", async () => {
+		const { t, semis } = await setup();
+		const [m] = semis;
+		const alice = await makeUser();
+		const clear = () =>
+			request.delete({
+				path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}/prediction`,
+				as: alice,
+			});
+		const clearChampion = () =>
+			request.delete({
+				path: `/v1/tournaments/${t.tournamentId}/predictions/champion`,
+				as: alice,
+			});
+
+		expect((await pick(t, m.match_id, alice, m.slot_a_id)).status).toBe(204);
+		expect((await pickChampion(t, alice, m.slot_a_id)).status).toBe(204);
+		expect((await clear()).status).toBe(204);
+		expect((await clearChampion()).status).toBe(204);
+		const cleared = await read(t, alice);
+		expect(entry(cleared, m.match_id)).toMatchObject({
+			pick_count: 0,
+			my_pick: null,
+		});
+		expect(cleared.champion).toMatchObject({ pick_count: 0, my_pick: null });
+		expect((await clear()).status).toBe(204);
+		expect((await clearChampion()).status).toBe(204);
+
+		expect((await pick(t, m.match_id, alice, m.slot_a_id)).status).toBe(204);
+		await schedule(t, m.match_id, PAST);
+		await expectErrorCode(await clear(), {
+			status: 409,
+			code: "PREDICTION_LOCKED",
+		});
+	});
+
 	it("spends the prediction budget only on a write that commits", async () => {
 		const { t, semis } = await setup();
 		const [m] = semis;

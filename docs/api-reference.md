@@ -1211,6 +1211,7 @@ Clear your pick on a match.
 - **Path:** `id`, `match_id` (both 21-char).
 - **Response:** `204 No Content`.
 - **Errors:** `401 UNAUTHORIZED`, `403 PARTICIPANT_CANNOT_PREDICT`, `404 MATCH_NOT_FOUND`, `409 NOT_PREDICTABLE` / `PREDICTION_LOCKED`, `429 RATE_LIMIT_TOURNAMENT_PREDICTION`.
+- **Notes:** The delete is conditioned on the match's status and lock as the handler read them, like the pick, so a result or reschedule that lands mid-request answers `409 PREDICTION_LOCKED`. Clearing when there is no pick answers 204.
 
 ### `POST /v1/tournaments/:id/predictions/champion`
 Pick the tournament champion, or change the pick.
@@ -1227,6 +1228,7 @@ Clear your champion pick while it is still open.
 - **Auth:** Session.
 - **Response:** `204 No Content`.
 - **Errors:** `401 UNAUTHORIZED`, `404 TOURNAMENT_NOT_FOUND`, `409 PREDICTION_LOCKED`, `429 RATE_LIMIT_TOURNAMENT_PREDICTION`.
+- **Notes:** The delete is conditioned the same way as the champion pick, on the first-round match that locks last. Clearing when there is no pick answers 204.
 
 ---
 

@@ -140,7 +140,6 @@
 		pending: "Still in",
 		correct: "✓ Champion",
 		wrong: "✗ Knocked out",
-		void: "Cancelled: a substitute took the seat",
 	} as const;
 
 	// The one line under a match that says why it can't be picked, or what
@@ -173,21 +172,28 @@
 		<div class="flex flex-col gap-2 text-sm text-tan">
 			{#if champion.my_pick}
 				{@const mine = champion.my_pick}
-				<div class="flex flex-wrap items-center gap-2">
-					<span class="text-muted">Your pick:</span>
-					<span class="flex items-center gap-1 font-bold">
-						<PlayerAvatar avatarUrl={live.avatars[mine.slot_id] ?? null} />
-						{live.labels[mine.slot_id] ?? "—"}
-					</span>
-					<span
-						class:text-success={mine.outcome === "correct"}
-						class:text-danger={mine.outcome === "wrong"}
-						class:text-muted={mine.outcome === "pending" ||
-							mine.outcome === "void"}
-					>
-						{CHAMPION_OUTCOME_LABEL[mine.outcome]}
-					</span>
-				</div>
+				{#if mine.outcome === "void"}
+					<!-- The seat's live name is the substitute's, not the player who
+					     was picked, so a cancelled pick names nobody. -->
+					<p class="text-muted">
+						Your pick was cancelled: a substitute took the seat.
+					</p>
+				{:else}
+					<div class="flex flex-wrap items-center gap-2">
+						<span class="text-muted">Your pick:</span>
+						<span class="flex items-center gap-1 font-bold">
+							<PlayerAvatar avatarUrl={live.avatars[mine.slot_id] ?? null} />
+							{live.labels[mine.slot_id] ?? "—"}
+						</span>
+						<span
+							class:text-success={mine.outcome === "correct"}
+							class:text-danger={mine.outcome === "wrong"}
+							class:text-muted={mine.outcome === "pending"}
+						>
+							{CHAMPION_OUTCOME_LABEL[mine.outcome]}
+						</span>
+					</div>
+				{/if}
 			{/if}
 			{#if champion.open && user == null}
 				<div>
@@ -202,8 +208,12 @@
 				</div>
 			{:else if champion.open}
 				<div class="flex flex-wrap items-center gap-2">
+					<!-- A cancelled pick reads as no pick, so choosing the same seat
+					     again (the substitute) re-makes it, as the match buttons do. -->
 					<Select
-						value={champion.my_pick?.slot_id ?? ""}
+						value={champion.my_pick?.outcome === "void"
+							? ""
+							: (champion.my_pick?.slot_id ?? "")}
 						onChange={(v) => v != null && pickChampion(v)}
 						options={championOptions}
 						placeholder="Pick a champion"
