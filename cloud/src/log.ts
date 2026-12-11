@@ -101,16 +101,18 @@ export interface StorageTiming {
 	//
 	// One exclusion, deliberate:
 	//
-	// The save-download routes are not in it and cannot be: GET
+	// A streamed save download is not in it and cannot be: an owner's GET
 	// /v1/games/:id/download and its /v1/admin/ twin hand `obj.body` straight
 	// to the client, so the bytes cross after the handler has returned and
 	// after emitAccessLog has already fired. There is no moment at which the
-	// Worker knows that transfer finished, so those routes log r2_ms 0 while
+	// Worker knows that transfer finished, so those requests log r2_ms 0 while
 	// moving the largest objects in the app — they carry r2_op "streamed" to
 	// say so (see blob-cache.ts on the blob_cache field). Their bucket.get() is
 	// still a real cross-region round trip; it shows up as an auto-instrumented
 	// R2 span (wrangler.toml [observability.traces]), which is where to look
-	// for it rather than here.
+	// for it rather than here. A download blanked for another user, and every
+	// challenge-map download, reads the archive whole inside the Worker
+	// (readZipDownload in games.ts), so that read is in the sum.
 	//
 	// No intervals, unlike the D1 side. The one place concurrent R2 operations
 	// happen — the parallel puts on upload, and the parallel deletes that clean

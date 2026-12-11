@@ -26,11 +26,12 @@ import {
 	MAX_BLOB_COMPRESSED,
 	MAX_BLOB_DECOMPRESSED,
 	staleParserResponse,
-	zipStreamResponse,
+	readZipDownload,
+	zipResponse,
 	type GamesEnv,
 } from "../games";
 import { displayNameSql } from "../identity";
-import { beginR2Op, logError, logWarn, setLogField } from "../log";
+import { beginR2Op, logError, logWarn } from "../log";
 import { enforceReadRateLimit, type ReadBudget } from "../read-budget";
 import {
 	CreateChallengeSchema,
@@ -457,7 +458,9 @@ export async function handleGameChallengeLink(
 }
 
 // GET /v1/challenges/:number/map — the map ZIP. Any logged-in user; metered
-// as a `download` like a save, and streamed the same way.
+// as a `download` like a save. Every downloader, the creator included, gets
+// every <Player> Email blanked (player-email.ts): nothing posts a map back,
+// so no one needs the stored bytes.
 export async function handleChallengeMap(
 	numberRaw: string,
 	request: Request,
@@ -486,10 +489,10 @@ export async function handleChallengeMap(
 	const ip = getClientIp(request);
 	const rl = await enforceDownloadRateLimit(env, userId, ip, cors);
 	if (rl) return rl;
-	// Streamed, not cached — same reasoning as handleGameDownload.
-	setLogField("r2_op", "streamed");
-	const obj = await env.SHARE_BUCKET.get(row.map_r2_key);
-	if (!obj) {
+	// Not cached — same reasoning as handleGameDownload.
+	const zip = await readZipDownload(env, row.map_r2_key, true, cors);
+	if (zip instanceof Response) return zip;
+	if (!zip) {
 		logError("challenge_map_missing", null, {
 			challenge_id: row.challenge_id,
 		});
@@ -502,7 +505,7 @@ export async function handleChallengeMap(
 		.bind(
 			userId,
 			ip,
-			JSON.stringify({ challenge_id: row.challenge_id, size: obj.size }),
+			JSON.stringify({ challenge_id: row.challenge_id, size: zip.size }),
 		)
 		.run()
 		.catch((e: unknown) => {
@@ -511,8 +514,8 @@ export async function handleChallengeMap(
 				challenge_id: row.challenge_id,
 			});
 		});
-	return zipStreamResponse(
-		obj,
+	return zipResponse(
+		zip,
 		buildSaveFilename(`Challenge ${row.number} ${row.title}`, row.challenge_id),
 		cors,
 	);

@@ -17,6 +17,7 @@ import {
 import { makeSiteAdmin, makeUser, type TestUser } from "../../helpers/builders";
 import { postMultipart, request } from "../../helpers/requests";
 import { buildUploadFormData } from "../../helpers/save-blob";
+import { blankPlayerEmails } from "../../../src/player-email";
 import { CURRENT_PARSER_VERSION } from "../../../src/schemas/game";
 
 beforeAll(async () => {
@@ -44,12 +45,16 @@ interface SubmissionRow {
 
 // A turn-1 single-human save that isn't over: what validateChallengeMap
 // accepts. The GameId is the map's identity, so each map mints its own.
-async function mapForm(xmlGameId: string): Promise<FormData> {
+async function mapForm(
+	xmlGameId: string,
+	playerEmails?: readonly string[],
+): Promise<FormData> {
 	return buildUploadFormData({
 		winnerIndex: null,
 		humans: 1,
 		parserVersion: CURRENT_PARSER_VERSION,
 		match: { xmlGameId, totalTurns: 1, gameOver: false },
+		playerEmails,
 	});
 }
 
@@ -215,6 +220,51 @@ describe("creating a challenge", () => {
 			as: creator,
 		});
 		await expectErrorCode(res, { status: 400, code: "STALE_PARSER" });
+	});
+});
+
+describe("downloading a challenge map", () => {
+	it("serves every downloader, the creator included, the map with every Player Email blanked", async () => {
+		const creator = await makeUser();
+		const runner = await makeUser();
+		const form = await mapForm(nanoid(12), ["creator@example.com"]);
+		const posted = new Uint8Array(
+			await (form.get("save") as Blob).arrayBuffer(),
+		);
+		form.set(
+			"meta",
+			JSON.stringify({
+				title: "Blanked map",
+				objectives: [OBJECTIVE],
+				criteria: [],
+			}),
+		);
+		const res = await postMultipart({
+			path: "/v1/challenges",
+			form,
+			as: creator,
+		});
+		expect(res.status).toBe(201);
+		const { challenge } = (await res.json()) as ChallengeBody;
+
+		const blanked = blankPlayerEmails(posted);
+		expect(blanked).not.toEqual(posted);
+		for (const user of [creator, runner]) {
+			const map = await request.get({
+				path: `/v1/challenges/${challenge.number}/map`,
+				as: user,
+			});
+			expect(map.status).toBe(200);
+			expect(new Uint8Array(await map.arrayBuffer())).toEqual(blanked);
+		}
+
+		const row = await env.SHARE_DB.prepare(
+			"SELECT map_r2_key FROM challenges WHERE challenge_id = ?",
+		)
+			.bind(challenge.challenge_id)
+			.first<{ map_r2_key: string }>();
+		const obj = await env.SHARE_BUCKET.get(row!.map_r2_key);
+		expect(new Uint8Array(await obj!.arrayBuffer())).toEqual(posted);
 	});
 });
 

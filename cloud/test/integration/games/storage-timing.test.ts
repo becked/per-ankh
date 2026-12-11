@@ -19,6 +19,7 @@ import { expectOk } from "../../helpers/assertions";
 import { makeUser } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 import { seedGame } from "../../helpers/games";
+import { buildUploadFormData } from "../../helpers/save-blob";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
@@ -172,5 +173,27 @@ describe("blob_cache on the access log", () => {
 		expect(line.r2_op).toBe("streamed");
 		expect(line.blob_cache).toBeUndefined();
 		expect(line.r2_ms).toBe(0);
+	});
+
+	it("leaves the streamed mark off a download read whole to blank it", async () => {
+		// Another user's download is read inside the Worker so its Player
+		// Emails can be blanked (readZipDownload), so its R2 read is in r2_ms
+		// and the line must not claim it streamed.
+		const owner = await makeUser();
+		const viewer = await makeUser();
+		const gameId = await seedGame(owner, { isPublic: true });
+		const form = await buildUploadFormData({ winnerIndex: 0 });
+		await env.SHARE_BUCKET.put(
+			`saves/${gameId}.zip`,
+			await (form.get("save") as Blob).arrayBuffer(),
+		);
+
+		const { response, line } = await accessLog(() =>
+			request.get({ path: `/v1/games/${gameId}/download`, as: viewer }),
+		);
+		expect(response.status).toBe(200);
+		expect(line.route).toBe("GET /v1/games/:id/download");
+		expect(line.r2_op).toBeUndefined();
+		expect(line.blob_cache).toBeUndefined();
 	});
 });

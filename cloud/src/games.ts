@@ -77,6 +77,7 @@ import {
 	type SummaryColumns,
 } from "./momentum-summary/store";
 import { beginR2Op, logError, logWarn, setLogField } from "./log";
+import { blankPlayerEmails, SaveArchiveError } from "./player-email";
 import {
 	gameScreenshotInsert,
 	loadScreenshotsForGame,
@@ -4025,7 +4026,7 @@ export async function handleGameDelete(
 	return new Response(null, { status: 204, headers: cors });
 }
 
-// GET /v1/games/:id/download — stream the raw save .zip from R2.
+// GET /v1/games/:id/download — the save .zip from R2.
 //
 // Auth model (decided in design discussion, not the original spec):
 //   - Auth required (any logged-in user, not just owner).
@@ -4035,12 +4036,14 @@ export async function handleGameDelete(
 //   - 401 on anonymous. A signed-out viewer's click opens the frontend's
 //     sign-in dialog without a request, and a 401 from an expired session
 //     opens the same dialog.
+//   - A non-owner gets every <Player> Email blanked (player-email.ts). The
+//     owner gets the stored bytes, because a bulk reparse posts back what
+//     this returns (BulkReparseModal.svelte) and the dedup key is their hash.
 //
 // Why not anonymous: the JSON GET strips player_roster.online_id for
-// anonymous viewers (PII), but the raw ZIP contains the original XML
-// with OnlineIDs intact. Letting anonymous download would undo the strip
-// via this route. Auth-gating preserves PII without on-the-fly XML
-// rewriting and gives us a per-user audit trail.
+// anonymous viewers (PII), but the ZIP keeps the XML's OnlineIDs intact.
+// Letting anonymous download would undo the strip via this route.
+// Auth-gating preserves that PII and gives us a per-user audit trail.
 export async function handleGameDownload(
 	gameId: string,
 	request: Request,
@@ -4077,17 +4080,12 @@ export async function handleGameDownload(
 
 	// Deliberately NOT routed through the blob cache (unlike the parsed blob in
 	// handleGameDetail). Caching means buffering or teeing the body, which
-	// costs the streaming guarantee below at the 50MB ceiling — and downloads
+	// costs the owner's streaming guarantee at the 50MB ceiling — and downloads
 	// are an explicit, rate-limited user action, not the repeat traffic the
 	// cache exists for. See cloud/src/blob-cache.ts.
-	//
-	// Which also means no blob_cache tag and an unmeasurable duration: the body
-	// crosses to the client after emitAccessLog has fired, so this route logs
-	// r2_ms 0 while moving the largest objects in the app. r2_op says which of
-	// the two "no R2 work" shapes this line actually is.
-	setLogField("r2_op", "streamed");
-	const obj = await env.SHARE_BUCKET.get(`saves/${gameId}.zip`);
-	if (!obj) return errorResponse("Save missing", 404, cors, "BLOB_MISSING");
+	const zip = await readZipDownload(env, `saves/${gameId}.zip`, !isOwner, cors);
+	if (zip instanceof Response) return zip;
+	if (!zip) return errorResponse("Save missing", 404, cors, "BLOB_MISSING");
 
 	// Prefer the owner's renamed title for the downloaded filename so the
 	// .zip matches what they see in the UI; fall back to the save's original
@@ -4100,7 +4098,7 @@ export async function handleGameDownload(
 		`INSERT INTO events (event_type, game_id, user_id, ip_address, metadata)
 		 VALUES ('download', ?, ?, ?, ?)`,
 	)
-		.bind(gameId, userId, ip, JSON.stringify({ size: obj.size }))
+		.bind(gameId, userId, ip, JSON.stringify({ size: zip.size }))
 		.run()
 		.catch((e: unknown) => {
 			logError("audit_event_log_failed", e, {
@@ -4109,7 +4107,7 @@ export async function handleGameDownload(
 			});
 		});
 
-	return zipStreamResponse(obj, filename, cors);
+	return zipResponse(zip, filename, cors);
 }
 
 // The download budget: per-user limit (meaningful — auth-bound) + per-IP
@@ -4148,22 +4146,64 @@ export async function enforceDownloadRateLimit(
 	return null;
 }
 
-// Stream an R2 ZIP straight through as an attachment. obj.body is a
-// ReadableStream — no buffering, memory-safe even at the 50MB R2 ceiling.
-// Access-Control-Expose-Headers is set per-response (not in the global CORS
-// helper) so cross-origin JS in the browser can read Content-Disposition to
-// pick the filename. Shared by the save download and the challenge-map
-// download (challenges/handlers.ts).
-export function zipStreamResponse(
-	obj: R2ObjectBody,
+// A save ZIP download's body: an R2 object streamed as stored, or an archive
+// read whole and blanked.
+export interface ZipBody {
+	body: ReadableStream | Uint8Array;
+	size: number;
+}
+
+// The body of a save ZIP download, or null when R2 holds no object at `key`.
+// `blank` is set for anyone the stored bytes are not for. The archive is then
+// read whole and returned with every Player Email blanked (player-email.ts).
+// An archive the blanking cannot read is a 500 and never the stored bytes, so
+// a failure cannot hand another user an address. Shared by the save download
+// and the challenge-map download (challenges/handlers.ts).
+export async function readZipDownload(
+	env: GamesEnv,
+	key: string,
+	blank: boolean,
+	cors: Record<string, string>,
+): Promise<ZipBody | Response | null> {
+	if (!blank) {
+		// obj.body is a ReadableStream — no buffering, memory-safe even at the
+		// 50MB R2 ceiling. Which also means no blob_cache tag and an
+		// unmeasurable duration: the body crosses to the client after
+		// emitAccessLog has fired, so the route logs r2_ms 0 while moving the
+		// largest objects in the app. r2_op says which of the two "no R2 work"
+		// shapes the line actually is.
+		setLogField("r2_op", "streamed");
+		return await env.SHARE_BUCKET.get(key);
+	}
+	const endR2 = beginR2Op();
+	const obj = await env.SHARE_BUCKET.get(key);
+	const stored = obj && new Uint8Array(await obj.arrayBuffer());
+	endR2();
+	if (!stored) return null;
+	try {
+		const zip = blankPlayerEmails(stored);
+		return { body: zip, size: zip.byteLength };
+	} catch (e) {
+		if (!(e instanceof SaveArchiveError)) throw e;
+		logError("save_archive_unreadable", e, { r2_key: key });
+		return errorResponse("Save unreadable", 500, cors, "SAVE_UNREADABLE");
+	}
+}
+
+// A save ZIP as an attachment. Access-Control-Expose-Headers is set
+// per-response (not in the global CORS helper) so cross-origin JS in the
+// browser can read Content-Disposition to pick the filename. Shared by the
+// save download and the challenge-map download (challenges/handlers.ts).
+export function zipResponse(
+	zip: ZipBody,
 	filename: string,
 	cors: Record<string, string>,
 ): Response {
-	return new Response(obj.body, {
+	return new Response(zip.body, {
 		status: 200,
 		headers: {
 			"Content-Type": "application/zip",
-			"Content-Length": String(obj.size),
+			"Content-Length": String(zip.size),
 			"Content-Disposition": buildContentDisposition(filename),
 			"Cache-Control": "private, max-age=300",
 			...cors,
@@ -4353,9 +4393,9 @@ export async function handleAdminDownload(
 		.first<{ game_name: string | null; display_name: string | null }>();
 	if (!row) return errorResponse("Not found", 404, cors, "NOT_FOUND");
 
-	// Streams the body like its non-admin twin above, so the same caveat
-	// applies: no blob_cache tag, r2_ms 0, and r2_op to tell that apart from a
-	// route that touched no object.
+	// Streams the stored bytes like an owner's download (readZipDownload), so
+	// the same caveat applies: no blob_cache tag, r2_ms 0, and r2_op to tell
+	// that apart from a route that touched no object.
 	setLogField("r2_op", "streamed");
 	const obj = await env.SHARE_BUCKET.get(`saves/${gameId}.zip`);
 	if (!obj) return errorResponse("Save missing", 404, cors, "BLOB_MISSING");

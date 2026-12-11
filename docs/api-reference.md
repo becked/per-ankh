@@ -161,7 +161,7 @@ Downloads and exports are streams rather than JSON and carry their own directive
 
 ### PII
 
-`online_id` (Steam/GOG/Epic) is stripped from game blobs for non-owner viewers via a deep walk (`stripOnlineIds`). The raw save ZIP retains it, which is why `GET /v1/games/:id/download` requires a session while the JSON `GET /v1/games/:id` serves public games anonymously. Map pins (`pings`) are not stripped. A public game serves every seat's note text — player-authored, and another player's words wherever the seat is not the uploader's — to anonymous and signed-in viewers alike. `discord_id` / `discord_username` appear only in admin-tier tournament responses, never in public payloads. A user's `slug` is public by design. It is derived from the effective display name (see [Profile slugs](#profile-slugs)) — never from `discord_username` or any other identity field the user hasn't already published — so the URL restates a name every public payload already renders. Since it is issued rather than chosen, `/u/<slug>` is an account-existence oracle keyed on display names; that is accepted, and users who don't want the URL can release it via [`DELETE /v1/users/me/slug`](#delete-v1usersmeslug). PII is never logged.
+`online_id` (Steam/GOG/Epic) is stripped from game blobs for non-owner viewers via a deep walk (`stripOnlineIds`). The raw save ZIP retains it, which is why `GET /v1/games/:id/download` requires a session while the JSON `GET /v1/games/:id` serves public games anonymously. The address the game writes into each `<Player>`'s `Email` attribute is blanked whenever a ZIP is served to someone other than its owner. Map pins (`pings`) are not stripped. A public game serves every seat's note text — player-authored, and another player's words wherever the seat is not the uploader's — to anonymous and signed-in viewers alike. `discord_id` / `discord_username` appear only in admin-tier tournament responses, never in public payloads. A user's `slug` is public by design. It is derived from the effective display name (see [Profile slugs](#profile-slugs)) — never from `discord_username` or any other identity field the user hasn't already published — so the URL restates a name every public payload already renders. Since it is issued rather than chosen, `/u/<slug>` is an account-existence oracle keyed on display names; that is accepted, and users who don't want the URL can release it via [`DELETE /v1/users/me/slug`](#delete-v1usersmeslug). PII is never logged.
 
 ---
 
@@ -319,8 +319,8 @@ Download the raw save ZIP.
 
 - **Auth:** Session (any logged-in user). The game must be `is_public=1` **or** the caller must be the owner, else `404` (hides existence).
 - **Path:** `id` (21-char).
-- **Response 200:** `application/zip` stream with `Content-Disposition`; `Cache-Control: private, max-age=300`.
-- **Errors:** `401 UNAUTHORIZED`, `404` (`NOT_FOUND`, `BLOB_MISSING`), `429` (`RATE_LIMIT_USER` / `_IP`).
+- **Response 200:** `application/zip` with `Content-Disposition`; `Cache-Control: private, max-age=300`. The owner gets the stored ZIP as a stream. Anyone else gets it with the `Email` attribute of every `<Player>` blanked.
+- **Errors:** `401 UNAUTHORIZED`, `404` (`NOT_FOUND`, `BLOB_MISSING`), `429` (`RATE_LIMIT_USER` / `_IP`), `500 SAVE_UNREADABLE` (a non-owner's download of a stored ZIP the blanking cannot read).
 - **Notes:** Auth-gated because the ZIP retains `online_id` (the JSON GET strips it for anon). `download` bucket: 50/hr per user, 100/hr per IP.
 
 ### `GET /v1/games/:id`
@@ -1242,8 +1242,8 @@ Delete a challenge, its submissions, and its map.
 Download the map ZIP.
 
 - **Auth:** Session (the raw save carries the creator's `online_id`, the same reason `GET /v1/games/:id/download` requires one).
-- **Response 200:** streamed `application/zip`, `Content-Disposition: attachment; filename="Challenge N title.zip"` (via `buildSaveFilename`).
-- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `429` (`RATE_LIMIT_USER` / `_IP`).
+- **Response 200:** `application/zip` with the `Email` attribute of every `<Player>` blanked, for every downloader including the creator; `Content-Disposition: attachment; filename="Challenge N title.zip"` (via `buildSaveFilename`).
+- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `429` (`RATE_LIMIT_USER` / `_IP`), `500 SAVE_UNREADABLE` (a stored map the blanking cannot read).
 - **Notes:** Shares the game download budgets (50/hr per user, 100/hr per IP) and records a `download` event, so a map download and a save download draw on one allowance.
 
 ---

@@ -7,10 +7,13 @@
 // recorded winner so the tournament-link block can derive a slot
 // winner from the save.
 //
-// The "ZIP" part is unparsed by the worker — only its bytes are
-// hashed for dedup. To avoid collisions across tests, every fixture
-// gets a unique `nonce` mixed into the placeholder ZIP bytes.
+// The "ZIP" part is a real archive holding a stub save XML: the worker
+// hashes it for dedup, and opens it only to blank each `<Player>` Email
+// when serving it to someone other than its owner
+// (cloud/src/player-email.ts). To avoid collisions across tests, every
+// fixture gets a unique `nonce` written into the XML.
 
+import { zipSync } from "fflate";
 import { nanoid } from "nanoid";
 
 const PARSER_VERSION = "2.4.0";
@@ -97,9 +100,14 @@ export interface UploadFixtureOpts {
 	// game_over. Every player_summaries.is_winner is then 0, which is what the
 	// aggregator reads as an undecided game.
 	readonly winnerIndex: 0 | 1 | null;
-	// Salt mixed into the ZIP placeholder so two fixtures produce
+	// Salt written into the stub save XML so two fixtures produce
 	// distinct file_hash values; defaults to a fresh nanoid.
 	readonly nonce?: string;
+	// The `Email` attribute of each human seat's `<Player>` in the stub save
+	// XML, by seat index. Seats past the end of the list get Email="", which
+	// is what a save with no address carries, so the default archive is
+	// served to every downloader as stored.
+	readonly playerEmails?: readonly string[];
 	// Defaults to "0" (player_index of the first human). Pass null
 	// to send the observer-mode sentinel. Pass a number to override.
 	readonly uploaderIndex?: number | null;
@@ -266,13 +274,7 @@ export async function buildUploadFormData(
 	const jsonBytes = new TextEncoder().encode(JSON.stringify(blob));
 	const gzippedJson = await gzip(jsonBytes);
 
-	// The ZIP is just a unique-bytes placeholder; the worker hashes
-	// it but never parses it. Padding to a few hundred bytes keeps
-	// the size check (zero-byte parts are rejected) trivially
-	// satisfied even if the nonce shortens.
-	const zipBytes = new TextEncoder().encode(
-		`per-ankh-test-zip:${nonce}:${"x".repeat(256)}`,
-	);
+	const zipBytes = buildSaveZip(nonce, opts.humans ?? 2, opts.playerEmails);
 
 	const form = new FormData();
 	form.set(
@@ -289,6 +291,38 @@ export async function buildUploadFormData(
 		opts.uploaderIndex === undefined ? 0 : opts.uploaderIndex;
 	form.set("uploader_player_index", JSON.stringify(uploaderIndex));
 	return form;
+}
+
+// The entry's modification time, fixed so the same fixture always gives the
+// same archive bytes. A local-time Date because fflate writes the DOS time
+// with the local-time getters.
+const SAVE_ZIP_MTIME = new Date(2026, 0, 1, 12, 0, 0);
+
+// A save ZIP the way the game writes one: a single XML entry, UTF-8 with a
+// BOM, and one `<Player>` per human seat. It carries nothing the parsed blob
+// is built from; the worker never parses it.
+function buildSaveZip(
+	nonce: string,
+	humans: number,
+	playerEmails: readonly string[] = [],
+): Uint8Array {
+	const players = Array.from(
+		{ length: humans },
+		(_, i) =>
+			`  <Player ID="${i}" Name="" Email="${playerEmails[i] ?? ""}" OnlineID="">\r\n` +
+			`    <Nation>${NATIONS[i]}</Nation>\r\n  </Player>\r\n`,
+	).join("");
+	const xml =
+		"\ufeff" +
+		`<?xml version="1.0" encoding="utf-8"?>\r\n<Root GameId="${nonce}">\r\n` +
+		players +
+		"</Root>";
+	return zipSync({
+		[`OW-Save-${nonce}.xml`]: [
+			new TextEncoder().encode(xml),
+			{ level: 6, mtime: SAVE_ZIP_MTIME },
+		],
+	});
 }
 
 function buildMinimalGameBlob(

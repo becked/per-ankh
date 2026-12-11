@@ -28,7 +28,7 @@ Blockers this design must change:
 
 - **In-progress saves are rejected twice**: client-side by `validateCompletedGame` (`src/lib/parser/validation.ts` — no `<Game><GameOver/>`, no upload) and server-side by the `NOT_COMPLETED` gate (`cloud/src/games.ts:1379`). A turn-30 save cannot be uploaded at all today.
 - **One save = one game, deliberately.** Dedup is `UNIQUE (user_id, file_hash)` on ZIP bytes; `docs/cloud-rewrite-spec.md` §"Duplicate detection" states that two files sharing `xml_game_id` are always two distinct games. This design *preserves* that invariant for the `games` table — snapshots are a new object type attached to a game, never additional game records — so the original decision (guarding against replayed-from-autosave duplicates) stands.
-- **No headless ingest path exists** — no CLI, no watcher, and the Worker cannot parse a save (no XML parser in `cloud/` deps; the stored ZIP is never opened server-side). This design keeps it that way: all parsing stays in the browser.
+- **No headless ingest path exists** — no CLI, no watcher, and the Worker cannot parse a save (no XML parser in `cloud/` deps; the Worker opens a stored ZIP only to blank each `<Player>`'s `Email` when serving it to someone other than its owner). This design keeps it that way: all parsing stays in the browser.
 
 ## 4. Ingestion — the watch page
 
