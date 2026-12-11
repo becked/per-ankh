@@ -1,6 +1,6 @@
 # Championship predictions — proposal
 
-Status: **proposal, not built.** Written 2026-12-10 for feedback before any code, and updated the same day with feedback from becked, ThePurpleBullMoose, problemgambler and Boldus. Nothing here exists in the app yet.
+Status: **built.** Written 2026-12-10 as a proposal and updated the same day with feedback from becked, ThePurpleBullMoose, problemgambler and Boldus. The mechanics as implemented are in `docs/tournament-rules.md` under "Championship predictions".
 
 ## The idea
 
@@ -73,6 +73,7 @@ The leaderboard counts only results that are in, so it updates as each match is 
 
 This part is technical and can be skipped by everyone else.
 
+- **Rate limit:** 120 prediction writes per user per hour.
 - **Storage:** a new `tournament_predictions` table (tournament, match, user, picked slot, timestamps) and one champion pick per user per tournament.
 - **Points:** `16 >> (roundsInBracket − roundNumber)`, so they count back from the Final whatever the bracket size. Byes (`status='bye'`) take no picks; forfeits (`status='forfeit'`) score nothing either way.
 - **Lock time:** stored on the match. It is set from the earliest part's `scheduled_at` and may move only while it is still in the future; once it has passed it never moves again. That keeps a match locked if a played part is rescheduled or an admin reverts the result to `pending`. A match with no lock time locks when it leaves `pending`.

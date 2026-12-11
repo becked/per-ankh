@@ -235,6 +235,23 @@ Selection is seeded by a deterministic per-round PRNG so retries are stable. Bye
 
 ---
 
+## Championship predictions
+
+**Rule:** Any signed-in user can pick the winner of each championship match and one champion. A correct match pick scores **16 for the Final, halving each round before it** (1/2/4/8/16 in a 32-seat bracket); a correct champion scores **16**. Nobody sees anyone else's picks on a match until it is decided, only a count. The design write-up for players is `docs/tournament-predictions-design.md`.
+
+- *In code:* `predictions.ts` (reads, writes, lock rules, scoring); tables `tournament_predictions` and `tournament_champion_predictions` and the column `tournament_matches.prediction_lock_at` (migration 0066).
+
+- **Lock:** a match closes at its earliest scheduled part, or when it leaves `pending` if it has none. The lock moves only while it is still in the future (`lockAfterScheduleEdit`), so rescheduling a part that was played can't reopen it. An admin reverting a result to `pending` keeps it closed (`lockAfterRevert`).
+- **Players can't pick their own match** (**403 `PARTICIPANT_CANNOT_PREDICT`**). Their champion pick can be anyone, themselves included.
+- **Byes** take no picks. **Forfeits** are a wash: no pick on one scores, right or wrong.
+- **Substitutes:** a pick records who sat in each seat when it was made (the same identity rule as the occupant snapshot, `sameOccupant`). If a seat's occupant changes, the pick is void at read time, and the slot writers (`handlePatchSlot`, `handleSwapSlots`) reopen that seat's pending matches until their next unstarted part (`reopenPredictionsForSlot`). A champion pick on a replaced player is void too.
+- **Champion pick** is open while any first-round championship match is still unlocked, and is limited to seats still in the bracket and not withdrawn.
+- **Reveal:** a match's split (picks per seat) is returned once it is decided; the champion split once the tournament is `complete`.
+- **Leaderboard:** total points, then a correct champion, then points from the latest round down. Computed from current results on every read, so admin edits need no recompute.
+- **Rate limit:** 120 prediction writes per user per hour (`TOURNAMENT_PREDICTION_ACTIONS_PER_HOUR`).
+
+---
+
 ## Scheduling, export & limits (operational)
 
 - **Scheduling metadata** is a per-match list of **parts** (sittings), each with its own `scheduled_at`, an ordered caster list (first = streamer, the rest co-casters), and VOD links (`parts` JSON column, migration 0029). While a match is **pending**, an admin or either participant can replace the whole list; once it's **decided** (complete/forfeit) editing is **admin-only** — the parts become an archive (VODs, caster credits) that a participant shouldn't be able to wipe. Byes are never editable. Writes carry the `parts_rev` the editor loaded and 409 on conflict, so concurrent edits can't silently erase each other (`handlePatchMatchSchedule`). It's display-only and not phase-locked.
