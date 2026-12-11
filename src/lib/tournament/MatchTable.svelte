@@ -10,10 +10,14 @@
 	//
 	// Columns are keyed off the shared registry (matches-table.ts).
 	//
-	// On a phone each row is a card instead of a table row (#454): the
-	// matchup on top, then each other column under its label, with the actions
-	// last. The cells are the same snippet in both. A sortable mount keeps its
-	// sort as a row of the column labels above the cards.
+	// On a phone each row is a card instead of a table row (#454). The time
+	// leads, with the match number on the right. The two players follow one
+	// per line, as the bracket cards draw them, with the bracket and map under
+	// them. The casters, streams and game link close the card, with the
+	// actions on the right. A card draws only the sections its mount's columns
+	// include, from the same cell snippets as the table, and leaves out a
+	// section with nothing to show. A sortable mount keeps its sort as a row of
+	// the column labels above the cards.
 	import type {
 		TournamentMatch,
 		TournamentMatchPartStream,
@@ -158,14 +162,17 @@
 
 	// Whether this mount shows the "Match N" handle as its own column — a
 	// property of the table, not of any row, so the Match cell reads it rather
-	// than re-scanning the column list per cell. A card has no columns, so
-	// its matchup always carries the number.
-	const showsNumberColumn = $derived(
-		!asCards && columns.some((c) => c.key === "number"),
-	);
-	const cardColumns = $derived(
-		columns.filter((c) => c.key !== "number" && c.key !== "matchup"),
-	);
+	// than re-scanning the column list per cell. A card never renders the
+	// Match cell. It carries the number in its top line.
+	const showsNumberColumn = $derived(columns.some((c) => c.key === "number"));
+	// The card's optional sections, read once per table by the same rule. The
+	// players and the match number show on every card.
+	const cardShows = $derived({
+		time: columns.some((c) => c.key === "time"),
+		broadcast: columns.some((c) => c.key === "broadcast"),
+		game: columns.some((c) => c.key === "game"),
+		actions: columns.some((c) => c.key === "actions"),
+	});
 
 	// Part rows key by match+part (part ids are only unique within a match — the
 	// 0029 backfill mints "p1" per migrated match); match rows key by match id.
@@ -173,6 +180,26 @@
 		return row.part
 			? `${row.match.match_id}:${row.part.id}`
 			: row.match.match_id;
+	}
+
+	// Whether a row's broadcast cell has more than "—" to show: a caster, a
+	// stream, or the "needs a caster" flag.
+	function rowHasBroadcast(row: MatchRow): boolean {
+		return (
+			rowCasters(row).length > 0 ||
+			rowStreams(row).length > 0 ||
+			rowIsPendingSitting(row)
+		);
+	}
+
+	// The control a row's actions column holds. The two are disjoint by
+	// construction: a match awaiting a time gets Schedule (its two players, or
+	// an admin), and a scheduled sitting gets the cast buttons (anyone not
+	// playing in it).
+	function rowAction(row: MatchRow): "schedule" | "cast" | null {
+		if (rowCanSchedule(row, slotUserIds, user, isAdmin)) return "schedule";
+		if (rowIsCastableByViewer(row, slotUserIds, user)) return "cast";
+		return null;
 	}
 
 	// The shared framed-box treatment ($lib/ui/classes) plus this component's
@@ -283,6 +310,37 @@
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {/snippet}
 
+<!-- Bracket + map as subtext under the players, so a row reads the same on
+     every surface (the Cast tab's old two-line layout, now shared by all
+     match tables and the phone cards). -->
+{#snippet matchSubtext(m: TournamentMatch)}
+	{@const bracketLabel = matchBracketLabel(tournament, m)}
+	{@const entry = poolEntryById(tournament.map_pool, m.map_pool_id)}
+	{#if bracketLabel || entry}
+		<span class="text-xs opacity-75">
+			{bracketLabel}
+			{#if entry}
+				{#if bracketLabel}·{/if}
+				{#if mapInAtlas(entry)}
+					<!-- External atlas image, not an app route. -->
+					<!-- eslint-disable svelte/no-navigation-without-resolve -->
+					<a
+						href={atlasMapUrl(entry)}
+						target="_blank"
+						rel="noopener noreferrer"
+						class="hover:text-orange hover:underline {COARSE_TAP_TARGET}"
+					>
+						{mapPoolLabel(entry, distinguishing, true)}
+					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{:else}
+					{mapPoolLabel(entry, distinguishing, true)}
+				{/if}
+			{/if}
+		</span>
+	{/if}
+{/snippet}
+
 <!-- One column's cell for one row, shared by the table and the phone cards. -->
 {#snippet cell(row: MatchRow, key: string)}
 	{@const m = row.match}
@@ -291,14 +349,8 @@
 			<span class="opacity-75">{padMatchNumber(m.match_number)}</span>
 		{/if}
 	{:else if key === "matchup"}
-		{@const bracketLabel = matchBracketLabel(tournament, m)}
-		{@const entry = poolEntryById(tournament.map_pool, m.map_pool_id)}
 		<div class="flex flex-col gap-0.5">
-			<span
-				class="inline-flex items-center gap-2 {asCards
-					? 'flex-wrap gap-y-0.5'
-					: ''}"
-			>
+			<span class="inline-flex items-center gap-2">
 				<!-- Inline handle only when the surface doesn't already
 				     show it as its own # column. -->
 				{#if m.match_number != null && !showsNumberColumn}
@@ -310,32 +362,7 @@
 				<span class="shrink-0 opacity-60">v</span>
 				{@render playerCell(m, "b")}
 			</span>
-			<!-- Bracket + map as subtext under the matchup, so a row reads the
-			     same on every surface (the Cast tab's old two-line layout, now
-			     shared by all match tables). -->
-			{#if bracketLabel || entry}
-				<span class="text-xs opacity-75">
-					{bracketLabel}
-					{#if entry}
-						{#if bracketLabel}·{/if}
-						{#if mapInAtlas(entry)}
-							<!-- External atlas image, not an app route. -->
-							<!-- eslint-disable svelte/no-navigation-without-resolve -->
-							<a
-								href={atlasMapUrl(entry)}
-								target="_blank"
-								rel="noopener noreferrer"
-								class="hover:text-orange hover:underline {COARSE_TAP_TARGET}"
-							>
-								{mapPoolLabel(entry, distinguishing, true)}
-							</a>
-							<!-- eslint-enable svelte/no-navigation-without-resolve -->
-						{:else}
-							{mapPoolLabel(entry, distinguishing, true)}
-						{/if}
-					{/if}
-				</span>
-			{/if}
+			{@render matchSubtext(m)}
 		</div>
 	{:else if key === "time"}
 		{#if row.part}
@@ -461,7 +488,7 @@
 			{/if}
 			<!-- Nothing to show: no caster, no stream, and not a castable
 			     sitting (e.g. a completed match with no VOD). -->
-			{#if casters.length === 0 && streams.length === 0 && !pendingSitting}
+			{#if !rowHasBroadcast(row)}
 				<span>—</span>
 			{/if}
 		</div>
@@ -482,12 +509,9 @@
 		{/if}
 	{:else if key === "actions"}
 		<!-- Trailing header-less column, right-aligned so the buttons line
-		     up across rows. Two branches split on whether the row has a time
-		     yet: a match awaiting one gets Schedule (its two players, or an
-		     admin), a scheduled sitting gets the cast buttons (anyone not
-		     playing in it). Disjoint by construction, so the {:else} is
-		     readability, not arbitration. -->
-		{#if rowCanSchedule(row, slotUserIds, user, isAdmin)}
+		     up across rows. rowAction picks Schedule or the cast buttons. -->
+		{@const action = rowAction(row)}
+		{#if action === "schedule"}
 			<!-- Right-aligned to match CastControls' own justify-end, and
 			     stopPropagation for the same reason it has it: acting on a row
 			     shouldn't also open the match card behind it. -->
@@ -499,7 +523,7 @@
 			>
 				<SchedulePopover match={m} {tournament} />
 			</div>
-		{:else if rowIsCastableByViewer(row, slotUserIds, user)}
+		{:else if action === "cast"}
 			<CastControls {row} {tournament} {user} />
 		{/if}
 	{/if}
@@ -535,6 +559,9 @@
 	>
 		{#each rows as row (rowKey(row))}
 			{@const m = row.match}
+			{@const broadcast = cardShows.broadcast && rowHasBroadcast(row)}
+			{@const game = cardShows.game && m.game_id != null}
+			{@const action = cardShows.actions ? rowAction(row) : null}
 			<!-- The table rows' click, with no keyboard path of their own: the
 			     row's links and buttons are its keyboard access. -->
 			<div
@@ -548,23 +575,43 @@
 						}
 					: undefined}
 			>
-				{@render cell(row, "matchup")}
-				{#each cardColumns as column (column.key)}
-					{#if column.key === "actions"}
-						<div class="flex justify-end empty:hidden">
-							{@render cell(row, column.key)}
-						</div>
-					{:else}
-						<div>
+				{#if cardShows.time || m.match_number != null}
+					<div class="flex items-baseline gap-2">
+						{#if cardShows.time}
+							<!-- The time cell's two lines, side by side. -->
 							<div
-								class="text-[10px] font-bold uppercase tracking-wide text-gray-100 opacity-70"
+								class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5"
 							>
-								{column.label}
+								{@render cell(row, "time")}
 							</div>
-							{@render cell(row, column.key)}
-						</div>
-					{/if}
-				{/each}
+						{/if}
+						{#if m.match_number != null}
+							<span class="ml-auto shrink-0 text-xs opacity-75">
+								{padMatchNumber(m.match_number)}
+							</span>
+						{/if}
+					</div>
+				{/if}
+				<div class="flex flex-col gap-0.5">
+					<div class="flex min-w-0">{@render playerCell(m, "a")}</div>
+					<div class="flex min-w-0">{@render playerCell(m, "b")}</div>
+					{@render matchSubtext(m)}
+				</div>
+				{#if broadcast || game || action}
+					<div class="flex items-center gap-2">
+						{#if broadcast || game}
+							<div class="flex min-w-0 flex-col items-start gap-1">
+								{#if broadcast}{@render cell(row, "broadcast")}{/if}
+								{#if game}{@render cell(row, "game")}{/if}
+							</div>
+						{/if}
+						{#if action}
+							<div class="ml-auto shrink-0">
+								{@render cell(row, "actions")}
+							</div>
+						{/if}
+					</div>
+				{/if}
 			</div>
 		{:else}
 			<div class="p-8 text-center italic text-tan">{emptyMessage}</div>
