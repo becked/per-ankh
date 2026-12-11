@@ -52,17 +52,13 @@
 		),
 	);
 
-	// Points by round, read off the matches that exist and doubled out to the
-	// Final, so the intro states this bracket's scale rather than a fixed one.
-	const roundPointsLine = $derived.by(() => {
-		const sample = predictions.matches[0];
-		if (!sample) return null;
-		const first = sample.points >> (sample.round_number - 1);
-		return Array.from(
-			{ length: predictions.total_rounds },
-			(_, i) => first << i,
-		).join("/");
-	});
+	// This bracket's scale, round 1 first ("1/2/4/8/16"). Empty before the
+	// championship has a round.
+	const roundPointsLine = $derived(
+		predictions.round_points.length > 0
+			? predictions.round_points.join("/")
+			: null,
+	);
 
 	// Newest round first: the round being played is the one worth looking at.
 	const rounds = $derived(
@@ -150,10 +146,13 @@
 	<p class="text-sm text-tan">
 		Pick the winner of each match before it starts.
 		{#if roundPointsLine}
-			Correct picks score {roundPointsLine} points by round;
+			Correct picks score {roundPointsLine} points by round, and the champion
+			pick is worth {predictions.champion_points}.
+		{:else}
+			The champion pick is worth {predictions.champion_points}.
 		{/if}
-		the champion pick is worth {predictions.champion_points}. Picks stay hidden
-		until a match is over, and players can't pick their own matches.
+		Picks stay hidden until a match is over, and players can't pick their own
+		matches.
 	</p>
 
 	{#if user == null}

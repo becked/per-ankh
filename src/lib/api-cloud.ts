@@ -3356,6 +3356,8 @@ export interface PredictionLeaderboardRow {
 export interface PredictionsResponse {
 	// Championship rounds in the full bracket (log2 of its size).
 	total_rounds: number;
+	// What a correct pick is worth in each round, round 1 first.
+	round_points: number[];
 	champion_points: number;
 	matches: PredictionMatch[];
 	champion: {

@@ -183,6 +183,7 @@ describe("championship predictions", () => {
 
 		await report(t, m.match_id, m.slot_a_id);
 		const after = await read(t, alice);
+		expect(after.round_points).toEqual([8, 16]);
 		expect(entry(after, m.match_id)).toMatchObject({
 			split: { [m.slot_a_id]: 1, [m.slot_b_id!]: 1 },
 			my_pick: { outcome: "correct" },

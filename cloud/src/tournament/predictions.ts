@@ -366,6 +366,8 @@ export interface PredictionLeaderboardRow extends UserIdentity {
 
 export type PredictionsResponse = {
 	total_rounds: number;
+	// What a correct pick is worth in each round, round 1 first.
+	round_points: number[];
 	champion_points: number;
 	matches: PredictionMatch[];
 	champion: {
@@ -540,6 +542,9 @@ export async function handleTournamentPredictions(
 
 	const body: PredictionsResponse = {
 		total_rounds: view.totalRounds,
+		round_points: Array.from({ length: view.totalRounds }, (_, i) =>
+			roundPoints(i + 1, view.totalRounds),
+		),
 		champion_points: CHAMPION_POINTS,
 		matches: outMatches,
 		champion: {

@@ -1187,7 +1187,7 @@ Championship predictions (`docs/tournament-predictions-design.md`, `cloud/src/to
 Every championship match's pick count, the viewer's own picks, and the leaderboard.
 
 - **Auth:** Public. Signed out, every `my_pick` is null, every `can_pick` false, and `champion.eligible_slot_ids` empty.
-- **Response 200:** `{ total_rounds, champion_points, matches: PredictionMatch[], champion: { open, pick_count, split, my_pick, eligible_slot_ids }, leaderboard: PredictionLeaderboardRow[] }`.
+- **Response 200:** `{ total_rounds, round_points, champion_points, matches: PredictionMatch[], champion: { open, pick_count, split, my_pick, eligible_slot_ids }, leaderboard: PredictionLeaderboardRow[] }`. `round_points` is what a correct pick is worth in each round, round 1 first (`[1, 2, 4, 8, 16]` in a 32-seat bracket; empty before the championship has a round).
   - `PredictionMatch` — `{ match_id, round_number, points, locked, pick_count, split, my_pick: { slot_id, outcome: "open"|"locked"|"correct"|"wrong"|"void" } | null, can_pick }`. `split` (slot_id → picks) is null until the match is decided. `can_pick` is false once locked, for a bye, and for a player in the match.
   - `champion.split` is null until the tournament is complete; `champion.my_pick.outcome` is `"pending"|"correct"|"wrong"|"void"`.
   - `PredictionLeaderboardRow` — `{ user_id, display_name, avatar_url, slug, points, correct, champion_correct }`, ranked by points, then a correct champion pick, then points from the later rounds.
