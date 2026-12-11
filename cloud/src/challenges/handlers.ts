@@ -491,13 +491,14 @@ export async function handleChallengeMap(
 	if (rl) return rl;
 	// Not cached — same reasoning as handleGameDownload.
 	const zip = await readZipDownload(env, row.map_r2_key, true, cors);
-	if (zip instanceof Response) return zip;
 	if (!zip) {
 		logError("challenge_map_missing", null, {
 			challenge_id: row.challenge_id,
 		});
 		return errorResponse("Map not found", 404, cors, "NOT_FOUND");
 	}
+	// A refused download is recorded too, as in handleGameDownload.
+	const refused = zip instanceof Response;
 	env.EVENTS_DB.prepare(
 		`INSERT INTO events (event_type, user_id, ip_address, metadata)
 		 VALUES ('download', ?, ?, ?)`,
@@ -505,7 +506,12 @@ export async function handleChallengeMap(
 		.bind(
 			userId,
 			ip,
-			JSON.stringify({ challenge_id: row.challenge_id, size: zip.size }),
+			JSON.stringify({
+				challenge_id: row.challenge_id,
+				...(refused
+					? { size: 0, refused: "SAVE_UNREADABLE" }
+					: { size: zip.size }),
+			}),
 		)
 		.run()
 		.catch((e: unknown) => {
@@ -514,6 +520,7 @@ export async function handleChallengeMap(
 				challenge_id: row.challenge_id,
 			});
 		});
+	if (refused) return zip;
 	return zipResponse(
 		zip,
 		buildSaveFilename(`Challenge ${row.number} ${row.title}`, row.challenge_id),

@@ -9,6 +9,7 @@ import { unzipSync } from "fflate";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { makeSiteAdmin, makeUser, type TestUser } from "../../helpers/builders";
+import { pollUntil } from "../../helpers/poll";
 import { postMultipart, request } from "../../helpers/requests";
 import { buildUploadFormData } from "../../helpers/save-blob";
 import { blankPlayerEmails } from "../../../src/player-email";
@@ -48,13 +49,14 @@ function xmlOf(zip: Uint8Array): string {
 	return new TextDecoder().decode(Object.values(unzipSync(zip))[0]);
 }
 
-async function downloadEvents(gameId: string): Promise<number> {
-	const row = await env.SHARE_DB.prepare(
-		"SELECT COUNT(*) AS n FROM events WHERE event_type = 'download' AND game_id = ?",
+// The metadata of each download event recorded for the game.
+async function downloadEvents(gameId: string): Promise<unknown[]> {
+	const { results } = await env.SHARE_DB.prepare(
+		"SELECT metadata FROM events WHERE event_type = 'download' AND game_id = ?",
 	)
 		.bind(gameId)
-		.first<{ n: number }>();
-	return row?.n ?? 0;
+		.all<{ metadata: string }>();
+	return results.map((r) => JSON.parse(r.metadata));
 }
 
 describe("GET /v1/games/:id/download blanks Player Email for anyone but the owner", () => {
@@ -106,7 +108,7 @@ describe("GET /v1/games/:id/download blanks Player Email for anyone but the owne
 		);
 	});
 
-	it("refuses another user a stored ZIP it cannot read, and records no download", async () => {
+	it("refuses another user a stored ZIP it cannot read, and records the refused download", async () => {
 		const owner = await makeUser();
 		const viewer = await makeUser();
 		const { gameId } = await publicGame(owner, EMAILS);
@@ -120,6 +122,10 @@ describe("GET /v1/games/:id/download blanks Player Email for anyone but the owne
 			as: viewer,
 		});
 		await expectErrorCode(res, { status: 500, code: "SAVE_UNREADABLE" });
-		expect(await downloadEvents(gameId)).toBe(0);
+		// The audit INSERT is fire-and-forget; poll.
+		await pollUntil(async () => (await downloadEvents(gameId)).length > 0);
+		expect(await downloadEvents(gameId)).toEqual([
+			{ size: 0, refused: "SAVE_UNREADABLE" },
+		]);
 	});
 });

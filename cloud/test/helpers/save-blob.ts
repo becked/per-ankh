@@ -264,17 +264,18 @@ export async function buildUploadFormData(
 	opts: UploadFixtureOpts,
 ): Promise<FormData> {
 	const nonce = opts.nonce ?? nanoid(16);
+	const humans = opts.humans ?? 2;
 
 	const blob = buildMinimalGameBlob(
 		opts.winnerIndex,
 		opts.parserVersion,
-		opts.humans ?? 2,
+		humans,
 		opts,
 	);
 	const jsonBytes = new TextEncoder().encode(JSON.stringify(blob));
 	const gzippedJson = await gzip(jsonBytes);
 
-	const zipBytes = buildSaveZip(nonce, opts.humans ?? 2, opts.playerEmails);
+	const zipBytes = buildSaveZip(nonce, humans, opts.playerEmails);
 
 	const form = new FormData();
 	form.set(

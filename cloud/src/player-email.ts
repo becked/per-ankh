@@ -320,6 +320,9 @@ type State = (typeof State)[keyof typeof State];
 // that arrives in pieces, and passes the XML on to `emit` with those values
 // removed. A start tag that stops parsing as `name="value"` pairs is left at
 // the byte where it stopped, and that byte is read again as text.
+//
+// Exported for the test: blankPlayerEmails feeds it in the inflater's pieces,
+// so a test through it can't put a piece boundary inside a tag or a value.
 export class PlayerEmailScanner {
 	// Non-empty Email values seen so far.
 	found = 0;

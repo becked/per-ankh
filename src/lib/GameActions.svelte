@@ -832,7 +832,7 @@
 				class="action-popover absolute right-0 top-full z-50 mt-2 w-56 rounded border-2 border-black bg-blue-gray p-3 shadow-lg"
 				role="dialog"
 			>
-				<p class="mb-3 text-xs text-tan">Download the original save file?</p>
+				<p class="mb-3 text-xs text-tan">Download the save file?</p>
 				<div class="flex justify-end gap-2">
 					<button
 						type="button"

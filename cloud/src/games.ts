@@ -4084,8 +4084,8 @@ export async function handleGameDownload(
 	// are an explicit, rate-limited user action, not the repeat traffic the
 	// cache exists for. See cloud/src/blob-cache.ts.
 	const zip = await readZipDownload(env, `saves/${gameId}.zip`, !isOwner, cors);
-	if (zip instanceof Response) return zip;
 	if (!zip) return errorResponse("Save missing", 404, cors, "BLOB_MISSING");
+	const refused = zip instanceof Response;
 
 	// Prefer the owner's renamed title for the downloaded filename so the
 	// .zip matches what they see in the UI; fall back to the save's original
@@ -4093,12 +4093,21 @@ export async function handleGameDownload(
 	const filename = buildSaveFilename(row.display_name ?? row.game_name, gameId);
 
 	// Audit event — fire-and-forget so a logging hiccup doesn't 500 the
-	// download. Caught + logged in case of error.
+	// download. Caught + logged in case of error. A refused download is
+	// recorded too. The download budget counts these rows, and the refusal
+	// still read the whole archive.
 	env.EVENTS_DB.prepare(
 		`INSERT INTO events (event_type, game_id, user_id, ip_address, metadata)
 		 VALUES ('download', ?, ?, ?, ?)`,
 	)
-		.bind(gameId, userId, ip, JSON.stringify({ size: zip.size }))
+		.bind(
+			gameId,
+			userId,
+			ip,
+			JSON.stringify(
+				refused ? { size: 0, refused: "SAVE_UNREADABLE" } : { size: zip.size },
+			),
+		)
 		.run()
 		.catch((e: unknown) => {
 			logError("audit_event_log_failed", e, {
@@ -4107,6 +4116,7 @@ export async function handleGameDownload(
 			});
 		});
 
+	if (refused) return zip;
 	return zipResponse(zip, filename, cors);
 }
 
@@ -4148,7 +4158,7 @@ export async function enforceDownloadRateLimit(
 
 // A save ZIP download's body: an R2 object streamed as stored, or an archive
 // read whole and blanked.
-export interface ZipBody {
+interface ZipBody {
 	body: ReadableStream | Uint8Array;
 	size: number;
 }
@@ -4165,16 +4175,7 @@ export async function readZipDownload(
 	blank: boolean,
 	cors: Record<string, string>,
 ): Promise<ZipBody | Response | null> {
-	if (!blank) {
-		// obj.body is a ReadableStream — no buffering, memory-safe even at the
-		// 50MB R2 ceiling. Which also means no blob_cache tag and an
-		// unmeasurable duration: the body crosses to the client after
-		// emitAccessLog has fired, so the route logs r2_ms 0 while moving the
-		// largest objects in the app. r2_op says which of the two "no R2 work"
-		// shapes the line actually is.
-		setLogField("r2_op", "streamed");
-		return await env.SHARE_BUCKET.get(key);
-	}
+	if (!blank) return streamZipFromR2(env, key);
 	const endR2 = beginR2Op();
 	const obj = await env.SHARE_BUCKET.get(key);
 	const stored = obj && new Uint8Array(await obj.arrayBuffer());
@@ -4188,6 +4189,21 @@ export async function readZipDownload(
 		logError("save_archive_unreadable", e, { r2_key: key });
 		return errorResponse("Save unreadable", 500, cors, "SAVE_UNREADABLE");
 	}
+}
+
+// The stored save ZIP at `key`, unread, or null when R2 holds no object
+// there. obj.body is a ReadableStream — no buffering, memory-safe even at the
+// 50MB R2 ceiling. Which also means no blob_cache tag and an unmeasurable
+// duration: the body crosses to the client after emitAccessLog has fired, so
+// the route logs r2_ms 0 while moving the largest objects in the app. r2_op
+// says which of the two "no R2 work" shapes the line actually is. Shared by
+// an owner's download (readZipDownload) and the admin download.
+async function streamZipFromR2(
+	env: GamesEnv,
+	key: string,
+): Promise<R2ObjectBody | null> {
+	setLogField("r2_op", "streamed");
+	return await env.SHARE_BUCKET.get(key);
 }
 
 // A save ZIP as an attachment. Access-Control-Expose-Headers is set
@@ -4393,11 +4409,8 @@ export async function handleAdminDownload(
 		.first<{ game_name: string | null; display_name: string | null }>();
 	if (!row) return errorResponse("Not found", 404, cors, "NOT_FOUND");
 
-	// Streams the stored bytes like an owner's download (readZipDownload), so
-	// the same caveat applies: no blob_cache tag, r2_ms 0, and r2_op to tell
-	// that apart from a route that touched no object.
-	setLogField("r2_op", "streamed");
-	const obj = await env.SHARE_BUCKET.get(`saves/${gameId}.zip`);
+	// Streams the stored bytes, like an owner's download.
+	const obj = await streamZipFromR2(env, `saves/${gameId}.zip`);
 	if (!obj) return errorResponse("Save missing", 404, cors, "BLOB_MISSING");
 
 	const filename = buildSaveFilename(row.display_name ?? row.game_name, gameId);
