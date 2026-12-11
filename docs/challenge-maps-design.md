@@ -266,7 +266,7 @@ Challenge runs are single-human, incomplete, and all on the same map with the **
 | route | auth | does |
 |---|---|---|
 | `GET /v1/challenges` | public | list, open challenges first (soonest to close on top), then closed newest first: number, title, creator, nation, leader, map, difficulty, closes_at, run count, best turn |
-| `POST /v1/challenges` | session | multipart: `map` (ZIP ≤ `MAX_ZIP_BYTES`), `setup` (JSON), `title`, `description`, `objectives` (JSON), `duration_days` (1–365, default 30). Validates shape, `total_turns === 1`, one human and ≤ 1 AI; hashes the ZIP; allocates the number; R2 put; D1 insert. Rate-limited like `tournament_create` (5/user/hour, `events`-table budget, retention bucket added). |
+| `POST /v1/challenges` | session | multipart: `map` (ZIP ≤ `MAX_COMPRESSED`), `setup` (JSON), `title`, `description`, `objectives` (JSON), `duration_days` (1–365, default 30). Validates shape, `total_turns === 1`, one human and ≤ 1 AI; hashes the ZIP; allocates the number; R2 put; D1 insert. Rate-limited like `tournament_create` (5/user/hour, `events`-table budget, retention bucket added). |
 | `GET /v1/challenges/:number` | public | the challenge, its setup and objectives, whether it is locked, the leaderboard (§8), and `my_runs` when a session is present |
 | `PATCH /v1/challenges/:number` | creator or admin | title/description always; `closes_at` while open; objectives only while unlocked |
 | `DELETE /v1/challenges/:number` | creator while unlocked; admin always | deletes the row (submissions cascade, their games stay) and the R2 object |

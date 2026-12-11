@@ -25,7 +25,6 @@ import {
 	isBlobLike,
 	MAX_BLOB_COMPRESSED,
 	MAX_BLOB_DECOMPRESSED,
-	MAX_ZIP_BYTES,
 	staleParserResponse,
 	zipStreamResponse,
 	type GamesEnv,
@@ -41,6 +40,7 @@ import {
 import { FullGameDataSchema } from "../schemas/game";
 import { sessionFromRequest } from "../session";
 import { CHUNK_SIZE, chunk } from "../stats/aggregate";
+import { MAX_COMPRESSED } from "../../../src/lib/parser/extract-zip";
 import {
 	cloudCorsHeaders,
 	decompressWithLimit,
@@ -595,7 +595,7 @@ export async function handleCreateChallenge(
 	if (dataPart.size > MAX_BLOB_COMPRESSED) {
 		return errorResponse("Blob too large", 413, cors, "BLOB_TOO_LARGE");
 	}
-	if (savePart.size > MAX_ZIP_BYTES) {
+	if (savePart.size > MAX_COMPRESSED) {
 		return errorResponse("ZIP too large", 413, cors, "ZIP_TOO_LARGE");
 	}
 	if (dataPart.size === 0 || savePart.size === 0) {

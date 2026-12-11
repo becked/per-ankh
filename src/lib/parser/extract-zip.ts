@@ -3,7 +3,9 @@
 
 import { unzipSync, strFromU8 } from "fflate";
 
-const MAX_COMPRESSED = 50 * 1024 * 1024;
+// Exported for the Worker's upload handlers (cloud/src/games.ts,
+// cloud/src/challenges/handlers.ts), which refuse a ZIP past it.
+export const MAX_COMPRESSED = 50 * 1024 * 1024;
 const MAX_UNCOMPRESSED = 100 * 1024 * 1024;
 const MAX_ENTRIES = 10;
 const MAX_RATIO = 100;

@@ -36,6 +36,7 @@ import {
 	type PricePoint,
 	pricesByTurn,
 } from "../../src/lib/game-detail/gdp-basket";
+import { MAX_COMPRESSED } from "../../src/lib/parser/extract-zip";
 import { compareSemver } from "../../src/lib/utils/semver";
 import { winningSeats, type WinnerRecord } from "../../src/lib/winning-team";
 import { NATION_NAMES } from "./generated/nation-names";
@@ -151,10 +152,10 @@ export interface GamesEnv
 }
 
 // Size limits (spec §4). The challenge-map upload shares them — the map is
-// a save and its blob is a parse, same as any other upload.
+// a save and its blob is a parse, same as any other upload. The ZIP limit is
+// the browser parser's own, MAX_COMPRESSED (src/lib/parser/extract-zip.ts).
 export const MAX_BLOB_COMPRESSED = 10 * 1024 * 1024; // 10 MB
 export const MAX_BLOB_DECOMPRESSED = 50 * 1024 * 1024; // 50 MB
-export const MAX_ZIP_BYTES = 50 * 1024 * 1024; // 50 MB
 
 // A multipart part that carries bytes (a File, or anything Blob-shaped).
 export const isBlobLike = (v: unknown): v is Blob =>
@@ -1643,7 +1644,7 @@ export async function handleGameUpload(
 	if (dataBlob.size > MAX_BLOB_COMPRESSED) {
 		return errorResponse("Blob too large", 413, cors, "BLOB_TOO_LARGE");
 	}
-	if (saveBlob.size > MAX_ZIP_BYTES) {
+	if (saveBlob.size > MAX_COMPRESSED) {
 		return errorResponse("ZIP too large", 413, cors, "ZIP_TOO_LARGE");
 	}
 	if (dataBlob.size === 0 || saveBlob.size === 0) {
