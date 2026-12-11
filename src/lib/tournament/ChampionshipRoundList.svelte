@@ -2,7 +2,7 @@
 	// The championship bracket on a phone (#454): one round per screen
 	// (RoundPager), its matches as full-width cards in feeder order, so the
 	// first two cards of a round feed the first card of the next. Each pair
-	// that feeds one match sits apart from the next pair. It opens on the
+	// that feeds one match sits in its own frame. It opens on the
 	// round being played. A card opens the match detail as
 	// ChampionshipBracketTree's do.
 	import type { BracketResponse, MapPoolEntry } from "$lib/api-cloud";
@@ -14,6 +14,10 @@
 	} from "$lib/tournament/championship-rounds";
 	import { distinguishingOptions } from "$lib/tournament/map-script-options";
 	import RoundPager from "$lib/tournament/RoundPager.svelte";
+	import {
+		BRACKET_FRAME_CLASS,
+		BRACKET_PLACEHOLDER_FRAME_CLASS,
+	} from "$lib/ui/classes";
 
 	let {
 		bracket,
@@ -64,7 +68,11 @@
 		{#if round}
 			<div class="flex flex-col gap-4">
 				{#each pairsOf(round.matches) as pair, i (i)}
-					<div class="flex flex-col gap-2">
+					<div
+						class="flex flex-col gap-2 {pair.every((m) => m.is_placeholder)
+							? BRACKET_PLACEHOLDER_FRAME_CLASS
+							: BRACKET_FRAME_CLASS}"
+					>
 						{#each pair as m (m.match_id)}
 							<BracketMatchCard
 								match={m}

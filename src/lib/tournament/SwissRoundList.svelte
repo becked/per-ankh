@@ -1,7 +1,7 @@
 <script lang="ts">
 	// A Swiss division's Rounds view on a phone (#454): one round per screen
-	// (RoundPager), its matches grouped under the record they were paired at,
-	// as SwissFlowBracket's columns group them. The last screen lists the
+	// (RoundPager), its matches framed by the record they were paired at, as
+	// SwissFlowBracket's buckets frame them. The last screen lists the
 	// players who have advanced and those eliminated. It opens on the latest
 	// round. A card opens the match detail as SwissFlowBracket's do.
 	import type {
@@ -20,7 +20,7 @@
 		swissSlotLookups,
 		type StatusChip,
 	} from "$lib/tournament/swiss-flow";
-	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
+	import { BRACKET_FRAME_CLASS, COARSE_TAP_TARGET } from "$lib/ui/classes";
 	import { formatRecord } from "$lib/utils/formatting";
 
 	let {
@@ -131,7 +131,7 @@
 			{@const round = Number(key)}
 			<div class="flex flex-col gap-4">
 				{#each bucketsIn(round) as b (`${b.wins}-${b.losses}`)}
-					<section>
+					<section class={BRACKET_FRAME_CLASS}>
 						<h3 class="mb-1 font-mono text-xs font-bold text-tan opacity-60">
 							{formatRecord(b.wins, b.losses)}
 						</h3>

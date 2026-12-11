@@ -8,6 +8,10 @@
 		type BracketRoundModel,
 	} from "$lib/tournament/championship-rounds";
 	import { distinguishingOptions } from "$lib/tournament/map-script-options";
+	import {
+		BRACKET_FRAME_CLASS,
+		BRACKET_PLACEHOLDER_FRAME_CLASS,
+	} from "$lib/ui/classes";
 
 	let {
 		bracket,
@@ -212,8 +216,9 @@
 						     stripped-down preview (no map / no retro / no upload; the
 						     substitute pencil stays live on resolved feeder sides). -->
 						<div
-							class="match-frame left-[var(--vertical-left)] top-[var(--vertical-top)] w-[var(--vertical-match-w)] @wide/page:left-[var(--two-sided-left)] @wide/page:top-[var(--two-sided-top)] @wide/page:w-[var(--two-sided-match-w)]"
-							class:placeholder={m.is_placeholder}
+							class="match-frame {m.is_placeholder
+								? BRACKET_PLACEHOLDER_FRAME_CLASS
+								: BRACKET_FRAME_CLASS} left-[var(--vertical-left)] top-[var(--vertical-top)] w-[var(--vertical-match-w)] @wide/page:left-[var(--two-sided-left)] @wide/page:top-[var(--two-sided-top)] @wide/page:w-[var(--two-sided-match-w)]"
 							style:--vertical-left="{v.left}px"
 							style:--vertical-top="{v.top}px"
 							style:--two-sided-left="{s.left}px"
@@ -327,35 +332,21 @@
 		stroke-width: 1.5;
 	}
 
-	/* The one-match counterpart of SwissFlowBracket's record bucket, so a card
-	   sits on the same raised surface in both brackets. The 1fr row stretches
-	   the card to fill the fixed frame under its label. */
+	/* The one-match counterpart of SwissFlowBracket's record bucket. Both
+	   take their raised surface from BRACKET_FRAME_CLASS. The 1fr row
+	   stretches the card to fill the fixed frame under its label. */
 	.match-frame {
 		position: absolute;
 		display: grid;
 		grid-template-rows: auto 1fr;
 		row-gap: 0.25rem;
-		padding: 0.4rem 0.5rem;
-		background-color: rgb(var(--color-surface-raised));
-		border: 1px solid rgb(var(--color-tan-light) / 0.08);
-		border-radius: 0.375rem;
 	}
 
-	/* A placeholder stands in for a round the backend hasn't generated yet.
-	   Its dashed frame marks it as not yet live; the card flattens itself
-	   (BracketMatchCard's placeholder). It stays clickable: the popover opens
-	   in preview mode so admins can substitute a resolved feeder ahead of the
-	   round being generated. */
 	/* SwissFlowBracket's .record-label, naming the round instead. */
 	.round-label {
 		color: rgb(var(--color-tan));
 		font-size: 0.7rem;
 		font-weight: 700;
 		opacity: 0.6;
-	}
-
-	.match-frame.placeholder {
-		border-style: dashed;
-		border-color: rgb(var(--color-tan-light) / 0.12);
 	}
 </style>

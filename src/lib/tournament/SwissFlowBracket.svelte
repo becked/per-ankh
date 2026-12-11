@@ -11,7 +11,7 @@
 		swissFlowLayout,
 		swissSlotLookups,
 	} from "$lib/tournament/swiss-flow";
-	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
+	import { BRACKET_FRAME_CLASS, COARSE_TAP_TARGET } from "$lib/ui/classes";
 	import { formatRecord } from "$lib/utils/formatting";
 	import { matchDisplayStatus } from "$lib/tournament/parts";
 	import { distinguishingOptions } from "$lib/tournament/map-script-options";
@@ -207,7 +207,7 @@
 
 				{#each layout.buckets as b (`${b.round}-${b.wins}-${b.losses}`)}
 					<div
-						class="bucket"
+						class="bucket {BRACKET_FRAME_CLASS}"
 						style:grid-column={b.round}
 						style:grid-row={rowForBucket(b.wins, b.losses)}
 					>
@@ -376,10 +376,6 @@
 	}
 
 	.bucket {
-		background-color: rgb(var(--color-surface-raised));
-		border: 1px solid rgb(var(--color-tan-light) / 0.08);
-		border-radius: 0.375rem;
-		padding: 0.4rem 0.5rem;
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
