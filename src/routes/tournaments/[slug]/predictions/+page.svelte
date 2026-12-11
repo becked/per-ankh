@@ -305,7 +305,7 @@
 										</ProfileLink>
 										{#if row.champion_correct}
 											<span
-												class="rounded bg-success/15 px-1 text-[10px] text-success"
+												class="rounded bg-success/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-success"
 												title="Picked the champion">Champion</span
 											>
 										{/if}

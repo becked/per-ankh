@@ -31,7 +31,7 @@
 	import Panel from "$lib/ui/Panel.svelte";
 	import { toast } from "$lib/ui/toast";
 	import { saveBlobAs } from "$lib/utils/download";
-	import { formatRelativeToNow } from "$lib/utils/formatting";
+	import { formatRelativeToNow, plural } from "$lib/utils/formatting";
 	import type { PageData } from "./$types";
 	import PageLayout from "$lib/ui/PageLayout.svelte";
 
@@ -154,7 +154,7 @@
 			title: `Delete challenge #${challenge.number}?`,
 			message:
 				challenge.submission_count > 0
-					? `${challenge.submission_count} run${challenge.submission_count === 1 ? "" : "s"} will lose their challenge link. The games themselves stay.`
+					? `${plural(challenge.submission_count, "run")} will lose their challenge link. The games themselves stay.`
 					: "The map and its rules will be removed.",
 			confirmLabel: "Delete",
 			destructive: true,

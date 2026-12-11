@@ -320,7 +320,7 @@ export function plural(
  * turnCount(4) // "4 turns"
  */
 export function turnCount(turns: number): string {
-	return `${turns} ${turns === 1 ? "turn" : "turns"}`;
+	return plural(turns, "turn");
 }
 
 /**

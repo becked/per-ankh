@@ -18,6 +18,7 @@
 	} from "$lib/tournament/map-script-options";
 	import Select from "$lib/ui/Select.svelte";
 	import { runAction } from "$lib/tournament/async-action";
+	import { plural } from "$lib/utils/formatting";
 
 	interface Props {
 		tournament: TournamentDetail;
@@ -159,7 +160,7 @@
 								>
 								{#if expandable}
 									<span class="text-[10px] text-tan opacity-50">
-										{optsCount} option{optsCount === 1 ? "" : "s"}
+										{plural(optsCount, "option")}
 									</span>
 								{/if}
 							</button>

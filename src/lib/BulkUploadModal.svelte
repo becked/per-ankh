@@ -37,7 +37,7 @@
 	import RulesList from "$lib/challenges/RulesList.svelte";
 	import { asScorable, scoreChallenge } from "$lib/challenges/scoring";
 	import type { ChallengeRules, Verdict } from "$lib/challenges/types";
-	import { nationName, seatLabel } from "$lib/utils/formatting";
+	import { nationName, plural, seatLabel } from "$lib/utils/formatting";
 	import { profileHref } from "$lib/utils/profile-href";
 	import { PRIMARY_BTN } from "$lib/ui/classes";
 	import RadioGroup from "$lib/ui/RadioGroup.svelte";
@@ -533,7 +533,7 @@
 	// "3 cities · 95 turns · Winner" — the per-option stats line.
 	function statsLine(p: PlayerChoice, totalTurns: number): string {
 		const parts = [
-			`${p.city_count} ${p.city_count === 1 ? "city" : "cities"}`,
+			plural(p.city_count, "city", "cities"),
 			`${totalTurns} turns`,
 		];
 		if (p.is_winner) parts.push("Winner");
@@ -620,8 +620,7 @@
 		{/if}
 	{:else}
 		<p class="mb-3 text-sm text-gray-400">
-			{rows.length}
-			{rows.length === 1 ? "save" : "saves"}
+			{plural(rows.length, "save")}
 			{#if phase === "picking" && !allParsed}
 				· parsing…
 			{:else if phase === "uploading"}
@@ -867,8 +866,7 @@
 					disabled={!allParsed || !hasReady || !allReadyCanUpload}
 					class={PRIMARY_BTN}
 				>
-					Upload {readyCount}
-					{readyCount === 1 ? "save" : "saves"}
+					Upload {plural(readyCount, "save")}
 				</button>
 			</div>
 		{:else if phase === "uploading"}

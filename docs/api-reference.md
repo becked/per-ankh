@@ -1074,7 +1074,7 @@ Set a match's scheduled sittings (times, casters, streams).
 - **Body:** `PatchMatchPartsSchema` — `parts` (≤30) of `{ id?, scheduled_at (nullable ISO-8601), casters (≤10) of { user_id?, name? }, streams (≤20) of { url (YouTube/Twitch allowlist), label? } }`; `expected_rev?` (int, for CAS).
 - **Response 200:** `{ match: { ...row, parts } }`.
 - **Errors:** `401 UNAUTHORIZED`, `404 MATCH_NOT_FOUND`, `403 NOT_MATCH_PARTICIPANT`, `429 RATE_LIMIT_TOURNAMENT_SCHEDULE` (60/hr), `409 MATCH_NOT_PENDING` (bye), `403 NOT_TOURNAMENT_ADMIN` (participant editing a decided match), `400 INVALID_USER_ID`, `409 CONFLICT` (`parts_rev` CAS mismatch, or the match's prediction lock changed since the read), plus body codes.
-- **Notes:** Replace-all over the parts list, guarded by a `parts_rev` CAS (last-write-wins when `expected_rev` is omitted). Linked casters snapshot their canonical username. Decided matches are editable admin-only (participants blocked to prevent stream-wipe by the loser).
+- **Notes:** Replace-all over the parts list, guarded by a `parts_rev` CAS (last-write-wins when `expected_rev` is omitted). The write also sets the match's prediction lock (`lockAfterScheduleEdit`). It is conditioned on the lock it read as well, because a revert to pending moves the lock without bumping `parts_rev`. Linked casters snapshot their canonical username. Decided matches are editable admin-only (participants blocked to prevent stream-wipe by the loser).
 
 ### `POST /v1/tournaments/:id/matches/:match_id/parts/:part_id/casters/me`
 Add yourself as a caster on a match part.

@@ -15,7 +15,7 @@
 	// across as values.
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import Panel from "$lib/ui/Panel.svelte";
-	import { formatDate, formatPercent } from "$lib/utils/formatting";
+	import { formatDate, formatPercent, plural } from "$lib/utils/formatting";
 
 	let {
 		displayName,
@@ -121,8 +121,7 @@
 
 		<p class="mt-2 text-sm text-tan">
 			{#if cognomen.next}
-				{cognomen.next.remaining}
-				{cognomen.next.remaining === 1 ? "game" : "games"} to reach
+				{plural(cognomen.next.remaining, "game")} to reach
 				<span class="italic">{cognomen.next.name}</span>
 			{:else}
 				You hold {cognomen.current}, the top of the ladder.

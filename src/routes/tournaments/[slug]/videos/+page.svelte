@@ -14,7 +14,7 @@
 	import Select from "$lib/ui/Select.svelte";
 	import type { SelectOption } from "$lib/ui/types";
 	import { getCivilizationColor } from "$lib/config";
-	import { formatShortDate, nationName } from "$lib/utils/formatting";
+	import { formatShortDate, nationName, plural } from "$lib/utils/formatting";
 	import {
 		distinguishingOptions,
 		mapPoolLabel,
@@ -552,8 +552,8 @@
 							<div
 								class="rounded-lg border border-dashed border-border-subtle px-3 py-2 text-xs text-muted"
 							>
-								{a.gaps} scheduled part{a.gaps === 1 ? "" : "s"} with no surviving
-								footage — the time above is a floor for this match.
+								{plural(a.gaps, "scheduled part")} with no surviving footage — the
+								time above is a floor for this match.
 							</div>
 						{/if}
 					</div>

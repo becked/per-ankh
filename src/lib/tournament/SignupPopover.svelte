@@ -21,6 +21,7 @@
 	import { runAction } from "$lib/tournament/async-action";
 	import { divisionName } from "$lib/tournament/bracket-label";
 	import FormFooter from "$lib/tournament/FormFooter.svelte";
+	import { plural } from "$lib/utils/formatting";
 
 	interface Props {
 		tournament: TournamentDetail;
@@ -53,8 +54,7 @@
 	function divisionLabel(d: Division): string {
 		const name = divisionName(tournament, d);
 		const n = counts[d];
-		const playersLabel = n === 1 ? "1 player" : `${n} players`;
-		return `${name} (${playersLabel})`;
+		return `${name} (${plural(n, "player")})`;
 	}
 
 	const canSubmit = $derived(!busy && selectedDivision !== null);

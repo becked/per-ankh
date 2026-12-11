@@ -20,7 +20,11 @@
 	import Terms from "$lib/terms/Terms.svelte";
 	import { acceptsCurrentTerms } from "$lib/terms/effective";
 	import Select from "$lib/ui/Select.svelte";
-	import { formatGameTitle, formatLongDate } from "$lib/utils/formatting";
+	import {
+		formatGameTitle,
+		formatLongDate,
+		plural,
+	} from "$lib/utils/formatting";
 	import { timeZoneOptions } from "$lib/utils/timezones";
 	import { isNewer } from "$lib/utils/semver";
 	import { ensureUrlScheme } from "$lib/utils/url";
@@ -682,9 +686,7 @@
 							{#if outOfDateGames.length === 0}
 								All games are on the current parser version.
 							{:else}
-								{outOfDateGames.length}
-								{outOfDateGames.length === 1 ? "game" : "games"} on an older parser
-								version.
+								{plural(outOfDateGames.length, "game")} on an older parser version.
 							{/if}
 						</div>
 						<button
@@ -695,7 +697,7 @@
 						>
 							{outOfDateGames.length === 0
 								? "All games up to date"
-								: `Reparse ${outOfDateGames.length} ${outOfDateGames.length === 1 ? "game" : "games"}`}
+								: `Reparse ${plural(outOfDateGames.length, "game")}`}
 						</button>
 					</div>
 

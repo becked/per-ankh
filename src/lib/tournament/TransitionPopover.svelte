@@ -2,7 +2,7 @@
 	import type { CombinedQualifier, TournamentDetail } from "$lib/api-cloud";
 	import Checkbox from "$lib/ui/Checkbox.svelte";
 	import Popover from "$lib/ui/Popover.svelte";
-	import { formatRecord } from "$lib/utils/formatting";
+	import { formatRecord, plural } from "$lib/utils/formatting";
 
 	interface Props {
 		tournament: TournamentDetail;
@@ -188,10 +188,8 @@
 			<header class="mb-2 flex items-baseline justify-between">
 				<h3 class="text-sm font-bold">Bracket preview</h3>
 				<span class="opacity-70">
-					{previewSeeds.length} qualifier{previewSeeds.length === 1 ? "" : "s"}
-					→ {bracketSize}-bracket{byes > 0
-						? ` (${byes} bye${byes === 1 ? "" : "s"})`
-						: ""}
+					{plural(previewSeeds.length, "qualifier")}
+					→ {bracketSize}-bracket{byes > 0 ? ` (${plural(byes, "bye")})` : ""}
 				</span>
 			</header>
 			<ol class="ml-4 list-decimal space-y-0.5">
