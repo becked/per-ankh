@@ -35,6 +35,7 @@
 	} from "$lib/ui/classes";
 	import Panel from "$lib/ui/Panel.svelte";
 	import Select from "$lib/ui/Select.svelte";
+	import { plural } from "$lib/utils/formatting";
 	import type { PageData } from "./$types";
 
 	let { data }: { data: PageData } = $props();
@@ -79,10 +80,6 @@
 				),
 			})),
 	);
-
-	function plural(n: number, one: string, many: string): string {
-		return `${n} ${n === 1 ? one : many}`;
-	}
 
 	// One write at a time across the page: every pick button gates on it.
 	let busy = $state(false);
@@ -209,7 +206,7 @@
 						value={champion.my_pick?.slot_id ?? ""}
 						onChange={(v) => v != null && pickChampion(v)}
 						options={championOptions}
-						placeholder="Pick a champion…"
+						placeholder="Pick a champion"
 						ariaLabel="Champion pick"
 						disabled={busy}
 					/>
@@ -228,7 +225,7 @@
 				<p class="text-muted">Champion picks are closed.</p>
 			{/if}
 			<p class="text-xs text-muted">
-				{plural(champion.pick_count, "champion pick", "champion picks")}
+				{plural(champion.pick_count, "champion pick")}
 			</p>
 			{#if championSplit.length > 0}
 				<ul class="flex flex-col gap-1 text-xs">
@@ -288,12 +285,12 @@
 					<tbody>
 						{#each predictions.leaderboard as row, i (row.user_id)}
 							{@const isViewer = row.user_id === user?.user_id}
-							<tr
-								class="{FRAMED_TABLE_ROW} {isViewer
-									? 'outline outline-1 -outline-offset-1 outline-orange'
-									: ''}"
-							>
-								<td class="{FRAMED_TABLE_TD} font-mono">{i + 1}</td>
+							<tr class={FRAMED_TABLE_ROW}>
+								<td
+									class="{FRAMED_TABLE_TD} border-l-2 font-mono {isViewer
+										? 'border-orange'
+										: 'border-transparent'}">{i + 1}</td
+								>
 								<td class={FRAMED_TABLE_TD}>
 									<span class="flex items-center gap-1">
 										<ProfileLink
@@ -302,7 +299,7 @@
 											class="flex min-w-0 items-center gap-1 hover:underline {COARSE_TAP_TARGET}"
 										>
 											<PlayerAvatar avatarUrl={row.avatar_url} size={15} />
-											<span class:font-bold={isViewer}>
+											<span class:text-orange={isViewer}>
 												{row.display_name || "Unknown"}
 											</span>
 										</ProfileLink>
@@ -331,8 +328,8 @@
 		{@render pickButton(pm, m, "a")}
 		{@render pickButton(pm, m, "b")}
 		<div class="flex flex-wrap items-center gap-x-2 text-muted">
-			<span>{plural(pm.points, "pt", "pts")}</span>
-			<span>{plural(pm.pick_count, "prediction", "predictions")}</span>
+			<span>{plural(pm.points, "pt")}</span>
+			<span>{plural(pm.pick_count, "prediction")}</span>
 			{#if note}
 				<span class="ml-auto">{note}</span>
 			{/if}

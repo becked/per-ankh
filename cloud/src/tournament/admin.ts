@@ -2454,18 +2454,26 @@ export async function handlePatchMatchSchedule(
 	// sign-up) has since bumped parts_rev, so the WHERE matches nothing and we
 	// 409 instead of silently erasing their change.
 	const expectedRev = patch.expected_rev ?? match.parts_rev;
-	// Predictions close at the first sitting (predictions.ts). Computed from the
-	// row this write is conditioned on, so it lands with the parts it was
-	// derived from or not at all.
+	// Predictions close at the first sitting (predictions.ts). The new lock is
+	// derived from the lock this read saw, so the write is conditioned on that
+	// lock as well as on parts_rev: a revert to pending (handleRetroEditMatch)
+	// writes the lock without bumping parts_rev, and this write must not replace
+	// the lock it set.
 	const predictionLock = lockAfterScheduleEdit(
 		match.prediction_lock_at,
 		parts,
 		Date.now(),
 	);
 	const write = await env.SHARE_DB.prepare(
-		"UPDATE tournament_matches SET parts = ?, parts_rev = parts_rev + 1, prediction_lock_at = ? WHERE match_id = ? AND parts_rev = ?",
+		"UPDATE tournament_matches SET parts = ?, parts_rev = parts_rev + 1, prediction_lock_at = ? WHERE match_id = ? AND parts_rev = ? AND prediction_lock_at IS ?",
 	)
-		.bind(JSON.stringify(parts), predictionLock, matchId, expectedRev)
+		.bind(
+			JSON.stringify(parts),
+			predictionLock,
+			matchId,
+			expectedRev,
+			match.prediction_lock_at,
+		)
 		.run();
 	if (write.meta.changes === 0) {
 		return errorResponse(
