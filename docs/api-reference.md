@@ -115,7 +115,7 @@ The three tournament read buckets are split by the *surface that spends them*, n
 | `tournament_export` | 30 / hr per user | `GET /v1/tournaments/:id/export` |
 | `tournament_admin` | 30 / hr per user | tournament admin mutations |
 | `tournament_schedule` | 60 / hr per user | match schedule + caster self-service |
-| `tournament_prediction` | 120 / hr per user | the four prediction writes (match pick and champion pick, set and clear); every attempt counts, refused or not |
+| `tournament_prediction` | 120 / hr per user | the four prediction writes (match pick and champion pick, set and clear); counted per write that commits, so a refused one costs nothing |
 | `tournament_create` | 5 / hr per user | `POST /v1/tournaments` |
 | `challenge_view` | 600 reads / hr per IP | the challenge pages: `GET /v1/challenges` and `GET /v1/challenges/:number`. Own ceiling var (`CHALLENGE_VIEW_PER_HOUR`), retuned like the tournament ones |
 | `challenge_link_view` | 600 reads / hr per IP | `GET /v1/games/:id/challenge-link`. Its own budget for the `tournament_link_view` reason: every game-page render calls it, and sharing would let a `/games/*` crawl 429 the challenge pages. Own ceiling var (`CHALLENGE_LINK_VIEW_PER_HOUR`) |

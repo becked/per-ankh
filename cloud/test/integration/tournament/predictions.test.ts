@@ -354,6 +354,29 @@ describe("championship predictions", () => {
 		});
 	});
 
+	it("spends the prediction budget only on a write that commits", async () => {
+		const { t, semis } = await setup();
+		const [m] = semis;
+		const alice = await makeUser();
+		const spent = async () =>
+			(await env.SHARE_DB.prepare(
+				`SELECT COUNT(*) AS n FROM events
+				 WHERE event_type = 'tournament_prediction' AND user_id = ?`,
+			)
+				.bind(alice.userId)
+				.first<{ n: number }>())!.n;
+
+		const swiss = (await t.matches()).find((x) => x.status === "complete")!;
+		await expectErrorCode(
+			await pick(t, swiss.match_id, alice, swiss.slot_a_id),
+			{ status: 409, code: "NOT_PREDICTABLE" },
+		);
+		expect(await spent()).toBe(0);
+
+		expect((await pick(t, m.match_id, alice, m.slot_a_id)).status).toBe(204);
+		expect(await spent()).toBe(1);
+	});
+
 	it("only championship matches take picks", async () => {
 		const { t } = await setup();
 		const alice = await makeUser();

@@ -16,7 +16,6 @@
 
 import { logError } from "../log";
 import { PredictionPickSchema } from "../schemas/tournament";
-import { sessionFromRequest } from "../session";
 import {
 	cloudCorsHeaders,
 	errorResponse,
@@ -49,7 +48,7 @@ import {
 	type TournamentPublicEnv,
 	type UserIdentity,
 } from "./public";
-import type { TournamentPlayerEnv } from "./player";
+import { authedSession, type TournamentPlayerEnv } from "./player";
 
 // The Final is worth this much; each round before it is worth half the next.
 export const FINAL_POINTS = 16;
@@ -569,31 +568,19 @@ export async function handleTournamentPredictions(
 // Writes: POST/DELETE …/matches/:match_id/prediction, …/predictions/champion
 // ---------------------------------------------------------------------------
 
-// Session + per-user budget, shared by the four writes. Every write records to
-// the ledger the budget reads, refused or not.
+// Session + per-user budget, shared by the four writes.
 async function authedPredictor(
 	env: TournamentPlayerEnv,
 	request: Request,
 	cors: Record<string, string>,
 ): Promise<{ ok: true; userId: string } | { ok: false; response: Response }> {
-	const session = await sessionFromRequest(env, request);
-	if (!session) {
-		return {
-			ok: false,
-			response: errorResponse(
-				"Authentication required",
-				401,
-				cors,
-				"UNAUTHORIZED",
-			),
-		};
-	}
-	const userId = session.data.user_id;
+	const auth = await authedSession(env, request, cors);
+	if (!auth.ok) return auth;
 	const count = await countEventsSince(
 		env.EVENTS_DB,
 		"tournament_prediction",
 		"user_id",
-		userId,
+		auth.userId,
 	);
 	if (count >= TOURNAMENT_PREDICTION_ACTIONS_PER_HOUR) {
 		return {
@@ -606,7 +593,17 @@ async function authedPredictor(
 			),
 		};
 	}
-	// 24h retention bucket; the budget reads a 1h window.
+	return auth;
+}
+
+// Rate-limit ledger, written once a pick write has committed, the way the
+// schedule writers record theirs (player.ts, admin.ts). Best-effort: the write
+// already landed, so a ledger failure must not fail the request. 24h retention
+// bucket; the budget reads a 1h window.
+async function recordPredictionWrite(
+	env: TournamentPlayerEnv,
+	userId: string,
+): Promise<void> {
 	await env.EVENTS_DB.prepare(
 		"INSERT INTO events (event_type, user_id) VALUES ('tournament_prediction', ?)",
 	)
@@ -615,7 +612,6 @@ async function authedPredictor(
 		.catch((e: unknown) => {
 			logError("tournament_prediction_ledger_failed", e, { user_id: userId });
 		});
-	return { ok: true, userId };
 }
 
 // The championship match a match-pick write targets, with every refusal that
@@ -713,6 +709,7 @@ export async function handleSetMatchPrediction(
 			b?.username ?? null,
 		)
 		.run();
+	await recordPredictionWrite(env, auth.userId);
 	return new Response(null, { status: 204, headers: cors });
 }
 
@@ -738,6 +735,7 @@ export async function handleDeleteMatchPrediction(
 	)
 		.bind(matchId, auth.userId)
 		.run();
+	await recordPredictionWrite(env, auth.userId);
 	return new Response(null, { status: 204, headers: cors });
 }
 
@@ -812,6 +810,7 @@ export async function handleSetChampionPrediction(
 			slot.discord_username,
 		)
 		.run();
+	await recordPredictionWrite(env, auth.userId);
 	return new Response(null, { status: 204, headers: cors });
 }
 
@@ -830,5 +829,6 @@ export async function handleDeleteChampionPrediction(
 	)
 		.bind(tournamentId, auth.userId)
 		.run();
+	await recordPredictionWrite(env, auth.userId);
 	return new Response(null, { status: 204, headers: cors });
 }

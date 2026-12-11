@@ -41,9 +41,10 @@ import { TOURNAMENT_SCHEDULE_ACTIONS_PER_HOUR } from "./limits";
 import { tournamentNotFound } from "./public";
 import type { EventsEnv } from "../d1";
 
-// Wraps the session lookup for the authenticated player endpoints. Returns
-// the caller's user_id, or an errorResponse-ready 401 when anonymous.
-async function authedSession(
+// Wraps the session lookup for the authenticated player endpoints and the
+// prediction writes (predictions.ts). Returns the caller's user_id, or an
+// errorResponse-ready 401 when anonymous.
+export async function authedSession(
 	env: TournamentPlayerEnv,
 	request: Request,
 	cors: Record<string, string>,
