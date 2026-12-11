@@ -154,6 +154,29 @@ describe("tournament admin audit log", () => {
 		);
 	});
 
+	it("POST /tournaments/:id/matches/:match_id/map/redraw emits match_map_redrawn", async () => {
+		const t = await makeTournament({
+			advanceTo: "swiss-round-1-generated",
+			allowedMaps: ["MAP_SEASIDE", "MAP_RIVER", "MAP_CONTINENTS"],
+		});
+		const target = (await t.matches()).find((m) => m.status === "pending");
+		expect(target).toBeDefined();
+		const body = await expectOk<{ match: { map_pool_id: string } }>(
+			await request.post({
+				path: `/v1/tournaments/${t.tournamentId}/matches/${target!.match_id}/map/redraw`,
+				as: t.admin,
+			}),
+		);
+		const redrawn = (await adminEventsForUser(t.admin.userId))
+			.map((r) => (r.metadata ? JSON.parse(r.metadata) : {}))
+			.find((meta) => meta.action === "match_map_redrawn");
+		expect(redrawn).toMatchObject({
+			match_id: target!.match_id,
+			from_map_pool_id: target!.map_pool_id,
+			to_map_pool_id: body.match.map_pool_id,
+		});
+	});
+
 	it("PATCH /tournaments/:id/matches/:match_id (retro edit) emits match_retro_edited", async () => {
 		const t = await makeTournament({ advanceTo: "swiss-round-1-complete" });
 		// The advance-to helper already reported every match, but it did so by

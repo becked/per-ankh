@@ -707,6 +707,16 @@
 		if (ok !== null) editMode = "none";
 	}
 
+	// Redraw is its own save: it replaces the draft in the select, so the
+	// editor closes on success like Save does.
+	async function redrawMap() {
+		const ok = await runAction(
+			() => cloudApi.redrawMatchMap(tournament.tournament_id, match.match_id),
+			{ setBusy: (b) => (busy = b), success: "Map redrawn" },
+		);
+		if (ok !== null) editMode = "none";
+	}
+
 	function openRetroEdit() {
 		retroWinnerSlotId = match.winner_slot_id;
 		retroStatus =
@@ -1337,17 +1347,30 @@
 			style="background-color: rgb(var(--color-surface-raised));"
 		>
 			<h3 class="text-xs font-bold text-tan">Change map</h3>
-			<label class="text-xs text-tan">
-				Map
-				<Select
-					value={mapPoolIdInput}
-					onChange={(v) => (mapPoolIdInput = v ?? "")}
-					options={mapSelectOptions}
-					placeholder="(no map set)"
-					ariaLabel="Map"
-					class="mt-1 w-full"
-				/>
-			</label>
+			<div class="flex items-end gap-2">
+				<label class="min-w-0 flex-1 text-xs text-tan">
+					Map
+					<Select
+						value={mapPoolIdInput}
+						onChange={(v) => (mapPoolIdInput = v ?? "")}
+						options={mapSelectOptions}
+						placeholder="(no map set)"
+						ariaLabel="Map"
+						class="mt-1 w-full"
+					/>
+				</label>
+				{#if match.slot_b_id}
+					<button
+						type="button"
+						class="shrink-0 rounded border border-input px-2.5 py-1 text-xs text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-50"
+						onclick={redrawMap}
+						disabled={busy}
+						title="Pick a different map from the pool. Prefers a map neither player has played yet."
+					>
+						Redraw
+					</button>
+				{/if}
+			</div>
 			<FormFooter
 				onCancel={() => (editMode = "none")}
 				onConfirm={saveMapEdit}
