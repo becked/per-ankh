@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The tournament's top-level views as a segmented tab group (Overview, Matches,
-	// Stats, and — when a playlist is configured — Videos). Lives in the centre of
+	// Stats, Videos when a playlist is configured, and Predictions once the
+	// championship has started). Lives in the centre of
 	// the tournament header — between the title and the action cluster — on every
 	// tournament view surface, so "which view am I on" reads at a glance. These are
 	// cross-route links (not a bits-ui Tabs panel); the active tab is matched on
@@ -42,7 +43,7 @@
 		// Videos appears only once an admin has set a playlist — otherwise the tab
 		// (and its route) would be empty for the vast majority of tournaments.
 		// SegmentedNav derives its grid/pill geometry from the item count, so the
-		// control stays correct whether there are three tabs or four.
+		// control stays correct however many tabs there are.
 		...(tournament.youtube_playlist_url
 			? [
 					{
@@ -51,6 +52,18 @@
 						// reach through this conditional spread.
 						view: "videos" as const,
 						href: resolve("/tournaments/[slug]/videos", {
+							slug: tournament.slug,
+						}),
+					},
+				]
+			: []),
+		// Predictions are for the championship bracket, so the tab appears once
+		// there is one to predict and stays for the final leaderboard.
+		...(tournament.status === "championship" || tournament.status === "complete"
+			? [
+					{
+						view: "predictions" as const,
+						href: resolve("/tournaments/[slug]/predictions", {
 							slug: tournament.slug,
 						}),
 					},
