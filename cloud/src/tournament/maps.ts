@@ -28,7 +28,7 @@
 // more option-variants is proportionally more likely.
 
 import { createRng } from "./rng";
-import type { Division, MapPoolEntry, MatchRef, Phase } from "./types";
+import type { MapPoolEntry, MatchRef, Phase } from "./types";
 
 export interface PairingInput {
 	slot_a_id: string;
@@ -193,29 +193,4 @@ export function indexChampionshipSlotsBySwissSlot(
 		}
 	}
 	return bySwissSlot;
-}
-
-// The prior-match history a map draw for one match sees, built the way round
-// generation builds it: a Swiss draw sees its own division's matches, a
-// championship draw sees every match with Swiss seats re-keyed onto their
-// championship slots. `excludeMatchId` drops the match being (re)drawn so it
-// does not count against itself.
-export function mapDrawHistory(
-	round: { phase: Phase; division: Division | null },
-	matchRefs: MatchRef[],
-	slots: readonly {
-		slot_id: string;
-		phase: Phase;
-		source_slot_id: string | null;
-	}[],
-	excludeMatchId: string,
-): MatchRef[] {
-	const others = matchRefs.filter((m) => m.match_id !== excludeMatchId);
-	if (round.phase === "championship") {
-		return withSwissMapHistory(
-			others,
-			indexChampionshipSlotsBySwissSlot(slots),
-		);
-	}
-	return others.filter((m) => m.division === round.division);
 }

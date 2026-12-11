@@ -23,7 +23,6 @@
 	import { padMatchNumber } from "$lib/tournament/match-numbers";
 	import { matchBracketLabel } from "$lib/tournament/bracket-label";
 	import CopyButton from "$lib/tournament/CopyButton.svelte";
-	import { COMPACT_BTN } from "$lib/ui/classes";
 	import CopyMark from "$lib/ui/CopyMark.svelte";
 	import CheckMark from "$lib/ui/CheckMark.svelte";
 	import PencilMark from "$lib/ui/PencilMark.svelte";
@@ -1348,30 +1347,30 @@
 			style="background-color: rgb(var(--color-surface-raised));"
 		>
 			<h3 class="text-xs font-bold text-tan">Change map</h3>
-			<label class="text-xs text-tan">
-				Map
-				<div class="mt-1 flex items-center gap-2">
+			<div class="flex items-end gap-2">
+				<label class="min-w-0 flex-1 text-xs text-tan">
+					Map
 					<Select
 						value={mapPoolIdInput}
 						onChange={(v) => (mapPoolIdInput = v ?? "")}
 						options={mapSelectOptions}
 						placeholder="(no map set)"
 						ariaLabel="Map"
-						class="w-full"
+						class="mt-1 w-full"
 					/>
-					{#if match.slot_b_id}
-						<button
-							type="button"
-							class="{COMPACT_BTN} shrink-0"
-							onclick={redrawMap}
-							disabled={busy}
-							title="Draw another map neither player has played, by the same rules as round generation"
-						>
-							Redraw
-						</button>
-					{/if}
-				</div>
-			</label>
+				</label>
+				{#if match.slot_b_id}
+					<button
+						type="button"
+						class="shrink-0 rounded border border-input px-2.5 py-1 text-xs text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-50"
+						onclick={redrawMap}
+						disabled={busy}
+						title="Pick a different map from the pool. Prefers a map neither player has played yet."
+					>
+						Redraw
+					</button>
+				{/if}
+			</div>
 			<FormFooter
 				onCancel={() => (editMode = "none")}
 				onConfirm={saveMapEdit}

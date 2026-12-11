@@ -4,7 +4,6 @@
 // match's current script, with the history round generation would have seen.
 
 import { applyD1Migrations, env } from "cloudflare:test";
-import { nanoid } from "nanoid";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { makeTournament, type TestTournament } from "../../helpers/builders";
@@ -92,7 +91,7 @@ describe("POST /v1/tournaments/:id/matches/:match_id/map/redraw", () => {
 		if (!bye) return;
 		await expectErrorCode(await redraw(t, bye.match_id), {
 			status: 409,
-			code: "MATCH_IS_BYE",
+			code: "MATCH_NOT_PENDING",
 		});
 	});
 
@@ -135,63 +134,90 @@ describe("POST /v1/tournaments/:id/matches/:match_id/map/redraw", () => {
 	});
 
 	it("counts a championship match's Swiss maps as played by its seats", async () => {
+		// The flow test's shape, through the real transition so each championship
+		// seat is linked to its Swiss seat the way the app links it. Swiss draws
+		// from a one-map pool, so every seat plays MAP_SEASIDE. The pool then
+		// grows to three and the semifinals take MAP_RIVER and MAP_DESERT. A
+		// semifinal redraw can pick MAP_SEASIDE or the other semifinal's map:
+		// counting the seats' Swiss maps rules out MAP_SEASIDE, and without that
+		// count the spread-across-the-round preference would pick it.
 		const t = await makeTournament({
-			advanceTo: "swiss-round-1-complete",
-			allowedMaps: FIVE_MAPS,
+			slotsPerDivision: 4,
+			allowedMaps: ["MAP_SEASIDE"],
 		});
-		const all = await t.matches();
-		const r1 = all.find((m) => m.status === "complete" && m.slot_b_id);
-		expect(r1).toBeDefined();
-		if (!r1) return;
-		const swissA = r1.slot_a_id;
-		const swissB = r1.slot_b_id!;
-		const played = new Set(
-			all
-				.filter((m) =>
-					[swissA, swissB].some((s) => s === m.slot_a_id || s === m.slot_b_id),
-				)
-				.map((m) => m.map_script),
+		await expectOk(
+			await request.patch({
+				path: `/v1/tournaments/${t.tournamentId}`,
+				as: t.admin,
+				body: {
+					swiss_wins_to_advance: 1,
+					swiss_losses_to_eliminate: 1,
+					swiss_max_rounds: 1,
+				},
+			}),
+		);
+		await expectOk(
+			await request.post({
+				path: `/v1/tournaments/${t.tournamentId}/start`,
+				as: t.admin,
+			}),
+		);
+		for (const m of await t.matches()) {
+			if (m.status === "bye") continue;
+			await expectOk(
+				await request.patch({
+					path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
+					as: t.admin,
+					body: { winner_slot_id: m.slot_a_id, status: "complete" },
+				}),
+			);
+		}
+		// Grow the pool before the bracket, keeping the builder's id scheme. The
+		// API's map_pool schema takes only real MAPCLASS_* scripts, so this goes
+		// in by SQL as in the flow test.
+		await env.SHARE_DB.prepare(
+			"UPDATE tournaments SET map_pool = ? WHERE tournament_id = ?",
+		)
+			.bind(
+				JSON.stringify(
+					["MAP_SEASIDE", "MAP_RIVER", "MAP_DESERT"].map((script, i) => ({
+						id: `map-${i}`,
+						script,
+						options: {},
+					})),
+				),
+				t.tournamentId,
+			)
+			.run();
+		await expectOk(
+			await request.post({
+				path: `/v1/tournaments/${t.tournamentId}/transition-championship`,
+				as: t.admin,
+			}),
 		);
 
-		// A bracket seat is a fresh slot row linked to its Swiss seat; build a
-		// minimal championship round with one pending match between two seats.
-		const chA = nanoid(21);
-		const chB = nanoid(21);
-		for (const [id, source, seed] of [
-			[chA, swissA, 1],
-			[chB, swissB, 2],
-		] as const) {
-			await env.SHARE_DB.prepare(
-				`INSERT INTO tournament_slots
-				   (slot_id, tournament_id, phase, division, championship_seed,
-				    discord_username, source_slot_id)
-				 VALUES (?, ?, 'championship', NULL, ?, ?, ?)`,
-			)
-				.bind(id, t.tournamentId, seed, `champ-${id}`, source)
-				.run();
-		}
-		const roundId = nanoid(21);
-		await env.SHARE_DB.prepare(
-			`INSERT INTO tournament_rounds
-			   (round_id, tournament_id, phase, division, round_number, status)
-			 VALUES (?, ?, 'championship', NULL, 1, 'in_progress')`,
-		)
-			.bind(roundId, t.tournamentId)
-			.run();
-		const unplayed = FIVE_MAPS.findIndex((s) => !played.has(s));
-		const matchId = nanoid(21);
-		await env.SHARE_DB.prepare(
-			`INSERT INTO tournament_matches
-			   (match_id, round_id, slot_a_id, slot_b_id, map_pool_id, map_script,
-			    status, match_index)
-			 VALUES (?, ?, ?, ?, ?, ?, 'pending', 1)`,
-		)
-			.bind(matchId, roundId, chA, chB, `map-${unplayed}`, FIVE_MAPS[unplayed])
-			.run();
+		const champR1 = (await t.rounds()).find(
+			(r) => r.phase === "championship" && r.round_number === 1,
+		);
+		expect(champR1).toBeDefined();
+		if (!champR1) return;
+		const semis = (await t.matches()).filter(
+			(m) => m.round_id === champR1.round_id,
+		);
+		expect(new Set(semis.map((m) => m.map_script))).toEqual(
+			new Set(["MAP_RIVER", "MAP_DESERT"]),
+		);
+		const [target, other] = semis;
 
-		for (let i = 0; i < 12; i++) {
-			const body = await expectOk<MatchResult>(await redraw(t, matchId));
-			expect(played.has(body.match.map_script)).toBe(false);
+		// The first draw has one script neither seat has played: the other
+		// semifinal's. Later draws alternate between MAP_RIVER and MAP_DESERT.
+		const first = await expectOk<MatchResult>(await redraw(t, target.match_id));
+		expect(first.match.map_script).toBe(other.map_script);
+		for (let i = 0; i < 4; i++) {
+			const body = await expectOk<MatchResult>(
+				await redraw(t, target.match_id),
+			);
+			expect(body.match.map_script).not.toBe("MAP_SEASIDE");
 		}
 	});
 });

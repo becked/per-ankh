@@ -51,7 +51,6 @@ import {
 	assignMapsToPairings,
 	assignMap,
 	indexChampionshipSlotsBySwissSlot,
-	mapDrawHistory,
 	withSwissMapHistory,
 } from "./maps";
 import { pairSwissRound, type Pairing } from "./pairing";
@@ -2026,11 +2025,18 @@ export async function handlePatchMatchMap(
 // ----------------------------------------------------------------------
 //
 // The use case is a map script with a game bug: the admin wants "another valid
-// map for this match", not a pick from the whole pool. The engine is
-// assignMap, fed the history round generation would have seen (mapDrawHistory)
-// minus the match itself, and the pool minus the current script so the script
-// always changes. The rng is not the per-round seeded one: a redraw has to be
-// able to answer differently the second time it is asked.
+// map for this match", not a pick from the whole pool. The engine is assignMap
+// over the pool minus the current script, so the script always changes. The
+// history is every other match in the tournament. A championship draw re-keys
+// it with withSwissMapHistory, as round generation does, so each seat's Swiss
+// maps count. The switch reads the match's own round, not the tournament
+// status: a retro-edit back to pending leaves a Swiss round complete, so a
+// Swiss match can still be pending after the bracket starts, and re-keying
+// would move its seats' Swiss maps onto their championship slots.
+//
+// The rng is not the per-round seeded one, so a second redraw can answer
+// differently while a script neither player has played remains. Once none
+// does, assignMap's fallback is deterministic.
 export async function handleRedrawMatchMap(
 	tournamentId: string,
 	matchId: string,
@@ -2049,10 +2055,10 @@ export async function handleRedrawMatchMap(
 	if (!round || round.tournament_id !== tournamentId) {
 		return errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND");
 	}
-	if (match.status === "bye" || match.slot_b_id === null) {
-		return errorResponse("A bye has no map", 409, cors, "MATCH_IS_BYE");
-	}
-	if (match.status !== "pending") {
+	// A bye is refused here too, with the code the schedule handler uses for
+	// one. A pending match always has both slots; the null check narrows
+	// slot_b_id for assignMap.
+	if (match.status !== "pending" || match.slot_b_id === null) {
 		return errorResponse(
 			"Can only redraw the map of a pending match",
 			409,
@@ -2073,12 +2079,16 @@ export async function handleRedrawMatchMap(
 	}
 
 	const matches = await loadMatches(env, tournamentId);
-	const history = mapDrawHistory(
-		round,
-		await matchRefsForTournament(env, tournamentId, matches),
-		await loadSlots(env, tournamentId),
-		matchId,
-	);
+	const refs = (
+		await matchRefsForTournament(env, tournamentId, matches)
+	).filter((m) => m.match_id !== matchId);
+	const history =
+		round.phase === "championship"
+			? withSwissMapHistory(
+					refs,
+					indexChampionshipSlotsBySwissSlot(await loadSlots(env, tournamentId)),
+				)
+			: refs;
 	const usedScriptsThisRound = new Set(
 		matches
 			.filter(
@@ -2097,11 +2107,22 @@ export async function handleRedrawMatchMap(
 		createSecureRng(),
 		usedScriptsThisRound,
 	);
-	await env.SHARE_DB.prepare(
-		"UPDATE tournament_matches SET map_pool_id = ?, map_script = ? WHERE match_id = ?",
+	// Guarded write: the reads above leave a window in which an upload can
+	// report the match, and a reported match's map is locked. The WHERE
+	// re-checks pending at write time; meta.changes === 0 means it lost.
+	const write = await env.SHARE_DB.prepare(
+		"UPDATE tournament_matches SET map_pool_id = ?, map_script = ? WHERE match_id = ? AND status = 'pending'",
 	)
 		.bind(entry.id, entry.script, matchId)
 		.run();
+	if (write.meta.changes === 0) {
+		return errorResponse(
+			"Can only redraw the map of a pending match",
+			409,
+			cors,
+			"MATCH_NOT_PENDING",
+		);
+	}
 	await bumpTournamentUpdatedAt(env, tournamentId);
 	const updated = await loadMatch(env, matchId);
 	await logTournamentAdminAction(

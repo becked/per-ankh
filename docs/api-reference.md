@@ -1073,8 +1073,8 @@ Draw another map for a pending match, by the same rules as round generation.
 - **Path:** `id`, `match_id` (21-char).
 - **Body:** none.
 - **Response 200:** `{ match }`.
-- **Errors:** `404 MATCH_NOT_FOUND`, `409 MATCH_IS_BYE`, `409 MATCH_NOT_PENDING`, `409 NO_ALTERNATIVE_MAP` (the pool has no script other than the current one), `500 MAP_CONFIG_INVALID`.
-- **Notes:** Runs the round-generation engine (`assignMap`) over the pool minus the match's current script, so the script always changes. It prefers a script neither player has played in the tournament (a championship match counts each seat's Swiss maps) and one not already used in the same round. The draw is random, not the per-round seeded one. Audit action `match_map_redrawn`.
+- **Errors:** `404 MATCH_NOT_FOUND`, `409 MATCH_NOT_PENDING` (also for a bye, and when the match is reported while the redraw runs), `409 NO_ALTERNATIVE_MAP` (the pool has no script other than the current one), `500 MAP_CONFIG_INVALID`.
+- **Notes:** Runs the round-generation engine (`assignMap`) over the pool minus the match's current script, so the script always changes. It prefers a script neither player has played in the tournament (a championship match counts each seat's Swiss maps) and one not already used in the same round. The pick among those scripts is random, not the per-round seeded one. Once every other script has been played by one of the two players, the pick follows the deterministic forced-repeat order (fewest combined plays first). Audit action `match_map_redrawn`.
 
 ### `PATCH /v1/tournaments/:id/matches/:match_id/schedule`
 Set a match's scheduled sittings (times, casters, streams).
