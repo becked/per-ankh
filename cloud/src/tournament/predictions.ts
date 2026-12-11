@@ -9,8 +9,10 @@
 // - Nobody else's picks on a match are visible until it is decided: the read
 //   returns a count until then, and the split after.
 // - A pick names the players in both seats when it was made. If a substitute
-//   changes either seat, the pick is void: it scores nothing and the user can
-//   pick again (sameOccupant, data.ts).
+//   changes either seat, the pick is void: it scores nothing, and the user can
+//   pick the new matchup while the match is still open (sameOccupant, data.ts).
+//   A substitution never moves the lock, so a match whose first sitting has
+//   passed stays closed to the new matchup.
 
 import { logError } from "../log";
 import { PredictionPickSchema } from "../schemas/tournament";
@@ -30,8 +32,6 @@ import {
 	loadRounds,
 	loadSlots,
 	loadTournamentById,
-	MATCH_COLUMNS_M,
-	parseParts,
 	sameOccupant,
 	type MatchPart,
 	type MatchRow,
@@ -77,13 +77,13 @@ export function isPredictionLocked(
 	);
 }
 
-function earliestStart(parts: MatchPart[], after?: number): string | null {
+function earliestStart(parts: MatchPart[]): string | null {
 	let best: string | null = null;
 	for (const p of parts) {
 		if (p.scheduled_at == null) continue;
-		const t = parseInstant(p.scheduled_at);
-		if (after != null && t <= after) continue;
-		if (best == null || t < parseInstant(best)) best = p.scheduled_at;
+		if (best == null || parseInstant(p.scheduled_at) < parseInstant(best)) {
+			best = p.scheduled_at;
+		}
 	}
 	return best;
 }
@@ -100,15 +100,6 @@ export function lockAfterScheduleEdit(
 		return currentLock;
 	}
 	return earliestStart(parts);
-}
-
-// The lock after a substitution: the next part that hasn't started. The new
-// matchup is a new set of picks, open until the match next sits down.
-export function lockAfterSubstitution(
-	parts: MatchPart[],
-	now: number,
-): string | null {
-	return earliestStart(parts, now);
 }
 
 // The lock after an admin sets a decided match back to pending: unchanged if
@@ -840,31 +831,4 @@ export async function handleDeleteChampionPrediction(
 		.bind(tournamentId, auth.userId)
 		.run();
 	return new Response(null, { status: 204, headers: cors });
-}
-
-// ---------------------------------------------------------------------------
-// Lock writers called from admin.ts
-// ---------------------------------------------------------------------------
-
-// A seat's occupant changed: every pending match in that seat is a new
-// matchup, so its lock moves to the next part that hasn't started. Old picks
-// are void at read time (pickStands); this only reopens the match for new ones.
-export async function reopenPredictionsForSlot(
-	env: TournamentEnv,
-	slotId: string,
-): Promise<void> {
-	const res = await env.SHARE_DB.prepare(
-		`SELECT ${MATCH_COLUMNS_M} FROM tournament_matches m
-		 WHERE m.status = 'pending' AND (m.slot_a_id = ? OR m.slot_b_id = ?)`,
-	)
-		.bind(slotId, slotId)
-		.all<MatchRow>();
-	const now = Date.now();
-	for (const m of res.results ?? []) {
-		await env.SHARE_DB.prepare(
-			"UPDATE tournament_matches SET prediction_lock_at = ? WHERE match_id = ?",
-		)
-			.bind(lockAfterSubstitution(parseParts(m), now), m.match_id)
-			.run();
-	}
 }

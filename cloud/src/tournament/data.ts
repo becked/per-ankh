@@ -182,8 +182,8 @@ export interface MatchRow {
 	// tournament at round-generation; NULL for byes (never numbered).
 	match_number: number | null;
 	// When predictions on this match close (migration 0066). Written by the
-	// schedule writer, a revert to pending, and a substitution; read through
-	// isPredictionLocked (predictions.ts), never compared directly.
+	// schedule writer and a revert to pending; read through isPredictionLocked
+	// (predictions.ts), never compared directly.
 	prediction_lock_at: string | null;
 	created_at: string;
 }

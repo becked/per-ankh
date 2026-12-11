@@ -112,6 +112,16 @@ async function schedule(t: TestTournament, matchId: string, when: string) {
 	);
 }
 
+async function substitute(t: TestTournament, slotId: string) {
+	await expectOk(
+		await request.patch({
+			path: `/v1/tournaments/${t.tournamentId}/slots/${slotId}`,
+			as: t.admin,
+			body: { discord_username: "the_substitute" },
+		}),
+	);
+}
+
 function pick(
 	t: TestTournament,
 	matchId: string,
@@ -266,22 +276,15 @@ describe("championship predictions", () => {
 		});
 	});
 
-	it("a substitute cancels the picks on that match and reopens it", async () => {
+	it("a substitute cancels the picks on that match, which stays open until its first sitting", async () => {
 		const { t, semis } = await setup();
 		const [m] = semis;
 		const alice = await makeUser();
+		await schedule(t, m.match_id, FUTURE);
 		await pick(t, m.match_id, alice, m.slot_a_id);
-		await schedule(t, m.match_id, PAST);
 
-		await expectOk(
-			await request.patch({
-				path: `/v1/tournaments/${t.tournamentId}/slots/${m.slot_b_id}`,
-				as: t.admin,
-				body: { discord_username: "the_substitute" },
-			}),
-		);
-		const body = await read(t, alice);
-		expect(entry(body, m.match_id)).toMatchObject({
+		await substitute(t, m.slot_b_id!);
+		expect(entry(await read(t, alice), m.match_id)).toMatchObject({
 			pick_count: 0,
 			locked: false,
 			my_pick: { outcome: "void" },
@@ -290,6 +293,25 @@ describe("championship predictions", () => {
 		expect(entry(await read(t, alice), m.match_id)).toMatchObject({
 			pick_count: 1,
 			my_pick: { slot_id: m.slot_b_id, outcome: "open" },
+		});
+	});
+
+	it("a substitute after the first sitting doesn't reopen the match", async () => {
+		const { t, semis } = await setup();
+		const [m] = semis;
+		const alice = await makeUser();
+		await pick(t, m.match_id, alice, m.slot_a_id);
+		await schedule(t, m.match_id, PAST);
+
+		await substitute(t, m.slot_b_id!);
+		expect(entry(await read(t, alice), m.match_id)).toMatchObject({
+			pick_count: 0,
+			locked: true,
+			my_pick: { outcome: "void" },
+		});
+		await expectErrorCode(await pick(t, m.match_id, alice, m.slot_b_id!), {
+			status: 409,
+			code: "PREDICTION_LOCKED",
 		});
 	});
 

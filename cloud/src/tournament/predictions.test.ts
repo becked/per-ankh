@@ -6,7 +6,6 @@ import {
 	isPredictionLocked,
 	lockAfterRevert,
 	lockAfterScheduleEdit,
-	lockAfterSubstitution,
 	roundPoints,
 } from "./predictions";
 
@@ -73,13 +72,6 @@ describe("lock writers", () => {
 	it("a schedule edit never moves a lock that has passed", () => {
 		expect(lockAfterScheduleEdit(EARLIER, parts(LATEST), NOW)).toBe(EARLIER);
 		expect(lockAfterScheduleEdit(EARLIER, parts(), NOW)).toBe(EARLIER);
-	});
-
-	it("a substitution reopens until the next sitting that hasn't started", () => {
-		expect(lockAfterSubstitution(parts(EARLIER, LATEST, LATER), NOW)).toBe(
-			LATER,
-		);
-		expect(lockAfterSubstitution(parts(EARLIER), NOW)).toBeNull();
 	});
 
 	it("a revert closes the match now, or keeps an earlier lock", () => {

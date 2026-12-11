@@ -90,11 +90,7 @@ import {
 	type TournamentEnv,
 	type TournamentRow,
 } from "./data";
-import {
-	lockAfterRevert,
-	lockAfterScheduleEdit,
-	reopenPredictionsForSlot,
-} from "./predictions";
+import { lockAfterRevert, lockAfterScheduleEdit } from "./predictions";
 import {
 	CANONICAL_MAP_OPTIONS,
 	CANONICAL_MAP_OPTION_DEFAULTS,
@@ -1366,9 +1362,6 @@ export async function handlePatchSlot(
 		.run();
 
 	if (occupantChanged) {
-		// A new player in the seat is a new matchup for every pending match in
-		// it: reopen those for predictions.
-		await reopenPredictionsForSlot(env, slotId);
 		// Audit substitution
 		try {
 			await env.EVENTS_DB.prepare(
@@ -1732,10 +1725,6 @@ export async function handleSwapSlots(
 		env.SHARE_DB.prepare(setSql).bind(...identity(slotB), slot_a_id),
 		env.SHARE_DB.prepare(setSql).bind(...identity(slotA), slot_b_id),
 	]);
-	// Both seats changed hands: reopen their pending matches for predictions,
-	// the same as a substitution.
-	await reopenPredictionsForSlot(env, slot_a_id);
-	await reopenPredictionsForSlot(env, slot_b_id);
 	await bumpTournamentUpdatedAt(env, tournamentId);
 	await logTournamentAdminAction(env, a.userId, tournamentId, "slots_swapped", {
 		slot_a_id,

@@ -51,7 +51,7 @@ Champion picks follow the same idea. Only the number of champion picks is shown 
 ## Unusual cases
 
 - **Forfeits are a wash.** If a match ends by forfeit, nobody's pick on it counts, right or wrong. This removes any reason to arrange a forfeit.
-- **Substitutes cancel the picks.** If a player in a match is replaced before it is played, every pick on that match is cancelled, because it is now a different matchup. The match opens for picks again and locks at its next scheduled start. The new player cannot pick in it. A champion pick on a player who is replaced is cancelled too. You can pick again if the champion deadline hasn't passed; if it has, the pick scores nothing.
+- **Substitutes cancel the picks.** If a player in a match is replaced before it is played, every pick on that match is cancelled, because it is now a different matchup. If the match hasn't started yet, it stays open and you can pick the new matchup until it locks. If its first session has already passed, it stays locked and nothing on it counts. The new player cannot pick in it. A champion pick on a player who is replaced is cancelled too. You can pick again if the champion deadline hasn't passed; if it has, the pick scores nothing.
 - **Results that are undone.** If an admin sets a finished match back to unplayed, the match stays locked and no new picks can be made. Points follow the result as it currently stands, so they come off the leaderboard until the match is reported again.
 
 ## The leaderboard
@@ -77,7 +77,7 @@ This part is technical and can be skipped by everyone else.
 - **Storage:** a new `tournament_predictions` table (tournament, match, user, picked slot, timestamps) and one champion pick per user per tournament.
 - **Points:** `16 >> (roundsInBracket − roundNumber)`, so they count back from the Final whatever the bracket size. Byes (`status='bye'`) take no picks; forfeits (`status='forfeit'`) score nothing either way.
 - **Lock time:** stored on the match. It is set from the earliest part's `scheduled_at` and may move only while it is still in the future; once it has passed it never moves again. That keeps a match locked if a played part is rescheduled or an admin reverts the result to `pending`. A match with no lock time locks when it leaves `pending`.
-- **Substitutes:** a change of occupant on a pending match deletes that match's picks and clears its lock time, so it relocks at the next scheduled part. Champion picks on the outgoing user are deleted.
+- **Substitutes:** each pick records who sat in each seat when it was made. A change of occupant voids the picks on that seat's matches when they are read; no row is deleted. The lock time doesn't move, so a match whose first part has passed stays closed. A champion pick on the outgoing player is void the same way.
 - **Hiding:** the API never returns other people's picks for a pending match, only the count. The split is computed server-side once the match is decided. Admins get no special view.
 - **Scoring:** computed from current match results when the leaderboard is read, so an admin edit or revert is reflected with nothing to recompute.
 - **One PR,** as becked asked: the table, the pick and lock API, the Predictions tab with picks, the champion pick, the leaderboard and the reveal.

@@ -7,8 +7,9 @@
 -- Each pick records who sat in each seat when it was made (the same
 -- user_id + Discord-handle pair as the 0024 match snapshot). A substitute
 -- changes the matchup, so a pick whose seats no longer hold those players is
--- void: it scores nothing and the user can pick again. Comparing at read time
--- means no slot writer has to touch this table.
+-- void: it scores nothing, and the user can pick the new matchup while the
+-- match is still open. Comparing at read time means no slot writer has to
+-- touch this table.
 --
 -- user_id cascades so a nuked user's picks go with them; nuke-user and the
 -- seed teardown still delete these rows explicitly (see security.ts and
@@ -52,7 +53,7 @@ CREATE INDEX idx_champion_predictions_user ON tournament_champion_predictions(us
 -- schedule writer, and allowed to move only while it is still in the future,
 -- so rescheduling a part that was already played can't reopen picks. An admin
 -- reverting a decided match to pending sets it to the revert time if it was
--- unset, so the match stays closed. A substitution on a pending match resets
--- it to the next future part, which reopens the match for the new matchup.
--- A match with no lock time closes when it leaves 'pending'.
+-- unset, so the match stays closed. A substitution doesn't move it: a match
+-- whose first sitting has passed stays closed to the new matchup. A match with
+-- no lock time closes when it leaves 'pending'.
 ALTER TABLE tournament_matches ADD COLUMN prediction_lock_at TEXT;
