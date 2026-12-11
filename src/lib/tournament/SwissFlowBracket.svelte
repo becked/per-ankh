@@ -11,6 +11,7 @@
 		swissFlowLayout,
 		swissSlotLookups,
 	} from "$lib/tournament/swiss-flow";
+	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
 	import { formatRecord } from "$lib/utils/formatting";
 	import { matchDisplayStatus } from "$lib/tournament/parts";
 	import { distinguishingOptions } from "$lib/tournament/map-script-options";
@@ -255,7 +256,7 @@
 									<ProfileLink
 										userId={userIdOf[a.slot_id] ?? null}
 										slug={slugOf[a.slot_id] ?? null}
-										class="flex min-w-0 flex-1 items-center gap-2 hover:underline"
+										class="flex min-w-0 flex-1 items-center gap-2 hover:underline {COARSE_TAP_TARGET}"
 									>
 										<PlayerAvatar avatarUrl={avatarOf[a.slot_id]} size={12} />
 										<span class="chip-name">{slotLabel(a.slot_id)}</span>
@@ -291,7 +292,7 @@
 									<ProfileLink
 										userId={userIdOf[e.slot_id] ?? null}
 										slug={slugOf[e.slot_id] ?? null}
-										class="flex min-w-0 flex-1 items-center gap-2 hover:underline"
+										class="flex min-w-0 flex-1 items-center gap-2 hover:underline {COARSE_TAP_TARGET}"
 									>
 										<PlayerAvatar avatarUrl={avatarOf[e.slot_id]} size={12} />
 										<span class="chip-name">{slotLabel(e.slot_id)}</span>

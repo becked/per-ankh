@@ -6,7 +6,7 @@
 
 Momentum is a **per-turn win probability for a finished duel**: one number per turn saying how likely the model thinks it was that a given player would win, given only the two sides' per-turn statistics at that turn. Rendered as a curve, it answers "who was winning, and when did that change" — the shape a duel's story has that a victory-points line does not, because VP is a scoring rule rather than a position evaluation.
 
-It is defined **only for duels**. The scorer itself requires two named sides, a final turn of at least 10, and at least five scoreable turns; the callers add the rest. Game detail asks only for exactly two humans (`OverviewTab.svelte:344`), since it is reading a game the viewer already has open. The persisted path additionally requires a **known winner** (`cloud/src/games.ts:617`), because a stored `p` that no outcome ever confirmed is a number nobody can check. Everything else — FFA, unknown winners, games whose series are too sparse — has no momentum, and the surfaces fall back (§7).
+It is defined **only for duels**. The scorer itself requires two named sides, a final turn of at least 10, and at least five scoreable turns; the callers add the rest. Game detail asks only for exactly two humans (`duelists`, `src/lib/game-detail/GameMomentum.svelte:142`), since it is reading a game the viewer already has open. The persisted path additionally requires a **known winner** (`cloud/src/games.ts:617`), because a stored `p` that no outcome ever confirmed is a number nobody can check. Everything else — FFA, unknown winners, games whose series are too sparse — has no momentum, and the surfaces fall back (§7).
 
 It is **retrospective, not a forecast**, and the code says so in three places. The weights are fitted over a corpus of finished games, and — the harder constraint — a turn's weight depends on how far through the match it falls, which requires the final turn to be known. Present it as "who was winning", never "who would have won".
 
@@ -103,7 +103,7 @@ The mirror transform is a pure function whose only intentional deltas are import
 
 **Two consumers, two paths, one scorer.**
 
-*Game detail* computes the curve **client-side, per render**, from the blob the page already has (`OverviewTab.svelte:355`). It needs the full `MomentumPoint` — the level and change decompositions, the raw leads, each side's own stats — which is far more than D1 stores. The two duellists are ordered uploader-first, so the plotted line is "my side" when there is one.
+*Game detail* computes the curve **client-side, per render**, from the blob the page already has (`momentum`, `src/lib/game-detail/GameMomentum.svelte:154`). It needs the full `MomentumPoint` — the level and change decompositions, the raw leads, each side's own stats — which is far more than D1 stores. The two duellists are ordered uploader-first, so the plotted line is "my side" when there is one.
 
 *The public feed* reads a **persisted** series. At derive time — on upload and on every reindex, both through `buildGamePlayerTurnStatements` (`cloud/src/games.ts:606`) — the Worker scores the curve and writes `p` to `game_player_turn.momentum` for player A and `1 − p` for player B, rounded to 3dp, alongside `momentum_version` (migration `0043_momentum.sql`). `GET /v1/games/public-recent` serves those as `momentum_series` per player, and `RecentSaveCard.svelte:80` renders the momentum look when both players have one, falling back to the VP sparkline when they do not.
 

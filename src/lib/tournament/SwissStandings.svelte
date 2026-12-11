@@ -5,6 +5,7 @@
 	import SlotTimezoneCell from "$lib/tournament/SlotTimezoneCell.svelte";
 	import SlotUsernameCell from "$lib/tournament/SlotUsernameCell.svelte";
 	import SlotPickerPopover from "$lib/tournament/SlotPickerPopover.svelte";
+	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
 	import { formatRecord } from "$lib/utils/formatting";
 
 	let {
@@ -259,7 +260,7 @@
 										<ProfileLink
 											userId={s.user_id}
 											slug={s.slug}
-											class="hover:underline"
+											class="hover:underline {COARSE_TAP_TARGET}"
 										>
 											<span class:line-through={s.withdrawn}
 												>{slotLabel(s)}</span

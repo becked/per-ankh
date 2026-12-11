@@ -9,6 +9,7 @@
 	import SignInDialogHost from "$lib/auth/SignInDialogHost.svelte";
 	import { syncFeatured } from "$lib/featured-videos.svelte";
 	import { confirmPhoneLayout } from "$lib/ui/phone-layout.svelte";
+	import { SAFE_AREA_PADDING_CLASS } from "$lib/ui/classes";
 	import Toaster from "$lib/ui/Toaster.svelte";
 	import ConfirmDialogHost from "$lib/ui/ConfirmDialogHost.svelte";
 	import {
@@ -173,7 +174,7 @@
 		lets the page draw under.
 	-->
 	<div
-		class="flex h-dvh flex-col overflow-hidden bg-blue-gray pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]"
+		class="flex h-dvh flex-col overflow-hidden bg-blue-gray {SAFE_AREA_PADDING_CLASS}"
 	>
 		<CloudHeader user={data.user} />
 		<SignedOutBanner user={data.user} />

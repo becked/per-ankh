@@ -24,7 +24,11 @@
 		setGameTabState,
 		type GameTabId,
 	} from "./game-tabs.svelte";
-	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
+	import {
+		SAFE_AREA_PADDING_CLASS,
+		TAB_BAR_CLASS,
+		TAB_TRIGGER_CLASS,
+	} from "$lib/ui/classes";
 
 	let { game }: { game: Awaited<ReturnType<typeof cloudApi.getGame>> } =
 		$props();
@@ -310,7 +314,7 @@
 	>
 		<Dialog.Portal>
 			<Dialog.Content
-				class="fixed inset-0 z-40 flex flex-col bg-blue-gray pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]"
+				class="fixed inset-0 z-40 flex flex-col bg-blue-gray {SAFE_AREA_PADDING_CLASS}"
 			>
 				{#if openTab}
 					<header

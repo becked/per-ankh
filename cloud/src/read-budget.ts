@@ -32,8 +32,8 @@ import { errorResponse, getClientIp } from "./util";
 // fourth read to want it, season_view the fifth and home_summary_view the
 // sixth; og_card_view, the per-game link-preview card, is the tenth,
 // ad_hoc_query_view, the composed-question endpoint, the eleventh, and
-// momentum_summary_view, the Overview tab's wait for a momentum summary, the
-// twelfth.
+// momentum_summary_view, game detail's momentum chart waiting for a momentum
+// summary, the twelfth.
 export type ReadEventType = Extract<
 	RateLimitedEventType,
 	| "tournament_view"

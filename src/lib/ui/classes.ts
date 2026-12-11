@@ -30,8 +30,11 @@ export const DESTRUCTIVE_FILLED_BTN =
 	"rounded bg-brown px-4 py-2 text-sm font-bold text-tan transition-colors hover:bg-brown/80 disabled:cursor-not-allowed disabled:opacity-50";
 
 // A link in a dense row, at least 24px tall under a touch pointer (#454):
-// the match rows' profile, map and stream links, the stats records and the
-// profile's games table. A mouse keeps the row's density.
+// the match rows' profile, map and stream links, the stats records, the
+// profile's games table, the Swiss and championship standings, the Swiss
+// flow's advanced and eliminated chips, the tournament Slots list, the
+// featured videos' uploader, the challenge page's creator and leaderboard,
+// and the /players ladder. A mouse keeps the row's density.
 export const COARSE_TAP_TARGET =
 	"pointer-coarse:inline-flex pointer-coarse:min-h-6 pointer-coarse:items-center";
 
@@ -78,7 +81,8 @@ export const SUNKEN_TRAY_CLASS =
 	"mb-4 flex w-fit flex-wrap items-center rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
 
 // The chip bar a Tabs.List sits in. Game detail's analysis tabs, StatsView's
-// categories, the profile's tabs, the tournament stats tabs, and /account and
+// categories, the profile's tabs, the tournament stats tabs, the round bar
+// over a tournament's bracket views on a phone (RoundPager), and /account and
 // /admin, which centre it with mx-auto. The route skeletons draw the same bar
 // while those pages load.
 //
@@ -134,6 +138,12 @@ export const SITE_STRIP_CLASS =
 
 export const SITE_STRIP_CLOSE_BTN =
 	"absolute right-4 top-1/2 -translate-y-1/2 px-1 text-lg leading-none text-tan opacity-60 hover:opacity-100";
+
+// Padding that keeps a box filling the viewport clear of a phone's notch and
+// home indicator (#454): the root layout's chrome and game detail's
+// full-screen phone tab.
+export const SAFE_AREA_PADDING_CLASS =
+	"pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]";
 
 // ─── The framed table ────────────────────────────────────────────────
 //

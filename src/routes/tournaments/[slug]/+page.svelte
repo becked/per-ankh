@@ -21,6 +21,7 @@
 	import MatchPopover from "$lib/tournament/MatchPopover.svelte";
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import UserAutocomplete from "$lib/ui/UserAutocomplete.svelte";
+	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
 	import SlotTimezoneCell from "$lib/tournament/SlotTimezoneCell.svelte";
 	import SlotUsernameCell from "$lib/tournament/SlotUsernameCell.svelte";
 	import SwissFlowBracket from "$lib/tournament/SwissFlowBracket.svelte";
@@ -1251,7 +1252,7 @@ setup (no matches) and complete (bracket/standings tell that story). -->
 													<ProfileLink
 														userId={s.user_id}
 														slug={s.slug}
-														class="hover:underline"
+														class="hover:underline {COARSE_TAP_TARGET}"
 													>
 														<span>
 															{s.display_name ??

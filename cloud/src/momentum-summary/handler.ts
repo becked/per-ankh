@@ -3,10 +3,11 @@
 //
 // GET /v1/games/:id starts an attempt after its response is built, so the
 // view that starts one cannot show it. That response carries
-// `momentum_summary_pending` instead, and the Overview tab polls this route
-// until the summary is stored, the attempt fails, or the waitUntil limit
-// passes ($lib/momentum-summary/limits). It reads the games row and the
-// summary row and never the blob, so a poll is one D1 read.
+// `momentum_summary_pending` instead, and game detail's momentum chart
+// (GameMomentum.svelte) polls this route until the summary is stored, the
+// attempt fails, or the waitUntil limit passes ($lib/momentum-summary/limits).
+// It reads the games row and the summary row and never the blob, so a poll is
+// one D1 read.
 //
 // Signed-in only. Only a signed-in view starts an attempt, so a signed-out
 // caller never has one to wait for. Visibility is the game read's: the owner,
