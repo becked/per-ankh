@@ -14,7 +14,7 @@
 	import {
 		CHART_THEME,
 		getChartColor,
-		getCivilizationColor,
+		getNationChartColor,
 		getNationColor,
 		tooltipHeading,
 	} from "$lib/config";
@@ -103,7 +103,7 @@
 				data: bundle.nations.map((n, i) => ({
 					value: n.games_played,
 					itemStyle: {
-						color: getCivilizationColor(n.nation) ?? getChartColor(i),
+						color: getNationChartColor(n.nation, i),
 					},
 				})),
 			},

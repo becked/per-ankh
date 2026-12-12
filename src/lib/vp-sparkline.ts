@@ -13,7 +13,7 @@ import {
 	tooltipRow,
 } from "$lib/config";
 import { formatInteger, nationName, turnLabel } from "$lib/utils/formatting";
-import { withEndStateTotal } from "$lib/utils/victory-point-series";
+import { vpSparklineData } from "$lib/utils/victory-point-series";
 
 export interface VpSparklineSeat {
 	playerName: string;
@@ -41,7 +41,6 @@ export function vpSparklineOption(
 		yAxis: { type: "value", show: false, min: 0 },
 		tooltip: {
 			...CHART_THEME.tooltip,
-			trigger: "axis",
 			formatter: (params: unknown) => {
 				const arr = params as Array<{
 					seriesName: string;
@@ -73,13 +72,7 @@ export function vpSparklineOption(
 			// the line alone, which is what left the swatches on ECharts'
 			// default palette (#210).
 			itemStyle: { color: getNationChartColor(seat.nation, i) },
-			data: withEndStateTotal(
-				seat.points.map(([turn, points]): [number, number | null] => [
-					turn,
-					points ?? 0,
-				]),
-				seat.endStateTotal,
-			),
+			data: vpSparklineData(seat.points, seat.endStateTotal),
 		})),
 	};
 }

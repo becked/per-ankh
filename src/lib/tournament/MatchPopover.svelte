@@ -538,9 +538,9 @@
 	);
 
 	// Lazily load the match's game blob (all tournament games are public) so the
-	// card can show victory type, turns, and the legitimacy sparkline. Winner is
-	// taken from the match record, NOT the save: an admin can retro-edit the
-	// result to something the save itself wouldn't agree with.
+	// card can show victory type, turns, and the victory-points sparkline.
+	// Winner is taken from the match record, NOT the save: an admin can
+	// retro-edit the result to something the save itself wouldn't agree with.
 	let gameData = $state<FullGameData | null>(null);
 	let gameLoading = $state(false);
 	$effect(() => {

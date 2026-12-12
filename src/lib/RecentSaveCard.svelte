@@ -131,12 +131,7 @@
 				type: "line" as const,
 				showSymbol: false,
 				sampling: "lttb" as const,
-				lineStyle: {
-					width: 1.5,
-					color: getNationChartColor(momentumPlayers[0]?.nation ?? null, 0),
-				},
-				// The tooltip swatch and the hover symbol take the series colour
-				// from `itemStyle`, not `lineStyle`.
+				lineStyle: { width: 1.5 },
 				itemStyle: {
 					color: getNationChartColor(momentumPlayers[0]?.nation ?? null, 0),
 				},

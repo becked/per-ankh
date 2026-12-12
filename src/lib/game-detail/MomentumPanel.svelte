@@ -249,7 +249,7 @@
 				type: "line",
 				showSymbol: false,
 				data: curve.points.map((pt) => Math.round(pt.p * 1000) / 10),
-				lineStyle: { width: 2, color: a.color },
+				lineStyle: { width: 2 },
 				itemStyle: { color: a.color },
 				// Read untracked, so a pin change does not rebuild the option:
 				// Chart applies a new option whole, which drops the axis pointer

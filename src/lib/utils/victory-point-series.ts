@@ -9,13 +9,14 @@
 // contradicts the total the same page's Victory Points metric bar shows for
 // the same seat (#340).
 //
-// Three charts draw such a series — the game page's Victory Points chart, the
-// tournament match popover's sparkline, the home card's sparkline — and they
-// have to answer a missing total the same way, which is why the rule is here
-// and not three times over. Where there is no total the series stands exactly
-// as recorded: a blob too old to recompute from, a game that cannot be won on
-// points, a mod that grants points of its own, or a `final_points` column
-// written before the recomputation shipped.
+// Four charts draw such a series — the game page's Victory Points chart, the
+// tournament match popover's sparkline, the home card's sparkline, the
+// link-preview card's sparkline — and they have to answer a missing total the
+// same way, which is why the rule is here and not four times over. Where there
+// is no total the series stands exactly as recorded: a blob too old to
+// recompute from, a game that cannot be won on points, a mod that grants points
+// of its own, or a `final_points` column written before the recomputation
+// shipped.
 //
 // Nothing marks the substituted point. Every game-detail time-series line
 // runs symbols-on-hover-only (`filledLineStyle`), and the number the reader
@@ -34,4 +35,23 @@ export function withEndStateTotal(
 	if (endStateTotal == null || data.length === 0) return data;
 	const [turn] = data[data.length - 1];
 	return [...data.slice(0, -1), [turn, endStateTotal]];
+}
+
+/**
+ * A VP sparkline's `data`: the recorded samples with a missing value drawn at
+ * 0, ending on `endStateTotal`. The home card, the match popover and the
+ * link-preview card all build their lines here. The game page's chart keeps a
+ * missing sample, which ECharts draws as a gap.
+ */
+export function vpSparklineData(
+	samples: Array<[number, number | null]>,
+	endStateTotal: number | null | undefined,
+): Array<[number, number | null]> {
+	return withEndStateTotal(
+		samples.map(([turn, points]): [number, number | null] => [
+			turn,
+			points ?? 0,
+		]),
+		endStateTotal,
+	);
 }

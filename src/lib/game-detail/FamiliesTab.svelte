@@ -194,7 +194,7 @@
 					// punched through the middle of each swatch reads as noise when
 					// the colour of the line is the whole key.
 					symbol: "none" as const,
-					lineStyle: { color, width: 2 },
+					lineStyle: { width: 2 },
 					itemStyle: { color },
 				};
 			}),

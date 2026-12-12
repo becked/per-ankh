@@ -2155,8 +2155,8 @@ export const cloudApi = {
 	},
 
 	// Anonymous discovery feed for the marketing home (/). Returns the 20
-	// most recent is_public=1 games + uploader display name + human-player
-	// per-turn legitimacy series for the home page's sparkline cards.
+	// most recent is_public=1 games + uploader display name + per-turn
+	// victory-points series for the home page's sparkline cards.
 	listPublicRecent: async (
 		opts?: CallOpts,
 	): Promise<PublicRecentGamesResponse> => {
