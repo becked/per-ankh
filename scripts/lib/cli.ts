@@ -67,14 +67,33 @@ export function flagPositiveInt(
 // An empty value reads as absent, so a `?? fallback` at the call site fires
 // for `--flag ""` the way it does for an omitted flag. That shape arrives from
 // CI, not from a typo: `gh workflow run ... -f base-url=` passes the input
-// through as an empty string, and every caller here either falls back or
-// treats the flag as an optional filter — none of them wants "".
+// through as an empty string. Every caller of this either falls back or
+// treats the flag as an optional filter, and none of them wants "". The
+// ux-review `--page` and the `--from` of restore and reclone read through
+// flagNonEmptyString instead, which refuses both.
 export function flagString(
 	flags: Record<string, string | true>,
 	name: string,
 ): string | undefined {
 	const v = flags[name];
 	return typeof v === "string" && v !== "" ? v : undefined;
+}
+
+// A flag that must carry a value when it is given, or undefined when it is
+// absent. flagString reads a bare `--flag` and `--flag ""` as absent, so the
+// caller's fallback runs: the full ux-review walk for `--page`, the newest
+// backup for restore's `--from`, a fresh prod export for reclone's. Those are
+// runs the operator didn't ask for, so this refuses instead, as
+// flagPositiveInt does. `what` names the value the flag takes, for the error.
+export function flagNonEmptyString(
+	flags: Record<string, string | true>,
+	name: string,
+	what: string,
+): string | undefined {
+	if (flags[name] === undefined) return undefined;
+	const v = flagString(flags, name);
+	if (v === undefined) throw new Error(`--${name} takes ${what}`);
+	return v;
 }
 
 export function printJson(data: unknown): void {

@@ -18,7 +18,7 @@ import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 
-import { parseFlags, flagString } from "./lib/cli";
+import { parseFlags, flagNonEmptyString } from "./lib/cli";
 import { bold, dim, formatBytes, info, ok } from "./lib/format";
 import { confirmYesNo } from "./lib/confirm";
 import {
@@ -96,10 +96,11 @@ export async function main(argv: string[]): Promise<void> {
 
 	// Resolve the source dump: --from (against the invoking cwd — the import
 	// step later runs wrangler with cwd=cloud/) or the newest backup.
-	if (flags.from === true) {
-		throw new Error("--from requires a path to a backups/*.sql artifact");
-	}
-	const fromFlag = flagString(flags, "from");
+	const fromFlag = flagNonEmptyString(
+		flags,
+		"from",
+		"a path to a backups/*.sql artifact",
+	);
 	const sqlPath = fromFlag !== undefined ? resolve(fromFlag) : newestBackup();
 	if (sqlPath === undefined) {
 		throw new Error(

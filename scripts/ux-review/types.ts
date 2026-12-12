@@ -11,6 +11,32 @@ export type { Breakpoint };
 // browser with a session cookie.
 export type Pass = "anon" | "auth";
 
+// The pages a bundle groups its screens under: a screen's `page`, the middle
+// of its shot filenames, and what `--page` scopes a run to. A union rather
+// than a string so that each capture's guard and its records name a page the
+// labels in render.ts know. A misspelt guard is then a type error, which
+// shows in an editor. No configured check reads scripts/: `npm run check` and
+// `tsc` take the root tsconfig, whose include is src/ and test/, and tsx does
+// not check types. So nothing stops the run.
+export type PageKey =
+	| "home"
+	| "game-detail"
+	| "game-map"
+	| "game-screenshots"
+	| "user-profile"
+	| "account"
+	| "guide"
+	| "guide-editor"
+	| "challenges"
+	| "challenge"
+	| "stats"
+	| "stats-explore"
+	| "tournaments"
+	| "tournament-detail"
+	| "tournament-guide"
+	| "admin"
+	| "redirects";
+
 // The identities one run captures against.
 //   gameId            the public game whose detail tabs are walked
 //   userId            the public profile captured anonymously (the game's
@@ -45,7 +71,7 @@ export interface ReviewIds {
 export interface CaptureRecord {
 	id: string;
 	pass: Pass;
-	page: string;
+	page: PageKey;
 	tab: string | null;
 	title: string;
 	route: string;
@@ -61,7 +87,7 @@ export interface CaptureRecord {
 export interface Screen {
 	id: string;
 	pass: Pass;
-	page: string;
+	page: PageKey;
 	tab: string | null;
 	title: string;
 	route: string;
@@ -78,4 +104,6 @@ export interface ReviewMeta {
 	baseUrl: string;
 	ids: ReviewIds;
 	breakpoints: Breakpoint[];
+	// The `--page` key of a scoped run, or null for the full walk.
+	page: PageKey | null;
 }

@@ -63,7 +63,7 @@ Each finding in the output has:
 - `decision: yes` or `decision: no`. A finding is a decision when its fix picks between user-visible behaviors, replaces or deletes a working mechanism, or changes the rendering approach. A finding whose fix matches an existing pattern, or follows a `CLAUDE.md` rule, is not. Extracting copies into one helper under rule 6 is not a decision.
 - Full sentences: the problem, the evidence, then what to do.
 
-The output ends with the surfaces ux-review captured, or with "ux-review skipped: dev server not running".
+The output ends with the surfaces ux-review captured. If ux-review was skipped, it ends with "ux-review skipped: dev server not running". If ux-review exited non-zero, it ends with "ux-review failed:" and the error.
 
 ### 2. Triage
 
@@ -115,4 +115,4 @@ Report:
 - The soft findings and the findings with origin `main`, as a worklist. Each item has `file:line`, the problem and the suggested fix.
 - The dropped findings, and why each was dropped.
 - Baseline check failures, by name.
-- Whether ux-review ran in each round.
+- Whether ux-review ran, was skipped or failed in each round.
