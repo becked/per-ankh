@@ -594,9 +594,9 @@
 			: null,
 	);
 
-	// Sourced directly from the blob's player_history (which carries
-	// `points`), so no reindex is needed here; its last point is the
-	// end-state total above.
+	// The sparkline reads the blob's player_history, which carries `points`,
+	// so no reindex is needed here. Each seat's line ends on that seat's total
+	// in `victoryPoints` above.
 	const sparklineOption = $derived(
 		vpSparklineOption(
 			(gameData?.player_history ?? []).map((p) => ({
