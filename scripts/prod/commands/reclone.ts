@@ -15,7 +15,7 @@ import {
 	importDump,
 	remoteTarget,
 } from "../../lib/d1-import";
-import { parseFlags, flagString } from "../../lib/cli";
+import { parseFlags, flagNonEmptyString } from "../../lib/cli";
 import { bold, dim, formatBytes, info, ok, warn } from "../../lib/format";
 import { confirmTyping } from "../../lib/confirm";
 import { getEnv, type CloudEnv } from "../../lib/environments";
@@ -33,7 +33,11 @@ export async function run(
 	env: CloudEnv,
 ): Promise<void> {
 	const { flags } = parseFlags(argv);
-	const fromFlag = flagString(flags, "from");
+	const fromFlag = flagNonEmptyString(
+		flags,
+		"from",
+		"a path to a backups/*.sql artifact",
+	);
 	// Resolve --from against the invoking cwd right away: the import step
 	// later runs wrangler with cwd=cloud/ (so it finds its config), and
 	// wrangler would resolve a relative --file against that — not against
@@ -62,9 +66,7 @@ export async function run(
 				"see docs/cloud-deploy-plan.md §9.3)",
 		);
 	}
-	if (flags.from === true) {
-		problems.push("--from requires a path to a backups/*.sql artifact");
-	} else if (fromPath !== undefined) {
+	if (fromPath !== undefined) {
 		if (!existsSync(fromPath)) {
 			problems.push(`--from: no such file: ${fromPath}`);
 		} else if (statSync(fromPath).size === 0) {

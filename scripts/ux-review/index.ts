@@ -70,7 +70,7 @@ import process from "node:process";
 import { chromium } from "playwright";
 
 import { setTarget } from "../admin/wrangler";
-import { flagString, parseFlags } from "../lib/cli";
+import { flagNonEmptyString, flagString, parseFlags } from "../lib/cli";
 import { info, ok } from "../lib/format";
 import { mapLimit } from "../lib/map-limit";
 import { BREAKPOINTS, captureAnon, captureAuth } from "./capture";
@@ -190,11 +190,11 @@ export async function main(argv: string[]): Promise<void> {
 	const gameIdArg = flagString(flags, "game-id");
 	const userIdArg = flagString(flags, "user-id");
 	const authUserIdArg = flagString(flags, "auth-user-id");
-	// A bare --page would otherwise read as absent and run the full walk.
-	if (flags.page === true || flags.page === "") {
-		throw new Error(`--page takes a key, one of: ${PAGE_KEYS.join(", ")}`);
-	}
-	const pageArg = flagString(flags, "page");
+	const pageArg = flagNonEmptyString(
+		flags,
+		"page",
+		`a key, one of: ${PAGE_KEYS.join(", ")}`,
+	);
 	if (pageArg != null && !PAGE_KEYS.includes(pageArg as PageKey)) {
 		throw new Error(
 			`--page must be one of: ${PAGE_KEYS.join(", ")} — got "${pageArg}"`,
