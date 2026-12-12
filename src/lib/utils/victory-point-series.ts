@@ -38,17 +38,19 @@ export function withEndStateTotal<V extends number | null>(
 }
 
 /**
- * A VP sparkline's `data`: the recorded samples with a missing value drawn at
- * 0, ending on `endStateTotal`. The home card, the match popover and the
- * link-preview card all build their lines here. The game page's chart keeps a
- * missing sample, which ECharts draws as a gap.
+ * A VP sparkline's `data`: the samples that have a value, ending on
+ * `endStateTotal`. A blob's `player_history` has no value before a seat's
+ * first recorded sample, and the public feed drops rows with no value. So
+ * every sparkline starts at its first recorded sample. The home card, the
+ * match popover and the link-preview card all build their lines here. The
+ * game page's chart keeps a missing sample, which ECharts draws as a gap.
  */
 export function vpSparklineData(
 	samples: Array<[number, number | null]>,
 	endStateTotal: number | null | undefined,
 ): Array<[number, number]> {
 	return withEndStateTotal(
-		samples.map(([turn, points]): [number, number] => [turn, points ?? 0]),
+		samples.filter((s): s is [number, number] => s[1] != null),
 		endStateTotal,
 	);
 }

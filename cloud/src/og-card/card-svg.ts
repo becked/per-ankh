@@ -349,7 +349,7 @@ function vpChart(
 		// `final_points` is this seat's end-state total, written at upload.
 		// The card has no blob to recompute from.
 		points: vpSparklineData(
-			p.vp_series.map((pt): [number, number | null] => [pt.turn, pt.vp]),
+			p.vp_series.map((pt): [number, number] => [pt.turn, pt.vp]),
 			p.final_points,
 		),
 	}));

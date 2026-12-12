@@ -328,6 +328,9 @@ export function yieldChartOption(
 				data: c.counts,
 				smooth: true,
 				showSymbol: false,
+				// No hover dot, as on the band series. This line's colour is on
+				// `lineStyle` only, so the dot would take ECharts' default palette.
+				symbol: "none",
 				lineStyle: { color: c.color, opacity: 0.5 },
 				// Two stacked translucent fills read as mud; only the single
 				// overlay keeps its area.

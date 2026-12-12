@@ -10,8 +10,9 @@
 		formatEnum,
 		formatDate,
 		formatGameTitle,
-		escapeHtml,
+		formatPercent,
 		nationName,
+		turnLabel,
 	} from "$lib/utils/formatting";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
 	import { vpSparklineOption } from "$lib/vp-sparkline";
@@ -21,7 +22,13 @@
 		mapSizeLabel,
 		prosperityName,
 	} from "$lib/map-settings";
-	import { CHART_REFERENCE_LINE_COLOR, getNationChartColor } from "$lib/config";
+	import {
+		CHART_REFERENCE_LINE_COLOR,
+		CHART_THEME,
+		getNationChartColor,
+		tooltipComparison,
+		tooltipRow,
+	} from "$lib/config";
 
 	let { game }: { game: PublicRecentGame } = $props();
 
@@ -80,7 +87,7 @@
 		xAxis: { type: "value", show: false, min: 1 },
 		yAxis: { type: "value", show: false, min: 0, max: 100 },
 		tooltip: {
-			trigger: "axis",
+			...CHART_THEME.tooltip,
 			formatter: (params: unknown) => {
 				const arr = params as Array<{
 					seriesName: string;
@@ -90,13 +97,19 @@
 				const main = arr.filter((x) => x.seriesName !== "");
 				if (main.length === 0) return "";
 				const turn = main[0].value[0];
-				const rows = main
-					.map(
-						(p) =>
-							`<span style="display:inline-block;width:8px;height:8px;background:${p.color};margin-right:4px;"></span>${escapeHtml(p.seriesName)}: ${Math.round(p.value[1])}%`,
+				return (
+					"Momentum<br/>" +
+					tooltipComparison(
+						turnLabel(turn),
+						main.map((p) =>
+							tooltipRow(
+								p.color,
+								p.seriesName,
+								formatPercent(p.value[1] / 100),
+							),
+						),
 					)
-					.join("<br/>");
-				return `Momentum<br/>Turn ${turn}<br/>${rows}`;
+				);
 			},
 		},
 		// The momentum look: one line for the first player, the area between it
@@ -127,7 +140,7 @@
 				]),
 			})),
 			{
-				name: `${momentumPlayers[0]?.player_name ?? ""}${momentumPlayers[0]?.nation ? ` (${formatEnum(momentumPlayers[0].nation, "NATION_")})` : ""}`,
+				name: `${momentumPlayers[0]?.player_name ?? ""}${momentumPlayers[0]?.nation ? ` (${nationName(momentumPlayers[0].nation)})` : ""}`,
 				type: "line" as const,
 				showSymbol: false,
 				sampling: "lttb" as const,
@@ -152,7 +165,7 @@
 				},
 			},
 			{
-				name: `${momentumPlayers[1]?.player_name ?? ""}${momentumPlayers[1]?.nation ? ` (${formatEnum(momentumPlayers[1].nation, "NATION_")})` : ""}`,
+				name: `${momentumPlayers[1]?.player_name ?? ""}${momentumPlayers[1]?.nation ? ` (${nationName(momentumPlayers[1].nation)})` : ""}`,
 				type: "line" as const,
 				showSymbol: false,
 				// Invisible mirror so the tooltip names both sides; the visual is
@@ -174,10 +187,7 @@
 			orderedPlayers.map((p) => ({
 				playerName: p.player_name,
 				nation: p.nation,
-				points: p.vp_series.map((pt): [number, number | null] => [
-					pt.turn,
-					pt.vp,
-				]),
+				points: p.vp_series.map((pt): [number, number] => [pt.turn, pt.vp]),
 				// `final_points` is this seat's end-state total, written at upload
 				// (derive-player-summary.ts). The card has no blob to recompute from,
 				// so a game uploaded before that recomputation shipped keeps the

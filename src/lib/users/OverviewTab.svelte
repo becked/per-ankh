@@ -13,9 +13,7 @@
 	import { formatGameTitle, nationName } from "$lib/utils/formatting";
 	import {
 		CHART_THEME,
-		getChartColor,
 		getNationChartColor,
-		getNationColor,
 		tooltipHeading,
 	} from "$lib/config";
 	import type { ChartBundle } from "$lib/stats/types";
@@ -138,10 +136,7 @@
 
 		const customData: Array<[string, string, string]> = [];
 		for (const [date, nations] of dateToNations) {
-			const colors = nations.map((nation) => {
-				const nationKey = nation.replace(/^NATION_/, "");
-				return getNationColor(nationKey) ?? getChartColor(0);
-			});
+			const colors = nations.map((nation) => getNationChartColor(nation, 0));
 			customData.push([date, JSON.stringify(nations), JSON.stringify(colors)]);
 		}
 

@@ -573,7 +573,9 @@
 	const totalTurns = $derived(gameData?.game_details.total_turns ?? null);
 
 	const hasSparkline = $derived(
-		(gameData?.player_history ?? []).some((p) => p.history.length > 0),
+		(gameData?.player_history ?? []).some((p) =>
+			p.history.some((pt) => pt.points != null),
+		),
 	);
 
 	// Every seat's victory points over the save's end state — the number the
@@ -594,9 +596,10 @@
 			: null,
 	);
 
-	// The sparkline reads the blob's player_history, which carries `points`,
-	// so no reindex is needed here. Each seat's line ends on that seat's total
-	// in `victoryPoints` above.
+	// The home card's `vp_series` comes from D1 rows, which a reindex fills for
+	// older uploads. This sparkline reads `points` from the blob's
+	// player_history, so it needs no reindex. Each seat's line ends on that
+	// seat's total in `victoryPoints` above.
 	const sparklineOption = $derived(
 		vpSparklineOption(
 			(gameData?.player_history ?? []).map((p) => ({

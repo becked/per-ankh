@@ -2973,7 +2973,7 @@ export interface PublicGameCardPlayer {
 	cities_total: number | null;
 	techs_completed: number | null;
 	laws_count: number | null;
-	vp_series: Array<{ turn: number; vp: number | null }>;
+	vp_series: Array<{ turn: number; vp: number }>;
 	momentum_series: Array<{ turn: number; p: number }>;
 }
 

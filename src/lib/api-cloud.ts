@@ -480,7 +480,7 @@ export interface PublicRecentPlayer {
 	cities_total: number | null;
 	techs_completed: number | null;
 	laws_count: number | null;
-	vp_series: Array<{ turn: number; vp: number | null }>;
+	vp_series: Array<{ turn: number; vp: number }>;
 	// Per-turn P(this player wins) from the fitted momentum model. Empty for
 	// FFA games, unknown winners, and rows not yet reindexed — the card falls
 	// back to the VP sparkline then.
