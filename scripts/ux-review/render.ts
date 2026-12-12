@@ -6,14 +6,15 @@ import { escapeHtml } from "$lib/utils/formatting";
 import { LIGHTBOX_CSS, LIGHTBOX_HTML, LIGHTBOX_JS } from "../lib/shot-lightbox";
 
 import { DEFAULT_BREAKPOINT_ID } from "./capture";
-import type { ReviewMeta, Screen } from "./types";
+import type { PageKey, ReviewMeta, Screen } from "./types";
 
 const PASS_LABELS = {
 	anon: "Anonymous (signed out)",
 	auth: (label: string): string => `Signed in (${label})`,
 };
 
-const PAGE_LABELS: Record<string, string> = {
+// Keyed by every PageKey, so the keys are also the values `--page` accepts.
+export const PAGE_LABELS: Record<PageKey, string> = {
 	home: "Home",
 	"game-detail": "Game detail",
 	"game-map": "Map view",
@@ -100,7 +101,7 @@ export function renderReadme({ meta, screens }: Bundle): string {
 			lastPage = null;
 		}
 		if (s.page !== lastPage) {
-			lines.push(`\n**${PAGE_LABELS[s.page] ?? s.page}** — \`${s.route}\`\n`);
+			lines.push(`\n**${PAGE_LABELS[s.page]}** — \`${s.route}\`\n`);
 			lastPage = s.page;
 		}
 		const name = s.title;

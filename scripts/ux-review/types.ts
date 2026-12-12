@@ -11,6 +11,30 @@ export type { Breakpoint };
 // browser with a session cookie.
 export type Pass = "anon" | "auth";
 
+// The pages a bundle groups its screens under: a screen's `page`, the middle
+// of its shot filenames, and what `--page` scopes a run to. A union rather
+// than a string so that each capture's guard and its records name a page the
+// labels in render.ts know, and a misspelt guard fails the type check instead
+// of silently capturing nothing.
+export type PageKey =
+	| "home"
+	| "game-detail"
+	| "game-map"
+	| "game-screenshots"
+	| "user-profile"
+	| "account"
+	| "guide"
+	| "guide-editor"
+	| "challenges"
+	| "challenge"
+	| "stats"
+	| "stats-explore"
+	| "tournaments"
+	| "tournament-detail"
+	| "tournament-guide"
+	| "admin"
+	| "redirects";
+
 // The identities one run captures against.
 //   gameId            the public game whose detail tabs are walked
 //   userId            the public profile captured anonymously (the game's
@@ -45,7 +69,7 @@ export interface ReviewIds {
 export interface CaptureRecord {
 	id: string;
 	pass: Pass;
-	page: string;
+	page: PageKey;
 	tab: string | null;
 	title: string;
 	route: string;
@@ -61,7 +85,7 @@ export interface CaptureRecord {
 export interface Screen {
 	id: string;
 	pass: Pass;
-	page: string;
+	page: PageKey;
 	tab: string | null;
 	title: string;
 	route: string;

@@ -38,6 +38,14 @@
 //                ADMIN_DISCORD_ID), plus a redirect-verification note for
 //                /dashboard, /games, /auth/callback.
 //
+// `--page KEY` scopes a run to one page's screens, in each pass that walks
+// that page. KEY is the `page` manifest.json records for a screen and the
+// middle of its shot filenames: `game-detail` is the game's 14 tabs,
+// `tournament-detail` the tournament's views. Only the capture is scoped:
+// discovery still runs in full, so a scoped run has the same requirements as a
+// full one. It replaces the bundle like any run, so the bundle then holds that
+// page alone.
+//
 // Auth mechanism: a session is just a `session` cookie carrying an opaque
 // token mapping in SESSIONS_KV to {user_id, discord_username} (see
 // cloud/src/session.ts). We mint one in the local *preview* KV namespace
@@ -79,8 +87,8 @@ import {
 	lookupOwnGuideId,
 	mintLocalSession,
 } from "./discover";
-import { renderIndexHtml, renderReadme } from "./render";
-import type { CaptureRecord, ReviewIds, Screen } from "./types";
+import { PAGE_LABELS, renderIndexHtml, renderReadme } from "./render";
+import type { CaptureRecord, PageKey, ReviewIds, Screen } from "./types";
 
 const DEFAULT_BASE_URL = "http://localhost:1420";
 
@@ -100,8 +108,30 @@ const KNOWN_FLAGS = new Set([
 	"game-id",
 	"user-id",
 	"auth-user-id",
+	"page",
 	"help",
 ]);
+
+const PAGE_KEYS = Object.keys(PAGE_LABELS) as PageKey[];
+
+// The --page values for the help text, wrapped to sit under the flag's
+// description.
+function pageKeyHelpLines(): string[] {
+	const indent = " ".repeat(22);
+	const lines: string[] = [];
+	let line = "";
+	for (const key of PAGE_KEYS) {
+		const next = line === "" ? key : `${line}, ${key}`;
+		if (indent.length + next.length > 76 && line !== "") {
+			lines.push(`${indent}${line},`);
+			line = key;
+		} else {
+			line = next;
+		}
+	}
+	lines.push(`${indent}${line}`);
+	return lines;
+}
 
 function printHelp(): void {
 	process.stdout.write(
@@ -110,7 +140,7 @@ function printHelp(): void {
 			"",
 			"Usage:",
 			"  ./per-ankh ux-review [--base-url URL] [--game-id ID] [--user-id ID]",
-			"                       [--auth-user-id ID]",
+			"                       [--auth-user-id ID] [--page KEY]",
 			"",
 			"Walks six breakpoints (mobile/tablet/tablet landscape/laptop/desktop/wide)",
 			"across an anonymous and a signed-in pass, writing shots/, manifest.json,",
@@ -130,6 +160,9 @@ function printHelp(): void {
 			"                      (default: the local ADMIN_DISCORD_ID user, else",
 			"                      --user-id). /admin and /tournaments are captured",
 			"                      only when that user clears their gates.",
+			"  --page KEY          Capture one page's screens only, in each pass",
+			"                      that walks it. KEY is one of:",
+			...pageKeyHelpLines(),
 			"  --help              Show this help",
 			"",
 			"Preconditions:",
@@ -157,6 +190,13 @@ export async function main(argv: string[]): Promise<void> {
 	const gameIdArg = flagString(flags, "game-id");
 	const userIdArg = flagString(flags, "user-id");
 	const authUserIdArg = flagString(flags, "auth-user-id");
+	const pageArg = flagString(flags, "page");
+	if (pageArg != null && !PAGE_KEYS.includes(pageArg as PageKey)) {
+		throw new Error(
+			`--page must be one of: ${PAGE_KEYS.join(", ")} — got "${pageArg}"`,
+		);
+	}
+	const only = (pageArg as PageKey | undefined) ?? null;
 
 	// Everything this command reads lives in the local .wrangler state. The
 	// admin wrangler wrapper defaults to prod, so pin the target before the
@@ -327,8 +367,8 @@ export async function main(argv: string[]): Promise<void> {
 				info(`[${bp.label} ${pass}] capturing…`);
 				const recs =
 					pass === "anon"
-						? await captureAnon(page, baseUrl, ids)
-						: await captureAuth(page, baseUrl, ids, {
+						? await captureAnon(page, baseUrl, ids, only)
+						: await captureAuth(page, baseUrl, ids, only, {
 								isAdmin,
 								tournamentSlug,
 								ownsGame,
@@ -354,6 +394,16 @@ export async function main(argv: string[]): Promise<void> {
 		breakpoints: BREAKPOINTS,
 	};
 	const screenList = [...screens.values()];
+	// A scoped run captures nothing when the run skips its page: local D1 has
+	// no subject for it (a tournament, a challenge, a screenshot), or the
+	// signed-in user is not the local admin. Writing that empty bundle would
+	// report success.
+	if (only != null && screenList.length === 0) {
+		throw new Error(
+			`--page ${only} captured no screens: local D1 holds nothing for it ` +
+				"to show, or the signed-in user does not clear its gate.",
+		);
+	}
 
 	await writeFile(
 		path.join(OUT_DIR, "manifest.json"),

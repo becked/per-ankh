@@ -14,7 +14,13 @@
 import type { Page } from "playwright";
 
 import { settle, shootFullLength } from "../lib/page-capture";
-import type { Breakpoint, CaptureRecord, Pass, ReviewIds } from "./types";
+import type {
+	Breakpoint,
+	CaptureRecord,
+	PageKey,
+	Pass,
+	ReviewIds,
+} from "./types";
 
 // Captured at deviceScaleFactor 1, so the JPEG is the screen's CSS-pixel
 // width. That keeps the files small and still sharp enough for the lightbox
@@ -190,7 +196,7 @@ function slug(s: string): string {
 interface SingleSpec {
 	id: string;
 	pass: Pass;
-	page: string;
+	page: PageKey;
 	tab: string | null;
 	title: string;
 	route: string;
@@ -244,7 +250,7 @@ async function captureHomeCold(
 ): Promise<CaptureRecord> {
 	const spec = {
 		pass,
-		page: "home",
+		page: "home" as const,
 		id: `${pass}__home__${coldState.key}`,
 		tab: coldState.title,
 		title: coldState.title,
@@ -312,7 +318,7 @@ async function captureGameDetail(
 	state: string,
 ): Promise<CaptureRecord[]> {
 	const route = `/games/${gameId}`;
-	const base = { pass, page: "game-detail", route, state };
+	const base = { pass, page: "game-detail" as const, route, state };
 	const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: "load" });
 	const tabsAppeared = await page
 		.getByRole("tab", { name: "Overview" })
@@ -440,7 +446,7 @@ async function captureUserProfile(
 	state: string,
 ): Promise<CaptureRecord[]> {
 	const route = `/users/${userId}`;
-	const base = { pass, page: "user-profile", state };
+	const base = { pass, page: "user-profile" as const, state };
 	const recs: CaptureRecord[] = [];
 	for (const { label, param, optional } of USER_TABS) {
 		const id = `${pass}__user-profile__${param}`;
@@ -490,7 +496,7 @@ async function captureTournament(
 	tournamentSlug: string,
 	state: string,
 ): Promise<CaptureRecord[]> {
-	const base = { pass, page: "tournament-detail", state };
+	const base = { pass, page: "tournament-detail" as const, state };
 	const recs: CaptureRecord[] = [];
 	for (const { label, path, optional } of TOURNAMENT_VIEWS) {
 		const id = `${pass}__tournament-detail__${slug(label)}`;
@@ -542,7 +548,7 @@ async function captureAdmin(
 	pass: Pass,
 ): Promise<CaptureRecord[]> {
 	const route = "/admin";
-	const base = { pass, page: "admin", route, state: "admin" };
+	const base = { pass, page: "admin" as const, route, state: "admin" };
 	const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: "load" });
 	const landedPath = new URL(page.url()).pathname;
 	if (!resp || !resp.ok() || landedPath !== route) {
@@ -614,35 +620,57 @@ async function captureRedirects(
 	};
 }
 
-// Run the anonymous pass at the current viewport. Returns records.
+// Whether a run scoped by `--page` to `only` captures `page`. Null is the
+// whole walk.
+function inScope(only: PageKey | null, page: PageKey): boolean {
+	return only == null || only === page;
+}
+
+// Run the anonymous pass at the current viewport. Returns records. `only`
+// scopes the pass to one page; a page this pass doesn't walk yields nothing.
 export async function captureAnon(
 	page: Page,
 	baseUrl: string,
 	ids: ReviewIds,
+	only: PageKey | null,
 ): Promise<CaptureRecord[]> {
 	const recs: CaptureRecord[] = [];
-	recs.push(
-		await captureSingle(page, baseUrl, {
-			id: "anon__home",
-			pass: "anon",
-			page: "home",
-			tab: null,
-			title: "Home",
-			route: "/",
-			state: "visitor",
-			errorHint: "Home failed",
-		}),
-	);
-	for (const coldState of HOME_COLD_STATES) {
+	if (inScope(only, "home")) {
 		recs.push(
-			await captureHomeCold(page, baseUrl, "anon", ids, coldState, "visitor"),
+			await captureSingle(page, baseUrl, {
+				id: "anon__home",
+				pass: "anon",
+				page: "home",
+				tab: null,
+				title: "Home",
+				route: "/",
+				state: "visitor",
+				errorHint: "Home failed",
+			}),
+		);
+		for (const coldState of HOME_COLD_STATES) {
+			recs.push(
+				await captureHomeCold(page, baseUrl, "anon", ids, coldState, "visitor"),
+			);
+		}
+	}
+	if (inScope(only, "game-detail")) {
+		recs.push(
+			...(await captureGameDetail(
+				page,
+				baseUrl,
+				"anon",
+				ids.gameId,
+				"visitor",
+			)),
 		);
 	}
-	recs.push(
-		...(await captureGameDetail(page, baseUrl, "anon", ids.gameId, "visitor")),
-	);
-	recs.push(await captureGameMap(page, baseUrl, "anon", ids.gameId, "visitor"));
-	if (ids.screenshotGameId) {
+	if (inScope(only, "game-map")) {
+		recs.push(
+			await captureGameMap(page, baseUrl, "anon", ids.gameId, "visitor"),
+		);
+	}
+	if (ids.screenshotGameId && inScope(only, "game-screenshots")) {
 		recs.push(
 			await captureGameScreenshots(
 				page,
@@ -653,10 +681,18 @@ export async function captureAnon(
 			),
 		);
 	}
-	recs.push(
-		...(await captureUserProfile(page, baseUrl, "anon", ids.userId, "visitor")),
-	);
-	if (ids.guideSlug) {
+	if (inScope(only, "user-profile")) {
+		recs.push(
+			...(await captureUserProfile(
+				page,
+				baseUrl,
+				"anon",
+				ids.userId,
+				"visitor",
+			)),
+		);
+	}
+	if (ids.guideSlug && inScope(only, "guide")) {
 		recs.push(
 			await captureGuidePage(page, baseUrl, "anon", ids.guideSlug, "visitor"),
 		);
@@ -680,71 +716,90 @@ export interface AuthOpts {
 	ownsGuide: boolean;
 }
 
-// Run the signed-in pass at the current viewport. Returns records.
+// Run the signed-in pass at the current viewport. Returns records. `only`
+// scopes it the way it scopes captureAnon.
 export async function captureAuth(
 	page: Page,
 	baseUrl: string,
 	ids: ReviewIds,
+	only: PageKey | null,
 	opts: AuthOpts,
 ): Promise<CaptureRecord[]> {
 	const recs: CaptureRecord[] = [];
-	recs.push(
-		await captureSingle(page, baseUrl, {
-			id: "auth__home",
-			pass: "auth",
-			page: "home",
-			tab: null,
-			title: "Home",
-			route: "/",
-			state: "signed in",
-			errorHint: "Home failed",
-		}),
-	);
-	for (const coldState of HOME_COLD_STATES) {
+	if (inScope(only, "home")) {
 		recs.push(
-			await captureHomeCold(page, baseUrl, "auth", ids, coldState, "signed in"),
+			await captureSingle(page, baseUrl, {
+				id: "auth__home",
+				pass: "auth",
+				page: "home",
+				tab: null,
+				title: "Home",
+				route: "/",
+				state: "signed in",
+				errorHint: "Home failed",
+			}),
+		);
+		for (const coldState of HOME_COLD_STATES) {
+			recs.push(
+				await captureHomeCold(
+					page,
+					baseUrl,
+					"auth",
+					ids,
+					coldState,
+					"signed in",
+				),
+			);
+		}
+	}
+	if (inScope(only, "user-profile")) {
+		recs.push(
+			...(await captureUserProfile(
+				page,
+				baseUrl,
+				"auth",
+				ids.authUserId,
+				"owner",
+			)),
 		);
 	}
-	recs.push(
-		...(await captureUserProfile(
-			page,
-			baseUrl,
-			"auth",
-			ids.authUserId,
-			"owner",
-		)),
-	);
-	recs.push(
-		await captureSingle(page, baseUrl, {
-			id: "auth__account",
-			pass: "auth",
-			page: "account",
-			tab: null,
-			title: "Account",
-			route: "/account",
-			state: "owner",
-			errorHint: "Account gated — session may not have been picked up",
-		}),
-	);
-	recs.push(
-		...(await captureGameDetail(
-			page,
-			baseUrl,
-			"auth",
-			ids.gameId,
-			opts.ownsGame ? "owner" : "signed in",
-		)),
-	);
-	recs.push(
-		await captureGameMap(
-			page,
-			baseUrl,
-			"auth",
-			ids.gameId,
-			opts.ownsGame ? "owner" : "signed in",
-		),
-	);
-	if (ids.screenshotGameId) {
+	if (inScope(only, "account")) {
+		recs.push(
+			await captureSingle(page, baseUrl, {
+				id: "auth__account",
+				pass: "auth",
+				page: "account",
+				tab: null,
+				title: "Account",
+				route: "/account",
+				state: "owner",
+				errorHint: "Account gated — session may not have been picked up",
+			}),
+		);
+	}
+	if (inScope(only, "game-detail")) {
+		recs.push(
+			...(await captureGameDetail(
+				page,
+				baseUrl,
+				"auth",
+				ids.gameId,
+				opts.ownsGame ? "owner" : "signed in",
+			)),
+		);
+	}
+	if (inScope(only, "game-map")) {
+		recs.push(
+			await captureGameMap(
+				page,
+				baseUrl,
+				"auth",
+				ids.gameId,
+				opts.ownsGame ? "owner" : "signed in",
+			),
+		);
+	}
+	if (ids.screenshotGameId && inScope(only, "game-screenshots")) {
 		recs.push(
 			await captureGameScreenshots(
 				page,
@@ -755,7 +810,7 @@ export async function captureAuth(
 			),
 		);
 	}
-	if (ids.guideSlug) {
+	if (ids.guideSlug && inScope(only, "guide")) {
 		recs.push(
 			await captureGuidePage(
 				page,
@@ -766,7 +821,7 @@ export async function captureAuth(
 			),
 		);
 	}
-	if (ids.ownGuideId) {
+	if (ids.ownGuideId && inScope(only, "guide-editor")) {
 		recs.push(
 			await captureSingle(page, baseUrl, {
 				id: "auth__guide-editor",
@@ -780,19 +835,21 @@ export async function captureAuth(
 			}),
 		);
 	}
-	recs.push(
-		await captureSingle(page, baseUrl, {
-			id: "auth__challenges",
-			pass: "auth",
-			page: "challenges",
-			tab: null,
-			title: "Challenge Maps",
-			route: "/challenges",
-			state: "signed in",
-			errorHint: "Challenge list failed",
-		}),
-	);
-	if (ids.challengeNumber != null) {
+	if (inScope(only, "challenges")) {
+		recs.push(
+			await captureSingle(page, baseUrl, {
+				id: "auth__challenges",
+				pass: "auth",
+				page: "challenges",
+				tab: null,
+				title: "Challenge Maps",
+				route: "/challenges",
+				state: "signed in",
+				errorHint: "Challenge list failed",
+			}),
+		);
+	}
+	if (ids.challengeNumber != null && inScope(only, "challenge")) {
 		recs.push(
 			await captureSingle(page, baseUrl, {
 				id: "auth__challenge",
@@ -806,43 +863,49 @@ export async function captureAuth(
 			}),
 		);
 	}
-	recs.push(
-		await captureSingle(page, baseUrl, {
-			id: "auth__stats",
-			pass: "auth",
-			page: "stats",
-			tab: null,
-			title: "Global Stats",
-			route: "/stats",
-			state: "signed in",
-			errorHint: "Global stats failed — session may not have been picked up",
-		}),
-	);
-	recs.push(
-		await captureSingle(page, baseUrl, {
-			id: "auth__stats-explore",
-			pass: "auth",
-			page: "stats-explore",
-			tab: null,
-			title: "Explore",
-			route: "/stats/explore",
-			state: "signed in",
-			errorHint: "Explore failed — session may not have been picked up",
-		}),
-	);
-	recs.push(
-		await captureSingle(page, baseUrl, {
-			id: "auth__tournaments",
-			pass: "auth",
-			page: "tournaments",
-			tab: null,
-			title: "Tournaments",
-			route: "/tournaments",
-			state: "signed in",
-			errorHint: "Tournaments unavailable — likely the beta gate (404)",
-		}),
-	);
-	if (opts.tournamentSlug) {
+	if (inScope(only, "stats")) {
+		recs.push(
+			await captureSingle(page, baseUrl, {
+				id: "auth__stats",
+				pass: "auth",
+				page: "stats",
+				tab: null,
+				title: "Global Stats",
+				route: "/stats",
+				state: "signed in",
+				errorHint: "Global stats failed — session may not have been picked up",
+			}),
+		);
+	}
+	if (inScope(only, "stats-explore")) {
+		recs.push(
+			await captureSingle(page, baseUrl, {
+				id: "auth__stats-explore",
+				pass: "auth",
+				page: "stats-explore",
+				tab: null,
+				title: "Explore",
+				route: "/stats/explore",
+				state: "signed in",
+				errorHint: "Explore failed — session may not have been picked up",
+			}),
+		);
+	}
+	if (inScope(only, "tournaments")) {
+		recs.push(
+			await captureSingle(page, baseUrl, {
+				id: "auth__tournaments",
+				pass: "auth",
+				page: "tournaments",
+				tab: null,
+				title: "Tournaments",
+				route: "/tournaments",
+				state: "signed in",
+				errorHint: "Tournaments unavailable — likely the beta gate (404)",
+			}),
+		);
+	}
+	if (opts.tournamentSlug && inScope(only, "tournament-detail")) {
 		recs.push(
 			...(await captureTournament(
 				page,
@@ -853,21 +916,25 @@ export async function captureAuth(
 			)),
 		);
 	}
-	recs.push(
-		await captureSingle(page, baseUrl, {
-			id: "auth__tournament-guide",
-			pass: "auth",
-			page: "tournament-guide",
-			tab: null,
-			title: "Tournament guide",
-			route: "/tournaments/guide",
-			state: "signed in",
-			errorHint: "Tournament guide failed",
-		}),
-	);
-	if (opts.isAdmin) {
+	if (inScope(only, "tournament-guide")) {
+		recs.push(
+			await captureSingle(page, baseUrl, {
+				id: "auth__tournament-guide",
+				pass: "auth",
+				page: "tournament-guide",
+				tab: null,
+				title: "Tournament guide",
+				route: "/tournaments/guide",
+				state: "signed in",
+				errorHint: "Tournament guide failed",
+			}),
+		);
+	}
+	if (opts.isAdmin && inScope(only, "admin")) {
 		recs.push(...(await captureAdmin(page, baseUrl, "auth")));
 	}
-	recs.push(await captureRedirects(page, baseUrl, "auth"));
+	if (inScope(only, "redirects")) {
+		recs.push(await captureRedirects(page, baseUrl, "auth"));
+	}
 	return recs;
 }
