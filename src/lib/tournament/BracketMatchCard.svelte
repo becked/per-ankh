@@ -62,6 +62,7 @@
 		tournamentSlug,
 		onMatchClick,
 		placeholder = false,
+		filled = true,
 		round,
 		highlightedSlot = null,
 		onSlotHover,
@@ -85,6 +86,10 @@
 		// generated yet. Its empty sides wait on a feeder match, so they read
 		// "TBD" rather than "BYE".
 		placeholder?: boolean;
+		// False when the card is the only thing in its frame
+		// (ChampionshipBracketTree): the frame is then the one visible box,
+		// and the card draws no fill of its own over it.
+		filled?: boolean;
 		// The Swiss hover-trace. SwissFlowBracket finds a player's rows by
 		// data-slot-id and orders them by data-round, and owns the highlighted
 		// slot; the card only reports hovers and lights or dims itself.
@@ -118,6 +123,7 @@
 <a
 	class="match"
 	class:placeholder
+	class:unfilled={!filled}
 	class:dimmed={highlightedSlot !== null && !onPath}
 	class:on-path={onPath}
 	data-match-id={match.match_id}
@@ -173,7 +179,7 @@
 					<SpriteIcon
 						category="crests"
 						value={nation}
-						size={12}
+						size={14}
 						alt={nationName(nation)}
 					/>
 				{/if}
@@ -181,13 +187,13 @@
 					<SpriteIcon
 						category="traits-trimmed"
 						value={archetypeSpriteKey(archetype)}
-						size={12}
+						size={14}
 						alt={formatArchetype(archetype)}
 					/>
 				{/if}
 				<PlayerAvatar
 					avatarUrl={matchSlotAvatarUrl(match, side, liveAvatars)}
-					size={12}
+					size={14}
 				/>
 			{/if}
 			<span
@@ -211,7 +217,7 @@
 		border-radius: 0.25rem;
 		background-color: rgb(var(--color-surface));
 		color: rgb(var(--color-tan));
-		font-size: 0.75rem;
+		font-size: 0.875rem;
 		text-decoration: none;
 		transition: background-color 0.1s;
 		min-width: 0;
@@ -222,7 +228,7 @@
 		top: 0.2rem;
 		right: 0.35rem;
 		font-variant-numeric: tabular-nums;
-		font-size: 0.6rem;
+		font-size: 0.6875rem;
 		line-height: 1;
 		color: rgb(var(--color-tan));
 		opacity: 0.45;
@@ -241,6 +247,20 @@
 	}
 	.match.placeholder:hover {
 		background-color: rgb(var(--color-surface-sunken-hover));
+	}
+
+	/* An unfilled card shows its frame's fill: surface-raised under a real
+	   match, the panel's surface under a placeholder's unfilled frame. Its
+	   hover takes the step above whichever it sits on. */
+	.match.unfilled,
+	.match.unfilled.placeholder {
+		background-color: transparent;
+	}
+	.match.unfilled:hover {
+		background-color: rgb(var(--color-surface-raised-hover));
+	}
+	.match.unfilled.placeholder:hover {
+		background-color: rgb(var(--color-surface-hover));
 	}
 
 	/* Hover-trace: a player's card stays lit on its path while every other
@@ -284,7 +304,7 @@
 	   short of it by the number's width plus the row's gap, so a long name
 	   ellipsizes before the number instead of running under it. */
 	.match-row.beside-num .slot-hit {
-		margin-right: 1.45rem;
+		margin-right: 1.65rem;
 	}
 
 	.slot {
@@ -293,6 +313,7 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		flex: 1 1 auto;
+		color: rgb(var(--color-tan-light));
 	}
 
 	.slot.winner {
@@ -327,8 +348,8 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-size: 0.6rem;
-		opacity: 0.6;
+		font-size: 0.6875rem;
+		opacity: 0.75;
 		color: rgb(var(--color-tan));
 	}
 
@@ -339,7 +360,8 @@
 		margin-top: 0.15rem;
 		padding: 0.02rem 0.3rem;
 		border-radius: 0.2rem;
-		font-size: 0.55rem;
+		/* PILL_CLASS's size for the same kind of chip. */
+		font-size: 10px;
 		font-weight: 700;
 		text-transform: uppercase;
 		letter-spacing: 0.03em;

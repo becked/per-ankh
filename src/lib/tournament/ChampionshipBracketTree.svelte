@@ -34,18 +34,26 @@
 
 	// Box / spacing geometry. Each match sits in a fixed-size frame so the
 	// bracket math stays exact regardless of slot name length (long names
-	// ellipsize). MATCH_H fits the round label plus a card with both player
-	// rows, the map row and the status chip.
+	// ellipsize). MATCH_H fits a card with both player rows, the map row and
+	// the status chip. A placeholder has no map, status or match number, so
+	// its frame only fits the two player rows.
 	const MATCH_H = 122;
+	const PLACEHOLDER_H = 70;
 	const R1_GAP = 16; // extra vertical gap between adjacent R1 matches
 
+	// The two-sided layout's final sits above the semifinals, under its own
+	// label: FINAL_GAP clears the connector rising to it from between the
+	// semifinals, and FINAL_LABEL_H is the label's height, the same as a
+	// round header's.
+	const FINAL_GAP = 32;
+	const FINAL_LABEL_H = 28;
+
 	// Column geometry per layout. The vertical layout's card is
-	// SwissFlowBracket's round-column width. The two-sided layout narrows the
-	// card and the gap so a 32-seat bracket's nine columns fit the full page
-	// track at 1920 wide.
+	// SwissFlowBracket's round-column width. The two-sided layout's card and
+	// gap make a 32-seat bracket's eight columns exactly MAX_BRACKET_W wide.
 	type Geometry = { matchW: number; colGap: number };
 	const VERTICAL: Geometry = { matchW: 192, colGap: 64 };
-	const TWO_SIDED: Geometry = { matchW: 168, colGap: 40 };
+	const TWO_SIDED: Geometry = { matchW: 201, colGap: 40 };
 
 	// The widest the bracket can be drawn without scrolling sideways: the full
 	// page track's 120rem (`.page-tracks`, src/app.css), less the championship
@@ -58,15 +66,28 @@
 
 	const fullRounds = $derived(championshipRounds(bracket));
 
-	type Box = { left: number; top: number; centerY: number };
+	type Box = {
+		left: number;
+		top: number;
+		width: number;
+		height: number;
+		centerY: number;
+	};
 
 	type BracketLayout = {
 		matchW: number;
+		// Boxes, connectors and headers are laid out in px at `width`. A fluid
+		// layout writes its horizontal values as shares of that width, so it
+		// shrinks with the panel; the vertical layout keeps px and scrolls.
+		fluid: boolean;
 		// Indexed like fullRounds: boxes[roundIndex][matchIndex].
 		boxes: Box[][];
 		connectors: string[];
 		// One per column, left to right.
 		headers: { title: string; left: number }[];
+		// The two-sided final's label, which takes the place of its column
+		// header.
+		finalLabel: { left: number; top: number; width: number } | null;
 		width: number;
 		height: number;
 	};
@@ -78,9 +99,11 @@
 	//
 	// Two-sided: the first half of every round before the final runs left to
 	// right from the left edge, and the second half mirrors it from the right
-	// edge. The final sits in the middle column. A match's feeders (2k and
-	// 2k+1 in the round before) always fall in the same half as the match, so
-	// the split needs no reordering.
+	// edge, so the semifinals face each other across the middle gap. A
+	// match's feeders (2k and 2k+1 in the round before) always fall in the
+	// same half as the match, so the split needs no reordering. The final
+	// sits above the semifinals, as wide as both and the gap between them. It
+	// needs at least two rounds.
 	function layoutBracket(
 		rounds: BracketRoundModel[],
 		twoSided: boolean,
@@ -89,17 +112,20 @@
 		if (rounds.length === 0) {
 			return {
 				matchW,
+				fluid: twoSided,
 				boxes: [],
 				connectors: [],
 				headers: [],
+				finalLabel: null,
 				width: 0,
 				height: 0,
 			};
 		}
 		const totalRounds = rounds.length;
 		const finalIdx = totalRounds - 1;
-		const columns = twoSided ? 2 * totalRounds - 1 : totalRounds;
+		const columns = twoSided ? 2 * finalIdx : totalRounds;
 		const colLeft = (col: number) => col * (matchW + colGap);
+		const width = columns * matchW + (columns - 1) * colGap;
 
 		// Round-1 matches in the tallest column: all of them in the vertical
 		// layout, half in the two-sided one. A final-only bracket has one.
@@ -107,44 +133,88 @@
 		const rows = twoSided ? Math.max(1, r1Count / 2) : r1Count;
 		// Unit cell = match height + r1 gap, so adjacent R1 matches sit
 		// MATCH_H + R1_GAP apart center-to-center. Centers shift up by half
-		// the gap so the first frame starts at 0 and the last ends at
-		// `height`: an overhang would scroll .bracket-scroll vertically.
+		// the gap so the first full frame starts at 0 and the last ends at
+		// the bottom: an overhang would scroll .bracket-scroll vertically.
 		const cell = MATCH_H + R1_GAP;
-		const height = rows * cell - R1_GAP; // last row doesn't need trailing gap
+		const roundsHeight = rows * cell - R1_GAP; // last row doesn't need trailing gap
 
-		const boxes = rounds.map((round, rIdx) => {
+		// Every box is placed by its centre, so a compact placeholder only
+		// changes its own top and height, and connectors still meet it.
+		const boxes: Box[][] = rounds.map((round, rIdx) => {
 			const span = Math.pow(2, rIdx); // R1 matches per match in this round
 			const half = round.matches.length / 2;
-			return round.matches.map((_m, kIdx) => {
+			return round.matches.map((m, kIdx) => {
+				const height = m.is_placeholder ? PLACEHOLDER_H : MATCH_H;
 				let col = rIdx;
 				let row = kIdx;
-				if (twoSided && rIdx !== finalIdx && kIdx >= half) {
+				if (twoSided && kIdx >= half) {
 					col = columns - 1 - rIdx;
 					row = kIdx - half;
 				}
-				// The final sits half-way down: level with both semifinals in
-				// the two-sided layout, and where the formula puts it anyway in
-				// the vertical one.
-				const centerY =
-					rIdx === finalIdx
-						? height / 2
-						: (row + 0.5) * span * cell - R1_GAP / 2;
-				return { left: colLeft(col), top: centerY - MATCH_H / 2, centerY };
+				const centerY = (row + 0.5) * span * cell - R1_GAP / 2;
+				return {
+					left: colLeft(col),
+					top: centerY - height / 2,
+					width: matchW,
+					height,
+					centerY,
+				};
 			});
 		});
 
+		let height = roundsHeight;
+		let finalLabel: BracketLayout["finalLabel"] = null;
+		if (twoSided) {
+			// The final spans the two semifinal columns, ending FINAL_GAP above
+			// the taller semifinal frame. A small bracket has no room above its
+			// semifinals, so everything moves down by what the final and its
+			// label are short of.
+			const semis = boxes[finalIdx - 1];
+			const final = rounds[finalIdx].matches[0];
+			const finalH = final.is_placeholder ? PLACEHOLDER_H : MATCH_H;
+			const semisTop = Math.min(...semis.map((b) => b.top));
+			const finalTop = semisTop - FINAL_GAP - finalH;
+			const shift = Math.max(0, FINAL_LABEL_H - finalTop);
+			for (const round of boxes) {
+				for (const b of round) {
+					b.top += shift;
+					b.centerY += shift;
+				}
+			}
+			height += shift;
+			const left = colLeft(finalIdx - 1);
+			const finalWidth = 2 * matchW + colGap;
+			boxes[finalIdx] = [
+				{
+					left,
+					top: finalTop + shift,
+					width: finalWidth,
+					height: finalH,
+					centerY: finalTop + shift + finalH / 2,
+				},
+			];
+			finalLabel = {
+				left,
+				top: finalTop + shift - FINAL_LABEL_H,
+				width: finalWidth,
+			};
+		}
+
 		// Connectors: each match after round 1 takes an elbow path from each
 		// of its feeders, out of the feeder's edge that faces it and into its
-		// own facing edge.
+		// own facing edge. The two-sided final instead takes one line across
+		// the gap between the facing semifinals, and one rising from its
+		// middle to the final's bottom edge.
 		const connectors: string[] = [];
-		for (let r = 1; r < totalRounds; r++) {
+		const lastElbowRound = twoSided ? finalIdx - 1 : finalIdx;
+		for (let r = 1; r <= lastElbowRound; r++) {
 			boxes[r].forEach((target, kIdx) => {
 				for (const fk of [2 * kIdx, 2 * kIdx + 1]) {
 					const feeder = boxes[r - 1][fk];
 					if (feeder == null) continue;
 					const fromLeft = feeder.left < target.left;
-					const x1 = fromLeft ? feeder.left + matchW : feeder.left;
-					const x2 = fromLeft ? target.left : target.left + matchW;
+					const x1 = fromLeft ? feeder.left + feeder.width : feeder.left;
+					const x2 = fromLeft ? target.left : target.left + target.width;
 					const midX = (x1 + x2) / 2;
 					connectors.push(
 						`M ${x1} ${feeder.centerY} L ${midX} ${feeder.centerY} L ${midX} ${target.centerY} L ${x2} ${target.centerY}`,
@@ -152,30 +222,57 @@
 				}
 			});
 		}
+		if (twoSided) {
+			const [leftSemi, rightSemi] = boxes[finalIdx - 1];
+			const final = boxes[finalIdx][0];
+			const x1 = leftSemi.left + leftSemi.width;
+			const x2 = rightSemi.left;
+			const midX = (x1 + x2) / 2;
+			connectors.push(
+				`M ${x1} ${leftSemi.centerY} L ${x2} ${rightSemi.centerY}`,
+				`M ${midX} ${leftSemi.centerY} L ${midX} ${final.top + final.height}`,
+			);
+		}
 
-		// The two-sided right half counts its rounds back down from the final.
+		// The two-sided right half counts its rounds back down to the
+		// semifinal. The final has its own label in place of a column.
 		const headers = Array.from({ length: columns }, (_, col) => {
-			const rIdx = col < totalRounds ? col : columns - 1 - col;
+			const rIdx = twoSided && col >= finalIdx ? columns - 1 - col : col;
 			return {
 				title: roundTitle(rounds[rIdx].round_number, totalRounds),
 				left: colLeft(col),
 			};
 		});
 
-		const width = columns * matchW + (columns - 1) * colGap;
-
-		return { matchW, boxes, connectors, headers, width, height };
+		return {
+			matchW,
+			fluid: twoSided,
+			boxes,
+			connectors,
+			headers,
+			finalLabel,
+			width,
+			height,
+		};
 	}
 
 	const vertical = $derived(layoutBracket(fullRounds, false, VERTICAL));
 	// A two-sided bracket wider than the page can ever give it, 64 seats and
-	// up, keeps the vertical layout on wide displays too. `twoSided` is then
-	// the vertical layout, so the CSS switch picks the same positions at
-	// every size.
+	// up, keeps the vertical layout on wide displays too, and so does a
+	// final-only bracket, which has no semifinals to put the final above.
+	// `twoSided` is then the vertical layout, so the CSS switch picks the
+	// same positions at every size.
 	const twoSided = $derived.by(() => {
+		if (fullRounds.length < 2) return vertical;
 		const layout = layoutBracket(fullRounds, true, TWO_SIDED);
 		return layout.width <= MAX_BRACKET_W ? layout : vertical;
 	});
+
+	// A horizontal position or size in a layout: a share of its width when
+	// it is fluid, px when it is not.
+	function x(layout: BracketLayout, px: number): string {
+		return layout.fluid ? `${(px / layout.width) * 100}%` : `${px}px`;
+	}
 </script>
 
 {#if bracket.rounds.length === 0}
@@ -189,11 +286,10 @@
 	     the server draws the right layout before hydration. -->
 	<div class="bracket-scroll">
 		<div
-			class="bracket w-[var(--vertical-width)] @wide/page:w-[var(--two-sided-width)]"
+			class="bracket w-[var(--vertical-width)] @wide/page:w-[var(--two-sided-width)] @wide/page:max-w-[var(--two-sided-max-width)]"
 			style:--vertical-width="{vertical.width}px"
-			style:--two-sided-width="{twoSided.width}px"
-			style:--vertical-match-w="{vertical.matchW}px"
-			style:--two-sided-match-w="{twoSided.matchW}px"
+			style:--two-sided-width={twoSided.fluid ? "100%" : `${twoSided.width}px`}
+			style:--two-sided-max-width="{twoSided.width}px"
 		>
 			{@render roundHeaders(vertical, "@wide/page:hidden")}
 			{@render roundHeaders(twoSided, "hidden @wide/page:block")}
@@ -205,6 +301,20 @@
 			>
 				{@render connectorPaths(vertical, "@wide/page:hidden")}
 				{@render connectorPaths(twoSided, "hidden @wide/page:block")}
+
+				{#if twoSided.finalLabel}
+					<div
+						class="round-header final-label hidden @wide/page:block"
+						style:left={x(twoSided, twoSided.finalLabel.left)}
+						style:top="{twoSided.finalLabel.top}px"
+						style:width={x(twoSided, twoSided.finalLabel.width)}
+					>
+						{roundTitle(
+							fullRounds[fullRounds.length - 1].round_number,
+							fullRounds.length,
+						)}
+					</div>
+				{/if}
 
 				{#each fullRounds as round, rIdx (round.round_id)}
 					{#each round.matches as m, kIdx (m.match_id)}
@@ -218,16 +328,15 @@
 						<div
 							class="match-frame {m.is_placeholder
 								? BRACKET_PLACEHOLDER_FRAME_CLASS
-								: BRACKET_FRAME_CLASS} left-[var(--vertical-left)] top-[var(--vertical-top)] w-[var(--vertical-match-w)] @wide/page:left-[var(--two-sided-left)] @wide/page:top-[var(--two-sided-top)] @wide/page:w-[var(--two-sided-match-w)]"
-							style:--vertical-left="{v.left}px"
+								: BRACKET_FRAME_CLASS} left-[var(--vertical-left)] top-[var(--vertical-top)] w-[var(--vertical-w)] @wide/page:left-[var(--two-sided-left)] @wide/page:top-[var(--two-sided-top)] @wide/page:w-[var(--two-sided-w)]"
+							style:--vertical-left={x(vertical, v.left)}
 							style:--vertical-top="{v.top}px"
-							style:--two-sided-left="{s.left}px"
+							style:--vertical-w={x(vertical, v.width)}
+							style:--two-sided-left={x(twoSided, s.left)}
 							style:--two-sided-top="{s.top}px"
-							style:height="{MATCH_H}px"
+							style:--two-sided-w={x(twoSided, s.width)}
+							style:height="{v.height}px"
 						>
-							<div class="round-label font-mono">
-								{roundTitle(round.round_number, fullRounds.length)}
-							</div>
 							<BracketMatchCard
 								match={m}
 								displayStatus={m.display_status}
@@ -238,6 +347,7 @@
 								{tournamentSlug}
 								{onMatchClick}
 								placeholder={m.is_placeholder}
+								filled={false}
 							/>
 						</div>
 					{/each}
@@ -254,8 +364,8 @@
 		{#each layout.headers as header, i (i)}
 			<div
 				class="round-header"
-				style:left="{header.left}px"
-				style:width="{layout.matchW}px"
+				style:left={x(layout, header.left)}
+				style:width={x(layout, layout.matchW)}
 			>
 				{header.title}
 			</div>
@@ -263,12 +373,13 @@
 	</div>
 {/snippet}
 
+<!-- The SVG stretches to the bracket's width with the cards, so a fluid
+     layout's connectors keep meeting the card edges. -->
 {#snippet connectorPaths(layout: BracketLayout, visibility: string)}
 	<svg
 		class="connectors {visibility}"
 		viewBox="0 0 {layout.width} {layout.height}"
 		preserveAspectRatio="none"
-		style:width="{layout.width}px"
 		style:height="{layout.height}px"
 		aria-hidden="true"
 	>
@@ -323,30 +434,30 @@
 	.connectors {
 		position: absolute;
 		inset: 0;
+		width: 100%;
 		pointer-events: none;
 	}
 
+	/* non-scaling-stroke keeps a stretched SVG's vertical segments as thick
+	   as its horizontal ones. */
 	.connector {
 		fill: none;
-		stroke: rgb(var(--color-tan-light) / 0.25);
+		stroke: rgb(var(--color-tan-light) / 0.45);
 		stroke-width: 1.5;
+		vector-effect: non-scaling-stroke;
 	}
 
 	/* The one-match counterpart of SwissFlowBracket's record bucket. Both
-	   take their raised surface from BRACKET_FRAME_CLASS. The 1fr row
-	   stretches the card to fill the fixed frame under its label. */
+	   take their surface from BRACKET_FRAME_CLASS. The card inside draws no
+	   fill, and the 1fr row stretches it over the fixed frame, so the whole
+	   box is its link. */
 	.match-frame {
 		position: absolute;
 		display: grid;
-		grid-template-rows: auto 1fr;
-		row-gap: 0.25rem;
+		grid-template-rows: 1fr;
 	}
 
-	/* SwissFlowBracket's .record-label, naming the round instead. */
-	.round-label {
-		color: rgb(var(--color-tan));
-		font-size: 0.7rem;
-		font-weight: 700;
-		opacity: 0.6;
+	.final-label {
+		height: 1.75rem;
 	}
 </style>

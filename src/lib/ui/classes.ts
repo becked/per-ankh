@@ -158,12 +158,13 @@ export const SAFE_AREA_PADDING_CLASS =
 // shows against this frame. Used by the Swiss record buckets
 // (SwissFlowBracket) and their phone sections (SwissRoundList), and by each
 // championship match (ChampionshipBracketTree) and each feeding pair on a
-// phone (ChampionshipRoundList). The placeholder frame has a dashed border.
-// It marks a championship round the backend hasn't generated yet.
-const BRACKET_FRAME_BASE =
-	"rounded-md border bg-surface-raised px-2 py-[0.4rem]";
+// phone (ChampionshipRoundList). In the championship tree the frame holds
+// one card, which draws no fill of its own, so the frame is the match's box.
+// The placeholder frame has a dashed border and no fill. It marks a
+// championship round the backend hasn't generated yet.
+const BRACKET_FRAME_BASE = "rounded-md border px-2 py-[0.4rem]";
 
-export const BRACKET_FRAME_CLASS = `${BRACKET_FRAME_BASE} border-tan-light/[0.08]`;
+export const BRACKET_FRAME_CLASS = `${BRACKET_FRAME_BASE} bg-surface-raised border-tan-light/[0.08]`;
 
 export const BRACKET_PLACEHOLDER_FRAME_CLASS = `${BRACKET_FRAME_BASE} border-dashed border-tan-light/[0.12]`;
 

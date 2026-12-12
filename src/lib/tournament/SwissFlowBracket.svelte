@@ -347,7 +347,7 @@
 
 	.connector {
 		fill: none;
-		stroke: rgb(var(--color-tan-light) / 0.25);
+		stroke: rgb(var(--color-tan-light) / 0.45);
 		stroke-width: 1.5;
 	}
 
