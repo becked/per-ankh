@@ -14,8 +14,10 @@ export type Pass = "anon" | "auth";
 // The pages a bundle groups its screens under: a screen's `page`, the middle
 // of its shot filenames, and what `--page` scopes a run to. A union rather
 // than a string so that each capture's guard and its records name a page the
-// labels in render.ts know, and a misspelt guard fails the type check instead
-// of silently capturing nothing.
+// labels in render.ts know. A misspelt guard is then a type error, which
+// shows in an editor. No configured check reads scripts/: `npm run check` and
+// `tsc` take the root tsconfig, whose include is src/ and test/, and tsx does
+// not check types. So nothing stops the run.
 export type PageKey =
 	| "home"
 	| "game-detail"

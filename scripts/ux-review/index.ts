@@ -98,9 +98,9 @@ const DEFAULT_BASE_URL = "http://localhost:1420";
 const OUT_DIR = path.resolve("docs", "ux-review");
 const SHOTS_DIR = path.join(OUT_DIR, "shots");
 
-// The files emitted alongside shots/. Named so the pre-run clear can remove
-// exactly these and leave a hand-written file in the directory alone. Git
-// does not track the directory, so such a file is local to one checkout.
+// The files emitted alongside shots/. Named so the clear before writing can
+// remove exactly these and leave a hand-written file in the directory alone.
+// Git does not track the directory, so such a file is local to one checkout.
 const GENERATED_FILES = ["manifest.json", "README.md", "index.html"];
 
 const KNOWN_FLAGS = new Set([
@@ -190,6 +190,10 @@ export async function main(argv: string[]): Promise<void> {
 	const gameIdArg = flagString(flags, "game-id");
 	const userIdArg = flagString(flags, "user-id");
 	const authUserIdArg = flagString(flags, "auth-user-id");
+	// A bare --page would otherwise read as absent and run the full walk.
+	if (flags.page === true || flags.page === "") {
+		throw new Error(`--page takes a key, one of: ${PAGE_KEYS.join(", ")}`);
+	}
 	const pageArg = flagString(flags, "page");
 	if (pageArg != null && !PAGE_KEYS.includes(pageArg as PageKey)) {
 		throw new Error(
@@ -327,64 +331,75 @@ export async function main(argv: string[]): Promise<void> {
 		}
 	}
 
+	// Every pass has its own browser context, so the passes share nothing but
+	// the session token.
+	const passes = BREAKPOINTS.flatMap((bp) =>
+		(["anon", "auth"] as const).map((pass) => ({ bp, pass })),
+	);
 	const browser = await chromium.launch({ headless: true });
+	let results: CaptureRecord[][];
 	try {
-		// Clear only the files this script owns, and never the output dir
-		// itself, so a hand-written file kept there survives a regeneration.
-		await rm(SHOTS_DIR, { recursive: true, force: true });
-		for (const f of GENERATED_FILES) {
-			await rm(path.join(OUT_DIR, f), { force: true });
-		}
-		await mkdir(SHOTS_DIR, { recursive: true });
-
-		// Every pass has its own browser context, so the passes share nothing
-		// but the session token.
-		const passes = BREAKPOINTS.flatMap((bp) =>
-			(["anon", "auth"] as const).map((pass) => ({ bp, pass })),
-		);
 		// Every pass runs at once. Each is mostly settle()'s waits, which
 		// overlap freely. What the passes contend for is Chromium's one GPU
 		// process, which draws every context's pages in software and can slow
 		// a page past settle()'s fixed wait, so the shot catches it half
 		// drawn. If shots come out half drawn, cap this below passes.length.
-		const results = await mapLimit(
-			passes,
-			passes.length,
-			async ({ bp, pass }) => {
-				const ctx = await browser.newContext({
-					viewport: { width: bp.width, height: bp.height },
-					deviceScaleFactor: 1,
-				});
-				if (pass === "auth") {
-					// localhost :1420 and :8787 are same-site, so one Lax cookie on
-					// host `localhost` reaches both SSR loads and client → Worker
-					// fetches.
-					await ctx.addCookies([
-						{ name: "session", value: token, domain: "localhost", path: "/" },
-					]);
-				}
-				const page = await ctx.newPage();
-				info(`[${bp.label} ${pass}] capturing…`);
-				const recs =
-					pass === "anon"
-						? await captureAnon(page, baseUrl, ids, only)
-						: await captureAuth(page, baseUrl, ids, only, {
-								isAdmin,
-								tournamentSlug,
-								ownsGame,
-								ownsScreenshotGame,
-								ownsGuide,
-							});
-				await ctx.close();
-				return recs;
-			},
-		);
-		for (const [i, recs] of results.entries()) {
-			for (const rec of recs) await mergeRecord(passes[i].bp.id, rec);
-		}
+		results = await mapLimit(passes, passes.length, async ({ bp, pass }) => {
+			const ctx = await browser.newContext({
+				viewport: { width: bp.width, height: bp.height },
+				deviceScaleFactor: 1,
+			});
+			if (pass === "auth") {
+				// localhost :1420 and :8787 are same-site, so one Lax cookie on
+				// host `localhost` reaches both SSR loads and client → Worker
+				// fetches.
+				await ctx.addCookies([
+					{ name: "session", value: token, domain: "localhost", path: "/" },
+				]);
+			}
+			const page = await ctx.newPage();
+			info(`[${bp.label} ${pass}] capturing…`);
+			const recs =
+				pass === "anon"
+					? await captureAnon(page, baseUrl, ids, only)
+					: await captureAuth(page, baseUrl, ids, only, {
+							isAdmin,
+							tournamentSlug,
+							ownsGame,
+							ownsScreenshotGame,
+							ownsGuide,
+						});
+			await ctx.close();
+			return recs;
+		});
 	} finally {
 		await browser.close();
 		await deleteLocalSession(token);
+	}
+
+	// A scoped run captures nothing when the run skips its page: local D1 has
+	// no subject for it (a tournament, a challenge, a screenshot), or the
+	// signed-in user is not the local admin. Writing that empty bundle would
+	// report success.
+	if (only != null && results.every((recs) => recs.length === 0)) {
+		throw new Error(
+			`--page ${only} captured no screens: local D1 holds nothing for it ` +
+				"to show, or the signed-in user does not clear its gate.",
+		);
+	}
+
+	// The clear waits until every pass has returned and the scoped run has
+	// passed the check above, so a run that throws first leaves the previous
+	// bundle in place. It removes only the files this script owns, and never
+	// the output dir itself, so a hand-written file kept there survives a
+	// regeneration.
+	await rm(SHOTS_DIR, { recursive: true, force: true });
+	for (const f of GENERATED_FILES) {
+		await rm(path.join(OUT_DIR, f), { force: true });
+	}
+	await mkdir(SHOTS_DIR, { recursive: true });
+	for (const [i, recs] of results.entries()) {
+		for (const rec of recs) await mergeRecord(passes[i].bp.id, rec);
 	}
 
 	const meta = {
@@ -394,16 +409,6 @@ export async function main(argv: string[]): Promise<void> {
 		breakpoints: BREAKPOINTS,
 	};
 	const screenList = [...screens.values()];
-	// A scoped run captures nothing when the run skips its page: local D1 has
-	// no subject for it (a tournament, a challenge, a screenshot), or the
-	// signed-in user is not the local admin. Writing that empty bundle would
-	// report success.
-	if (only != null && screenList.length === 0) {
-		throw new Error(
-			`--page ${only} captured no screens: local D1 holds nothing for it ` +
-				"to show, or the signed-in user does not clear its gate.",
-		);
-	}
 
 	await writeFile(
 		path.join(OUT_DIR, "manifest.json"),
