@@ -10,11 +10,12 @@
 		formatEnum,
 		formatDate,
 		formatGameTitle,
-		escapeHtml,
+		formatPercent,
 		nationName,
+		turnLabel,
 	} from "$lib/utils/formatting";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
-	import { withEndStateTotal } from "$lib/utils/victory-point-series";
+	import { vpSparklineOption } from "$lib/vp-sparkline";
 	import { winnerTileLabel } from "$lib/winning-team";
 	import {
 		mapScriptLabel,
@@ -22,9 +23,11 @@
 		prosperityName,
 	} from "$lib/map-settings";
 	import {
-		CHART_THEME,
 		CHART_REFERENCE_LINE_COLOR,
+		CHART_THEME,
 		getNationChartColor,
+		tooltipComparison,
+		tooltipRow,
 	} from "$lib/config";
 
 	let { game }: { game: PublicRecentGame } = $props();
@@ -84,7 +87,7 @@
 		xAxis: { type: "value", show: false, min: 1 },
 		yAxis: { type: "value", show: false, min: 0, max: 100 },
 		tooltip: {
-			trigger: "axis",
+			...CHART_THEME.tooltip,
 			formatter: (params: unknown) => {
 				const arr = params as Array<{
 					seriesName: string;
@@ -94,13 +97,19 @@
 				const main = arr.filter((x) => x.seriesName !== "");
 				if (main.length === 0) return "";
 				const turn = main[0].value[0];
-				const rows = main
-					.map(
-						(p) =>
-							`<span style="display:inline-block;width:8px;height:8px;background:${p.color};margin-right:4px;"></span>${escapeHtml(p.seriesName)}: ${Math.round(p.value[1])}%`,
+				return (
+					"Momentum<br/>" +
+					tooltipComparison(
+						turnLabel(turn),
+						main.map((p) =>
+							tooltipRow(
+								p.color,
+								p.seriesName,
+								formatPercent(p.value[1] / 100),
+							),
+						),
 					)
-					.join("<br/>");
-				return `Momentum<br/>Turn ${turn}<br/>${rows}`;
+				);
 			},
 		},
 		// The momentum look: one line for the first player, the area between it
@@ -131,16 +140,11 @@
 				]),
 			})),
 			{
-				name: `${momentumPlayers[0]?.player_name ?? ""}${momentumPlayers[0]?.nation ? ` (${formatEnum(momentumPlayers[0].nation, "NATION_")})` : ""}`,
+				name: `${momentumPlayers[0]?.player_name ?? ""}${momentumPlayers[0]?.nation ? ` (${nationName(momentumPlayers[0].nation)})` : ""}`,
 				type: "line" as const,
 				showSymbol: false,
 				sampling: "lttb" as const,
-				lineStyle: {
-					width: 1.5,
-					color: getNationChartColor(momentumPlayers[0]?.nation ?? null, 0),
-				},
-				// The tooltip swatch and the hover symbol take the series colour
-				// from `itemStyle`, not `lineStyle`.
+				lineStyle: { width: 1.5 },
 				itemStyle: {
 					color: getNationChartColor(momentumPlayers[0]?.nation ?? null, 0),
 				},
@@ -161,7 +165,7 @@
 				},
 			},
 			{
-				name: `${momentumPlayers[1]?.player_name ?? ""}${momentumPlayers[1]?.nation ? ` (${formatEnum(momentumPlayers[1].nation, "NATION_")})` : ""}`,
+				name: `${momentumPlayers[1]?.player_name ?? ""}${momentumPlayers[1]?.nation ? ` (${nationName(momentumPlayers[1].nation)})` : ""}`,
 				type: "line" as const,
 				showSymbol: false,
 				// Invisible mirror so the tooltip names both sides; the visual is
@@ -178,63 +182,21 @@
 		],
 	});
 
-	const sparklineOption = $derived<ChartOption>({
-		animation: false,
-		backgroundColor: "transparent",
-		grid: { left: 4, right: 4, top: 4, bottom: 4 },
-		xAxis: {
-			type: "value",
-			show: false,
-			min: 0,
-			max: game.total_turns > 0 ? game.total_turns : undefined,
-		},
-		yAxis: { type: "value", show: false, min: 0 },
-		tooltip: {
-			...CHART_THEME.tooltip,
-			trigger: "axis",
-			formatter: (params: unknown) => {
-				const arr = params as Array<{
-					seriesName: string;
-					value: [number, number];
-					color: string;
-				}>;
-				if (!arr.length) return "";
-				const turn = arr[0].value[0];
-				const rows = arr
-					.map(
-						(p) =>
-							`<span style="display:inline-block;width:8px;height:8px;background:${p.color};margin-right:4px;"></span>${escapeHtml(p.seriesName)}: ${p.value[1]}`,
-					)
-					.join("<br/>");
-				return `Victory Points (VP)<br/>Turn ${turn}<br/>${rows}`;
-			},
-		},
-		series: orderedPlayers.map((p, i) => {
-			const color = getNationChartColor(p.nation, i);
-			return {
-				name: `${p.player_name}${p.nation ? ` (${nationName(p.nation)})` : ""}`,
-				type: "line",
-				showSymbol: false,
-				smooth: true,
-				sampling: "lttb",
-				lineStyle: { width: 1.5, color },
-				// The tooltip swatch and the hover symbol take the series colour
-				// from `itemStyle`, not `lineStyle`.
-				itemStyle: { color },
+	const sparklineOption = $derived(
+		vpSparklineOption(
+			orderedPlayers.map((p) => ({
+				playerName: p.player_name,
+				nation: p.nation,
+				points: p.vp_series.map((pt): [number, number] => [pt.turn, pt.vp]),
 				// `final_points` is this seat's end-state total, written at upload
 				// (derive-player-summary.ts). The card has no blob to recompute from,
 				// so a game uploaded before that recomputation shipped keeps the
 				// recorded sample here until an operator reparse.
-				data: withEndStateTotal(
-					p.vp_series.map((pt): [number, number | null] => [
-						pt.turn,
-						pt.vp ?? 0,
-					]),
-					p.final_points,
-				),
-			};
-		}),
-	});
+				endStateTotal: p.final_points,
+			})),
+			game.total_turns,
+		),
+	);
 
 	const hasSparkline = $derived(
 		orderedPlayers.some((p) => p.vp_series.length > 0),

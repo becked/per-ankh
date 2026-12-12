@@ -480,7 +480,7 @@ export interface PublicRecentPlayer {
 	cities_total: number | null;
 	techs_completed: number | null;
 	laws_count: number | null;
-	vp_series: Array<{ turn: number; vp: number | null }>;
+	vp_series: Array<{ turn: number; vp: number }>;
 	// Per-turn P(this player wins) from the fitted momentum model. Empty for
 	// FFA games, unknown winners, and rows not yet reindexed — the card falls
 	// back to the VP sparkline then.
@@ -2155,8 +2155,8 @@ export const cloudApi = {
 	},
 
 	// Anonymous discovery feed for the marketing home (/). Returns the 20
-	// most recent is_public=1 games + uploader display name + human-player
-	// per-turn legitimacy series for the home page's sparkline cards.
+	// most recent is_public=1 games + uploader display name + per-turn
+	// victory-points series for the home page's sparkline cards.
 	listPublicRecent: async (
 		opts?: CallOpts,
 	): Promise<PublicRecentGamesResponse> => {

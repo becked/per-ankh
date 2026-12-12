@@ -39,7 +39,7 @@ import { CARD_HEIGHT, CARD_WIDTH } from "../../../src/lib/og-card";
 import { winnerTileLabel } from "../../../src/lib/winning-team";
 import { getNationChartColor } from "../../../src/lib/config/nations";
 import { CHART_REFERENCE_LINE_COLOR } from "../../../src/lib/config/charts";
-import { withEndStateTotal } from "../../../src/lib/utils/victory-point-series";
+import { vpSparklineData } from "../../../src/lib/utils/victory-point-series";
 import { CARD_FONT_FAMILY } from "../generated/card-fonts";
 import type { PublicGameCard, PublicGameCardPlayer } from "../games";
 
@@ -109,7 +109,9 @@ const PILL_TEXT = "#fcd34d"; // text-amber-300
 // Area fill under the momentum line, matching the component's areaStyle.
 const MOMENTUM_FILL_OPACITY = 0.25;
 
-// Stroke widths: the component's 1.5px series line and 1px reference rule.
+// Stroke widths: the 1.5px series line, which the component's momentum line
+// and `vpSparklineOption`'s VP lines both use, and the component's 1px
+// reference rule.
 const SERIES_STROKE = 1.5 * SCALE;
 const RULE_STROKE = 1 * SCALE;
 
@@ -331,11 +333,12 @@ function momentumChart(
 // The VP sparkline (everything else): one polyline per player, y from 0 to the
 // highest point any of them reach.
 //
-// The component's `smooth: true` and `sampling: "lttb"` are dropped. Neither
-// reproduces from a polyline, and at this size the curve a spline would add is
-// below a pixel — what the reader sees is the shape of the race, which the
-// straight segments carry. The y max is the data's own rather than ECharts'
-// next nice round number above it, so the lines sit a little taller here.
+// `vpSparklineOption` (`src/lib/vp-sparkline.ts`) sets `smooth: true` and
+// `sampling: "lttb"`, and both are dropped here. Neither reproduces from a
+// polyline, and at this size the curve a spline would add is below a pixel —
+// what the reader sees is the shape of the race, which the straight segments
+// carry. The y max is the data's own rather than ECharts' next nice round
+// number above it, so the lines sit a little taller here.
 function vpChart(
 	plot: Plot,
 	ordered: readonly PublicGameCardPlayer[],
@@ -344,10 +347,9 @@ function vpChart(
 	const series = ordered.map((p, i) => ({
 		color: getNationChartColor(p.nation, i),
 		// `final_points` is this seat's end-state total, written at upload.
-		// The card has no blob to recompute from, so the same substitution the
-		// three chart surfaces share applies here too.
-		points: withEndStateTotal(
-			p.vp_series.map((pt): [number, number | null] => [pt.turn, pt.vp ?? 0]),
+		// The card has no blob to recompute from.
+		points: vpSparklineData(
+			p.vp_series.map((pt): [number, number] => [pt.turn, pt.vp]),
 			p.final_points,
 		),
 	}));
@@ -357,15 +359,13 @@ function vpChart(
 		1,
 		totalTurns > 0 ? totalTurns : Math.max(...all.map(([turn]) => turn)),
 	);
-	const yMax = Math.max(1, ...all.map(([, v]) => v ?? 0));
+	const yMax = Math.max(1, ...all.map(([, v]) => v));
 	return series
 		.filter((s) => s.points.length > 0)
 		.map(
 			(s) =>
 				`<polyline points="${polyline(
-					s.points.map(([turn, v]) =>
-						project(plot, 0, xMax, 0, yMax, turn, v ?? 0),
-					),
+					s.points.map(([turn, v]) => project(plot, 0, xMax, 0, yMax, turn, v)),
 				)}" fill="none" stroke="${s.color}" stroke-width="${SERIES_STROKE}" stroke-linejoin="round" stroke-linecap="round"/>`,
 		)
 		.join("");
@@ -534,8 +534,9 @@ export function buildCardSvg(game: PublicGameCard): string {
 				TILE_RADIUS,
 			),
 		);
-		// The component's grid insets, doubled: 2px sides on momentum, 4px all
-		// round on the VP sparkline, both inside the box's own `p-1`.
+		// The chart grid insets, doubled: 2px sides on the component's momentum
+		// chart, 4px all round in `vpSparklineOption`, both inside the box's own
+		// `p-1`.
 		const inset = (hasMomentum ? 2 : 4) * SCALE;
 		const plot: Plot = {
 			x: CARD_PAD + CHART_PAD + inset,

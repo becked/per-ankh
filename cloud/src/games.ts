@@ -2973,7 +2973,7 @@ export interface PublicGameCardPlayer {
 	cities_total: number | null;
 	techs_completed: number | null;
 	laws_count: number | null;
-	vp_series: Array<{ turn: number; vp: number | null }>;
+	vp_series: Array<{ turn: number; vp: number }>;
 	momentum_series: Array<{ turn: number; p: number }>;
 }
 
@@ -3146,9 +3146,9 @@ export async function assemblePublicGameCards(
 // GET /v1/games/public-recent — anonymous, IP-rate-limited list of the most
 // recent is_public=1 games across all users. Used to populate the marketing
 // home page (src/routes/+page.svelte) with a discovery feed. Each row carries
-// the full player roster (humans + AI) and their per-turn legitimacy series
-// so the home cards can render an in-place VP sparkline without N follow-up
-// fetches.
+// the full player roster (humans + AI) and their per-turn victory-points
+// series so the home cards can render an in-place VP sparkline without N
+// follow-up fetches.
 //
 // Challenge runs are out of the feed, on the same predicate the /stats slices,
 // the played-games board and the profile header read (noChallengeRunsSql). An
