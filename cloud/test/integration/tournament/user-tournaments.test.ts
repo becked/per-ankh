@@ -16,7 +16,11 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectOk } from "../../helpers/assertions";
-import { makeTournament, makeUser } from "../../helpers/builders";
+import {
+	firstPendingMatchOf,
+	makeTournament,
+	makeUser,
+} from "../../helpers/builders";
 import { devLogin, request } from "../../helpers/requests";
 import type { TestUser } from "../../helpers/builders";
 
@@ -319,7 +323,7 @@ describe("GET /v1/users/:user_id/tournaments", () => {
 		// set they play in.
 		const caster = await makeUser({ discordUsername: "slotless-caster" });
 		const t = await makeTournament({ advanceTo: "swiss-round-1-generated" });
-		const match = (await t.matches()).find((m) => m.status === "pending")!;
+		const match = await firstPendingMatchOf(t);
 
 		// Two sittings, so "one row per part the caster appears on" is a real
 		// claim rather than one that a single-part match would satisfy anyway.

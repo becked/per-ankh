@@ -7,29 +7,22 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectOk } from "../../helpers/assertions";
-import { makeTournament, type TestTournament } from "../../helpers/builders";
+import {
+	adminEventsForUser,
+	metadataFor,
+	metadataOf,
+	type AdminEventRow,
+} from "../../helpers/audit-events";
+import {
+	firstPendingMatchOf,
+	makeTournament,
+	type TestTournament,
+} from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
 });
-
-interface AdminEventRow {
-	event_type: string;
-	user_id: string | null;
-	metadata: string | null;
-}
-
-async function adminEventsForUser(userId: string): Promise<AdminEventRow[]> {
-	const res = await env.SHARE_DB.prepare(
-		`SELECT event_type, user_id, metadata FROM events
-		 WHERE event_type = 'tournament_admin' AND user_id = ?
-		 ORDER BY id ASC`,
-	)
-		.bind(userId)
-		.all<AdminEventRow>();
-	return res.results ?? [];
-}
 
 // System-triggered events (auto-advance round generation, auto-complete)
 // land in events with event_type='tournament_system' and user_id=NULL.
@@ -50,12 +43,9 @@ async function systemEventsForTournament(
 }
 
 function actionsFor(rows: AdminEventRow[]): string[] {
-	return rows.map((r) => {
-		const meta = r.metadata
-			? (JSON.parse(r.metadata) as { action?: string })
-			: {};
-		return meta.action ?? "";
-	});
+	return metadataOf(rows).map((meta) =>
+		typeof meta.action === "string" ? meta.action : "",
+	);
 }
 
 describe("tournament admin audit log", () => {
@@ -69,10 +59,9 @@ describe("tournament admin audit log", () => {
 		await expectOk(res);
 		const rows = await adminEventsForUser(t.admin.userId);
 		expect(actionsFor(rows)).toContain("tournament_patched");
-		const meta = JSON.parse(rows[rows.length - 1].metadata!) as {
-			tournament_id: string;
-		};
-		expect(meta.tournament_id).toBe(t.tournamentId);
+		expect(metadataFor(rows, "tournament_patched")?.tournament_id).toBe(
+			t.tournamentId,
+		);
 	});
 
 	it("POST /tournaments/:id/slots emits slots_bulk_created", async () => {
@@ -137,21 +126,48 @@ describe("tournament admin audit log", () => {
 			advanceTo: "swiss-round-1-generated",
 			allowedMaps: ["MAP_SEASIDE", "MAP_RIVER", "MAP_CONTINENTS"],
 		});
-		const matches = await t.matches();
-		const target = matches.find((m) => m.status === "pending");
-		expect(target).toBeDefined();
+		const target = await firstPendingMatchOf(t);
 		// Builder assigns ids map-0/1/2 to the maps in order; pick a different
 		// instance from the one currently assigned.
-		const newPoolId = target!.map_pool_id === "map-2" ? "map-1" : "map-2";
+		const newPoolId = target.map_pool_id === "map-2" ? "map-1" : "map-2";
 		const res = await request.patch({
-			path: `/v1/tournaments/${t.tournamentId}/matches/${target!.match_id}/map`,
+			path: `/v1/tournaments/${t.tournamentId}/matches/${target.match_id}/map`,
 			as: t.admin,
 			body: { map_pool_id: newPoolId },
 		});
 		await expectOk(res);
-		expect(actionsFor(await adminEventsForUser(t.admin.userId))).toContain(
+		const patched = metadataFor(
+			await adminEventsForUser(t.admin.userId),
 			"match_map_patched",
 		);
+		expect(patched).toMatchObject({
+			match_id: target.match_id,
+			from_map_pool_id: target.map_pool_id,
+			to_map_pool_id: newPoolId,
+		});
+	});
+
+	it("POST /tournaments/:id/matches/:match_id/map/redraw emits match_map_redrawn", async () => {
+		const t = await makeTournament({
+			advanceTo: "swiss-round-1-generated",
+			allowedMaps: ["MAP_SEASIDE", "MAP_RIVER", "MAP_CONTINENTS"],
+		});
+		const target = await firstPendingMatchOf(t);
+		const body = await expectOk<{ match: { map_pool_id: string } }>(
+			await request.post({
+				path: `/v1/tournaments/${t.tournamentId}/matches/${target.match_id}/map/redraw`,
+				as: t.admin,
+			}),
+		);
+		const redrawn = metadataFor(
+			await adminEventsForUser(t.admin.userId),
+			"match_map_redrawn",
+		);
+		expect(redrawn).toMatchObject({
+			match_id: target.match_id,
+			from_map_pool_id: target.map_pool_id,
+			to_map_pool_id: body.match.map_pool_id,
+		});
 	});
 
 	it("PATCH /tournaments/:id/matches/:match_id (retro edit) emits match_retro_edited", async () => {

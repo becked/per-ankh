@@ -6,7 +6,11 @@
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
-import { makeTournament, makeUser } from "../../helpers/builders";
+import {
+	firstPendingMatchOf,
+	makeTournament,
+	makeUser,
+} from "../../helpers/builders";
 import { postMultipart, request } from "../../helpers/requests";
 import { buildUploadFormData } from "../../helpers/save-blob";
 
@@ -169,8 +173,7 @@ describe("POST /v1/games with tournament_match_id", () => {
 			name: "Observer Cup",
 			advanceTo: "swiss-round-1-generated",
 		});
-		const matches = await t.matches();
-		const target = matches.find((m) => m.status === "pending")!;
+		const target = await firstPendingMatchOf(t);
 
 		const form = await buildUploadFormData({
 			winnerIndex: 0,
@@ -200,7 +203,7 @@ describe("POST /v1/games with tournament_match_id", () => {
 			name: "Dedup Cup",
 			advanceTo: "swiss-round-1-generated",
 		});
-		const target = (await t.matches()).find((m) => m.status === "pending")!;
+		const target = await firstPendingMatchOf(t);
 
 		// First upload: admin lands the save in their own library, no
 		// tournament context. The bytes are pinned via a shared nonce so
@@ -272,7 +275,7 @@ describe("POST /v1/games with tournament_match_id", () => {
 		const t = await makeTournament({
 			advanceTo: "swiss-round-1-generated",
 		});
-		const target = (await t.matches()).find((m) => m.status === "pending")!;
+		const target = await firstPendingMatchOf(t);
 		const stranger = await makeUser({ discordUsername: "stranger" });
 
 		const form = await buildUploadFormData({ winnerIndex: 0 });
@@ -521,7 +524,7 @@ describe("POST /v1/games with tournament_match_id", () => {
 			name: "Observer Reimport Cup",
 			advanceTo: "swiss-round-1-generated",
 		});
-		const target = (await t.matches()).find((m) => m.status === "pending")!;
+		const target = await firstPendingMatchOf(t);
 
 		const sharedNonce = "reimport-observer-lock";
 		const firstForm = await buildUploadFormData({

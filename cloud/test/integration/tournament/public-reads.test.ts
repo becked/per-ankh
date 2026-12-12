@@ -14,6 +14,7 @@ import { nanoid } from "nanoid";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import {
+	firstPendingMatchOf,
 	makeTournament,
 	makeUser,
 	type MakeTournamentOpts,
@@ -528,7 +529,7 @@ describe("public read handlers", () => {
 		const t = await makeTournament({
 			advanceTo: "swiss-round-1-generated",
 		});
-		const target = (await t.matches()).find((m) => m.status === "pending")!;
+		const target = await firstPendingMatchOf(t);
 
 		const res = await request.get({
 			path: `/v1/tournaments/${t.tournamentId}/matches/${target.match_id}`,
@@ -644,7 +645,7 @@ describe("public read handlers", () => {
 			name: "Link Cup",
 			advanceTo: "swiss-round-1-generated",
 		});
-		const target = (await t.matches()).find((m) => m.status === "pending")!;
+		const target = await firstPendingMatchOf(t);
 
 		// Seed a minimal games row owned by the admin. The FK on
 		// tournament_matches.game_id requires the row to exist.

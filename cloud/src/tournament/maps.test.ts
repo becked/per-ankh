@@ -3,6 +3,7 @@ import {
 	assignMap,
 	assignMapsToPairings,
 	indexChampionshipSlotsBySwissSlot,
+	scriptsUsedInRound,
 	withSwissMapHistory,
 } from "./maps";
 import { createRng } from "./rng";
@@ -300,5 +301,26 @@ describe("indexChampionshipSlotsBySwissSlot", () => {
 			{ slot_id: "chOld", phase: "championship", source_slot_id: null },
 		]);
 		expect([...bySwissSlot]).toEqual([["swA", "chA"]]);
+	});
+});
+
+describe("scriptsUsedInRound", () => {
+	const rows = [
+		{ match_id: "m1", round_id: "r1", map_script: "MAP_SEASIDE" },
+		{ match_id: "m2", round_id: "r1", map_script: "MAP_RIVER" },
+		{ match_id: "m3", round_id: "r1", map_script: null },
+		{ match_id: "m4", round_id: "r2", map_script: "MAP_DONUT" },
+	];
+
+	it("collects the round's scripts and skips other rounds and matches with no map", () => {
+		expect(scriptsUsedInRound(rows, "r1")).toEqual(
+			new Set(["MAP_SEASIDE", "MAP_RIVER"]),
+		);
+	});
+
+	it("leaves out the match being redrawn", () => {
+		expect(scriptsUsedInRound(rows, "r1", "m2")).toEqual(
+			new Set(["MAP_SEASIDE"]),
+		);
 	});
 });

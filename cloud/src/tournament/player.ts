@@ -28,8 +28,7 @@ import { countEventsSince } from "../games";
 import {
 	bumpTournamentUpdatedAt,
 	isMatchParticipant,
-	loadMatch,
-	loadRound,
+	loadMatchInTournament,
 	loadTournamentById,
 	parseParts,
 	syncMatchCasters,
@@ -473,14 +472,11 @@ async function mutateMyCasterEntry(
 	const ctx = await opts.prepare(userId);
 
 	for (let attempt = 0; attempt < CASTER_CAS_ATTEMPTS; attempt++) {
-		const match = await loadMatch(env, matchId);
-		if (!match) {
+		const scoped = await loadMatchInTournament(env, matchId, tournamentId);
+		if (!scoped) {
 			return errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND");
 		}
-		const round = await loadRound(env, match.round_id);
-		if (!round || round.tournament_id !== tournamentId) {
-			return errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND");
-		}
+		const { match } = scoped;
 		if (match.status === "bye") {
 			return errorResponse(
 				"Byes are never cast",
@@ -500,8 +496,8 @@ async function mutateMyCasterEntry(
 		// Casting is a third-party job, in both directions: a match's own two
 		// players have no caster entry on it to add or to take away. In the loop
 		// rather than hoisted above it because the test needs the match's slot
-		// ids, which only exist after loadMatch — hoisting would cost a load on
-		// every request; here it only repeats on a CAS retry (capped at 3).
+		// ids, which only exist after the match load — hoisting would cost a load
+		// on every request; here it only repeats on a CAS retry (capped at 3).
 		// Distinct from NOT_MATCH_PARTICIPANT, which means the inverse ("you must
 		// be a participant").
 		if (await isMatchParticipant(env, match, userId)) {

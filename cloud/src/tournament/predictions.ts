@@ -25,9 +25,8 @@ import {
 import { countEventsSince } from "../games";
 import {
 	isMatchParticipant,
-	loadMatch,
 	loadMatches,
-	loadRound,
+	loadMatchInTournament,
 	loadRounds,
 	loadSlots,
 	loadTournamentById,
@@ -691,11 +690,11 @@ async function predictableMatch(
 	userId: string,
 	cors: Record<string, string>,
 ): Promise<MatchRow | Response> {
-	const match = await loadMatch(env, matchId);
-	const round = match ? await loadRound(env, match.round_id) : null;
-	if (!match || !round || round.tournament_id !== tournamentId) {
+	const scoped = await loadMatchInTournament(env, matchId, tournamentId);
+	if (!scoped) {
 		return errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND");
 	}
+	const { match, round } = scoped;
 	if (round.phase !== "championship" || match.slot_b_id == null) {
 		return errorResponse(
 			"Only championship matches take predictions",

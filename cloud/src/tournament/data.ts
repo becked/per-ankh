@@ -486,6 +486,23 @@ export async function loadRound(
 		.first<RoundRow>();
 }
 
+// Tournament-scoped match load, with the match's round. Returns null if the
+// match doesn't exist OR its round belongs to a different tournament. A
+// handler that takes a match_id from the URL calls this before any check that
+// reads the match, so a later refusal (MATCH_NOT_PENDING, say) can't reveal
+// that a match exists in another tournament.
+export async function loadMatchInTournament(
+	env: TournamentEnv,
+	matchId: string,
+	tournamentId: string,
+): Promise<{ match: MatchRow; round: RoundRow } | null> {
+	const match = await loadMatch(env, matchId);
+	if (!match) return null;
+	const round = await loadRound(env, match.round_id);
+	if (!round || round.tournament_id !== tournamentId) return null;
+	return { match, round };
+}
+
 export async function loadSlot(
 	env: TournamentEnv,
 	slotId: string,

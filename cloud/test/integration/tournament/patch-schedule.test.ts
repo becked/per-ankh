@@ -11,6 +11,7 @@ import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import {
+	firstPendingMatchOf,
 	makeTournament,
 	makeUser,
 	type TestTournament,
@@ -56,12 +57,6 @@ function part(overrides: Partial<PartPayload> = {}): PartPayload {
 		streams: [],
 		...overrides,
 	};
-}
-
-async function firstPendingMatchOf(t: TestTournament) {
-	const m = (await t.matches()).find((row) => row.status === "pending");
-	if (!m) throw new Error("expected a pending match in fixture tournament");
-	return m;
 }
 
 // The round-1 match that the given owner is playing in (slot_a or slot_b).

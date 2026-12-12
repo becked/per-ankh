@@ -371,6 +371,14 @@ export async function makeTournament(
 	return t;
 }
 
+export async function firstPendingMatchOf(
+	t: TestTournament,
+): Promise<MatchRow> {
+	const m = (await t.matches()).find((row) => row.status === "pending");
+	if (!m) throw new Error("expected a pending match in fixture tournament");
+	return m;
+}
+
 // ---------------------------------------------------------------------------
 // Internal row loaders (also exposed via TestTournament accessors)
 // ---------------------------------------------------------------------------

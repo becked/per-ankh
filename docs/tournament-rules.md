@@ -212,13 +212,13 @@ This is the subtle follow-on to division sizing. Because advancement is a **thre
 
 **Rule:** Every non-bye match is **auto-assigned** a map from the tournament's pool when its round is generated — **nobody picks**. The assignment prioritizes a map script that **neither player has played yet**.
 
-- *In code:* `assignMap` / `assignMapsToPairings` (`maps.ts`); admin override `handlePatchMatchMap` (`admin.ts`).
+- *In code:* `assignMap` / `assignMapsToPairings` (`maps.ts`); admin override `handlePatchMatchMap` and redraw `handleRedrawMatchMap` (`admin.ts`).
 
 1. **Fresh base map:** prefer a script neither player has played earlier in the tournament (chosen uniformly among eligible instances). "Earlier in the tournament" includes Swiss: each championship slot records the Swiss slot it was seeded from (`source_slot_id`), and bracket draws count that seat's Swiss maps (`withSwissMapHistory`). History belongs to the seat, as in Swiss, so a substitute inherits the maps their slot played before they joined. An occupant swap between two championship seats works the same way: each player takes on the Swiss maps of the seat they move into.
 2. **Forced repeat:** once every remaining script has been played by one of them, pick the script the pair has played fewest times, preferring a variant whose exact settings they haven't seen so it at least plays differently.
 3. **Secondary touch:** lightly spread distinct scripts across a single round's matches.
 
-Selection is seeded by a deterministic per-round PRNG so retries are stable. Byes get no map (`map_pool_id=null`). An admin can change the map of a **pending or bye** match (`handlePatchMatchMap`); once a match is reported its map is locked. Repeat-avoidance depends on the pool having enough distinct base scripts.
+Selection is seeded by a deterministic per-round PRNG so retries are stable. Byes get no map (`map_pool_id=null`). An admin can change the map of a **pending or bye** match (`handlePatchMatchMap`); once a match is reported its map is locked. An admin can also **redraw** a pending match's map (`POST …/matches/:match_id/map/redraw`), for example when a script has a game bug. The redraw runs the same engine over the pool minus the match's current script, so the script always changes. Where the pool allows, the new script is one neither player has played. A championship match counts each seat's Swiss maps as played. The redraw also prefers a script the round's other matches don't use. The pick among unplayed scripts is random rather than per-round seeded. When no unplayed script remains, the forced-repeat rule above picks deterministically. If the pool has no other script the redraw is refused. Repeat-avoidance depends on the pool having enough distinct base scripts.
 
 ---
 
@@ -231,7 +231,7 @@ Selection is seeded by a deterministic per-round PRNG so retries are stable. Bye
 - **Self-withdraw** is `setup`-only and **hard-deletes** the slot.
 - **Admin withdraw** (swiss/championship) sets `withdrawn_at`, forfeits pending matches (inert if the opponent is also withdrawn), and triggers round advancement. A forfeit is a `status='forfeit'` result credited to the opponent.
 - **Reinstate** clears `withdrawn_at` and takes effect from the **next** round generated; it does **not** undo already-forfeited matches or re-pair an in-progress round.
-- **Late pairing** (`handleAddRoundMatch`, `POST …/rounds/:round_id/matches`): an admin can add a match between two **active, unpaired** same-division slots to the still-**open** Swiss round — the catch-up game for a substitute reinstated after their division's current round was paired. The map is auto-assigned by the same engine as round generation, the result feeds standings and the next round's pairing like any other, and the round won't auto-close until the added match is reported. Swiss only; the championship bracket is never hand-edited. The Swiss standings table surfaces this as a **Pair** action on eligible rows (admin view).
+- **Late pairing** (`handleAddRoundMatch`, `POST …/rounds/:round_id/matches`): an admin can add a match between two **active, unpaired** same-division slots to the still-**open** Swiss round — the catch-up game for a substitute reinstated after their division's current round was paired. The map is auto-assigned by the same engine as round generation, preferring a script the round's other matches don't use. The result feeds standings and the next round's pairing like any other, and the round won't auto-close until the added match is reported. Swiss only; the championship bracket is never hand-edited. The Swiss standings table surfaces this as a **Pair** action on eligible rows (admin view).
 
 ---
 

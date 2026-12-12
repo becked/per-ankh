@@ -16,7 +16,12 @@ import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { nanoid } from "nanoid";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
-import { makeTournament, makeUser, seedBetaUser } from "../../helpers/builders";
+import {
+	firstPendingMatchOf,
+	makeTournament,
+	makeUser,
+	seedBetaUser,
+} from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 
 beforeAll(async () => {
@@ -281,7 +286,7 @@ describe("POST /v1/games with tournament_match_id", () => {
 		const t = await makeTournament({
 			advanceTo: "swiss-round-1-generated",
 		});
-		const match = (await t.matches()).find((m) => m.status === "pending")!;
+		const match = await firstPendingMatchOf(t);
 		const stranger = await makeUser({ omitBeta: true });
 
 		// Minimal multipart with the parts the handler validates before the

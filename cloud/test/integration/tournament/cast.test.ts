@@ -12,7 +12,11 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
-import { makeTournament, makeUser } from "../../helpers/builders";
+import {
+	firstPendingMatchOf,
+	makeTournament,
+	makeUser,
+} from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 
 beforeAll(async () => {
@@ -52,7 +56,7 @@ async function streamsOf(
 // Create a scheduled part on the first pending match (admin), returning ids.
 async function setup() {
 	const t = await makeTournament({ advanceTo: "swiss-round-1-generated" });
-	const m = (await t.matches()).find((row) => row.status === "pending")!;
+	const m = await firstPendingMatchOf(t);
 	const scheduled = await expectOk<{ match: { parts: { id: string }[] } }>(
 		await request.patch({
 			path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}/schedule`,

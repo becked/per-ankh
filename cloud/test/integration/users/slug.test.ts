@@ -33,6 +33,7 @@ import {
 	expectStatus,
 } from "../../helpers/assertions";
 import {
+	firstPendingMatchOf,
 	makeTournament,
 	makeUser,
 	type TestUser,
@@ -552,7 +553,7 @@ describe("users.slug — serializeMatch", () => {
 
 	it("resolves a linked caster's slug and leaves a slug-less one null", async () => {
 		const t = await makeTournament({ advanceTo: "swiss-round-1-generated" });
-		const match = (await t.matches()).find((m) => m.status === "pending")!;
+		const match = await firstPendingMatchOf(t);
 		const scheduled = await expectOk<{
 			match: { parts: Array<{ id: string }> };
 		}>(

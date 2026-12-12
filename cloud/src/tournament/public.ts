@@ -18,7 +18,7 @@ import {
 	inheritedMatchIdsBySlot,
 	loadAdminRoster,
 	loadHasPredictions,
-	loadMatch,
+	loadMatchInTournament,
 	loadMatches,
 	loadRounds,
 	loadSlots,
@@ -1850,19 +1850,15 @@ export async function handleTournamentMatchDetail(
 	const loaded = await loadViewableTournament(env, request, idOrSlug, cors);
 	if (loaded instanceof Response) return loaded;
 	const { session, tournament } = loaded;
-	const match = await loadMatch(env, matchId);
-	if (!match) {
+	const scoped = await loadMatchInTournament(
+		env,
+		matchId,
+		tournament.tournament_id,
+	);
+	if (!scoped) {
 		return errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND");
 	}
-	// Verify the match belongs to this tournament.
-	const round = await env.SHARE_DB.prepare(
-		"SELECT * FROM tournament_rounds WHERE round_id = ?",
-	)
-		.bind(match.round_id)
-		.first<RoundRow>();
-	if (!round || round.tournament_id !== tournament.tournament_id) {
-		return errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND");
-	}
+	const { match, round } = scoped;
 	const { partsByMatchId, identityByUserId, summaryByGamePlayer } =
 		await loadMatchCoreLookups(env, [match]);
 	const viewerIsAdmin = await isTournamentAdmin(

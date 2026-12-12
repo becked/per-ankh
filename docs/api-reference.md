@@ -1043,7 +1043,7 @@ Add a match to an open Swiss round (late pairing) — the catch-up game for a su
 
 - **Auth:** Tournament admin.
 - **Body:** `{ slot_a_id, slot_b_id }`.
-- **Response 201:** `{ match }` — pending, map auto-assigned by the round-generation engine (fresh-map rule), next `match_index`/`match_number`, pick order to `slot_b`. The round won't auto-close until this match is reported; there is no un-add.
+- **Response 201:** `{ match }` — pending, map auto-assigned by the round-generation engine (fresh-map rule, then a script the round's other matches don't use), next `match_index`/`match_number`, pick order to `slot_b`. The round won't auto-close until this match is reported; there is no un-add.
 - **Errors:** `404 ROUND_NOT_FOUND`/`SLOT_NOT_FOUND`, `400 SAME_SLOT`, `409 TOURNAMENT_LOCKED` (not swiss) / `ROUND_CLOSED` / `WRONG_DIVISION` / `SLOT_WITHDRAWN` / `SLOT_INACTIVE` (already advanced or eliminated) / `ALREADY_PAIRED`.
 
 ### `PATCH /v1/tournaments/:id/matches/:match_id`
@@ -1063,8 +1063,18 @@ Reassign a pending match's map.
 - **Path:** `id`, `match_id` (21-char).
 - **Body:** `PatchMatchMapSchema` — `{ map_pool_id?: string }` (must be in the tournament's pool).
 - **Response 200:** `{ match }`.
-- **Errors:** `404 MATCH_NOT_FOUND`, `409 MATCH_NOT_PENDING`, `500 MAP_CONFIG_INVALID`, `400 MAP_NOT_IN_POOL`.
+- **Errors:** `404 MATCH_NOT_FOUND`, `409 MATCH_NOT_PENDING` (also when the match is reported while the edit runs), `500 MAP_CONFIG_INVALID`, `400 MAP_NOT_IN_POOL`.
 - **Notes:** Only pending/bye matches; denormalizes `map_script` onto the match. Slot identity is not patchable here.
+
+### `POST /v1/tournaments/:id/matches/:match_id/map/redraw`
+Draw another map for a pending match, by the same rules as round generation.
+
+- **Auth:** Tournament admin.
+- **Path:** `id`, `match_id` (21-char).
+- **Body:** none.
+- **Response 200:** `{ match }`.
+- **Errors:** `404 MATCH_NOT_FOUND`, `409 MATCH_NOT_PENDING` (also for a bye, for a pending match with no opponent, and when the match is reported while the redraw runs), `409 NO_ALTERNATIVE_MAP` (the pool has no script other than the current one), `500 MAP_CONFIG_INVALID`.
+- **Notes:** Runs the round-generation engine (`assignMap`) over the pool minus the match's current script, so the script always changes. It prefers a script neither player has played in the tournament (a championship match counts each seat's Swiss maps) and one not already used in the same round. The pick among those scripts is random, not the per-round seeded one. Once every other script has been played by one of the two players, the pick follows the deterministic forced-repeat order (fewest combined plays first).
 
 ### `PATCH /v1/tournaments/:id/matches/:match_id/schedule`
 Set a match's scheduled sittings (times, casters, streams).

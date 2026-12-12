@@ -49,10 +49,13 @@ import {
 } from "./bracket";
 import {
 	assignMapsToPairings,
+	assignMap,
 	indexChampionshipSlotsBySwissSlot,
+	scriptsUsedInRound,
 	withSwissMapHistory,
 } from "./maps";
 import { pairSwissRound, type Pairing } from "./pairing";
+import { createRng } from "./rng";
 import {
 	autoChampionshipSeedOrder,
 	computeRecord,
@@ -65,6 +68,7 @@ import {
 	inheritedMatchIdsBySlot,
 	isMatchParticipant,
 	loadMatch,
+	loadMatchInTournament,
 	loadMatches,
 	loadRound,
 	loadAdminRoster,
@@ -98,7 +102,14 @@ import {
 } from "./canonical-map-options";
 import { scriptOptionsKey } from "./canonical-maps";
 import { tournamentNotFound } from "./public";
-import type { Division, MapPoolEntry, MatchRef, Phase, SlotRef } from "./types";
+import type {
+	Division,
+	MapPoolEntry,
+	MatchRef,
+	MatchStatus,
+	Phase,
+	SlotRef,
+} from "./types";
 import type { EventsEnv } from "../d1";
 
 // ---------- Map-pool helpers ----------
@@ -373,6 +384,28 @@ function parseMapPoolOrError(
 		}
 		throw e;
 	}
+}
+
+// The write of a match's map, shared by the map PATCH and the redraw. The WHERE
+// re-checks the statuses the caller read: between the read and the write an
+// upload can report the match, and a reported match's map is locked. Returns
+// false when the match has left those statuses; the caller answers 409.
+//
+// Exported for the test: the integration runner is single-threaded, so no
+// request can report the match between a handler's read and this write.
+export async function writeMatchMap(
+	env: TournamentAdminEnv,
+	matchId: string,
+	entry: MapPoolEntry,
+	statuses: readonly MatchStatus[],
+): Promise<boolean> {
+	const write = await env.SHARE_DB.prepare(
+		`UPDATE tournament_matches SET map_pool_id = ?, map_script = ?
+		 WHERE match_id = ? AND status IN (${statuses.map(() => "?").join(", ")})`,
+	)
+		.bind(entry.id, entry.script, matchId, ...statuses)
+		.run();
+	return write.meta.changes > 0;
 }
 
 // FSM-consistency check on Swiss thresholds. Run from create + patch.
@@ -1960,17 +1993,11 @@ export async function handlePatchMatchMap(
 	const cors = cloudCorsHeaders(env, request);
 	const a = await authedTournament(tournamentId, request, env);
 	if (!a.ok) return a.response;
-	const match = await loadMatch(env, matchId);
-	if (!match) {
+	const scoped = await loadMatchInTournament(env, matchId, tournamentId);
+	if (!scoped) {
 		return errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND");
 	}
-	// Scope the match to the URL's tournament before any other check —
-	// otherwise MATCH_NOT_PENDING would leak existence of a reported match
-	// in a different tournament to an admin of this one.
-	const round = await loadRound(env, match.round_id);
-	if (!round || round.tournament_id !== tournamentId) {
-		return errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND");
-	}
+	const { match } = scoped;
 	if (match.status !== "pending" && match.status !== "bye") {
 		return errorResponse(
 			"Can only edit map on a pending match",
@@ -1998,11 +2025,14 @@ export async function handlePatchMatchMap(
 			"MAP_NOT_IN_POOL",
 		);
 	}
-	await env.SHARE_DB.prepare(
-		"UPDATE tournament_matches SET map_pool_id = ?, map_script = ? WHERE match_id = ?",
-	)
-		.bind(entry.id, entry.script, matchId)
-		.run();
+	if (!(await writeMatchMap(env, matchId, entry, ["pending", "bye"]))) {
+		return errorResponse(
+			"Can only edit map on a pending match",
+			409,
+			cors,
+			"MATCH_NOT_PENDING",
+		);
+	}
 	await bumpTournamentUpdatedAt(env, tournamentId);
 	const updated = await loadMatch(env, matchId);
 	await logTournamentAdminAction(
@@ -2012,6 +2042,106 @@ export async function handlePatchMatchMap(
 		"match_map_patched",
 		{
 			match_id: matchId,
+			from_map_pool_id: match.map_pool_id,
+			to_map_pool_id: entry.id,
+		},
+	);
+	return jsonResponse({ match: updated }, 200, cors);
+}
+
+// ----------------------------------------------------------------------
+// POST /v1/tournaments/:id/matches/:match_id/map/redraw — draw another map
+// for a pending match, by the same rules as round generation
+// ----------------------------------------------------------------------
+//
+// The use case is a map script with a game bug: the admin wants "another valid
+// map for this match", not a pick from the whole pool. The engine is assignMap
+// over the pool minus the current script, so the script always changes. The
+// history is every other match in the tournament. A championship draw re-keys
+// it with withSwissMapHistory, as round generation does, so each seat's Swiss
+// maps count. The switch reads the match's own round, not the tournament
+// status: a retro-edit back to pending leaves a Swiss round complete, so a
+// Swiss match can still be pending after the bracket starts, and re-keying
+// would move its seats' Swiss maps onto their championship slots.
+//
+// The rng is not the per-round seeded one, so a second redraw can answer
+// differently while a script neither player has played remains. Once none
+// does, assignMap's fallback is deterministic.
+export async function handleRedrawMatchMap(
+	tournamentId: string,
+	matchId: string,
+	request: Request,
+	env: TournamentAdminEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const a = await authedTournament(tournamentId, request, env);
+	if (!a.ok) return a.response;
+	const scoped = await loadMatchInTournament(env, matchId, tournamentId);
+	if (!scoped) {
+		return errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND");
+	}
+	const { match, round } = scoped;
+	// A bye is refused here too, with the code the schedule handler uses for
+	// one. The null check refuses a pending match with no opponent, which a
+	// retro edit can leave behind (a bye set back to pending, for one).
+	if (match.status !== "pending" || match.slot_b_id === null) {
+		return errorResponse(
+			"Can only redraw the map of a pending match",
+			409,
+			cors,
+			"MATCH_NOT_PENDING",
+		);
+	}
+	const poolResult = parseMapPoolOrError(a.tournament, cors);
+	if (!poolResult.ok) return poolResult.response;
+	const pool = poolResult.pool.filter((e) => e.script !== match.map_script);
+	if (pool.length === 0) {
+		return errorResponse(
+			"The map pool has no map script other than the current one",
+			409,
+			cors,
+			"NO_ALTERNATIVE_MAP",
+		);
+	}
+
+	const matches = await loadMatches(env, tournamentId);
+	const refs = (
+		await matchRefsForTournament(env, tournamentId, matches)
+	).filter((m) => m.match_id !== matchId);
+	const history =
+		round.phase === "championship"
+			? withSwissMapHistory(
+					refs,
+					indexChampionshipSlotsBySwissSlot(await loadSlots(env, tournamentId)),
+				)
+			: refs;
+	const entry = assignMap(
+		match.slot_a_id,
+		match.slot_b_id,
+		pool,
+		history,
+		createRng(nanoid(21)),
+		scriptsUsedInRound(matches, match.round_id, matchId),
+	);
+	if (!(await writeMatchMap(env, matchId, entry, ["pending"]))) {
+		return errorResponse(
+			"Can only redraw the map of a pending match",
+			409,
+			cors,
+			"MATCH_NOT_PENDING",
+		);
+	}
+	await bumpTournamentUpdatedAt(env, tournamentId);
+	const updated = await loadMatch(env, matchId);
+	await logTournamentAdminAction(
+		env,
+		a.userId,
+		tournamentId,
+		"match_map_redrawn",
+		{
+			match_id: matchId,
+			from_map_pool_id: match.map_pool_id,
+			to_map_pool_id: entry.id,
 		},
 	);
 	return jsonResponse({ match: updated }, 200, cors);
@@ -2034,7 +2164,7 @@ export async function handlePatchMatchMap(
 // results, never hand-edited (tournament.status === 'swiss' also means no
 // championship rounds exist yet, so no phase check on the round is needed).
 // The map is auto-assigned by the same engine as round generation (fresh-
-// map rule, deterministic seed), the match takes the round's next
+// map rule, round spread, deterministic seed), the match takes the round's next
 // match_index and the tournament's next match_number, and reporting flows
 // through the normal advance path — the round simply won't auto-close
 // until this match is reported too.
@@ -2133,18 +2263,17 @@ export async function handleAddRoundMatch(
 
 	const poolResult = parseMapPoolOrError(tournament, cors);
 	if (!poolResult.ok) return poolResult.response;
-	// Same assignment engine as round generation. The seed includes the slot
-	// ids so a second added match in the same round draws independently.
-	// A single-pairing call has no round-batch context, so the secondary
-	// spread-scripts-across-the-round preference is a no-op here — only the
-	// primary per-player fresh-map rule applies, and that's the one that
-	// matters.
+	// Same assignment engine as round generation, with the round's matches as
+	// the spread preference's used scripts. The seed includes the slot ids so a
+	// second added match in the same round draws independently.
 	const seed = `${tournamentId}|swiss|${round.division}|r${round.round_number}|added|${slot_a_id}|${slot_b_id}`;
-	const [assigned] = assignMapsToPairings(
-		[{ slot_a_id, slot_b_id }],
+	const assigned = assignMap(
+		slot_a_id,
+		slot_b_id,
 		poolResult.pool,
 		matchRefs,
-		seed,
+		createRng(seed),
+		scriptsUsedInRound(matches, roundId),
 	);
 
 	const matchId = nanoid(21);
@@ -2200,8 +2329,8 @@ export async function handleAddRoundMatch(
 			roundId,
 			slot_a_id,
 			slot_b_id,
-			assigned.map_pool_id,
-			assigned.map_script,
+			assigned.id,
+			assigned.script,
 			tournamentId,
 		)
 		.run();
@@ -2242,7 +2371,7 @@ export async function handleAddRoundMatch(
 		division: round.division,
 		slot_a_id,
 		slot_b_id,
-		map_pool_id: assigned.map_pool_id,
+		map_pool_id: assigned.id,
 	});
 	const match = await loadMatch(env, matchId);
 	return jsonResponse({ match }, 201, cors);
@@ -2284,20 +2413,14 @@ async function authedMatchScheduler(
 		};
 	}
 
-	const match = await loadMatch(env, matchId);
-	if (!match) {
+	const scoped = await loadMatchInTournament(env, matchId, tournamentId);
+	if (!scoped) {
 		return {
 			ok: false,
 			response: errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND"),
 		};
 	}
-	const round = await loadRound(env, match.round_id);
-	if (!round || round.tournament_id !== tournamentId) {
-		return {
-			ok: false,
-			response: errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND"),
-		};
-	}
+	const { match } = scoped;
 
 	// Admin OR participant. Try admin first (reuses requireTournamentAdmin);
 	// on its 403 fall back to the shared participation test.
@@ -2544,14 +2667,11 @@ export async function handleRetroEditMatch(
 	const a = await authedTournament(tournamentId, request, env);
 	if (!a.ok) return a.response;
 	const { tournament } = a;
-	const match = await loadMatch(env, matchId);
-	if (!match) {
+	const scoped = await loadMatchInTournament(env, matchId, tournamentId);
+	if (!scoped) {
 		return errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND");
 	}
-	const round = await loadRound(env, match.round_id);
-	if (!round || round.tournament_id !== tournamentId) {
-		return errorResponse("Match not found", 404, cors, "MATCH_NOT_FOUND");
-	}
+	const { match, round } = scoped;
 
 	// Downstream guard
 	const blockReason = await downstreamBlocked(

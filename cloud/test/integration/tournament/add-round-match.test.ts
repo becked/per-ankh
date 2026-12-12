@@ -23,19 +23,41 @@ interface MatchBody {
 
 // Build the endpoint's home scenario: withdraw both division-A players who
 // then get substituted, let round 2 generate without them, reinstate them.
-// Returns everything the tests poke at.
-async function substitutionScenario() {
+// Returns everything the tests poke at. r1MapPoolIds sets the two division-A
+// round-1 maps before the withdrawals, so a test can fix the substitutes'
+// history.
+async function substitutionScenario(
+	opts: {
+		allowedMaps?: string[];
+		r1MapPoolIds?: readonly [string, string];
+	} = {},
+) {
 	// Three scripts so the reinstated pair always has a script fresh to both
 	// (they play at most two distinct scripts in round 1).
 	const t = await makeTournament({
 		advanceTo: "swiss-round-1-generated",
-		allowedMaps: ["MAP_SEASIDE", "MAP_RIVER", "MAP_DESERT"],
+		allowedMaps: opts.allowedMaps ?? ["MAP_SEASIDE", "MAP_RIVER", "MAP_DESERT"],
 	});
 	const aIds = new Set(t.slotsByDivision.A.map((s) => s.slotId));
-	const r1Matches = ((await t.matches()) as MatchRow[]).filter(
+	let r1Matches = ((await t.matches()) as MatchRow[]).filter(
 		(m) => m.status === "pending" && aIds.has(m.slot_a_id),
 	);
 	expect(r1Matches).toHaveLength(2);
+	if (opts.r1MapPoolIds) {
+		for (const [i, mapPoolId] of opts.r1MapPoolIds.entries()) {
+			await expectOk(
+				await request.patch({
+					path: `/v1/tournaments/${t.tournamentId}/matches/${r1Matches[i].match_id}/map`,
+					as: t.admin,
+					body: { map_pool_id: mapPoolId },
+				}),
+			);
+		}
+		const ids = new Set(r1Matches.map((m) => m.match_id));
+		r1Matches = ((await t.matches()) as MatchRow[]).filter((m) =>
+			ids.has(m.match_id),
+		);
+	}
 
 	// Withdraw slot_a of each division-A match: both matches forfeit to the
 	// opponents, which closes round 1 (division A) and generates round 2
@@ -158,6 +180,35 @@ describe("add match to an open swiss round", () => {
 		// The round-1 forfeits stand: the substitutes inherited 0-1 seats, so
 		// after the added match they sit at 1-1 and 0-2.
 		expect(r1.status).toBe("complete");
+	});
+
+	it("spreads the added match's script away from the round's other match", async () => {
+		// The substitutes played map-0 and map-1 in round 1, so map-2 and map-3
+		// are fresh to both. Round 2's generated match takes map-2, which leaves
+		// map-3 as the only fresh script the round hasn't used.
+		const { t, subA, subB, r2 } = await substitutionScenario({
+			allowedMaps: ["MAP_SEASIDE", "MAP_RIVER", "MAP_CONTINENTS", "MAP_DONUT"],
+			r1MapPoolIds: ["map-0", "map-1"],
+		});
+		const generated = ((await t.matches()) as MatchRow[]).find(
+			(m) => m.round_id === r2.round_id,
+		)!;
+		await expectOk(
+			await request.patch({
+				path: `/v1/tournaments/${t.tournamentId}/matches/${generated.match_id}/map`,
+				as: t.admin,
+				body: { map_pool_id: "map-2" },
+			}),
+		);
+
+		const { match } = await expectOk<MatchBody>(
+			await request.post({
+				path: `/v1/tournaments/${t.tournamentId}/rounds/${r2.round_id}/matches`,
+				as: t.admin,
+				body: { slot_a_id: subA, slot_b_id: subB },
+			}),
+		);
+		expect(match.map_pool_id).toBe("map-3");
 	});
 
 	it("rejects every ineligible pairing with a specific code", async () => {

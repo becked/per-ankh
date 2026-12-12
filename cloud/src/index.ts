@@ -222,6 +222,7 @@ import {
 	handlePatchMatchSchedule,
 	handlePatchSlot,
 	handlePatchTournament,
+	handleRedrawMatchMap,
 	handleReinstateSlot,
 	handleReorderSlots,
 	handleSwapSlots,
@@ -1150,6 +1151,16 @@ const ROUTES: RouteSpec[] = [
 		},
 		route: "PATCH /v1/tournaments/:id/matches/:match_id/map",
 		handler: (r, e, m) => handlePatchMatchMap(m![1], m![2], r, e),
+	},
+	{
+		method: "POST",
+		match: {
+			kind: "regex",
+			regex:
+				/^\/v1\/tournaments\/([A-Za-z0-9_-]{21})\/matches\/([A-Za-z0-9_-]{21})\/map\/redraw$/,
+		},
+		route: "POST /v1/tournaments/:id/matches/:match_id/map/redraw",
+		handler: (r, e, m) => handleRedrawMatchMap(m![1], m![2], r, e),
 	},
 	{
 		method: "PATCH",

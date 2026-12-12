@@ -10,7 +10,11 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectOk } from "../../helpers/assertions";
-import { makeTournament, makeUser } from "../../helpers/builders";
+import {
+	firstPendingMatchOf,
+	makeTournament,
+	makeUser,
+} from "../../helpers/builders";
 import { devLogin, request } from "../../helpers/requests";
 
 beforeAll(async () => {
@@ -60,7 +64,7 @@ async function expectConsistent(t: T, matchId: string): Promise<string[]> {
 // A pending match with `partCount` scheduled sittings, via the admin endpoint.
 async function setup(partCount = 1) {
 	const t = await makeTournament({ advanceTo: "swiss-round-1-generated" });
-	const m = (await t.matches()).find((row) => row.status === "pending")!;
+	const m = await firstPendingMatchOf(t);
 	const times = [WHEN, LATER].slice(0, partCount);
 	const scheduled = await expectOk<{ match: { parts: { id: string }[] } }>(
 		await request.patch({

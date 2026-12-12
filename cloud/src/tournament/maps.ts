@@ -154,6 +154,27 @@ export function assignMapsToPairings(
 	});
 }
 
+// The scripts a round's matches already hold: the SECONDARY preference's input
+// when one match is drawn into an existing round, a late pairing or a redraw,
+// where assignMapsToPairings has no batch to build it from. exceptMatchId
+// leaves out the match being redrawn.
+export function scriptsUsedInRound(
+	matches: readonly {
+		match_id: string;
+		round_id: string;
+		map_script: string | null;
+	}[],
+	roundId: string,
+	exceptMatchId?: string,
+): Set<string> {
+	const used = new Set<string>();
+	for (const m of matches) {
+		if (m.round_id !== roundId || m.match_id === exceptMatchId) continue;
+		if (m.map_script !== null) used.add(m.map_script);
+	}
+	return used;
+}
+
 // Championship slots are fresh rows (see migration 0065), so the slot-keyed
 // play counts above would see an empty history for every bracket player and
 // repeat Swiss maps freely. Re-key each Swiss match onto the championship slot

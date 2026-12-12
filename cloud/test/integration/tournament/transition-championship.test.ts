@@ -13,6 +13,7 @@ import { applyD1Migrations, env } from "cloudflare:test";
 import { nanoid } from "nanoid";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
+import { adminEventsForUser, metadataFor } from "../../helpers/audit-events";
 import { makeTournament, type TestTournament } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 
@@ -401,20 +402,10 @@ describe("POST /v1/tournaments/:id/transition-championship", () => {
 				}),
 			);
 
-			const events =
-				(
-					await env.SHARE_DB.prepare(
-						`SELECT metadata FROM events
-						 WHERE event_type = 'tournament_admin'
-						   AND user_id = ?
-						 ORDER BY id DESC LIMIT 10`,
-					)
-						.bind(t.admin.userId)
-						.all<{ metadata: string }>()
-				).results ?? [];
-			const parsed = events
-				.map((e) => JSON.parse(e.metadata) as Record<string, unknown>)
-				.find((e) => e.action === "championship_transitioned");
+			const parsed = metadataFor(
+				await adminEventsForUser(t.admin.userId),
+				"championship_transitioned",
+			);
 			expect(parsed).toBeDefined();
 			expect(parsed!.qualifier_count).toBe(4);
 			expect(parsed!.bracket_size).toBe(4);

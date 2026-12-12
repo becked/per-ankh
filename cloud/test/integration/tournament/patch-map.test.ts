@@ -8,21 +8,16 @@ import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import {
+	firstPendingMatchOf,
 	makeTournament,
 	makeUser,
-	type TestTournament,
 } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
+import { writeMatchMap } from "../../../src/tournament/admin";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
 });
-
-async function firstPendingMatchOf(t: TestTournament) {
-	const m = (await t.matches()).find((row) => row.status === "pending");
-	if (!m) throw new Error("expected a pending match in fixture tournament");
-	return m;
-}
 
 describe("PATCH /v1/tournaments/:id/matches/:match_id/map", () => {
 	describe("happy path", () => {
@@ -140,6 +135,73 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id/map", () => {
 			});
 
 			await expectErrorCode(res, { status: 403, code: "NOT_TOURNAMENT_ADMIN" });
+		});
+	});
+
+	// The handlers' own status checks refuse a decided match before the write,
+	// so these call the write directly to pin its guard: the status a report
+	// can move the match to between the read and the write.
+	describe("the guarded write (writeMatchMap)", () => {
+		const continents = {
+			id: "map-2",
+			script: "MAP_CONTINENTS",
+			options: {},
+		};
+
+		it("refuses a match reported after the read and leaves its map", async () => {
+			const t = await makeTournament({ advanceTo: "swiss-round-1-complete" });
+			const reported = (await t.matches()).find((m) => m.status === "complete");
+			expect(reported).toBeDefined();
+			if (!reported) return;
+
+			expect(
+				await writeMatchMap(env, reported.match_id, continents, [
+					"pending",
+					"bye",
+				]),
+			).toBe(false);
+			const stored = (await t.matches()).find(
+				(m) => m.match_id === reported.match_id,
+			);
+			expect(stored?.map_pool_id).toBe(reported.map_pool_id);
+			expect(stored?.map_script).toBe(reported.map_script);
+		});
+
+		it("writes a bye only when the caller allows one", async () => {
+			const t = await makeTournament({
+				advanceTo: "swiss-round-1-generated",
+				slotsPerDivision: 3,
+			});
+			const bye = (await t.matches()).find((m) => m.status === "bye");
+			expect(bye).toBeDefined();
+			if (!bye) return;
+
+			expect(
+				await writeMatchMap(env, bye.match_id, continents, ["pending"]),
+			).toBe(false);
+			expect(
+				await writeMatchMap(env, bye.match_id, continents, ["pending", "bye"]),
+			).toBe(true);
+		});
+
+		it("counts rewriting a pending match's current map as a write", async () => {
+			const t = await makeTournament({
+				advanceTo: "swiss-round-1-generated",
+				allowedMaps: ["MAP_SEASIDE", "MAP_RIVER", "MAP_CONTINENTS"],
+			});
+			const m = await firstPendingMatchOf(t);
+			if (m.map_pool_id === null || m.map_script === null) {
+				throw new Error("expected the fixture match to have a map");
+			}
+
+			expect(
+				await writeMatchMap(
+					env,
+					m.match_id,
+					{ id: m.map_pool_id, script: m.map_script, options: {} },
+					["pending", "bye"],
+				),
+			).toBe(true);
 		});
 	});
 });
