@@ -12,7 +12,6 @@
 		type UserMe,
 		type UserSearchResult,
 	} from "$lib/api-cloud";
-	import type { ChartOption } from "$lib/echarts";
 	import type { FullGameData } from "$lib/parser/types";
 	import { PUBLIC_ORIGIN } from "$lib/page-meta";
 	import Chart from "$lib/Chart.svelte";
@@ -32,23 +31,14 @@
 	import { SPRITE_MANIFEST } from "$lib/generated/sprite-manifest";
 	import { clockFaceIs12Hour } from "$lib/stores/clock-face.svelte";
 	import {
-		CHART_THEME,
-		getChartColor,
-		getCivilizationColor,
-		tooltipComparison,
-		tooltipRow,
-	} from "$lib/config";
-	import {
 		archetypeSpriteKey,
 		formatArchetype,
 		formatEnum,
 		formatRelativeToNow,
 		formatScheduledWithLocal,
-		formatInteger,
 		nationName,
-		turnLabel,
 	} from "$lib/utils/formatting";
-	import { withEndStateTotal } from "$lib/utils/victory-point-series";
+	import { vpSparklineOption } from "$lib/vp-sparkline";
 	import {
 		isMatchParticipant,
 		matchSlotArchetype,
@@ -582,14 +572,6 @@
 	);
 	const totalTurns = $derived(gameData?.game_details.total_turns ?? null);
 
-	function playerColor(nation: string | null, idx: number): string {
-		if (nation) {
-			const c = getCivilizationColor(nation);
-			if (c) return c;
-		}
-		return getChartColor(idx);
-	}
-
 	const hasSparkline = $derived(
 		(gameData?.player_history ?? []).some((p) => p.history.length > 0),
 	);
@@ -612,67 +594,23 @@
 			: null,
 	);
 
-	// Per-turn victory-points series per player — mirrors the home-page
-	// RecentSaveCard sparkline. Sourced directly from the blob's
-	// player_history (which carries `points`), so no reindex is needed here;
-	// its last point is the end-state total above.
-	const sparklineOption = $derived<ChartOption>({
-		animation: false,
-		backgroundColor: "transparent",
-		grid: { left: 4, right: 4, top: 4, bottom: 4 },
-		xAxis: {
-			type: "value",
-			show: false,
-			min: 0,
-			max: totalTurns && totalTurns > 0 ? totalTurns : undefined,
-		},
-		yAxis: { type: "value", show: false, min: 0 },
-		tooltip: {
-			...CHART_THEME.tooltip,
-			trigger: "axis",
-			formatter: (params: unknown) => {
-				const arr = params as Array<{
-					seriesName: string;
-					value: [number, number | null];
-					color: string;
-				}>;
-				if (!arr.length) return "";
-				const turn = arr[0].value[0];
-				// The card has no chart title, so the tooltip names the chart
-				// above the comparison.
-				return (
-					"Victory Points (VP)<br/>" +
-					tooltipComparison(
-						turnLabel(turn),
-						arr.map((p) =>
-							tooltipRow(p.color, p.seriesName, formatInteger(p.value[1])),
-						),
-					)
-				);
-			},
-		},
-		series: (gameData?.player_history ?? []).map((p, i) => {
-			const color = playerColor(p.nation, i);
-			return {
-				name: `${p.player_name}${p.nation ? ` (${nationName(p.nation)})` : ""}`,
-				type: "line",
-				showSymbol: false,
-				smooth: true,
-				sampling: "lttb",
-				lineStyle: { width: 1.5, color },
-				// The tooltip swatch and the hover symbol take the series colour
-				// from `itemStyle`, not `lineStyle`.
-				itemStyle: { color },
-				data: withEndStateTotal(
-					p.history.map((pt): [number, number | null] => [
-						pt.turn,
-						pt.points ?? 0,
-					]),
-					victoryPoints?.get(p.player_id),
-				),
-			};
-		}),
-	});
+	// Sourced directly from the blob's player_history (which carries
+	// `points`), so no reindex is needed here; its last point is the
+	// end-state total above.
+	const sparklineOption = $derived(
+		vpSparklineOption(
+			(gameData?.player_history ?? []).map((p) => ({
+				playerName: p.player_name,
+				nation: p.nation,
+				points: p.history.map((pt): [number, number | null] => [
+					pt.turn,
+					pt.points,
+				]),
+				endStateTotal: victoryPoints?.get(p.player_id),
+			})),
+			totalTurns,
+		),
+	);
 
 	// Map-instance dropdown: one option per map_pool entry, labelled with the
 	// canonical full map label so it matches the rest of the UI.

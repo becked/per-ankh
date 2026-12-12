@@ -14,18 +14,14 @@
 		nationName,
 	} from "$lib/utils/formatting";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
-	import { withEndStateTotal } from "$lib/utils/victory-point-series";
+	import { vpSparklineOption } from "$lib/vp-sparkline";
 	import { winnerTileLabel } from "$lib/winning-team";
 	import {
 		mapScriptLabel,
 		mapSizeLabel,
 		prosperityName,
 	} from "$lib/map-settings";
-	import {
-		CHART_THEME,
-		CHART_REFERENCE_LINE_COLOR,
-		getNationChartColor,
-	} from "$lib/config";
+	import { CHART_REFERENCE_LINE_COLOR, getNationChartColor } from "$lib/config";
 
 	let { game }: { game: PublicRecentGame } = $props();
 
@@ -178,63 +174,24 @@
 		],
 	});
 
-	const sparklineOption = $derived<ChartOption>({
-		animation: false,
-		backgroundColor: "transparent",
-		grid: { left: 4, right: 4, top: 4, bottom: 4 },
-		xAxis: {
-			type: "value",
-			show: false,
-			min: 0,
-			max: game.total_turns > 0 ? game.total_turns : undefined,
-		},
-		yAxis: { type: "value", show: false, min: 0 },
-		tooltip: {
-			...CHART_THEME.tooltip,
-			trigger: "axis",
-			formatter: (params: unknown) => {
-				const arr = params as Array<{
-					seriesName: string;
-					value: [number, number];
-					color: string;
-				}>;
-				if (!arr.length) return "";
-				const turn = arr[0].value[0];
-				const rows = arr
-					.map(
-						(p) =>
-							`<span style="display:inline-block;width:8px;height:8px;background:${p.color};margin-right:4px;"></span>${escapeHtml(p.seriesName)}: ${p.value[1]}`,
-					)
-					.join("<br/>");
-				return `Victory Points (VP)<br/>Turn ${turn}<br/>${rows}`;
-			},
-		},
-		series: orderedPlayers.map((p, i) => {
-			const color = getNationChartColor(p.nation, i);
-			return {
-				name: `${p.player_name}${p.nation ? ` (${nationName(p.nation)})` : ""}`,
-				type: "line",
-				showSymbol: false,
-				smooth: true,
-				sampling: "lttb",
-				lineStyle: { width: 1.5, color },
-				// The tooltip swatch and the hover symbol take the series colour
-				// from `itemStyle`, not `lineStyle`.
-				itemStyle: { color },
+	const sparklineOption = $derived(
+		vpSparklineOption(
+			orderedPlayers.map((p) => ({
+				playerName: p.player_name,
+				nation: p.nation,
+				points: p.vp_series.map((pt): [number, number | null] => [
+					pt.turn,
+					pt.vp,
+				]),
 				// `final_points` is this seat's end-state total, written at upload
 				// (derive-player-summary.ts). The card has no blob to recompute from,
 				// so a game uploaded before that recomputation shipped keeps the
 				// recorded sample here until an operator reparse.
-				data: withEndStateTotal(
-					p.vp_series.map((pt): [number, number | null] => [
-						pt.turn,
-						pt.vp ?? 0,
-					]),
-					p.final_points,
-				),
-			};
-		}),
-	});
+				endStateTotal: p.final_points,
+			})),
+			game.total_turns,
+		),
+	);
 
 	const hasSparkline = $derived(
 		orderedPlayers.some((p) => p.vp_series.length > 0),
