@@ -59,11 +59,18 @@ export function renderReadme({ meta, screens }: Bundle): string {
 				: "") +
 			".\n",
 	);
+	if (meta.page != null) {
+		lines.push(
+			`Scoped to **${PAGE_LABELS[meta.page]}** with \`--page ${meta.page}\`: ` +
+				"the bundle holds that page's screens only.\n",
+		);
+	}
 	lines.push("## How to review\n");
 	lines.push(
 		"- **Humans:** open `index.html` — sidebar nav tree, breakpoint " +
 			"switcher, click any shot to zoom.\n" +
-			"- **Claude Code:** start from `manifest.json` for the full inventory " +
+			"- **Claude Code:** start from `manifest.json` for the " +
+			(meta.page == null ? "full inventory " : "inventory ") +
 			"(route + state + breakpoint paths per screen), then Read only the " +
 			"`shots/*.jpg` you need. Filenames are " +
 			"`{pass}__{page}[__{tab}]__{breakpoint}.jpg`, so you can glob — e.g. " +
@@ -73,14 +80,19 @@ export function renderReadme({ meta, screens }: Bundle): string {
 	lines.push(
 		"- Layout integrity at each breakpoint (overflow, clipping, tap-target " +
 			"size on mobile).\n" +
-			"- State differences: anonymous vs. owner views of the same page " +
-			"(controls that should/shouldn't appear).\n" +
+			(screens.some((s) => s.pass === "anon")
+				? "- State differences: anonymous vs. owner views of the same page " +
+					"(controls that should/shouldn't appear).\n"
+				: "") +
 			"- Consistency of headers, tables, and charts against the games-table " +
 			"theme.\n" +
 			"- Empty/edge states and any visibly broken renders.\n" +
-			"- Cold-start home: the `Cold feed` / `Cold start` shots stub the " +
-			"home feeds empty, so the games column widens to two-up cards and " +
-			"the hero loses its video tile — layouts the live feed never shows.\n",
+			(screens.some((s) => s.page === "home")
+				? "- Cold-start home: the `Cold feed` / `Cold start` shots stub the " +
+					"home feeds empty, so the games column widens to two-up cards " +
+					"and the hero loses its video tile — layouts the live feed " +
+					"never shows.\n"
+				: ""),
 	);
 	lines.push(
 		`## Inventory\n\nBreakpoints: ${meta.breakpoints
@@ -180,6 +192,7 @@ ${LIGHTBOX_CSS}
 	<div class="meta">
 		${escapeHtml(meta.generatedAt)}<br />
 		base ${escapeHtml(meta.baseUrl)}<br />
+		${meta.page != null ? `scoped to <code>--page ${escapeHtml(meta.page)}</code><br />` : ""}
 		signed in as <code>${escapeHtml(meta.ids.authLabel || meta.ids.authUserId)}</code>
 	</div>
 	<nav id="tree"></nav>

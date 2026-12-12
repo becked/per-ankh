@@ -44,7 +44,7 @@
 // `tournament-detail` the tournament's views. Only the capture is scoped:
 // discovery still runs in full, so a scoped run has the same requirements as a
 // full one. It replaces the bundle like any run, so the bundle then holds that
-// page alone.
+// page alone, and manifest.json records KEY as the bundle's `page`.
 //
 // Auth mechanism: a session is just a `session` cookie carrying an opaque
 // token mapping in SESSIONS_KV to {user_id, discord_username} (see
@@ -377,20 +377,32 @@ export async function main(argv: string[]): Promise<void> {
 		await deleteLocalSession(token);
 	}
 
-	// A scoped run captures nothing when the run skips its page: local D1 has
-	// no subject for it (a tournament, a challenge, a screenshot), or the
-	// signed-in user is not the local admin. Writing that empty bundle would
-	// report success.
-	if (only != null && results.every((recs) => recs.length === 0)) {
+	// A run with no shot and no note has nothing to show, and writing it would
+	// report success. A scoped run captures no screens when the run skips its
+	// page: local D1 has no subject for it (a tournament, a challenge, a
+	// screenshot game, a guide, an own guide), or the signed-in user is not
+	// the local admin. It also has no shot when every capture fails, as when
+	// the Worker answers 429. A full run always holds the redirect routes'
+	// note, so this check never stops one.
+	const records = results.flat();
+	if (!records.some((r) => r.buf != null || r.note != null)) {
+		const run = only != null ? `--page ${only}` : "The run";
+		if (records.length === 0) {
+			throw new Error(
+				`${run} captured no screens: local D1 holds nothing for it ` +
+					"to show, or the signed-in user does not clear its gate.",
+			);
+		}
+		const errors = new Set(records.flatMap((r) => r.error ?? []));
 		throw new Error(
-			`--page ${only} captured no screens: local D1 holds nothing for it ` +
-				"to show, or the signed-in user does not clear its gate.",
+			`${run} captured no shots. Every capture failed:\n` +
+				[...errors].map((e) => `  - ${e}`).join("\n"),
 		);
 	}
 
-	// The clear waits until every pass has returned and the scoped run has
-	// passed the check above, so a run that throws first leaves the previous
-	// bundle in place. It removes only the files this script owns, and never
+	// The clear waits until every pass has returned and the run has passed
+	// the check above, so a run that throws first leaves the previous bundle
+	// in place. It removes only the files this script owns, and never
 	// the output dir itself, so a hand-written file kept there survives a
 	// regeneration.
 	await rm(SHOTS_DIR, { recursive: true, force: true });
@@ -407,6 +419,7 @@ export async function main(argv: string[]): Promise<void> {
 		baseUrl,
 		ids,
 		breakpoints: BREAKPOINTS,
+		page: only,
 	};
 	const screenList = [...screens.values()];
 

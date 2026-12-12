@@ -104,4 +104,6 @@ export interface ReviewMeta {
 	baseUrl: string;
 	ids: ReviewIds;
 	breakpoints: Breakpoint[];
+	// The `--page` key of a scoped run, or null for the full walk.
+	page: PageKey | null;
 }
