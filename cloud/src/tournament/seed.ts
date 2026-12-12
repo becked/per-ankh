@@ -113,6 +113,28 @@ export interface SeedMatchRow {
 	// path then falls back to the username snapshot, same as production.
 	slot_a_user_id: string | null;
 	slot_b_user_id: string | null;
+	// → prediction_lock_at an hour before the seed runs. Set only on a pending
+	// match, so its picks are closed while it is still unplayed.
+	prediction_locked: boolean;
+}
+
+// A match pick (migration 0066). The seat columns record who sat in each seat
+// when the pick was made.
+export interface SeedPredictionRow {
+	match_id: string;
+	user_id: string;
+	picked_slot_id: string;
+	slot_a_user_id: string | null;
+	slot_a_username: string | null;
+	slot_b_user_id: string | null;
+	slot_b_username: string | null;
+}
+
+export interface SeedChampionPredictionRow {
+	user_id: string;
+	picked_slot_id: string;
+	picked_user_id: string | null;
+	picked_username: string;
 }
 
 export interface SeedPlan {
@@ -121,6 +143,8 @@ export interface SeedPlan {
 	slots: SeedSlotRow[];
 	rounds: SeedRoundRow[];
 	matches: SeedMatchRow[];
+	predictions: SeedPredictionRow[];
+	championPredictions: SeedChampionPredictionRow[];
 	// Summary for the CLI to print.
 	summary: {
 		fill: FillStage;
@@ -128,11 +152,17 @@ export interface SeedPlan {
 		qualifiers: number;
 		bracketSize: number;
 		byeCount: number;
+		predictions: number;
+		championPredictions: number;
 	};
 }
 
 export type FillStage =
-	"mid-swiss" | "swiss-done" | "mid-championship" | "complete";
+	| "mid-swiss"
+	| "swiss-done"
+	| "mid-quarterfinal"
+	| "mid-championship"
+	| "complete";
 
 export interface SeedOptions {
 	slug: string;
@@ -140,6 +170,9 @@ export interface SeedOptions {
 	playersPerDivision?: number; // default 8
 	qualifiers?: number; // championship field; non-power-of-2 → byes. default 6
 	fill?: FillStage; // default "mid-championship"
+	// Match and champion picks by the fixture users. Needs a fill that reaches
+	// the championship. default false
+	predictions?: boolean;
 	config?: Partial<TournamentConfig>;
 	mapPool?: MapPoolEntry[]; // default: first 4 canonical scripts
 }
@@ -247,7 +280,9 @@ export function planSeededTournament(
 	}
 	const totalPlayers = playersPerDivision * 2;
 	const reachesChampionship =
-		fill === "mid-championship" || fill === "complete";
+		fill === "mid-quarterfinal" ||
+		fill === "mid-championship" ||
+		fill === "complete";
 	if (reachesChampionship) {
 		if (qualifiers < 2) {
 			throw new Error(`qualifiers must be ≥ 2 (got ${qualifiers})`);
@@ -257,6 +292,17 @@ export function planSeededTournament(
 				`qualifiers (${qualifiers}) exceeds total players (${totalPlayers})`,
 			);
 		}
+	}
+	// A bracket of 4 or fewer starts at the Semifinal and has no Quarterfinal.
+	if (fill === "mid-quarterfinal" && qualifiers < 5) {
+		throw new Error(
+			`mid-quarterfinal needs a bracket of 8 or more: qualifiers must be ≥ 5 (got ${qualifiers})`,
+		);
+	}
+	if (opts.predictions && !reachesChampionship) {
+		throw new Error(
+			`predictions need a fill that reaches the championship (got ${fill})`,
+		);
 	}
 
 	const mapPool: MapPoolEntry[] =
@@ -447,16 +493,29 @@ export function planSeededTournament(
 		const round1 = buildChampionshipRound1(qualifiers);
 		bracketSize = round1.bracket_size;
 		byeCount = round1.bye_count;
+		const totalRounds = Math.log2(bracketSize);
 
-		// Round 1 — built from the bracket template. mid-championship leaves the
-		// last *real* match pending when R1 is already the semifinal-or-smaller
-		// round (≤2 matches); otherwise R1 is fully decided.
+		// How many trailing real matches of a round are left pending.
+		// mid-championship leaves one in the Semifinal-or-smaller round (≤2
+		// matches). mid-quarterfinal leaves the later half of the Quarterfinal's,
+		// so the round shows decided and pending matches side by side.
+		const pendingIn = (roundNumber: number, pairings: Pairing[]): number => {
+			if (fill === "mid-championship") return pairings.length <= 2 ? 1 : 0;
+			if (fill === "mid-quarterfinal" && roundNumber === totalRounds - 2) {
+				const real = pairings.filter((p) => p.slot_b_id !== null).length;
+				return Math.ceil(real / 2);
+			}
+			return 0;
+		};
+
+		// Round 1 — built from the bracket template.
 		const r1Pairings: Pairing[] = round1.matches.map((t) => ({
 			slot_a_id: champSlotIdBySeed[t.seed_a],
 			slot_b_id: t.is_bye ? null : champSlotIdBySeed[t.seed_b],
 		}));
 		const r1Id = makeId();
-		const r1Partial = fill === "mid-championship" && round1.matches.length <= 2;
+		const r1Pending = pendingIn(1, r1Pairings);
+		const r1Partial = r1Pending > 0;
 		rounds.push({
 			round_id: r1Id,
 			phase: "championship",
@@ -479,12 +538,11 @@ export function planSeededTournament(
 			refs,
 			championshipSlotBySwissSlot,
 			makeId,
-			pendingLastReal: r1Partial,
+			pendingReal: r1Pending,
 		});
 
-		// Follow-up rounds: pair adjacent winners of the prior round. Stop when the
-		// prior round was left partial, or — for mid-championship — at the
-		// semifinal round (≤2 matches), which we leave partial.
+		// Follow-up rounds: pair adjacent winners of the prior round. Stop once a
+		// round is left partial.
 		let priorRoundId = r1Id;
 		let priorMatchCount = round1.matches.length;
 		let priorPartial = r1Partial;
@@ -499,10 +557,8 @@ export function planSeededTournament(
 				slot_b_id: priorMatches[t.source_match_b_index - 1].winner_slot_id!,
 			}));
 			const roundId = makeId();
-			// This round is partial when mid-championship and it's the semifinal
-			// (≤2 matches). The final (1 match) under mid-championship is also
-			// partial — it never gets fully decided.
-			const partial = fill === "mid-championship" && pairings.length <= 2;
+			const pending = pendingIn(roundNumber, pairings);
+			const partial = pending > 0;
 			rounds.push({
 				round_id: roundId,
 				phase: "championship",
@@ -525,7 +581,7 @@ export function planSeededTournament(
 				refs,
 				championshipSlotBySwissSlot,
 				makeId,
-				pendingLastReal: partial,
+				pendingReal: pending,
 			});
 			priorRoundId = roundId;
 			priorMatchCount = pairings.length;
@@ -560,6 +616,18 @@ export function planSeededTournament(
 			m.match_number = i + 1;
 		});
 
+	const { predictions, championPredictions } = opts.predictions
+		? planPredictions({
+				users,
+				slots,
+				rounds,
+				matches,
+				nameBySlot,
+				userIdBySlot,
+				champSeedBySlot,
+			})
+		: { predictions: [], championPredictions: [] };
+
 	const tournament: SeedTournamentRow = {
 		tournament_id: tournamentId,
 		slug: opts.slug,
@@ -581,14 +649,106 @@ export function planSeededTournament(
 		slots,
 		rounds,
 		matches,
+		predictions,
+		championPredictions,
 		summary: {
 			fill,
 			swissPlayers: totalPlayers,
 			qualifiers: reachesChampionship ? qualifiers : 0,
 			bracketSize,
 			byeCount,
+			predictions: predictions.length,
+			championPredictions: championPredictions.length,
 		},
 	};
+}
+
+// ---------------------------------------------------------------------------
+// Predictions
+// ---------------------------------------------------------------------------
+
+interface PlanPredictionsArgs {
+	users: SeedUserRow[];
+	slots: SeedSlotRow[];
+	rounds: SeedRoundRow[];
+	matches: SeedMatchRow[];
+	nameBySlot: Map<string, string>;
+	userIdBySlot: Map<string, string | null>;
+	champSeedBySlot: Map<string, number>;
+}
+
+// Picks by every fixture user on every real championship match, and one
+// champion pick each. Each pick is decided by a roll hashed from the user and
+// the match number, so the planner stays free of Math.random. About one pick
+// in five is skipped, and about seven in ten name the better seed, which wins
+// every decided match here, so the leaderboard has a spread. A user never
+// picks a match they play in (PARTICIPANT_CANNOT_PREDICT).
+//
+// Every pending match but the last is also locked, so the fixture shows a
+// closed match that is still unplayed next to an open one.
+function planPredictions(args: PlanPredictionsArgs): {
+	predictions: SeedPredictionRow[];
+	championPredictions: SeedChampionPredictionRow[];
+} {
+	const champRoundIds = new Set(
+		args.rounds
+			.filter((r) => r.phase === "championship")
+			.map((r) => r.round_id),
+	);
+	const champMatches = args.matches
+		.filter((m) => champRoundIds.has(m.round_id) && m.slot_b_id !== null)
+		.sort((a, b) => a.match_number! - b.match_number!);
+	const champSlots = args.slots.filter((s) => s.phase === "championship");
+
+	const pending = champMatches.filter((m) => m.status === "pending");
+	for (const m of pending.slice(0, -1)) m.prediction_locked = true;
+
+	// The seats as the Worker's pick write snapshots them. A fixture has no
+	// substitutes, so the live seat is also who played a decided match.
+	const seat = (
+		slotId: string,
+	): { user_id: string | null; username: string | null } => ({
+		user_id: args.userIdBySlot.get(slotId) ?? null,
+		username: args.nameBySlot.get(slotId) ?? null,
+	});
+
+	const predictions: SeedPredictionRow[] = [];
+	const championPredictions: SeedChampionPredictionRow[] = [];
+	for (const u of args.users) {
+		for (const m of champMatches) {
+			const a = seat(m.slot_a_id);
+			const b = seat(m.slot_b_id!);
+			if (a.user_id === u.user_id || b.user_id === u.user_id) continue;
+			const roll = fnv1a32(`${u.user_id}|match|${m.match_number}`);
+			if (roll % 100 < 20) continue;
+			const favourite = betterSeedWinner(
+				m.slot_a_id,
+				m.slot_b_id!,
+				args.champSeedBySlot,
+			);
+			const underdog = favourite === m.slot_a_id ? m.slot_b_id! : m.slot_a_id;
+			predictions.push({
+				match_id: m.match_id,
+				user_id: u.user_id,
+				picked_slot_id: (roll >>> 8) % 100 < 70 ? favourite : underdog,
+				slot_a_user_id: a.user_id,
+				slot_a_username: a.username,
+				slot_b_user_id: b.user_id,
+				slot_b_username: b.username,
+			});
+		}
+
+		const roll = fnv1a32(`${u.user_id}|champion`);
+		if (roll % 100 < 20) continue;
+		const picked = champSlots[(roll >>> 8) % champSlots.length];
+		championPredictions.push({
+			user_id: u.user_id,
+			picked_slot_id: picked.slot_id,
+			picked_user_id: picked.user_id,
+			picked_username: picked.discord_username,
+		});
+	}
+	return { predictions, championPredictions };
 }
 
 // ---------------------------------------------------------------------------
@@ -612,14 +772,14 @@ interface EmitRoundArgs {
 	// so the map draw sees Swiss history (withSwissMapHistory).
 	championshipSlotBySwissSlot?: ReadonlyMap<string, string>;
 	makeId: () => string;
-	// When true, the highest-index *real* (non-bye) match is left pending —
-	// used to render a round that's under way but not finished.
-	pendingLastReal?: boolean;
+	// The highest-index N *real* (non-bye) matches are left pending — used to
+	// render a round that's under way but not finished. Default 0.
+	pendingReal?: number;
 }
 
 // Build one round's match rows. Byes auto-advance slot_a; real matches are
 // decided by the better seed (lower seed number wins), with both occupants
-// snapshotted — except an optional trailing real match left pending.
+// snapshotted — except optional trailing real matches left pending.
 function emitDecidedRound(args: EmitRoundArgs): void {
 	const withMaps = assignMapsToPairings(
 		args.pairings,
@@ -631,17 +791,21 @@ function emitDecidedRound(args: EmitRoundArgs): void {
 		args.mapSeed,
 	);
 
-	// Index of the last real (non-bye) pairing, for the pendingLastReal case.
-	let lastRealIndex = -1;
-	for (let i = 0; i < withMaps.length; i++) {
-		if (withMaps[i].slot_b_id !== null) lastRealIndex = i;
-	}
+	// Indexes of the last pendingReal real (non-bye) pairings.
+	const realIndexes = withMaps.flatMap((p, i) =>
+		p.slot_b_id !== null ? [i] : [],
+	);
+	const pendingIndexes = new Set(
+		realIndexes.slice(
+			Math.max(0, realIndexes.length - (args.pendingReal ?? 0)),
+		),
+	);
 
 	for (let i = 0; i < withMaps.length; i++) {
 		const p = withMaps[i];
 		const matchId = args.makeId();
 		const isBye = p.slot_b_id === null;
-		const leavePending = args.pendingLastReal === true && i === lastRealIndex;
+		const leavePending = pendingIndexes.has(i);
 		const aName = args.nameBySlot.get(p.slot_a_id) ?? null;
 		const bName = p.slot_b_id
 			? (args.nameBySlot.get(p.slot_b_id) ?? null)
@@ -687,6 +851,7 @@ function emitDecidedRound(args: EmitRoundArgs): void {
 				decided && p.slot_b_id
 					? (args.userIdBySlot.get(p.slot_b_id) ?? null)
 					: null,
+			prediction_locked: false,
 		});
 
 		if (decided) {

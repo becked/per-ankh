@@ -206,6 +206,154 @@ describe("planSeededTournament", () => {
 		expect(pending.length).toBeGreaterThan(0);
 	});
 
+	it("mid-quarterfinal with 8 qualifiers leaves the later half of the Quarterfinal pending", () => {
+		const plan = planSeededTournament(
+			{ slug: "qf", qualifiers: 8, fill: "mid-quarterfinal" },
+			idFactory(),
+		);
+		expect(plan.tournament.status).toBe("championship");
+		expect(plan.summary.bracketSize).toBe(8);
+
+		// The Quarterfinal is round 1 of 3, and no later round exists yet.
+		const champRounds = plan.rounds.filter((r) => r.phase === "championship");
+		expect(champRounds).toHaveLength(1);
+		expect(champRounds[0].status).toBe("in_progress");
+		const qf = plan.matches
+			.filter((m) => m.round_id === champRounds[0].round_id)
+			.sort((a, b) => a.match_index - b.match_index);
+		expect(qf.map((m) => m.status)).toEqual([
+			"complete",
+			"complete",
+			"pending",
+			"pending",
+		]);
+	});
+
+	it("mid-quarterfinal in a 16-bracket plays Round 1 and stops in the Quarterfinal", () => {
+		const plan = planSeededTournament(
+			{ slug: "qf16", qualifiers: 16, fill: "mid-quarterfinal" },
+			idFactory(),
+		);
+		const champRounds = plan.rounds
+			.filter((r) => r.phase === "championship")
+			.sort((a, b) => a.round_number - b.round_number);
+		expect(champRounds.map((r) => r.status)).toEqual([
+			"complete",
+			"in_progress",
+		]);
+		const qf = plan.matches.filter(
+			(m) => m.round_id === champRounds[1].round_id,
+		);
+		expect(qf).toHaveLength(4);
+		expect(qf.filter((m) => m.status === "pending")).toHaveLength(2);
+	});
+
+	it("mid-quarterfinal refuses a bracket without a Quarterfinal", () => {
+		expect(() =>
+			planSeededTournament(
+				{ slug: "small", qualifiers: 4, fill: "mid-quarterfinal" },
+				idFactory(),
+			),
+		).toThrow(/qualifiers must be ≥ 5/);
+	});
+
+	it("predictions refuse a fill that stops before the championship", () => {
+		expect(() =>
+			planSeededTournament(
+				{ slug: "early", fill: "swiss-done", predictions: true },
+				idFactory(),
+			),
+		).toThrow(/reaches the championship/);
+	});
+
+	it("writes no picks and locks nothing without predictions", () => {
+		const plan = planSeededTournament(
+			{ slug: "none", qualifiers: 8, fill: "mid-quarterfinal" },
+			idFactory(),
+		);
+		expect(plan.predictions).toEqual([]);
+		expect(plan.championPredictions).toEqual([]);
+		expect(plan.matches.some((m) => m.prediction_locked)).toBe(false);
+	});
+
+	describe("predictions", () => {
+		const plan = planSeededTournament(
+			{
+				slug: "picks",
+				qualifiers: 8,
+				fill: "mid-quarterfinal",
+				predictions: true,
+			},
+			idFactory(),
+		);
+		const slotById = new Map(plan.slots.map((s) => [s.slot_id, s]));
+		const matchById = new Map(plan.matches.map((m) => [m.match_id, m]));
+		const champMatches = matchesOfPhase(plan, "championship");
+		const fixtureUserIds = new Set(plan.users.map((u) => u.user_id));
+
+		it("picks a seat of a real championship match the picker doesn't play", () => {
+			expect(plan.predictions.length).toBeGreaterThan(0);
+			const champMatchIds = new Set(champMatches.map((m) => m.match_id));
+			for (const p of plan.predictions) {
+				const m = matchById.get(p.match_id)!;
+				expect(champMatchIds.has(m.match_id)).toBe(true);
+				expect(m.slot_b_id).not.toBeNull();
+				expect([m.slot_a_id, m.slot_b_id]).toContain(p.picked_slot_id);
+				expect(fixtureUserIds.has(p.user_id)).toBe(true);
+				const a = slotById.get(m.slot_a_id)!;
+				const b = slotById.get(m.slot_b_id!)!;
+				expect([a.user_id, b.user_id]).not.toContain(p.user_id);
+			}
+		});
+
+		it("records the seats' occupants on each pick", () => {
+			for (const p of plan.predictions) {
+				const m = matchById.get(p.match_id)!;
+				const a = slotById.get(m.slot_a_id)!;
+				const b = slotById.get(m.slot_b_id!)!;
+				expect(p.slot_a_user_id).toBe(a.user_id);
+				expect(p.slot_a_username).toBe(a.discord_username);
+				expect(p.slot_b_user_id).toBe(b.user_id);
+				expect(p.slot_b_username).toBe(b.discord_username);
+			}
+		});
+
+		it("holds right and wrong picks on decided matches and picks on pending ones", () => {
+			const outcomes = new Set<string>();
+			for (const p of plan.predictions) {
+				const m = matchById.get(p.match_id)!;
+				if (m.status === "pending") outcomes.add("pending");
+				else
+					outcomes.add(
+						m.winner_slot_id === p.picked_slot_id ? "right" : "wrong",
+					);
+			}
+			expect([...outcomes].sort()).toEqual(["pending", "right", "wrong"]);
+		});
+
+		it("picks championship seats as champion, with their occupants", () => {
+			expect(plan.championPredictions.length).toBeGreaterThan(0);
+			for (const c of plan.championPredictions) {
+				const s = slotById.get(c.picked_slot_id)!;
+				expect(s.phase).toBe("championship");
+				expect(c.picked_user_id).toBe(s.user_id);
+				expect(c.picked_username).toBe(s.discord_username);
+				expect(fixtureUserIds.has(c.user_id)).toBe(true);
+			}
+		});
+
+		it("locks every pending championship match but the last", () => {
+			const pending = champMatches
+				.filter((m) => m.status === "pending")
+				.sort((a, b) => a.match_number! - b.match_number!);
+			expect(pending.map((m) => m.prediction_locked)).toEqual([true, false]);
+			const lockedElsewhere = plan.matches.filter(
+				(m) => m.prediction_locked && m.status !== "pending",
+			);
+			expect(lockedElsewhere).toEqual([]);
+		});
+	});
+
 	it("numbers matches densely in canonical order, byes unnumbered, swiss before championship", () => {
 		const plan = planSeededTournament(
 			{
