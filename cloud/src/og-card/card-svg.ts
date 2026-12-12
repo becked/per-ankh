@@ -359,15 +359,13 @@ function vpChart(
 		1,
 		totalTurns > 0 ? totalTurns : Math.max(...all.map(([turn]) => turn)),
 	);
-	const yMax = Math.max(1, ...all.map(([, v]) => v ?? 0));
+	const yMax = Math.max(1, ...all.map(([, v]) => v));
 	return series
 		.filter((s) => s.points.length > 0)
 		.map(
 			(s) =>
 				`<polyline points="${polyline(
-					s.points.map(([turn, v]) =>
-						project(plot, 0, xMax, 0, yMax, turn, v ?? 0),
-					),
+					s.points.map(([turn, v]) => project(plot, 0, xMax, 0, yMax, turn, v)),
 				)}" fill="none" stroke="${s.color}" stroke-width="${SERIES_STROKE}" stroke-linejoin="round" stroke-linecap="round"/>`,
 		)
 		.join("");

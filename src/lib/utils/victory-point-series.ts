@@ -28,10 +28,10 @@
  * value of its last point replaced by `endStateTotal`. Returned unchanged
  * when there is no total to substitute, or no point to carry it.
  */
-export function withEndStateTotal(
-	data: Array<[number, number | null]>,
+export function withEndStateTotal<V extends number | null>(
+	data: Array<[number, V]>,
 	endStateTotal: number | null | undefined,
-): Array<[number, number | null]> {
+): Array<[number, V | number]> {
 	if (endStateTotal == null || data.length === 0) return data;
 	const [turn] = data[data.length - 1];
 	return [...data.slice(0, -1), [turn, endStateTotal]];
@@ -46,12 +46,9 @@ export function withEndStateTotal(
 export function vpSparklineData(
 	samples: Array<[number, number | null]>,
 	endStateTotal: number | null | undefined,
-): Array<[number, number | null]> {
+): Array<[number, number]> {
 	return withEndStateTotal(
-		samples.map(([turn, points]): [number, number | null] => [
-			turn,
-			points ?? 0,
-		]),
+		samples.map(([turn, points]): [number, number] => [turn, points ?? 0]),
 		endStateTotal,
 	);
 }

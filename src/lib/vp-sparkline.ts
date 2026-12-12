@@ -44,7 +44,7 @@ export function vpSparklineOption(
 			formatter: (params: unknown) => {
 				const arr = params as Array<{
 					seriesName: string;
-					value: [number, number | null];
+					value: [number, number];
 					color: string;
 				}>;
 				if (!arr.length) return "";
