@@ -6,12 +6,12 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 
 ### What the user sees
 
-- **Source:** what you're asking about. There are 10, in 6 groups:
+- **Source:** what you're asking about. There are 11, in 6 groups:
   - Games and players: Games, Players.
   - Leaders and families: Family cities, Leaders.
   - Techs and laws: Laws adopted, Techs researched.
   - Turn by turn: Per-turn series.
-  - Units: Units produced.
+  - Units: Mercenary events, Units produced.
   - Wonders: Wonders available, Wonders built.
 - **Measure:** the number to compute, such as Matches, Matches won, Average final points or Earliest turn researched.
 - **Groupings:** up to 3 ways to split the rows, such as Nation, Map size or Player.

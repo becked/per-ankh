@@ -39,7 +39,7 @@ async function upload(
 
 async function rowsOf(gameId: string) {
 	const rows = await env.SHARE_DB.prepare(
-		`SELECT player_index, event, slot, turn, taken, unit_type, unit_class, units
+		`SELECT player_index, event, slot, turn, taken, unit_type, units
 		   FROM mercenary_events
 		  WHERE game_id = ?
 		  ORDER BY player_index, event, slot`,
@@ -102,7 +102,6 @@ describe("mercenary_events indexing", () => {
 				turn: 31,
 				taken: 1,
 				unit_type: "UNIT_CHARIOT",
-				unit_class: null,
 				units: 1,
 			},
 			{
@@ -112,7 +111,6 @@ describe("mercenary_events indexing", () => {
 				turn: 44,
 				taken: 1,
 				unit_type: "UNIT_HORSE_ARCHER",
-				unit_class: null,
 				units: 1,
 			},
 			{
@@ -122,7 +120,6 @@ describe("mercenary_events indexing", () => {
 				turn: 44,
 				taken: 1,
 				unit_type: "UNIT_HORSEMAN",
-				unit_class: null,
 				units: 1,
 			},
 			{
@@ -132,7 +129,6 @@ describe("mercenary_events indexing", () => {
 				turn: 60,
 				taken: 0,
 				unit_type: null,
-				unit_class: "BONUSUNITCLASS_POLEARM_INFANTRY",
 				units: 0,
 			},
 		];
@@ -147,8 +143,8 @@ describe("mercenary_events indexing", () => {
 			.run();
 		await env.SHARE_DB.prepare(
 			`INSERT INTO mercenary_events
-			   (game_id, player_index, event, slot, turn, taken, unit_type, unit_class, units)
-			 VALUES (?, 1, 'EVENTSTORY_MERCENARY_ARCHER', 0, 5, 0, 'UNIT_ARCHER', NULL, 0)`,
+			   (game_id, player_index, event, slot, turn, taken, unit_type, units)
+			 VALUES (?, 1, 'EVENTSTORY_MERCENARY_ARCHER', 0, 5, 0, 'UNIT_ARCHER', 0)`,
 		)
 			.bind(gameId)
 			.run();

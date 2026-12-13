@@ -223,10 +223,10 @@ const LEADER_REIGN_COLS = 5; // game_id, player_index, character_xml_id, archety
 const LEADER_REIGN_ROWS_PER_INSERT = Math.floor(
 	D1_MAX_PARAMS / LEADER_REIGN_COLS,
 ); // 19
-const MERCENARY_EVENT_COLS = 9; // game_id, player_index, event, slot, turn, taken, unit_type, unit_class, units
+const MERCENARY_EVENT_COLS = 8; // game_id, player_index, event, slot, turn, taken, unit_type, units
 const MERCENARY_EVENT_ROWS_PER_INSERT = Math.floor(
 	D1_MAX_PARAMS / MERCENARY_EVENT_COLS,
-); // 11
+); // 12
 
 // ---------- Rate limit checks (D1 events table) ----------
 
@@ -1270,9 +1270,10 @@ function buildPlayerAchievementStatements(
 // accept options, which deriveMercenaryEvents emits as one row per option in
 // the event's option order. `slot` numbers a seat's rows of one event from 0,
 // which keeps those apart in the primary key. A blob below 2.35.0 carries no
-// array and writes no rows.
+// array and writes no rows. The blob's `unit_class` is not projected, because
+// no query reads it. The rail tooltip reads it from the blob.
 //
-// Nine columns, so MERCENARY_EVENT_ROWS_PER_INSERT is the chunk.
+// Eight columns, so MERCENARY_EVENT_ROWS_PER_INSERT is the chunk.
 function buildMercenaryEventStatements(
 	db: QueryableD1,
 	gameId: string,
@@ -1284,7 +1285,6 @@ function buildMercenaryEventStatements(
 		turn: number;
 		taken: boolean;
 		unit_type: string | null;
-		unit_class: string | null;
 		units: number;
 	}>;
 	if (offered.length === 0) return [];
@@ -1305,7 +1305,6 @@ function buildMercenaryEventStatements(
 		"turn",
 		"taken",
 		"unit_type",
-		"unit_class",
 		"units",
 	];
 	const statements: D1PreparedStatement[] = [];
@@ -1322,7 +1321,6 @@ function buildMercenaryEventStatements(
 				m.turn,
 				m.taken ? 1 : 0,
 				m.unit_type,
-				m.unit_class,
 				m.units,
 			);
 		}

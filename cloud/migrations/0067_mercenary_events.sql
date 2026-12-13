@@ -34,7 +34,6 @@ CREATE TABLE mercenary_events (
     turn INTEGER NOT NULL,
     taken INTEGER NOT NULL,     -- 0 or 1
     unit_type TEXT,             -- UNIT_*, null for a class grant or an unresolved offer
-    unit_class TEXT,            -- BONUSUNITCLASS_*, null otherwise
     units INTEGER NOT NULL,     -- units one take granted; 0 when not taken
     PRIMARY KEY (game_id, player_index, event, slot)
 );
