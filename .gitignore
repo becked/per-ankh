@@ -97,6 +97,11 @@ test-data/guides/*
 # it stays local.
 /docs/ux-review/
 
+# The walkthrough video and its stills (`./per-ankh walkthrough`). Each run
+# regenerates them, and they stay local. Leading slash for the reason
+# /screenshot/ has one: scripts/walkthrough/ is tracked.
+/walkthrough/
+
 # Game asset reference checkout (XML, source, graphics) — read by
 # scripts/bake-improvements.ts at bake time. Local-only; not committed.
 # No trailing slash, so it still matches when Reference is a symlink into

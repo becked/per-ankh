@@ -28,7 +28,7 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 // than walking the list one process at a time.
 const PROBE_BATCH = 10;
 
-interface GameRow {
+export interface GameRow {
 	game_id: string;
 	user_id: string;
 }
@@ -67,10 +67,10 @@ async function hasBlob(gameId: string): Promise<boolean> {
 // when none of them has one; what that means is the caller's to decide.
 // `purpose` names the search in its log lines, since the walked game and the
 // screenshots game are probed at the same time.
-async function firstWithBlob(
-	candidates: GameRow[],
+export async function firstWithBlob<T extends GameRow>(
+	candidates: T[],
 	purpose: string,
-): Promise<GameRow | null> {
+): Promise<T | null> {
 	for (let i = 0; i < candidates.length; i += PROBE_BATCH) {
 		const batch = candidates.slice(i, i + PROBE_BATCH);
 		const present = await Promise.all(batch.map((r) => hasBlob(r.game_id)));
