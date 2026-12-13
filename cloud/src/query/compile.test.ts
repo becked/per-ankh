@@ -494,9 +494,8 @@ describe("the mercenary events source", () => {
 	});
 });
 
-// The three questions issue #272 sets as the acceptance test, over the nine
-// game-derived tables D1 projects — `player_units_produced` (migration 0057)
-// being the ninth, added for Q3.
+// These are the three questions issue #272 sets as the acceptance test.
+// Migration 0057 added `player_units_produced` for Q3.
 describe("the issue's acceptance questions", () => {
 	it("Q1 — which players in tournament X built the Pyramids", () => {
 		const { sql, binds } = compile(

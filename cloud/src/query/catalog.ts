@@ -1171,7 +1171,10 @@ const SOURCE_DEFS: QuerySource[] = [
 			{
 				// Over the first row of each offer only. The rows of an offer
 				// with two options taken share its turn, and averaging both
-				// would count that offer twice. AVG skips the NULLs.
+				// would count that offer twice. AVG skips the NULLs. Under a
+				// Unit grouping or filter, the group of the second option's
+				// unit leaves that offer out, while Mercenary offers counts it
+				// there.
 				key: "avg_mercenary_turn",
 				label: "Average turn",
 				reach: "source",

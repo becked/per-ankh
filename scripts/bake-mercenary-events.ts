@@ -66,6 +66,7 @@ import { format as prettierFormat, resolveConfig } from "prettier";
 
 import { loadEnglishText, loadSplitTable } from "./lib/reference-xml.js";
 import { resolveTextMarkup } from "./lib/text-markup.js";
+import { asArray } from "../src/lib/parser/parse-xml.js";
 import { formatEnum } from "../src/lib/utils/formatting.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -74,8 +75,6 @@ const OUT_TS = resolve(REPO_ROOT, "src/lib/generated/mercenary-events.ts");
 
 // fast-xml-parser yields one child as a bare value and several as an array.
 type OneOrMany<T> = T | T[] | undefined;
-const asList = <T>(x: OneOrMany<T>): T[] =>
-	x == null ? [] : Array.isArray(x) ? x : [x];
 
 // With attributes kept, an element that has one reads as `{ "#text", "@_…" }`.
 type XmlText = string | { "#text"?: string };
@@ -86,7 +85,7 @@ interface ZValueList {
 	zValue?: OneOrMany<XmlText>;
 }
 const zValues = (list: ZValueList | "" | undefined): string[] =>
-	list ? asList(list.zValue).map((v) => textOf(v).trim()) : [];
+	list ? asArray(list.zValue).map((v) => textOf(v).trim()) : [];
 
 interface Pair {
 	zIndex?: string;
@@ -98,7 +97,7 @@ interface PairList {
 	Pair?: OneOrMany<Pair>;
 }
 const pairs = (list: PairList | "" | undefined): Pair[] =>
-	list ? asList(list.Pair) : [];
+	list ? asArray(list.Pair) : [];
 
 interface InlineOption {
 	aeBonuses?: ZValueList | "";
@@ -194,11 +193,11 @@ async function main(): Promise<void> {
 			}));
 		}
 		const aliases = new Map<string, number>();
-		asList(story.Subjects?.Subject).forEach((s, i) => {
+		asArray(story.Subjects?.Subject).forEach((s, i) => {
 			if (s["@_alias"]) aliases.set(s["@_alias"], i);
 		});
 		const prefix = zType.replace("EVENTSTORY", "EVENTOPTION");
-		return asList(story.EventOptions?.EventOption).map((eo, n) => {
+		return asArray(story.EventOptions?.EventOption).map((eo, n) => {
 			const option = `${prefix}_${n}`;
 			const direct = zValues(eo.aeBonuses);
 			if (direct.length > 0) {
@@ -227,7 +226,7 @@ async function main(): Promise<void> {
 	function subjectsOf(story: StoryEntry): string[] {
 		const listed = zValues(story.aeSubjects);
 		if (listed.length > 0) return listed;
-		return asList(story.Subjects?.Subject).map((s) => textOf(s.Type).trim());
+		return asArray(story.Subjects?.Subject).map((s) => textOf(s.Type).trim());
 	}
 
 	const linkText = (zType: string, form: number): string | null =>
