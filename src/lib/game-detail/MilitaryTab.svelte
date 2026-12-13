@@ -3,7 +3,11 @@
 	import type { PlayerUnitProduced } from "$lib/types/PlayerUnitProduced";
 	import type { LawAdoptionHistory } from "$lib/types/LawAdoptionHistory";
 	import type { TechDiscoveryHistory } from "$lib/types/TechDiscoveryHistory";
-	import type { CharacterInfo, UnitInfo } from "$lib/parser/types";
+	import type {
+		CharacterInfo,
+		MercenaryEventInfo,
+		UnitInfo,
+	} from "$lib/parser/types";
 	import type { ChartOption, ECharts } from "$lib/echarts";
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import Chart from "$lib/Chart.svelte";
@@ -25,6 +29,7 @@
 		tooltipHeading,
 	} from "$lib/config";
 	import { LAW_TO_CLASS } from "$lib/generated/law-classes";
+	import { MERCENARY_EVENTS } from "$lib/generated/mercenary-events";
 	import { TECH_BONUS_UNITS, UNIT_STATS } from "$lib/generated/unit-stats";
 	import SpriteIcon from "./SpriteIcon.svelte";
 	import EventRail, {
@@ -71,6 +76,7 @@
 		characters = [],
 		lawAdoptionHistory = [],
 		techDiscoveryHistory = [],
+		mercenaryEvents = [],
 		leadPlayerId = null,
 		chartFilter = $bindable<Record<string, boolean>>({}),
 		tableState = $bindable<TableState>({
@@ -87,6 +93,7 @@
 		characters?: CharacterInfo[];
 		lawAdoptionHistory?: LawAdoptionHistory[];
 		techDiscoveryHistory?: TechDiscoveryHistory[];
+		mercenaryEvents?: MercenaryEventInfo[];
 		// The seat to lead with — resolved by `leadPlayerId` (helpers.ts).
 		leadPlayerId?: number | null;
 		chartFilter?: Record<string, boolean>;
@@ -226,9 +233,10 @@
 
 	// ─── Annotation layer ─────────────────────────────────────────────
 	// The military-power chart stays a clean single plot; game-event annotations
-	// (leader successions, law changes, unit-tech unlocks) render as an
-	// <EventRail> below it — one tinted band per nation, one row per event kind,
-	// each marker at its event's true turn-x on the live chart.
+	// (leader successions, law changes, unit-tech unlocks, units granted
+	// outright) render as an <EventRail> below it — one tinted band per nation,
+	// one row per event kind, each marker at its event's true turn-x on the live
+	// chart.
 
 	// Turn range of the plot's value x-axis (min/max in militaryChartOption).
 	const axisTurns = $derived<number[]>(
@@ -292,7 +300,8 @@
 	}
 
 	// Per-player event rail: leader successions (incl. the starting ruler), law
-	// changes, and unit-tech unlocks. Each event's marker x is convertToPixel(turn)
+	// changes, unit-tech unlocks, and units granted outright (bonus cards and
+	// mercenaries taken). Each event's marker x is convertToPixel(turn)
 	// on the live chart, laid out in a horizontal per-nation band below the plot.
 	// A rail marker plus this tab's row kind — everything else (turn,
 	// icon, color, tooltipHtml) is EventRail's shared marker shape.
@@ -361,6 +370,31 @@
 			tooltipHeading(`${techName(tech)} · ${turnLabel(turn)}`, color) +
 			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">Bonus card</div>` +
 			granted.map((u) => unitTooltipLine(u, u.count)).join("") +
+			`</div>`
+		);
+	}
+
+	// Tooltip for a mercenary marker: the event's title, then the units taken.
+	// A unit-class grant names the class, because the save does not record
+	// which unit the game resolved it to.
+	function mercenaryEventTooltip(m: MercenaryEventInfo, color: string): string {
+		const title =
+			MERCENARY_EVENTS[m.event]?.title ?? formatEnum(m.event, "EVENTSTORY_");
+		const line = m.unit_type
+			? unitTooltipLine(
+					{
+						unitType: m.unit_type,
+						strength: UNIT_STATS[m.unit_type]?.strength ?? 0,
+						naval: UNIT_STATS[m.unit_type]?.naval ?? false,
+					},
+					m.units,
+				)
+			: `<div style="color:${TOOLTIP_TEXT}">${m.units}× ${formatEnum(m.unit_class ?? "", "BONUSUNITCLASS_")}</div>`;
+		return (
+			`<div style="font-size:12px;line-height:1.55">` +
+			tooltipHeading(`${title} · ${turnLabel(m.turn)}`, color) +
+			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">Mercenary</div>` +
+			line +
 			`</div>`
 		);
 	}
@@ -452,8 +486,9 @@
 							iconCategory: "units",
 							iconValue: granted[0].unitType,
 							glyph: true,
-							// Gold glow to set bonus-card grants apart from ordinary
-							// unit-tech unlocks on the shared tech row.
+							// Gold glow for units granted outright, which sets them
+							// apart from ordinary unit-tech unlocks on the shared
+							// tech row. Mercenaries taken below are gold too.
 							gold: true,
 							color,
 							tooltipHtml: bonusEventTooltip(
@@ -491,6 +526,24 @@
 						tooltipHtml: techEventTooltip(d.tech_name, d.turn, unlocked, color),
 					});
 				}
+			}
+
+			// Mercenaries taken, on the tech row beside the bonus-card grants,
+			// and gold like them: both are units granted outright. An offer not
+			// taken is not drawn here. A unit-class grant has no unit, so its
+			// marker is the rail's coloured dot.
+			for (const m of mercenaryEvents) {
+				if (m.player_xml_id !== player.player_id || !m.taken) continue;
+				events.push({
+					kind: "tech",
+					turn: m.turn,
+					iconCategory: "units",
+					iconValue: m.unit_type,
+					glyph: true,
+					gold: true,
+					color,
+					tooltipHtml: mercenaryEventTooltip(m, color),
+				});
 			}
 
 			events.sort((a, b) => a.turn - b.turn);

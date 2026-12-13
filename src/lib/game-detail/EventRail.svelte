@@ -6,9 +6,9 @@
 	// `label` renders a small text chip instead of either (the Techs rail's
 	// knowledge shifts, "N→C"). `glyph` renders the unit flag-glyph variant
 	// (units category only). `gold` gives the marker a gold glow (the app's
-	// gold accent) — the bonus-card highlight on the Military rail; propagated
-	// across a proximity merge so a cluster stays gold when any of its markers
-	// is a bonus card.
+	// gold accent) — on the Military rail, units granted outright by a bonus
+	// card or a mercenary event; propagated across a proximity merge so a
+	// cluster stays gold when any of its markers is one.
 	export type RailMarker = {
 		turn: number;
 		iconCategory: SpriteCategory;
@@ -77,7 +77,7 @@
 	// (markers are 14px, centered on their turn) so near-overlapping icons
 	// collapse into one — the first marker's icon/turn is kept and the rest are
 	// concatenated into its tooltip. The kept marker's `gold` flag is OR'd with
-	// the merged ones, so a bonus-card highlight survives collapsing into an
+	// the merged ones, so a granted-units highlight survives collapsing into an
 	// adjacent unlock. This must run on pixel positions, not turn
 	// gaps: whether two events overlap depends on the live chart width (a turn gap
 	// that's clear on a 40-turn game collides on a 200-turn one), so it recomputes
