@@ -423,34 +423,42 @@ function planToInserts(plan: SeedPlan): string[] {
 
 	const inserts = [tournament, users, slots, rounds, matches];
 
-	// The planner leaves both prediction lists empty without --predictions, and
-	// an INSERT needs at least one row.
-	if (plan.predictions.length > 0) {
-		inserts.push(`INSERT INTO tournament_predictions
+	// D1 refuses a statement over 100 KB (SQLITE_TOOBIG), and a fixture with a
+	// large bracket writes hundreds of match picks. So the picks go in as one
+	// INSERT per 200 rows, still inside the one batch. No rows gives no
+	// statement, as an INSERT needs at least one row.
+	const chunkedInsert = (head: string, rows: string[]): string[] => {
+		const out: string[] = [];
+		for (let i = 0; i < rows.length; i += 200) {
+			out.push(`${head} VALUES ${rows.slice(i, i + 200).join(", ")}`);
+		}
+		return out;
+	};
+
+	inserts.push(
+		...chunkedInsert(
+			`INSERT INTO tournament_predictions
 		(match_id, user_id, tournament_id, picked_slot_id, slot_a_user_id,
-		 slot_a_username, slot_b_user_id, slot_b_username)
-		VALUES ${plan.predictions
-			.map(
+		 slot_a_username, slot_b_user_id, slot_b_username)`,
+			plan.predictions.map(
 				(p) =>
 					`(${str(p.match_id)}, ${str(p.user_id)}, ${str(t.tournament_id)}, ` +
 					`${str(p.picked_slot_id)}, ${str(p.slot_a_user_id)}, ` +
 					`${str(p.slot_a_username)}, ${str(p.slot_b_user_id)}, ` +
 					`${str(p.slot_b_username)})`,
-			)
-			.join(", ")}`);
-	}
-	if (plan.championPredictions.length > 0) {
-		inserts.push(`INSERT INTO tournament_champion_predictions
-		(tournament_id, user_id, picked_slot_id, picked_user_id, picked_username)
-		VALUES ${plan.championPredictions
-			.map(
+			),
+		),
+		...chunkedInsert(
+			`INSERT INTO tournament_champion_predictions
+		(tournament_id, user_id, picked_slot_id, picked_user_id, picked_username)`,
+			plan.championPredictions.map(
 				(c) =>
 					`(${str(t.tournament_id)}, ${str(c.user_id)}, ` +
 					`${str(c.picked_slot_id)}, ${str(c.picked_user_id)}, ` +
 					`${str(c.picked_username)})`,
-			)
-			.join(", ")}`);
-	}
+			),
+		),
+	);
 
 	return inserts;
 }
