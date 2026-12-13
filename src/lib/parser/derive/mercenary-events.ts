@@ -22,6 +22,16 @@
 // sets, in the event's option order, or one row not taken when none is. Not
 // taken covers a declined offer and an event that fired on the save's last
 // turn with the choice still pending. Every seat gets rows, AI included.
+//
+// A seat that took the same accept option more than once still has one row,
+// with the units of one take and the last firing turn. One seat across
+// test-data/saves/ took Mercenary Axemen three times. `Player.doBonus`
+// (PlayerBonus.cs:5030) calls `incrementBonusCount`, so `<BonusCount>` counts
+// each run of a bonus. The derivation does not read that count. The count is
+// per bonus. A bonus can run for more than one option:
+// BONUS_EVENTOPTION_MERCENARY_HORSEMAN runs for EVENTOPTION_MERCENARY_HORSEMAN
+// and EVENTOPTION_RAID_MERCENARIES_1. So a count does not always say which
+// option ran.
 
 import { MERCENARY_EVENTS } from "../../generated/mercenary-events.js";
 import type { EventOptionChosen, EventStory } from "../parsers/events.js";

@@ -26,9 +26,10 @@
 // Several pairs on one subject become one container bonus whose `aeBonuses`
 // are those bonuses (`InfoEventOption.ReadNewSyntax`, InfoBase.cs:2469).
 //
-// UNIT CLASS. An `aiBonusUnits` grant names a BONUSUNITCLASS_*, which
-// `getBonusUnitType` resolves when the event fires. The save does not record
-// the unit, so such an option carries the class and a null unit.
+// UNIT CLASS. An `aiBonusUnits` grant names a BONUSUNITCLASS_*.
+// `Player.doBonus` (PlayerBonus.cs:8842) resolves it to a unit with
+// `getBonusUnitType` when the player chooses the option. The save does not
+// record the unit, so such an option carries the class and a null unit.
 //
 // TITLES. A title can carry link(ZTYPE[,N]) markup ("link(CONCEPT_MERCENARY)
 // link(UNIT_CHARIOT,2)"), resolved by resolveTextMarkup as the goal names
@@ -154,7 +155,7 @@ async function main(): Promise<void> {
 	]);
 
 	// The mercenary grants a bonus makes, following nested `aeBonuses` as
-	// `Player.doBonus` does.
+	// `Player.doBonus` (PlayerBonus.cs:4960) does.
 	function grantsOf(bonus: string, seen = new Set<string>()): Grant[] {
 		const entry = bonuses.get(bonus);
 		if (!entry || seen.has(bonus)) return [];
@@ -301,8 +302,8 @@ async function main(): Promise<void> {
 		"// bonus flagged <bMercenaryUnit>, keyed by its zType. `title` is the English",
 		"// title, which several events share. `options` are its accept options, in the",
 		"// story's option order: the unit granted (`unit_type`), or the BONUSUNITCLASS_*",
-		"// the game resolves to a unit when the event fires (`unit_class`), and how",
-		"// many (`units`).",
+		"// the game resolves to a unit when the player chooses the option",
+		"// (`unit_class`), and how many (`units`).",
 		"",
 		"export interface MercenaryAcceptOption {",
 		"\toption: string;",

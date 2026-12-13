@@ -1130,8 +1130,9 @@ const SOURCE_DEFS: QuerySource[] = [
 			},
 			{
 				// NULL for a grant of a unit class, which the game resolves to a
-				// unit when the event fires and the save does not record, and for
-				// an offer not taken whose event has more than one accept option.
+				// unit when the player chooses the option and the save does not
+				// record, and for an offer not taken whose event has more than
+				// one accept option.
 				key: "mercenary_unit",
 				label: "Unit",
 				reach: "source",
@@ -1161,7 +1162,9 @@ const SOURCE_DEFS: QuerySource[] = [
 			{
 				// Summed over one upload per match (needsOneUploadPerMatch), as
 				// `units_produced` is, so a match is what one contributing row
-				// belongs to.
+				// belongs to. A seat that took the same accept option more than
+				// once adds the units of one take
+				// (src/lib/parser/derive/mercenary-events.ts).
 				key: "mercenary_units_taken",
 				label: "Mercenary units taken",
 				reach: "source",

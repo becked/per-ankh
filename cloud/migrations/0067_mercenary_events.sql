@@ -16,10 +16,11 @@
 -- two of the 160 (seat, event) pairs across test-data/saves/ did, and each
 -- gets one row per option. `slot` numbers a seat's rows of one event from 0,
 -- in the event's option order, which is what keeps those rows apart in the
--- primary key.
+-- primary key. A seat that took the same accept option more than once still
+-- has one row, with the units of one take.
 --
 -- Over test-data/saves/: 162 rows over 102 seats in 68 of the 100 saves, 130
--- taken and 32 not, 133 units granted.
+-- taken and 32 not, with 133 units in the taken rows.
 --
 -- Rows for every seat, AI included, like player_units_produced. Shape
 -- precedent: player_units_produced (migration 0057), and the secondary index
@@ -34,7 +35,7 @@ CREATE TABLE mercenary_events (
     taken INTEGER NOT NULL,     -- 0 or 1
     unit_type TEXT,             -- UNIT_*, null for a class grant or an unresolved offer
     unit_class TEXT,            -- BONUSUNITCLASS_*, null otherwise
-    units INTEGER NOT NULL,     -- units granted; 0 when not taken
+    units INTEGER NOT NULL,     -- units one take granted; 0 when not taken
     PRIMARY KEY (game_id, player_index, event, slot)
 );
 

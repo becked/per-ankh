@@ -6,8 +6,8 @@
 // bonus flagged <bMercenaryUnit>, keyed by its zType. `title` is the English
 // title, which several events share. `options` are its accept options, in the
 // story's option order: the unit granted (`unit_type`), or the BONUSUNITCLASS_*
-// the game resolves to a unit when the event fires (`unit_class`), and how
-// many (`units`).
+// the game resolves to a unit when the player chooses the option
+// (`unit_class`), and how many (`units`).
 
 export interface MercenaryAcceptOption {
 	option: string;
