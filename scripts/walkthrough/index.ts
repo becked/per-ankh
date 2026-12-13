@@ -1,8 +1,9 @@
 // `./per-ankh walkthrough` — record a short walkthrough video of the app
 // from the storyboard in ./storyboard.ts, against the running dev server, and
 // assemble it with ffmpeg into walkthrough/per-ankh-walkthrough.mp4, with a
-// music track under it when --music names one. The title and end cards are drawn on a page of the app and screenshotted, so
-// they use its CSS (./cards.ts). The first and last frame of every clip go to
+// music track under it when --music names one. The title and end cards are
+// drawn on a page of the app and screenshotted, so they use its CSS
+// (./cards.ts). The first and last frame of every clip go to
 // walkthrough/stills/.
 //
 // The video is recorded signed in as the site owner, the local
@@ -121,7 +122,8 @@ function printHelp(): void {
 			"                      with the most matches that link a game)",
 			"  --music FILE        Put this audio file under the video, faded in",
 			"                      and out and normalised in loudness. A track",
-			"                      shorter than the video leaves the rest silent.",
+			"                      that ends before the video does leaves the rest",
+			"                      silent.",
 			"  --music-start SECONDS",
 			"                      The second of the track the video starts at",
 			"                      (default: 0)",

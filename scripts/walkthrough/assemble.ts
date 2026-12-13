@@ -112,40 +112,56 @@ export async function requireAacEncoder(): Promise<void> {
 	}
 }
 
+// What ffprobe reads of `file`: its length in seconds and how many audio
+// streams it holds. A relative `file` is named from `cwd`.
+async function probe(
+	file: string,
+	cwd?: string,
+): Promise<{ seconds: number; audioStreams: number }> {
+	const { code, stdout, stderr } = await runCaptured(
+		"ffprobe",
+		[
+			"-v",
+			"error",
+			"-show_entries",
+			"stream=codec_type:format=duration",
+			"-of",
+			"json",
+			file,
+		],
+		{ cwd },
+	);
+	if (code !== 0) {
+		throw new Error(`ffprobe failed on ${file}: ${stderr.trim()}`);
+	}
+	const out = JSON.parse(stdout) as {
+		streams?: { codec_type?: string }[];
+		format?: { duration?: string };
+	};
+	const seconds = Number(out.format?.duration);
+	if (!Number.isFinite(seconds)) {
+		throw new Error(`ffprobe read no duration for ${file}.`);
+	}
+	const streams = out.streams ?? [];
+	return {
+		seconds,
+		audioStreams: streams.filter((s) => s.codec_type === "audio").length,
+	};
+}
+
 // The length in seconds of the music track at `file` (absolute). Read before
 // anything is recorded, so a file ffprobe cannot read, or one with no audio,
 // fails before the take.
 export async function musicLength(file: string): Promise<number> {
-	const { code, stdout, stderr } = await runCaptured("ffprobe", [
-		"-v",
-		"error",
-		"-select_streams",
-		"a",
-		"-show_entries",
-		"stream=index:format=duration",
-		"-of",
-		"json",
-		file,
-	]);
-	if (code !== 0) {
-		throw new Error(`ffprobe failed on ${file}: ${stderr.trim()}`);
-	}
-	const probe = JSON.parse(stdout) as {
-		streams?: unknown[];
-		format?: { duration?: string };
-	};
-	if ((probe.streams ?? []).length === 0) {
-		throw new Error(`${file} has no audio stream.`);
-	}
-	const seconds = Number(probe.format?.duration);
-	if (!Number.isFinite(seconds)) {
-		throw new Error(`ffprobe read no duration for ${file}.`);
-	}
+	const { seconds, audioStreams } = await probe(file);
+	if (audioStreams === 0) throw new Error(`${file} has no audio stream.`);
 	return seconds;
 }
 
 // Checks that ffprobe is on PATH, before anything is recorded, for the same
-// reason as pickEncoder: the join is the first step that runs it.
+// reason as pickEncoder. Without --music, the join is the first step that
+// runs ffprobe. With --music, musicLength runs it earlier, and main runs this
+// check before musicLength.
 export async function requireFfprobe(): Promise<void> {
 	try {
 		await runCaptured("ffprobe", ["-version"]);
@@ -289,27 +305,6 @@ export async function renderCard(
 	return file;
 }
 
-async function duration(workDir: string, file: string): Promise<number> {
-	const { code, stdout, stderr } = await runCaptured(
-		"ffprobe",
-		[
-			"-v",
-			"error",
-			"-show_entries",
-			"format=duration",
-			"-of",
-			"default=noprint_wrappers=1:nokey=1",
-			file,
-		],
-		{ cwd: workDir },
-	);
-	const seconds = Number(stdout.trim());
-	if (code !== 0 || !Number.isFinite(seconds)) {
-		throw new Error(`ffprobe failed on ${file}: ${stderr.trim()}`);
-	}
-	return seconds;
-}
-
 // The music's filter chain, from input `input` to [a]: the track from its
 // start point, cut to the video's length, faded in and out, normalised, and
 // padded with silence to the video's length when it ends first.
@@ -338,7 +333,7 @@ export async function join(
 	music: Music | undefined,
 ): Promise<number> {
 	const lengths: number[] = [];
-	for (const c of clips) lengths.push(await duration(workDir, c.file));
+	for (const c of clips) lengths.push((await probe(c.file, workDir)).seconds);
 
 	const graph: string[] = clips.map(
 		(_, i) => `[${i}:v]settb=AVTB,fps=${FPS},format=yuv420p[v${i}]`,
