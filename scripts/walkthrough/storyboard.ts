@@ -65,8 +65,10 @@ export interface Card {
 export type Entry = Shot | Card;
 
 // The game-detail tabs the montage clicks through, with the caption each one
-// gets. The Leaders trigger renders only when the save has rulers, so the
-// montage skips it when it is absent.
+// gets. The Leaders trigger renders only when the blob records a ruler
+// (hasLeaders). A blob parsed before PARSER_VERSION 2.8.0 records none,
+// because that parser read <BecameLeaderTurn>, a tag the game never writes.
+// The montage skips the tab when its trigger is absent.
 const MONTAGE_TABS: { label: string; caption: string; optional?: boolean }[] = [
 	{
 		label: "Military",

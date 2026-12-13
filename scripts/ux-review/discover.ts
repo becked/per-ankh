@@ -293,6 +293,21 @@ export async function discoverChallengeNumber(): Promise<number | null> {
 	}
 }
 
+// The cookie that carries a session from mintLocalSession. The dev server's
+// two ports share a host and are same-site, so one Lax cookie on the base
+// URL's host reaches both SSR loads and client fetches to the Worker.
+export function sessionCookie(
+	token: string,
+	baseUrl: string,
+): { name: string; value: string; domain: string; path: string } {
+	return {
+		name: "session",
+		value: token,
+		domain: new URL(baseUrl).hostname,
+		path: "/",
+	};
+}
+
 // Mint a session in local KV (the *preview* namespace `wrangler dev --local`
 // binds KV to — kvPut passes --preview for the local target) and
 // return the opaque token. The token value is arbitrary — readSession looks

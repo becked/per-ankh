@@ -36,6 +36,7 @@ import {
 	lookupAdminUserId,
 	lookupAuthUser,
 	mintLocalSession,
+	sessionCookie,
 } from "../ux-review/discover";
 import {
 	type Clip,
@@ -187,16 +188,7 @@ export async function main(argv: string[]): Promise<void> {
 			viewport: VIDEO_SIZE,
 			deviceScaleFactor: 1,
 		});
-		// The dev server's two ports share a host, so one cookie reaches both
-		// SSR loads and client fetches to the Worker.
-		await context.addCookies([
-			{
-				name: "session",
-				value: token,
-				domain: new URL(baseUrl).hostname,
-				path: "/",
-			},
-		]);
+		await context.addCookies([sessionCookie(token, baseUrl)]);
 		info("Drawing the cards");
 		cardImages = await drawCards(
 			context,
