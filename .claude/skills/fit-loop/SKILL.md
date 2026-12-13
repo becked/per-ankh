@@ -20,7 +20,7 @@ Each review round runs in a subagent that starts with no context. The reviewer i
 
 - One commit per round, on the current branch.
 - One comment per round on the PR, when there is one. See [Round record](#round-record).
-- `./per-ankh ux-review` in the review subagent, when the dev server is already running.
+- `./per-ankh ux-review` in the review subagent, when the branch's diff touches a `.svelte` file and the dev server is already running.
 - The edits that fix the round's findings.
 
 It does not approve a push, creating or switching a branch, an amend, a rebase, starting the dev server, writes to local D1, or fixing soft findings and findings already on `origin/main`. The approval ends when the loop stops. The one exception is a stop to ask for a decision: the user's answer resumes the loop.
@@ -50,7 +50,7 @@ It does not approve a push, creating or switching a branch, an amend, a rebase, 
 Spawn a `general-purpose` subagent and wait for it. Don't pass it earlier findings or this session's reasoning. It starts from the code. When it finishes, note its token count and duration for the round record. They are in the `<usage>` block of its completion notification: `subagent_tokens` and `duration_ms`. The spawn result reports neither. Its prompt says:
 
 - Load the `pr-review` skill and follow its protocol in full.
-- For protocol step 3, check the dev server with `curl -s -o /dev/null -w '%{http_code}' http://localhost:1420`. If it answers, run `./per-ankh ux-review` and read the changed surfaces next to their siblings. If it doesn't answer, skip step 3. Never start the dev server.
+- For protocol step 3, list the `.svelte` files in the branch's diff with `git diff --name-only <base>...HEAD -- '*.svelte'`, where `<base>` is the base ref. If it lists none, skip step 3. Otherwise check the dev server with `curl -s -o /dev/null -w '%{http_code}' http://localhost:1420`. If it answers, run `./per-ankh ux-review` and read the changed surfaces next to their siblings. If it doesn't answer, skip step 3. Never start the dev server.
 - The PR number, title and body, or the branch name. The base ref.
 - The SHAs and subjects of the branch's `address the <ordinal> fit review` commits. These are the fix commits that protocol step 2 reads first.
 - The settled list, as decisions the user has made. Don't raise them again.
@@ -65,7 +65,7 @@ Each finding in the output has:
 - `decision: yes` or `decision: no`. A finding is a decision when its fix picks between user-visible behaviors, replaces or deletes a working mechanism, or changes the rendering approach. A finding whose fix matches an existing pattern, or follows a `CLAUDE.md` rule, is not. Extracting copies into one helper under rule 6 is not a decision.
 - Full sentences: the problem, the evidence, then what to do.
 
-The output ends with the surfaces ux-review captured. If ux-review was skipped, it ends with "ux-review skipped: dev server not running". If ux-review exited non-zero, it ends with "ux-review failed:" and the error.
+The output ends with the surfaces ux-review captured. If ux-review was skipped, it ends with "ux-review skipped: no .svelte files in the diff" or "ux-review skipped: dev server not running". If ux-review exited non-zero, it ends with "ux-review failed:" and the error.
 
 ### 2. Triage
 
