@@ -7,8 +7,7 @@
 // (GOAL_FIVE_CAPTURE_CITIES, GOAL_FOUR_LIBRARY_2, GOAL_REVEAL_40) while the
 // display string is the localized <Name> text. Those strings also carry Unity
 // TextMeshPro markup — link(ZTYPE[,N]) entity references and icon(ZTYPE) glyphs —
-// which we resolve here (the shared stripMarkup() leaves tier digits and never
-// pluralizes, so it can't produce "Control Four Libraries" on its own).
+// which resolveTextMarkup (scripts/lib/text-markup.ts) resolves.
 //
 // SOURCES (local-only, via the Reference/ symlink resolved by paths.ts):
 //   Reference/XML/Infos/goal.xml          — enumerates <Entry> with <zType> and
@@ -35,6 +34,7 @@ import { XMLParser } from "fast-xml-parser";
 
 import { resolveReferenceXml } from "./lib/paths.js";
 import { loadEnglishText } from "./lib/reference-xml.js";
+import { resolveTextMarkup } from "./lib/text-markup.js";
 import { formatEnum } from "../src/lib/utils/formatting.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -61,49 +61,6 @@ async function loadEntries<T>(path: string): Promise<T[]> {
 	return Array.isArray(entry) ? entry : [entry];
 }
 
-// Resolve a markup zType (IMPROVEMENT_LIBRARY_2, CONCEPT_SPECIALIST, …) to its
-// display word(s). formatEnum drops the prefix and any trailing tier digit, so
-// IMPROVEMENT_LIBRARY_2 → "Library", MISSION_STEAL_RESEARCH → "Steal Research".
-function resolveZType(zType: string): string {
-	const underscore = zType.indexOf("_");
-	const prefix = underscore >= 0 ? zType.slice(0, underscore + 1) : "";
-	return formatEnum(zType, prefix);
-}
-
-// Pluralize the last word of a resolved entity name. OW's link(ZTYPE,N) uses a
-// declension argument of 2 for the plural form, so "Library" → "Libraries",
-// "Grove" → "Groves", "Specialist" → "Specialists".
-function pluralize(name: string): string {
-	const words = name.split(" ");
-	const last = words[words.length - 1];
-	if (!last) return name;
-	let plural: string;
-	if (/[^aeiou]y$/i.test(last)) plural = `${last.slice(0, -1)}ies`;
-	else if (/(s|x|z|ch|sh)$/i.test(last)) plural = `${last}es`;
-	else plural = `${last}s`;
-	words[words.length - 1] = plural;
-	return words.join(" ");
-}
-
-// Turn a raw localized goal string into a clean display label: drop rich-text
-// tags, resolve link()/icon() entity references to words, pluralizing links
-// whose declension argument is ≥ 2.
-function cleanGoalName(raw: string): string {
-	return raw
-		.replace(/<[^>]*>/g, "")
-		.replace(/link\(([^)]*)\)/g, (_, content: string) => {
-			const [zType, count] = content.split(",").map((s) => s.trim());
-			const name = resolveZType(zType);
-			return count && parseInt(count, 10) >= 2 ? pluralize(name) : name;
-		})
-		.replace(/icon\(([^)]*)\)/g, (_, content: string) =>
-			resolveZType(content.split(",")[0].trim()),
-		)
-		.replace(/\s+/g, " ")
-		.replace(/\s+([,.;:])/g, "$1")
-		.trim();
-}
-
 async function main(): Promise<void> {
 	const xmlDir = resolveReferenceXml();
 	const infosDir = resolve(xmlDir, "Infos");
@@ -124,7 +81,7 @@ async function main(): Promise<void> {
 		const raw = textByKey.get(nameKey);
 		if (!raw) continue;
 
-		const display = cleanGoalName(raw);
+		const display = resolveTextMarkup(raw);
 		if (!display) continue;
 
 		// Skip goals whose resolved name already matches formatEnum.

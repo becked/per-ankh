@@ -34,11 +34,25 @@ const parser = new XMLParser({
 	ignorePiTags: true,
 });
 
+// The same parse with attributes kept, under an `@_` prefix. Only a table
+// whose entries carry meaning in an attribute needs it: an event story's
+// inline `<Subject alias="us">`, which its `<SubjectBonuses>` name.
+const attributeParser = new XMLParser({
+	ignoreAttributes: false,
+	attributeNamePrefix: "@_",
+	parseTagValue: false,
+	ignoreDeclaration: true,
+	ignorePiTags: true,
+});
+
 /** `<Root><Entry>…</Entry></Root>` → the entries, however many there are. */
 export function parseReferenceEntries<T extends ReferenceEntry>(
 	xml: string,
+	{ attributes = false }: { attributes?: boolean } = {},
 ): T[] {
-	const parsed = parser.parse(xml) as { Root?: { Entry?: T | T[] } };
+	const parsed = (attributes ? attributeParser : parser).parse(xml) as {
+		Root?: { Entry?: T | T[] };
+	};
 	const raw = parsed.Root?.Entry;
 	return raw == null ? [] : Array.isArray(raw) ? raw : [raw];
 }
@@ -102,9 +116,10 @@ export async function loadMergedEntries<T extends ReferenceEntry>(
 // entry overrides the fields it carries. A key defined twice outside the
 // change files is an error the game logs (Infos.readInfoTypes, Infos.cs:3127);
 // here it merges the same way. Mods/ is a scenario's, not the game's, and is
-// not read.
-async function loadSplitTable<T extends ReferenceEntry>(
+// not read. `attributes` keeps each element's attributes (parseReferenceEntries).
+export async function loadSplitTable<T extends ReferenceEntry>(
 	stem: string,
+	{ attributes = false }: { attributes?: boolean } = {},
 ): Promise<Map<string, T>> {
 	const infosDir = resolve(resolveReferenceXml(), "Infos");
 	const files = (await readdir(infosDir))
@@ -120,7 +135,7 @@ async function loadSplitTable<T extends ReferenceEntry>(
 	for (const xml of await Promise.all(
 		ordered.map((f) => readFile(resolve(infosDir, f), "utf-8")),
 	)) {
-		for (const e of parseReferenceEntries<T>(xml)) {
+		for (const e of parseReferenceEntries<T>(xml, { attributes })) {
 			if (!e.zType) continue;
 			const prev = merged.get(e.zType);
 			merged.set(e.zType, prev == null ? e : { ...prev, ...definedFields(e) });
