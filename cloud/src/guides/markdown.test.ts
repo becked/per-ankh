@@ -1,0 +1,347 @@
+import { describe, expect, it } from "vitest";
+import {
+	GUIDE_MARK_TYPES,
+	GUIDE_NODE_TYPES,
+	type GuideBlockNode,
+	type GuideDoc,
+	type GuideInlineNode,
+	type GuideMark,
+	type GuideTextNode,
+} from "../../../src/lib/guides/content";
+import { guideMarkdown } from "../../../src/lib/guides/markdown";
+
+// The export's Markdown (issue #447). Each expected string was checked by
+// rendering it with commonmark.js, markdown-it and micromark (GFM), which all
+// produce the HTML the guide page renders for the same document.
+
+const SRC = (id: string): string => `https://img.example/guides/g/${id}.webp`;
+
+function imagePath(src: string): string {
+	const id = /\/([^/]+)\.webp$/.exec(src)?.[1];
+	return id == null ? src : `images/${id}.webp`;
+}
+
+const BOLD: GuideMark = { type: "bold" };
+const ITALIC: GuideMark = { type: "italic" };
+const link = (href: string): GuideMark => ({ type: "link", attrs: { href } });
+const BREAK: GuideInlineNode = { type: "hardBreak" };
+
+function text(value: string, ...marks: GuideMark[]): GuideTextNode {
+	return marks.length > 0
+		? { type: "text", text: value, marks }
+		: { type: "text", text: value };
+}
+
+function p(...content: GuideInlineNode[]): GuideBlockNode {
+	return content.length > 0
+		? { type: "paragraph", content }
+		: { type: "paragraph" };
+}
+
+function markdown(content: GuideBlockNode[], title = ""): string {
+	return guideMarkdown(title, { type: "doc", content }, imagePath);
+}
+
+// Every node and mark type a guide may hold, once each at least.
+const EVERYTHING: GuideDoc = {
+	type: "doc",
+	content: [
+		{
+			type: "heading",
+			attrs: { level: 2 },
+			content: [text("The first ten turns")],
+		},
+		p(
+			text("Settle "),
+			text("on the river", BOLD),
+			text(", then "),
+			text("scout", ITALIC),
+			text(". Read "),
+			text("the wiki", link("https://example.org/wiki")),
+			text("."),
+			BREAK,
+			text("Then build."),
+		),
+		{
+			type: "bulletList",
+			content: [
+				{ type: "listItem", content: [p(text("Warrior"))] },
+				{
+					type: "listItem",
+					content: [
+						p(text("Settler")),
+						{
+							type: "orderedList",
+							attrs: { start: 1, type: null },
+							content: [
+								{ type: "listItem", content: [p(text("Found a city"))] },
+							],
+						},
+					],
+				},
+			],
+		},
+		{ type: "heading", attrs: { level: 3 }, content: [text("Order")] },
+		{
+			type: "orderedList",
+			attrs: { start: 3, type: "i" },
+			content: [
+				{ type: "listItem", content: [p(text("Third"))] },
+				{ type: "listItem", content: [p(text("Fourth"))] },
+			],
+		},
+		{ type: "blockquote", content: [p(text("A quote."))] },
+		{ type: "horizontalRule" },
+		{ type: "image", attrs: { src: SRC("a"), width: null, height: null } },
+		{ type: "image", attrs: { src: SRC("b"), width: 320, height: 180 } },
+	],
+};
+
+function typesIn(doc: GuideDoc): { nodes: Set<string>; marks: Set<string> } {
+	const nodes = new Set<string>();
+	const marks = new Set<string>();
+	const walk = (node: { type: string; content?: unknown; marks?: unknown }) => {
+		nodes.add(node.type);
+		for (const mark of (node.marks as { type: string }[] | undefined) ?? []) {
+			marks.add(mark.type);
+		}
+		for (const child of (node.content as (typeof node)[] | undefined) ?? []) {
+			walk(child);
+		}
+	};
+	walk(doc);
+	return { nodes, marks };
+}
+
+describe("guideMarkdown", () => {
+	it("covers every node and mark a guide may hold", () => {
+		// A type added to content.ts fails here until the fixture, and so the
+		// assertion below, shows how it is written.
+		const { nodes, marks } = typesIn(EVERYTHING);
+		expect([...nodes].sort()).toEqual([...GUIDE_NODE_TYPES].sort());
+		expect([...marks].sort()).toEqual([...GUIDE_MARK_TYPES].sort());
+	});
+
+	it("writes the title as the h1, then every node and mark", () => {
+		expect(guideMarkdown("Opening with Rome", EVERYTHING, imagePath)).toBe(
+			[
+				"# Opening with Rome",
+				"",
+				"## The first ten turns",
+				"",
+				"Settle **on the river**, then *scout*. Read [the wiki](https://example.org/wiki).\\",
+				"Then build.",
+				"",
+				"- Warrior",
+				"- Settler",
+				"  1. Found a city",
+				"",
+				"### Order",
+				"",
+				// The start number survives. The roman marker does not.
+				"3. Third",
+				"4. Fourth",
+				"",
+				"> A quote.",
+				"",
+				"***",
+				"",
+				"![](images/a.webp)",
+				"",
+				'<img src="images/b.webp" alt="" width="320" height="180">',
+				"",
+			].join("\n"),
+		);
+	});
+
+	it("leaves out the h1 of an untitled draft, and escapes a title", () => {
+		expect(markdown([p(text("x"))])).toBe("x\n");
+		expect(markdown([p(text("x"))], "Rome #1: *the* guide")).toBe(
+			"# Rome \\#1: \\*the\\* guide\n\nx\n",
+		);
+	});
+
+	it("escapes text that would read as structure", () => {
+		expect(
+			markdown([
+				p(text("# not a heading")),
+				p(text("1. not a list")),
+				p(text("- not a bullet")),
+				p(text("*stars* and _underscores_")),
+				p(text("> not a quote")),
+				p(text("`code` [brackets] <tag> a|b ~x~ &amp; \\")),
+			]),
+		).toBe(
+			[
+				"\\# not a heading",
+				"",
+				"1\\. not a list",
+				"",
+				"\\- not a bullet",
+				"",
+				"\\*stars\\* and \\_underscores\\_",
+				"",
+				"\\> not a quote",
+				"",
+				"\\`code\\` \\[brackets\\] \\<tag> a\\|b \\~x\\~ \\&amp; \\\\",
+				"",
+			].join("\n"),
+		);
+	});
+
+	it("escapes a block marker after a hard break, and drops indentation", () => {
+		expect(
+			markdown([
+				p(text("first"), BREAK, text("2) not a list"), BREAK, text("---")),
+				p(text("     four spaces")),
+			]),
+		).toBe("first\\\n2\\) not a list\\\n\\---\n\nfour spaces\n");
+	});
+
+	it("writes emphasis with whitespace outside the delimiters", () => {
+		expect(
+			markdown([
+				p(text("bold ", BOLD), text("text")),
+				p(
+					text("all bold ", BOLD),
+					text("and italic", BOLD, ITALIC),
+					text(" inside", BOLD),
+				),
+				p(
+					text("over ", BOLD),
+					text("lap", BOLD, ITALIC),
+					text(" ping", ITALIC),
+				),
+				p(text("un"), text("believ", BOLD), text("able")),
+				p(text('"quoted"', ITALIC), text(", then")),
+			]),
+		).toBe(
+			[
+				"**bold** text",
+				"",
+				"**all bold *and italic* inside**",
+				"",
+				"**over *lap*** *ping*",
+				"",
+				"un**believ**able",
+				"",
+				'*"quoted"*, then',
+				"",
+			].join("\n"),
+		);
+	});
+
+	it("writes <strong> and <em> where * delimiters would pair differently", () => {
+		// `**over*lap***` then `*ping*` would run the closers into the opener.
+		expect(
+			markdown([
+				p(text("over", BOLD), text("lap", BOLD, ITALIC), text("ping", ITALIC)),
+			]),
+		).toBe("<strong>over<em>lap</em></strong><em>ping</em>\n");
+		// © is punctuation to some renderers and not to others.
+		expect(markdown([p(text("a"), text("©", BOLD), text("b"))])).toBe(
+			"a<strong>©</strong>b\n",
+		);
+	});
+
+	it("writes links with the destination escaped, and keeps them from reading as images", () => {
+		expect(
+			markdown([
+				p(text("Wow!"), text("a link", link("https://example.org/a_(b) c"))),
+				p(
+					text("see "),
+					text("the ", link("https://a.org")),
+					text("wiki", BOLD, link("https://a.org")),
+					text(" now"),
+				),
+			]),
+		).toBe(
+			[
+				"Wow\\![a link](https://example.org/a_\\(b\\)%20c)",
+				"",
+				"see [the **wiki**](https://a.org) now",
+				"",
+			].join("\n"),
+		);
+	});
+
+	it("indents nested blocks in list items and blockquotes", () => {
+		expect(
+			markdown([
+				{
+					type: "orderedList",
+					attrs: { start: 1, type: null },
+					content: [
+						{ type: "listItem", content: [p(text("a")), p(text("more"))] },
+						{
+							type: "listItem",
+							content: [
+								p(text("b")),
+								{
+									type: "image",
+									attrs: { src: SRC("c"), width: 64, height: 64 },
+								},
+							],
+						},
+					],
+				},
+				{
+					type: "bulletList",
+					content: [
+						{
+							type: "listItem",
+							content: [
+								p(),
+								{
+									type: "blockquote",
+									content: [p(text("quoted"), BREAK, text("- still quoted"))],
+								},
+							],
+						},
+					],
+				},
+			]),
+		).toBe(
+			[
+				"1. a",
+				"",
+				"   more",
+				"",
+				"2. b",
+				"",
+				'   <img src="images/c.webp" alt="" width="64" height="64">',
+				"",
+				"- > quoted\\",
+				"  > \\- still quoted",
+				"",
+			].join("\n"),
+		);
+	});
+
+	it("keeps two lists in a row apart", () => {
+		const list = (item: string): GuideBlockNode => ({
+			type: "bulletList",
+			content: [{ type: "listItem", content: [p(text(item))] }],
+		});
+		// The empty paragraph between them is dropped, so the second list
+		// takes the other bullet rather than joining the first.
+		expect(markdown([list("one"), p(), list("two")])).toBe("- one\n\n+ two\n");
+	});
+
+	it("drops empty blocks and trailing hard breaks, and breaks a heading with <br>", () => {
+		expect(
+			markdown([
+				p(),
+				p(text("  ")),
+				p(text("text"), BREAK),
+				{
+					type: "heading",
+					attrs: { level: 2 },
+					content: [text("Two"), BREAK, text("lines", BOLD)],
+				},
+				{ type: "blockquote", content: [p()] },
+				{ type: "heading", attrs: { level: 2 } },
+			]),
+		).toBe("text\n\n## Two<br>**lines**\n");
+	});
+});

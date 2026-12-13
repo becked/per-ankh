@@ -99,6 +99,7 @@ import type { ScreenshotModerationEnv } from "./screenshots/moderation";
 import {
 	handleCreateGuide,
 	handleDeleteGuide,
+	handleExportGuide,
 	handleGetOwnGuide,
 	handleGuideImageUpload,
 	handleHomeGuides,
@@ -688,11 +689,11 @@ const ROUTES: RouteSpec[] = [
 	},
 
 	// User guides (cloud/src/guides/). The author's draft, autosave, publish,
-	// delete and image upload, nested under the guide; two of the three public
-	// reads, which are viewer-independent and shared-cacheable; and the
-	// viewer's report. The third public read, one author's guides, sits with
-	// the profile reads under /v1/users/:user_id. The admin end is under
-	// /v1/admin/guides.
+	// delete, image upload and export, nested under the guide; two of the
+	// three public reads, which are viewer-independent and shared-cacheable;
+	// and the viewer's report. The third public read, one author's guides,
+	// sits with the profile reads under /v1/users/:user_id. The admin end is
+	// under /v1/admin/guides.
 	{
 		method: "POST",
 		match: { kind: "path", path: "/v1/guides" },
@@ -755,6 +756,15 @@ const ROUTES: RouteSpec[] = [
 		},
 		route: "POST /v1/guides/:id/images",
 		handler: (r, e, m) => handleGuideImageUpload(m![1], r, e),
+	},
+	{
+		method: "GET",
+		match: {
+			kind: "regex",
+			regex: /^\/v1\/guides\/([A-Za-z0-9_-]{21})\/export$/,
+		},
+		route: "GET /v1/guides/:id/export",
+		handler: (r, e, m) => handleExportGuide(m![1], r, e),
 	},
 	{
 		method: "POST",

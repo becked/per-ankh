@@ -267,6 +267,7 @@ export type RateLimitedEventType =
 	| "screenshot_view"
 	| "screenshot_report"
 	| "guide_image_upload_attempt"
+	| "guide_export"
 	| "guide_report"
 	| "og_card_view"
 	| "momentum_summary_view";
@@ -377,8 +378,9 @@ export function buildSaveFilename(name: string | null, gameId: string): string {
 
 // Build an RFC 6266 Content-Disposition value with both an ASCII fallback
 // and a UTF-8 form. Browsers prefer `filename*=UTF-8''...`; older clients
-// fall back to plain `filename="..."`.
-function buildContentDisposition(filename: string): string {
+// fall back to plain `filename="..."`. Also the guide export's
+// (guides/handlers.ts).
+export function buildContentDisposition(filename: string): string {
 	// ASCII fallback: replace any non-ASCII char with '_' so the quoted
 	// `filename` value stays in the latin-1 character set HTTP headers
 	// historically allowed. Modern browsers ignore this when filename* is
