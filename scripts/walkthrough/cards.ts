@@ -1,5 +1,5 @@
-// The walkthrough's cards, drawn in the browser on a page of the running
-// app so they use the app's own CSS: Inter at the optical size
+// The walkthrough's title and end cards, drawn in the browser on a page of
+// the running app so they use the app's own CSS: Inter at the optical size
 // Chrome picks for each font size, the colour variables in src/app.css, and
 // the header's wordmark itself. Each card is one screenshot, which the
 // assembly holds for the card's length.

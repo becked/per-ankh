@@ -65,22 +65,39 @@ export interface Card {
 export type Entry = Shot | Card;
 
 // The game-detail tabs the montage clicks through, with the caption each one
-// gets.
-const MONTAGE_TABS: { label: string; caption: string }[] = [
+// gets. `then` runs on the tab after its hold.
+const MONTAGE_TABS: {
+	label: string;
+	caption: string;
+	then?: (ctx: ShotContext) => Promise<void>;
+}[] = [
 	{
 		label: "Military",
 		caption: "Military Power, with leaders, laws and techs marked below",
 	},
 	{ label: "Techs", caption: "Techs and Science Sources" },
-	{ label: "Wonders", caption: "Wonders, by culture level" },
-	{ label: "Leaders", caption: "Leaders and succession" },
+	{
+		label: "Economy",
+		caption: "GDP, with cities founded, wonders and calamities marked below",
+	},
+	{ label: "Leaders", caption: "Leaders and succession", then: openLeader },
 ];
 
 // How long the montage holds each tab after the click, in ms.
 const MONTAGE_HOLD_MS = 2200;
 
+// How long the montage holds the leader's popover, in ms.
+const LEADER_HOLD_MS = 2600;
+
 // How many saves the upload shot picks.
 export const UPLOAD_FILE_COUNT = 3;
+
+// The question the stats shot asks Explore.
+const EXPLORE_QUESTION = "Who built the most archers in multiplayer duels";
+
+// How long the stats shot waits for Explore's answer, in ms. The answer can
+// be a model call.
+const ASK_TIMEOUT_MS = 60_000;
 
 async function open(ctx: ShotContext, route: string): Promise<void> {
 	await navigate(ctx.page, ctx.baseUrl, route);
@@ -89,6 +106,36 @@ async function open(ctx: ShotContext, route: string): Promise<void> {
 
 function tab(page: Page, label: string): Locator {
 	return page.getByRole("tab", { name: label, exact: true });
+}
+
+// Clicks a link, waits for `arrived`, then settles the page. A shot that
+// ends on the screen the next shot opens on ends with this: settle()'s
+// render wait outlasts the crossfade, so the fade joins two frames of the
+// same screen.
+async function clickThrough(
+	ctx: ShotContext,
+	link: Locator,
+	arrived: Locator,
+): Promise<void> {
+	await ctx.pointer.click(link, 900);
+	await arrived.waitFor({ state: "visible" });
+	await settle(ctx.page);
+}
+
+// Clicks the first leader card on the Leaders tab, which opens that leader's
+// popover. The cards are the tab's first popover triggers: the Succession
+// section comes before the legitimacy chart.
+async function openLeader(ctx: ShotContext): Promise<void> {
+	const { page, pointer } = ctx;
+	const panel = page.getByRole("tabpanel", { name: "Leaders", exact: true });
+	await pointer.click(
+		panel.locator('button[aria-haspopup="dialog"]').first(),
+		700,
+	);
+	await panel
+		.locator('button[aria-expanded="true"]')
+		.waitFor({ state: "visible" });
+	await page.waitForTimeout(LEADER_HOLD_MS);
 }
 
 // Opens the game and clicks through the montage's tabs once, unrecorded.
@@ -176,8 +223,17 @@ async function centralCapital(page: Page): Promise<string> {
 
 export const STORYBOARD: Entry[] = [
 	{
+		kind: "card",
+		id: "title",
+		wordmark: true,
+		title: null,
+		subtitle: "Old World Save Analytics",
+		seconds: 3,
+	},
+	{
 		kind: "shot",
 		id: "home",
+		transition: "fadeblack",
 		async prepare(ctx) {
 			await open(ctx, "/");
 			await ctx.page
@@ -187,20 +243,83 @@ export const STORYBOARD: Entry[] = [
 				})
 				.waitFor({ state: "visible" });
 		},
-		// Clicks the header's Upload link and holds on the upload screen past
-		// the crossfade, so the fade into the upload shot, which opens on the
-		// same screen, joins two frames of it.
+		// Scrolls the page down half a screen and back, then clicks Global
+		// Stats in the call to action, which is at the top of the page. The
+		// page scrolls in the slot under <main>, not the document.
+		async perform(ctx) {
+			const { page } = ctx;
+			const slot = page.locator("main > div.overflow-y-auto");
+			await page.waitForTimeout(1500);
+			await slot.evaluate((el) =>
+				el.scrollBy({ top: el.clientHeight / 2, behavior: "smooth" }),
+			);
+			await page.waitForTimeout(2500);
+			await slot.evaluate((el) => el.scrollTo({ top: 0, behavior: "smooth" }));
+			await page.waitForTimeout(900);
+			await clickThrough(
+				ctx,
+				page.getByRole("link", { name: "Global Stats", exact: true }),
+				statsViews(page),
+			);
+		},
+	},
+	{
+		kind: "shot",
+		id: "stats",
+		transition: "fade",
+		// Explore first, so its route has loaded and the recorded click shows
+		// it at once rather than its skeleton.
+		async prepare(ctx) {
+			await open(ctx, "/stats/explore");
+			await questionInput(ctx.page).waitFor({ state: "visible" });
+			await open(ctx, "/stats");
+			await statsViews(ctx.page).waitFor({ state: "visible" });
+		},
+		// Opens Explore, types the question and asks it, then clicks the
+		// header's Upload link. The first ask of the question on a day calls
+		// Workers AI; the ask's answer cache answers it for the rest of that
+		// day. A refusal fails the shot rather than being recorded.
 		async perform(ctx) {
 			const { page, pointer } = ctx;
 			await page.waitForTimeout(2000);
-			await pointer.click(
-				page.getByRole("link", { name: "Upload saves", exact: true }),
-				900,
+			const input = questionInput(page);
+			await clickThrough(
+				ctx,
+				statsViews(page).getByRole("link", { name: "Explore", exact: true }),
+				input,
 			);
+			await pointer.click(input, 700);
+			await input.pressSequentially(EXPLORE_QUESTION, { delay: 45 });
+			await page.waitForTimeout(400);
+			// The builder under the question has an Ask button of its own.
+			await pointer.click(
+				input
+					.locator("xpath=..")
+					.getByRole("button", { name: "Ask", exact: true }),
+				600,
+			);
+			const refusal = page.locator("#ask-refusal");
 			await page
-				.getByText("Choose files", { exact: true })
-				.waitFor({ state: "visible" });
-			await page.waitForTimeout(800);
+				.getByRole("table")
+				.or(refusal)
+				.first()
+				.waitFor({ state: "visible", timeout: ASK_TIMEOUT_MS })
+				.catch(() => {
+					throw new Error(
+						`Explore showed no rows for "${EXPLORE_QUESTION}" in ` +
+							`${ASK_TIMEOUT_MS / 1000} s.`,
+					);
+				});
+			if (await refusal.isVisible()) {
+				const text = (await refusal.textContent())?.trim();
+				throw new Error(`Explore refused the question: ${text}`);
+			}
+			await page.waitForTimeout(3000);
+			await clickThrough(
+				ctx,
+				page.getByRole("link", { name: "Upload saves", exact: true }),
+				chooseFiles(page),
+			);
 		},
 	},
 	{
@@ -210,9 +329,7 @@ export const STORYBOARD: Entry[] = [
 		fit: 8,
 		async prepare(ctx) {
 			await open(ctx, "/upload");
-			await ctx.page
-				.getByText("Choose files", { exact: true })
-				.waitFor({ state: "visible" });
+			await chooseFiles(ctx.page).waitFor({ state: "visible" });
 		},
 		// Stops at the nation picker. "Upload" is never pressed, so the run
 		// adds no game.
@@ -220,7 +337,7 @@ export const STORYBOARD: Entry[] = [
 			const { page, pointer, subject } = ctx;
 			ctx.caption("Upload your saves. Each one is parsed in your browser.");
 			const chooser = page.waitForEvent("filechooser");
-			await pointer.click(page.getByText("Choose files", { exact: true }));
+			await pointer.click(chooseFiles(page));
 			await (await chooser).setFiles(subject.uploadFiles);
 			const upload = page.getByRole("button", { name: /^Upload \d+ saves?$/ });
 			await upload.waitFor({ state: "visible" });
@@ -271,11 +388,12 @@ export const STORYBOARD: Entry[] = [
 		},
 		async perform(ctx) {
 			const { page, pointer } = ctx;
-			for (const { label, caption } of MONTAGE_TABS) {
+			for (const { label, caption, then } of MONTAGE_TABS) {
 				await pointer.click(tab(page, label), 600);
 				ctx.caption(caption);
 				// The pane fades in over 0.3 s.
 				await page.waitForTimeout(MONTAGE_HOLD_MS);
+				await then?.(ctx);
 			}
 		},
 	},
@@ -293,7 +411,7 @@ export const STORYBOARD: Entry[] = [
 		// `fit` speeds it up.
 		async perform(ctx) {
 			const { page, pointer, subject } = ctx;
-			ctx.caption(`Replay all ${subject.totalTurns} turns of the map`);
+			ctx.caption("Replay the turns of the map");
 			await pointer.click(
 				page.getByRole("button", { name: "Fast Forward", exact: true }),
 				800,
@@ -423,6 +541,22 @@ function momentumChart(page: Page): Locator {
 		.locator("xpath=..")
 		.locator("canvas")
 		.first();
+}
+
+// The upload screen's file picker.
+function chooseFiles(page: Page): Locator {
+	return page.getByText("Choose files", { exact: true });
+}
+
+// The Charts/Explore links under the Global Stats title. The skeleton shown
+// while a navigation to either view is pending draws no such navigation.
+function statsViews(page: Page): Locator {
+	return page.getByRole("navigation", { name: "Global stats views" });
+}
+
+// Explore's question box.
+function questionInput(page: Page): Locator {
+	return page.getByRole("textbox", { name: "Your question", exact: true });
 }
 
 // The championship card's heading. The bracket diagram is under it.
