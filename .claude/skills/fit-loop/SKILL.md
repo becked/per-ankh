@@ -5,8 +5,8 @@ description: >-
   back clean. Each round, a fresh subagent reviews with the pr-review skill,
   this session fixes the findings, a second fresh subagent checks the fixes,
   and the round is committed. Use when the user types /fit-loop or asks to run
-  the fit-review loop. Invoking it approves the per-round commits and the
-  ux-review screenshots. It never pushes.
+  the fit-review loop. Invoking it approves the per-round commits, one PR
+  comment per round and the ux-review screenshots. It never pushes.
 metadata:
   type: project
   depends-on: .claude/skills/pr-review/SKILL.md
@@ -19,6 +19,7 @@ Each review round runs in a subagent that starts with no context. The reviewer i
 ## What invoking this skill approves
 
 - One commit per round, on the current branch.
+- One comment per round on the PR, when there is one. See [Round record](#round-record).
 - `./per-ankh ux-review` in the review subagent, when the dev server is already running.
 - The edits that fix the round's findings.
 
@@ -40,12 +41,13 @@ It does not approve a push, creating or switching a branch, an amend, a rebase, 
    Run the cloud half even when the frontend half fails. A failure in this baseline is not the loop's. Each round compares against it.
 6. Find the ordinal for the first round. Look for commits since the base whose subject says `address the <ordinal> fit review`. The first round takes the next ordinal after the latest one. With none, it is `first`.
 7. Start an empty settled list. It holds decisions the user makes during the loop.
+8. Find the PR the round records go to. With a PR number, it is that PR. With no argument, run `gh pr view --json number,state`; an open PR for the current branch is the one. With no open PR, no comment is posted, and each round record goes in this session's report instead.
 
 ## Each round
 
 ### 1. Review
 
-Spawn a `general-purpose` subagent and wait for it. Don't pass it earlier findings or this session's reasoning. It starts from the code. Its prompt says:
+Spawn a `general-purpose` subagent and wait for it. Don't pass it earlier findings or this session's reasoning. It starts from the code. When it finishes, note its token count and duration for the round record. They are in the `<usage>` block of its completion notification: `subagent_tokens` and `duration_ms`. The spawn result reports neither. Its prompt says:
 
 - Load the `pr-review` skill and follow its protocol in full.
 - For protocol step 3, check the dev server with `curl -s -o /dev/null -w '%{http_code}' http://localhost:1420`. If it answers, run `./per-ankh ux-review` and read the changed surfaces next to their siblings. If it doesn't answer, skip step 3. Never start the dev server.
@@ -81,7 +83,7 @@ Fix each finding that is not soft and does not have origin `main`. Before moving
 
 ### 4. Fix check
 
-Spawn a second `general-purpose` subagent and wait for it. Its prompt says:
+Spawn a second `general-purpose` subagent and wait for it. Note its token count and duration, as in step 1. Its prompt says:
 
 - Review only the uncommitted changes: `git diff`, plus untracked files from `git status --porcelain`.
 - Which finding each change addresses.
@@ -104,11 +106,44 @@ Run the checks from setup step 5. Fix any failure that is not in the baseline. I
 
 ### 7. Next round
 
-Report the round in a few lines: the commit, the findings fixed, the findings dropped, and the soft and `main` findings left. Then start the next round at step 1. Stop after the fifth round of this run.
+Post the [round record](#round-record). In the fifth round of this run, its Loop line says the loop stopped at the round cap. Report the round in a few lines: the commit, the findings fixed, the findings dropped, and the soft and `main` findings left. Then start the next round at step 1. Stop after the fifth round of this run.
+
+## Round record
+
+Each round ends with one comment on the PR. It records what the commits don't: the findings that were dropped or left, what the round cost, and why the loop stopped. Without it, nothing can show later whether a round was worth running.
+
+Post it when the round ends: in step 7, after the step 6 commit, or at the stop for a round that ends the loop. A stop to ask for a decision posts nothing. That round's record is posted when the round ends after the user's answer, and its Decisions line gives the answer. If the answer ends the loop, post the record then, with the Loop line "stopped, the user ended the loop at a decision".
+
+Write the body to a file outside the repository and post it with `gh pr comment <n> --body-file <file>`. Never edit or delete an earlier comment. If the post fails, say so in the round report and go on.
+
+```markdown
+## Fit review, round <n> (<ordinal>)
+
+- Commit: `<sha>` <subject>, not pushed. Or: none.
+- Review: <n> findings raised, <n> dropped on verification, <n> fixed, <n> left.
+- Fix check: <n> findings raised, <n> dropped on verification, <n> fixed, <n> left.
+- Fixed, by origin: <n> pr, <n> fix.
+- Left: <n> soft, <n> main.
+- Decisions: none. Or: each decision finding and the user's answer.
+- ux-review: ran, skipped or failed.
+- Review subagent: <tokens> tokens, <minutes> min. Fix-check subagent: <tokens> tokens, <minutes> min.
+- Loop: continues. Or: stopped, with the reason.
+
+| Finding | From | Origin | Soft | Outcome |
+| --- | --- | --- | --- | --- |
+| `file:line` and the problem in one sentence | review or fix check | pr, fix or main | yes or no | fixed, fixed uncommitted, left, or dropped with the reason |
+```
+
+- The table has one row per finding either subagent raised, the dropped ones included. The counts in the list are counts of its rows. In the Left line, a finding that is soft and has origin `main` counts once, as main.
+- A round that stops at triage has no commit and no fix check. Write "none" and "not run".
+- A round that stops at the checks in step 5 has no commit, and its fixes are still uncommitted. Write "Commit: none, stopped at the checks", and give those findings the outcome "fixed uncommitted".
+- Tokens are `subagent_tokens`. Minutes are `duration_ms` divided by 60,000, to one decimal place. If the completion notification has no `<usage>` block, write "not reported". Don't estimate one.
+- The commit is local until the user pushes, so the comment says "not pushed".
+- The comment is public. It gives counts and code locations. It never quotes rows from a save or from D1 (`CLAUDE.md` rule 4).
 
 ## Stopping
 
-Report:
+Post the [round record](#round-record) for the round that ended the loop, unless step 7 already posted it or the stop is to ask for a decision. Then report:
 
 - Why the loop stopped: a clean review, a decision, the round cap, or a check failure.
 - Each commit, by SHA and subject.
@@ -116,3 +151,4 @@ Report:
 - The dropped findings, and why each was dropped.
 - Baseline check failures, by name.
 - Whether ux-review ran, was skipped or failed in each round.
+- The link to each round's comment, or that none was posted and why.
