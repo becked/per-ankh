@@ -1,7 +1,8 @@
 // ffmpeg assembly for the walkthrough video: one clip per storyboard entry,
 // with its captions drawn on, then the clips joined with crossfades into one
-// H.264 MP4. Each clip's first and last frame are also written out as stills,
-// so a cut can be checked without watching the video.
+// H.264 MP4, with a music track under it when one is given. Each clip's first
+// and last frame are also written out as stills, so a cut can be checked
+// without watching the video.
 //
 // Every ffmpeg call that names a file runs with the work dir as its cwd and
 // names its inputs relative to it. The repo path can hold spaces, and the
@@ -29,6 +30,19 @@ const CAPTION_FADE_SECONDS = 0.25;
 
 const CAPTION_FONT = "inter-700.ttf";
 
+// Seconds the music takes to fade in at the start and out at the end.
+const MUSIC_FADE_IN_SECONDS = 1;
+const MUSIC_FADE_OUT_SECONDS = 2.5;
+
+// The music's loudness after normalising, so tracks mastered at different
+// levels come out the same: integrated loudness in LUFS and true peak in
+// dBTP.
+const MUSIC_LOUDNESS = "I=-16:TP=-1.5";
+
+// loudnorm upsamples to 192 kHz, which AAC does not take, so the music is
+// resampled after it.
+const MUSIC_SAMPLE_RATE = 48000;
+
 // The H.264 encoders this accepts, best first. Fedora's ffmpeg-free has no
 // libx264 and encodes H.264 with libopenh264.
 type Encoder = "libx264" | "libopenh264";
@@ -42,6 +56,14 @@ export interface Clip {
 	transition?: Transition;
 }
 
+// The music track under the video: its file (absolute), the second of the
+// track the video starts at, and the track's length in seconds.
+export interface Music {
+	file: string;
+	start: number;
+	length: number;
+}
+
 async function ffmpeg(cwd: string, args: string[]): Promise<void> {
 	const { code, stderr } = await runCaptured(
 		"ffmpeg",
@@ -53,22 +75,73 @@ async function ffmpeg(cwd: string, args: string[]): Promise<void> {
 	}
 }
 
-// The H.264 encoder to use. Checked before anything is recorded, so a
-// machine without one fails before the take rather than after.
-export async function pickEncoder(): Promise<Encoder> {
-	let stdout: string;
+async function encoderList(): Promise<string> {
 	try {
-		({ stdout } = await runCaptured("ffmpeg", ["-hide_banner", "-encoders"]));
+		const { stdout } = await runCaptured("ffmpeg", [
+			"-hide_banner",
+			"-encoders",
+		]);
+		return stdout;
 	} catch {
 		throw new Error("ffmpeg is not on PATH.");
 	}
-	const found = ENCODERS.find((e) => new RegExp(`\\s${e}\\s`).test(stdout));
+}
+
+function hasEncoder(list: string, name: string): boolean {
+	return new RegExp(`\\s${name}\\s`).test(list);
+}
+
+// The H.264 encoder to use. Checked before anything is recorded, so a
+// machine without one fails before the take rather than after.
+export async function pickEncoder(): Promise<Encoder> {
+	const list = await encoderList();
+	const found = ENCODERS.find((e) => hasEncoder(list, e));
 	if (!found) {
 		throw new Error(
 			`ffmpeg has no H.264 encoder: it needs one of ${ENCODERS.join(", ")}.`,
 		);
 	}
 	return found;
+}
+
+// Checks for the AAC encoder the music track is encoded with, before
+// anything is recorded, for the same reason as pickEncoder.
+export async function requireAacEncoder(): Promise<void> {
+	if (!hasEncoder(await encoderList(), "aac")) {
+		throw new Error("ffmpeg has no AAC encoder (aac), which --music needs.");
+	}
+}
+
+// The length in seconds of the music track at `file` (absolute). Read before
+// anything is recorded, so a file ffprobe cannot read, or one with no audio,
+// fails before the take.
+export async function musicLength(file: string): Promise<number> {
+	const { code, stdout, stderr } = await runCaptured("ffprobe", [
+		"-v",
+		"error",
+		"-select_streams",
+		"a",
+		"-show_entries",
+		"stream=index:format=duration",
+		"-of",
+		"json",
+		file,
+	]);
+	if (code !== 0) {
+		throw new Error(`ffprobe failed on ${file}: ${stderr.trim()}`);
+	}
+	const probe = JSON.parse(stdout) as {
+		streams?: unknown[];
+		format?: { duration?: string };
+	};
+	if ((probe.streams ?? []).length === 0) {
+		throw new Error(`${file} has no audio stream.`);
+	}
+	const seconds = Number(probe.format?.duration);
+	if (!Number.isFinite(seconds)) {
+		throw new Error(`ffprobe read no duration for ${file}.`);
+	}
+	return seconds;
 }
 
 // Checks that ffprobe is on PATH, before anything is recorded, for the same
@@ -237,14 +310,32 @@ async function duration(workDir: string, file: string): Promise<number> {
 	return seconds;
 }
 
+// The music's filter chain, from input `input` to [a]: the track from its
+// start point, cut to the video's length, faded in and out, normalised, and
+// padded with silence to the video's length when it ends first.
+function musicFilter(input: number, music: Music, videoLength: number): string {
+	const length = Math.min(music.length - music.start, videoLength);
+	const fadeOutAt = Math.max(0, length - MUSIC_FADE_OUT_SECONDS);
+	return [
+		`[${input}:a]asetpts=PTS-STARTPTS`,
+		`atrim=end=${length.toFixed(3)}`,
+		`afade=t=in:d=${MUSIC_FADE_IN_SECONDS}`,
+		`afade=t=out:st=${fadeOutAt.toFixed(3)}:d=${MUSIC_FADE_OUT_SECONDS}`,
+		`loudnorm=${MUSIC_LOUDNESS}`,
+		`aresample=${MUSIC_SAMPLE_RATE}`,
+		`apad=whole_dur=${videoLength.toFixed(3)}[a]`,
+	].join(",");
+}
+
 // Joins the clips in order, each crossfading into the next, and encodes the
-// result as an H.264 MP4 at `outFile` (absolute). Returns its length in
-// seconds.
+// result as an H.264 MP4 at `outFile` (absolute), with `music` as its AAC
+// sound track when it is given. Returns its length in seconds.
 export async function join(
 	workDir: string,
 	clips: Clip[],
 	outFile: string,
 	encoder: Encoder,
+	music: Music | undefined,
 ): Promise<number> {
 	const lengths: number[] = [];
 	for (const c of clips) lengths.push(await duration(workDir, c.file));
@@ -269,8 +360,21 @@ export async function join(
 		total += lengths[i] - CROSSFADE_SECONDS;
 	}
 
+	const inputs = clips.flatMap((c) => ["-i", c.file]);
+	let audio = ["-an"];
+	if (music != null) {
+		inputs.push(
+			"-ss",
+			music.start.toFixed(3),
+			"-i",
+			path.relative(workDir, music.file),
+		);
+		graph.push(musicFilter(clips.length, music, total));
+		audio = ["-map", "[a]", "-c:a", "aac", "-b:a", "192k"];
+	}
+
 	await ffmpeg(workDir, [
-		...clips.flatMap((c) => ["-i", c.file]),
+		...inputs,
 		"-filter_complex",
 		graph.join(";"),
 		"-map",
@@ -278,9 +382,9 @@ export async function join(
 		...encoderArgs(encoder, true),
 		"-pix_fmt",
 		"yuv420p",
+		...audio,
 		"-movflags",
 		"+faststart",
-		"-an",
 		outFile,
 	]);
 	return total;

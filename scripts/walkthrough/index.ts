@@ -1,7 +1,7 @@
 // `./per-ankh walkthrough` — record a short walkthrough video of the app
 // from the storyboard in ./storyboard.ts, against the running dev server, and
-// assemble it with ffmpeg into walkthrough/per-ankh-walkthrough.mp4. The
-// title and end cards are drawn on a page of the app and screenshotted, so
+// assemble it with ffmpeg into walkthrough/per-ankh-walkthrough.mp4, with a
+// music track under it when --music names one. The title and end cards are drawn on a page of the app and screenshotted, so
 // they use its CSS (./cards.ts). The first and last frame of every clip go to
 // walkthrough/stills/.
 //
@@ -20,7 +20,8 @@
 //
 // Requirements:
 //   1. The local dev server is up (`./per-ankh dev` — http://localhost:1420).
-//   2. ffmpeg and ffprobe on PATH, with libx264 or libopenh264.
+//   2. ffmpeg and ffprobe on PATH, with libx264 or libopenh264, and with
+//      aac for --music.
 //   3. Local D1 holds the site owner, a duel of theirs with a stored
 //      turning-point summary whose blob is in local R2, and a tournament in
 //      its championship or complete with a match that links a game.
@@ -31,7 +32,7 @@ import process from "node:process";
 import { chromium } from "playwright";
 
 import { setTarget } from "../admin/wrangler";
-import { flagString, parseFlags } from "../lib/cli";
+import { flagNonEmptyString, flagString, parseFlags } from "../lib/cli";
 import { info, ok } from "../lib/format";
 import {
 	deleteLocalSession,
@@ -43,8 +44,11 @@ import {
 import {
 	type Clip,
 	join,
+	type Music,
+	musicLength,
 	pickEncoder,
 	renderCard,
+	requireAacEncoder,
 	requireFfprobe,
 	renderShot,
 	VIDEO_SIZE,
@@ -79,7 +83,14 @@ const STILLS_DIR = path.join(OUT_DIR, "stills");
 // in place by one that fails.
 const WORK_DIR = path.join(OUT_DIR, "work");
 
-const KNOWN_FLAGS = new Set(["base-url", "game-id", "tournament", "help"]);
+const KNOWN_FLAGS = new Set([
+	"base-url",
+	"game-id",
+	"tournament",
+	"music",
+	"music-start",
+	"help",
+]);
 
 function printHelp(): void {
 	process.stdout.write(
@@ -89,6 +100,7 @@ function printHelp(): void {
 			"Usage:",
 			"  ./per-ankh walkthrough [--base-url URL] [--game-id ID]",
 			"                         [--tournament SLUG]",
+			"                         [--music FILE [--music-start SECONDS]]",
 			"",
 			"Records each shot of scripts/walkthrough/storyboard.ts in headless",
 			"Chromium at 1920x1080, signed in as the local site owner, and joins",
@@ -107,11 +119,18 @@ function printHelp(): void {
 			"  --tournament SLUG   Pin the tournament shot. It needs to be in its",
 			"                      championship or complete. (default: the one",
 			"                      with the most matches that link a game)",
+			"  --music FILE        Put this audio file under the video, faded in",
+			"                      and out and normalised in loudness. A track",
+			"                      shorter than the video leaves the rest silent.",
+			"  --music-start SECONDS",
+			"                      The second of the track the video starts at",
+			"                      (default: 0)",
 			"  --help              Show this help",
 			"",
 			"Preconditions:",
 			"  - `./per-ankh dev` is running (Worker :8787 + SvelteKit :1420)",
-			"  - ffmpeg and ffprobe on PATH, with libx264 or libopenh264",
+			"  - ffmpeg and ffprobe on PATH, with libx264 or libopenh264, and",
+			"    with aac for --music",
 			"  - cloud/.dev.vars sets ADMIN_DISCORD_ID, and local D1 has that user",
 			"",
 		].join("\n"),
@@ -133,9 +152,35 @@ export async function main(argv: string[]): Promise<void> {
 	const baseUrl = flagString(flags, "base-url") ?? DEFAULT_BASE_URL;
 	const gameIdArg = flagString(flags, "game-id");
 	const tournamentArg = flagString(flags, "tournament");
+	const musicArg = flagNonEmptyString(flags, "music", "an audio file");
+	const musicStartArg = flagNonEmptyString(
+		flags,
+		"music-start",
+		"a number of seconds",
+	);
+	if (musicStartArg != null && musicArg == null) {
+		throw new Error("--music-start needs --music.");
+	}
+	const musicStart = musicStartArg == null ? 0 : Number(musicStartArg);
+	if (!Number.isFinite(musicStart) || musicStart < 0) {
+		throw new Error("--music-start takes a number of seconds, 0 or more.");
+	}
 
 	const encoder = await pickEncoder();
 	await requireFfprobe();
+	let music: Music | undefined;
+	if (musicArg != null) {
+		await requireAacEncoder();
+		const file = path.resolve(musicArg);
+		const length = await musicLength(file);
+		if (musicStart >= length) {
+			throw new Error(
+				`--music-start ${musicStart} is past the end of the track ` +
+					`(${length.toFixed(1)} s).`,
+			);
+		}
+		music = { file, start: musicStart, length };
+	}
 
 	// The admin wrangler wrapper defaults to prod, so pin the target before
 	// the first query.
@@ -265,7 +310,13 @@ export async function main(argv: string[]): Promise<void> {
 		);
 		clips.push({ id: entry.id, file, transition: entry.transition });
 	}
-	const seconds = await join(WORK_DIR, clips, VIDEO_FILE, encoder);
+	const seconds = await join(WORK_DIR, clips, VIDEO_FILE, encoder, music);
+	if (music != null && music.length - music.start < seconds) {
+		info(
+			`The music ends ${(music.length - music.start).toFixed(1)} s in; ` +
+				`the rest of the video is silent.`,
+		);
+	}
 
 	await rm(STILLS_DIR, { recursive: true, force: true });
 	await mkdir(STILLS_DIR, { recursive: true });
