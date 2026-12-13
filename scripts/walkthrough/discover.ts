@@ -7,6 +7,7 @@
 
 import path from "node:path";
 
+import { COMPOSITION_GAME_IDS_SQL } from "../../cloud/src/games-scope";
 import { d1Query, r2Get, sqlStr } from "../admin/wrangler";
 import { firstWithBlob, type GameRow } from "../ux-review/discover";
 
@@ -19,28 +20,38 @@ const GAME_COLUMNS =
 	"g.game_id AS game_id, g.user_id AS user_id, " +
 	"g.game_name AS game_name, g.total_turns AS total_turns";
 
-// The user's games with two human players in which the user took a seat,
-// longest first. Momentum and the Military matchup both need two humans. A
+// The user's duels in which the user took a seat, longest first. A duel is
+// two players, both human (COMPOSITION_GAME_IDS_SQL.duel). Momentum needs
+// two humans, and the Military matchup and the rail under its chart need
+// exactly two players, so a game with two humans and some AI is left out. A
 // game uploaded on others' behalf, as a tournament admin does, has no
 // user_nation, so the seat test keeps those out.
 export async function ownDuels(userId: string): Promise<OwnGame[]> {
 	return d1Query<OwnGame>(
 		`SELECT ${GAME_COLUMNS} FROM games g ` +
 			`WHERE g.user_id = ${sqlStr(userId)} AND g.user_nation IS NOT NULL ` +
-			"AND (SELECT COUNT(*) FROM player_summaries p " +
-			"WHERE p.game_id = g.game_id AND p.is_human = 1) = 2 " +
+			`AND g.game_id IN (${COMPOSITION_GAME_IDS_SQL.duel}) ` +
 			"ORDER BY g.total_turns DESC;",
 	);
 }
 
+// The game `--game-id` names, which has to be a duel for the reasons
+// ownDuels gives.
 export async function lookupGame(gameId: string): Promise<OwnGame> {
 	const row = (
-		await d1Query<OwnGame>(
-			`SELECT ${GAME_COLUMNS} FROM games g ` +
-				`WHERE g.game_id = ${sqlStr(gameId)};`,
+		await d1Query<OwnGame & { is_duel: number }>(
+			`SELECT ${GAME_COLUMNS}, ` +
+				`g.game_id IN (${COMPOSITION_GAME_IDS_SQL.duel}) AS is_duel ` +
+				`FROM games g WHERE g.game_id = ${sqlStr(gameId)};`,
 		)
 	)[0];
 	if (!row) throw new Error(`No local game ${gameId} (for --game-id).`);
+	if (row.is_duel !== 1) {
+		throw new Error(
+			`Game ${gameId} is not a duel (for --game-id): the walkthrough ` +
+				"needs two players, both human.",
+		);
+	}
 	return row;
 }
 
@@ -50,7 +61,7 @@ export async function discoverOwnGame(duels: OwnGame[]): Promise<OwnGame> {
 	const found = await firstWithBlob(duels, "game");
 	if (!found) {
 		throw new Error(
-			`None of the owner's ${duels.length} two-player games has a blob in ` +
+			`None of the owner's ${duels.length} duels has a blob in ` +
 				"local R2. Upload one locally or pass --game-id.",
 		);
 	}
@@ -93,22 +104,24 @@ export interface TournamentRow {
 }
 
 // The tournament the shot shows: the one `slug` names, or else the one in its
-// championship or complete with the most matches that link a game. That
-// leaves out a seeded fixture, whose matches link none, and it is the
-// bracket with the most played matches to show.
+// championship or complete with the most matches that link a game. A
+// tournament with no such match, as a seeded fixture is, is never the
+// default: its bracket has no played match to show. `slug` can still name
+// one.
 export async function lookupTournament(
 	slug: string | undefined,
 ): Promise<TournamentRow> {
-	const where =
+	const filter =
 		slug != null
-			? `t.slug = ${sqlStr(slug)}`
-			: "t.status IN ('championship', 'complete')";
+			? `WHERE t.slug = ${sqlStr(slug)} GROUP BY t.tournament_id `
+			: "WHERE t.status IN ('championship', 'complete') " +
+				"GROUP BY t.tournament_id HAVING COUNT(m.game_id) > 0 ";
 	const row = (
 		await d1Query<TournamentRow>(
 			"SELECT t.slug AS slug, t.name AS name FROM tournaments t " +
 				"LEFT JOIN tournament_rounds r ON r.tournament_id = t.tournament_id " +
 				"LEFT JOIN tournament_matches m ON m.round_id = r.round_id " +
-				`WHERE ${where} GROUP BY t.tournament_id ` +
+				filter +
 				"ORDER BY COUNT(m.game_id) DESC, t.created_at DESC LIMIT 1;",
 		)
 	)[0];
@@ -116,8 +129,8 @@ export async function lookupTournament(
 		throw new Error(
 			slug != null
 				? `No local tournament ${slug} (for --tournament).`
-				: "No local tournament has reached its championship. " +
-						"Pass --tournament.",
+				: "No local tournament in its championship or complete has a " +
+						"match that links a game. Pass --tournament.",
 		);
 	}
 	return row;

@@ -1,6 +1,6 @@
 // The walkthrough video's storyboard: every entry in order, with its
 // interactions and captions. `./per-ankh walkthrough` records the shots
-// against the running app and renders the cards with ffmpeg.
+// against the running app and draws the cards on a page of it (./cards.ts).
 //
 // A shot's `prepare` is not recorded: it navigates and waits for the page.
 // Its `perform` is the take. Captions are set from inside `perform`, at the
@@ -56,7 +56,8 @@ export interface Card {
 	wordmark: boolean;
 	// Large text, under the wordmark when there is one.
 	title: string | null;
-	// Smaller text at the bottom.
+	// Smaller text, under the title, or under the wordmark when there is no
+	// title.
 	subtitle: string | null;
 	seconds: number;
 }
@@ -84,12 +85,15 @@ export const UPLOAD_FILE_COUNT = 3;
 
 // A hard navigation, then the settle wait the UX-review capture uses, which
 // also covers hydration: `load` fires before SvelteKit hydrates, and a click
-// on an unhydrated control does nothing.
-async function open(ctx: ShotContext, route: string): Promise<void> {
-	const resp = await ctx.page.goto(`${ctx.baseUrl}${route}`, {
-		waitUntil: "load",
-	});
-	const landed = new URL(ctx.page.url()).pathname;
+// on an unhydrated control does nothing. Throws when the route answers with
+// an error or redirects elsewhere.
+export async function navigate(
+	page: Page,
+	baseUrl: string,
+	route: string,
+): Promise<void> {
+	const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: "load" });
+	const landed = new URL(page.url()).pathname;
 	if (!resp || !resp.ok() || landed !== route.split("?")[0]) {
 		throw new Error(
 			`${route} did not render (status ${
@@ -97,7 +101,11 @@ async function open(ctx: ShotContext, route: string): Promise<void> {
 			}, landed ${landed})`,
 		);
 	}
-	await settle(ctx.page);
+	await settle(page);
+}
+
+async function open(ctx: ShotContext, route: string): Promise<void> {
+	await navigate(ctx.page, ctx.baseUrl, route);
 	await ctx.pointer.place();
 }
 

@@ -8,8 +8,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { BrowserContext } from "playwright";
 
-import { settle } from "../lib/page-capture";
-import type { Card } from "./storyboard";
+import { type Card, navigate } from "./storyboard";
 
 // How many times the card enlarges the header's wordmark. A transform scales
 // it rather than a larger font size, so it keeps the header's proportions:
@@ -35,15 +34,7 @@ export async function drawCards(
 	await mkdir(dir, { recursive: true });
 	const page = await context.newPage();
 	try {
-		const resp = await page.goto(`${baseUrl}${CARD_ROUTE}`, {
-			waitUntil: "load",
-		});
-		if (!resp || !resp.ok()) {
-			throw new Error(
-				`${CARD_ROUTE} did not render (status ${resp ? resp.status() : "none"}).`,
-			);
-		}
-		await settle(page);
+		await navigate(page, baseUrl, CARD_ROUTE);
 		const images = new Map<string, string>();
 		for (const card of cards) {
 			// One full-screen layer on the page background, the card's content

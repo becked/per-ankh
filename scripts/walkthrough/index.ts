@@ -7,10 +7,11 @@
 //
 // The video is recorded signed in as the site owner, the local
 // ADMIN_DISCORD_ID user, and shows the owner's own games: by default the
-// longest two-player game they played whose blob is in local R2. The upload
-// shot picks saves of the owner's games from local R2 and stops at the nation
-// picker, so a run adds no game. The tournament shot shows the local
-// tournament past its Swiss rounds with the most played matches.
+// longest duel they played whose blob is in local R2. A duel is two players,
+// both human. The upload shot picks saves of the owner's games from local R2
+// and stops at the nation picker, so a run adds no game. The tournament shot
+// shows the local tournament past its Swiss rounds with the most played
+// matches.
 //
 // The session is minted in local KV the way `./per-ankh ux-review` mints its
 // own, and deleted on exit.
@@ -18,8 +19,9 @@
 // Requirements:
 //   1. The local dev server is up (`./per-ankh dev` — http://localhost:1420).
 //   2. ffmpeg and ffprobe on PATH, with libx264 or libopenh264.
-//   3. Local D1 holds the site owner, a two-player game of theirs whose blob
-//      is in local R2, and a tournament in its championship or complete.
+//   3. Local D1 holds the site owner, a duel of theirs whose blob is in
+//      local R2, and a tournament in its championship or complete with a
+//      match that links a game.
 
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
@@ -94,9 +96,9 @@ function printHelp(): void {
 			"  --base-url URL      Dev server origin (default: " +
 				DEFAULT_BASE_URL +
 				")",
-			"  --game-id ID        Pin the game the shots walk. It needs two human",
-			"                      players. (default: the owner's longest",
-			"                      two-player game whose blob is in local R2)",
+			"  --game-id ID        Pin the game the shots walk. It needs to be a",
+			"                      duel: two players, both human. (default: the",
+			"                      owner's longest duel whose blob is in local R2)",
 			"  --tournament SLUG   Pin the tournament shot (default: the tournament",
 			"                      in its championship or complete with the most",
 			"                      matches that link a game)",
