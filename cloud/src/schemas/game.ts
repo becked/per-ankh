@@ -9,6 +9,7 @@
 
 import * as v from "valibot";
 
+import { MERCENARY_EVENTS } from "../../../src/lib/generated/mercenary-events";
 import { ACHIEVEMENT_COUNT } from "../generated/achievement-count";
 
 // ----- Bounds -----
@@ -44,6 +45,14 @@ export const MAX_PINGS = 50_000;
 // counts it. The ceiling is that times MAX_PLAYERS. The most in one save
 // across `test-data/saves/` is 61.
 export const MAX_PLAYER_ACHIEVEMENTS = ACHIEVEMENT_COUNT * MAX_PLAYERS;
+// Mercenary events, one row per seat and event, or one per accept option
+// taken where the save records more than one (derive/mercenary-events.ts). So
+// a seat holds at most its accept options summed over the baked events, and
+// the ceiling is that times MAX_PLAYERS. The most in one save across
+// `test-data/saves/` is 12.
+export const MAX_MERCENARY_EVENTS =
+	MAX_PLAYERS *
+	Object.values(MERCENARY_EVENTS).reduce((n, e) => n + e.options.length, 0);
 
 // Versions accepted by /v1/games. Update before releasing a frontend that
 // produces a new PARSER_VERSION (Worker first, frontend second — see
@@ -444,6 +453,14 @@ export const MAX_PLAYER_ACHIEVEMENTS = ACHIEVEMENT_COUNT * MAX_PLAYERS;
 //         Additive and OPTIONAL: below 2.34.0 the field is absent and the
 //         road layer connects no road to water, so a stored game needs a
 //         reparse, not a reindex.
+// 2.35.0 — `mercenary_events`: each mercenary event a seat was offered and
+//         whether it took the unit, from the seat's `<AllEventStoryTurn>` and
+//         its four `*EventStoryOption` sets (Player.writeGameXML,
+//         Player.cs:2454), which were never read before. Across
+//         test-data/saves/: 179 rows over 108 seats in 79 of the 114 saves,
+//         138 taken. Additive and OPTIONAL: a blob below 2.35.0 has none and
+//         indexes no mercenary_events rows, so a stored game needs a reparse,
+//         not a reindex, to gain them.
 export const KNOWN_PARSER_VERSIONS = new Set([
 	"2.0.0",
 	"2.1.0",
@@ -486,13 +503,14 @@ export const KNOWN_PARSER_VERSIONS = new Set([
 	"2.32.0",
 	"2.33.0",
 	"2.34.0",
+	"2.35.0",
 ]);
 
 // The latest accepted version. Echoed back on stats responses and
 // embedded in stats cache keys so a parser bump (after the matching
 // extraction code lands) naturally orphans every old entry. Bump in
 // lockstep with the `KNOWN_PARSER_VERSIONS` addition above.
-export const CURRENT_PARSER_VERSION = "2.34.0";
+export const CURRENT_PARSER_VERSION = "2.35.0";
 
 // ----- Reusable atoms -----
 
@@ -750,6 +768,11 @@ export const FullGameDataSchema = v.looseObject({
 	// one D1 row per element. `optional` because a blob below 2.32.0 has none.
 	player_achievements: v.optional(
 		v.pipe(v.array(v.unknown()), v.maxLength(MAX_PLAYER_ACHIEVEMENTS)),
+	),
+	// Mercenary events (2.35.0+). Bounded for the same reason: one D1 row per
+	// element. `optional` because a blob below 2.35.0 has none.
+	mercenary_events: v.optional(
+		v.pipe(v.array(v.unknown()), v.maxLength(MAX_MERCENARY_EVENTS)),
 	),
 
 	// The remaining new entity arrays (characters, families, units, etc.)

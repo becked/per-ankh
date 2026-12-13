@@ -1,5 +1,6 @@
-// Event parsers. Three collections: event_stories (3 sources), event_logs,
-// memory_data (with 2025 → 2024 fallback).
+// Event parsers. Four collections: event_stories (3 sources), the event
+// options each player chose, event_logs, memory_data (with 2025 → 2024
+// fallback).
 
 import {
 	asArray,
@@ -142,6 +143,53 @@ export function parseEventStories(root: Record<string, unknown>): EventStory[] {
 		}
 	}
 
+	return out;
+}
+
+// ---------- Event options chosen ----------
+
+/** One event option a player chose, from the player's option sets. */
+export interface EventOptionChosen {
+	playerXmlId: number;
+	option: string;
+}
+
+// The four option sets `Player.makeDecision` (Player.cs:13962) adds a chosen
+// option to, once per subject of that class, and `Player.writeGameXML`
+// (Player.cs:2454) writes. `BarbarianEventStoryOption` is the legacy name the
+// game's reader still accepts for the tribe set (Player.cs:4333).
+const PLAYER_EVENT_OPTION_ELEMENTS: ReadonlyArray<string> = [
+	"PlayerEventStoryOption",
+	"TribeEventStoryOption",
+	"BarbarianEventStoryOption",
+	"FamilyEventStoryOption",
+	"ReligionEventStoryOption",
+];
+
+/**
+ * Every event option each player chose, once per player and option. A child
+ * is named `<subject>.<option>` — `P.<n>.EVENTOPTION_*`, `TRIBE_*.EVENTOPTION_*`
+ * and so on — and the option is its last segment. The sets record neither a
+ * turn nor how often: one option chosen for two subjects, or in two firings of
+ * one event, is one row.
+ */
+export function parseEventOptionsChosen(
+	root: Record<string, unknown>,
+): EventOptionChosen[] {
+	const out: EventOptionChosen[] = [];
+	for (const playerNode of asArray(root.Player) as unknown[]) {
+		if (!isElement(playerNode)) continue;
+		const playerXmlId = requireInt(playerNode["@_ID"], "Player.ID");
+		const chosen = new Set<string>();
+		for (const elementName of PLAYER_EVENT_OPTION_ELEMENTS) {
+			const node = playerNode[elementName];
+			if (!isElement(node)) continue;
+			for (const [name] of getElementChildren(node)) {
+				chosen.add(name.slice(name.lastIndexOf(".") + 1));
+			}
+		}
+		for (const option of chosen) out.push({ playerXmlId, option });
+	}
 	return out;
 }
 

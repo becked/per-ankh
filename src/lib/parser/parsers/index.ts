@@ -24,6 +24,7 @@ import {
 } from "./diplomacy.js";
 import {
 	parseEventLogs,
+	parseEventOptionsChosen,
 	parseEventStories,
 	parseMemoryData,
 	memoryDataToRow,
@@ -90,6 +91,7 @@ import {
 	deriveImprovementData,
 	deriveLawAdoptionHistory,
 	deriveMapTiles,
+	deriveMercenaryEvents,
 	derivePlayerAchievements,
 	derivePlayerHistory,
 	derivePlayerWonders,
@@ -147,6 +149,7 @@ export function extractAllGameData(
 	const cityReligions = parseCityReligions(root);
 	const diplomacy = parseDiplomacyRelations(root);
 	const eventStories = parseEventStories(root);
+	const eventOptionsChosen = parseEventOptionsChosen(root);
 	const eventLogs = parseEventLogs(root);
 	const memoryData = parseMemoryData(root);
 	const families = parseFamilies(root);
@@ -245,6 +248,10 @@ export function extractAllGameData(
 	const playerAchievements = derivePlayerAchievements(
 		achievementsUnlocked,
 		eventLogs,
+	);
+	const mercenaryEvents = deriveMercenaryEvents(
+		eventStories,
+		eventOptionsChosen,
 	);
 	const storyEvents = deriveStoryEvents(
 		eventStories,
@@ -380,6 +387,7 @@ export function extractAllGameData(
 		projects_produced: projectsProducedWire,
 		player_goals: playerGoalsWire,
 		player_achievements: playerAchievements,
+		mercenary_events: mercenaryEvents,
 		player_councils: playerCouncilsWire,
 		story_events: storyEvents,
 		memory_data: memoryDataWire,
