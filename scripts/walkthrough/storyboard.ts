@@ -65,18 +65,15 @@ export interface Card {
 export type Entry = Shot | Card;
 
 // The game-detail tabs the montage clicks through, with the caption each one
-// gets. The Leaders trigger renders only when the blob records a ruler
-// (hasLeaders). A blob parsed before PARSER_VERSION 2.8.0 records none,
-// because that parser read <BecameLeaderTurn>, a tag the game never writes.
-// The montage skips the tab when its trigger is absent.
-const MONTAGE_TABS: { label: string; caption: string; optional?: boolean }[] = [
+// gets.
+const MONTAGE_TABS: { label: string; caption: string }[] = [
 	{
 		label: "Military",
 		caption: "Military Power, with leaders, laws and techs marked below",
 	},
 	{ label: "Techs", caption: "Techs and Science Sources" },
 	{ label: "Wonders", caption: "Wonders, by culture level" },
-	{ label: "Leaders", caption: "Leaders and succession", optional: true },
+	{ label: "Leaders", caption: "Leaders and succession" },
 ];
 
 // How long the montage holds each tab after the click, in ms.
@@ -103,7 +100,7 @@ async function openGameWarm(ctx: ShotContext): Promise<void> {
 	await tab(ctx.page, "Overview").waitFor({ state: "visible" });
 	for (const { label } of MONTAGE_TABS) {
 		const trigger = tab(ctx.page, label);
-		if ((await trigger.count()) === 0) continue;
+		if ((await trigger.count()) === 0) throw new Error(`No ${label} tab.`);
 		await trigger.click();
 		await settle(ctx.page);
 	}
@@ -254,13 +251,8 @@ export const STORYBOARD: Entry[] = [
 		},
 		async perform(ctx) {
 			const { page, pointer } = ctx;
-			for (const { label, caption, optional } of MONTAGE_TABS) {
-				const trigger = tab(page, label);
-				if ((await trigger.count()) === 0) {
-					if (optional) continue;
-					throw new Error(`No ${label} tab.`);
-				}
-				await pointer.click(trigger, 600);
+			for (const { label, caption } of MONTAGE_TABS) {
+				await pointer.click(tab(page, label), 600);
 				ctx.caption(caption);
 				// The pane fades in over 0.3 s.
 				await page.waitForTimeout(MONTAGE_HOLD_MS);
@@ -362,14 +354,19 @@ export const STORYBOARD: Entry[] = [
 			await ctx.page
 				.getByRole("navigation", { name: "Tournament views" })
 				.waitFor({ state: "visible" });
+			// A tournament in its championship opens the division cards on
+			// Standings, and a complete one on Rounds. The first division is put
+			// on Rounds, so the recorded click on its Standings changes the view.
+			await tab(ctx.page, "Rounds").first().click();
+			await settle(ctx.page);
 			await championship(ctx.page).evaluate((el) =>
 				el.scrollIntoView({ block: "start" }),
 			);
 			await ctx.pointer.place();
 		},
-		// The championship card comes first, on its bracket. The division cards
-		// follow, each on its bracket too, so the Swiss standings are a click
-		// on the first division's Standings toggle.
+		// The championship card comes first, on its Bracket view. The division
+		// cards follow, the first on its Rounds view, so the Swiss standings
+		// are a click on the first division's Standings toggle.
 		async perform(ctx) {
 			const { page, pointer, subject } = ctx;
 			ctx.caption(
@@ -377,7 +374,7 @@ export const STORYBOARD: Entry[] = [
 			);
 			await pointer.moveOnto(championship(page), 900);
 			await page.waitForTimeout(2200);
-			const standings = page.getByRole("tab", { name: "Standings" }).nth(1);
+			const standings = tab(page, "Standings").nth(1);
 			await standings.evaluate((el) =>
 				el.scrollIntoView({ behavior: "smooth", block: "center" }),
 			);
