@@ -1,13 +1,14 @@
-// Playwright capture primitives shared by the screenshot commands —
-// `./per-ankh ux-review` (local, discovery-driven) and `./per-ankh screenshot`
-// (one runner per OS, fixed page list). Both drive the same app through the
-// same two steps after a navigation, settle then encode, so the waits and the
+// Playwright capture primitives shared by the commands that drive the app in
+// a browser: `./per-ankh ux-review` (local, discovery-driven),
+// `./per-ankh screenshot` (one runner per OS, fixed page list) and
+// `./per-ankh walkthrough` (the walkthrough video). Each settles the page
+// after a navigation, and the first two then encode it, so the waits and the
 // JPEG quality live here rather than drifting apart in each command.
 
 import sharp from "sharp";
 import type { Page } from "playwright";
 
-// A viewport a walkthrough is replayed at. `id` is the filename suffix and
+// A viewport a capture pass is replayed at. `id` is the filename suffix and
 // the manifest key; `label` is what a viewer shows.
 export interface Breakpoint {
 	id: string;
@@ -29,6 +30,27 @@ export async function settle(page: Page): Promise<void> {
 	await page.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => {});
 	await page.waitForTimeout(RENDER_SETTLE_MS);
 	await page.evaluate(() => window.scrollTo(0, 0));
+}
+
+// A hard navigation to `route`, then settle(), which also covers hydration:
+// `load` fires before SvelteKit hydrates, and a click on an unhydrated
+// control does nothing. Throws when the route answers with an error or
+// redirects elsewhere.
+export async function navigate(
+	page: Page,
+	baseUrl: string,
+	route: string,
+): Promise<void> {
+	const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: "load" });
+	const landed = new URL(page.url()).pathname;
+	if (!resp || !resp.ok() || landed !== route.split("?")[0]) {
+		throw new Error(
+			`${route} did not render (status ${
+				resp ? resp.status() : "none"
+			}, landed ${landed})`,
+		);
+	}
+	await settle(page);
 }
 
 // Capture the current page and return a JPEG buffer. `fullPage` yields the

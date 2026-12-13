@@ -69,7 +69,8 @@ export function flagPositiveInt(
 // CI, not from a typo: `gh workflow run ... -f base-url=` passes the input
 // through as an empty string. Every caller of this either falls back or
 // treats the flag as an optional filter, and none of them wants "". The
-// ux-review `--page` and the `--from` of restore and reclone read through
+// ux-review `--page`, the `--from` of restore and reclone, and the
+// walkthrough's `--music` and `--music-start` read through
 // flagNonEmptyString instead, which refuses both.
 export function flagString(
 	flags: Record<string, string | true>,
@@ -82,9 +83,11 @@ export function flagString(
 // A flag that must carry a value when it is given, or undefined when it is
 // absent. flagString reads a bare `--flag` and `--flag ""` as absent, so the
 // caller's fallback runs: the full ux-review walk for `--page`, the newest
-// backup for restore's `--from`, a fresh prod export for reclone's. Those are
-// runs the operator didn't ask for, so this refuses instead, as
-// flagPositiveInt does. `what` names the value the flag takes, for the error.
+// backup for restore's `--from`, a fresh prod export for reclone's, a
+// walkthrough video with no music for `--music`, and the track from its start
+// for `--music-start`. Those are runs the operator didn't ask for, so this
+// refuses instead, as flagPositiveInt does. `what` names the value the flag
+// takes, for the error.
 export function flagNonEmptyString(
 	flags: Record<string, string | true>,
 	name: string,

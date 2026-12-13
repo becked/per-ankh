@@ -50,10 +50,10 @@
 // token mapping in SESSIONS_KV to {user_id, discord_username} (see
 // cloud/src/session.ts). We mint one in the local *preview* KV namespace
 // (what `wrangler dev --local` binds KV to) and inject the cookie into a
-// Playwright context. localhost:1420 (SSR) and :8787 (Worker) are same-site,
-// so one Lax cookie on host `localhost` reaches both SSR loads and client →
-// Worker fetches. No OAuth round-trip (not drivable headless). The minted key
-// is deleted on exit.
+// Playwright context. The dev server's :1420 (SSR) and :8787 (Worker) are
+// same-site, so one Lax cookie on the base URL's host reaches both SSR loads
+// and client → Worker fetches. No OAuth round-trip (not drivable headless).
+// The minted key is deleted on exit.
 //
 // Requirements:
 //   1. The local dev server is up (`./per-ankh dev` — http://localhost:1420).
@@ -86,6 +86,7 @@ import {
 	lookupGameOwner,
 	lookupOwnGuideId,
 	mintLocalSession,
+	sessionCookie,
 } from "./discover";
 import { PAGE_LABELS, renderIndexHtml, renderReadme } from "./render";
 import type { CaptureRecord, PageKey, ReviewIds, Screen } from "./types";
@@ -350,12 +351,7 @@ export async function main(argv: string[]): Promise<void> {
 				deviceScaleFactor: 1,
 			});
 			if (pass === "auth") {
-				// localhost :1420 and :8787 are same-site, so one Lax cookie on
-				// host `localhost` reaches both SSR loads and client → Worker
-				// fetches.
-				await ctx.addCookies([
-					{ name: "session", value: token, domain: "localhost", path: "/" },
-				]);
+				await ctx.addCookies([sessionCookie(token, baseUrl)]);
 			}
 			const page = await ctx.newPage();
 			info(`[${bp.label} ${pass}] capturing…`);

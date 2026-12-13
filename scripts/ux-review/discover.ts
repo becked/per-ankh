@@ -1,5 +1,7 @@
-// Local-only discovery for the UX-review capture: which game and user the
-// walkthrough runs against, and the session that unlocks the signed-in pass.
+// Local-only discovery for the UX-review capture: which game and user its
+// game-detail pass runs against, and the session that unlocks the signed-in
+// pass. `./per-ankh walkthrough` reuses the admin lookup, the session helpers
+// and the blob probe.
 //
 // Every call here goes through the admin CLI's wrangler wrapper
 // (scripts/admin/wrangler.ts) with the target pinned to `local`, so this
@@ -28,7 +30,7 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 // than walking the list one process at a time.
 const PROBE_BATCH = 10;
 
-interface GameRow {
+export interface GameRow {
 	game_id: string;
 	user_id: string;
 }
@@ -43,8 +45,8 @@ interface UserRow {
 // It is not knowable from D1: `games.blob_size_bytes` records what was
 // uploaded, not what survived, and a game row whose object is gone still
 // reports a size. The API answers such a game with 404 BLOB_MISSING, which
-// costs the whole game-detail walkthrough — hence a probe rather than
-// smarter SQL.
+// costs ux-review its whole game-detail pass and the walkthrough every shot
+// of its game — hence a probe rather than smarter SQL.
 //
 // r2Get is the wrapper's only existence check and it downloads, but a local
 // object is a file copy off .wrangler state and the copy is discarded here,
@@ -67,10 +69,10 @@ async function hasBlob(gameId: string): Promise<boolean> {
 // when none of them has one; what that means is the caller's to decide.
 // `purpose` names the search in its log lines, since the walked game and the
 // screenshots game are probed at the same time.
-async function firstWithBlob(
-	candidates: GameRow[],
+export async function firstWithBlob<T extends GameRow>(
+	candidates: T[],
 	purpose: string,
-): Promise<GameRow | null> {
+): Promise<T | null> {
 	for (let i = 0; i < candidates.length; i += PROBE_BATCH) {
 		const batch = candidates.slice(i, i + PROBE_BATCH);
 		const present = await Promise.all(batch.map((r) => hasBlob(r.game_id)));
@@ -289,6 +291,21 @@ export async function discoverChallengeNumber(): Promise<number | null> {
 		warn(`Challenge discovery failed (${msg}); skipping the challenge pages.`);
 		return null;
 	}
+}
+
+// The cookie that carries a session from mintLocalSession. The dev server's
+// two ports share a host and are same-site, so one Lax cookie on the base
+// URL's host reaches both SSR loads and client fetches to the Worker.
+export function sessionCookie(
+	token: string,
+	baseUrl: string,
+): { name: string; value: string; domain: string; path: string } {
+	return {
+		name: "session",
+		value: token,
+		domain: new URL(baseUrl).hostname,
+		path: "/",
+	};
 }
 
 // Mint a session in local KV (the *preview* namespace `wrangler dev --local`
