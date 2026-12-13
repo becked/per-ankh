@@ -104,7 +104,7 @@ Audited as `set_uploader`. It clears that owner's stats bundles — the Worker d
 ./per-ankh admin --local tournament seed <slug> [name] # Build a full local fixture (see below)
 ```
 
-Build a full local fixture (Swiss + championship via the real planner) with `./per-ankh admin --local tournament seed <slug> [name]`, flags `--qualifiers N` (default 6), `--players-per-division N` (default 8), `--fill mid-swiss|swiss-done|mid-championship|complete` (default `mid-championship`).
+Build a full local fixture (Swiss + championship via the real planner) with `./per-ankh admin --local tournament seed <slug> [name]`, flags `--qualifiers N` (default 6), `--players-per-division N` (default 8), `--fill mid-swiss|swiss-done|mid-quarterfinal|mid-championship|complete` (default `mid-championship`), `--predictions`. `mid-quarterfinal` stops partway through the Quarterfinal, so it needs at least 5 qualifiers. `--predictions` writes match and champion picks for the fixture users, with every pending championship match but the last already locked, and needs a fill that reaches the championship.
 
 ## Caches (KV)
 

@@ -127,8 +127,11 @@ function printHelp(): void {
 			"                          Requires --local. Flags:",
 			"                            --qualifiers N (default 6; non-power-of-2 → bye)",
 			"                            --players-per-division N (default 8)",
-			"                            --fill mid-swiss|swiss-done|mid-championship|complete",
+			"                            --fill mid-swiss|swiss-done|mid-quarterfinal|",
+			"                                   mid-championship|complete",
 			"                                   (default mid-championship)",
+			"                            --predictions (match and champion picks;",
+			"                                   needs a championship fill)",
 			"  list [--status S]       List tournaments (filter: setup|swiss|championship|complete)",
 			"  show <id-or-slug>       Show one tournament's detail",
 			"  grant-admin <tournament_id> <user_id>",
@@ -236,6 +239,7 @@ async function runCreate(argv: string[], opts: CommandOpts): Promise<void> {
 const FILL_STAGES: FillStage[] = [
 	"mid-swiss",
 	"swiss-done",
+	"mid-quarterfinal",
 	"mid-championship",
 	"complete",
 ];
@@ -257,7 +261,7 @@ async function runSeed(argv: string[], opts: CommandOpts): Promise<void> {
 	if (!slug) {
 		throw new Error(
 			"Usage: ./per-ankh admin tournament seed <slug> [name] --local " +
-				"[--qualifiers N] [--players-per-division N] [--fill STAGE]",
+				"[--qualifiers N] [--players-per-division N] [--fill STAGE] [--predictions]",
 		);
 	}
 	if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(slug)) {
@@ -275,9 +279,10 @@ async function runSeed(argv: string[], opts: CommandOpts): Promise<void> {
 	const fill = fillRaw as FillStage;
 	const qualifiers = flagInt(flags, "qualifiers", 6);
 	const playersPerDivision = flagInt(flags, "players-per-division", 8);
+	const predictions = flags.predictions !== undefined;
 
 	const plan = planSeededTournament(
-		{ slug, name, qualifiers, playersPerDivision, fill },
+		{ slug, name, qualifiers, playersPerDivision, fill, predictions },
 		nanoid21,
 	);
 
@@ -326,20 +331,27 @@ async function runSeed(argv: string[], opts: CommandOpts): Promise<void> {
 				`swiss=${summary.swissPlayers}` +
 				(summary.qualifiers
 					? `, qualifiers=${summary.qualifiers}, bracket=${summary.bracketSize}, byes=${summary.byeCount}`
+					: "") +
+				(predictions
+					? `, predictions=${summary.predictions}, champion predictions=${summary.championPredictions}`
 					: ""),
 		);
 		info(`View at /tournaments/${slug}`);
 	}
 }
 
-// Turn a SeedPlan into one INSERT statement per table. Strings via sqlStr,
+// Turn a SeedPlan into INSERT statements: one per table, except the two
+// prediction tables, which take one per 200 rows. Strings via sqlStr,
 // nulls as NULL, timestamps as datetime('now'). Round/match timestamps are
 // derived from status (complete rounds get completed_at; complete matches get
-// reported_at) so the rows match the shapes the Worker writes.
+// reported_at) so the rows match the shapes the Worker writes. A locked
+// match's prediction_lock_at is an ISO instant an hour back, the format the
+// Worker writes it in.
 function planToInserts(plan: SeedPlan): string[] {
 	const num = (n: number): string => String(n);
 	const str = (s: string | null): string => (s === null ? "NULL" : sqlStr(s));
 	const now = "datetime('now')";
+	const hourAgo = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour')";
 
 	const t = plan.tournament;
 	const tournament = `INSERT INTO tournaments
@@ -394,7 +406,7 @@ function planToInserts(plan: SeedPlan): string[] {
 		(match_id, round_id, slot_a_id, slot_b_id, map_pool_id, map_script,
 		 pick_order_winner_slot_id, status, winner_slot_id, match_index,
 		 slot_a_username, slot_b_username, slot_a_user_id, slot_b_user_id,
-		 reported_at, match_number)
+		 reported_at, match_number, prediction_lock_at)
 		VALUES ${plan.matches
 			.map(
 				(m) =>
@@ -405,11 +417,51 @@ function planToInserts(plan: SeedPlan): string[] {
 					`${str(m.slot_a_username)}, ${str(m.slot_b_username)}, ` +
 					`${str(m.slot_a_user_id)}, ${str(m.slot_b_user_id)}, ` +
 					`${m.status === "complete" ? now : "NULL"}, ` +
-					`${m.match_number === null ? "NULL" : num(m.match_number)})`,
+					`${m.match_number === null ? "NULL" : num(m.match_number)}, ` +
+					`${m.prediction_locked ? hourAgo : "NULL"})`,
 			)
 			.join(", ")}`;
 
-	return [tournament, users, slots, rounds, matches];
+	const inserts = [tournament, users, slots, rounds, matches];
+
+	// D1 refuses a statement over 100 KB (SQLITE_TOOBIG), and a fixture with a
+	// large bracket writes hundreds of match picks. So the picks go in as one
+	// INSERT per 200 rows, still inside the one batch. No rows gives no
+	// statement, as an INSERT needs at least one row.
+	const chunkedInsert = (head: string, rows: string[]): string[] => {
+		const out: string[] = [];
+		for (let i = 0; i < rows.length; i += 200) {
+			out.push(`${head} VALUES ${rows.slice(i, i + 200).join(", ")}`);
+		}
+		return out;
+	};
+
+	inserts.push(
+		...chunkedInsert(
+			`INSERT INTO tournament_predictions
+		(match_id, user_id, tournament_id, picked_slot_id, slot_a_user_id,
+		 slot_a_username, slot_b_user_id, slot_b_username)`,
+			plan.predictions.map(
+				(p) =>
+					`(${str(p.match_id)}, ${str(p.user_id)}, ${str(t.tournament_id)}, ` +
+					`${str(p.picked_slot_id)}, ${str(p.slot_a_user_id)}, ` +
+					`${str(p.slot_a_username)}, ${str(p.slot_b_user_id)}, ` +
+					`${str(p.slot_b_username)})`,
+			),
+		),
+		...chunkedInsert(
+			`INSERT INTO tournament_champion_predictions
+		(tournament_id, user_id, picked_slot_id, picked_user_id, picked_username)`,
+			plan.championPredictions.map(
+				(c) =>
+					`(${str(t.tournament_id)}, ${str(c.user_id)}, ` +
+					`${str(c.picked_slot_id)}, ${str(c.picked_user_id)}, ` +
+					`${str(c.picked_username)})`,
+			),
+		),
+	);
+
+	return inserts;
 }
 
 async function runList(argv: string[], opts: CommandOpts): Promise<void> {
