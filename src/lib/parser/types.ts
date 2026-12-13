@@ -650,9 +650,7 @@ export interface FullGameData {
 	projects_produced: ProjectProducedInfo[];
 	player_goals: PlayerGoalInfo[];
 	player_achievements: PlayerAchievementInfo[];
-	// Optional because a blob below 2.35.0 has none, and the Military rail
-	// reads its absence as no markers rather than failing on it.
-	mercenary_events?: MercenaryEventInfo[];
+	mercenary_events: MercenaryEventInfo[];
 	player_councils: PlayerCouncilInfo[];
 	story_events: StoryEvent[];
 	memory_data: MemoryInfo[];
