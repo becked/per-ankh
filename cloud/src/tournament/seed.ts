@@ -232,8 +232,8 @@ function playerHandle(globalIndex: number): string {
 	return `${playerName(globalIndex).toLowerCase().replace(/\s+/g, "_")}_${globalIndex}`;
 }
 
-// FNV-1a 32-bit — tiny deterministic hash for namespacing fake discord_ids
-// per slug.
+// FNV-1a 32-bit — tiny deterministic hash. It namespaces fake discord_ids per
+// slug and rolls the seeded picks.
 function fnv1a32(s: string): number {
 	let h = 0x811c9dc5;
 	for (let i = 0; i < s.length; i++) {

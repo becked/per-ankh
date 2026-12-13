@@ -340,7 +340,8 @@ async function runSeed(argv: string[], opts: CommandOpts): Promise<void> {
 	}
 }
 
-// Turn a SeedPlan into one INSERT statement per table. Strings via sqlStr,
+// Turn a SeedPlan into INSERT statements: one per table, except the two
+// prediction tables, which take one per 200 rows. Strings via sqlStr,
 // nulls as NULL, timestamps as datetime('now'). Round/match timestamps are
 // derived from status (complete rounds get completed_at; complete matches get
 // reported_at) so the rows match the shapes the Worker writes. A locked
