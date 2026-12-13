@@ -10,8 +10,8 @@
 // longest duel they played whose blob is in local R2. A duel is two players,
 // both human. The upload shot picks saves of the owner's games from local R2
 // and stops at the nation picker, so a run adds no game. The tournament shot
-// shows the local tournament past its Swiss rounds with the most played
-// matches.
+// shows the local tournament past its Swiss rounds with the most matches
+// that link a game.
 //
 // The session is minted in local KV the way `./per-ankh ux-review` mints its
 // own, and deleted on exit.
@@ -99,9 +99,9 @@ function printHelp(): void {
 			"  --game-id ID        Pin the game the shots walk. It needs to be a",
 			"                      duel: two players, both human. (default: the",
 			"                      owner's longest duel whose blob is in local R2)",
-			"  --tournament SLUG   Pin the tournament shot (default: the tournament",
-			"                      in its championship or complete with the most",
-			"                      matches that link a game)",
+			"  --tournament SLUG   Pin the tournament shot. It needs to be in its",
+			"                      championship or complete. (default: the one",
+			"                      with the most matches that link a game)",
 			"  --help              Show this help",
 			"",
 			"Preconditions:",

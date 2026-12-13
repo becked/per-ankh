@@ -103,22 +103,28 @@ export interface TournamentRow {
 	name: string;
 }
 
+// The statuses in which a tournament has a championship bracket, which the
+// tournament shot opens on.
+const BRACKET_STATUSES = ["championship", "complete"];
+
 // The tournament the shot shows: the one `slug` names, or else the one in its
 // championship or complete with the most matches that link a game. A
 // tournament with no such match, as a seeded fixture is, is never the
-// default: its bracket has no played match to show. `slug` can still name
-// one.
+// default. `slug` can still name one, but it has to be in its championship
+// or complete.
 export async function lookupTournament(
 	slug: string | undefined,
 ): Promise<TournamentRow> {
+	const statuses = BRACKET_STATUSES.map(sqlStr).join(", ");
 	const filter =
 		slug != null
 			? `WHERE t.slug = ${sqlStr(slug)} GROUP BY t.tournament_id `
-			: "WHERE t.status IN ('championship', 'complete') " +
+			: `WHERE t.status IN (${statuses}) ` +
 				"GROUP BY t.tournament_id HAVING COUNT(m.game_id) > 0 ";
 	const row = (
-		await d1Query<TournamentRow>(
-			"SELECT t.slug AS slug, t.name AS name FROM tournaments t " +
+		await d1Query<TournamentRow & { status: string }>(
+			"SELECT t.slug AS slug, t.name AS name, t.status AS status " +
+				"FROM tournaments t " +
 				"LEFT JOIN tournament_rounds r ON r.tournament_id = t.tournament_id " +
 				"LEFT JOIN tournament_matches m ON m.round_id = r.round_id " +
 				filter +
@@ -131,6 +137,12 @@ export async function lookupTournament(
 				? `No local tournament ${slug} (for --tournament).`
 				: "No local tournament in its championship or complete has a " +
 						"match that links a game. Pass --tournament.",
+		);
+	}
+	if (!BRACKET_STATUSES.includes(row.status)) {
+		throw new Error(
+			`Tournament ${row.slug} is in ${row.status} (for --tournament): the ` +
+				"shot needs its championship bracket.",
 		);
 	}
 	return row;
