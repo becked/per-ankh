@@ -207,6 +207,18 @@ export interface UploadFixtureOpts {
 		readonly achievement: string;
 		readonly turn: number | null;
 	}>;
+	// Mercenary events offered → mercenary_events (parser 2.35.0+). Omitted,
+	// the blob carries no array at all, which is what a blob parsed before
+	// 2.35.0 looks like.
+	readonly mercenaryEvents?: ReadonlyArray<{
+		readonly player: number;
+		readonly event: string;
+		readonly turn: number;
+		readonly taken: boolean;
+		readonly unitType: string | null;
+		readonly unitClass: string | null;
+		readonly units: number;
+	}>;
 	// The player's starting ruler → player_summaries.starting_ruler_archetype
 	// and .starting_ruler_traits. An archetype is itself a trait — the game
 	// records it as a self-named TRAIT_*_ARCHETYPE — so it is stamped on the
@@ -592,6 +604,19 @@ function buildMinimalGameBlob(
 						player_xml_id: a.player,
 						achievement: a.achievement,
 						turn: a.turn,
+					})),
+				}
+			: {}),
+		...(opts.mercenaryEvents
+			? {
+					mercenary_events: opts.mercenaryEvents.map((m) => ({
+						player_xml_id: m.player,
+						event: m.event,
+						turn: m.turn,
+						taken: m.taken,
+						unit_type: m.unitType,
+						unit_class: m.unitClass,
+						units: m.units,
 					})),
 				}
 			: {}),
