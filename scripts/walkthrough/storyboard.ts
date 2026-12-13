@@ -176,17 +176,37 @@ async function centralCapital(page: Page): Promise<string> {
 
 export const STORYBOARD: Entry[] = [
 	{
-		kind: "card",
-		id: "title",
-		wordmark: true,
-		title: null,
-		subtitle: "Old World Save Analytics",
-		seconds: 3,
+		kind: "shot",
+		id: "home",
+		async prepare(ctx) {
+			await open(ctx, "/");
+			await ctx.page
+				.getByRole("heading", {
+					name: "Parse, analyze and share your Old World games",
+					exact: true,
+				})
+				.waitFor({ state: "visible" });
+		},
+		// Clicks the header's Upload link and holds on the upload screen past
+		// the crossfade, so the fade into the upload shot, which opens on the
+		// same screen, joins two frames of it.
+		async perform(ctx) {
+			const { page, pointer } = ctx;
+			await page.waitForTimeout(2000);
+			await pointer.click(
+				page.getByRole("link", { name: "Upload saves", exact: true }),
+				900,
+			);
+			await page
+				.getByText("Choose files", { exact: true })
+				.waitFor({ state: "visible" });
+			await page.waitForTimeout(800);
+		},
 	},
 	{
 		kind: "shot",
 		id: "upload",
-		transition: "fadeblack",
+		transition: "fade",
 		fit: 8,
 		async prepare(ctx) {
 			await open(ctx, "/upload");

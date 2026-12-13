@@ -1,10 +1,9 @@
 // `./per-ankh walkthrough` — record a short walkthrough video of the app
 // from the storyboard in ./storyboard.ts, against the running dev server, and
 // assemble it with ffmpeg into walkthrough/per-ankh-walkthrough.mp4, with a
-// music track under it when --music names one. The title and end cards are
-// drawn on a page of the app and screenshotted, so they use its CSS
-// (./cards.ts). The first and last frame of every clip go to
-// walkthrough/stills/.
+// music track under it when --music names one. The end card is drawn on a
+// page of the app and screenshotted, so it uses its CSS (./cards.ts). The
+// first and last frame of every clip go to walkthrough/stills/.
 //
 // The video is recorded signed in as the site owner, the local
 // ADMIN_DISCORD_ID user, and shows the owner's own games: by default the
