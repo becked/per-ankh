@@ -11,15 +11,11 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import {
-	CARD_FONT_400_BASE64,
-	CARD_FONT_700_BASE64,
-} from "../../cloud/src/generated/card-fonts";
+import { CARD_FONT_700_BASE64 } from "../../cloud/src/generated/card-fonts";
 import { TOOLTIP_SURFACE, TOOLTIP_TEXT } from "../../src/lib/config/charts";
-import { PAGE_BACKGROUND } from "../../src/lib/config/theme";
 import { runCaptured } from "../lib/shell";
 import type { Take } from "./recorder";
-import type { Card, Transition } from "./storyboard";
+import type { Transition } from "./storyboard";
 
 export const VIDEO_SIZE = { width: 1920, height: 1080 };
 const FPS = 30;
@@ -30,8 +26,7 @@ const CROSSFADE_SECONDS = 0.5;
 // Seconds a caption takes to fade in.
 const CAPTION_FADE_SECONDS = 0.25;
 
-const FONT_REGULAR = "inter-400.ttf";
-const FONT_BOLD = "inter-700.ttf";
+const CAPTION_FONT = "inter-700.ttf";
 
 // The H.264 encoders this accepts, best first. Fedora's ffmpeg-free has no
 // libx264 and encodes H.264 with libopenh264.
@@ -84,15 +79,11 @@ function encoderArgs(encoder: Encoder, final: boolean): string[] {
 	return ["-c:v", "libopenh264", "-b:v", final ? "10M" : "24M"];
 }
 
-// The Inter instances the share cards are drawn with, written out for
-// drawtext, which needs a font file.
-export async function writeFonts(workDir: string): Promise<void> {
+// The bold Inter instance the share cards are drawn with, written out for
+// the captions' drawtext, which needs a font file.
+export async function writeCaptionFont(workDir: string): Promise<void> {
 	await writeFile(
-		path.join(workDir, FONT_REGULAR),
-		Buffer.from(CARD_FONT_400_BASE64, "base64"),
-	);
-	await writeFile(
-		path.join(workDir, FONT_BOLD),
+		path.join(workDir, CAPTION_FONT),
 		Buffer.from(CARD_FONT_700_BASE64, "base64"),
 	);
 }
@@ -102,39 +93,26 @@ function ffColor(hex: string): string {
 	return `0x${hex.replace("#", "")}`;
 }
 
-interface TextSpec {
-	textFile: string;
-	font: string;
-	size: number;
-	color: string;
-	y: string;
-	box?: boolean;
-	from?: number;
-	to?: number;
-}
-
-// One drawtext filter. The text is read from a file, with expansion off, so
-// no character in it needs escaping.
-function drawtext(spec: TextSpec): string {
+// One caption's drawtext filter, shown from `from` to `to` seconds into the
+// clip. The text is read from a file, with expansion off, so no character in
+// it needs escaping.
+function captionFilter(textFile: string, from: number, to: number): string {
+	const a = from.toFixed(3);
+	const b = to.toFixed(3);
 	const parts = [
-		`fontfile=${spec.font}`,
-		`textfile=${spec.textFile}`,
+		`fontfile=${CAPTION_FONT}`,
+		`textfile=${textFile}`,
 		"expansion=none",
-		`fontsize=${spec.size}`,
-		`fontcolor=${ffColor(spec.color)}`,
+		"fontsize=40",
+		`fontcolor=${ffColor(TOOLTIP_TEXT)}`,
 		"x=(w-text_w)/2",
-		`y=${spec.y}`,
+		"y=h-text_h-84",
+		"box=1",
+		`boxcolor=${ffColor(TOOLTIP_SURFACE)}@0.85`,
+		"boxborderw=22",
+		`enable='between(t,${a},${b})'`,
+		`alpha='min(1,(t-${a})/${CAPTION_FADE_SECONDS})'`,
 	];
-	if (spec.box) {
-		parts.push("box=1", `boxcolor=${ffColor(TOOLTIP_SURFACE)}@0.85`);
-		parts.push("boxborderw=22");
-	}
-	if (spec.from != null) {
-		const from = spec.from.toFixed(3);
-		const to = (spec.to ?? 1e6).toFixed(3);
-		parts.push(`enable='between(t,${from},${to})'`);
-		parts.push(`alpha='min(1,(t-${from})/${CAPTION_FADE_SECONDS})'`);
-	}
 	return `drawtext=${parts.join(":")}`;
 }
 
@@ -163,7 +141,7 @@ export async function renderShot(
 	const speed = fit != null && take.end > fit ? take.end / fit : 1;
 	const length = take.end / speed;
 	// The screencast's JPEGs are full range. Players expect H.264 in TV range,
-	// and the cards are drawn in it, so the frames are converted.
+	// so the frames are converted.
 	const filters = [
 		`setpts=PTS/${speed.toFixed(4)}`,
 		`fps=${FPS}`,
@@ -174,16 +152,11 @@ export async function renderShot(
 		const textFile = `${dir}/caption-${i + 1}.txt`;
 		await writeFile(path.join(workDir, textFile), c.text);
 		filters.push(
-			drawtext({
+			captionFilter(
 				textFile,
-				font: FONT_BOLD,
-				size: 40,
-				color: TOOLTIP_TEXT,
-				y: "h-text_h-84",
-				box: true,
-				from: c.at / speed,
-				to: (take.captions[i + 1]?.at ?? take.end) / speed,
-			}),
+				c.at / speed,
+				(take.captions[i + 1]?.at ?? take.end) / speed,
+			),
 		);
 	}
 	const file = `${id}.mp4`;
@@ -205,46 +178,26 @@ export async function renderShot(
 	return { file, speed };
 }
 
-// A title or end card on the page background.
+// A title or end card's clip: its image (absolute), held for `seconds`.
 export async function renderCard(
 	workDir: string,
-	card: Card,
+	id: string,
+	image: string,
+	seconds: number,
 	encoder: Encoder,
 ): Promise<string> {
-	const titleFile = `${card.id}-title.txt`;
-	await writeFile(path.join(workDir, titleFile), card.title);
-	const filters = [
-		"format=yuv420p",
-		drawtext({
-			textFile: titleFile,
-			font: FONT_BOLD,
-			size: 112,
-			color: TOOLTIP_TEXT,
-			y: card.subtitle ? "(h/2)-text_h-12" : "(h-text_h)/2",
-		}),
-	];
-	if (card.subtitle) {
-		const subtitleFile = `${card.id}-subtitle.txt`;
-		await writeFile(path.join(workDir, subtitleFile), card.subtitle);
-		filters.push(
-			drawtext({
-				textFile: subtitleFile,
-				font: FONT_REGULAR,
-				size: 44,
-				color: TOOLTIP_TEXT,
-				y: "(h/2)+28",
-			}),
-		);
-	}
-	const file = `${card.id}.mp4`;
-	const size = `${VIDEO_SIZE.width}x${VIDEO_SIZE.height}`;
+	const file = `${id}.mp4`;
 	await ffmpeg(workDir, [
-		"-f",
-		"lavfi",
+		"-loop",
+		"1",
+		"-framerate",
+		String(FPS),
+		"-t",
+		String(seconds),
 		"-i",
-		`color=c=${ffColor(PAGE_BACKGROUND)}:s=${size}:r=${FPS}:d=${card.seconds}`,
+		path.relative(workDir, image),
 		"-vf",
-		filters.join(","),
+		`scale=${VIDEO_SIZE.width}:${VIDEO_SIZE.height}:out_range=tv,format=yuv420p`,
 		...encoderArgs(encoder, false),
 		"-an",
 		file,

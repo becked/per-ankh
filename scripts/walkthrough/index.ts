@@ -1,7 +1,9 @@
 // `./per-ankh walkthrough` — record a short walkthrough video of the app
 // from the storyboard in ./storyboard.ts, against the running dev server, and
 // assemble it with ffmpeg into walkthrough/per-ankh-walkthrough.mp4. The
-// first and last frame of every clip go to walkthrough/stills/.
+// title and end cards are drawn on a page of the app and screenshotted, so
+// they use its CSS (./cards.ts). The first and last frame of every clip go to
+// walkthrough/stills/.
 //
 // The video is recorded signed in as the site owner, the local
 // ADMIN_DISCORD_ID user, and shows the owner's own games: by default the
@@ -40,9 +42,10 @@ import {
 	renderCard,
 	renderShot,
 	VIDEO_SIZE,
-	writeFonts,
+	writeCaptionFont,
 	writeStills,
 } from "./assemble";
+import { drawCards } from "./cards";
 import {
 	discoverOwnGame,
 	fetchSaves,
@@ -52,6 +55,7 @@ import {
 } from "./discover";
 import { CURSOR_SCRIPT, Pointer, Recorder, type Take } from "./recorder";
 import {
+	type Card,
 	type ShotContext,
 	STORYBOARD,
 	UPLOAD_FILE_COUNT,
@@ -170,6 +174,7 @@ export async function main(argv: string[]): Promise<void> {
 	const { discordUsername } = await lookupAuthUser(ownerId);
 	const token = await mintLocalSession(ownerId, discordUsername);
 	const takes = new Map<string, Take>();
+	let cardImages: Map<string, string>;
 	const browser = await chromium.launch({ headless: true });
 	try {
 		const context = await browser.newContext({
@@ -186,8 +191,15 @@ export async function main(argv: string[]): Promise<void> {
 				path: "/",
 			},
 		]);
-		await context.addInitScript(CURSOR_SCRIPT);
+		info("Drawing the cards");
+		cardImages = await drawCards(
+			context,
+			baseUrl,
+			STORYBOARD.filter((e): e is Card => e.kind === "card"),
+			path.join(WORK_DIR, "cards"),
+		);
 		const page = await context.newPage();
+		await page.addInitScript(CURSOR_SCRIPT);
 		const recorder = await Recorder.attach(page);
 		const ctx: ShotContext = {
 			page,
@@ -221,11 +233,19 @@ export async function main(argv: string[]): Promise<void> {
 	}
 
 	info("Assembling");
-	await writeFonts(WORK_DIR);
+	await writeCaptionFont(WORK_DIR);
 	const clips: Clip[] = [];
 	for (const entry of STORYBOARD) {
 		if (entry.kind === "card") {
-			const file = await renderCard(WORK_DIR, entry, encoder);
+			const image = cardImages.get(entry.id);
+			if (!image) throw new Error(`No image for ${entry.id}.`);
+			const file = await renderCard(
+				WORK_DIR,
+				entry.id,
+				image,
+				entry.seconds,
+				encoder,
+			);
 			clips.push({ id: entry.id, file, transition: entry.transition });
 			continue;
 		}

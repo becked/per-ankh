@@ -46,12 +46,17 @@ export interface Shot {
 	perform(ctx: ShotContext): Promise<void>;
 }
 
-// A title or end card, drawn by ffmpeg rather than recorded.
+// A title or end card. Drawn on a page of the app and screenshotted (see
+// ./cards.ts), rather than recorded.
 export interface Card {
 	kind: "card";
 	id: string;
 	transition?: Transition;
-	title: string;
+	// The header's wordmark, enlarged, at the top of the card.
+	wordmark: boolean;
+	// Large text, under the wordmark when there is one.
+	title: string | null;
+	// Smaller text at the bottom.
 	subtitle: string | null;
 	seconds: number;
 }
@@ -187,7 +192,8 @@ export const STORYBOARD: Entry[] = [
 	{
 		kind: "card",
 		id: "title",
-		title: "Per-Ankh",
+		wordmark: true,
+		title: null,
 		subtitle: "Old World Save Analytics",
 		seconds: 3,
 	},
@@ -396,6 +402,7 @@ export const STORYBOARD: Entry[] = [
 		kind: "card",
 		id: "end",
 		transition: "fadeblack",
+		wordmark: false,
 		title: "per-ankh.app",
 		subtitle: null,
 		seconds: 3,
