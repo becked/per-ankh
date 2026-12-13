@@ -42,6 +42,7 @@ import {
 	join,
 	pickEncoder,
 	renderCard,
+	requireFfprobe,
 	renderShot,
 	VIDEO_SIZE,
 	writeCaptionFont,
@@ -130,6 +131,7 @@ export async function main(argv: string[]): Promise<void> {
 	const tournamentArg = flagString(flags, "tournament");
 
 	const encoder = await pickEncoder();
+	await requireFfprobe();
 
 	// The admin wrangler wrapper defaults to prod, so pin the target before
 	// the first query.
@@ -174,10 +176,12 @@ export async function main(argv: string[]): Promise<void> {
 	};
 
 	const { discordUsername } = await lookupAuthUser(ownerId);
-	const token = await mintLocalSession(ownerId, discordUsername);
 	const takes = new Map<string, Take>();
 	let cardImages: Map<string, string>;
+	// Launched before the session is minted, so a browser that fails to
+	// launch leaves no session in local KV.
 	const browser = await chromium.launch({ headless: true });
+	const token = await mintLocalSession(ownerId, discordUsername);
 	try {
 		const context = await browser.newContext({
 			viewport: VIDEO_SIZE,

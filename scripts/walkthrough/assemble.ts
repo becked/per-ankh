@@ -3,10 +3,11 @@
 // H.264 MP4. Each clip's first and last frame are also written out as stills,
 // so a cut can be checked without watching the video.
 //
-// Every ffmpeg call runs with the work dir as its cwd and names files
-// relative to it. The repo path can hold spaces, and a filter argument names
-// files inside the filter string, where a space or a colon would need
-// escaping.
+// Every ffmpeg call that names a file runs with the work dir as its cwd and
+// names its inputs relative to it. The repo path can hold spaces, and the
+// caption font and text are named inside a filter string, where a space or a
+// colon would need escaping. The video and the stills are written to
+// absolute paths, outside any filter.
 
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -68,6 +69,16 @@ export async function pickEncoder(): Promise<Encoder> {
 		);
 	}
 	return found;
+}
+
+// Checks that ffprobe is on PATH, before anything is recorded, for the same
+// reason as pickEncoder: the join is the first step that runs it.
+export async function requireFfprobe(): Promise<void> {
+	try {
+		await runCaptured("ffprobe", ["-version"]);
+	} catch {
+		throw new Error("ffprobe is not on PATH.");
+	}
 }
 
 function encoderArgs(encoder: Encoder, final: boolean): string[] {

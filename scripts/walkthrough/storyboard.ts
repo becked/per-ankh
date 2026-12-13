@@ -9,7 +9,7 @@
 
 import type { Locator, Page } from "playwright";
 
-import { settle } from "../lib/page-capture";
+import { navigate, settle } from "../lib/page-capture";
 import type { Pointer } from "./recorder";
 
 // What a shot is recorded against, resolved before the first shot runs.
@@ -82,27 +82,6 @@ const MONTAGE_HOLD_MS = 2200;
 
 // How many saves the upload shot picks.
 export const UPLOAD_FILE_COUNT = 3;
-
-// A hard navigation, then the settle wait the UX-review capture uses, which
-// also covers hydration: `load` fires before SvelteKit hydrates, and a click
-// on an unhydrated control does nothing. Throws when the route answers with
-// an error or redirects elsewhere.
-export async function navigate(
-	page: Page,
-	baseUrl: string,
-	route: string,
-): Promise<void> {
-	const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: "load" });
-	const landed = new URL(page.url()).pathname;
-	if (!resp || !resp.ok() || landed !== route.split("?")[0]) {
-		throw new Error(
-			`${route} did not render (status ${
-				resp ? resp.status() : "none"
-			}, landed ${landed})`,
-		);
-	}
-	await settle(page);
-}
 
 async function open(ctx: ShotContext, route: string): Promise<void> {
 	await navigate(ctx.page, ctx.baseUrl, route);

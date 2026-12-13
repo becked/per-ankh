@@ -8,7 +8,8 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { BrowserContext } from "playwright";
 
-import { type Card, navigate } from "./storyboard";
+import { navigate } from "../lib/page-capture";
+import type { Card } from "./storyboard";
 
 // How many times the card enlarges the header's wordmark. A transform scales
 // it rather than a larger font size, so it keeps the header's proportions:

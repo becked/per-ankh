@@ -1,5 +1,7 @@
-// Local-only discovery for the UX-review capture: which game and user the
-// walkthrough runs against, and the session that unlocks the signed-in pass.
+// Local-only discovery for the UX-review capture: which game and user its
+// game-detail pass runs against, and the session that unlocks the signed-in
+// pass. `./per-ankh walkthrough` reuses the admin lookup, the session helpers
+// and the blob probe.
 //
 // Every call here goes through the admin CLI's wrangler wrapper
 // (scripts/admin/wrangler.ts) with the target pinned to `local`, so this
@@ -43,8 +45,8 @@ interface UserRow {
 // It is not knowable from D1: `games.blob_size_bytes` records what was
 // uploaded, not what survived, and a game row whose object is gone still
 // reports a size. The API answers such a game with 404 BLOB_MISSING, which
-// costs the whole game-detail walkthrough — hence a probe rather than
-// smarter SQL.
+// costs ux-review its whole game-detail pass and the walkthrough every shot
+// of its game — hence a probe rather than smarter SQL.
 //
 // r2Get is the wrapper's only existence check and it downloads, but a local
 // object is a file copy off .wrangler state and the copy is discarded here,
