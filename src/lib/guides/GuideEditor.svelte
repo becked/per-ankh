@@ -20,6 +20,13 @@
 	// Delete is beside Publish, for a draft or a published guide alike, and
 	// leaves the author on their Guides tab.
 	//
+	// Download and Print are there too: the author's own copies of the guide
+	// (issue #447). Download saves first, then fetches a ZIP of the working copy
+	// as Markdown with its images. Print prints this page: the print rules for
+	// .guide-print in app.css hide everything but the title and the text. Both
+	// are here and not on the published page because this is the author's own
+	// page, so neither reaches a reader, and a draft is only here.
+	//
 	// The terms are prompted off the endpoints' 403 TERMS_NOT_ACCEPTED, the
 	// screenshot uploader's shape: the action that was refused runs again once
 	// the account accepts.
@@ -35,6 +42,7 @@
 		type OwnGuide,
 	} from "$lib/api-cloud";
 	import { signInDialog } from "$lib/auth/sign-in";
+	import { saveBlobAs } from "$lib/utils/download";
 	import {
 		DownscaleFailure,
 		downscaleToStoredVariant,
@@ -85,6 +93,7 @@
 	let saveFailure: string | null = null;
 	let publishing = $state(false);
 	let deleting = $state(false);
+	let downloading = $state(false);
 	let uploads = $state(0);
 
 	// The action TERMS_NOT_ACCEPTED refused, run again once the account
@@ -278,26 +287,28 @@
 		if (files.length > 0) void uploadImages(files, null);
 	}
 
+	// Save now, for an action that reads the saved working copy: publish and
+	// download. A save that can't go through opens a dialog every time, unlike
+	// autosave's, because the author just asked for this; `title` heads the one
+	// for a guide too long to save. An edit that landed mid-save is the one
+	// false return with no dialog. The save it scheduled still runs.
+	async function saveFirst(title: string): Promise<boolean> {
+		if (await flush()) return true;
+		if (saveState === "too_long") {
+			alertDialog({ title, message: GUIDE_TOO_LONG_MESSAGE });
+		} else if (saveFailure != null) {
+			alertDialog({ title: SAVE_FAILED_TITLE, message: saveFailure });
+		}
+		return false;
+	}
+
 	// ---------- Publish ----------
 
 	async function publish(): Promise<void> {
 		if (publishing) return;
 		publishing = true;
 		try {
-			if (!(await flush())) {
-				// Every time, unlike autosave: the author just asked for this.
-				// An edit that landed mid-save is the one false return with no
-				// dialog. The save it scheduled still runs.
-				if (saveState === "too_long") {
-					alertDialog({
-						title: "Couldn't publish",
-						message: GUIDE_TOO_LONG_MESSAGE,
-					});
-				} else if (saveFailure != null) {
-					alertDialog({ title: SAVE_FAILED_TITLE, message: saveFailure });
-				}
-				return;
-			}
+			if (!(await saveFirst("Couldn't publish"))) return;
 			const res = await cloudApi.publishGuide(guideId, rev);
 			await goto(resolve("/guides/[slug]", { slug: res.guide.slug }));
 		} catch (err) {
@@ -361,6 +372,31 @@
 			});
 		} finally {
 			deleting = false;
+		}
+	}
+
+	// ---------- Download ----------
+
+	const DOWNLOAD_FAILED_TITLE = "Couldn't download the guide";
+
+	async function download(): Promise<void> {
+		if (downloading) return;
+		downloading = true;
+		try {
+			if (!(await saveFirst(DOWNLOAD_FAILED_TITLE))) return;
+			const { blob, filename } = await cloudApi.exportGuide(guideId);
+			saveBlobAs(blob, filename);
+		} catch (err) {
+			if (err instanceof UnauthorizedError) {
+				askSignIn();
+				return;
+			}
+			alertDialog({
+				title: DOWNLOAD_FAILED_TITLE,
+				message: err instanceof ApiError ? err.message : "Try again.",
+			});
+		} finally {
+			downloading = false;
 		}
 	}
 
@@ -534,6 +570,23 @@
 				onclick={publish}
 			>
 				{published ? "Publish changes" : "Publish"}
+			</button>
+			<button
+				type="button"
+				class={SECONDARY_BTN}
+				title="The guide as Markdown, with its images, in a ZIP file"
+				disabled={downloading || deleting}
+				onclick={download}
+			>
+				Download
+			</button>
+			<button
+				type="button"
+				class={SECONDARY_BTN}
+				title="Print the guide, or save it as a PDF"
+				onclick={() => window.print()}
+			>
+				Print
 			</button>
 			<button
 				type="button"
@@ -714,5 +767,12 @@
 		{/if}
 	</PanelInset>
 
-	<div bind:this={host}></div>
+	<!-- What Print prints: the title and the page. The title shows in print
+	     only, where the input above is hidden with the rest of the editor. -->
+	<div class="guide-print">
+		{#if title.trim() !== ""}
+			<h1 class="mb-6 hidden text-3xl font-bold print:block">{title}</h1>
+		{/if}
+		<div bind:this={host}></div>
+	</div>
 </div>

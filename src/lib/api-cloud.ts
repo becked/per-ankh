@@ -1782,6 +1782,17 @@ export const cloudApi = {
 		await request(`/guides/${guideId}`, { ...opts, method: "DELETE" });
 	},
 
+	// The author's copy of their guide (issue #447): a ZIP of the working copy
+	// as Markdown, beside the images it references. 404 for anyone else's,
+	// 429 RATE_LIMIT_GUIDE_EXPORT past the hourly ceiling.
+	exportGuide: async (
+		guideId: string,
+		opts?: CallOpts,
+	): Promise<{ blob: Blob; filename: string }> => {
+		const res = await request(`/guides/${guideId}/export`, opts);
+		return downloadResponse(res, "guide.zip");
+	},
+
 	// Upload an image into a guide. Multipart, an `image` part carrying the
 	// stored WebP variant ($lib/screenshots/downscale), so don't set
 	// Content-Type. Screened like a game screenshot; only an accept is stored.
