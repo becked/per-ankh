@@ -5,7 +5,7 @@
 //
 // The input is save XML run through the real parsers, shaped on what the
 // saves in test-data/saves/ carry: a taken offer, a declined one, and both
-// accept options of a two-option event recorded for one seat (2 of the 177
+// accept options of a two-option event recorded for one seat (2 of the 160
 // seat-event pairs there). The corpus itself is gitignored and holds other
 // players' names, so the shapes are restated here rather than read from it.
 import { describe, expect, it } from "vitest";

@@ -45,6 +45,7 @@ import {
 	unitName,
 } from "../utils/formatting";
 import { improvementDisplayName, techName } from "../utils/game-names";
+import { mercenaryEventTitle } from "../utils/mercenary-event-names";
 
 // A mercenary event under its English title. Titles are shared — 13 nation
 // sales read "Mutual Benefit?" and 6 tribe sales "An Offer We May Not Want To
@@ -60,11 +61,14 @@ for (const { title } of Object.values(MERCENARY_EVENTS)) {
 	);
 }
 function mercenaryEventLabel(value: string): string {
-	if (!Object.hasOwn(MERCENARY_EVENTS, value)) {
-		return formatEnum(value, "EVENTSTORY_");
+	const title = mercenaryEventTitle(value);
+	if (
+		!Object.hasOwn(MERCENARY_EVENTS, value) ||
+		(MERCENARY_TITLE_COUNTS.get(title) ?? 0) < 2
+	) {
+		return title;
 	}
-	const { title, options } = MERCENARY_EVENTS[value];
-	if ((MERCENARY_TITLE_COUNTS.get(title) ?? 0) < 2) return title;
+	const { options } = MERCENARY_EVENTS[value];
 	const unit = options.length === 1 ? options[0].unit_type : null;
 	return `${title} (${unit ? unitName(unit) : formatEnum(value, "EVENTSTORY_")})`;
 }

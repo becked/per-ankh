@@ -13,13 +13,13 @@
 -- seat chose, with no turn and no count on the choice
 -- (src/lib/parser/derive/mercenary-events.ts). So a seat has one row per
 -- event, except where it chose more than one of an event's accept options:
--- two of the 177 (seat, event) pairs across test-data/saves/ did, and each
+-- two of the 160 (seat, event) pairs across test-data/saves/ did, and each
 -- gets one row per option. `slot` numbers a seat's rows of one event from 0,
 -- in the event's option order, which is what keeps those rows apart in the
 -- primary key.
 --
--- Over test-data/saves/: 179 rows over 108 seats in 79 of the 114 saves, 138
--- taken and 41 not, 140 units granted.
+-- Over test-data/saves/: 162 rows over 102 seats in 68 of the 100 saves, 130
+-- taken and 32 not, 133 units granted.
 --
 -- Rows for every seat, AI included, like player_units_produced. Shape
 -- precedent: player_units_produced (migration 0057), and the secondary index

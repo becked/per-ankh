@@ -6,11 +6,12 @@
 // Two records in the save, neither complete on its own:
 //
 //   - Firing: `<AllEventStoryTurn>` maps an event to the last turn it fired
-//     for that player (`setAllEventStoryTurn`, PlayerEvent.cs:13989). It is
-//     the one per-player event-turn container keyed by the bare EVENTSTORY_*
-//     zType; the family, tribe, religion and player containers prefix a
-//     subject. So a player-level story row (no character, no city) whose type
-//     is a mercenary event came from it.
+//     for that player: `Player.doEventStory` (PlayerEvent.cs:13989) calls
+//     `setAllEventStoryTurn` with the current turn. It is the one per-player
+//     event-turn container keyed by the bare EVENTSTORY_* zType; the family,
+//     tribe, religion and player containers prefix a subject. So a
+//     player-level story row (no character, no city) whose type is a
+//     mercenary event came from it.
 //   - Choice: the option sets (parseEventOptionsChosen). They carry no turn
 //     and no count, so an event that fired twice and was taken once reads as
 //     taken. No accept option is shared between events, so an accept option

@@ -457,8 +457,8 @@ export const MAX_MERCENARY_EVENTS =
 //         whether it took the unit, from the seat's `<AllEventStoryTurn>` and
 //         its four `*EventStoryOption` sets (Player.writeGameXML,
 //         Player.cs:2454), which were never read before. Across
-//         test-data/saves/: 179 rows over 108 seats in 79 of the 114 saves,
-//         138 taken. Additive and OPTIONAL: a blob below 2.35.0 has none and
+//         test-data/saves/: 162 rows over 102 seats in 68 of the 100 saves,
+//         130 taken. Additive and OPTIONAL: a blob below 2.35.0 has none and
 //         indexes no mercenary_events rows, so a stored game needs a reparse,
 //         not a reindex, to gain them.
 export const KNOWN_PARSER_VERSIONS = new Set([

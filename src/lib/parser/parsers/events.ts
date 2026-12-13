@@ -157,7 +157,8 @@ export interface EventOptionChosen {
 // The four option sets `Player.makeDecision` (Player.cs:13962) adds a chosen
 // option to, once per subject of that class, and `Player.writeGameXML`
 // (Player.cs:2454) writes. `BarbarianEventStoryOption` is the legacy name the
-// game's reader still accepts for the tribe set (Player.cs:4333).
+// game's reader still accepts for the tribe set (`Player.readGameXML`,
+// Player.cs:4333).
 const PLAYER_EVENT_OPTION_ELEMENTS: ReadonlyArray<string> = [
 	"PlayerEventStoryOption",
 	"TribeEventStoryOption",

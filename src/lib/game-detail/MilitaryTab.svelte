@@ -20,6 +20,7 @@
 		turnLabel,
 		unitName,
 	} from "$lib/utils/formatting";
+	import { mercenaryEventTitle } from "$lib/utils/mercenary-event-names";
 	import {
 		CHART_THEME,
 		TOOLTIP_MUTED,
@@ -29,7 +30,6 @@
 		tooltipHeading,
 	} from "$lib/config";
 	import { LAW_TO_CLASS } from "$lib/generated/law-classes";
-	import { MERCENARY_EVENTS } from "$lib/generated/mercenary-events";
 	import { TECH_BONUS_UNITS, UNIT_STATS } from "$lib/generated/unit-stats";
 	import SpriteIcon from "./SpriteIcon.svelte";
 	import EventRail, {
@@ -378,8 +378,7 @@
 	// A unit-class grant names the class, because the save does not record
 	// which unit the game resolved it to.
 	function mercenaryEventTooltip(m: MercenaryEventInfo, color: string): string {
-		const title =
-			MERCENARY_EVENTS[m.event]?.title ?? formatEnum(m.event, "EVENTSTORY_");
+		const title = mercenaryEventTitle(m.event);
 		const line = m.unit_type
 			? unitTooltipLine(
 					{
