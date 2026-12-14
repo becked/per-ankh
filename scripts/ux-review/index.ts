@@ -14,7 +14,7 @@
 // landscape / laptop / desktop / wide) and two auth states:
 //
 //   Anonymous  — the signed-out surface, walked on six routes: / ,
-//                /games/[id] (15 tabs), /games/[id]/map,
+//                /games/[id] (14 tabs), /games/[id]/map,
 //                /games/[id]/screenshots, /users/[user_id] (3 tabs, plus
 //                Screenshots and Guides on a profile that has them),
 //                /guides/[slug]. A gated route answers 401 with the
@@ -40,7 +40,7 @@
 //
 // `--page KEY` scopes a run to one page's screens, in each pass that walks
 // that page. KEY is the `page` manifest.json records for a screen and the
-// middle of its shot filenames: `game-detail` is the game's 15 tabs,
+// middle of its shot filenames: `game-detail` is the game's 14 tabs,
 // `tournament-detail` the tournament's views. Only the capture is scoped:
 // discovery still runs in full, so a scoped run has the same requirements as a
 // full one. It replaces the bundle like any run, so the bundle then holds that
