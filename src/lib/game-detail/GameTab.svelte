@@ -72,6 +72,7 @@
 	const playerResources = $derived(game.player_resources ?? []);
 	const familyOpinionHistory = $derived(game.family_opinion_history ?? []);
 	const projectsProduced = $derived(game.projects_produced ?? []);
+	const mercenaryEvents = $derived(game.mercenary_events ?? []);
 
 	// The uploader's Discord display name, from the games row. Null for
 	// observer-mode uploads.
@@ -263,6 +264,7 @@
 		{characters}
 		lawAdoptionHistory={game.law_adoption_history}
 		techDiscoveryHistory={game.tech_discovery_history}
+		{mercenaryEvents}
 		leadPlayerId={leadId}
 		bind:chartFilter={tabState.chartFilters.military}
 		bind:tableState={tabState.tables.units}

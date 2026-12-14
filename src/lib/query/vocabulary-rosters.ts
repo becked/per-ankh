@@ -20,6 +20,7 @@ import { FAMILY_CLASSES } from "../generated/family-classes";
 import { LAW_CLASSES } from "../generated/law-classes";
 import { LEADER_TRAITS } from "../generated/leader-traits";
 import { MAP_OPTION_DEFS } from "../generated/map-option-defs";
+import { MERCENARY_EVENTS } from "../generated/mercenary-events";
 import { SETUP_VALUE_ORDER } from "../generated/setup-value-order";
 import { TREE_TECHS } from "../generated/tech-tree";
 import { UNIT_STATS } from "../generated/unit-stats";
@@ -44,6 +45,33 @@ import {
 	unitName,
 } from "../utils/formatting";
 import { improvementDisplayName, techName } from "../utils/game-names";
+import { mercenaryEventTitle } from "../utils/mercenary-event-names";
+
+// A mercenary event under its English title. Titles are shared — 13 nation
+// sales read "Mutual Benefit?" and 6 tribe sales "An Offer We May Not Want To
+// Refuse..." — so a shared title takes the unit its one accept option grants,
+// and a picker of them is not a column of one name. Every event with a shared
+// title has exactly one accept option, and it names a unit; the formatted
+// zType is the fallback for one that would not.
+const MERCENARY_TITLE_COUNTS = new Map<string, number>();
+for (const { title } of Object.values(MERCENARY_EVENTS)) {
+	MERCENARY_TITLE_COUNTS.set(
+		title,
+		(MERCENARY_TITLE_COUNTS.get(title) ?? 0) + 1,
+	);
+}
+function mercenaryEventLabel(value: string): string {
+	const title = mercenaryEventTitle(value);
+	if (
+		!Object.hasOwn(MERCENARY_EVENTS, value) ||
+		(MERCENARY_TITLE_COUNTS.get(title) ?? 0) < 2
+	) {
+		return title;
+	}
+	const { options } = MERCENARY_EVENTS[value];
+	const unit = options.length === 1 ? options[0].unit_type : null;
+	return `${title} (${unit ? unitName(unit) : formatEnum(value, "EVENTSTORY_")})`;
+}
 
 export interface VocabularyRoster {
 	// The values to offer, never empty — a vocabulary is what a picker is built
@@ -210,6 +238,12 @@ export const VOCABULARY_ROSTERS: Readonly<Record<string, VocabularyRoster>> = {
 	unit: {
 		options: byLabel(Object.keys(UNIT_STATS), unitName),
 		label: unitName,
+	},
+	// Every event the mercenary bake lists, which is every value the
+	// mercenary_events table can hold.
+	mercenary_event: {
+		options: byLabel(Object.keys(MERCENARY_EVENTS), mercenaryEventLabel),
+		label: mercenaryEventLabel,
 	},
 	family_class: {
 		options: byLabel(FAMILY_CLASSES, familyClassLabel),

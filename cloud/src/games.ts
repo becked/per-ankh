@@ -223,6 +223,10 @@ const LEADER_REIGN_COLS = 5; // game_id, player_index, character_xml_id, archety
 const LEADER_REIGN_ROWS_PER_INSERT = Math.floor(
 	D1_MAX_PARAMS / LEADER_REIGN_COLS,
 ); // 19
+const MERCENARY_EVENT_COLS = 8; // game_id, player_index, event, slot, turn, taken, unit_type, units
+const MERCENARY_EVENT_ROWS_PER_INSERT = Math.floor(
+	D1_MAX_PARAMS / MERCENARY_EVENT_COLS,
+); // 12
 
 // ---------- Rate limit checks (D1 events table) ----------
 
@@ -1253,6 +1257,72 @@ function buildPlayerAchievementStatements(
 		const bindings: unknown[] = [];
 		for (const a of chunk) {
 			bindings.push(gameId, a.player_xml_id, a.achievement, a.turn);
+		}
+		statements.push(db.prepare(sql).bind(...bindings));
+	}
+
+	return statements;
+}
+
+// Mercenary events (MercenaryEventInfo wire shape, parser 2.35.0+:
+// { player_xml_id, event, turn, taken, unit_type, unit_class, units }). One
+// row per seat per event, except a seat that chose more than one of an event's
+// accept options, which deriveMercenaryEvents emits as one row per option in
+// the event's option order. `slot` numbers a seat's rows of one event from 0,
+// which keeps those apart in the primary key. A blob below 2.35.0 carries no
+// array and writes no rows. The blob's `unit_class` is not projected, because
+// no query reads it.
+//
+// Eight columns, so MERCENARY_EVENT_ROWS_PER_INSERT is the chunk.
+function buildMercenaryEventStatements(
+	db: QueryableD1,
+	gameId: string,
+	blob: FullGameData,
+): D1PreparedStatement[] {
+	const offered = (blob.mercenary_events ?? []) as Array<{
+		player_xml_id: number;
+		event: string;
+		turn: number;
+		taken: boolean;
+		unit_type: string | null;
+		units: number;
+	}>;
+	if (offered.length === 0) return [];
+
+	const slots = new Map<string, number>();
+	const rows = offered.map((m) => {
+		const key = `${m.player_xml_id}\x01${m.event}`;
+		const slot = slots.get(key) ?? 0;
+		slots.set(key, slot + 1);
+		return { ...m, slot };
+	});
+
+	const columns = [
+		"game_id",
+		"player_index",
+		"event",
+		"slot",
+		"turn",
+		"taken",
+		"unit_type",
+		"units",
+	];
+	const statements: D1PreparedStatement[] = [];
+
+	for (const chunk of chunked(rows, MERCENARY_EVENT_ROWS_PER_INSERT)) {
+		const sql = buildMultiRowInsert("mercenary_events", columns, chunk.length);
+		const bindings: unknown[] = [];
+		for (const m of chunk) {
+			bindings.push(
+				gameId,
+				m.player_xml_id,
+				m.event,
+				m.slot,
+				m.turn,
+				m.taken ? 1 : 0,
+				m.unit_type,
+				m.units,
+			);
 		}
 		statements.push(db.prepare(sql).bind(...bindings));
 	}
@@ -2400,6 +2470,11 @@ export async function handleGameUpload(
 		gameId,
 		blob,
 	);
+	const mercenaryStmts = buildMercenaryEventStatements(
+		env.SHARE_DB,
+		gameId,
+		blob,
+	);
 
 	const allStatements: D1PreparedStatement[] = [
 		env.SHARE_DB.prepare(gameRow.sql).bind(...gameRow.bindings),
@@ -2412,6 +2487,7 @@ export async function handleGameUpload(
 		...wonderStmts,
 		...unitStmts,
 		...achievementStmts,
+		...mercenaryStmts,
 	];
 
 	// Restore tournament_matches.game_id for any matches that referenced this
@@ -4594,6 +4670,9 @@ export async function handleAdminReindex(
 		env.SHARE_DB.prepare(
 			"DELETE FROM player_achievements WHERE game_id = ?",
 		).bind(gameId),
+		env.SHARE_DB.prepare("DELETE FROM mercenary_events WHERE game_id = ?").bind(
+			gameId,
+		),
 		...buildSummaryStatements(env.SHARE_DB, {
 			gameId,
 			blob,
@@ -4608,6 +4687,7 @@ export async function handleAdminReindex(
 		...buildWonderPoolStatements(env.SHARE_DB, gameId, blob),
 		...buildPlayerUnitsProducedStatements(env.SHARE_DB, gameId, blob),
 		...buildPlayerAchievementStatements(env.SHARE_DB, gameId, blob),
+		...buildMercenaryEventStatements(env.SHARE_DB, gameId, blob),
 	];
 
 	try {

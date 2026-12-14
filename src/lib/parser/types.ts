@@ -425,6 +425,31 @@ export interface PlayerAchievementInfo {
 }
 
 /**
+ * One mercenary event a player was offered, and whether they took the unit
+ * (derive/mercenary-events.ts). The events are the ones the mercenary bake
+ * lists: an option grants the chooser units through a bonus flagged
+ * `bMercenaryUnit`. One row per event in the player's `<AllEventStoryTurn>`,
+ * or one per accept option chosen where the save records more than one.
+ *
+ * `turn` is the last turn the event fired. `unit_type` is the unit granted.
+ * For a grant of a unit class (`unit_class`, a BONUSUNITCLASS_*), it is the
+ * unit the class resolves to from the player's techs at `turn`. It is null
+ * for an offer not taken whose event has more than one accept option.
+ * `units` is how many one take granted, 0 when not taken. A player that took
+ * the same accept option more than once still has one row. PARSER_VERSION
+ * 2.35.0+; absent on older blobs.
+ */
+export interface MercenaryEventInfo {
+	player_xml_id: number;
+	event: string;
+	turn: number;
+	taken: boolean;
+	unit_type: string | null;
+	unit_class: string | null;
+	units: number;
+}
+
+/**
  * One filled council seat at the final turn, from the Player node's
  * `<CouncilCharacter>` map. PARSER_VERSION 2.24.0+; absent on older blobs,
  * where who sits on a council is UNKNOWN rather than nobody. A seat nobody
@@ -626,6 +651,7 @@ export interface FullGameData {
 	projects_produced: ProjectProducedInfo[];
 	player_goals: PlayerGoalInfo[];
 	player_achievements: PlayerAchievementInfo[];
+	mercenary_events: MercenaryEventInfo[];
 	player_councils: PlayerCouncilInfo[];
 	story_events: StoryEvent[];
 	memory_data: MemoryInfo[];
@@ -644,4 +670,4 @@ export interface FullGameData {
  * fixes, MINOR for additive fields, MAJOR for breaking schema changes.
  * Initial value `2.0.0` mirrors `FullGameData.version: 2`.
  */
-export const PARSER_VERSION = "2.34.0";
+export const PARSER_VERSION = "2.35.0";

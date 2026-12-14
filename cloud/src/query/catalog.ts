@@ -1104,6 +1104,98 @@ const SOURCE_DEFS: QuerySource[] = [
 		filters: [],
 	},
 	{
+		// An event story whose option grants the chooser units through a bonus
+		// flagged `bMercenaryUnit`, as offered to one seat, and whether the seat
+		// took it (migration 0067). Hiring a tribe's unit on the map is another
+		// mechanic and is not in it.
+		key: "mercenary_events",
+		label: "Mercenary events",
+		group: "Units",
+		table: "mercenary_events",
+		alias: "me",
+		joinsPlayer: true,
+		// One offer: a seat's event in one match. A seat that took two of an
+		// event's accept options has a row per option (`slot`), and they are
+		// one offer, so `slot` is not in the key.
+		eventKeySql: "g.xml_game_id || ':' || me.player_index || ':' || me.event",
+		dimensions: [
+			{
+				key: "mercenary_event",
+				label: "Event",
+				reach: "source",
+				type: "enum",
+				sql: "me.event",
+				vocabulary: "mercenary_event",
+				filterable: true,
+			},
+			{
+				// NULL for an offer not taken whose event has more than one
+				// accept option. A grant of a unit class holds the unit the
+				// parser resolved it to (src/lib/parser/derive/mercenary-events.ts).
+				key: "mercenary_unit",
+				label: "Unit",
+				reach: "source",
+				type: "enum",
+				sql: "me.unit_type",
+				vocabulary: "unit",
+				filterable: true,
+			},
+			{
+				// Not taken covers a declined offer and one still pending when
+				// the save was written: the save does not tell them apart.
+				key: "mercenary_taken",
+				label: "Taken",
+				reach: "source",
+				type: "boolean",
+				sql: "me.taken",
+				filterable: true,
+			},
+		],
+		measures: [
+			{
+				key: "mercenary_offers",
+				label: "Mercenary offers",
+				reach: "source",
+				unit: "event",
+			},
+			{
+				// Summed over one upload per match (needsOneUploadPerMatch), as
+				// `units_produced` is, so a match is what one contributing row
+				// belongs to. A seat that took the same accept option more than
+				// once adds the units of one take
+				// (src/lib/parser/derive/mercenary-events.ts).
+				key: "mercenary_units_taken",
+				label: "Mercenary units taken",
+				reach: "source",
+				unit: "match",
+				agg: { fn: "SUM", sql: "me.units" },
+			},
+			{
+				// Over the first row of each offer only. The rows of an offer
+				// with two options taken share its turn, and averaging both
+				// would count that offer twice. AVG skips the NULLs. Under a
+				// Unit grouping or filter, the group of the second option's
+				// unit leaves that offer out, while Mercenary offers counts it
+				// there.
+				key: "avg_mercenary_turn",
+				label: "Average turn offered",
+				reach: "source",
+				unit: "event",
+				agg: { fn: "AVG", sql: "CASE WHEN me.slot = 0 THEN me.turn END" },
+			},
+		],
+		filters: [
+			{
+				key: "mercenary_turn",
+				label: "Turn offered",
+				reach: "source",
+				type: "number",
+				sql: "me.turn",
+				ops: RANGE_OPS,
+			},
+		],
+	},
+	{
 		key: "player_units_produced",
 		label: "Units produced",
 		group: "Units",

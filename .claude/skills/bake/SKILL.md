@@ -129,6 +129,21 @@ npm run bake:achievements      # achievements.ts (each achievement's English nam
                                # Worker's blob schema bounds player_achievements by.
                                # FAILS on an unknown {token} in achievement text ({gt} is
                                # the only one decoded)
+npm run bake:mercenary-events  # mercenary-events.ts (each event story with an option that
+                               # grants the chooser units through a <bMercenaryUnit> bonus:
+                               # its English title and accept options, each with the unit
+                               # or BONUSUNITCLASS_* and the count, plus each granted
+                               # class's <aiBonusUnit> units from bonusUnitClass.xml).
+                               # The parser turns a save's event history into mercenary
+                               # offers with it, resolving a class to a unit; the
+                               # Explore mercenary_event vocabulary and the Military rail
+                               # read the titles. Reads both option forms, aeOptions and
+                               # inline <EventOptions>. Also writes
+                               # cloud/src/generated/mercenary-option-count.ts, the count the
+                               # Worker's blob schema bounds mercenary_events by. FAILS on an
+                               # accept option with more than one grant, on a title,
+                               # {TEXT_*} reference or link target with no English text,
+                               # and on a granted class with no units
 npm run bake:power-tiers       # power-tiers.ts (military-power comparison tiers)
 npm run bake:cognomens         # cognomens.ts (cognomen → legitimacy + display string)
 npm run bake:trait-names       # trait-names.ts (TRAIT_NAMES override table — 105 of the 306
@@ -181,7 +196,7 @@ npm run bake:finalize          # Emits committed manifest TS modules + reconcile
 npm run bake:all               # Every baker above except owtt + momentum, then finalize
 ```
 
-`bake:all` runs 44 of the 47 bakers above, then `finalize`. The fences above group them by route, not by run order — which lives only in the `bake:all` chain in `package.json`, where a new baker goes at the position it needs to run. It deliberately omits `bake:owtt`, `bake:momentum` and `bake:card-fonts` — rerun those by hand when their sources change. Membership doesn't follow from what a baker reads: `bake:atlas-pool` needs an owtournamentatlas checkout and is in `bake:all`, while `bake:owtt` needs one of its own and isn't — so a new baker records its choice here either way. Separately, `bake:favicon` / `bake:og` generate site icons and OG images, and the UX-review bundle under `docs/ux-review/` is captured by `./per-ankh ux-review` (a CLI command, not an npm script).
+`bake:all` runs 45 of the 48 bakers above, then `finalize`. The fences above group them by route, not by run order — which lives only in the `bake:all` chain in `package.json`, where a new baker goes at the position it needs to run. It deliberately omits `bake:owtt`, `bake:momentum` and `bake:card-fonts` — rerun those by hand when their sources change. Membership doesn't follow from what a baker reads: `bake:atlas-pool` needs an owtournamentatlas checkout and is in `bake:all`, while `bake:owtt` needs one of its own and isn't — so a new baker records its choice here either way. Separately, `bake:favicon` / `bake:og` generate site icons and OG images, and the UX-review bundle under `docs/ux-review/` is captured by `./per-ankh ux-review` (a CLI command, not an npm script).
 
 ## Adding a name-override table
 

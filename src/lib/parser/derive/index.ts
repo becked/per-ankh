@@ -16,4 +16,5 @@ export { deriveMapTiles } from "./map-tiles.js";
 export { deriveGameReligions } from "./game-religions.js";
 export { derivePlayerWonders } from "./player-wonders.js";
 export { derivePlayerAchievements } from "./player-achievements.js";
+export { deriveMercenaryEvents } from "./mercenary-events.js";
 export { deriveStoryEvents } from "./story-events.js";

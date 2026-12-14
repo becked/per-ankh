@@ -458,9 +458,44 @@ describe("grouping and ordering", () => {
 	});
 });
 
-// The three questions issue #272 sets as the acceptance test, over the nine
-// game-derived tables D1 projects — `player_units_produced` (migration 0057)
-// being the ninth, added for Q3.
+describe("the mercenary events source", () => {
+	it("compiles each of its measures", () => {
+		const source = SOURCES.find((s) => s.key === "mercenary_events");
+		expect(source).toBeDefined();
+		const expected: Record<string, string> = {
+			mercenary_offers:
+				"COUNT(DISTINCT g.xml_game_id || ':' || me.player_index || ':' || me.event)",
+			mercenary_units_taken: "SUM(me.units)",
+			avg_mercenary_turn: "AVG(CASE WHEN me.slot = 0 THEN me.turn END)",
+		};
+		for (const measure of source!.measures.filter((m) => m.key in expected)) {
+			const sql = flat(
+				compile(
+					`source=mercenary_events&dim=mercenary_event&measure=${measure.key}`,
+				).sql,
+			);
+			expect(sql, measure.key).toContain("FROM mercenary_events me");
+			expect(sql, measure.key).toContain(expected[measure.key]);
+		}
+		expect(
+			source!.measures.filter((m) => m.key in expected).map((m) => m.key),
+		).toEqual(Object.keys(expected));
+	});
+
+	it("filters on taken and on the turn", () => {
+		const { sql, binds } = compile(
+			"source=mercenary_events&dim=mercenary_unit&measure=mercenary_offers" +
+				"&f=mercenary_taken:in:1&f=mercenary_turn:lte:40",
+		);
+		const flattened = flat(sql);
+		expect(flattened).toContain("me.taken IN (?)");
+		expect(flattened).toContain("me.turn <= ?");
+		expect(binds).toEqual([1, 40, 50]);
+	});
+});
+
+// These are the three questions issue #272 sets as the acceptance test.
+// Migration 0057 added `player_units_produced` for Q3.
 describe("the issue's acceptance questions", () => {
 	it("Q1 — which players in tournament X built the Pyramids", () => {
 		const { sql, binds } = compile(

@@ -237,13 +237,16 @@ export function unitName(unit: string): string {
 }
 
 /**
- * Escapes the five HTML metacharacters so a user-controlled string can be
- * safely interpolated into an ECharts tooltip `formatter` return value, which
- * ECharts injects via `innerHTML` (the default `renderMode`). Only needed for
- * attacker-influenced text — Discord display names, free-text caster names,
- * save-derived player names — not for enum-derived labels (`formatEnum`,
- * `fmtNation`) or numbers. `&` is replaced first so the entities the later
- * rules introduce aren't double-escaped.
+ * Escapes the five HTML metacharacters so a string can be interpolated into
+ * HTML that renders as markup: an ECharts tooltip `formatter` return value,
+ * which ECharts injects via `innerHTML` (the default `renderMode`), or an
+ * EventRail marker's `tooltipHtml`. Needed for text from a user or a save:
+ * Discord display names, free-text caster names, player names, and labels
+ * built from save values. That includes an enum value passed through
+ * `formatEnum`, which keeps `<`, `>` and `=`. The Worker's blob schema checks
+ * at most that an enum field is a string. A crafted upload can put markup in
+ * one. Baked text and constants need no escaping. `&` is replaced first so
+ * the entities the later rules introduce aren't double-escaped.
  *
  * @example
  * escapeHtml('<img src=x onerror=alert(1)>') // "&lt;img src=x onerror=alert(1)&gt;"
