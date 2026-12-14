@@ -20,7 +20,7 @@
 	import SpriteIcon from "./SpriteIcon.svelte";
 	import MapYieldStrip from "./MapYieldStrip.svelte";
 	import MapTurnControls from "./MapTurnControls.svelte";
-	import { gameTabs, type GameTabId } from "./game-tabs.svelte";
+	import { GAME_TABS, type GameTabId } from "./game-tabs.svelte";
 	import {
 		findByPlayer,
 		rulerCognomen,
@@ -69,7 +69,6 @@
 	} = $props();
 
 	const finalTurn = $derived(game.game_details.total_turns);
-	const tabs = $derived(gameTabs(game));
 	const player = $derived(
 		players.find((p) => p.playerId === playerId) ?? players[0],
 	);
@@ -107,7 +106,7 @@
 			: null,
 	);
 
-	// The ruler as the Leaders tab titles them, "Name the Cognomen" —
+	// The ruler as the Families tab titles them, "Name the Cognomen" —
 	// rulerCognomen carries the game's own article, so it reads straight
 	// through. One line here, because the name sits above the portrait on its
 	// own rather than as two styled elements.
@@ -216,7 +215,7 @@
 			<div
 				class="pointer-events-auto flex h-8 items-center gap-0.5 px-1.5 {CHROME_PANEL_CLASS}"
 			>
-				{#each tabs as tab (tab.id)}
+				{#each GAME_TABS as tab (tab.id)}
 					<Tooltip.Root>
 						<Tooltip.Trigger
 							class="flex cursor-pointer rounded p-1 transition-colors hover:bg-tan/15"
@@ -292,8 +291,8 @@
 			     selected turn, laid out as the game's own leader panel is — who the
 			     ruler is on the left rail, what the realm holds on the right, the
 			     name above the portrait and the ratings below it. The block is one
-			     target for the Leaders tab; nothing inside the panel links anywhere
-			     else. The switcher sits on top, because everything under it is that
+			     target for the Families tab, which opens on the leaders; nothing
+			     inside the panel links anywhere else. The switcher sits on top, because everything under it is that
 			     player's. -->
 			<div
 				class="pointer-events-auto absolute bottom-0 left-0 flex w-max flex-col items-center gap-1.5 p-1.5 {CHROME_PANEL_CLASS}"
@@ -314,9 +313,9 @@
 				{#if ruler}
 					<button
 						type="button"
-						onclick={() => onOpenTab("leaders")}
+						onclick={() => onOpenTab("families")}
 						class="flex cursor-pointer flex-col items-center gap-1 text-center transition-colors hover:text-bright"
-						title="Leaders"
+						title="Families"
 					>
 						<span class="block text-sm font-bold leading-tight text-bright">
 							{rulerLabel}

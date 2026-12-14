@@ -956,9 +956,9 @@ export type DetailPlayer = PlayerInfo &
 	Pick<ResolvedPlayer, "playerId" | "label" | "color">;
 
 /**
- * One ruler's tenure on the Leaders tab: the ruler character plus the derived
+ * One ruler's tenure on the Families tab: the ruler character plus the derived
  * reign window [start, end], its length in turns, the legitimacy at each edge,
- * and the traits/ambitions held during it. Built in `LeadersTab`, consumed by
+ * and the traits/ambitions held during it. Built in `LeadersPanel`, consumed by
  * `LeaderCard`.
  */
 export type Reign = {
@@ -1839,7 +1839,7 @@ export function createYieldChartOption(
 /**
  * Legitimacy over time, one line per player — the counterpart to
  * {@link createYieldChartOption} for the series that isn't a yield.
- * Rendered by the Leaders tab (where the dynasty explains its shape) and by
+ * Rendered by the Families tab (where the dynasty explains its shape) and by
  * the Orders tab (where it drives orders through ORDERS_PER_LEGITIMACY), so
  * both draw the same plot from one definition.
  *

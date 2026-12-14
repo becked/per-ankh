@@ -81,7 +81,7 @@
 	// against (`leaderAtIndex(0).getArchetype()`, `buildGameParametersDesc`,
 	// HelpText.Game.cs:3442) — not the reigning one, whose archetype is a
 	// later succession's and changes as the game runs. A plain record rather
-	// than a Map, like the other derived per-player indexes here (LeadersTab):
+	// than a Map, like the other derived per-player indexes here (LeadersPanel):
 	// rebuilt each derivation and filled in place.
 	const resolvedArchetypes = $derived.by(() => {
 		const out: Record<number, string> = {};

@@ -1,6 +1,9 @@
 <script lang="ts">
 	// Families tab — the political system, and its price.
 	//
+	// The leaders come first (LeadersPanel): each nation's succession and its
+	// legitimacy. The family panels follow.
+	//
 	// A family's opinion of its player applies an EffectCity to every city that
 	// family holds, and five of the six bands move upkeep: furious costs half as
 	// much again, friendly a fifth less. So the three panels here read as one
@@ -10,9 +13,13 @@
 	import type { ChartOption } from "$lib/echarts";
 	import type { CityStatistics } from "$lib/types/CityStatistics";
 	import type { ImprovementData } from "$lib/types/ImprovementData";
+	import type { PlayerHistory } from "$lib/types/PlayerHistory";
 	import type {
+		CharacterInfo,
+		CharacterTraitInfo,
 		FamilyInfo,
 		FamilyOpinionEntry,
+		PlayerGoalInfo,
 		UnitInfo,
 	} from "$lib/parser/types";
 	import { FAMILY_OPINION_BANDS } from "$lib/generated/family-opinion";
@@ -26,6 +33,7 @@
 		tooltipMarker,
 	} from "$lib/config";
 	import ChartContainer from "$lib/ChartContainer.svelte";
+	import LeadersPanel from "./LeadersPanel.svelte";
 	import { formatEnum, formatPercent, turnCount } from "$lib/utils/formatting";
 	import { playerEconomies } from "./economy";
 	import { familyOpinionSeries, opinionBandTallies } from "./families";
@@ -44,8 +52,13 @@
 		families = [],
 		familyOpinionHistory = [],
 		units = [],
+		characters,
+		characterTraits,
+		playerGoals,
+		playerHistory,
 		totalTurns,
 		leadPlayerId = null,
+		legitimacyChartFilter = $bindable<Record<string, boolean>>({}),
 	}: {
 		players: DetailPlayer[];
 		improvementData: ImprovementData;
@@ -56,9 +69,14 @@
 		// viewer), which empties the tab rather than breaking it.
 		familyOpinionHistory?: FamilyOpinionEntry[];
 		units?: UnitInfo[];
+		characters: CharacterInfo[];
+		characterTraits: CharacterTraitInfo[];
+		playerGoals: PlayerGoalInfo[];
+		playerHistory: PlayerHistory[];
 		totalTurns: number;
 		// The seat to lead with — resolved by `leadPlayerId` (helpers.ts).
 		leadPlayerId?: number | null;
+		legitimacyChartFilter?: Record<string, boolean>;
 	} = $props();
 
 	const orderedPlayers = $derived(orderPlayersLeadFirst(players, leadPlayerId));
@@ -402,6 +420,16 @@
 	const barHeight = (rows: number, chrome = 110): string =>
 		`${Math.max(rows, 1) * 30 + chrome}px`;
 </script>
+
+<LeadersPanel
+	{characters}
+	{characterTraits}
+	{playerGoals}
+	{playerHistory}
+	{players}
+	{totalTurns}
+	bind:legitimacyChartFilter
+/>
 
 {#if opinionCharts.length === 0 && familyWorkRows.length === 0}
 	<p class="p-8 text-center italic text-tan">No family data in this save</p>

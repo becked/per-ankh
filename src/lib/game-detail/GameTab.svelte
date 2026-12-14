@@ -37,7 +37,6 @@
 	// branch below. Reading them one tab at a time, rather than through a single
 	// shared component type, is what keeps each branch's props type-checked.
 	const EventsTab = $derived(LAZY_TABS.events.value);
-	const LeadersTab = $derived(LAZY_TABS.leaders.value);
 	const LawsTab = $derived(LAZY_TABS.laws.value);
 	const TechsTab = $derived(LAZY_TABS.techs.value);
 	const OrdersTab = $derived(LAZY_TABS.orders.value);
@@ -197,16 +196,6 @@
 		bind:tableState={tabState.tables.events}
 		bind:pinsTableState={tabState.tables.pins}
 	/>
-{:else if tab === "leaders" && LeadersTab}
-	<LeadersTab
-		{characters}
-		{characterTraits}
-		{playerGoals}
-		playerHistory={game.player_history}
-		players={resolvedPlayers}
-		gameDetails={game.game_details}
-		bind:legitimacyChartFilter={tabState.chartFilters.legitimacy}
-	/>
 {:else if tab === "laws" && LawsTab}
 	<LawsTab
 		players={resolvedPlayers}
@@ -310,8 +299,13 @@
 		{families}
 		{familyOpinionHistory}
 		{units}
+		{characters}
+		{characterTraits}
+		{playerGoals}
+		playerHistory={game.player_history}
 		totalTurns={game.game_details.total_turns}
 		leadPlayerId={leadId}
+		bind:legitimacyChartFilter={tabState.chartFilters.legitimacy}
 	/>
 {:else if tab === "religion" && ReligionTab}
 	<ReligionTab

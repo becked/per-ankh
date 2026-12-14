@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Orders tab — the action economy. The orders-per-turn and legitimacy
-	// plots (the same builders the Yields and Leaders tabs draw, so a player
+	// plots (the same builders the Yields and Families tabs draw, so a player
 	// keeps one colour and one selection across the page) over per-player
 	// itemizations of where both come from at end of game, anchored on the
 	// game's own calculation (see orders.ts). Works for any player count —
