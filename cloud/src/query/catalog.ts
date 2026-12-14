@@ -1179,7 +1179,7 @@ const SOURCE_DEFS: QuerySource[] = [
 				// unit leaves that offer out, while Mercenary offers counts it
 				// there.
 				key: "avg_mercenary_turn",
-				label: "Average turn",
+				label: "Average turn offered",
 				reach: "source",
 				unit: "event",
 				agg: { fn: "AVG", sql: "CASE WHEN me.slot = 0 THEN me.turn END" },
@@ -1188,7 +1188,7 @@ const SOURCE_DEFS: QuerySource[] = [
 		filters: [
 			{
 				key: "mercenary_turn",
-				label: "Turn",
+				label: "Turn offered",
 				reach: "source",
 				type: "number",
 				sql: "me.turn",
