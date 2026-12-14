@@ -9,8 +9,8 @@
 
 import * as v from "valibot";
 
-import { MERCENARY_EVENTS } from "../../../src/lib/generated/mercenary-events";
 import { ACHIEVEMENT_COUNT } from "../generated/achievement-count";
+import { MERCENARY_OPTION_COUNT } from "../generated/mercenary-option-count";
 
 // ----- Bounds -----
 
@@ -47,12 +47,10 @@ export const MAX_PINGS = 50_000;
 export const MAX_PLAYER_ACHIEVEMENTS = ACHIEVEMENT_COUNT * MAX_PLAYERS;
 // Mercenary events, one row per seat and event, or one per accept option
 // taken where the save records more than one (derive/mercenary-events.ts). So
-// a seat holds at most its accept options summed over the baked events, and
-// the ceiling is that times MAX_PLAYERS. The most in one save across
+// a seat holds at most the accept options the mercenary bake counts, and the
+// ceiling is that times MAX_PLAYERS. The most in one save across
 // `test-data/saves/` is 12.
-export const MAX_MERCENARY_EVENTS =
-	MAX_PLAYERS *
-	Object.values(MERCENARY_EVENTS).reduce((n, e) => n + e.options.length, 0);
+export const MAX_MERCENARY_EVENTS = MERCENARY_OPTION_COUNT * MAX_PLAYERS;
 
 // Versions accepted by /v1/games. Update before releasing a frontend that
 // produces a new PARSER_VERSION (Worker first, frontend second — see

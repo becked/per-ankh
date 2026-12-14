@@ -36,10 +36,10 @@
 // are, except that a link reads form N of the entity's own TEXT_<zType> text
 // ("Axeman~an Axeman~Axemen") where there is one, so "Mercenary Axemen" is not
 // pluralized as "Axemans". A title can also carry {TEXT_*} references to
-// another key, expanded here. A title left
-// with a runtime variable ("{RELIGION-1,1} Mercenaries") falls back to the
-// formatted zType. Titles are not unique: the nation sales share "Mutual
-// Benefit?" and the tribe sales "An Offer We May Not Want To Refuse...".
+// another key, expanded here. A title left with a runtime variable
+// ("{RELIGION-1,1} Mercenaries") takes the formatted zType. Titles are not
+// unique: the nation sales share "Mutual Benefit?" and the tribe sales "An
+// Offer We May Not Want To Refuse...".
 //
 // SOURCES (local-only, via the Reference/ symlink resolved by paths.ts):
 //   Reference/XML/Infos/eventStory*.xml  — aeSubjects / Subjects, aeOptions /
@@ -51,10 +51,14 @@
 //   Reference/XML/Infos/text-*.xml       — the titles.
 //
 // The bake fails on an accept option with more than one grant, which no option
-// has today: the table carries one unit or class per option.
+// has today: the table carries one unit or class per option. It also fails on
+// a title, a {TEXT_*} reference or a link target with no English text.
 //
-// OUTPUT: src/lib/generated/mercenary-events.ts, checked in and
-// self-contained — no .bake/ sidecar, no finalize step.
+// OUTPUT, checked in and self-contained (no .bake/ sidecar, no finalize step):
+//   src/lib/generated/mercenary-events.ts — the table.
+//   cloud/src/generated/mercenary-option-count.ts — how many accept options
+//     the table lists. The Worker's blob schema bounds mercenary_events by
+//     it, as it bounds player_achievements by the achievements bake's count.
 //
 // Run: npm run bake:mercenary-events
 
@@ -73,6 +77,10 @@ import { formatEnum } from "../src/lib/utils/formatting.js";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, "..");
 const OUT_TS = resolve(REPO_ROOT, "src/lib/generated/mercenary-events.ts");
+const COUNT_TS = resolve(
+	REPO_ROOT,
+	"cloud/src/generated/mercenary-option-count.ts",
+);
 
 // fast-xml-parser yields one child as a bare value and several as an array.
 type OneOrMany<T> = T | T[] | undefined;
@@ -230,23 +238,56 @@ async function main(): Promise<void> {
 		return asArray(story.Subjects?.Subject).map((s) => textOf(s.Type).trim());
 	}
 
-	const linkText = (zType: string, form: number): string | null =>
-		text.get(`TEXT_${zType}`)?.split("~")[form]?.trim() || null;
-
-	// {TEXT_*} expanded through the text table, then link()/icon() resolved. A
-	// title still holding a brace token after expansion is a runtime variable.
-	function titleOf(zType: string, story: StoryEntry): string {
-		const fallback = formatEnum(zType, "EVENTSTORY_");
-		let raw = text.get(textOf(story.Name).trim());
-		if (raw == null) return fallback;
-		for (let depth = 0; depth < 5 && /\{TEXT_[A-Z0-9_]+\}/.test(raw); depth++) {
-			raw = raw.replace(
-				/\{(TEXT_[A-Z0-9_]+)\}/g,
-				(token, key: string) => text.get(key) ?? token,
+	// Form N of a linked entity's own text. A link to an entity with no text
+	// in that form fails the bake rather than shipping the formatted zType.
+	const linkText = (zType: string, form: number): string => {
+		const name = text.get(`TEXT_${zType}`)?.split("~")[form]?.trim();
+		if (!name) {
+			throw new Error(
+				`bake-mercenary-events: a title links to ${zType} in form ${form}, ` +
+					"which has no English text",
 			);
 		}
-		if (/[{}]/.test(raw)) return fallback;
-		return resolveTextMarkup(raw, linkText) || fallback;
+		return name;
+	};
+
+	// {TEXT_*} expanded through the text table, then link()/icon() resolved. A
+	// title key or a {TEXT_*} reference with no text fails the bake. A title
+	// still holding another brace token names something the game fills in at
+	// runtime ("{RELIGION-1,1} Mercenaries"), so it takes the formatted zType.
+	function titleOf(zType: string, story: StoryEntry): string {
+		const key = textOf(story.Name).trim();
+		let raw = text.get(key);
+		if (raw == null) {
+			throw new Error(
+				`bake-mercenary-events: ${zType}'s title ${key} has no English text`,
+			);
+		}
+		for (let depth = 0; depth < 5 && /\{TEXT_[A-Z0-9_]+\}/.test(raw); depth++) {
+			raw = raw.replace(/\{(TEXT_[A-Z0-9_]+)\}/g, (_, ref: string) => {
+				const expanded = text.get(ref);
+				if (expanded == null) {
+					throw new Error(
+						`bake-mercenary-events: ${zType}'s title refers to ${ref}, ` +
+							"which has no English text",
+					);
+				}
+				return expanded;
+			});
+		}
+		if (/\{TEXT_[A-Z0-9_]+\}/.test(raw)) {
+			throw new Error(
+				`bake-mercenary-events: ${zType}'s title nests {TEXT_*} more than 5 deep`,
+			);
+		}
+		if (/[{}]/.test(raw)) return formatEnum(zType, "EVENTSTORY_");
+		const title = resolveTextMarkup(raw, linkText);
+		if (!title) {
+			throw new Error(
+				`bake-mercenary-events: ${zType}'s title ${key} resolves to nothing`,
+			);
+		}
+		return title;
 	}
 
 	const events: Array<{
@@ -326,23 +367,42 @@ async function main(): Promise<void> {
 		"",
 	];
 
-	const config = await resolveConfig(OUT_TS);
-	const formatted = await prettierFormat(lines.join("\n"), {
-		...config,
-		parser: "typescript",
-		filepath: OUT_TS,
-	});
-	await mkdir(dirname(OUT_TS), { recursive: true });
-	const changed =
-		!existsSync(OUT_TS) || (await readFile(OUT_TS, "utf-8")) !== formatted;
-	if (changed) await writeFile(OUT_TS, formatted);
+	const wroteTable = await writeModule(OUT_TS, lines);
 
 	const optionCount = events.reduce((n, e) => n + e.options.length, 0);
+	const wroteCount = await writeModule(COUNT_TS, [
+		"// AUTO-GENERATED by scripts/bake-mercenary-events.ts. Do not edit.",
+		"// Run `npm run bake:mercenary-events` to refresh from Reference/XML.",
+		"",
+		"// How many accept options MERCENARY_EVENTS",
+		"// (src/lib/generated/mercenary-events.ts) lists, over all its events.",
+		`export const MERCENARY_OPTION_COUNT = ${optionCount};`,
+		"",
+	]);
+
 	console.log(
 		`bake-mercenary-events: ${events.length} events, ${optionCount} accept options` +
 			` (excluded, granting to another player: ${excluded.join(", ") || "none"})` +
-			` → ${OUT_TS.replace(REPO_ROOT + "/", "")}${changed ? "" : " (unchanged)"}`,
+			` → mercenary-events.ts${wroteTable ? "" : " unchanged"},` +
+			` mercenary-option-count.ts${wroteCount ? "" : " unchanged"}`,
 	);
+}
+
+// Formats a module with the repo's Prettier config and writes it when its
+// content changed. Returns whether it wrote.
+async function writeModule(path: string, lines: string[]): Promise<boolean> {
+	const config = await resolveConfig(path);
+	const formatted = await prettierFormat(lines.join("\n"), {
+		...config,
+		parser: "typescript",
+		filepath: path,
+	});
+	await mkdir(dirname(path), { recursive: true });
+	if (existsSync(path) && (await readFile(path, "utf-8")) === formatted) {
+		return false;
+	}
+	await writeFile(path, formatted);
+	return true;
 }
 
 await main();

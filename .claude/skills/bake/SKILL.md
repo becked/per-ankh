@@ -136,8 +136,11 @@ npm run bake:mercenary-events  # mercenary-events.ts (each event story with an o
                                # save's event history into mercenary offers with it; the
                                # Explore mercenary_event vocabulary and the Military rail
                                # read the titles. Reads both option forms, aeOptions and
-                               # inline <EventOptions>. FAILS on an accept option with more
-                               # than one grant
+                               # inline <EventOptions>. Also writes
+                               # cloud/src/generated/mercenary-option-count.ts, the count the
+                               # Worker's blob schema bounds mercenary_events by. FAILS on an
+                               # accept option with more than one grant, and on a title,
+                               # {TEXT_*} reference or link target with no English text
 npm run bake:power-tiers       # power-tiers.ts (military-power comparison tiers)
 npm run bake:cognomens         # cognomens.ts (cognomen → legitimacy + display string)
 npm run bake:trait-names       # trait-names.ts (TRAIT_NAMES override table — 105 of the 306
