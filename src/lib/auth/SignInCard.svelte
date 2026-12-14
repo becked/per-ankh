@@ -87,6 +87,9 @@
 	</div>
 
 	<p class="mt-4 text-xs text-gray-400">
+		For members of the Old World Discord server.
+	</p>
+	<p class="mt-1 text-xs text-gray-400">
 		First time here? Signing in creates your account.
 	</p>
 </div>
