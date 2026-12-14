@@ -8,7 +8,9 @@
 	// (units category only). `gold` gives the marker a gold glow (the app's
 	// gold accent) — on the Military rail, units granted outright by a bonus
 	// card or a mercenary event; propagated across a proximity merge so a
-	// cluster stays gold when any of its markers is one.
+	// cluster stays gold when any of its markers is one. `tooltipHtml`
+	// renders as markup. Text from the save in it must go through
+	// `escapeHtml` or `tooltipHeading` where the tab builds it.
 	export type RailMarker = {
 		turn: number;
 		iconCategory: SpriteCategory;
@@ -280,7 +282,7 @@
 		class="pointer-events-none fixed z-50 max-w-[290px] rounded-md border border-border-subtle bg-surface-deep px-2.5 py-2 shadow-xl"
 		style="left: {tip.x}px; top: {tip.y}px;"
 	>
-		<!-- eslint-disable-next-line svelte/no-at-html-tags -- internally-built, no user input -->
+		<!-- eslint-disable-next-line svelte/no-at-html-tags -- each tab escapes the save text it puts in tooltipHtml -->
 		{@html tip.html}
 	</div>
 {/if}
