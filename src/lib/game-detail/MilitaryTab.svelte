@@ -376,7 +376,6 @@
 	}
 
 	// Tooltip for a mercenary marker: the event's title, then the units taken.
-	// A row without a unit names its class.
 	function mercenaryEventTooltip(m: MercenaryEventInfo, color: string): string {
 		const title = mercenaryEventTitle(m.event);
 		const line = m.unit_type
@@ -388,7 +387,7 @@
 					},
 					m.units,
 				)
-			: `<div style="color:${TOOLTIP_TEXT}">${escapeHtml(`${m.units}× ${formatEnum(m.unit_class ?? "", "BONUSUNITCLASS_")}`)}</div>`;
+			: "";
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
 			tooltipHeading(`${title} · ${turnLabel(m.turn)}`, color) +
