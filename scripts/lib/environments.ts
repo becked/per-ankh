@@ -35,6 +35,12 @@ export interface CloudEnv {
 	// CLOUDFLARE_PURGE_TOKEN, which the operator exports and which never
 	// appears in this file.
 	zoneId: string;
+	// The Discord server whose members may sign in (issue #486), mirroring the
+	// DISCORD_GUILD_ID var in the corresponding wrangler.toml block. The CLI
+	// needs it for `admin guild-check`, which counts existing users who are not
+	// members before the gate is switched on. Not a credential: the lookup
+	// needs DISCORD_BOT_TOKEN, which the operator exports.
+	discordGuildId: string;
 	frontendOrigin: string;
 	apiOrigin: string;
 	apiBase: string;
@@ -62,6 +68,7 @@ export const ENVIRONMENTS: Record<CloudEnvName, CloudEnv> = {
 		screenshotBucket: "per-ankh-screenshots",
 		imageHost: "https://img.per-ankh.app",
 		zoneId: "bc571c481d1346e551d7ab169b325a9f",
+		discordGuildId: "703016545953251379",
 		frontendOrigin: "https://per-ankh.app",
 		apiOrigin: "https://api.per-ankh.app",
 		apiBase: "https://api.per-ankh.app/v1",
@@ -81,6 +88,7 @@ export const ENVIRONMENTS: Record<CloudEnvName, CloudEnv> = {
 		// than a shared constant because every other per-target name is, and a
 		// second zone would otherwise have nowhere to go.
 		zoneId: "bc571c481d1346e551d7ab169b325a9f",
+		discordGuildId: "1581858526521729198",
 		frontendOrigin: "https://staging.per-ankh.app",
 		apiOrigin: "https://api-staging.per-ankh.app",
 		apiBase: "https://api-staging.per-ankh.app/v1",

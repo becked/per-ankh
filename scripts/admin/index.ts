@@ -12,6 +12,7 @@ import * as channels from "./commands/channels";
 import * as games from "./commands/games";
 import * as events from "./commands/events";
 import * as onlineIds from "./commands/online-ids";
+import * as guildCheck from "./commands/guild-check";
 import * as security from "./commands/security";
 import * as tournament from "./commands/tournament";
 import * as cache from "./commands/cache";
@@ -50,6 +51,10 @@ function printHelp(): void {
 			"                                   their stats bundles. Locked on a tournament",
 			"                                   save or an open-challenge run.",
 			"  events [--type T] [--user U] [--limit N]               Audit log",
+			"  guild-check                      Count users who are not members of the",
+			"                                   Old World Discord (the sign-in gate's",
+			"                                   server). Counts only. Needs",
+			"                                   DISCORD_BOT_TOKEN exported.",
 			"",
 			"Seat attribution (user_online_ids — which account a seat belongs to):",
 			"  online-ids check [--kind K]      Flag links that credit seats to the wrong",
@@ -222,6 +227,8 @@ export async function main(argv: string[]): Promise<void> {
 			return events.run(subArgs, opts);
 		case "online-ids":
 			return onlineIds.run(subArgs, opts);
+		case "guild-check":
+			return guildCheck.run(subArgs, opts);
 		case "reparse-all":
 			return reparse.run(subArgs, opts);
 		case "reindex-all":
