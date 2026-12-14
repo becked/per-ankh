@@ -33,6 +33,7 @@
 		rulerName,
 	} from "./helpers";
 	import { religionCityGroups, theologyRows } from "./religion";
+	import ChevronMark from "$lib/ui/ChevronMark.svelte";
 	import SpriteIcon from "./SpriteIcon.svelte";
 
 	let {
@@ -281,7 +282,7 @@
 					{/if}
 
 					{#if card.head}
-						<dt class="font-bold text-gray-400">Head</dt>
+						<dt class="font-bold text-gray-400">Religion head</dt>
 						<dd class="text-white">{card.head}</dd>
 					{/if}
 
@@ -363,20 +364,7 @@
 					aria-expanded={card.cityCount > 0 ? expanded.has(name) : undefined}
 				>
 					{#if card.cityCount > 0}
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							class="h-4 w-4 shrink-0 text-tan opacity-70 transition-transform"
-							class:rotate-90={expanded.has(name)}
-							viewBox="0 0 20 20"
-							fill="currentColor"
-							aria-hidden="true"
-						>
-							<path
-								fill-rule="evenodd"
-								d="M7.21 14.77a.75.75 0 010-1.06L10.94 10 7.21 6.29a.75.75 0 111.06-1.06l4.25 4.25a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06-.02z"
-								clip-rule="evenodd"
-							/>
-						</svg>
+						<ChevronMark open={expanded.has(name)} />
 					{:else}
 						<span class="inline-block h-4 w-4 shrink-0" aria-hidden="true"
 						></span>

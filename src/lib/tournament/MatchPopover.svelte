@@ -25,6 +25,7 @@
 	import { SECONDARY_BTN } from "$lib/ui/classes";
 	import CopyMark from "$lib/ui/CopyMark.svelte";
 	import CheckMark from "$lib/ui/CheckMark.svelte";
+	import ChevronMark from "$lib/ui/ChevronMark.svelte";
 	import PencilMark from "$lib/ui/PencilMark.svelte";
 	import UserAutocomplete from "$lib/ui/UserAutocomplete.svelte";
 	import SchedulePopover from "$lib/tournament/SchedulePopover.svelte";
@@ -1106,20 +1107,7 @@
 					aria-expanded={showPlayed}
 					aria-label={`${showPlayed ? "Collapse" : "Expand"} played parts`}
 				>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						class="h-3 w-3 shrink-0 transition-transform"
-						class:rotate-90={showPlayed}
-						viewBox="0 0 20 20"
-						fill="currentColor"
-						aria-hidden="true"
-					>
-						<path
-							fill-rule="evenodd"
-							d="M7.21 14.77a.75.75 0 010-1.06L10.94 10 7.21 6.29a.75.75 0 111.06-1.06l4.25 4.25a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06-.02z"
-							clip-rule="evenodd"
-						/>
-					</svg>
+					<ChevronMark open={showPlayed} class="h-3 w-3 shrink-0" />
 					{schedule.collapsedCount} played part{schedule.collapsedCount === 1
 						? ""
 						: "s"}
