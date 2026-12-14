@@ -40,8 +40,13 @@ import type { SessionEnv } from "./session";
 import { assignDerivedUserSlug, displayNameSql } from "./identity";
 import { logError, setSecurityReason } from "./log";
 import type { QueryableD1, EventsEnv } from "./d1";
+import {
+	guildGateConfig,
+	lookupGuildMembership,
+	type GuildGateEnv,
+} from "./discord-guild";
 
-export interface AuthEnv extends SessionEnv, EventsEnv {
+export interface AuthEnv extends SessionEnv, EventsEnv, GuildGateEnv {
 	SHARE_DB: QueryableD1;
 	ALLOWED_ORIGINS: string;
 	DISCORD_CLIENT_ID: string;
@@ -56,8 +61,9 @@ export interface AuthEnv extends SessionEnv, EventsEnv {
 const DISCORD_AUTHORIZE_URL = "https://discord.com/api/oauth2/authorize";
 const DISCORD_TOKEN_URL = "https://discord.com/api/oauth2/token";
 const DISCORD_USER_URL = "https://discord.com/api/users/@me";
-// No `guilds`/`guilds.members.read` — the Worker never reads server info.
-// Consent screen lists only username/avatar/banner + email.
+// No `guilds`/`guilds.members.read`: the consent screen lists only
+// username/avatar/banner + email. The Old World Discord membership check reads
+// the server with the application's bot token instead (discord-guild.ts).
 const OAUTH_SCOPE = "identify email";
 const OAUTH_PENDING_COOKIE = "oauth_pending";
 const OAUTH_PENDING_TTL_SECONDS = 300; // 5 minutes
@@ -445,6 +451,39 @@ export async function handleDiscordCallback(
 		);
 	}
 
+	// Old World Discord membership (issue #486). Checked on every sign-in and
+	// before the upsert, so a refused visitor leaves no users row. An existing
+	// account is kept, and its open sessions run to their fixed expiry.
+	const guildGate = guildGateConfig(env);
+	if (guildGate) {
+		const membership = await lookupGuildMembership(guildGate, discordUser.id);
+		if (membership.kind === "not_member") {
+			// The designed answer for a non-member, not an authentication
+			// failure, so it is not teed as `auth_fail` (docs/security-events.md).
+			setSecurityReason("guild_gate");
+			return errorResponse(
+				"Per-Ankh is open to members of the Old World Discord server",
+				403,
+				cors,
+				"NOT_GUILD_MEMBER",
+			);
+		}
+		if (membership.kind === "failed") {
+			// A missing bot (10004), a bad token (401), a rate limit (429) or a
+			// Discord outage. None of them says anything about the user.
+			logError("discord_guild_check_failed", null, {
+				discord_status: membership.status,
+				discord_code: membership.code,
+			});
+			return errorResponse(
+				"Could not check Old World Discord membership. Try again.",
+				502,
+				cors,
+				"GUILD_CHECK_FAILED",
+			);
+		}
+	}
+
 	const discordUsername = discordUser.username.toLowerCase();
 
 	const displayName = discordUser.global_name ?? discordUser.username;
@@ -500,8 +539,9 @@ export async function handleDiscordCallback(
 
 	// Tag a security event when this login CREATED a new account. The minted
 	// nanoid survives only on INSERT; an existing user keeps their user_id via
-	// ON CONFLICT, so equality here ⟺ first-ever signup. Signup is fully open
-	// (no invite gate), so new-account volume is the abuse signal Skiff watches.
+	// ON CONFLICT, so equality here ⟺ first-ever signup. Signup has no invite
+	// gate (only the Old World Discord membership check above, when configured),
+	// so new-account volume is the abuse signal Skiff watches.
 	// See cloud/src/security-events.ts and issue #71.
 	//
 	// That same equality is the first-login gate the derived profile URL hangs
