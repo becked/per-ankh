@@ -25,9 +25,10 @@ export interface TheologyRow {
  * The history lists every theology the religion established, a replaced one
  * included. An entry is replaced when the religion established another
  * theology of the same tier after it: a religion holds one theology per tier
- * (`Game.getReligionTheologyTier`), and the `mbChangeTheology` branch of
- * `Player.doBonus` (PlayerBonus.cs:6675) swaps it. A blob without the history
- * falls back to the current list, with no turn or player.
+ * (`Game.canEstablishTheology`, Game.cs:13767, accepts a theology only when
+ * the religion's theology count equals its tier), and the `mbChangeTheology`
+ * branch of `Player.doBonus` (PlayerBonus.cs:6675) swaps it. A blob without
+ * the history falls back to the current list, with no turn or player.
  */
 export function theologyRows(religion: GameReligion): TheologyRow[] {
 	const tierOf = (t: string): number | null => THEOLOGY_TIER[t] ?? null;

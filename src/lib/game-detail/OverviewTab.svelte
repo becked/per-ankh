@@ -13,7 +13,7 @@
 	import type { TileOwnershipEntry } from "$lib/parser/types";
 	import type { MomentumSummary } from "$lib/api-cloud";
 	import GameMomentum from "./GameMomentum.svelte";
-	import { formatEnum, nationName } from "$lib/utils/formatting";
+	import { nationName, religionName } from "$lib/utils/formatting";
 	import {
 		type PlayerSummary,
 		type SpriteCategory,
@@ -469,11 +469,10 @@
 										category="religions"
 										value={rel.religion_name}
 										size={12}
-										alt={formatEnum(rel.religion_name, "RELIGION_")}
+										alt={religionName(rel.religion_name)}
 									/>
-									{formatEnum(
+									{religionName(
 										rel.religion_name,
-										"RELIGION_",
 									)}{#if i < player.religions.length - 1},&nbsp;{/if}
 								</span>
 							{/each}
@@ -485,9 +484,9 @@
 								category="religions"
 								value={player.religion}
 								size={12}
-								alt={formatEnum(player.religion, "RELIGION_")}
+								alt={religionName(player.religion)}
 							/>
-							{formatEnum(player.religion, "RELIGION_")}
+							{religionName(player.religion)}
 						</span>
 					{/if}
 

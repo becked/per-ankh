@@ -15,13 +15,19 @@
 		ReligionOpinionEntry,
 	} from "$lib/parser/types";
 	import { RELIGION_WORLD_CLASS } from "$lib/generated/character-opinion";
-	import { CHART_THEME, TURN_AXIS_POINTER, getSeriesColor } from "$lib/config";
+	import { getSeriesColor } from "$lib/config";
 	import ChartContainer from "$lib/ChartContainer.svelte";
-	import { cityName, formatEnum, plural } from "$lib/utils/formatting";
+	import {
+		cityName,
+		formatEnum,
+		plural,
+		religionName,
+	} from "$lib/utils/formatting";
 	import {
 		type DetailPlayer,
 		cityOwner,
 		getSpritePath,
+		opinionChartOption,
 		opinionSeries,
 		orderPlayersLeadFirst,
 		rulerName,
@@ -54,8 +60,6 @@
 	const playerById = $derived(new Map(players.map((p) => [p.playerId, p])));
 	const playerOrder = $derived(orderedPlayers.map((p) => p.playerId));
 
-	const religionName = (religion: string): string =>
-		formatEnum(religion, "RELIGION_");
 	const theologyName = (theology: string): string =>
 		formatEnum(theology, "THEOLOGY_");
 
@@ -154,70 +158,41 @@
 	}
 
 	// ─── Opinion over time ────────────────────────────────────────────
+	// Some saves hold opinion rows for a religion nobody founded, though
+	// `Player.updateHistoryRates` (Player.cs:17243) now records a founded
+	// religion only. The charts draw the religions that have a card.
+	const cardReligions = $derived(
+		new Set(gameReligions.map((r) => r.religion_name)),
+	);
 	const opinions = $derived(
 		opinionSeries(
-			religionOpinionHistory,
+			religionOpinionHistory.filter((row) =>
+				cardReligions.has(row.religion_name),
+			),
 			(row) => row.religion_name,
 			orderedPlayers,
 			totalTurns,
 		),
 	);
 
-	// One colour per religion across every nation's chart, in founding order,
-	// then any religion a nation has an opinion of that was never founded.
-	const religionColor = $derived.by(() => {
-		const order = [
-			...gameReligions.map((r) => r.religion_name),
-			...[...new Set(opinions.map((s) => s.key))].sort(),
-		];
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, not reactive state
-		const out = new Map<string, string>();
-		for (const religion of order) {
-			if (!out.has(religion)) out.set(religion, getSeriesColor(out.size));
-		}
-		return out;
-	});
+	// A religion keeps its colour across every nation's chart, in the cards'
+	// order.
+	const religionColor = $derived(
+		new Map(gameReligions.map((r, i) => [r.religion_name, getSeriesColor(i)])),
+	);
 
 	function opinionChartFor(player: DetailPlayer): ChartOption | null {
 		const mine = opinions.filter((s) => s.playerId === player.playerId);
 		if (mine.length === 0) return null;
-		return {
-			...CHART_THEME,
-			title: { ...CHART_THEME.title, text: "Religion opinion" },
-			legend: {
-				show: true,
-				bottom: 0,
-				textStyle: { color: "#FFFFFF", fontSize: 11 },
-			},
-			tooltip: { ...CHART_THEME.tooltip, axisPointer: TURN_AXIS_POINTER },
-			grid: { left: 56, right: 32, top: 48, bottom: 64 },
-			xAxis: {
-				type: "value",
-				name: "Turn",
-				nameLocation: "middle",
-				nameGap: 26,
-				min: 0,
-				max: totalTurns,
-				minInterval: 1,
-				splitLine: { show: false },
-			},
-			yAxis: {
-				type: "value",
-				name: "Opinion",
-				nameLocation: "middle",
-				nameGap: 38,
-			},
-			series: mine.map((s) => ({
+		return opinionChartOption(
+			{ text: "Religion opinion" },
+			mine.map((s) => ({
 				name: religionName(s.key),
-				type: "line" as const,
-				data: s.points,
-				// No symbol, as on the family opinion chart: the legend draws the
-				// series symbol too, and the line colour is the whole key.
-				symbol: "none" as const,
-				lineStyle: { width: 2 },
-				itemStyle: { color: religionColor.get(s.key) },
+				color: religionColor.get(s.key),
+				points: s.points,
 			})),
-		} as ChartOption;
+			totalTurns,
+		);
 	}
 
 	const nations = $derived(

@@ -2,6 +2,7 @@ import { CITY_NAMES } from "../generated/city-names";
 import { COGNOMENS } from "../generated/cognomens";
 import { NAME_TEXT } from "../generated/name-text";
 import { NATION_NAMES } from "../generated/nation-names";
+import { RELIGION_NAMES } from "../generated/religion-names";
 import { TRAIT_NAMES } from "../generated/trait-names";
 import { UNIT_STATS } from "../generated/unit-stats";
 
@@ -188,6 +189,23 @@ export function characterName(token: string | null | undefined): string {
 export function traitName(trait: string | null | undefined): string {
 	return (
 		(trait ? TRAIT_NAMES[trait] : undefined) ?? formatEnum(trait, "TRAIT_")
+	);
+}
+
+/**
+ * The name Old World gives a religion, from its `RELIGION_*` token — the label
+ * to use everywhere a religion is named.
+ *
+ * `formatEnum` title-cases the id, which is wrong for the ten
+ * `RELIGION_PAGAN_*` religions: `RELIGION_PAGAN_GREECE` is "Greek Paganism" in
+ * game, not "Pagan Greece". The baked table carries those and `formatEnum`
+ * covers the rest, including a religion from game content newer than the
+ * baked reference snapshot.
+ */
+export function religionName(religion: string | null | undefined): string {
+	return (
+		(religion ? RELIGION_NAMES[religion] : undefined) ??
+		formatEnum(religion, "RELIGION_")
 	);
 }
 

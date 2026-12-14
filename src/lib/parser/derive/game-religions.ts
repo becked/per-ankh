@@ -48,9 +48,11 @@ export function deriveGameReligions(
 // Each religion's theologies in the order they were established.
 // `Game.setReligionTheology` (Game.cs:7055) pushes one THEOLOGY_ESTABLISHED log
 // to every player, with the religion in Data1 and the theology in Data2, so the
-// per-player copies are deduped on (religion, theology, turn). The
-// establishing player is only in the text, as a player link; a copy without
-// one leaves the player to the next copy that has it.
+// per-player copies are deduped on (religion, theology, turn). The log names
+// the establishing player only in its text, as a player link; a copy without
+// one leaves the player to the next copy that has it. The same call
+// increments that player's <TheologyEstablishedCount> (Game.cs:7079), which
+// counts per theology and has no religion or turn to join on.
 function deriveTheologyHistory(
 	eventLogs: EventLog[],
 ): Map<string, GameReligionTheology[]> {

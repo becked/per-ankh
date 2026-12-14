@@ -16,8 +16,8 @@
 	import { dynastyLeaders } from "./helpers";
 	import {
 		formatArchetype,
-		formatEnum,
 		nationName,
+		religionName,
 	} from "$lib/utils/formatting";
 	import {
 		gameModeLabel,
@@ -296,10 +296,10 @@
 										category="religions"
 										value={player.state_religion}
 										size={16}
-										alt={formatEnum(player.state_religion, "RELIGION_")}
+										alt={religionName(player.state_religion)}
 									/>
 								{/if}
-								{formatEnum(player.state_religion, "RELIGION_")}
+								{religionName(player.state_religion)}
 							</span>
 						</td>
 					</tr>

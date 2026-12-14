@@ -78,6 +78,7 @@ const GAME_TABS: GameTab[] = [
 	{ label: "Economy" },
 	{ label: "Wonders" },
 	{ label: "Families" },
+	{ label: "Religion" },
 	{ label: "Specialists" },
 	{ label: "Settings" },
 ];

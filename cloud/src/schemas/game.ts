@@ -468,9 +468,9 @@ export const MAX_MERCENARY_EVENTS = MERCENARY_OPTION_COUNT * MAX_PLAYERS;
 //         game_details.players[].state_religion_change_count, which the
 //         parser read under a name the game never writes and so was always 0
 //         (<StateReligionChangeCount>, Player.writeGameXML, Player.cs:2508).
-//         Across test-data/saves/: 639 of 639 religions have a holy city, 373
-//         theology entries over 369 current theologies, 885 families with a
-//         religion, 46 of 335 players with a count above 1. Additive and
+//         Across test-data/saves/: 584 of 584 religions have a holy city, 292
+//         theology entries over 288 current theologies, 818 families with a
+//         religion, 45 of 312 players with a count above 1. Additive and
 //         OPTIONAL: a blob below 2.36.0 has none, so a stored game needs a
 //         reparse, not a reindex, to gain them.
 export const KNOWN_PARSER_VERSIONS = new Set([

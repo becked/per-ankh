@@ -1349,6 +1349,61 @@ export function opinionSeries<
 }
 
 /**
+ * One nation's opinion-over-time chart, the option the Families and Religion
+ * tabs share: a line per subject across the game's turns. `title` is merged
+ * over the theme's, so a caller can add rich text to it.
+ */
+export function opinionChartOption(
+	title: { text: string; textStyle?: object },
+	lines: readonly {
+		name: string;
+		color: string | undefined;
+		points: [number, number][];
+	}[],
+	finalTurn: number,
+): ChartOption {
+	return {
+		...CHART_THEME,
+		title: { ...CHART_THEME.title, ...title },
+		legend: {
+			show: true,
+			bottom: 0,
+			textStyle: { color: CHART_THEME.textStyle.color, fontSize: 11 },
+		},
+		tooltip: { ...CHART_THEME.tooltip, axisPointer: TURN_AXIS_POINTER },
+		grid: { left: 56, right: 32, top: 48, bottom: 64 },
+		xAxis: {
+			type: "value",
+			name: "Turn",
+			nameLocation: "middle",
+			nameGap: 26,
+			min: 0,
+			max: finalTurn,
+			minInterval: 1,
+			splitLine: { show: false },
+		},
+		yAxis: {
+			type: "value",
+			name: "Opinion",
+			nameLocation: "middle",
+			nameGap: 38,
+		},
+		series: lines.map((line) => ({
+			name: line.name,
+			type: "line" as const,
+			data: line.points,
+			// No symbol at all rather than one that's merely hidden on the
+			// plot: the legend draws the series symbol too, and a marker
+			// punched through the middle of each swatch reads as noise when
+			// the colour of the line is the whole key.
+			symbol: "none" as const,
+			lineStyle: { width: 2 },
+			itemStyle: { color: line.color },
+		})),
+	} as ChartOption;
+}
+
+/**
  * The band a value falls in, for any of the game's opinion tables — family
  * opinion of a player, a character's of their leader. Bands are ascending,
  * and `getOpinionFromRate` (InfoHelpers.cs:2302) takes the one with the

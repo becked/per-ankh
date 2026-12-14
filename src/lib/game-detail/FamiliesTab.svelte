@@ -20,7 +20,6 @@
 		CHART_THEME,
 		TOOLTIP_MUTED,
 		TOOLTIP_TEXT,
-		TURN_AXIS_POINTER,
 		getFamilyChartColor,
 		tooltipHeading,
 		tooltipMarker,
@@ -32,6 +31,7 @@
 	import {
 		type DetailPlayer,
 		getSpritePath,
+		opinionChartOption,
 		orderPlayersLeadFirst,
 	} from "./helpers";
 
@@ -147,10 +147,8 @@
 		const mine = opinions.filter((s) => s.playerId === player.playerId);
 		if (mine.length === 0) return null;
 		const crest = nationCrest(player.nation);
-		return {
-			...CHART_THEME,
-			title: {
-				...CHART_THEME.title,
+		return opinionChartOption(
+			{
 				text: `${crest != null ? "{crest|} " : ""}${player.label} — family opinion`,
 				textStyle: {
 					...CHART_THEME.title.textStyle,
@@ -160,45 +158,13 @@
 						: {}),
 				},
 			},
-			legend: {
-				show: true,
-				bottom: 0,
-				textStyle: { color: "#FFFFFF", fontSize: 11 },
-			},
-			tooltip: { ...CHART_THEME.tooltip, axisPointer: TURN_AXIS_POINTER },
-			grid: { left: 56, right: 32, top: 48, bottom: 64 },
-			xAxis: {
-				type: "value",
-				name: "Turn",
-				nameLocation: "middle",
-				nameGap: 26,
-				min: 0,
-				max: totalTurns,
-				minInterval: 1,
-				splitLine: { show: false },
-			},
-			yAxis: {
-				type: "value",
-				name: "Opinion",
-				nameLocation: "middle",
-				nameGap: 38,
-			},
-			series: mine.map((s, i) => {
-				const color = getFamilyChartColor(s.family, i);
-				return {
-					name: formatEnum(s.family, "FAMILY_"),
-					type: "line" as const,
-					data: s.points,
-					// No symbol at all rather than one that's merely hidden on the
-					// plot: the legend draws the series symbol too, and a marker
-					// punched through the middle of each swatch reads as noise when
-					// the colour of the line is the whole key.
-					symbol: "none" as const,
-					lineStyle: { width: 2 },
-					itemStyle: { color },
-				};
-			}),
-		} as ChartOption;
+			mine.map((s, i) => ({
+				name: formatEnum(s.family, "FAMILY_"),
+				color: getFamilyChartColor(s.family, i),
+				points: s.points,
+			})),
+			totalTurns,
+		);
 	}
 
 	const opinionCharts = $derived(

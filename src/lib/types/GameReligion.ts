@@ -50,9 +50,10 @@ export type GameReligionTheology = {
 	theology: string;
 	turn: number;
 	/**
-	 * The player who established it, read from the log text's player link:
-	 * the save stores it nowhere else. Null when no copy of the log carries
-	 * one.
+	 * The player who established it, read from the log text's player link.
+	 * The save's other record, the player's `<TheologyEstablishedCount>`
+	 * (`Player.writeGameXML`, Player.cs:2650), is a count per theology with no
+	 * religion and no turn. Null when no copy of the log carries a link.
 	 */
 	player_xml_id: number | null;
 };
