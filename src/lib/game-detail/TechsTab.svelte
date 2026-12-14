@@ -24,6 +24,7 @@
 		archetypeSpriteKey,
 		cityName,
 		deathReasonLabel,
+		escapeHtml,
 		formatArchetype,
 		formatEnum,
 		formatInteger,
@@ -336,14 +337,17 @@
 	})();
 
 	function keyTechTooltip(m: ScienceTechMarker, color: string): string {
+		// Each line is HTML, because the income line carries the science glyph.
+		// So text is escaped where each line is built.
 		const lines = m.usage
 			.flatMap((u) => {
 				if (u.kind === "line") {
 					// Buildings across the whole line (Odeon/Theater/Amphitheater),
 					// then the staffed specialists by tier (Apprentice/Master/Elder).
 					// Both are the end-of-game snapshot — implied, not spelled out.
-					const out = [namedCounts(u.buildings)];
-					if (u.specialists.length > 0) out.push(namedCounts(u.specialists));
+					const out = [escapeHtml(namedCounts(u.buildings))];
+					if (u.specialists.length > 0)
+						out.push(escapeHtml(namedCounts(u.specialists)));
 					// What that earns, as a floor (laws/wonders/modifiers stack).
 					const income = [
 						u.flat > 0 ? `+${u.flat} ${SCI_ICON}/turn` : null,
@@ -353,13 +357,19 @@
 					return out;
 				}
 				if (u.kind === "law")
-					return [`Adopted ${formatEnum(u.law, "LAW_")} on turn ${u.turn}`];
+					return [
+						escapeHtml(
+							`Adopted ${formatEnum(u.law, "LAW_")} on turn ${u.turn}`,
+						),
+					];
 				if (u.kind === "espionage")
 					return [
-						`Steal Research ×${u.turns.length} (${u.turns.length === 1 ? "turn" : "turns"} ${u.turns.join(", ")})`,
+						escapeHtml(
+							`Steal Research ×${u.turns.length} (${u.turns.length === 1 ? "turn" : "turns"} ${u.turns.join(", ")})`,
+						),
 					];
-				return u.events.map(
-					(e) => `Expedition: ${e.name} (${turnLabel(e.turn)})`,
+				return u.events.map((e) =>
+					escapeHtml(`Expedition: ${e.name} (${turnLabel(e.turn)})`),
 				);
 			})
 			.map((t) => `<div style="color:${TOOLTIP_TEXT}">${t}</div>`)
@@ -387,7 +397,10 @@
 					: "Sages family seat founded this turn — the seat grants a free tech"
 				: "Research finishes one tech per turn; the rest were granted free (event, ruins, tribes)";
 		const items = m.techs
-			.map((t) => `<div style="color:${TOOLTIP_TEXT}">${techName(t)}</div>`)
+			.map(
+				(t) =>
+					`<div style="color:${TOOLTIP_TEXT}">${escapeHtml(techName(t))}</div>`,
+			)
 			.join("");
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
@@ -407,7 +420,10 @@
 			s.sources.length > 0
 				? `<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">One-off gain — that turn:</div>` +
 					s.sources
-						.map((src) => `<div style="color:${TOOLTIP_TEXT}">${src}</div>`)
+						.map(
+							(src) =>
+								`<div style="color:${TOOLTIP_TEXT}">${escapeHtml(src)}</div>`,
+						)
 						.join("")
 				: `<div style="color:${TOOLTIP_MUTED};margin-top:3px">One-off gain (event)</div>`;
 		return (
@@ -437,7 +453,7 @@
 		// this header names a ruler who existed, not a vacant seat.
 		return (
 			tooltipHeading(`${rulerName(c) ?? "Unknown"}${cog}`, color) +
-			`<div style="color:${TOOLTIP_TEXT}">${arch ? `${arch} · ` : ""}${eventLine}</div>` +
+			`<div style="color:${TOOLTIP_TEXT}">${escapeHtml(`${arch ? `${arch} · ` : ""}${eventLine}`)}</div>` +
 			ratingChipsRowHtml(c)
 		);
 	}
@@ -456,7 +472,7 @@
 			);
 			if (m.prev.end === "died" && c.death_reason) {
 				parts.push(
-					`<div style="color:${TOOLTIP_MUTED}">Cause of death: ${deathReasonLabel(c.death_reason)}</div>`,
+					`<div style="color:${TOOLTIP_MUTED}">${escapeHtml(`Cause of death: ${deathReasonLabel(c.death_reason)}`)}</div>`,
 				);
 			}
 		}
@@ -481,7 +497,7 @@
 				`${knowledgeName(m.from)} → ${knowledgeName(m.to)} · ${turnLabel(m.turn)}`,
 				color,
 			) +
-			`<div style="color:${TOOLTIP_TEXT}">Science total at ${m.pct}% of ${opponent}'s</div>` +
+			`<div style="color:${TOOLTIP_TEXT}">${escapeHtml(`Science total at ${m.pct}% of ${opponent}'s`)}</div>` +
 			`</div>`
 		);
 	}

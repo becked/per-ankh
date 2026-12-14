@@ -377,12 +377,12 @@
 
 	function tooltip(
 		title: string,
-		sub: string,
+		lines: string[],
 		iconUrl?: string | null,
 	): string {
 		return (
 			tooltipHeading(title, TOOLTIP_TEXT, iconUrl) +
-			`<div style="color:${TOOLTIP_MUTED};font-size:11px">${sub}</div>`
+			`<div style="color:${TOOLTIP_MUTED};font-size:11px">${lines.map(escapeHtml).join("<br/>")}</div>`
 		);
 	}
 
@@ -426,7 +426,7 @@
 						color: player.color,
 						tooltipHtml: tooltip(
 							cityName(c.city_name),
-							lines.join("<br/>"),
+							lines,
 							crest ? getSpritePath("crests", crest) : null,
 						),
 					};
@@ -439,10 +439,9 @@
 						iconCategory: "improvements" as const,
 						iconValue: w.wonder,
 						color: player.color,
-						tooltipHtml: tooltip(
-							improvementDisplayName(w.wonder),
+						tooltipHtml: tooltip(improvementDisplayName(w.wonder), [
 							`Completed turn ${w.completed_turn}`,
-						),
+						]),
 					}));
 				// Every event log comes off a Player node, so a calamity's owner
 				// set names exactly the realms that logged it — there is no
@@ -456,10 +455,9 @@
 						iconCategory: "icons" as const,
 						iconValue: "PENDING_CRITICAL",
 						color: player.color,
-						tooltipHtml: tooltip(
-							formatEnum(c.occurrence, "OCCURRENCE_"),
+						tooltipHtml: tooltip(formatEnum(c.occurrence, "OCCURRENCE_"), [
 							c.description,
-						),
+						]),
 					}));
 				const rows = [
 					{ kind: "city", markers: cityMarkers },

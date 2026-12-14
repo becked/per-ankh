@@ -18,6 +18,7 @@ import {
 	cityName,
 	civilizationName,
 	cognomenName,
+	escapeHtml,
 	formatEnum,
 	toRomanNumeral,
 	characterName,
@@ -681,7 +682,7 @@ function ratingChipHtml(
 	const ic = url
 		? `<img src="${url}" alt="${label}" style="width:13px;height:13px"/>`
 		: `${label}`;
-	return `<span style="display:inline-flex;align-items:center;gap:3px">${ic}${value}</span>`;
+	return `<span style="display:inline-flex;align-items:center;gap:3px">${ic}${escapeHtml(String(value))}</span>`;
 }
 
 /**

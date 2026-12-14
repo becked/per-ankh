@@ -13,6 +13,7 @@
 	import Chart from "$lib/Chart.svelte";
 	import {
 		archetypeSpriteKey,
+		escapeHtml,
 		formatArchetype,
 		formatEnum,
 		formatInteger,
@@ -261,7 +262,7 @@
 		return (
 			`<div style="font-size:12px;line-height:1.5">` +
 			tooltipHeading(`${name}${cog}`, color) +
-			`<div style="color:${TOOLTIP_TEXT}">${arch ? `${arch} · ` : ""}crowned turn ${turn}</div>` +
+			`<div style="color:${TOOLTIP_TEXT}">${escapeHtml(`${arch ? `${arch} · ` : ""}crowned turn ${turn}`)}</div>` +
 			ratingChipsRowHtml(c) +
 			`</div>`
 		);
@@ -286,13 +287,13 @@
 				const ic = url
 					? `<img src="${url}" alt="" style="width:14px;height:14px"/>`
 					: "";
-				return `<div style="display:flex;align-items:center;gap:6px;color:${TOOLTIP_TEXT}">${ic}<span>${formatEnum(l, "LAW_")}</span></div>`;
+				return `<div style="display:flex;align-items:center;gap:6px;color:${TOOLTIP_TEXT}">${ic}<span>${escapeHtml(formatEnum(l, "LAW_"))}</span></div>`;
 			})
 			.join("");
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
 			tooltipHeading(header, color) +
-			`<div style="color:${TOOLTIP_MUTED}">Law ${count} · ${turnLabel(turn)}</div>` +
+			`<div style="color:${TOOLTIP_MUTED}">${escapeHtml(`Law ${count} · ${turnLabel(turn)}`)}</div>` +
 			`<div style="color:${TOOLTIP_MUTED};margin:3px 0 2px">Laws active</div>` +
 			items +
 			`</div>`
@@ -333,7 +334,7 @@
 			? `<img src="${url}" alt="" style="width:15px;height:15px"/>`
 			: "";
 		const qty = count != null ? `${count}× ` : "";
-		return `<div style="display:flex;align-items:center;gap:6px;color:${TOOLTIP_TEXT}">${ic}<span>${qty}${unitName(u.unitType)}</span><span style="color:${TOOLTIP_MUTED}">str ${u.strength}${u.naval ? " · sea" : ""}</span></div>`;
+		return `<div style="display:flex;align-items:center;gap:6px;color:${TOOLTIP_TEXT}">${ic}<span>${escapeHtml(`${qty}${unitName(u.unitType)}`)}</span><span style="color:${TOOLTIP_MUTED}">str ${u.strength}${u.naval ? " · sea" : ""}</span></div>`;
 	}
 
 	// Tooltip for a unit-tech-unlock marker: the tech + the qualifying units it
@@ -388,7 +389,7 @@
 					},
 					m.units,
 				)
-			: `<div style="color:${TOOLTIP_TEXT}">${m.units}× ${formatEnum(m.unit_class ?? "", "BONUSUNITCLASS_")}</div>`;
+			: `<div style="color:${TOOLTIP_TEXT}">${escapeHtml(`${m.units}× ${formatEnum(m.unit_class ?? "", "BONUSUNITCLASS_")}`)}</div>`;
 		return (
 			`<div style="font-size:12px;line-height:1.55">` +
 			tooltipHeading(`${title} · ${turnLabel(m.turn)}`, color) +
@@ -589,7 +590,7 @@
 				`${powerName(m.from)} → ${powerName(m.to)} · ${turnLabel(m.turn)}`,
 				color,
 			) +
-			`<div style="color:${TOOLTIP_TEXT}">${m.pct == null ? `${opponent} has no military left` : `Military power at ${m.pct}% of ${opponent}'s`}</div>` +
+			`<div style="color:${TOOLTIP_TEXT}">${escapeHtml(m.pct == null ? `${opponent} has no military left` : `Military power at ${m.pct}% of ${opponent}'s`)}</div>` +
 			`</div>`
 		);
 	}
