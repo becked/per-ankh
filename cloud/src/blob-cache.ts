@@ -95,7 +95,8 @@ type BlobCacheTag = "miss" | "bypass";
 // `blob_cache IS NULL AND r2_ms = 0` reads as "no R2 work" and would match
 // the routes moving the largest objects in the app. Both of them set r2_op
 // "streamed" instead, which is what makes the difference expressible in a
-// query.
+// query. So does the guide export, which reads its images from R2 as its
+// ZIP streams.
 //
 // r2_ms is accumulated here rather than by wrapping the binding, because
 // bucket.get() resolves as soon as the object's metadata is known — the bytes

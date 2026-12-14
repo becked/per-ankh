@@ -38,7 +38,7 @@ import {
 	type MeteredResult,
 } from "../ai-usage";
 import { buildAvatarUrl } from "../auth";
-import { buildContentDisposition, countEventsSince } from "../games";
+import { countEventsSince, zipResponse } from "../games";
 import { displayNameSql } from "../identity";
 import { beginR2Op, logError, logWarn, setLogField } from "../log";
 import { ceilingFrom } from "../read-budget";
@@ -371,11 +371,8 @@ async function validateDoc(
 	if (guideTextLength(doc) > GUIDE_TEXT_MAX) {
 		return refuse(GUIDE_TOO_LONG_MESSAGE, "GUIDE_TOO_LONG");
 	}
-	const pattern = guideImageSrcPattern(prefix);
-	const referenced = new Set(
-		guideImageSources(doc).map((src) => pattern.exec(src)?.[1] as string),
-	);
-	if (referenced.size > 0) {
+	const referenced = guideImageIds(doc, guideImageIdOf(prefix));
+	if (referenced.length > 0) {
 		const stored = await env.SHARE_DB.prepare(
 			"SELECT image_id FROM guide_images WHERE guide_id = ?",
 		)
@@ -787,39 +784,48 @@ export async function handleExportGuide(
 	await recordGuideEvent(env, "guide_export", userId, request, null);
 
 	const doc = JSON.parse(row.working_doc) as GuideDoc;
-	const pattern = guideImageSrcPattern(guideImageSrcPrefix(env, guideId));
-	const imageIdOf = (src: string): string | null =>
-		pattern.exec(src)?.[1] ?? null;
-	const imageIds = [
+	const imageIdOf = guideImageIdOf(guideImageSrcPrefix(env, guideId));
+	const imageIds = guideImageIds(doc, imageIdOf);
+	const markdown = guideMarkdown(row.working_title, doc, (src) => {
+		const imageId = imageIdOf(src);
+		return imageId == null ? src : `images/${imageId}.webp`;
+	});
+
+	// The images are read as the response streams, after emitAccessLog has
+	// fired, so the line logs r2_ms 0. r2_op says the route did read R2, as
+	// on the streamed save download (streamZipFromR2 in games.ts).
+	if (imageIds.length > 0) setLogField("r2_op", "streamed");
+	// A published guide's files take its slug, a draft's its title's.
+	const name = row.slug ?? titleSlug(row.working_title);
+	return zipResponse(
+		{ body: guideZipStream(env, guideId, `${name}.md`, markdown, imageIds) },
+		`${name}.zip`,
+		cors,
+		// The author's own document, never for a shared cache.
+		"private, no-store",
+	);
+}
+
+// A function reading the image id out of a guide image's src, or null for a
+// src that is not one of this guide's images. The pattern holds the guide's
+// prefix, so it is built once per guide.
+function guideImageIdOf(prefix: string): (src: string) => string | null {
+	const pattern = guideImageSrcPattern(prefix);
+	return (src) => pattern.exec(src)?.[1] ?? null;
+}
+
+// The ids of the images a document shows, each once.
+function guideImageIds(
+	doc: GuideDoc,
+	imageIdOf: (src: string) => string | null,
+): string[] {
+	return [
 		...new Set(
 			guideImageSources(doc)
 				.map(imageIdOf)
 				.filter((id) => id != null),
 		),
 	];
-	const markdown = guideMarkdown(row.working_title, doc, (src) => {
-		const imageId = imageIdOf(src);
-		return imageId == null ? src : `images/${imageId}.webp`;
-	});
-
-	// A published guide's files take its slug, a draft's its title's.
-	const name = row.slug ?? titleSlug(row.working_title);
-	return new Response(
-		guideZipStream(env, guideId, `${name}.md`, markdown, imageIds),
-		{
-			status: 200,
-			headers: {
-				...cors,
-				"Content-Type": "application/zip",
-				"Content-Disposition": buildContentDisposition(`${name}.zip`),
-				// Built by hand, so it inherits nothing from jsonResponse. The
-				// author's own document, never for a shared cache.
-				"Cache-Control": "private, no-store",
-				// So the editor can read the filename across origins.
-				"Access-Control-Expose-Headers": "Content-Disposition",
-			},
-		},
-	);
 }
 
 // The export's ZIP, written as the response streams, one image at a time.

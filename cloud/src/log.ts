@@ -99,7 +99,7 @@ export interface StorageTiming {
 	// /v1/games is the heaviest R2 path in the app — a sum that skipped them
 	// would score the upload route as doing no R2 work at all.
 	//
-	// One exclusion, deliberate:
+	// Two exclusions, deliberate:
 	//
 	// A streamed save download is not in it and cannot be: an owner's GET
 	// /v1/games/:id/download and its /v1/admin/ twin hand `obj.body` straight
@@ -113,6 +113,11 @@ export interface StorageTiming {
 	// for it rather than here. A download blanked for another user, and every
 	// challenge-map download, reads the archive whole inside the Worker
 	// (readZipDownload in games.ts), so that read is in the sum.
+	//
+	// A guide export (GET /v1/guides/:id/export) is outside it for the same
+	// reason. Its ZIP is written as the response streams, and each image is
+	// read from R2 then, after emitAccessLog has fired. An export holding an
+	// image carries r2_op "streamed" too.
 	//
 	// No intervals, unlike the D1 side. The one place concurrent R2 operations
 	// happen — the parallel puts on upload, and the parallel deletes that clean
@@ -390,8 +395,8 @@ export function emitAccessLog(response: Response): void {
 		d1_events_ms: Math.round(d1EventsMs),
 		d1_events_queries: ctx.timing.d1EventsQueries,
 		// Reads, writes and deletes that finish inside the Worker — the
-		// streamed save downloads log 0 here and say so with r2_op. See
-		// StorageTiming.r2Ms.
+		// streamed save downloads and the guide export log 0 here and say so
+		// with r2_op. See StorageTiming.r2Ms.
 		r2_ms: Math.round(ctx.timing.r2Ms),
 		user_id: ctx.user_id,
 		error_code: ctx.error_code,
