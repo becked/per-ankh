@@ -206,7 +206,7 @@ describe("deriveMercenaryEvents", () => {
 			</Player>`;
 		const unitOf = (techs: TechRow[]) => derive(holyLand, techs)[0].unit_type;
 
-		// The first unit needs no tech: getBonusUnitType starts from it.
+		// getBonusUnitType starts from the first unit without checking its tech.
 		expect(unitOf([])).toBe("UNIT_WARRIOR");
 		expect(
 			unitOf([tech(0, "TECH_STEEL", 30), tech(0, "TECH_BATTLELINE", 50)]),

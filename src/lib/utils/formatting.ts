@@ -243,9 +243,9 @@ export function unitName(unit: string): string {
  * EventRail marker's `tooltipHtml`. Needed for text from a user or a save:
  * Discord display names, free-text caster names, player names, and labels
  * built from save values. That includes an enum value passed through
- * `formatEnum`, which keeps `<`, `>` and `=`. The Worker does not check the
- * entries of a blob's arrays, so a crafted upload can put markup in an enum
- * field. Baked text and constants need no escaping. `&` is replaced first so
+ * `formatEnum`, which keeps `<`, `>` and `=`. The Worker's blob schema checks
+ * at most that an enum field is a string. A crafted upload can put markup in
+ * one. Baked text and constants need no escaping. `&` is replaced first so
  * the entities the later rules introduce aren't double-escaped.
  *
  * @example

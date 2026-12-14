@@ -1271,7 +1271,7 @@ function buildPlayerAchievementStatements(
 // the event's option order. `slot` numbers a seat's rows of one event from 0,
 // which keeps those apart in the primary key. A blob below 2.35.0 carries no
 // array and writes no rows. The blob's `unit_class` is not projected, because
-// no query reads it. The rail tooltip reads it from the blob.
+// no query reads it.
 //
 // Eight columns, so MERCENARY_EVENT_ROWS_PER_INSERT is the chunk.
 function buildMercenaryEventStatements(
