@@ -124,6 +124,13 @@ describe("POST /v1/admin/guides/:id/moderate", () => {
 			await request.get({ path: `/v1/guides/${guide.guide_id}`, as: writer }),
 			{ status: 404, code: "NOT_FOUND" },
 		);
+		await expectErrorCode(
+			await request.get({
+				path: `/v1/guides/${guide.guide_id}/export`,
+				as: writer,
+			}),
+			{ status: 404, code: "NOT_FOUND" },
+		);
 		const mine = await expectOk<{ guides: { guide_id: string }[] }>(
 			await request.get({ path: "/v1/users/me/guides", as: writer }),
 		);

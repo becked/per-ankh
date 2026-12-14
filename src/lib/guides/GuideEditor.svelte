@@ -558,8 +558,11 @@
      above the page the author writes in. -->
 <div class="{GUIDE_FRAME_CLASS} space-y-3">
 	<PanelInset>
+		<!-- The row breaks only between the title and the button group. The
+		     title's 16rem basis is the width the row wraps on, so on a phone the
+		     title takes the first line and the buttons go below it. -->
 		<div class="flex flex-wrap items-end gap-3">
-			<label class="block min-w-0 flex-1">
+			<label class="block min-w-0 grow basis-64">
 				<span class="mb-1 block text-sm font-bold text-tan">Title</span>
 				<input
 					type="text"
@@ -569,39 +572,41 @@
 					oninput={onTitleInput}
 				/>
 			</label>
-			<button
-				type="button"
-				class={PRIMARY_BTN}
-				disabled={!canPublish}
-				onclick={publish}
-			>
-				{published ? "Publish changes" : "Publish"}
-			</button>
-			<button
-				type="button"
-				class={SECONDARY_BTN}
-				title="The guide as Markdown, with its images, in a ZIP file"
-				disabled={!canDownload}
-				onclick={download}
-			>
-				Download
-			</button>
-			<button
-				type="button"
-				class={SECONDARY_BTN}
-				title="Print the guide, or save it as a PDF"
-				onclick={() => window.print()}
-			>
-				Print
-			</button>
-			<button
-				type="button"
-				class={DESTRUCTIVE_FILLED_BTN}
-				disabled={deleting || publishing || downloading}
-				onclick={remove}
-			>
-				Delete
-			</button>
+			<div class="flex flex-wrap items-end gap-3">
+				<button
+					type="button"
+					class={PRIMARY_BTN}
+					disabled={!canPublish}
+					onclick={publish}
+				>
+					{published ? "Publish changes" : "Publish"}
+				</button>
+				<button
+					type="button"
+					class={SECONDARY_BTN}
+					title="The guide as Markdown, with its images, in a ZIP file"
+					disabled={!canDownload}
+					onclick={download}
+				>
+					Download
+				</button>
+				<button
+					type="button"
+					class={SECONDARY_BTN}
+					title="Print the guide, or save it as a PDF"
+					onclick={() => window.print()}
+				>
+					Print
+				</button>
+				<button
+					type="button"
+					class={DESTRUCTIVE_FILLED_BTN}
+					disabled={deleting || publishing || downloading}
+					onclick={remove}
+				>
+					Delete
+				</button>
+			</div>
 		</div>
 		{#if published == null}
 			<!-- Fixed, not tied to the save state: the draft exists from the
