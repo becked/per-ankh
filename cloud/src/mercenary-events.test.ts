@@ -173,16 +173,16 @@ describe("MERCENARY_EVENTS", () => {
 	});
 
 	it("names an inline option the way the game generates it", () => {
-		expect(
-			MERCENARY_EVENTS.EVENTSTORY_UNIQUE_UNIT_SALE_MAURYA.options,
-		).toEqual([
-			{
-				option: "EVENTOPTION_UNIQUE_UNIT_SALE_MAURYA_0",
-				unit_type: "UNIT_ASSAULT_ELEPHANT",
-				unit_class: null,
-				units: 1,
-			},
-		]);
+		expect(MERCENARY_EVENTS.EVENTSTORY_UNIQUE_UNIT_SALE_MAURYA.options).toEqual(
+			[
+				{
+					option: "EVENTOPTION_UNIQUE_UNIT_SALE_MAURYA_0",
+					unit_type: "UNIT_ASSAULT_ELEPHANT",
+					unit_class: null,
+					units: 1,
+				},
+			],
+		);
 	});
 
 	it("reads the unit's own plural in a linked title", () => {

@@ -62,15 +62,12 @@
 //
 // Run: npm run bake:mercenary-events
 
-import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { format as prettierFormat, resolveConfig } from "prettier";
-
 import { loadEnglishText, loadSplitTable } from "./lib/reference-xml.js";
 import { resolveTextMarkup } from "./lib/text-markup.js";
+import { writeModule } from "./lib/write-module.js";
 import { asArray } from "../src/lib/parser/parse-xml.js";
 import { formatEnum } from "../src/lib/utils/formatting.js";
 
@@ -386,23 +383,6 @@ async function main(): Promise<void> {
 			` → mercenary-events.ts${wroteTable ? "" : " unchanged"},` +
 			` mercenary-option-count.ts${wroteCount ? "" : " unchanged"}`,
 	);
-}
-
-// Formats a module with the repo's Prettier config and writes it when its
-// content changed. Returns whether it wrote.
-async function writeModule(path: string, lines: string[]): Promise<boolean> {
-	const config = await resolveConfig(path);
-	const formatted = await prettierFormat(lines.join("\n"), {
-		...config,
-		parser: "typescript",
-		filepath: path,
-	});
-	await mkdir(dirname(path), { recursive: true });
-	if (existsSync(path) && (await readFile(path, "utf-8")) === formatted) {
-		return false;
-	}
-	await writeFile(path, formatted);
-	return true;
 }
 
 await main();

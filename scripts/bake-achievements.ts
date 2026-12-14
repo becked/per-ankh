@@ -51,12 +51,10 @@
 //
 // Run: npm run bake:achievements
 
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-
-import { format as prettierFormat, resolveConfig } from "prettier";
 
 import { resolveReferenceXml } from "./lib/paths.js";
 import {
@@ -64,6 +62,7 @@ import {
 	loadTextEntries,
 	parseReferenceEntries,
 } from "./lib/reference-xml.js";
+import { writeModule } from "./lib/write-module.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, "..");
@@ -107,21 +106,6 @@ function decodeText(raw: string, key: string): string {
 		throw new Error(`bake-achievements: unknown token in ${key}: ${text}`);
 	}
 	return text;
-}
-
-async function writeModule(path: string, lines: string[]): Promise<boolean> {
-	const config = await resolveConfig(path);
-	const formatted = await prettierFormat(lines.join("\n"), {
-		...config,
-		parser: "typescript",
-		filepath: path,
-	});
-	await mkdir(dirname(path), { recursive: true });
-	if (existsSync(path) && (await readFile(path, "utf-8")) === formatted) {
-		return false;
-	}
-	await writeFile(path, formatted);
-	return true;
 }
 
 async function main(): Promise<void> {
