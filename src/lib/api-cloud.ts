@@ -1038,7 +1038,8 @@ function globalStatsQuery(
 // A ZIP download as `{ blob, filename }`, the filename taken from
 // Content-Disposition. RFC 6266: prefer filename*=UTF-8'' over plain
 // filename when both are present so non-ASCII game names land correctly.
-// Shared by the game, admin, and challenge-map downloads.
+// Shared by the game, admin, and challenge-map downloads and the guide
+// export.
 async function downloadResponse(
 	res: Response,
 	fallbackFilename: string,

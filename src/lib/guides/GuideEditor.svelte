@@ -544,6 +544,12 @@
 			(published == null || hasUnpublished),
 	);
 
+	// Download reads the saved working copy, as Publish does, so it waits on
+	// the same uploads and staleness.
+	const canDownload = $derived(
+		!downloading && !deleting && uploads === 0 && saveState !== "stale",
+	);
+
 	const toolbarBtn = (on: boolean) =>
 		`${COMPACT_BTN} ${on ? "bg-surface-raised-hover text-orange" : ""}`;
 </script>
@@ -575,7 +581,7 @@
 				type="button"
 				class={SECONDARY_BTN}
 				title="The guide as Markdown, with its images, in a ZIP file"
-				disabled={downloading || deleting || saveState === "stale"}
+				disabled={!canDownload}
 				onclick={download}
 			>
 				Download
@@ -591,7 +597,7 @@
 			<button
 				type="button"
 				class={DESTRUCTIVE_FILLED_BTN}
-				disabled={deleting || publishing}
+				disabled={deleting || publishing || downloading}
 				onclick={remove}
 			>
 				Delete
