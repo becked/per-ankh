@@ -745,12 +745,17 @@ export async function handleDeleteGuide(
 
 // GET /v1/guides/:id/export — the author's own copy of their guide (issue
 // #447): a ZIP holding the working copy as Markdown (src/lib/guides/
-// markdown.ts) and every image it references, under images/, which the
-// Markdown links by relative path so the folder reads offline.
+// markdown.ts) and the images it references, under images/, which the
+// Markdown links by relative path so the folder reads offline. An image whose
+// object is missing from the bucket is left out, and the Markdown still links
+// it.
 //
 // The working copy rather than the published one: it is what the editor
 // shows, the export is offered there, and a draft has no other. The editor
-// saves before it asks, so the file holds what is on the author's screen.
+// saves before it asks, so the file holds the newest saved working copy.
+// That is the author's screen, unless another tab has saved since. The export
+// takes no rev: the file is the author's own newest text, and nobody else
+// sees it.
 //
 // Author-only, and answered 404 for anyone else, no such guide or a taken-down
 // one, exactly as GET /v1/guides/:id answers.

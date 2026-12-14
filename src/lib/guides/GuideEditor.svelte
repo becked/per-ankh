@@ -575,7 +575,7 @@
 				type="button"
 				class={SECONDARY_BTN}
 				title="The guide as Markdown, with its images, in a ZIP file"
-				disabled={downloading || deleting}
+				disabled={downloading || deleting || saveState === "stale"}
 				onclick={download}
 			>
 				Download
