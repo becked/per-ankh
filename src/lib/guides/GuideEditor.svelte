@@ -17,15 +17,15 @@
 	//     downscaled to the stored variant game screenshots use, screened by
 	//     the same gate, and inserted with the address the Worker returns.
 	//
-	// Delete is beside Publish, for a draft or a published guide alike, and
-	// leaves the author on their Guides tab.
+	// Delete is in the button group with Publish, for a draft or a published
+	// guide alike, and leaves the author on their Guides tab.
 	//
-	// Download and Print are there too: the author's own copies of the guide
-	// (issue #447). Download saves first, then fetches a ZIP of the working copy
-	// as Markdown with its images. Print prints this page: the print rules for
-	// .guide-print in app.css hide everything but the title and the text. Both
-	// are here and not on the published page because this is the author's own
-	// page, so neither reaches a reader, and a draft is only here.
+	// Download and Print are in that group too: the author's own copies of the
+	// guide (issue #447). Download saves first, then fetches a ZIP of the
+	// working copy as Markdown with its images. Print prints this page: the
+	// print rules for .guide-print in app.css hide everything but the title and
+	// the text. Both are here and not on the published page because this is the
+	// author's own page, so neither reaches a reader, and a draft is only here.
 	//
 	// The terms are prompted off the endpoints' 403 TERMS_NOT_ACCEPTED, the
 	// screenshot uploader's shape: the action that was refused runs again once
