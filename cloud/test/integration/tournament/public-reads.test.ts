@@ -16,6 +16,7 @@ import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import {
 	firstPendingMatchOf,
 	makeChampionship,
+	makeSwissDoneTournament,
 	makeTournament,
 	makeUser,
 	reportChampionshipMatch,
@@ -986,40 +987,13 @@ describe("GET /v1/tournaments/:id/page", () => {
 	});
 });
 
-// Drives the smallest possible 4v4 swiss to championship — used by the
-// bracket-shape and page-read cases. Mirrors flow.test.ts but local to keep
-// the builder API minimal.
+// Drives the smallest possible 4v4 swiss to championship by auto-promotion
+// (no override_ranks, unlike makeChampionship) — used by the bracket-shape
+// and page-read cases.
 async function driveToChampionship(
 	opts: Pick<MakeTournamentOpts, "slotOwners"> = {},
 ): Promise<TestTournament> {
-	const t = await makeTournament({ slotsPerDivision: 4, ...opts });
-	await expectOk(
-		await request.patch({
-			path: `/v1/tournaments/${t.tournamentId}`,
-			as: t.admin,
-			body: {
-				swiss_wins_to_advance: 1,
-				swiss_losses_to_eliminate: 1,
-				swiss_max_rounds: 1,
-			},
-		}),
-	);
-	await expectOk(
-		await request.post({
-			path: `/v1/tournaments/${t.tournamentId}/start`,
-			as: t.admin,
-		}),
-	);
-	for (const m of await t.matches()) {
-		if (m.status === "bye") continue;
-		await expectOk(
-			await request.patch({
-				path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
-				as: t.admin,
-				body: { winner_slot_id: m.slot_a_id, status: "complete" },
-			}),
-		);
-	}
+	const t = await makeSwissDoneTournament(opts);
 	await expectOk(
 		await request.post({
 			path: `/v1/tournaments/${t.tournamentId}/transition-championship`,

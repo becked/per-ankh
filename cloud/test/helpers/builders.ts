@@ -371,12 +371,12 @@ export async function makeTournament(
 	return t;
 }
 
-// A tournament taken through a one-round Swiss into its championship, seeded
-// by override_ranks from its first `qualifiers` Swiss slots (division A, then
-// B, each in seed order). Every Swiss match is won by slot_a. The bracket is
-// the next power of two at or above `qualifiers`, with byes for the top seeds.
-export async function makeChampionship(
-	opts: MakeTournamentOpts & { readonly qualifiers: number },
+// A tournament whose Swiss is finished, so the championship transition is
+// eligible. Configuration: 1 round, win threshold 1, loss threshold 1, so
+// Swiss wraps after a single round. Every Swiss match is won by slot_a. With
+// the default 4 slots per division that is 4 clinchers, 2 from each division.
+export async function makeSwissDoneTournament(
+	opts: MakeTournamentOpts = {},
 ): Promise<TestTournament> {
 	const t = await makeTournament({ ...opts, advanceTo: "setup" });
 	await expectOk(
@@ -400,6 +400,17 @@ export async function makeChampionship(
 		if (m.status !== "pending") continue;
 		await reportMatch(t, m.match_id, m.slot_a_id);
 	}
+	return t;
+}
+
+// A tournament taken through a one-round Swiss into its championship, seeded
+// by override_ranks from its first `qualifiers` Swiss slots (division A, then
+// B, each in seed order). The bracket is the next power of two at or above
+// `qualifiers`, with byes for the top seeds.
+export async function makeChampionship(
+	opts: MakeTournamentOpts & { readonly qualifiers: number },
+): Promise<TestTournament> {
+	const t = await makeSwissDoneTournament(opts);
 	const seedOrder = [...t.slotsByDivision.A, ...t.slotsByDivision.B]
 		.slice(0, opts.qualifiers)
 		.map((s) => s.slotId);

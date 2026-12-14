@@ -14,52 +14,16 @@ import { nanoid } from "nanoid";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { adminEventsForUser, metadataFor } from "../../helpers/audit-events";
-import { makeTournament, type TestTournament } from "../../helpers/builders";
+import {
+	makeSwissDoneTournament,
+	makeTournament,
+	type TestTournament,
+} from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
 });
-
-// Drive a tournament to "swiss complete" so transition is eligible.
-// Configuration: 1 round, win threshold 1, loss threshold 1 → swiss wraps
-// after a single round. With 4 slots/div, slot_a wins all → 4 clinchers
-// total (2 from each division).
-async function makeSwissDoneTournament(opts?: {
-	slotsPerDivision?: number;
-}): Promise<TestTournament> {
-	const t = await makeTournament({
-		slotsPerDivision: opts?.slotsPerDivision ?? 4,
-	});
-	await expectOk(
-		await request.patch({
-			path: `/v1/tournaments/${t.tournamentId}`,
-			as: t.admin,
-			body: {
-				swiss_wins_to_advance: 1,
-				swiss_losses_to_eliminate: 1,
-				swiss_max_rounds: 1,
-			},
-		}),
-	);
-	await expectOk(
-		await request.post({
-			path: `/v1/tournaments/${t.tournamentId}/start`,
-			as: t.admin,
-		}),
-	);
-	for (const m of await t.matches()) {
-		if (m.status === "bye") continue;
-		await expectOk(
-			await request.patch({
-				path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
-				as: t.admin,
-				body: { winner_slot_id: m.slot_a_id, status: "complete" },
-			}),
-		);
-	}
-	return t;
-}
 
 describe("POST /v1/tournaments/:id/transition-championship", () => {
 	describe("happy path", () => {

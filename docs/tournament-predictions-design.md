@@ -26,7 +26,7 @@ In a full bracket every round is worth 16 points in total, so calling the Final 
 
 A **bye** is not a match, so there is nothing to pick and no points. In a 31-player bracket one Round 1 seat is a bye, so that round has 15 matches to pick.
 
-You can pick a match any time until it **locks**, and you can change your pick until then. A match locks when its first session is scheduled to start. If a match has no start time set, it locks when its result is reported. Each match locks on its own; nothing else locks at the end of the first round. A later round's matches appear once the round before it is finished, and you pick them then.
+You can pick a match any time until it **locks**, and you can change your pick until then. A match locks when its first session is scheduled to start. If a match has no start time set, it locks when its result is reported. Each match locks on its own; nothing else locks at the end of the first round. A later round's match appears as soon as both of its players are decided, and you can pick it then, even while the rest of the earlier round is still being played.
 
 **2. Champion pick.** Pick the one player you think will win the tournament. It is worth **16 bonus points**. This is the only pick with a single deadline: you can change it until the last Round 1 match locks, and then it is fixed for the rest of the tournament. If your champion is knocked out, your pick is marked knocked out and scores nothing.
 
@@ -52,7 +52,7 @@ Champion picks follow the same idea. Only the number of champion picks is shown 
 
 - **Forfeits are a wash.** If a match ends by forfeit, nobody's pick on it counts, right or wrong. This removes any reason to arrange a forfeit.
 - **Substitutes cancel the picks.** If a player in a match is replaced before it is played, every pick on that match is cancelled, because it is now a different matchup. If the match hasn't started yet, it stays open and you can pick the new matchup until it locks. If its first session has already passed, it stays locked and nothing on it counts. The new player cannot pick in it. A champion pick on a player who is replaced is cancelled too. You can pick again if the champion deadline hasn't passed; if it has, the pick scores nothing.
-- **Results that are undone.** If an admin sets a finished match back to unplayed, the match stays locked and no new picks can be made. Points follow the result as it currently stands, so they come off the leaderboard until the match is reported again.
+- **Results that are undone.** If an admin sets a finished match back to unplayed, the match stays locked and no new picks can be made. Points follow the result as it currently stands, so they come off the leaderboard until the match is reported again. If the match it feeds has been created and does not have a result yet, that next match is removed, and every pick on it goes with it. The same happens when an admin changes who won. The next match is created again once both of its players are decided, and it takes new picks then.
 
 ## The leaderboard
 
