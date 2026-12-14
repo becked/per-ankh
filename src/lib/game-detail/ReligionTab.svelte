@@ -27,7 +27,7 @@
 	import {
 		type DetailPlayer,
 		cityOwner,
-		getSpritePath,
+		nationCrest,
 		opinionChartOption,
 		opinionSeries,
 		orderPlayersLeadFirst,
@@ -206,7 +206,7 @@
 	);
 
 	function hasCrest(nation: string | null): nation is string {
-		return nation != null && getSpritePath("crests", nation) != null;
+		return nationCrest(nation) != null;
 	}
 </script>
 
