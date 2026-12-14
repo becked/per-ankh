@@ -1,6 +1,6 @@
 // Zero-padded display form of a match's server-assigned "Match N" (persisted
-// `match_number`, migration 0030): append-only per tournament, never
-// renumbered — a public handle admins paste into Discord. Callers read
+// `match_number`, migration 0030): assigned when the match is created and
+// never renumbered — a public handle admins paste into Discord. Callers read
 // `match.match_number` straight off the row and guard `!= null` (byes and
 // synthesized placeholders are null) before calling, so this takes a definite
 // number. Reserved for the column-aligned card badges (Swiss + championship),

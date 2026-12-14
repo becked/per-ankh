@@ -15,18 +15,18 @@
 import {
 	buildChampionshipRound1,
 	championshipRoundMatchCount,
+	championshipShape,
 	readyChampionshipMatches,
 } from "./bracket";
 import { CANONICAL_MAP_SCRIPTS } from "./canonical-maps";
 import {
-	assignMap,
+	assignChampionshipMatchMap,
 	assignMapsToPairings,
 	indexChampionshipSlotsBySwissSlot,
 	type MapAssignment,
 	withSwissMapHistory,
 } from "./maps";
 import { type Pairing, pairSwissRound } from "./pairing";
-import { createRng } from "./rng";
 import { computeStandings, rankStandings } from "./standings";
 import type {
 	Division,
@@ -106,9 +106,8 @@ export interface SeedMatchRow {
 	winner_slot_id: string | null;
 	match_index: number;
 	// Persisted global "Match N" (migration 0030). Assigned by a final pass in
-	// the planner in canonical phase→round→division→index order — dense and
-	// append-only, byes left null — mirroring what the Worker's round-generation
-	// builders and the 0030 backfill produce.
+	// the planner in canonical phase→round→division→index order, dense, byes
+	// left null. See the pass for where that order differs from the Worker's.
 	match_number: number | null;
 	slot_a_username: string | null;
 	slot_b_username: string | null;
@@ -555,35 +554,23 @@ export function planSeededTournament(
 		// on its own (seeded per match) and the round's earlier matches as the
 		// spread preference's used scripts. A round after a partial one holds
 		// only the pairs its decided feeders make, and leaves them pending.
-		const roundNumberById = new Map(
-			rounds
-				.filter((r) => r.phase === "championship")
-				.map((r) => [r.round_id, r.round_number]),
-		);
 		let priorPartial = r1Partial;
 		for (let roundNumber = 2; roundNumber <= totalRounds; roundNumber++) {
 			const ready = readyChampionshipMatches(
-				matches.flatMap((m) => {
-					const n = roundNumberById.get(m.round_id);
-					return n === undefined ? [] : [{ ...m, round_number: n }];
-				}),
+				championshipShape(rounds, matches).matches,
 				round1.matches.length,
 			).filter((m) => m.round_number === roundNumber);
 			if (ready.length === 0) break;
 			const history = withSwissMapHistory(refs, championshipSlotBySwissSlot);
 			const usedScripts = new Set<string>();
 			const withMaps: MapAssignment[] = ready.map((m) => {
-				const entry = assignMap(
-					m.slot_a_id,
-					m.slot_b_id,
+				const entry = assignChampionshipMatchMap(
+					tournamentId,
+					m,
 					mapPool,
 					history,
-					createRng(
-						`${tournamentId}|championship|r${roundNumber}|m${m.match_index}`,
-					),
 					usedScripts,
 				);
-				usedScripts.add(entry.script);
 				return {
 					slot_a_id: m.slot_a_id,
 					slot_b_id: m.slot_b_id,
@@ -606,7 +593,6 @@ export function planSeededTournament(
 				round_number: roundNumber,
 				status: partial ? "in_progress" : "complete",
 			});
-			roundNumberById.set(roundId, roundNumber);
 			emitDecidedRound({
 				roundId,
 				roundNumber,
@@ -626,14 +612,16 @@ export function planSeededTournament(
 		}
 	}
 
-	// Assign persisted global "Match N" as a final pass: dense, append-only,
-	// byes unnumbered, in the same canonical order the Worker's round-generation
-	// builders and the migration-0030 backfill use (phase → round → division →
-	// within-round index). A pass rather than inline during emission because the
-	// Swiss rounds above are emitted division-by-division (all of A, then all of
-	// B), not in that interleaved order. The Worker numbers a championship match
-	// after round 1 when it creates it; the fixture decides each round's pairs
-	// in bracket order, so creation order and this order agree.
+	// Assign persisted global "Match N" as a final pass: dense, byes
+	// unnumbered, in the canonical order the Worker's whole-round builders and
+	// the migration-0030 backfill use (phase → round → division → within-round
+	// index). A pass rather than inline during emission because the Swiss
+	// rounds above are emitted division-by-division (all of A, then all of B),
+	// not in that interleaved order. The Worker numbers a championship match
+	// after round 1 when it creates it. The fixture decides each round's pairs
+	// in bracket order, so creation order and this order agree, except in a
+	// bracket with two adjacent round-1 byes: the Worker creates the match
+	// they feed at the transition, ahead of the rest of its round.
 	const roundById = new Map(rounds.map((r) => [r.round_id, r]));
 	const phaseRank = (p: Phase): number => (p === "swiss" ? 0 : 1);
 	const divisionRank = (d: Division | null): number =>

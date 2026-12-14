@@ -104,11 +104,7 @@ Eight migrations applied locally; not yet remote.
     floats one slot down), bye assignment for odd active counts
   - `maps.ts` — auto-map-assignment per match with anti-repeat preference
     (unplayed > min-combined-play-count with alphabetical tiebreak)
-  - `bracket.ts` — `largestPowerOfTwoAtLeast`, `standardBracketPairs`
-    (recursive 1-vs-N seeding), `buildChampionshipRound1` (variable
-    qualifier counts with byes for top seeds), `readyChampionshipMatches`
-    (the R2+ matches whose two feeders are both decided; adjacent-winner
-    pairing)
+  - `bracket.ts` — `largestPowerOfTwoAtLeast`, `standardBracketPairs` (recursive 1-vs-N seeding), `buildChampionshipRound1` (variable qualifier counts with byes for top seeds), `readyChampionshipMatches` (the R2+ matches whose two feeders are both decided; adjacent-winner pairing)
   - `data.ts` — D1 row types + shared queries + row → ref adapters
   - `authz.ts` — `requireTournamentAdmin`, `requireMatchParticipantOrAdmin`
     `isTournamentAdmin`, `AuthzError`
@@ -207,31 +203,7 @@ The biggest design-shape decisions, in case anyone needs to remember why:
   the only override path. Admins can also record a result on a pending
   match from `MatchModal` without any save upload (forfeit or
   played-but-no-save) — commit `c1d9baf`.
-- **Auto-advance on match report.** Only two admin gates remain:
-  `POST /v1/tournaments/:id/start` (setup → swiss + Round 1 for both
-  divisions in one batch, all rounds created `status='in_progress'`)
-  and `/transition-championship` (still admin-gated because cascade
-  ties at the cutoff may need `override_ranks`, and the admin signals
-  end-of-Swiss). Everything else happens through
-  `maybeAdvanceAfterMatchReport` in `cloud/src/tournament/admin.ts`,
-  invoked from the upload flow (`games.ts` after the match UPDATE)
-  and from `handleRetroEditMatch` on pending → non-pending transitions:
-  when the round's last pending match flips to a terminal status
-  (`complete` / `forfeit` / `bye`), the helper closes the round and
-  either spawns the next round in-place (Swiss in the
-  same division if `round_number < swiss_max_rounds`, championship if
-  the prior round had > 1 match) or auto-completes the tournament
-  (championship 1-match final). The `pending` round status dropped
-  out of the application flow; rounds go straight to `in_progress`.
-  Since #488 the championship no longer advances by round:
-  `advanceChampionship` creates each R2+ match as soon as both of its
-  feeders are decided, closes a round once all of its matches exist and
-  are decided, and completes the tournament on the final. It runs on
-  every championship report or edit, and at the end of the transition
-  (adjacent R1 byes decide an R2 match before anything is reported).
-  System-triggered audit entries (auto-generation, auto-completion)
-  land under `event_type='tournament_system'` with `user_id=NULL`,
-  keeping them out of the per-admin rate-limit count.
+- **Auto-advance on match report.** Only two admin gates remain: `POST /v1/tournaments/:id/start` (setup → swiss + Round 1 for both divisions in one batch, all rounds created `status='in_progress'`) and `/transition-championship` (still admin-gated because cascade ties at the cutoff may need `override_ranks`, and the admin signals end-of-Swiss). Everything else happens through `maybeAdvanceAfterMatchReport` in `cloud/src/tournament/admin.ts`, invoked from the upload flow (`games.ts` after the match UPDATE) and from `handleRetroEditMatch` on pending → non-pending transitions: when the round's last pending match flips to a terminal status (`complete` / `forfeit` / `bye`), the helper closes the round and either spawns the next round in-place (Swiss in the same division if `round_number < swiss_max_rounds`, championship if the prior round had > 1 match) or auto-completes the tournament (championship 1-match final). The `pending` round status dropped out of the application flow; rounds go straight to `in_progress`. Since #488 the championship no longer advances by round: `advanceChampionship` creates each R2+ match as soon as both of its feeders are decided, closes a round once all of its matches exist and are decided, and completes the tournament on the final. It runs on every championship report or edit, and at the end of the transition (adjacent R1 byes decide an R2 match before anything is reported). System-triggered audit entries (auto-generation, auto-completion) land under `event_type='tournament_system'` with `user_id=NULL`, keeping them out of the per-admin rate-limit count.
 - **Transition validates before mutating (#50).** `handleTransitionChampionship` parses the request body (`TransitionChampionshipSchema`) before it auto-closes any in-progress Swiss rounds via `autoCloseRoundIfReady`, so a malformed body is rejected (400) before any round state is written. Authz runs before both; valid requests (`{}` or `{override_ranks:[...]}` — all the UI sends) are unaffected, since a successful parse has no side effects.
 - **User deletion must clear tournament FKs.** `tournament_admins`, `tournament_slots.user_id`, `tournament_matches.reported_by_user_id`, and `tournament_beta_users.user_id`/`granted_by_user_id` reference `users(user_id)` with **no `ON DELETE CASCADE`**, so a bare `DELETE FROM users` hits an FK error for anyone who ever touched a tournament. `nuke-user` (`scripts/admin/commands/security.ts`) clears these first — deleting the NOT NULL / own-row references and nulling the nullable ones. The `slot_a/b_user_id` and `caster_user_id` snapshot columns (migrations 0024/0025) are plain TEXT with no FK and are left intact.
 - **Known retro-edit edge (Swiss).** `downstreamBlocked` only blocks on _non-pending_ later-round matches, so a Swiss retro-edit is permitted after auto-advance has paired the next round (all its matches start pending). If the edit flips a winner those pairings were computed from, the pairings go stale, and no endpoint re-pairs a round.

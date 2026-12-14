@@ -46,11 +46,13 @@ import {
 import {
 	buildChampionshipRound1,
 	championshipRoundMatchCount,
+	championshipShape,
 	fedChampionshipMatch,
 	readyChampionshipMatches,
 	type BracketPosition,
 } from "./bracket";
 import {
+	assignChampionshipMatchMap,
 	assignMapsToPairings,
 	assignMap,
 	indexChampionshipSlotsBySwissSlot,
@@ -2070,9 +2072,9 @@ export async function handlePatchMatchMap(
 // Swiss match can still be pending after the bracket starts, and re-keying
 // would move its seats' Swiss maps onto their championship slots.
 //
-// The rng is not the per-round seeded one, so a second redraw can answer
-// differently while a script neither player has played remains. Once none
-// does, assignMap's fallback is deterministic.
+// The rng is not seeded as a match's first draw is, so a second redraw can
+// answer differently while a script neither player has played remains. Once
+// none does, assignMap's fallback is deterministic.
 export async function handleRedrawMatchMap(
 	tournamentId: string,
 	matchId: string,
@@ -2914,13 +2916,15 @@ async function downstreamBlocked(
 	return null;
 }
 
-// Correlated subquery assigning the next dense global match_number for a
-// tournament: MAX(existing) + 1. Evaluated per-INSERT inside the
-// round-generation D1 batch, so each statement sees the rows the prior
-// statements in the batch inserted — dense and append-only by construction.
+// Correlated subquery assigning the next global match_number for a
+// tournament: MAX(existing) + 1. Evaluated per-INSERT inside the writer's D1
+// batch, so each statement sees the rows the prior statements in the batch
+// inserted. A match keeps its number for as long as its row exists.
 // A championship match after round 1 is numbered when it is created, so a
 // round's numbers follow the order its pairs were decided, not bracket
-// position.
+// position. A deleted one (fedMatchStatements) frees its number: when it held
+// the highest, the next match created takes it, and otherwise the sequence
+// keeps a gap.
 // Takes the tournament_id's placeholder: positional `?` by default, or an
 // explicit `?N` for callers that number their parameters — a bare `?` mixed
 // into a numbered statement would silently take max-used-index + 1, so the
@@ -3554,42 +3558,6 @@ export async function maybeAdvanceAfterMatchReport(
 	}
 }
 
-// The championship as it stands, for the readers that need its shape: each
-// match with its round number, round 1's match count, and the round rows.
-interface ChampionshipState {
-	rounds: RoundRow[]; // championship rounds, by round_number
-	matches: (MatchRow & { round_number: number })[];
-	round1MatchCount: number;
-	totalRounds: number;
-}
-
-function championshipState(
-	rounds: RoundRow[],
-	matches: MatchRow[],
-): ChampionshipState {
-	const champRounds = rounds
-		.filter((r) => r.phase === "championship")
-		.sort((a, b) => a.round_number - b.round_number);
-	const roundNumberById = new Map(
-		champRounds.map((r) => [r.round_id, r.round_number]),
-	);
-	const champMatches = matches.flatMap((m) => {
-		const roundNumber = roundNumberById.get(m.round_id);
-		return roundNumber === undefined
-			? []
-			: [{ ...m, round_number: roundNumber }];
-	});
-	const round1MatchCount = champMatches.filter(
-		(m) => m.round_number === 1,
-	).length;
-	return {
-		rounds: champRounds,
-		matches: champMatches,
-		round1MatchCount,
-		totalRounds: championshipRoundCount(round1MatchCount),
-	};
-}
-
 // The championship advances one match at a time (issue #488). Each call:
 //   - creates every missing match whose two feeders both have a winner
 //     (readyChampionshipMatches), with its map drawn at that moment;
@@ -3625,8 +3593,9 @@ async function advanceChampionship(
 			loadRounds(env, tournamentId),
 			loadMatches(env, tournamentId),
 		]);
-		const state = championshipState(rounds, matches);
+		const state = championshipShape(rounds, matches);
 		if (state.round1MatchCount === 0) return;
+		const totalRounds = championshipRoundCount(state.round1MatchCount);
 
 		const statements: D1PreparedStatement[] = [];
 		// Audit entries, each written only if its statement changed a row.
@@ -3663,19 +3632,13 @@ async function advanceChampionship(
 						: new Set<string>();
 					usedScripts.set(m.round_number, used);
 				}
-				// Seeded per match, so a retry of the same creation draws the
-				// same map.
-				const entry = assignMap(
-					m.slot_a_id,
-					m.slot_b_id,
+				const entry = assignChampionshipMatchMap(
+					tournamentId,
+					m,
 					pool,
 					history,
-					createRng(
-						`${tournamentId}|championship|r${m.round_number}|m${m.match_index}`,
-					),
 					used,
 				);
-				used.add(entry.script);
 				if (!roundRow && !roundInserted.has(m.round_number)) {
 					roundInserted.add(m.round_number);
 					statements.push(
@@ -3773,11 +3736,9 @@ async function advanceChampionship(
 		}
 
 		// The tournament completes when the Final is decided.
-		const finalRound = state.rounds.find(
-			(r) => r.round_number === state.totalRounds,
-		);
+		const finalRound = state.rounds.find((r) => r.round_number === totalRounds);
 		const final = state.matches.find(
-			(m) => m.round_number === state.totalRounds && m.match_index === 1,
+			(m) => m.round_number === totalRounds && m.match_index === 1,
 		);
 		if (finalRound && final?.winner_slot_id != null) {
 			statements.push(

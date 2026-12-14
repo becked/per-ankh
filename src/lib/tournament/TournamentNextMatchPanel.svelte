@@ -28,8 +28,8 @@
 	interface Props {
 		tournament: TournamentDetail;
 		matches: TournamentMatch[];
-		// Client-synthesized cells for bracket rounds the backend hasn't
-		// generated yet. A semifinal winner has no pending match until the other
+		// Client-synthesized cells for bracket matches the backend hasn't
+		// created yet. A semifinal winner has no pending match until the other
 		// semi reports, and that window can run days — exactly when a player asks
 		// "when's my next game?" — so the placeholder is shown rather than the
 		// panel silently vanishing.

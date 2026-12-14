@@ -160,7 +160,7 @@ export const SAFE_AREA_PADDING_CLASS =
 // (SwissFlowBracket) and their phone sections (SwissRoundList), and by each
 // championship match (ChampionshipBracketTree) and each feeding pair on a
 // phone (ChampionshipRoundList). The placeholder frame has a dashed border.
-// It marks a championship round the backend hasn't generated yet.
+// It marks a championship match the backend hasn't created yet.
 const BRACKET_FRAME_BASE =
 	"rounded-md border bg-surface-raised px-2 py-[0.4rem]";
 

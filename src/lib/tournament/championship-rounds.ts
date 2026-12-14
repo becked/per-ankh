@@ -2,6 +2,7 @@
 // the bracket tree (ChampionshipBracketTree) and the phone's round-by-round
 // view (ChampionshipRoundList) both read them.
 import type { BracketResponse, TournamentMatch } from "$lib/api-cloud";
+import { championshipCells } from "$lib/tournament/championship-layout";
 import {
 	matchDisplayStatus,
 	type MatchDisplayStatus,
@@ -65,65 +66,27 @@ export type BracketRoundModel = {
 	matches: BracketMatch[];
 };
 
-// The championship's full round structure: every round at the size it will
-// have, each cell either the real match at that position or a synthesized
-// placeholder. Round 1 is created whole at the transition. Every later match
-// is created only once both of the matches feeding it are decided (issue
-// #488), so a later round can hold some of its matches, or none at all (a
-// reverted result deletes the match it fed, and its round row stays). A real
-// match takes the cell its match_index names; every other cell is a
-// placeholder.
-//
-// Bracket depth is fixed by round 1's match count: R1 holds bracket_size/2
-// matches and the field halves each round down to a single final, so
-// totalRounds = log2(r1Count) + 1. bracket_size is always a power of two,
-// so r1Count is too and the log is exact.
-//
-// A placeholder pre-fills a side only when its feeder (cell 2k or 2k+1 of the
-// round before) has a winner (a completed match or a bye); otherwise the side
-// stays null and renders as "TBD". A feeder with a winner and no match after
-// it is the moment between a result and its pair's: the other feeder is still
-// undecided, so the cell is still a placeholder. Placeholders never carry a
-// winner of their own, so prefill only ever propagates outward from real,
-// decided matches.
+// The championship's rounds for the bracket: every cell championshipCells lays
+// out (see it for the layout rules), a real match as itself and an empty cell
+// as a synthesized placeholder. A placeholder side its feeder has not decided
+// stays null and renders as "TBD".
 export function championshipRounds(
 	bracket: BracketResponse,
 ): BracketRoundModel[] {
-	const realByNumber = new Map(bracket.rounds.map((r) => [r.round_number, r]));
-	const round1 = realByNumber.get(1);
-	if (!round1) return [];
-	const r1Count = round1.matches.length;
-	const totalRounds = Math.round(Math.log2(r1Count)) + 1;
-
-	const model: BracketRoundModel[] = [];
-	for (let roundNumber = 1; roundNumber <= totalRounds; roundNumber++) {
-		const real = realByNumber.get(roundNumber);
-		const byIndex = new Map(
-			(real?.matches ?? []).map((m) => [m.match_index, m]),
-		);
-		const prior = model.at(-1);
-		const size = prior ? prior.matches.length / 2 : r1Count;
-		const matches: BracketMatch[] = [];
-		for (let k = 0; k < size; k++) {
-			const m = byIndex.get(k + 1);
-			matches.push(
-				m
-					? realMatch(m)
-					: placeholderMatch(
-							roundNumber,
-							k,
-							prior?.matches[2 * k]?.winner_slot_id ?? null,
-							prior?.matches[2 * k + 1]?.winner_slot_id ?? null,
-						),
-			);
-		}
-		model.push({
-			round_id: real?.round_id ?? `placeholder-round-${roundNumber}`,
-			round_number: roundNumber,
-			matches,
-		});
-	}
-	return model;
+	return championshipCells(bracket.rounds).map((round) => ({
+		round_id: round.round_id ?? `placeholder-round-${round.round_number}`,
+		round_number: round.round_number,
+		matches: round.cells.map((cell, k) =>
+			cell.match
+				? realMatch(cell.match)
+				: placeholderMatch(
+						round.round_number,
+						k,
+						cell.slot_a_id,
+						cell.slot_b_id,
+					),
+		),
+	}));
 }
 
 function realMatch(m: TournamentMatch): BracketMatch {

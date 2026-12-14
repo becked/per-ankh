@@ -16,6 +16,8 @@
 // winner of match 2i (`readyChampionshipMatches`). That works for any R1
 // pairing order, including standard 1-vs-N.
 
+import type { Phase } from "./types";
+
 export function largestPowerOfTwoAtLeast(n: number): number {
 	if (n < 1) return 1;
 	let p = 1;
@@ -191,6 +193,39 @@ export function championshipRoundMatchCount(
 	roundNumber: number,
 ): number {
 	return round1MatchCount >> (roundNumber - 1);
+}
+
+// The championship as it stands, for the readers that need its shape: the
+// round rows in round order, each match with its round number, and round 1's
+// match count, which fixes the size of every round after it.
+export function championshipShape<
+	R extends { round_id: string; phase: Phase; round_number: number },
+	M extends { round_id: string },
+>(
+	rounds: readonly R[],
+	matches: readonly M[],
+): {
+	rounds: R[];
+	matches: (M & { round_number: number })[];
+	round1MatchCount: number;
+} {
+	const champRounds = rounds
+		.filter((r) => r.phase === "championship")
+		.sort((a, b) => a.round_number - b.round_number);
+	const roundNumberById = new Map(
+		champRounds.map((r) => [r.round_id, r.round_number]),
+	);
+	const champMatches = matches.flatMap((m) => {
+		const roundNumber = roundNumberById.get(m.round_id);
+		return roundNumber === undefined
+			? []
+			: [{ ...m, round_number: roundNumber }];
+	});
+	return {
+		rounds: champRounds,
+		matches: champMatches,
+		round1MatchCount: champMatches.filter((m) => m.round_number === 1).length,
+	};
 }
 
 // A match's place in the championship: its round and its 1-based index in

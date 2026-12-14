@@ -407,8 +407,8 @@
 					Completed
 				</span>
 			{:else if m.is_placeholder}
-				<!-- A bracket cell the backend hasn't generated yet: there's
-				     nothing to schedule until the feeding round reports, so it
+				<!-- A bracket cell the backend hasn't created yet: there's
+				     nothing to schedule until both feeding matches report, so it
 				     reads as waiting rather than as an unscheduled match
 				     somebody forgot. Same wording as the match card's chip. -->
 				<span class="opacity-70">Awaiting prior round</span>

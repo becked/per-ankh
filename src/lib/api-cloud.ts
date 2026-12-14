@@ -3505,7 +3505,7 @@ export interface TournamentMatch {
 	total_turns?: number | null;
 	// The match's 1-based place in its round, surfaced on bracket matches only.
 	// A championship round after the first fills in as its pairs are decided,
-	// so its matches are not a contiguous list: championshipRounds places each
+	// so its matches are not a contiguous list: championshipCells places each
 	// one by this. Absent from non-bracket match payloads.
 	match_index?: number | null;
 	// Display labels for the slot-occupant snapshot taken at report time
@@ -3577,10 +3577,11 @@ export interface TournamentMatch {
 	// Optimistic-concurrency version of `parts`. Editors echo it back as
 	// expected_rev on save; the worker 409s when the row moved on.
 	parts_rev: number;
-	// Persisted global "Match N" — a stable public handle assigned append-only
-	// when the match is created (admins paste it into Discord). Null for byes.
+	// Persisted global "Match N" — a public handle assigned when the match is
+	// created and kept for as long as its row exists (admins paste it into
+	// Discord). Null for byes.
 	match_number: number | null;
-	// Client-only flag: true for synthesized future-round bracket cells that
+	// Client-only flag: true for synthesized championship bracket cells that
 	// don't yet correspond to a real tournament_matches row. The server never
 	// sets this. MatchPopover uses it to render a stripped-down preview view
 	// (no map name / no retro-edit / no upload actions; substitute pencil
