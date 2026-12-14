@@ -788,7 +788,7 @@ export async function handleExportGuide(
 	const imageIds = guideImageIds(doc, imageIdOf);
 	const markdown = guideMarkdown(row.working_title, doc, (src) => {
 		const imageId = imageIdOf(src);
-		return imageId == null ? src : `images/${imageId}.webp`;
+		return imageId == null ? src : exportImagePath(imageId);
 	});
 
 	// The images are read as the response streams, after emitAccessLog has
@@ -826,6 +826,12 @@ function guideImageIds(
 				.filter((id) => id != null),
 		),
 	];
+}
+
+// An image's path inside the export's ZIP. It is both the entry's name and
+// the address the Markdown links to, so the two cannot drift apart.
+function exportImagePath(imageId: string): string {
+	return `images/${imageId}.webp`;
 }
 
 // The export's ZIP, written as the response streams, one image at a time.
@@ -891,7 +897,7 @@ function guideZipStream(
 					});
 					continue;
 				}
-				const file = new ZipPassThrough(`images/${imageId}.webp`);
+				const file = new ZipPassThrough(exportImagePath(imageId));
 				zip.add(file);
 				file.push(bytes, true);
 				break;

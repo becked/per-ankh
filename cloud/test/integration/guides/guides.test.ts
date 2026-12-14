@@ -37,7 +37,10 @@ import {
 	GUIDE_DRAFTS_MAX,
 	GUIDE_TEXT_MAX,
 } from "../../../../src/lib/guides/content";
-import { guideImagePrefix } from "../../../../src/lib/guides/public-urls";
+import {
+	guideImageKey,
+	guideImagePrefix,
+} from "../../../../src/lib/guides/public-urls";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
@@ -1033,10 +1036,48 @@ describe("GET /v1/guides/:id/export", () => {
 			].join("\n"),
 		);
 		const stored = await env.SCREENSHOT_BUCKET.get(
-			`${guideImagePrefix(guide.guide_id)}${plain.image.image_id}.webp`,
+			guideImageKey(guide.guide_id, plain.image.image_id),
 		);
 		expect(files[plainPath]).toEqual(
 			new Uint8Array(await stored!.arrayBuffer()),
+		);
+	});
+
+	it("leaves out an image whose object is missing and finishes the ZIP", async () => {
+		const user = await author();
+		const guide = await createGuide(user, "Lost");
+		const lost = await expectOk<UploadedImage>(
+			await uploadGuideImage(user, guide.guide_id),
+		);
+		const kept = await expectOk<UploadedImage>(
+			await uploadGuideImage(user, guide.guide_id),
+		);
+		await expectOk(
+			await saveGuide(user, guide.guide_id, {
+				title: "Lost",
+				doc: {
+					type: "doc",
+					content: [
+						{ type: "image", attrs: { src: lost.image.url } },
+						{ type: "image", attrs: { src: kept.image.url } },
+					],
+				},
+				rev: guide.rev,
+			}),
+		);
+		await env.SCREENSHOT_BUCKET.delete(
+			guideImageKey(guide.guide_id, lost.image.image_id),
+		);
+
+		const res = await exportGuide(user, guide.guide_id);
+		expect(res.status).toBe(200);
+		const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+		const lostPath = `images/${lost.image.image_id}.webp`;
+		const keptPath = `images/${kept.image.image_id}.webp`;
+		expect(Object.keys(files).sort()).toEqual(["lost.md", keptPath].sort());
+		// The Markdown still names the missing image.
+		expect(strFromU8(files["lost.md"])).toBe(
+			["# Lost", "", `![](${lostPath})`, "", `![](${keptPath})`, ""].join("\n"),
 		);
 	});
 

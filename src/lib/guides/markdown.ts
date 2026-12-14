@@ -29,6 +29,7 @@ import type {
 	GuideListItemNode,
 	GuideTextNode,
 } from "./content";
+import { escapeHtml } from "../utils/formatting";
 
 // ---------- Text ----------
 
@@ -65,13 +66,6 @@ function linkDestination(url: string): string {
 			(c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
 		)
 		.replace(/[\\()]/g, "\\$&");
-}
-
-function escapeAttribute(value: string): string {
-	return value
-		.replace(/&/g, "&amp;")
-		.replace(/"/g, "&quot;")
-		.replace(/</g, "&lt;");
 }
 
 // ---------- Inline ----------
@@ -533,7 +527,7 @@ function blockMarkdown(
 				width != null ? ` width="${width}"` : "",
 				height != null ? ` height="${height}"` : "",
 			].join("");
-			return `<img src="${escapeAttribute(path)}" alt=""${size}>`;
+			return `<img src="${escapeHtml(path)}" alt=""${size}>`;
 		}
 	}
 }
