@@ -5,6 +5,7 @@
 	// summary row, the momentum chart of a two-human game with its written
 	// summary, then one row per tab. A row opens its tab full screen, as a
 	// shallow-routed history entry, so the browser's Back closes it.
+	import { untrack } from "svelte";
 	import { Dialog, Tabs } from "bits-ui";
 	import { pushState, replaceState } from "$app/navigation";
 	import { page } from "$app/state";
@@ -52,8 +53,10 @@
 	$effect(() => {
 		const fromHash = window.location.hash.replace(/^#/, "");
 		if (fromHash) {
-			activeTab = resolveTabId(fromHash);
-			linkedTab = activeTab;
+			untrack(() => {
+				activeTab = resolveTabId(fromHash);
+				linkedTab = activeTab;
+			});
 		}
 	});
 	$effect(() => {
