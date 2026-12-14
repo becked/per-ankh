@@ -849,8 +849,9 @@ function exportImagePath(imageId: string): string {
 //
 // The reads happen after the handler has returned, so they are outside the
 // request's access-log timing, and a failure cannot change the status: it
-// errors the stream, which the browser reports as a failed download, and is
-// logged here.
+// errors the stream, and is logged here. The editor reads the body whole
+// (downloadResponse in src/lib/api-cloud.ts), so the read rejects and the
+// editor's download dialog reports the failure.
 function guideZipStream(
 	env: GuidesEnv,
 	guideId: string,
