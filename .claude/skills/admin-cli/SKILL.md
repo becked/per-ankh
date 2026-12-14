@@ -94,6 +94,12 @@ The pick is validated against `player_summaries` rather than the R2 blob the Wor
 
 Audited as `set_uploader`. It clears that owner's stats bundles — the Worker does this on the same change and a direct D1 write bypasses it — and reports the count. Duel ratings read `is_uploader` and rebuild on the 03:47 cron (`cloud/src/ratings/rebuild.ts`), so they keep the old attribution until then or until `POST /v1/admin/ratings/rebuild`; the command says so rather than doing it, since there is no CLI surface for that rebuild.
 
+## Old World Discord membership (`guild-check`)
+
+`./per-ankh admin guild-check` counts the users in `users` who are not members of the Discord server the sign-in gate checks (issue #486): the Old World server for prod, the private test server for `--staging`. It is run once before the gate is switched on, so the number of accounts that will be refused at their next sign-in is known. It asks Discord the same question the Worker's callback asks, through the same lookup (`cloud/src/discord-guild.ts`), one user at a time at four requests a second (the route allows five per guild).
+
+It prints counts only: users, members, not members, and lookups that did not answer, grouped by status and Discord code. `404/10004` on every row means the bot is not in the server. `404/10013` is an id that is not a real Discord user, which is what `dev-login` accounts are. It needs `DISCORD_BOT_TOKEN` exported (on `--local` it also reads `cloud/.dev.vars`). The guild id comes from `scripts/lib/environments.ts`, so the Worker does not need to hold the token yet.
+
 ## Tournaments
 
 `./per-ankh admin tournament <sub>` — `create`, `list`, `show`, `delete`, `grant-admin`, `revoke-admin`, `seed`, `beta-grant`, `beta-revoke`, `beta-list`:
