@@ -376,8 +376,7 @@
 	}
 
 	// Tooltip for a mercenary marker: the event's title, then the units taken.
-	// A unit-class grant names the class, because the save does not record
-	// which unit the game resolved it to.
+	// A row without a unit names its class.
 	function mercenaryEventTooltip(m: MercenaryEventInfo, color: string): string {
 		const title = mercenaryEventTitle(m.event);
 		const line = m.unit_type
@@ -530,8 +529,7 @@
 
 			// Mercenaries taken, on the tech row beside the bonus-card grants,
 			// and gold like them: both are units granted outright. An offer not
-			// taken is not drawn here. A unit-class grant has no unit, so its
-			// marker is the rail's coloured dot.
+			// taken is not drawn here.
 			for (const m of mercenaryEvents) {
 				if (m.player_xml_id !== player.player_id || !m.taken) continue;
 				events.push({

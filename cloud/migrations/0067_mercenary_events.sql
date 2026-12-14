@@ -33,7 +33,7 @@ CREATE TABLE mercenary_events (
     slot INTEGER NOT NULL,      -- ordinal of the row within (player, event), from 0
     turn INTEGER NOT NULL,
     taken INTEGER NOT NULL,     -- 0 or 1
-    unit_type TEXT,             -- UNIT_*, null for a class grant or an unresolved offer
+    unit_type TEXT,             -- UNIT_*, null for an offer not taken with two accept options
     units INTEGER NOT NULL,     -- units one take granted; 0 when not taken
     PRIMARY KEY (game_id, player_index, event, slot)
 );

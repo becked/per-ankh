@@ -1129,10 +1129,9 @@ const SOURCE_DEFS: QuerySource[] = [
 				filterable: true,
 			},
 			{
-				// NULL for a grant of a unit class, which the game resolves to a
-				// unit when the player chooses the option and the save does not
-				// record, and for an offer not taken whose event has more than
-				// one accept option.
+				// NULL for an offer not taken whose event has more than one
+				// accept option. A grant of a unit class holds the unit the
+				// parser resolved it to (src/lib/parser/derive/mercenary-events.ts).
 				key: "mercenary_unit",
 				label: "Unit",
 				reach: "source",

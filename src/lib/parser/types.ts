@@ -431,12 +431,13 @@ export interface PlayerAchievementInfo {
  * `bMercenaryUnit`. One row per event in the player's `<AllEventStoryTurn>`,
  * or one per accept option chosen where the save records more than one.
  *
- * `turn` is the last turn the event fired. `unit_type` is the unit granted,
- * and null for a grant of a unit class (`unit_class`, a BONUSUNITCLASS_* the
- * game resolves when the player chooses the option) or for an offer not taken
- * whose event has more than one accept option. `units` is how many one take
- * granted, 0 when not taken. A player that took the same accept option more
- * than once still has one row. PARSER_VERSION 2.35.0+; absent on older blobs.
+ * `turn` is the last turn the event fired. `unit_type` is the unit granted.
+ * For a grant of a unit class (`unit_class`, a BONUSUNITCLASS_*), it is the
+ * unit the class resolves to from the player's techs at `turn`. It is null
+ * for an offer not taken whose event has more than one accept option.
+ * `units` is how many one take granted, 0 when not taken. A player that took
+ * the same accept option more than once still has one row. PARSER_VERSION
+ * 2.35.0+; absent on older blobs.
  */
 export interface MercenaryEventInfo {
 	player_xml_id: number;

@@ -83,13 +83,14 @@ describe("mercenary_events indexing", () => {
 					unitClass: null,
 					units: 1,
 				},
+				// Not taken, of an event with two accept options: no unit.
 				{
 					player: 1,
-					event: "EVENTSTORY_RELIGIOUS_MERCENARIES",
+					event: "EVENTSTORY_TRIBAL_MERCENARIES",
 					turn: 60,
 					taken: false,
 					unitType: null,
-					unitClass: "BONUSUNITCLASS_POLEARM_INFANTRY",
+					unitClass: null,
 					units: 0,
 				},
 			],
@@ -124,7 +125,7 @@ describe("mercenary_events indexing", () => {
 			},
 			{
 				player_index: 1,
-				event: "EVENTSTORY_RELIGIOUS_MERCENARIES",
+				event: "EVENTSTORY_TRIBAL_MERCENARIES",
 				slot: 0,
 				turn: 60,
 				taken: 0,

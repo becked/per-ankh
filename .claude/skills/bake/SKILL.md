@@ -132,15 +132,18 @@ npm run bake:achievements      # achievements.ts (each achievement's English nam
 npm run bake:mercenary-events  # mercenary-events.ts (each event story with an option that
                                # grants the chooser units through a <bMercenaryUnit> bonus:
                                # its English title and accept options, each with the unit
-                               # or BONUSUNITCLASS_* and the count). The parser turns a
-                               # save's event history into mercenary offers with it; the
+                               # or BONUSUNITCLASS_* and the count, plus each granted
+                               # class's <aiBonusUnit> units from bonusUnitClass.xml).
+                               # The parser turns a save's event history into mercenary
+                               # offers with it, resolving a class to a unit; the
                                # Explore mercenary_event vocabulary and the Military rail
                                # read the titles. Reads both option forms, aeOptions and
                                # inline <EventOptions>. Also writes
                                # cloud/src/generated/mercenary-option-count.ts, the count the
                                # Worker's blob schema bounds mercenary_events by. FAILS on an
-                               # accept option with more than one grant, and on a title,
-                               # {TEXT_*} reference or link target with no English text
+                               # accept option with more than one grant, on a title,
+                               # {TEXT_*} reference or link target with no English text,
+                               # and on a granted class with no units
 npm run bake:power-tiers       # power-tiers.ts (military-power comparison tiers)
 npm run bake:cognomens         # cognomens.ts (cognomen → legitimacy + display string)
 npm run bake:trait-names       # trait-names.ts (TRAIT_NAMES override table — 105 of the 306

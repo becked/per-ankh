@@ -8,8 +8,13 @@
 // accept options of a two-option event recorded for one seat (2 of the 160
 // seat-event pairs there). The corpus itself is gitignored and holds other
 // players' names, so the shapes are restated here rather than read from it.
+// A unit class resolves from the seat's techs, given as completed_techs rows.
 import { describe, expect, it } from "vitest";
-import { MERCENARY_EVENTS } from "../../src/lib/generated/mercenary-events";
+import {
+	BONUS_UNIT_CLASSES,
+	MERCENARY_EVENTS,
+} from "../../src/lib/generated/mercenary-events";
+import { UNIT_STATS } from "../../src/lib/generated/unit-stats";
 import { deriveMercenaryEvents } from "../../src/lib/parser/derive/mercenary-events";
 import {
 	parseEventOptionsChosen,
@@ -17,13 +22,25 @@ import {
 } from "../../src/lib/parser/parsers/events";
 import { parseSaveXml } from "../../src/lib/parser/parse-xml";
 
-function derive(players: string): ReturnType<typeof deriveMercenaryEvents> {
+type TechRow = Parameters<typeof deriveMercenaryEvents>[2][number];
+
+function derive(
+	players: string,
+	techs: TechRow[] = [],
+): ReturnType<typeof deriveMercenaryEvents> {
 	const root = parseSaveXml(`<Root>${players}</Root>`);
 	return deriveMercenaryEvents(
 		parseEventStories(root),
 		parseEventOptionsChosen(root),
+		techs,
 	);
 }
+
+const tech = (
+	player_id: number,
+	name: string,
+	completed_turn: number,
+): TechRow => ({ player_id, tech: name, completed_turn });
 
 describe("deriveMercenaryEvents", () => {
 	it("reads a taken offer, a declined one, and two accept options of one event", () => {
@@ -109,13 +126,13 @@ describe("deriveMercenaryEvents", () => {
 			</Player>`);
 
 		expect(rows).toEqual([
-			// A unit-class grant: the class, and no unit.
+			// A unit-class grant with no polearm tech: the class's first unit.
 			{
 				player_xml_id: 2,
 				event: "EVENTSTORY_RELIGIOUS_MERCENARIES",
 				turn: 60,
 				taken: true,
-				unit_type: null,
+				unit_type: "UNIT_SPEARMAN",
 				unit_class: "BONUSUNITCLASS_POLEARM_INFANTRY",
 				units: 1,
 			},
@@ -152,6 +169,51 @@ describe("deriveMercenaryEvents", () => {
 		]);
 	});
 
+	it("resolves a unit class from the techs the seat had by the event's turn", () => {
+		const religious = (taken: boolean) => `
+			<Player ID="0">
+				<AllEventStoryTurn>
+					<EVENTSTORY_RELIGIOUS_MERCENARIES>60</EVENTSTORY_RELIGIOUS_MERCENARIES>
+				</AllEventStoryTurn>
+				<ReligionEventStoryOption>
+					${taken ? "<RELIGION_JUDAISM.EVENTOPTION_RELIGIOUS_MERCENARIES_YES />" : ""}
+				</ReligionEventStoryOption>
+			</Player>`;
+		const unitOf = (techs: TechRow[], taken = true) =>
+			derive(religious(taken), techs)[0].unit_type;
+
+		expect(unitOf([tech(0, "TECH_INFANTRY_SQUARE", 59)])).toBe("UNIT_PIKEMAN");
+		// A tech from the event's own turn counts.
+		expect(unitOf([tech(0, "TECH_INFANTRY_SQUARE", 60)])).toBe("UNIT_PIKEMAN");
+		expect(unitOf([tech(0, "TECH_INFANTRY_SQUARE", 61)])).toBe("UNIT_SPEARMAN");
+		// Another seat's tech does not.
+		expect(unitOf([tech(1, "TECH_INFANTRY_SQUARE", 10)])).toBe("UNIT_SPEARMAN");
+		// An offer not taken names the unit it offered.
+		expect(unitOf([tech(0, "TECH_INFANTRY_SQUARE", 59)], false)).toBe(
+			"UNIT_PIKEMAN",
+		);
+	});
+
+	it("passes over a unit whose tech is missing for a later one of higher priority", () => {
+		const holyLand = `
+			<Player ID="0">
+				<AllEventStoryTurn>
+					<EVENTSTORY_PROTECT_THE_HOLY_LAND_US>80</EVENTSTORY_PROTECT_THE_HOLY_LAND_US>
+				</AllEventStoryTurn>
+				<PlayerEventStoryOption>
+					<P.0.EVENTOPTION_PROTECT_THE_HOLY_LAND_US_OPTION_1 />
+				</PlayerEventStoryOption>
+			</Player>`;
+		const unitOf = (techs: TechRow[]) => derive(holyLand, techs)[0].unit_type;
+
+		// The first unit needs no tech: getBonusUnitType starts from it.
+		expect(unitOf([])).toBe("UNIT_WARRIOR");
+		expect(
+			unitOf([tech(0, "TECH_STEEL", 30), tech(0, "TECH_BATTLELINE", 50)]),
+		).toBe("UNIT_MACEMAN");
+		expect(unitOf([tech(0, "TECH_COHORTS", 70)])).toBe("UNIT_SWORDSMAN");
+	});
+
 	it("reads a firing only from AllEventStoryTurn", () => {
 		// A character's EventStoryTurn keys by the bare zType too, and is the
 		// character's history rather than the seat's offer.
@@ -183,6 +245,17 @@ describe("MERCENARY_EVENTS", () => {
 				},
 			],
 		);
+	});
+
+	it("lists units with a UNIT_STATS entry for every class an option grants", () => {
+		for (const { options } of Object.values(MERCENARY_EVENTS)) {
+			for (const { unit_class } of options) {
+				if (unit_class == null) continue;
+				for (const { unit_type } of BONUS_UNIT_CLASSES[unit_class]) {
+					expect(UNIT_STATS[unit_type], unit_type).toBeDefined();
+				}
+			}
+		}
 	});
 
 	it("reads the unit's own plural in a linked title", () => {

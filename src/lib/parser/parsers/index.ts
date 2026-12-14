@@ -252,6 +252,7 @@ export function extractAllGameData(
 	const mercenaryEvents = deriveMercenaryEvents(
 		eventStories,
 		eventOptionsChosen,
+		completedTechs,
 	);
 	const storyEvents = deriveStoryEvents(
 		eventStories,
