@@ -318,6 +318,75 @@ describe("guideMarkdown", () => {
 		);
 	});
 
+	it("puts a blank line before a nested list whose first line can't interrupt the paragraph", () => {
+		const ul = (...items: GuideBlockNode[][]): GuideBlockNode => ({
+			type: "bulletList",
+			content: items.map((content) => ({ type: "listItem", content })),
+		});
+		const ol = (
+			start: number,
+			...items: GuideBlockNode[][]
+		): GuideBlockNode => ({
+			type: "orderedList",
+			attrs: { start, type: null },
+			content: items.map((content) => ({ type: "listItem", content })),
+		});
+		const under = (list: GuideBlockNode): string =>
+			markdown([ul([p(text("foo")), list])]);
+		// An empty item is its marker alone. Straight under the paragraph, `-`
+		// would make it a setext heading, and `1.` would join it.
+		expect(under(ul([p()]))).toBe("- foo\n\n  -\n");
+		expect(under(ol(1, [p()], [p(text("bar"))]))).toBe(
+			"- foo\n\n  1.\n  2. bar\n",
+		);
+		// Each marker on the line counts, not only the first. Renderers read
+		// these differently when they are straight under the paragraph.
+		expect(under(ul([p(), ul([p()])]))).toBe("- foo\n\n  - +\n");
+		expect(under(ul([p(), ol(2, [p(text("x"))])]))).toBe("- foo\n\n  - 2. x\n");
+		expect(under(ul([p(), { type: "blockquote", content: [ul([p()])] }]))).toBe(
+			"- foo\n\n  - > -\n",
+		);
+		// A line of markers ending in text can interrupt it.
+		expect(under(ul([p(), ol(1, [p(text("bar"))])]))).toBe(
+			"- foo\n  - 1. bar\n",
+		);
+	});
+
+	it("writes a bullet list that opens a list item with +", () => {
+		// Three empty items, each opening the next, would be `- - -` with one
+		// bullet, which is a thematic break.
+		expect(
+			markdown([
+				{
+					type: "bulletList",
+					content: [
+						{
+							type: "listItem",
+							content: [
+								p(),
+								{
+									type: "bulletList",
+									content: [
+										{
+											type: "listItem",
+											content: [
+												p(),
+												{
+													type: "bulletList",
+													content: [{ type: "listItem", content: [p()] }],
+												},
+											],
+										},
+									],
+								},
+							],
+						},
+					],
+				},
+			]),
+		).toBe("- + +\n");
+	});
+
 	it("keeps two lists in a row apart", () => {
 		const list = (item: string): GuideBlockNode => ({
 			type: "bulletList",

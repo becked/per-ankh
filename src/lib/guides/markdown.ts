@@ -491,6 +491,8 @@ function blockMarkdown(
 		}
 		// Two lists of one kind in a row would merge into one list, so the
 		// second takes the other bullet or the other number delimiter.
+		// containerMarkdown also sets `alternate` on a bullet list that opens
+		// a list item.
 		case "bulletList":
 			return listMarkdown(
 				node.content,
@@ -532,19 +534,30 @@ function blockMarkdown(
 	}
 }
 
-// Whether a list may follow a paragraph with no blank line between: only a
-// bullet list or one numbered from 1 can interrupt a paragraph.
-function interruptsParagraph(node: GuideBlockNode): boolean {
-	return (
-		node.type === "bulletList" ||
-		(node.type === "orderedList" && node.attrs.start === 1)
-	);
+// A list or blockquote marker, as a word at the start of a written line.
+const LINE_MARKER = /^(?:[-+>]|\d{1,9}[.)])$/;
+
+// Whether a list, written as `md`, may follow a paragraph with no blank line
+// between. Every list marker that opens its first line must be a bullet or
+// the number 1, and the line must hold more than markers: an empty item is
+// its marker alone. Otherwise the line reads as more of the paragraph, as a
+// setext underline, or differently in different renderers. Text never starts
+// with a marker (escapeLineStart), so each marker-shaped word at the start of
+// the line is a real one.
+function interruptsParagraph(node: GuideBlockNode, md: string): boolean {
+	if (node.type !== "bulletList" && node.type !== "orderedList") return false;
+	const words = md.split("\n", 1)[0].split(" ");
+	const markerCount = words.findIndex((word) => !LINE_MARKER.test(word));
+	if (markerCount === -1) return false;
+	return words
+		.slice(0, markerCount)
+		.every((marker) => !/^\d/.test(marker) || /^1[.)]$/.test(marker));
 }
 
 // The blocks of one container: the document, a blockquote or a list item.
-// Blocks are separated by a blank line, except a list straight after a
-// paragraph in a list item, which keeps the outer list tight. `loose` is
-// whether a blank line was written.
+// Blocks are separated by a blank line, except a list that can interrupt a
+// paragraph (interruptsParagraph) straight after one in a list item, which
+// keeps the outer list tight. `loose` is whether a blank line was written.
 function containerMarkdown(
 	nodes: GuideBlockNode[],
 	imagePath: ImagePath,
@@ -554,15 +567,19 @@ function containerMarkdown(
 	let loose = false;
 	let prev: { node: GuideBlockNode; alternate: boolean } | null = null;
 	for (const node of nodes) {
+		// A bullet list that opens a list item takes `+`. Empty items that
+		// each open the next would otherwise write `- - -`, a thematic break.
 		const alternate: boolean =
-			prev != null && prev.node.type === node.type ? !prev.alternate : false;
+			prev == null
+				? inListItem && node.type === "bulletList"
+				: prev.node.type === node.type && !prev.alternate;
 		const md = blockMarkdown(node, imagePath, alternate);
 		if (md === "") continue;
 		if (prev != null) {
 			const tight =
 				inListItem &&
 				prev.node.type === "paragraph" &&
-				interruptsParagraph(node);
+				interruptsParagraph(node, md);
 			text += tight ? "\n" : "\n\n";
 			if (!tight) loose = true;
 		}
