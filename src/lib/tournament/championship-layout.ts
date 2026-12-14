@@ -11,8 +11,8 @@ export interface LayoutMatch {
 	winner_slot_id: string | null;
 }
 
-// One cell of a round: the real match at that position, or the two seats a
-// match created there would hold as far as its feeders have decided them.
+// One cell of a round: the real match at that position, or the players its
+// feeders have decided so far, one side per feeder.
 export type LayoutCell<M> =
 	| { match: M }
 	| { match: null; slot_a_id: string | null; slot_b_id: string | null };
@@ -42,6 +42,12 @@ export interface LayoutRound<M> {
 // between a result and its pair's: the other feeder is still undecided, so
 // the cell is still empty. An empty cell never carries a winner of its own, so
 // prefill only ever propagates outward from real, decided matches.
+//
+// The sides follow the feeders: cell 2k's winner on side A, cell 2k+1's on
+// side B. The match itself lists the better championship seed first
+// (readyChampionshipMatches, cloud/src/tournament/bracket.ts), and while the
+// other feeder is undecided that order is unknown. So a player shown on one
+// side of an empty cell can move to the other side when the match is created.
 export function championshipCells<M extends LayoutMatch>(
 	rounds: readonly {
 		round_id: string;

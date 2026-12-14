@@ -6,6 +6,8 @@
 //   regression: downstream-block, cross-tournament 404, status transitions.
 //   #488 a championship edit and the match it feeds: deleted while pending,
 //        refused once reported, never blocked by later rounds alone.
+//   #506 a match after round 1 lists the better seed first, so the edited
+//        match's winner can sit in either seat of the match it feeds.
 
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -264,12 +266,14 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 
 			await reportMatch(t, qf1.match_id, qf1.slot_b_id!);
 
+			// Quarterfinal 1's new winner is seed 8 and quarterfinal 2's is
+			// seed 4, so seed 4 takes seat A.
 			const rebuilt = (await championshipMatchAt(t, 2, 1))!;
 			expect(rebuilt.match_id).not.toBe(sf1.match_id);
 			expect(rebuilt.status).toBe("pending");
 			expect([rebuilt.slot_a_id, rebuilt.slot_b_id]).toEqual([
-				qf1.slot_b_id,
 				qf2.slot_a_id,
+				qf1.slot_b_id,
 			]);
 			expect((await t.matches()).some((m) => m.match_id === sf1.match_id)).toBe(
 				false,
@@ -363,11 +367,61 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 			await reportMatch(t, qf3.match_id, qf3.slot_b_id!);
 			await reportMatch(t, qf4.match_id, qf4.slot_a_id);
 
+			// Seed 7 won quarterfinal 3 and seed 3 won quarterfinal 4, so
+			// seed 3 takes seat A.
 			const sf2 = (await championshipMatchAt(t, 2, 2))!;
 			expect([sf2.slot_a_id, sf2.slot_b_id]).toEqual([
-				qf3.slot_b_id,
 				qf4.slot_a_id,
+				qf3.slot_b_id,
 			]);
+		});
+
+		describe("with the edited match's winner in seat B of the fed match (#506)", () => {
+			it("seats the better seed first, whichever feeder it won", async () => {
+				const { qf1, qf2, sf1 } = await makeChampionshipAtSemifinal1("b");
+				expect([sf1.slot_a_id, sf1.slot_b_id]).toEqual([
+					qf2.slot_a_id,
+					qf1.slot_b_id,
+				]);
+			});
+
+			it("keeps the pending fed match on an edit that keeps the winner", async () => {
+				const { t, qf1, sf1 } = await makeChampionshipAtSemifinal1("b");
+
+				await expectOk(
+					await patchMatch(t, qf1, {
+						winner_slot_id: qf1.slot_b_id,
+						status: "forfeit",
+					}),
+				);
+
+				expect((await championshipMatchAt(t, 2, 1))!.match_id).toBe(
+					sf1.match_id,
+				);
+			});
+
+			it("allows an edit that keeps the winner once the fed match is reported, and refuses a flip", async () => {
+				const { t, qf1, sf1 } = await makeChampionshipAtSemifinal1("b");
+				await reportMatch(t, sf1.match_id, sf1.slot_a_id);
+
+				await expectOk(
+					await patchMatch(t, qf1, {
+						winner_slot_id: qf1.slot_b_id,
+						status: "forfeit",
+					}),
+				);
+				await expectErrorCode(
+					await patchMatch(t, qf1, {
+						winner_slot_id: qf1.slot_a_id,
+						status: "complete",
+					}),
+					{ status: 409, code: "DOWNSTREAM_BLOCKED" },
+				);
+
+				const qf1After = (await championshipMatchAt(t, 1, 1))!;
+				expect(qf1After.winner_slot_id).toBe(qf1.slot_b_id);
+				expect(qf1After.status).toBe("forfeit");
+			});
 		});
 	});
 });

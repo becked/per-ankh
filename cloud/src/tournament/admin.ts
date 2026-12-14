@@ -2664,9 +2664,9 @@ export async function handlePatchMatchSchedule(
 // Refuses with 409 DOWNSTREAM_BLOCKED when the edit would rewrite a result
 // something later was built on. Swiss: any later round of the division has a
 // non-pending match, or the championship has started (downstreamBlocked).
-// Championship: the match this one feeds has been reported and its seat would
-// no longer hold this match's winner (fedMatchBlockReason). Later rounds alone do
-// not block a championship edit, so an admin can record a forfeit or a
+// Championship: the match this one feeds has been reported and neither of its
+// seats would hold this match's winner (fedMatchBlockReason). Later rounds alone
+// do not block a championship edit, so an admin can record a forfeit or a
 // no-save result on a pending match while other pairs play on.
 // ----------------------------------------------------------------------
 
@@ -2811,9 +2811,9 @@ export async function handleRetroEditMatch(
 
 	if (fragments.length === 0) return jsonResponse({ match }, 200, cors);
 
-	// A championship edit that leaves the fed match's seat holding someone
-	// other than this match's winner: refused if that match was reported,
-	// else it is deleted in the same batch (fedMatchStatements).
+	// A championship edit that leaves this match's winner in neither seat of
+	// the fed match: refused if that match was reported, else it is deleted
+	// in the same batch (fedMatchStatements).
 	let fedStatements: ReturnType<typeof fedMatchStatements> | null = null;
 	if (round.phase === "championship" && match.match_index != null) {
 		const position = {
@@ -3591,9 +3591,10 @@ async function advanceChampionship(
 	try {
 		const tournament = await loadTournamentById(env, tournamentId);
 		if (!tournament || tournament.status !== "championship") return;
-		const [rounds, matches] = await Promise.all([
+		const [rounds, matches, slots] = await Promise.all([
 			loadRounds(env, tournamentId),
 			loadMatches(env, tournamentId),
+			loadSlots(env, tournamentId),
 		]);
 		const state = championshipShape(rounds, matches);
 		if (state.round1MatchCount === 0) return;
@@ -3612,12 +3613,13 @@ async function advanceChampionship(
 				m.match_index == null ? [] : [{ ...m, match_index: m.match_index }],
 			),
 			state.round1MatchCount,
+			slots,
 		);
 		if (ready.length > 0) {
 			const pool = parseMapPool(tournament);
 			const history = withSwissMapHistory(
 				await matchRefsForTournament(env, tournamentId, matches),
-				indexChampionshipSlotsBySwissSlot(await loadSlots(env, tournamentId)),
+				indexChampionshipSlotsBySwissSlot(slots),
 			);
 			// The scripts each round already holds, the spread preference's
 			// input. A match created below adds its script for the next one.
@@ -3795,19 +3797,26 @@ const championshipMatchAtSql = (
 
 // An edit to the winner of a championship match, and the match it feeds.
 // The fed match was derived from this match's old winner, so an edit that
-// leaves its seat holding someone else has to deal with it. Two writers
-// follow this: handleRetroEditMatch, and linkTournamentMatch (games.ts) when
-// an admin uploads a save to a match already reported.
+// leaves the new winner out of it has to deal with it. Two writers follow
+// this: handleRetroEditMatch, and linkTournamentMatch (games.ts) when an admin
+// uploads a save to a match already reported.
 //   - The fed match is reported: the edit is refused.
 //   - It is pending: it is deleted in the same batch as the edit, and
 //     advanceChampionship creates it again once both its feeders are
 //     decided, with the current winners and a new map draw. Its schedule,
 //     casters and picks go with it.
-//   - It does not exist, or its seat already holds the new winner: nothing.
+//   - It does not exist, or one of its seats already holds the new winner:
+//     nothing.
 // One level is enough: a pending match has no winner, so nothing after it was
 // derived from it.
 //
-// Every check compares the fed match's seat with the new winner rather than
+// The new winner can be in either seat of the fed match, because seats go by
+// championship seed (readyChampionshipMatches), not by which feeder a winner
+// came from. Checking both seats is still exact: the other seat holds the
+// other feeder's winner, who comes from a different part of the bracket and
+// so is never a player in this match.
+//
+// Every check compares the fed match's seats with the new winner rather than
 // the old winner with the new one, so a fed match left behind by an edit made
 // before this rule existed is also caught.
 //
@@ -3823,11 +3832,17 @@ export async function fedMatchBlockReason(
 ): Promise<string | null> {
 	const fed = fedChampionshipMatch(from);
 	const row = await env.SHARE_DB.prepare(
-		`SELECT f.status, f.slot_${fed.seat}_id AS seat ${championshipMatchAtSql()}`,
+		`SELECT f.status, f.slot_a_id, f.slot_b_id ${championshipMatchAtSql()}`,
 	)
 		.bind(tournamentId, fed.round_number, fed.match_index)
-		.first<{ status: string; seat: string | null }>();
-	if (!row || row.seat === newWinnerSlotId || row.status === "pending") {
+		// A match after round 1 is never a bye, so both seats are filled.
+		.first<{ status: string; slot_a_id: string; slot_b_id: string }>();
+	if (
+		!row ||
+		row.slot_a_id === newWinnerSlotId ||
+		row.slot_b_id === newWinnerSlotId ||
+		row.status === "pending"
+	) {
 		return null;
 	}
 	return `Round ${fed.round_number} match ${fed.match_index} was played by this match's winner and has been reported`;
@@ -3836,11 +3851,11 @@ export async function fedMatchBlockReason(
 // The two pieces a writer adds to its batch. `guardSql` goes on the end of
 // the writer's UPDATE of the edited match (positional binds, appended after
 // the writer's own): the UPDATE does nothing while the fed match is reported
-// with someone other than the new winner in its seat. `deleteStatement` goes
-// after the UPDATE. It deletes the fed match while it is pending with someone
-// else in that seat, and only once the edited match holds the new winner, so
-// an UPDATE that did nothing leaves the fed match alone. It returns the
-// deleted row for logFedMatchDeleted.
+// with the new winner in neither seat. `deleteStatement` goes after the
+// UPDATE. It deletes the fed match while it is pending with the new winner in
+// neither seat, and only once the edited match holds the new winner, so an
+// UPDATE that did nothing leaves the fed match alone. It returns the deleted
+// row for logFedMatchDeleted.
 export function fedMatchStatements(
 	env: TournamentEnv,
 	tournamentId: string,
@@ -3857,13 +3872,15 @@ export function fedMatchStatements(
 	return {
 		guardSql: `AND NOT EXISTS (
 		             SELECT 1 ${championshipMatchAtSql()}
-		               AND f.status != 'pending' AND f.slot_${fed.seat}_id IS NOT ?)`,
-		guardBinds: [...position, newWinnerSlotId],
+		               AND f.status != 'pending'
+		               AND f.slot_a_id IS NOT ? AND f.slot_b_id IS NOT ?)`,
+		guardBinds: [...position, newWinnerSlotId, newWinnerSlotId],
 		deleteStatement: env.SHARE_DB.prepare(
 			`DELETE FROM tournament_matches
 			 WHERE match_id IN (
 			         SELECT f.match_id ${championshipMatchAtSql("?1", "?2", "?3")}
-			           AND f.status = 'pending' AND f.slot_${fed.seat}_id IS NOT ?4)
+			           AND f.status = 'pending'
+			           AND f.slot_a_id IS NOT ?4 AND f.slot_b_id IS NOT ?4)
 			   AND EXISTS (SELECT 1 FROM tournament_matches
 			               WHERE match_id = ?5 AND winner_slot_id IS ?4)
 			 RETURNING match_id, match_number`,

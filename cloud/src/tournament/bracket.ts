@@ -15,6 +15,13 @@
 // Later rounds pair adjacent winners: the winner of match 2i-1 faces the
 // winner of match 2i (`readyChampionshipMatches`). That works for any R1
 // pairing order, including standard 1-vs-N.
+//
+// Every match lists the better seed first: seat A holds the lower
+// championship_seed number. The player in seat B chooses nation pick order or
+// turn order, so the pick choice goes to the worse seed. Round 1 gets this
+// order from standardBracketPairs. Later rounds sort each pair by seed,
+// because bracket position does not decide it: the winner of an odd-numbered
+// match can hold the higher seed number of the two.
 
 import type { Phase } from "./types";
 
@@ -236,16 +243,13 @@ export interface BracketPosition {
 }
 
 // The match a championship match feeds: the winner of match i of round N
-// plays in match ceil(i / 2) of round N + 1, in seat A from an odd i and seat
-// B from an even one. The Final feeds nothing; the caller knows which round
-// that is.
-export function fedChampionshipMatch(
-	from: BracketPosition,
-): BracketPosition & { seat: "a" | "b" } {
+// plays in match ceil(i / 2) of round N + 1. The seat they take there depends
+// on their opponent's seed (readyChampionshipMatches). The Final feeds
+// nothing; the caller knows which round that is.
+export function fedChampionshipMatch(from: BracketPosition): BracketPosition {
 	return {
 		round_number: from.round_number + 1,
 		match_index: Math.ceil(from.match_index / 2),
-		seat: from.match_index % 2 === 1 ? "a" : "b",
 	};
 }
 
@@ -255,10 +259,12 @@ export interface ChampionshipMatchState extends BracketPosition {
 }
 
 export interface ReadyChampionshipMatch extends BracketPosition {
+	// The better seed of the two (the lower championship_seed) is in seat A.
 	slot_a_id: string;
 	slot_b_id: string;
-	// The feeders whose winners fill the seats. A writer re-checks that they
-	// still hold those winners when it inserts the match.
+	// The feeder each seat's winner came from: feeder_a_match_id is the match
+	// slot_a_id won. A writer re-checks that they still hold those winners
+	// when it inserts the match.
 	feeder_a_match_id: string;
 	feeder_b_match_id: string;
 }
@@ -271,10 +277,26 @@ export interface ReadyChampionshipMatch extends BracketPosition {
 // set back to pending, and a pair decided before this rule shipped reports
 // nothing more. A match listed here is created pending, so it cannot make a
 // pair of the round after it ready in the same pass.
+//
+// `slots` supplies each winner's championship_seed, which orders the seats.
+// Every championship slot is written with its seed (the transition, and the
+// local fixture seeder), so a winner without one is an error.
 export function readyChampionshipMatches(
 	matches: readonly ChampionshipMatchState[],
 	round1MatchCount: number,
+	slots: readonly { slot_id: string; championship_seed: number | null }[],
 ): ReadyChampionshipMatch[] {
+	const seeds = new Map<string, number>();
+	for (const s of slots) {
+		if (s.championship_seed != null) seeds.set(s.slot_id, s.championship_seed);
+	}
+	const seedOf = (slotId: string): number => {
+		const seed = seeds.get(slotId);
+		if (seed === undefined) {
+			throw new Error(`Championship slot ${slotId} has no championship_seed`);
+		}
+		return seed;
+	};
 	const byPosition = new Map<string, ChampionshipMatchState>();
 	const key = (roundNumber: number, matchIndex: number) =>
 		`${roundNumber}:${matchIndex}`;
@@ -293,13 +315,17 @@ export function readyChampionshipMatches(
 			const a = byPosition.get(key(roundNumber, 2 * k - 1));
 			const b = byPosition.get(key(roundNumber, 2 * k));
 			if (a?.winner_slot_id == null || b?.winner_slot_id == null) continue;
+			const [first, second] = [
+				{ slot_id: a.winner_slot_id, feeder_match_id: a.match_id },
+				{ slot_id: b.winner_slot_id, feeder_match_id: b.match_id },
+			].sort((x, y) => seedOf(x.slot_id) - seedOf(y.slot_id));
 			ready.push({
 				round_number: roundNumber + 1,
 				match_index: k,
-				slot_a_id: a.winner_slot_id,
-				slot_b_id: b.winner_slot_id,
-				feeder_a_match_id: a.match_id,
-				feeder_b_match_id: b.match_id,
+				slot_a_id: first.slot_id,
+				slot_b_id: second.slot_id,
+				feeder_a_match_id: first.feeder_match_id,
+				feeder_b_match_id: second.feeder_match_id,
 			});
 		}
 	}

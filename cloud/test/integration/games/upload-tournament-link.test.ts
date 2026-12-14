@@ -695,10 +695,37 @@ describe("admin observer upload to a reported championship match (#488)", () => 
 		expect(qf1After?.winner_slot_id).toBe(qf1.slot_b_id);
 		expect(qf1After?.game_id).toBe(body.game_id);
 		expect(await loadMatch(sf1.match_id)).toBeNull();
+		// Quarterfinal 1's new winner is seed 8 and quarterfinal 2's is seed
+		// 4, so seed 4 takes seat A.
 		const rebuilt = (await championshipMatchAt(t, 2, 1))!;
 		expect([rebuilt.slot_a_id, rebuilt.slot_b_id]).toEqual([
-			qf1.slot_b_id,
 			qf2.slot_a_id,
+			qf1.slot_b_id,
 		]);
+	});
+
+	// Quarterfinal 1 won by seed 8, who sits in seat B of semifinal 1 because
+	// seed 4 is the better seed (#506). The upload keeps that winner.
+	it("accepts an upload that keeps a winner seated in seat B of a reported fed match", async () => {
+		const { t, qf1, sf1 } = await makeChampionshipAtSemifinal1("b");
+		expect(sf1.slot_b_id).toBe(qf1.slot_b_id);
+		await reportMatch(t, sf1.match_id, sf1.slot_a_id);
+
+		const body = await expectOk<{ game_id: string }>(
+			await uploadSlotBWin(t, qf1.match_id),
+		);
+
+		const qf1After = await loadMatch(qf1.match_id);
+		expect(qf1After?.winner_slot_id).toBe(qf1.slot_b_id);
+		expect(qf1After?.game_id).toBe(body.game_id);
+		expect((await loadMatch(sf1.match_id))?.status).toBe("complete");
+	});
+
+	it("leaves a pending fed match alone when the upload keeps a winner seated in seat B", async () => {
+		const { t, qf1, sf1 } = await makeChampionshipAtSemifinal1("b");
+
+		await expectOk(await uploadSlotBWin(t, qf1.match_id));
+
+		expect((await championshipMatchAt(t, 2, 1))?.match_id).toBe(sf1.match_id);
 	});
 });
