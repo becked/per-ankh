@@ -33,7 +33,10 @@ export type { CityStatistics } from "../types/CityStatistics.js";
 export type { ImprovementInfo } from "../types/ImprovementInfo.js";
 export type { ImprovementData } from "../types/ImprovementData.js";
 export type { MapTile } from "../types/MapTile.js";
-export type { GameReligion } from "../types/GameReligion.js";
+export type {
+	GameReligion,
+	GameReligionTheology,
+} from "../types/GameReligion.js";
 export type { PlayerWonder } from "../types/PlayerWonder.js";
 export type { StoryEvent } from "../types/StoryEvent.js";
 
@@ -255,6 +258,11 @@ export interface FamilyInfo {
 	head_character_xml_id: number | null;
 	seat_city_xml_id: number | null;
 	turns_without_leader: number;
+	// The religion the family follows, from the player's <FamilyReligion>
+	// (`Player.writeGameXML`, `Player.cs:3033`). Null for a family that follows
+	// none. Optional: `undefined` means a blob parsed before PARSER_VERSION
+	// 2.36.0.
+	religion?: string | null;
 }
 
 /**
@@ -670,4 +678,4 @@ export interface FullGameData {
  * fixes, MINOR for additive fields, MAJOR for breaking schema changes.
  * Initial value `2.0.0` mirrors `FullGameData.version: 2`.
  */
-export const PARSER_VERSION = "2.35.0";
+export const PARSER_VERSION = "2.36.0";

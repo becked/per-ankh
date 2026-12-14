@@ -238,7 +238,7 @@ export function extractAllGameData(
 		freeSpecialists,
 	);
 	const mapTiles = deriveMapTiles(tiles, cities, players, freeSpecialists);
-	const gameReligions = deriveGameReligions(religions, players);
+	const gameReligions = deriveGameReligions(religions, players, eventLogs);
 	const playerWonders = derivePlayerWonders(
 		eventLogs,
 		tiles,
