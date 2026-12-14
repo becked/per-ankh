@@ -47,7 +47,7 @@ export interface Player {
 	techResearching: string | null;
 	ambitionDelay: number;
 	tilesPurchased: number;
-	stateReligionChanges: number;
+	stateReligionChangeCount: number;
 	tribeMercenariesHired: number;
 }
 
@@ -110,7 +110,7 @@ export function parsePlayers(
 			techResearching: optStr(node.TechResearching),
 			ambitionDelay: optInt(node.AmbitionDelay) ?? 0,
 			tilesPurchased: optInt(node.TilesPurchased) ?? 0,
-			stateReligionChanges: optInt(node.StateReligionChanges) ?? 0,
+			stateReligionChangeCount: optInt(node.StateReligionChangeCount) ?? 0,
 			tribeMercenariesHired: optInt(node.TribeMercenariesHired) ?? 0,
 		});
 	}

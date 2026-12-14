@@ -13,6 +13,7 @@
 		formatEnum,
 		stripMarkup,
 		nationName,
+		religionName,
 	} from "$lib/utils/formatting";
 	import { TECH_NAMES } from "$lib/generated/tech-names";
 	import {
@@ -169,7 +170,7 @@
 					turn: religion.founded_turn,
 					nation: religion.founder_nation,
 					category: "religion",
-					label: "Founded " + formatEnum(religion.religion_name, "RELIGION_"),
+					label: "Founded " + religionName(religion.religion_name),
 					enumValue: religion.religion_name,
 					spriteCategory: "religions",
 				});

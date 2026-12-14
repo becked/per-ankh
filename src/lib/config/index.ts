@@ -19,6 +19,7 @@ export {
 	TOOLTIP_SURFACE,
 	TOOLTIP_BORDER,
 	TURN_AXIS_POINTER,
+	crestRichStyle,
 	getChartColor,
 	getSeriesColor,
 	tooltipComparison,

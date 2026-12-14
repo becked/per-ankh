@@ -25,4 +25,35 @@ theologies?: Array<string>,
  * Optional: absent on blobs parsed before PARSER_VERSION 2.24.0, where the
  * head is UNKNOWN; null for a religion nobody heads.
  */
-head_character_xml_id?: number | null, };
+head_character_xml_id?: number | null,
+/**
+ * The religion's holy city, from the <Game> node's <ReligionHolyCity>. Joins
+ * to `city_statistics.cities[].city_id`. Optional: absent on blobs parsed
+ * before PARSER_VERSION 2.36.0.
+ */
+holy_city_xml_id?: number | null,
+/**
+ * Every theology the religion established, in the order it established them,
+ * from the THEOLOGY_ESTABLISHED permanent logs. Includes a theology later
+ * replaced within its tier, which `theologies` no longer lists. Optional:
+ * absent on blobs parsed before PARSER_VERSION 2.36.0.
+ */
+theology_history?: Array<GameReligionTheology>, };
+
+/**
+ * One theology a religion established. `Game.setReligionTheology`
+ * (Game.cs:7055) logs it to every player, and `Player.isPermanentGameLog`
+ * (Player.cs:15765) keeps it for the whole game.
+ */
+export type GameReligionTheology = {
+	/** THEOLOGY_* zType. */
+	theology: string;
+	turn: number;
+	/**
+	 * The player who established it, read from the log text's player link.
+	 * The save's other record, the player's `<TheologyEstablishedCount>`
+	 * (`Player.writeGameXML`, Player.cs:2650), is a count per theology with no
+	 * religion and no turn. Null when no copy of the log carries a link.
+	 */
+	player_xml_id: number | null;
+};

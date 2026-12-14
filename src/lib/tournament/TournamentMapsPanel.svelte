@@ -16,6 +16,7 @@
 		mapPoolLabel,
 		optionsForScript,
 	} from "$lib/tournament/map-script-options";
+	import ChevronMark from "$lib/ui/ChevronMark.svelte";
 	import Select from "$lib/ui/Select.svelte";
 	import { runAction } from "$lib/tournament/async-action";
 	import { plural } from "$lib/utils/formatting";
@@ -137,20 +138,7 @@
 									: undefined}
 							>
 								{#if expandable}
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										class="h-4 w-4 shrink-0 text-tan opacity-70 transition-transform"
-										class:rotate-90={isExpanded}
-										viewBox="0 0 20 20"
-										fill="currentColor"
-										aria-hidden="true"
-									>
-										<path
-											fill-rule="evenodd"
-											d="M7.21 14.77a.75.75 0 010-1.06L10.94 10 7.21 6.29a.75.75 0 111.06-1.06l4.25 4.25a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06-.02z"
-											clip-rule="evenodd"
-										/>
-									</svg>
+									<ChevronMark open={isExpanded} />
 								{:else}
 									<span class="inline-block h-4 w-4 shrink-0" aria-hidden="true"
 									></span>

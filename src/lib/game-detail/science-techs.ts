@@ -1819,7 +1819,7 @@ export type LeaderChangeMarker = {
 	turn: number;
 	// The outgoing leader — null when a leaderless realm crowned someone.
 	// `age` and `reignYears` use the game's turn-as-year convention (the
-	// same one the Leaders tab's reign windows use); `age` is at the reign's
+	// same one the Families tab's reign windows use); `age` is at the reign's
 	// end. Ratings freeze at death, so a dead ruler's stored Wisdom IS their
 	// Wisdom when the reign ended; a LIVING character's is their end-of-game
 	// value.

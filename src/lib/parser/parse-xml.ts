@@ -295,6 +295,24 @@ export function parseNameKeyedIntMap(node: unknown): Map<string, number> {
 }
 
 /**
+ * The string-valued sibling of `parseNameKeyedIntMap`, e.g.:
+ *
+ *   <FamilyReligion>
+ *     <FAMILY_AMARNA>RELIGION_CHRISTIANITY</FAMILY_AMARNA>
+ *   </FamilyReligion>
+ *
+ * Returns child name → text. Empty children are skipped.
+ */
+export function parseNameKeyedStrMap(node: unknown): Map<string, string> {
+	const out = new Map<string, string>();
+	if (!isElement(node)) return out;
+	for (const [name, value] of getElementChildren(node)) {
+		if (typeof value === "string" && value !== "") out.set(name, value);
+	}
+	return out;
+}
+
+/**
  * Strict-mode parser for `<Container><CHILD_NAME>int</CHILD_NAME>...` shapes.
  * Each child's tag name is paired with its integer value. Missing text or
  * unparseable integers throw a ParseError — mirrors `?` propagation in

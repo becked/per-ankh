@@ -16,8 +16,8 @@
 	import { dynastyLeaders } from "./helpers";
 	import {
 		formatArchetype,
-		formatEnum,
 		nationName,
+		religionName,
 	} from "$lib/utils/formatting";
 	import {
 		gameModeLabel,
@@ -81,7 +81,7 @@
 	// against (`leaderAtIndex(0).getArchetype()`, `buildGameParametersDesc`,
 	// HelpText.Game.cs:3442) — not the reigning one, whose archetype is a
 	// later succession's and changes as the game runs. A plain record rather
-	// than a Map, like the other derived per-player indexes here (LeadersTab):
+	// than a Map, like the other derived per-player indexes here (LeadersPanel):
 	// rebuilt each derivation and filled in place.
 	const resolvedArchetypes = $derived.by(() => {
 		const out: Record<number, string> = {};
@@ -296,10 +296,10 @@
 										category="religions"
 										value={player.state_religion}
 										size={16}
-										alt={formatEnum(player.state_religion, "RELIGION_")}
+										alt={religionName(player.state_religion)}
 									/>
 								{/if}
-								{formatEnum(player.state_religion, "RELIGION_")}
+								{religionName(player.state_religion)}
 							</span>
 						</td>
 					</tr>

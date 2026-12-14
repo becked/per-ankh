@@ -1,10 +1,13 @@
 <script lang="ts">
+	// The leaders section at the top of the Families tab: each nation's
+	// succession, then legitimacy over time. It renders nothing for a game with
+	// no rulers (blobs from before 2.8.0 have none), so those games open
+	// straight onto the family charts.
 	import type {
 		CharacterInfo,
 		CharacterTraitInfo,
 		PlayerGoalInfo,
 	} from "$lib/parser/types";
-	import type { GameDetails } from "$lib/types/GameDetails";
 	import type { PlayerHistory } from "$lib/types/PlayerHistory";
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import SpriteIcon from "./SpriteIcon.svelte";
@@ -19,7 +22,7 @@
 		playerGoals,
 		playerHistory,
 		players,
-		gameDetails,
+		totalTurns: gameTurns,
 		legitimacyChartFilter = $bindable<Record<string, boolean>>({}),
 	}: {
 		characters: CharacterInfo[];
@@ -27,11 +30,11 @@
 		playerGoals: PlayerGoalInfo[];
 		playerHistory: PlayerHistory[];
 		players: DetailPlayer[];
-		gameDetails: GameDetails;
+		totalTurns: number;
 		legitimacyChartFilter?: Record<string, boolean>;
 	} = $props();
 
-	const totalTurns = $derived(gameDetails.total_turns || 1);
+	const totalTurns = $derived(gameTurns || 1);
 	const histByPlayer = $derived(
 		new Map(playerHistory.map((ph) => [ph.player_id, ph])),
 	);
@@ -116,9 +119,7 @@
 	);
 </script>
 
-{#if dynasties.length === 0}
-	<p class="p-8 text-center italic text-tan">No leader data recorded</p>
-{:else}
+{#if dynasties.length > 0}
 	<!-- ─── Succession ─────────────────────────────────────────────── -->
 	<div
 		class="mb-4 rounded-lg p-4"
@@ -158,7 +159,7 @@
 	<!-- ─── Legitimacy chart ───────────────────────────────────────── -->
 	{#if legitimacyChartOption}
 		<div
-			class="rounded-lg p-4"
+			class="mb-4 rounded-lg p-4"
 			style="background-color: rgb(var(--color-surface));"
 		>
 			<ChartContainer

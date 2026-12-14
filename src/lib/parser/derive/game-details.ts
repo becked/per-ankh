@@ -32,6 +32,7 @@ export function deriveGameDetails(
 			is_human: p.isHuman,
 			legitimacy: p.legitimacy,
 			state_religion: p.stateReligion,
+			state_religion_change_count: p.stateReligionChangeCount,
 			difficulty: p.difficulty,
 			development: p.development,
 			leader_character_xml_id: p.leaderCharacterXmlId,

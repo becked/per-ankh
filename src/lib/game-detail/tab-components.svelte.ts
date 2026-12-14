@@ -31,7 +31,6 @@ function deferredTab<T>(load: () => Promise<{ default: T }>): Deferred<T> {
 // new tab id a type error here rather than a tab that renders nothing.
 export const LAZY_TABS = {
 	events: deferredTab(() => import("./EventsTab.svelte")),
-	leaders: deferredTab(() => import("./LeadersTab.svelte")),
 	laws: deferredTab(() => import("./LawsTab.svelte")),
 	techs: deferredTab(() => import("./TechsTab.svelte")),
 	orders: deferredTab(() => import("./OrdersTab.svelte")),
@@ -41,6 +40,7 @@ export const LAZY_TABS = {
 	economy: deferredTab(() => import("./EconomyTab.svelte")),
 	wonders: deferredTab(() => import("./WondersTab.svelte")),
 	families: deferredTab(() => import("./FamiliesTab.svelte")),
+	religion: deferredTab(() => import("./ReligionTab.svelte")),
 	specialists: deferredTab(() => import("./SpecialistsTab.svelte")),
 	settings: deferredTab(() => import("./SettingsTab.svelte")),
 } satisfies Record<LazyTabId, Deferred<unknown>>;

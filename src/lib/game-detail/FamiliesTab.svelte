@@ -1,6 +1,9 @@
 <script lang="ts">
 	// Families tab — the political system, and its price.
 	//
+	// The leaders come first (LeadersPanel): each nation's succession and its
+	// legitimacy. The family panels follow.
+	//
 	// A family's opinion of its player applies an EffectCity to every city that
 	// family holds, and five of the six bands move upkeep: furious costs half as
 	// much again, friendly a fifth less. So the three panels here read as one
@@ -10,9 +13,13 @@
 	import type { ChartOption } from "$lib/echarts";
 	import type { CityStatistics } from "$lib/types/CityStatistics";
 	import type { ImprovementData } from "$lib/types/ImprovementData";
+	import type { PlayerHistory } from "$lib/types/PlayerHistory";
 	import type {
+		CharacterInfo,
+		CharacterTraitInfo,
 		FamilyInfo,
 		FamilyOpinionEntry,
+		PlayerGoalInfo,
 		UnitInfo,
 	} from "$lib/parser/types";
 	import { FAMILY_OPINION_BANDS } from "$lib/generated/family-opinion";
@@ -20,18 +27,21 @@
 		CHART_THEME,
 		TOOLTIP_MUTED,
 		TOOLTIP_TEXT,
-		TURN_AXIS_POINTER,
+		crestRichStyle,
 		getFamilyChartColor,
 		tooltipHeading,
 		tooltipMarker,
 	} from "$lib/config";
 	import ChartContainer from "$lib/ChartContainer.svelte";
+	import LeadersPanel from "./LeadersPanel.svelte";
 	import { formatEnum, formatPercent, turnCount } from "$lib/utils/formatting";
 	import { playerEconomies } from "./economy";
 	import { familyOpinionSeries, opinionBandTallies } from "./families";
 	import {
 		type DetailPlayer,
 		getSpritePath,
+		nationCrest,
+		opinionChartOption,
 		orderPlayersLeadFirst,
 	} from "./helpers";
 
@@ -42,8 +52,13 @@
 		families = [],
 		familyOpinionHistory = [],
 		units = [],
+		characters,
+		characterTraits,
+		playerGoals,
+		playerHistory,
 		totalTurns,
 		leadPlayerId = null,
+		legitimacyChartFilter = $bindable<Record<string, boolean>>({}),
 	}: {
 		players: DetailPlayer[];
 		improvementData: ImprovementData;
@@ -54,9 +69,14 @@
 		// viewer), which empties the tab rather than breaking it.
 		familyOpinionHistory?: FamilyOpinionEntry[];
 		units?: UnitInfo[];
+		characters: CharacterInfo[];
+		characterTraits: CharacterTraitInfo[];
+		playerGoals: PlayerGoalInfo[];
+		playerHistory: PlayerHistory[];
 		totalTurns: number;
 		// The seat to lead with — resolved by `leadPlayerId` (helpers.ts).
 		leadPlayerId?: number | null;
+		legitimacyChartFilter?: Record<string, boolean>;
 	} = $props();
 
 	const orderedPlayers = $derived(orderPlayersLeadFirst(players, leadPlayerId));
@@ -103,10 +123,6 @@
 		return out;
 	});
 
-	function nationCrest(nation: string | null): string | null {
-		return nation != null ? getSpritePath("crests", nation) : null;
-	}
-
 	function familyCrest(family: string): string | null {
 		const own = getSpritePath("crests", family);
 		if (own != null) return own;
@@ -122,12 +138,6 @@
 			: null;
 	}
 
-	// A rich style that draws one crest inline in a label. Keyed per row rather
-	// than per style, since every row carries a different image.
-	function crestStyle(url: string, size: number): object {
-		return { height: size, width: size, backgroundColor: { image: url } };
-	}
-
 	// Category-axis labels sit flush against the canvas edge, so the grid's
 	// left inset and the label's margin are the same number — this one. Wide
 	// enough for a crest plus a mirror-match label ("Assyria (name)").
@@ -135,7 +145,6 @@
 
 	// One box for every crest in an axis label, whichever kind it is.
 	const CREST_SIZE = 16;
-	const TITLE_CREST_SIZE = 22;
 
 	// ─── Opinion over time ────────────────────────────────────────────
 	// One chart per nation rather than one with everybody on it: six lines in
@@ -146,59 +155,16 @@
 	function opinionChartFor(player: DetailPlayer): ChartOption | null {
 		const mine = opinions.filter((s) => s.playerId === player.playerId);
 		if (mine.length === 0) return null;
-		const crest = nationCrest(player.nation);
-		return {
-			...CHART_THEME,
-			title: {
-				...CHART_THEME.title,
-				text: `${crest != null ? "{crest|} " : ""}${player.label} — family opinion`,
-				textStyle: {
-					...CHART_THEME.title.textStyle,
-					// Sized to the title text rather than to the axis crests.
-					...(crest != null
-						? { rich: { crest: crestStyle(crest, TITLE_CREST_SIZE) } }
-						: {}),
-				},
-			},
-			legend: {
-				show: true,
-				bottom: 0,
-				textStyle: { color: "#FFFFFF", fontSize: 11 },
-			},
-			tooltip: { ...CHART_THEME.tooltip, axisPointer: TURN_AXIS_POINTER },
-			grid: { left: 56, right: 32, top: 48, bottom: 64 },
-			xAxis: {
-				type: "value",
-				name: "Turn",
-				nameLocation: "middle",
-				nameGap: 26,
-				min: 0,
-				max: totalTurns,
-				minInterval: 1,
-				splitLine: { show: false },
-			},
-			yAxis: {
-				type: "value",
-				name: "Opinion",
-				nameLocation: "middle",
-				nameGap: 38,
-			},
-			series: mine.map((s, i) => {
-				const color = getFamilyChartColor(s.family, i);
-				return {
-					name: formatEnum(s.family, "FAMILY_"),
-					type: "line" as const,
-					data: s.points,
-					// No symbol at all rather than one that's merely hidden on the
-					// plot: the legend draws the series symbol too, and a marker
-					// punched through the middle of each swatch reads as noise when
-					// the colour of the line is the whole key.
-					symbol: "none" as const,
-					lineStyle: { width: 2 },
-					itemStyle: { color },
-				};
-			}),
-		} as ChartOption;
+		return opinionChartOption(
+			player,
+			"family",
+			mine.map((s, i) => ({
+				name: formatEnum(s.family, "FAMILY_"),
+				color: getFamilyChartColor(s.family, i),
+				points: s.points,
+			})),
+			totalTurns,
+		);
 	}
 
 	const opinionCharts = $derived(
@@ -254,7 +220,7 @@
 		ordered.forEach((t, i) => {
 			const url =
 				t.family == null ? nationCrest(t.player.nation) : familyCrest(t.family);
-			if (url != null) rich[`crest${i}`] = crestStyle(url, CREST_SIZE);
+			if (url != null) rich[`crest${i}`] = crestRichStyle(url, CREST_SIZE);
 			if (t.family != null) {
 				rich[`family${i}`] = {
 					color: getFamilyChartColor(
@@ -405,7 +371,7 @@
 		const rich: Record<string, object> = { row: { fontSize: 12 } };
 		familyWorkRows.forEach((r, i) => {
 			const url = r.key === "" ? null : archetypeCrest(r.key);
-			if (url != null) rich[`crest${i}`] = crestStyle(url, CREST_SIZE);
+			if (url != null) rich[`crest${i}`] = crestRichStyle(url, CREST_SIZE);
 		});
 		return {
 			...CHART_THEME,
@@ -454,6 +420,16 @@
 	const barHeight = (rows: number, chrome = 110): string =>
 		`${Math.max(rows, 1) * 30 + chrome}px`;
 </script>
+
+<LeadersPanel
+	{characters}
+	{characterTraits}
+	{playerGoals}
+	{playerHistory}
+	{players}
+	{totalTurns}
+	bind:legitimacyChartFilter
+/>
 
 {#if opinionCharts.length === 0 && familyWorkRows.length === 0}
 	<p class="p-8 text-center italic text-tan">No family data in this save</p>

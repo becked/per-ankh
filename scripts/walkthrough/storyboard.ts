@@ -80,7 +80,7 @@ const MONTAGE_TABS: {
 		label: "Economy",
 		caption: "GDP, with cities founded, wonders and calamities marked below",
 	},
-	{ label: "Leaders", caption: "Leaders and succession", then: openLeader },
+	{ label: "Families", caption: "Leaders and succession", then: openLeader },
 ];
 
 // How long the montage holds each tab after the click, in ms.
@@ -122,12 +122,12 @@ async function clickThrough(
 	await settle(ctx.page);
 }
 
-// Clicks the first leader card on the Leaders tab, which opens that leader's
+// Clicks the first leader card on the Families tab, which opens that leader's
 // popover. The cards are the tab's first popover triggers: the Succession
-// section comes before the legitimacy chart.
+// section comes before the legitimacy chart and the family charts.
 async function openLeader(ctx: ShotContext): Promise<void> {
 	const { page, pointer } = ctx;
-	const panel = page.getByRole("tabpanel", { name: "Leaders", exact: true });
+	const panel = page.getByRole("tabpanel", { name: "Families", exact: true });
 	await pointer.click(
 		panel.locator('button[aria-haspopup="dialog"]').first(),
 		700,

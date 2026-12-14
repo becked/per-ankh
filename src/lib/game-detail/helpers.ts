@@ -29,6 +29,7 @@ import { toRgba } from "$lib/utils/color";
 import {
 	CHART_THEME,
 	TURN_AXIS_POINTER,
+	crestRichStyle,
 	getChartColor,
 	getCivilizationColor,
 	getNationChartColor,
@@ -549,6 +550,11 @@ function resolveTechSprite(
 	return null;
 }
 
+/** A nation's crest sprite, or null when it has none or there is no nation. */
+export function nationCrest(nation: string | null): string | null {
+	return nation != null ? getSpritePath("crests", nation) : null;
+}
+
 export function getSpritePath(
 	category: SpriteCategory,
 	enumValue: string,
@@ -950,9 +956,9 @@ export type DetailPlayer = PlayerInfo &
 	Pick<ResolvedPlayer, "playerId" | "label" | "color">;
 
 /**
- * One ruler's tenure on the Leaders tab: the ruler character plus the derived
+ * One ruler's tenure on the Families tab: the ruler character plus the derived
  * reign window [start, end], its length in turns, the legitimacy at each edge,
- * and the traits/ambitions held during it. Built in `LeadersTab`, consumed by
+ * and the traits/ambitions held during it. Built in `LeadersPanel`, consumed by
  * `LeaderCard`.
  */
 export type Reign = {
@@ -1298,6 +1304,124 @@ export function comparisonRowKeys(
 }
 
 // ─── Pure Functions ──────────────────────────────────────────────────
+
+/** One subject's opinion of one player, turn by turn. */
+export interface OpinionSeries {
+	playerId: number;
+	/** The subject: a FAMILY_* or RELIGION_* zType. */
+	key: string;
+	/** Sparse: only turns the save recorded, as [turn, opinion] pairs. */
+	points: [number, number][];
+}
+
+/**
+ * Per-player opinion history, the shape the save records for families and
+ * religions alike, as one series per (player, subject). Rows outside the
+ * game's turns or for a player not listed are dropped. Ordered by player as
+ * given, so a legend reads nation by nation, then by subject.
+ */
+export function opinionSeries<
+	R extends { player_xml_id: number; turn: number; opinion: number },
+>(
+	history: readonly R[],
+	keyOf: (row: R) => string,
+	players: readonly { playerId: number }[],
+	finalTurn: number,
+): OpinionSeries[] {
+	const byKey = new Map<string, OpinionSeries>();
+	const known = new Set(players.map((p) => p.playerId));
+	for (const row of history) {
+		if (!known.has(row.player_xml_id)) continue;
+		if (row.turn < 0 || row.turn > finalTurn) continue;
+		const key = keyOf(row);
+		const id = `${row.player_xml_id}|${key}`;
+		const series = byKey.get(id) ?? {
+			playerId: row.player_xml_id,
+			key,
+			points: [],
+		};
+		series.points.push([row.turn, row.opinion]);
+		byKey.set(id, series);
+	}
+	for (const series of byKey.values()) {
+		series.points.sort((a, b) => a[0] - b[0]);
+	}
+	const order = new Map(players.map((p, i) => [p.playerId, i]));
+	return [...byKey.values()].sort(
+		(a, b) =>
+			(order.get(a.playerId) ?? 0) - (order.get(b.playerId) ?? 0) ||
+			a.key.localeCompare(b.key),
+	);
+}
+
+// The crest in an opinion chart's title, sized to the title text.
+const OPINION_TITLE_CREST_SIZE = 22;
+
+/**
+ * One nation's opinion-over-time chart, the option the Families and Religion
+ * tabs share: a line per subject across the game's turns. The title names
+ * and crests the nation, since the fullscreen view shows the chart alone.
+ */
+export function opinionChartOption(
+	player: { label: string; nation: string | null },
+	subject: "family" | "religion",
+	lines: readonly {
+		name: string;
+		color: string | undefined;
+		points: [number, number][];
+	}[],
+	finalTurn: number,
+): ChartOption {
+	const crest = nationCrest(player.nation);
+	return {
+		...CHART_THEME,
+		title: {
+			...CHART_THEME.title,
+			text: `${crest != null ? "{crest|} " : ""}${player.label} — ${subject} opinion`,
+			textStyle: {
+				...CHART_THEME.title.textStyle,
+				...(crest != null
+					? { rich: { crest: crestRichStyle(crest, OPINION_TITLE_CREST_SIZE) } }
+					: {}),
+			},
+		},
+		legend: {
+			show: true,
+			bottom: 0,
+			textStyle: { color: CHART_THEME.textStyle.color, fontSize: 11 },
+		},
+		tooltip: { ...CHART_THEME.tooltip, axisPointer: TURN_AXIS_POINTER },
+		grid: { left: 56, right: 32, top: 48, bottom: 64 },
+		xAxis: {
+			type: "value",
+			name: "Turn",
+			nameLocation: "middle",
+			nameGap: 26,
+			min: 0,
+			max: finalTurn,
+			minInterval: 1,
+			splitLine: { show: false },
+		},
+		yAxis: {
+			type: "value",
+			name: "Opinion",
+			nameLocation: "middle",
+			nameGap: 38,
+		},
+		series: lines.map((line) => ({
+			name: line.name,
+			type: "line" as const,
+			data: line.points,
+			// No symbol at all rather than one that's merely hidden on the
+			// plot: the legend draws the series symbol too, and a marker
+			// punched through the middle of each swatch reads as noise when
+			// the colour of the line is the whole key.
+			symbol: "none" as const,
+			lineStyle: { width: 2 },
+			itemStyle: { color: line.color },
+		})),
+	} as ChartOption;
+}
 
 /**
  * The band a value falls in, for any of the game's opinion tables — family
@@ -1715,7 +1839,7 @@ export function createYieldChartOption(
 /**
  * Legitimacy over time, one line per player — the counterpart to
  * {@link createYieldChartOption} for the series that isn't a yield.
- * Rendered by the Leaders tab (where the dynasty explains its shape) and by
+ * Rendered by the Families tab (where the dynasty explains its shape) and by
  * the Orders tab (where it drives orders through ORDERS_PER_LEGITIMACY), so
  * both draw the same plot from one definition.
  *

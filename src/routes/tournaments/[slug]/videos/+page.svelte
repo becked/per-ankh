@@ -11,6 +11,7 @@
 	import SearchInput from "$lib/SearchInput.svelte";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import FeaturedStar from "$lib/FeaturedStar.svelte";
+	import ChevronMark from "$lib/ui/ChevronMark.svelte";
 	import Select from "$lib/ui/Select.svelte";
 	import type { SelectOption } from "$lib/ui/types";
 	import { getCivilizationColor } from "$lib/config";
@@ -245,25 +246,6 @@
 	}
 </script>
 
-{#snippet chevron(expanded: boolean)}
-	<!-- The app's disclosure affordance, as TournamentMapsPanel and
-	     MatchPopover draw it: one chevron, rotated when open. -->
-	<svg
-		xmlns="http://www.w3.org/2000/svg"
-		class="h-3.5 w-3.5 shrink-0 text-tan opacity-70 transition-transform"
-		class:rotate-90={expanded}
-		viewBox="0 0 20 20"
-		fill="currentColor"
-		aria-hidden="true"
-	>
-		<path
-			fill-rule="evenodd"
-			d="M7.21 14.77a.75.75 0 010-1.06L10.94 10 7.21 6.29a.75.75 0 111.06-1.06l4.25 4.25a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06-.02z"
-			clip-rule="evenodd"
-		/>
-	</svg>
-{/snippet}
-
 {#snippet metaCell(cell: MetaCell)}
 	{#each cell as seg, j (j)}{#if j > 0},&nbsp;{/if}{#if seg.plain}{seg.value}{:else}<b
 				class="text-tan">{seg.value}</b
@@ -437,7 +419,10 @@
 						<span
 							class="flex w-24 flex-none items-center gap-1 text-[11px] font-bold tracking-wider text-muted"
 						>
-							{@render chevron(open.has(a.match_id))}
+							<ChevronMark
+								open={open.has(a.match_id)}
+								class="h-3.5 w-3.5 shrink-0 text-tan opacity-70"
+							/>
 							{#if a.match_number != null}
 								<span>MATCH {padMatchNumber(a.match_number)}</span>
 							{/if}
@@ -575,7 +560,10 @@
 					aria-expanded={showUnattributed}
 					class="flex cursor-pointer items-center gap-1.5 text-left text-sm text-muted transition-colors hover:text-tan"
 				>
-					{@render chevron(showUnattributed)}
+					<ChevronMark
+						open={showUnattributed}
+						class="h-3.5 w-3.5 shrink-0 text-tan opacity-70"
+					/>
 					<span
 						>{data.archive.unattributed.length} video{data.archive.unattributed
 							.length === 1

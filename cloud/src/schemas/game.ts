@@ -459,6 +459,20 @@ export const MAX_MERCENARY_EVENTS = MERCENARY_OPTION_COUNT * MAX_PLAYERS;
 //         130 taken. Additive and OPTIONAL: a blob below 2.35.0 has none and
 //         indexes no mercenary_events rows, so a stored game needs a reparse,
 //         not a reindex, to gain them.
+// 2.36.0 — the Religion tab's fields: game_religions[].holy_city_xml_id
+//         (<ReligionHolyCity>, parsed before and dropped in the derive) and
+//         game_religions[].theology_history (each theology's turn and
+//         establishing player, from the THEOLOGY_ESTABLISHED permanent logs
+//         `Game.setReligionTheology` pushes, Game.cs:7055); families[].religion
+//         (<FamilyReligion>, Player.writeGameXML, Player.cs:3033); and
+//         game_details.players[].state_religion_change_count, which the
+//         parser read under a name the game never writes and so was always 0
+//         (<StateReligionChangeCount>, Player.writeGameXML, Player.cs:2508).
+//         Across test-data/saves/: 584 of 584 religions have a holy city, 292
+//         theology entries over 288 current theologies, 818 families with a
+//         religion, 45 of 312 players with a count above 1. Additive and
+//         OPTIONAL: a blob below 2.36.0 has none, so a stored game needs a
+//         reparse, not a reindex, to gain them.
 export const KNOWN_PARSER_VERSIONS = new Set([
 	"2.0.0",
 	"2.1.0",
@@ -502,13 +516,14 @@ export const KNOWN_PARSER_VERSIONS = new Set([
 	"2.33.0",
 	"2.34.0",
 	"2.35.0",
+	"2.36.0",
 ]);
 
 // The latest accepted version. Echoed back on stats responses and
 // embedded in stats cache keys so a parser bump (after the matching
 // extraction code lands) naturally orphans every old entry. Bump in
 // lockstep with the `KNOWN_PARSER_VERSIONS` addition above.
-export const CURRENT_PARSER_VERSION = "2.35.0";
+export const CURRENT_PARSER_VERSION = "2.36.0";
 
 // ----- Reusable atoms -----
 
@@ -568,6 +583,10 @@ const PlayerInfoSchema = v.object({
 	is_human: v.boolean(),
 	legitimacy: v.nullable(v.number()),
 	state_religion: v.nullable(v.string()),
+	// Added in PARSER_VERSION 2.36.0 — how many times the player adopted a
+	// state religion, for the Religion tab. `v.optional` for the same
+	// deploy-gap reason as the fields below.
+	state_religion_change_count: v.optional(v.number()),
 	// Added in PARSER_VERSION 2.5.0. `v.optional` (rather than required)
 	// tolerates the deploy gap where the Worker is updated but the frontend
 	// still emits ≤2.4.1 blobs, and keeps older R2 blobs passing if they're

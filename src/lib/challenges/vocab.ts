@@ -16,6 +16,7 @@ import {
 	cognomenName,
 	formatArchetype,
 	formatEnum,
+	religionName,
 	traitName,
 	unitName,
 } from "$lib/utils/formatting";
@@ -90,7 +91,7 @@ export const RELIGION_OPTIONS: SelectOption[] = [
 			"RELIGION_HINDUISM",
 			"RELIGION_ATENISM",
 		],
-		(r) => formatEnum(r, "RELIGION_"),
+		religionName,
 	),
 ];
 

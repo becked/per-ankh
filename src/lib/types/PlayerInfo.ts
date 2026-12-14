@@ -19,6 +19,13 @@ export type PlayerInfo = {
 	is_human: boolean;
 	legitimacy: number | null;
 	state_religion: string | null;
+	// How many times the player has adopted a state religion, from
+	// <StateReligionChangeCount>, which `Player.writeGameXML` writes
+	// (`Player.cs:2508`). `Player.makeStateReligion` (`Player.cs:7951`)
+	// increments it on every adoption, the first included, so a player with a
+	// state religion has at least 1. Added in PARSER_VERSION 2.36.0;
+	// `undefined` means the blob predates the field.
+	state_religion_change_count?: number;
 	// The player's PROSPERITY tier (`DIFFICULTY_*`) — the setting Old World
 	// renamed and whose internal enum kept the old word. Not the headline
 	// "Difficulty", which is the `DIFFICULTYMODE_*` preset this is one

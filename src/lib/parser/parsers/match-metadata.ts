@@ -15,6 +15,7 @@ import {
 	optInt,
 	optStr,
 	parseIndexList,
+	parseNameKeyedStrMap,
 	parsePositionalList,
 	requireStr,
 } from "../parse-xml.js";
@@ -216,20 +217,11 @@ function parseMapOptions(
 ): Record<string, string | boolean> {
 	const out: Record<string, string | boolean> = {};
 
-	const multi = root.MapMultiOptions;
-	if (isElement(multi)) {
-		for (const [opt, value] of getElementChildren(multi)) {
-			if (typeof value === "string" && value !== "") out[opt] = value;
-		}
+	for (const [opt, value] of parseNameKeyedStrMap(root.MapMultiOptions)) {
+		out[opt] = value;
 	}
-
-	const single = root.MapSingleOptions;
-	if (isElement(single)) {
-		for (const [opt, value] of getElementChildren(single)) {
-			if (typeof value === "string" && value !== "") {
-				out[opt] = Number(value) !== 0;
-			}
-		}
+	for (const [opt, value] of parseNameKeyedStrMap(root.MapSingleOptions)) {
+		out[opt] = Number(value) !== 0;
 	}
 
 	return out;
@@ -307,13 +299,7 @@ function parseSetupParameters(
 function parseOccurrenceLevels(
 	root: Record<string, unknown>,
 ): Record<string, string> {
-	const out: Record<string, string> = {};
-	const node = root.OccurrenceLevels;
-	if (!isElement(node)) return out;
-	for (const [cls, level] of getElementChildren(node)) {
-		if (typeof level === "string" && level !== "") out[cls] = level;
-	}
-	return out;
+	return Object.fromEntries(parseNameKeyedStrMap(root.OccurrenceLevels));
 }
 
 // ---------- Game options ----------

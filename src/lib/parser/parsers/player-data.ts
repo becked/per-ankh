@@ -10,6 +10,7 @@ import {
 	isElement,
 	optInt,
 	optStr,
+	parseNameKeyedStrMap,
 	requireInt,
 } from "../parse-xml.js";
 
@@ -405,12 +406,7 @@ export function parsePlayerGoals(root: Record<string, unknown>): PlayerGoal[] {
  * (no spaces), all string values, keys ASCII-sorted.
  */
 function serializeGoalStats(node: unknown): string | null {
-	if (!isElement(node)) return null;
-	const stats: Record<string, string> = {};
-	for (const [statName, statValue] of getElementChildren(node)) {
-		if (typeof statValue !== "string" || statValue === "") continue;
-		stats[statName] = statValue;
-	}
+	const stats = Object.fromEntries(parseNameKeyedStrMap(node));
 	const keys = Object.keys(stats);
 	if (keys.length === 0) return null;
 	// Replacer-array second arg gates the keys AND fixes their order. For

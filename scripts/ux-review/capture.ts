@@ -51,10 +51,6 @@ export const DEFAULT_BREAKPOINT_ID = "desktop";
 
 interface GameTab {
 	label: string;
-	// Triggers GameDetailView renders conditionally. Their absence is a fact
-	// about the game, not a capture failure, so they're skipped rather than
-	// recorded as an error.
-	optional?: boolean;
 }
 
 // Game-detail tabs in nav order, mirroring GAME_TABS in
@@ -67,8 +63,6 @@ interface GameTab {
 const GAME_TABS: GameTab[] = [
 	{ label: "Overview" },
 	{ label: "Events" },
-	// Gated on hasLeaders — a blob has rulers only from OW 2.8.0 on.
-	{ label: "Leaders", optional: true },
 	{ label: "Laws" },
 	{ label: "Techs" },
 	{ label: "Orders" },
@@ -78,6 +72,7 @@ const GAME_TABS: GameTab[] = [
 	{ label: "Economy" },
 	{ label: "Wonders" },
 	{ label: "Families" },
+	{ label: "Religion" },
 	{ label: "Specialists" },
 	{ label: "Settings" },
 ];
@@ -88,14 +83,14 @@ const GAME_TABS: GameTab[] = [
 // Videos need the profile to have a tournament or a channel, and Suggested is
 // the owner's own.
 //
-// `optional` is GAME_TABS' flag for GAME_TABS' reason — a profile without
-// screenshots or achievements, or a visitor's view of one without a published
-// guide, is a fact about that user, not a capture failure. It matters more
-// here than a skip usually would: profile-load falls a stale ?tab=screenshots,
-// ?tab=guides or ?tab=achievements back to the default tab, so without the
-// check the shot would be a second copy of Overview filed under that tab's
-// name. The owner pass always has Guides, since it is where the owner starts
-// one.
+// `optional` marks a tab a user can lack: a profile without screenshots or
+// achievements, or a visitor's view of one without a published guide. That
+// absence is a fact about the user, not a capture failure, so the tab is
+// skipped rather than recorded as an error. The check matters because
+// profile-load falls a stale ?tab=screenshots, ?tab=guides or
+// ?tab=achievements back to the default tab, so without it the shot would be
+// a second copy of Overview filed under that tab's name. The owner pass
+// always has Guides, since it is where the owner starts one.
 const USER_TABS: { label: string; param: string; optional?: boolean }[] = [
 	{ label: "Overview", param: "overview" },
 	{ label: "Games", param: "games" },
@@ -339,11 +334,10 @@ async function captureGameDetail(
 	}
 
 	const recs: CaptureRecord[] = [];
-	for (const { label, optional } of GAME_TABS) {
+	for (const { label } of GAME_TABS) {
 		const id = `${pass}__game-detail__${slug(label)}`;
 		const tab = page.getByRole("tab", { name: label, exact: true });
 		if ((await tab.count()) === 0) {
-			if (optional) continue;
 			recs.push({
 				...base,
 				id,

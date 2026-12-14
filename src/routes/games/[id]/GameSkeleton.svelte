@@ -57,7 +57,7 @@
 					<div
 						class="divide-y divide-black overflow-hidden rounded-lg bg-surface"
 					>
-						{#each Array.from({ length: 13 }, (_, i) => i) as i (i)}
+						{#each Array.from({ length: 14 }, (_, i) => i) as i (i)}
 							<div class="h-11"></div>
 						{/each}
 					</div>

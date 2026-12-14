@@ -11,8 +11,8 @@
 	import MapChrome from "$lib/game-detail/MapChrome.svelte";
 	import UnitPopover from "$lib/game-detail/UnitPopover.svelte";
 	import {
+		GAME_TABS,
 		GameTabState,
-		gameTabs,
 		resolveTabId,
 		setGameTabState,
 		type GameTabId,
@@ -266,7 +266,6 @@
 	// left.
 	setGameTabState(new GameTabState(() => game));
 
-	const tabs = $derived(gameTabs(game));
 	// The lightbox's tab stays set while the lightbox animates closed, and
 	// clears once it has.
 	let lightboxTab = $state<GameTabId | null>(null);
@@ -279,13 +278,12 @@
 	let lightboxOpen = $state(false);
 	let lightboxDialog = $state<HTMLDialogElement | null>(null);
 	const lightboxLabel = $derived(
-		tabs.find((tab) => tab.id === lightboxTab)?.label,
+		GAME_TABS.find((tab) => tab.id === lightboxTab)?.label,
 	);
 
-	// Only a tab this game has: a hash can name one it doesn't (#leaders on a
-	// game with no rulers), or no tab at all.
+	// Only a real tab: a hash can name no tab at all.
 	function openLightbox(id: string, openAtYield: string | null = null) {
-		const tab = tabs.find((t) => t.id === resolveTabId(id));
+		const tab = GAME_TABS.find((t) => t.id === resolveTabId(id));
 		if (!tab) return;
 		lightboxTab = tab.id;
 		lightboxYield = openAtYield;

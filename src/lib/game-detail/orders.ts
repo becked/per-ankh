@@ -51,7 +51,7 @@ export interface EndBreakdown {
 	total: number;
 }
 
-// The dynasty's own label form: the ruler as the Leaders tab titles them,
+// The dynasty's own label form: the ruler as the Families tab titles them,
 // "Name the Cognomen" — an itemization row names a ruler in one line, where
 // LeaderCard has two elements to style. The xml_id stands in for a ruler the
 // save left unnamed, so the row still points at someone.

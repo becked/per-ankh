@@ -70,7 +70,11 @@ import {
 import type { EventLog } from "../../../src/lib/types/EventLog";
 import type { GameReligion } from "../../../src/lib/types/GameReligion";
 import { nationName, playerLabels } from "../../../src/lib/utils/formatting";
-import { CLAUSE_END, escapeRegExp } from "../../../src/lib/utils/regex";
+import {
+	CLAUSE_END,
+	LINKED_PLAYER,
+	escapeRegExp,
+} from "../../../src/lib/utils/regex";
 import {
 	winningSeats,
 	type RosterSeat,
@@ -324,8 +328,8 @@ const LOGGED_TO_EVERY_PLAYER: ReadonlySet<string> = new Set([
 
 // The links a row carries, as a game build writes them: 7 of the 58 two-human
 // saves in test-data/saves/ write HELP_PLAYER and HELP_RELIGION where the rest
-// write HELP_SELECT_PLAYER and HELP_SELECT_RELIGION.
-const LINKED_PLAYER = /HELP_(?:SELECT_)?PLAYER,(\d+)\b/;
+// write HELP_SELECT_PLAYER and HELP_SELECT_RELIGION. LINKED_PLAYER is shared
+// with the parser ($lib/utils/regex).
 const LINKED_RELIGION = /HELP_(?:SELECT_)?RELIGION,(\w+)/;
 // Every player link in a text, for betweenSides.
 const PLAYER_LINK = new RegExp(LINKED_PLAYER.source, "g");

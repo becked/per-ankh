@@ -1,7 +1,7 @@
 // The tabs of a game's analysis, shared by the two views that show them: the
 // analyst view's tab strip (/games/[id]) and the map view's menu icons and
 // lightboxes (/games/[id]/map). GameTab renders one tab by its id; this module
-// holds which tabs a game has, and the state they keep across tabs.
+// holds the list of tabs, and the state they keep across tabs.
 import { getContext, setContext } from "svelte";
 import type { FullGameData } from "$lib/parser/types";
 import {
@@ -18,7 +18,6 @@ import type { SpriteCategory, TimelineCategory } from "./helpers";
 export type GameTabId =
 	| "overview"
 	| "events"
-	| "leaders"
 	| "laws"
 	| "techs"
 	| "orders"
@@ -28,6 +27,7 @@ export type GameTabId =
 	| "economy"
 	| "wonders"
 	| "families"
+	| "religion"
 	| "specialists"
 	| "settings";
 
@@ -36,18 +36,10 @@ type GameTabEntry = {
 	label: string;
 	// The map view's menu icon for the tab, a baked sprite.
 	icon: { category: SpriteCategory; value: string };
-	// For a tab some games have nothing for: it shows only when this passes.
-	gate?: (game: FullGameData) => boolean;
 };
 
-// The Leaders tab only appears when the blob has rulers — pre-2.8.0 games
-// have none. `characters` is absent from blobs parsed before it existed.
-function hasLeaders(game: FullGameData): boolean {
-	return (game.characters ?? []).some((c) => c.became_leader_turn != null);
-}
-
 // In display order.
-const GAME_TABS: GameTabEntry[] = [
+export const GAME_TABS: GameTabEntry[] = [
 	{
 		id: "overview",
 		label: "Overview",
@@ -59,12 +51,6 @@ const GAME_TABS: GameTabEntry[] = [
 		id: "events",
 		label: "Events",
 		icon: { category: "icons", value: "REPLAY" },
-	},
-	{
-		id: "leaders",
-		label: "Leaders",
-		icon: { category: "icons", value: "CHARACTERS" },
-		gate: hasLeaders,
 	},
 	{
 		id: "laws",
@@ -112,6 +98,11 @@ const GAME_TABS: GameTabEntry[] = [
 		icon: { category: "icons", value: "RELATIONSHIPS" },
 	},
 	{
+		id: "religion",
+		label: "Religion",
+		icon: { category: "religions", value: "RELIGION_FOUNDED" },
+	},
+	{
 		id: "specialists",
 		label: "Specialists",
 		icon: { category: "specialists", value: "SPECIALIST_PHILOSOPHER" },
@@ -123,15 +114,15 @@ const GAME_TABS: GameTabEntry[] = [
 	},
 ];
 
-// The tabs this game has, in display order.
-export function gameTabs(game: FullGameData): GameTabEntry[] {
-	return GAME_TABS.filter((tab) => tab.gate?.(game) ?? true);
-}
-
-// Tabs that have been renamed, so links shared before the rename still land
-// somewhere. A hash with no matching tab renders an empty tab pane, and
-// #improvements has been a shareable link for as long as the tab existed.
-const RENAMED_TABS: Record<string, GameTabId> = { improvements: "economy" };
+// Tabs that have been renamed or folded into another, so links shared before
+// the change still land somewhere. A hash with no matching tab renders an
+// empty tab pane, and #improvements and #leaders were shareable links for as
+// long as their tabs existed. The Leaders tab's content now opens the
+// Families tab.
+const RENAMED_TABS: Record<string, GameTabId> = {
+	improvements: "economy",
+	leaders: "families",
+};
 
 // The tab a hash names, following renames.
 export function resolveTabId(id: string): string {

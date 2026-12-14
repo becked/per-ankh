@@ -17,6 +17,7 @@ import {
 	formatEnum,
 	nationName,
 	plural,
+	religionName,
 	traitName,
 	unitName,
 } from "$lib/utils/formatting";
@@ -116,9 +117,7 @@ export function describeObjective(o: Objective): string {
 		}
 		case "religion": {
 			const name =
-				o.target === ANY_RELIGION
-					? "a religion"
-					: formatEnum(o.target, "RELIGION_");
+				o.target === ANY_RELIGION ? "a religion" : religionName(o.target);
 			const parts: string[] = [];
 			if (o.state_religion) parts.push("adopt it as state religion");
 			if (o.min_theology_tier !== undefined)

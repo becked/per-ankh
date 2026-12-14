@@ -3,14 +3,15 @@
 // Families have no XML ID — they're identified by name (e.g. "FAMILY_FABIUS").
 // Per-player family state is encoded as three sibling elements on each Player:
 // FamilyHeadID, FamilySeatCityID, FamilyTurnsNoLeader. The global FamilyClass
-// element maps family names to their class (e.g. FAMILYCLASS_CHAMPIONS).
+// element maps family names to their class (e.g. FAMILYCLASS_CHAMPIONS). Each
+// Player's FamilyReligion names the religion a family follows.
 
 import {
 	asArray,
 	findDescendant,
-	getElementChildren,
 	isElement,
 	parseNameKeyedIntMap,
+	parseNameKeyedStrMap,
 	requireInt,
 } from "../parse-xml.js";
 
@@ -21,6 +22,7 @@ export interface Family {
 	headCharacterXmlId: number | null;
 	seatCityXmlId: number | null;
 	turnsWithoutLeader: number;
+	religion: string | null;
 }
 
 export function parseFamilies(root: Record<string, unknown>): Family[] {
@@ -34,6 +36,7 @@ export function parseFamilies(root: Record<string, unknown>): Family[] {
 		const heads = parseNameKeyedIntMap(player.FamilyHeadID);
 		const seats = parseNameKeyedIntMap(player.FamilySeatCityID);
 		const turnsNoLeader = parseNameKeyedIntMap(player.FamilyTurnsNoLeader);
+		const religions = parseNameKeyedStrMap(player.FamilyReligion);
 
 		const playerFamilies = new Set<string>([
 			...heads.keys(),
@@ -49,6 +52,7 @@ export function parseFamilies(root: Record<string, unknown>): Family[] {
 				headCharacterXmlId: heads.get(familyName) ?? null,
 				seatCityXmlId: seats.get(familyName) ?? null,
 				turnsWithoutLeader: turnsNoLeader.get(familyName) ?? 0,
+				religion: religions.get(familyName) ?? null,
 			});
 		}
 	}
@@ -66,16 +70,7 @@ export function parseFamilies(root: Record<string, unknown>): Family[] {
 function parseFamilyClasses(
 	root: Record<string, unknown>,
 ): Map<string, string> {
-	const classes = new Map<string, string>();
-	const classNode = findDescendant(root, "FamilyClass");
-	if (!isElement(classNode)) return classes;
-
-	for (const [familyName, value] of getElementChildren(classNode)) {
-		if (typeof value === "string" && value !== "") {
-			classes.set(familyName, value);
-		}
-	}
-	return classes;
+	return parseNameKeyedStrMap(findDescendant(root, "FamilyClass"));
 }
 
 export function familyToRow(f: Family): Record<string, unknown> {
@@ -86,5 +81,6 @@ export function familyToRow(f: Family): Record<string, unknown> {
 		head_character_xml_id: f.headCharacterXmlId,
 		seat_city_xml_id: f.seatCityXmlId,
 		turns_without_leader: f.turnsWithoutLeader,
+		religion: f.religion,
 	};
 }

@@ -22,6 +22,7 @@
 		cityName as cityDisplayName,
 		formatEnum,
 		nationName,
+		religionName,
 		turnCount,
 		unitName,
 	} from "$lib/utils/formatting";
@@ -666,9 +667,9 @@
 										category="religions"
 										value={religion}
 										size={14}
-										alt={formatEnum(religion, "RELIGION_")}
+										alt={religionName(religion)}
 									/>
-									{formatEnum(religion, "RELIGION_")}
+									{religionName(religion)}
 								</span>
 							{/each}
 						</dd>

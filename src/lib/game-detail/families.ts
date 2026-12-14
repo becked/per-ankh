@@ -12,7 +12,7 @@
 
 import { FAMILY_OPINION_BANDS } from "$lib/generated/family-opinion";
 import type { FamilyOpinionEntry } from "$lib/parser/types";
-import { opinionBand, type DetailPlayer } from "./helpers";
+import { opinionBand, opinionSeries, type DetailPlayer } from "./helpers";
 
 /** One family's standing with its player, turn by turn. */
 export interface FamilyOpinionSeries {
@@ -38,30 +38,12 @@ export function familyOpinionSeries(
 	players: DetailPlayer[],
 	finalTurn: number,
 ): FamilyOpinionSeries[] {
-	const byKey = new Map<string, FamilyOpinionSeries>();
-	const known = new Set(players.map((p) => p.playerId));
-	for (const row of history) {
-		if (!known.has(row.player_xml_id)) continue;
-		if (row.turn < 0 || row.turn > finalTurn) continue;
-		const key = `${row.player_xml_id}|${row.family_name}`;
-		const series = byKey.get(key) ?? {
-			playerId: row.player_xml_id,
-			family: row.family_name,
-			points: [],
-		};
-		series.points.push([row.turn, row.opinion]);
-		byKey.set(key, series);
-	}
-	for (const series of byKey.values()) {
-		series.points.sort((a, b) => a[0] - b[0]);
-	}
-	// Player order first (so a legend reads nation by nation), then family.
-	const order = new Map(players.map((p, i) => [p.playerId, i]));
-	return [...byKey.values()].sort(
-		(a, b) =>
-			(order.get(a.playerId) ?? 0) - (order.get(b.playerId) ?? 0) ||
-			a.family.localeCompare(b.family),
-	);
+	return opinionSeries(
+		history,
+		(row) => row.family_name,
+		players,
+		finalTurn,
+	).map(({ playerId, key, points }) => ({ playerId, family: key, points }));
 }
 
 /** How a nation's — or one of its families' — turns fell across the bands. */

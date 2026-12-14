@@ -5,6 +5,7 @@
 	// summary row, the momentum chart of a two-human game with its written
 	// summary, then one row per tab. A row opens its tab full screen, as a
 	// shallow-routed history entry, so the browser's Back closes it.
+	import { untrack } from "svelte";
 	import { Dialog, Tabs } from "bits-ui";
 	import { pushState, replaceState } from "$app/navigation";
 	import { page } from "$app/state";
@@ -18,8 +19,8 @@
 	import GameTab from "./GameTab.svelte";
 	import { gameSeatIds, resolveGamePlayers } from "./helpers";
 	import {
+		GAME_TABS,
 		GameTabState,
-		gameTabs,
 		resolveTabId,
 		setGameTabState,
 		type GameTabId,
@@ -34,7 +35,6 @@
 		$props();
 
 	const gameDetails = $derived(game.game_details);
-	const tabs = $derived(gameTabs(game));
 
 	// ─── Persistent UI state ──────────────────────────────────────────
 	setGameTabState(new GameTabState(() => game));
@@ -52,8 +52,10 @@
 	$effect(() => {
 		const fromHash = window.location.hash.replace(/^#/, "");
 		if (fromHash) {
-			activeTab = resolveTabId(fromHash);
-			linkedTab = activeTab;
+			untrack(() => {
+				activeTab = resolveTabId(fromHash);
+				linkedTab = activeTab;
+			});
 		}
 	});
 	$effect(() => {
@@ -78,7 +80,7 @@
 		(page.state as { gameTab?: string }).gameTab ?? null,
 	);
 	const openTabId = $derived(phone ? (pushedTab ?? linkedTab) : null);
-	const openTab = $derived(tabs.find((t) => t.id === openTabId) ?? null);
+	const openTab = $derived(GAME_TABS.find((t) => t.id === openTabId) ?? null);
 
 	function openPhoneTab(id: GameTabId): void {
 		activeTab = id;
@@ -286,7 +288,7 @@
 		class="divide-y divide-black overflow-hidden rounded-lg bg-surface"
 		aria-label="Analysis"
 	>
-		{#each tabs as tab (tab.id)}
+		{#each GAME_TABS as tab (tab.id)}
 			<button
 				type="button"
 				class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-bold text-tan transition-colors hover:bg-surface-hover"
@@ -344,14 +346,14 @@
 	<Tabs.Root bind:value={activeTab}>
 		<!-- Tab Navigation -->
 		<Tabs.List class={TAB_BAR_CLASS}>
-			{#each tabs as tab (tab.id)}
+			{#each GAME_TABS as tab (tab.id)}
 				<Tabs.Trigger value={tab.id} class={TAB_TRIGGER_CLASS}
 					>{tab.label}</Tabs.Trigger
 				>
 			{/each}
 		</Tabs.List>
 
-		{#each tabs as tab (tab.id)}
+		{#each GAME_TABS as tab (tab.id)}
 			<!-- A size container, so a tab's grid adds columns from the width it
 		     actually has (`@wide:`): only the full track of a wide display
 		     gives it that much. -->

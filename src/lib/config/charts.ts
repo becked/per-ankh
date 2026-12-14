@@ -283,3 +283,11 @@ export const TURN_AXIS_POINTER = {
 			turnLabel(Math.round(Number(value))),
 	},
 };
+
+/**
+ * A rich text style that draws one crest inline in a chart label or title.
+ * Keyed per label, since every label carries a different image.
+ */
+export function crestRichStyle(url: string, size: number): object {
+	return { height: size, width: size, backgroundColor: { image: url } };
+}

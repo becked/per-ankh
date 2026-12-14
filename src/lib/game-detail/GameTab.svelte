@@ -37,7 +37,6 @@
 	// branch below. Reading them one tab at a time, rather than through a single
 	// shared component type, is what keeps each branch's props type-checked.
 	const EventsTab = $derived(LAZY_TABS.events.value);
-	const LeadersTab = $derived(LAZY_TABS.leaders.value);
 	const LawsTab = $derived(LAZY_TABS.laws.value);
 	const TechsTab = $derived(LAZY_TABS.techs.value);
 	const OrdersTab = $derived(LAZY_TABS.orders.value);
@@ -47,6 +46,7 @@
 	const EconomyTab = $derived(LAZY_TABS.economy.value);
 	const WondersTab = $derived(LAZY_TABS.wonders.value);
 	const FamiliesTab = $derived(LAZY_TABS.families.value);
+	const ReligionTab = $derived(LAZY_TABS.religion.value);
 	const SpecialistsTab = $derived(LAZY_TABS.specialists.value);
 	const SettingsTab = $derived(LAZY_TABS.settings.value);
 
@@ -71,6 +71,7 @@
 	const yieldPrices = $derived(game.yield_price_history ?? []);
 	const playerResources = $derived(game.player_resources ?? []);
 	const familyOpinionHistory = $derived(game.family_opinion_history ?? []);
+	const religionOpinionHistory = $derived(game.religion_opinion_history ?? []);
 	const projectsProduced = $derived(game.projects_produced ?? []);
 	const mercenaryEvents = $derived(game.mercenary_events ?? []);
 
@@ -195,16 +196,6 @@
 		bind:tableState={tabState.tables.events}
 		bind:pinsTableState={tabState.tables.pins}
 	/>
-{:else if tab === "leaders" && LeadersTab}
-	<LeadersTab
-		{characters}
-		{characterTraits}
-		{playerGoals}
-		playerHistory={game.player_history}
-		players={resolvedPlayers}
-		gameDetails={game.game_details}
-		bind:legitimacyChartFilter={tabState.chartFilters.legitimacy}
-	/>
 {:else if tab === "laws" && LawsTab}
 	<LawsTab
 		players={resolvedPlayers}
@@ -308,6 +299,22 @@
 		{families}
 		{familyOpinionHistory}
 		{units}
+		{characters}
+		{characterTraits}
+		{playerGoals}
+		playerHistory={game.player_history}
+		totalTurns={game.game_details.total_turns}
+		leadPlayerId={leadId}
+		bind:legitimacyChartFilter={tabState.chartFilters.legitimacy}
+	/>
+{:else if tab === "religion" && ReligionTab}
+	<ReligionTab
+		players={resolvedPlayers}
+		gameReligions={game.game_religions}
+		cityStatistics={game.city_statistics}
+		{characters}
+		{families}
+		{religionOpinionHistory}
 		totalTurns={game.game_details.total_turns}
 		leadPlayerId={leadId}
 	/>
