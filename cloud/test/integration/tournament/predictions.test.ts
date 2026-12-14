@@ -14,6 +14,7 @@ import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import {
 	makeTournament,
 	makeUser,
+	reportMatch,
 	type TestTournament,
 	type TestUser,
 } from "../../helpers/builders";
@@ -69,7 +70,7 @@ async function setup(): Promise<Fixture> {
 	);
 	for (const m of await t.matches()) {
 		if (m.status === "bye") continue;
-		await report(t, m.match_id, m.slot_a_id);
+		await reportMatch(t, m.match_id, m.slot_a_id);
 	}
 	await expectOk(
 		await request.post({
@@ -89,16 +90,6 @@ async function championshipMatches(
 	)!;
 	return (await t.matches()).filter(
 		(m) => m.round_id === round.round_id && m.status !== "bye",
-	);
-}
-
-async function report(t: TestTournament, matchId: string, winner: string) {
-	await expectOk(
-		await request.patch({
-			path: `/v1/tournaments/${t.tournamentId}/matches/${matchId}`,
-			as: t.admin,
-			body: { winner_slot_id: winner, status: "complete" },
-		}),
 	);
 }
 
@@ -184,7 +175,7 @@ describe("championship predictions", () => {
 			can_pick: false,
 		});
 
-		await report(t, m.match_id, m.slot_a_id);
+		await reportMatch(t, m.match_id, m.slot_a_id);
 		const after = await read(t, alice);
 		expect(after.round_points).toEqual([8, 16]);
 		expect(entry(after, m.match_id)).toMatchObject({
@@ -268,7 +259,7 @@ describe("championship predictions", () => {
 		const { t, semis } = await setup();
 		const [m] = semis;
 		const alice = await makeUser();
-		await report(t, m.match_id, m.slot_a_id);
+		await reportMatch(t, m.match_id, m.slot_a_id);
 		await expectOk(
 			await request.patch({
 				path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
@@ -335,8 +326,8 @@ describe("championship predictions", () => {
 			my_pick: { slot_id: s1.slot_a_id, outcome: "pending" },
 		});
 
-		await report(t, s1.match_id, s1.slot_a_id);
-		await report(t, s2.match_id, s2.slot_b_id!);
+		await reportMatch(t, s1.match_id, s1.slot_a_id);
+		await reportMatch(t, s2.match_id, s2.slot_b_id!);
 		await expectErrorCode(await pickChampion(t, alice, s2.slot_b_id!), {
 			status: 409,
 			code: "PREDICTION_LOCKED",
@@ -345,7 +336,7 @@ describe("championship predictions", () => {
 
 		const [final] = await championshipMatches(t, 2);
 		expect(entry(await read(t, alice), final.match_id).points).toBe(16);
-		await report(t, final.match_id, s1.slot_a_id);
+		await reportMatch(t, final.match_id, s1.slot_a_id);
 
 		const body = await read(t, alice);
 		expect(body.champion).toMatchObject({
@@ -371,10 +362,10 @@ describe("championship predictions", () => {
 			my_pick: { outcome: "void" },
 		});
 
-		await report(t, s1.match_id, s1.slot_a_id);
-		await report(t, s2.match_id, s2.slot_a_id);
+		await reportMatch(t, s1.match_id, s1.slot_a_id);
+		await reportMatch(t, s2.match_id, s2.slot_a_id);
 		const [final] = await championshipMatches(t, 2);
-		await report(t, final.match_id, s1.slot_a_id);
+		await reportMatch(t, final.match_id, s1.slot_a_id);
 
 		expect((await read(t, alice)).champion).toMatchObject({
 			pick_count: 0,

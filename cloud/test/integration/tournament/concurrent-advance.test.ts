@@ -25,6 +25,7 @@ import {
 	makeChampionship,
 	makeChampionshipAtSemifinal1,
 	makeTournament,
+	reportMatch,
 	type TestTournament,
 } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
@@ -47,21 +48,6 @@ beforeAll(async () => {
 // won't catch it either.
 const handlerEnv = { ...env, EVENTS_DB: env.SHARE_DB };
 
-async function reportMatch(
-	tournamentId: string,
-	matchId: string,
-	winnerSlotId: string,
-	as: { sessionToken: string },
-): Promise<void> {
-	await expectOk(
-		await request.patch({
-			path: `/v1/tournaments/${tournamentId}/matches/${matchId}`,
-			as,
-			body: { winner_slot_id: winnerSlotId, status: "complete" },
-		}),
-	);
-}
-
 describe("idempotent auto-advance (parallel last-match reports)", () => {
 	it("re-running advance after a swiss round closes does not generate a duplicate next round", async () => {
 		const t = await makeTournament({
@@ -81,7 +67,7 @@ describe("idempotent auto-advance (parallel last-match reports)", () => {
 		// Report every division-A match; the last one's report fires advance,
 		// closing round 1 and generating round 2 for division A.
 		for (const m of aMatches) {
-			await reportMatch(t.tournamentId, m.match_id, m.slot_a_id, t.admin);
+			await reportMatch(t, m.match_id, m.slot_a_id);
 		}
 		const lastMatch = aMatches[aMatches.length - 1];
 
@@ -127,7 +113,7 @@ describe("idempotent auto-advance (parallel last-match reports)", () => {
 		);
 		for (const m of await t.matches()) {
 			if (m.status === "bye") continue;
-			await reportMatch(t.tournamentId, m.match_id, m.slot_a_id, t.admin);
+			await reportMatch(t, m.match_id, m.slot_a_id);
 		}
 		await expectOk(
 			await request.post({
@@ -143,7 +129,7 @@ describe("idempotent auto-advance (parallel last-match reports)", () => {
 		for (const m of (await t.matches()).filter(
 			(m) => m.round_id === champR1.round_id,
 		)) {
-			await reportMatch(t.tournamentId, m.match_id, m.slot_a_id, t.admin);
+			await reportMatch(t, m.match_id, m.slot_a_id);
 		}
 
 		const champR2 = (await t.rounds()).find(
@@ -156,7 +142,7 @@ describe("idempotent auto-advance (parallel last-match reports)", () => {
 		const final = finals[0];
 
 		// Report the final → tournament completes.
-		await reportMatch(t.tournamentId, final.match_id, final.slot_a_id, t.admin);
+		await reportMatch(t, final.match_id, final.slot_a_id);
 		expect((await t.refresh()).status).toBe("complete");
 		const roundCountBefore = (await t.rounds()).length;
 
@@ -269,7 +255,7 @@ describe("idempotent auto-advance (parallel last-match reports)", () => {
 
 	it("leaves the edit unwritten when the fed match it did not read is reported", async () => {
 		const { t, qf1, sf1 } = await makeChampionshipAtSemifinal1();
-		await reportMatch(t.tournamentId, sf1.match_id, sf1.slot_a_id, t.admin);
+		await reportMatch(t, sf1.match_id, sf1.slot_a_id);
 
 		const results = await flipWinnerBatch(t, qf1);
 

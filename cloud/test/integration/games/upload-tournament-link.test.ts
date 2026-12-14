@@ -12,6 +12,7 @@ import {
 	makeChampionshipAtSemifinal1,
 	makeTournament,
 	makeUser,
+	reportMatch,
 	type TestTournament,
 } from "../../helpers/builders";
 import { postMultipart, request } from "../../helpers/requests";
@@ -665,13 +666,7 @@ describe("admin observer upload to a reported championship match (#488)", () => 
 
 	it("rejects 409 DOWNSTREAM_BLOCKED when the new winner would unseat a reported fed match", async () => {
 		const { t, qf1, sf1 } = await makeChampionshipAtSemifinal1();
-		await expectOk(
-			await request.patch({
-				path: `/v1/tournaments/${t.tournamentId}/matches/${sf1.match_id}`,
-				as: t.admin,
-				body: { winner_slot_id: sf1.slot_a_id, status: "complete" },
-			}),
-		);
+		await reportMatch(t, sf1.match_id, sf1.slot_a_id);
 
 		await expectErrorCode(await uploadSlotBWin(t, qf1.match_id), {
 			status: 409,

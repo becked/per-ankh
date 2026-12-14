@@ -398,13 +398,7 @@ export async function makeChampionship(
 	);
 	for (const m of await t.matches()) {
 		if (m.status !== "pending") continue;
-		await expectOk(
-			await request.patch({
-				path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
-				as: t.admin,
-				body: { winner_slot_id: m.slot_a_id, status: "complete" },
-			}),
-		);
+		await reportMatch(t, m.match_id, m.slot_a_id);
 	}
 	const seedOrder = [...t.slotsByDivision.A, ...t.slotsByDivision.B]
 		.slice(0, opts.qualifiers)
@@ -435,22 +429,31 @@ export async function championshipMatchAt(
 	);
 }
 
-// Reports the championship match at (round, match_index) as won by slot_a,
-// through the admin result edit. Returns the match as it was before the
-// report.
+// Reports a match as complete with the given winner, through the admin
+// result edit.
+export async function reportMatch(
+	t: TestTournament,
+	matchId: string,
+	winnerSlotId: string,
+): Promise<void> {
+	await expectOk(
+		await request.patch({
+			path: `/v1/tournaments/${t.tournamentId}/matches/${matchId}`,
+			as: t.admin,
+			body: { winner_slot_id: winnerSlotId, status: "complete" },
+		}),
+	);
+}
+
+// Reports the championship match at (round, match_index) as won by slot_a.
+// Returns the match as it was before the report.
 export async function reportChampionshipMatch(
 	t: TestTournament,
 	roundNumber: number,
 	matchIndex: number,
 ): Promise<MatchRow> {
 	const m = (await championshipMatchAt(t, roundNumber, matchIndex))!;
-	await expectOk(
-		await request.patch({
-			path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
-			as: t.admin,
-			body: { winner_slot_id: m.slot_a_id, status: "complete" },
-		}),
-	);
+	await reportMatch(t, m.match_id, m.slot_a_id);
 	return m;
 }
 

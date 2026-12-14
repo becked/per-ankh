@@ -16,6 +16,7 @@ import {
 	makeChampionshipAtSemifinal1,
 	makeTournament,
 	makeUser,
+	reportMatch,
 	type TestTournament,
 } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
@@ -254,19 +255,6 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 			});
 		}
 
-		async function report(
-			t: TestTournament,
-			match: MatchRow,
-			winnerSlotId: string,
-		): Promise<void> {
-			await expectOk(
-				await patchMatch(t, match, {
-					winner_slot_id: winnerSlotId,
-					status: "complete",
-				}),
-			);
-		}
-
 		it("replaces the pending fed match when the winner flips", async () => {
 			const { t, qf1, qf2, sf1 } = await makeChampionshipAtSemifinal1();
 			expect([sf1.slot_a_id, sf1.slot_b_id]).toEqual([
@@ -274,7 +262,7 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 				qf2.slot_a_id,
 			]);
 
-			await report(t, qf1, qf1.slot_b_id!);
+			await reportMatch(t, qf1.match_id, qf1.slot_b_id!);
 
 			const rebuilt = (await championshipMatchAt(t, 2, 1))!;
 			expect(rebuilt.match_id).not.toBe(sf1.match_id);
@@ -314,7 +302,7 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 				).bind(sf1.match_id, fan.userId, t.tournamentId, sf1.slot_a_id),
 			]);
 
-			await report(t, qf1, qf1.slot_b_id!);
+			await reportMatch(t, qf1.match_id, qf1.slot_b_id!);
 
 			for (const table of [
 				"tournament_match_casters",
@@ -331,7 +319,7 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 
 		it("refuses a winner flip or a revert once the fed match is reported", async () => {
 			const { t, qf1, sf1 } = await makeChampionshipAtSemifinal1();
-			await report(t, sf1, sf1.slot_a_id);
+			await reportMatch(t, sf1.match_id, sf1.slot_a_id);
 
 			await expectErrorCode(
 				await patchMatch(t, qf1, {
@@ -354,7 +342,7 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 
 		it("allows an edit that keeps the winner once the fed match is reported", async () => {
 			const { t, qf1, sf1 } = await makeChampionshipAtSemifinal1();
-			await report(t, sf1, sf1.slot_a_id);
+			await reportMatch(t, sf1.match_id, sf1.slot_a_id);
 
 			const body = await expectOk<{ match: MatchRow }>(
 				await patchMatch(t, qf1, {
@@ -368,12 +356,12 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 
 		it("records a result on a pending match while a later round has reported matches", async () => {
 			const { t, sf1 } = await makeChampionshipAtSemifinal1();
-			await report(t, sf1, sf1.slot_a_id);
+			await reportMatch(t, sf1.match_id, sf1.slot_a_id);
 			const qf3 = (await championshipMatchAt(t, 1, 3))!;
 			const qf4 = (await championshipMatchAt(t, 1, 4))!;
 
-			await report(t, qf3, qf3.slot_b_id!);
-			await report(t, qf4, qf4.slot_a_id);
+			await reportMatch(t, qf3.match_id, qf3.slot_b_id!);
+			await reportMatch(t, qf4.match_id, qf4.slot_a_id);
 
 			const sf2 = (await championshipMatchAt(t, 2, 2))!;
 			expect([sf2.slot_a_id, sf2.slot_b_id]).toEqual([
