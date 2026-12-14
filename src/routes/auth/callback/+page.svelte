@@ -4,6 +4,12 @@
 	import { resolve } from "$app/paths";
 	import { cloudApi, ApiError } from "$lib/api-cloud";
 	import { safeNext } from "$lib/utils/safe-next";
+	import DiscordMark from "$lib/ui/DiscordMark.svelte";
+	import { DISCORD_SIGN_IN_BTN } from "$lib/ui/classes";
+
+	// The Old World server's vanity invite, which has no expiry (issue #486).
+	const OLD_WORLD_DISCORD_INVITE =
+		"https://discord.com/invite/old-world-703016545953251379";
 
 	type Status =
 		| { kind: "loading" }
@@ -96,6 +102,25 @@
 							<span class="font-bold">{status.displayName}</span>.
 						</p>
 						<p class="mt-1 text-xs text-gray-400">Redirecting…</p>
+					{:else if status.code === "NOT_GUILD_MEMBER"}
+						<!-- The Worker's Old World Discord gate (cloud/src/discord-guild.ts).
+						     Not a failure to retry: the fix is joining the server. -->
+						<p class="text-xs font-bold text-tan">
+							Old World Discord members only
+						</p>
+						<p class="mt-2 text-xs text-gray-400">
+							Per-Ankh is open to members of the Old World Discord server. Join
+							the server, then sign in again.
+						</p>
+						<a
+							href={OLD_WORLD_DISCORD_INVITE}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="mt-3 {DISCORD_SIGN_IN_BTN}"
+						>
+							<DiscordMark class="h-5 w-5" />
+							Join the Old World Discord
+						</a>
 					{:else}
 						<p class="text-xs font-bold text-red-400">Sign-in failed</p>
 						<p class="mt-2 break-words text-xs text-gray-400">
