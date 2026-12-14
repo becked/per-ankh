@@ -490,8 +490,8 @@ const SLUG_BASE_MAX = 60;
 
 const slugSuffix = customAlphabet("0123456789abcdefghijklmnopqrstuvwxyz", 6);
 
-// A title as a slug, cut to SLUG_BASE_MAX, or "guide" for a title with no
-// letter or digit in it. A first publish builds the guide's slug from it, and
+// A title as a slug, cut to SLUG_BASE_MAX, or "guide" when slugify leaves
+// nothing of the title. A first publish builds the guide's slug from it, and
 // a draft's export names its file with it.
 function titleSlug(title: string): string {
 	const base = slugify(title).slice(0, SLUG_BASE_MAX).replace(/-+$/, "");

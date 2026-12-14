@@ -17,10 +17,11 @@
 //     line in Markdown, so a hard break inside one is <br>.
 //   - Text that would read as Markdown is escaped: inline punctuation
 //     wherever it is, and a block marker at the start of a line.
-//   - Bold and italic go as ** and *. Where Markdown's emphasis rules cannot
-//     place those (marks that overlap, or a mark that ends on punctuation
-//     right before a letter), that line's bold and italic are <strong> and
-//     <em> instead.
+//   - Bold and italic go as ** and *. On some lines CommonMark would not
+//     pair the * delimiters as written. On others a * would sit next to a
+//     character renderers read differently, such as an arrow or an emoji.
+//     Those lines' bold and italic are <strong> and <em> instead.
+//     delimitersPlace decides which lines.
 
 import type {
 	GuideBlockNode,

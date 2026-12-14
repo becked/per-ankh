@@ -89,7 +89,7 @@
 	type SaveState = "saved" | "pending" | "failed" | "stale" | "too_long";
 	let saveState = $state<SaveState>("saved");
 	// Why the last save failed, until a save succeeds. Not reactive: nothing
-	// renders it. autosave compares it across a save, and publish reports it.
+	// renders it. autosave compares it across a save, and saveFirst reports it.
 	let saveFailure: string | null = null;
 	let publishing = $state(false);
 	let deleting = $state(false);
