@@ -48,6 +48,12 @@ declare global {
 			// whichever machine it runs on (see
 			// integration/tournament/video-archive.test.ts).
 			YOUTUBE_API_KEY?: string;
+			// The Old World Discord gate (cloud/src/discord-guild.ts). The guild
+			// id arrives from the top-level [vars] block; the bot token is a
+			// secret and is never bound here, so the gate is off unless a test
+			// sets it (integration/auth/guild-gate.test.ts).
+			DISCORD_GUILD_ID?: string;
+			DISCORD_BOT_TOKEN?: string;
 		}
 	}
 }
