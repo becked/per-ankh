@@ -214,10 +214,14 @@ describe("planSeededTournament", () => {
 		expect(plan.tournament.status).toBe("championship");
 		expect(plan.summary.bracketSize).toBe(8);
 
-		// The Quarterfinal is round 1 of 3, and no later round exists yet.
-		const champRounds = plan.rounds.filter((r) => r.phase === "championship");
-		expect(champRounds).toHaveLength(1);
-		expect(champRounds[0].status).toBe("in_progress");
+		// The Quarterfinal is round 1 of 3.
+		const champRounds = plan.rounds
+			.filter((r) => r.phase === "championship")
+			.sort((a, b) => a.round_number - b.round_number);
+		expect(champRounds.map((r) => r.status)).toEqual([
+			"in_progress",
+			"in_progress",
+		]);
 		const qf = plan.matches
 			.filter((m) => m.round_id === champRounds[0].round_id)
 			.sort((a, b) => a.match_index - b.match_index);
@@ -227,6 +231,20 @@ describe("planSeededTournament", () => {
 			"pending",
 			"pending",
 		]);
+
+		// Quarterfinals 1 and 2 are decided, so the first Semifinal exists,
+		// pending, and the second does not yet.
+		const sf = plan.matches.filter(
+			(m) => m.round_id === champRounds[1].round_id,
+		);
+		expect(sf).toHaveLength(1);
+		expect(sf[0].match_index).toBe(1);
+		expect(sf[0].status).toBe("pending");
+		expect([sf[0].slot_a_id, sf[0].slot_b_id]).toEqual([
+			qf[0].winner_slot_id,
+			qf[1].winner_slot_id,
+		]);
+		expect(sf[0].map_pool_id).not.toBeNull();
 	});
 
 	it("mid-quarterfinal in a 16-bracket plays Round 1 and stops in the Quarterfinal", () => {
@@ -240,12 +258,17 @@ describe("planSeededTournament", () => {
 		expect(champRounds.map((r) => r.status)).toEqual([
 			"complete",
 			"in_progress",
+			"in_progress",
 		]);
 		const qf = plan.matches.filter(
 			(m) => m.round_id === champRounds[1].round_id,
 		);
 		expect(qf).toHaveLength(4);
 		expect(qf.filter((m) => m.status === "pending")).toHaveLength(2);
+		const sf = plan.matches.filter(
+			(m) => m.round_id === champRounds[2].round_id,
+		);
+		expect(sf.map((m) => [m.match_index, m.status])).toEqual([[1, "pending"]]);
 	});
 
 	it("mid-quarterfinal refuses a bracket without a Quarterfinal", () => {
@@ -346,7 +369,12 @@ describe("planSeededTournament", () => {
 			const pending = champMatches
 				.filter((m) => m.status === "pending")
 				.sort((a, b) => a.match_number! - b.match_number!);
-			expect(pending.map((m) => m.prediction_locked)).toEqual([true, false]);
+			// Two pending Quarterfinals and the first Semifinal.
+			expect(pending.map((m) => m.prediction_locked)).toEqual([
+				true,
+				true,
+				false,
+			]);
 			const lockedElsewhere = plan.matches.filter(
 				(m) => m.prediction_locked && m.status !== "pending",
 			);

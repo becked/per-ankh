@@ -7,7 +7,11 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectOk } from "../../helpers/assertions";
-import { makeTournament } from "../../helpers/builders";
+import {
+	championshipMatchAt,
+	makeChampionship,
+	makeTournament,
+} from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 
 beforeAll(async () => {
@@ -84,5 +88,34 @@ describe("persisted match numbers", () => {
 		// Within a creation timestamp batch order can interleave; assert the
 		// sequence is at least globally consistent (same multiset, 1..N).
 		expect(sorted).toEqual(real.map((_, i) => i + 1));
+	});
+
+	it("numbers a championship match when it is created, in the order its pairs are decided (#488)", async () => {
+		const t = await makeChampionship({ qualifiers: 8 });
+		const highest = () =>
+			t
+				.matches()
+				.then((rows) =>
+					Math.max(...rows.map((m) => (m.match_number as number | null) ?? 0)),
+				);
+		const report = async (matchIndex: number) => {
+			const m = (await championshipMatchAt(t, 1, matchIndex))!;
+			await expectOk(
+				await request.patch({
+					path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
+					as: t.admin,
+					body: { winner_slot_id: m.slot_a_id, status: "complete" },
+				}),
+			);
+		};
+
+		// The lower pair decides first, so semifinal 2 is numbered first.
+		const before = await highest();
+		await report(3);
+		await report(4);
+		expect((await championshipMatchAt(t, 2, 2))!.match_number).toBe(before + 1);
+		await report(1);
+		await report(2);
+		expect((await championshipMatchAt(t, 2, 1))!.match_number).toBe(before + 2);
 	});
 });

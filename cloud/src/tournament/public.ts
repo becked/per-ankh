@@ -48,6 +48,7 @@ import {
 	tournamentListViewPerHour,
 	tournamentViewPerHour,
 } from "./limits";
+import { championshipRoundMatchCount } from "./bracket";
 import {
 	autoChampionshipSeedOrder,
 	computeStandings,
@@ -307,13 +308,40 @@ export async function handleTournamentList(
 	return jsonResponse({ tournaments, limit, offset }, 200, cors);
 }
 
+interface RoundProgress {
+	round_number: number;
+	matches_total: number;
+	matches_reported: number;
+}
+
 interface ListAggregates {
 	slotCounts: Map<string, { swiss: number; championship: number }>;
-	activeRounds: Map<
-		string,
-		{ round_number: number; matches_total: number; matches_reported: number }
-	>;
+	activeRounds: Map<string, RoundProgress>;
 	champions: Map<string, { display_name: string; avatar_url: string | null }>;
+}
+
+// The championship's active round on the list card: the lowest round that is
+// not fully decided, out of the matches it will hold. A later round fills in
+// as its pairs are decided (issue #488), so its rows alone would read "Round
+// 2, 0 / 1 reported" while most of round 1 is still pending. Round 1 is
+// created whole, so its row count sets the bracket's shape.
+function championshipActiveRound(
+	rounds: readonly RoundProgress[],
+): RoundProgress | null {
+	const byNumber = new Map(rounds.map((r) => [r.round_number, r]));
+	const round1Count = byNumber.get(1)?.matches_total ?? 0;
+	for (let n = 1; championshipRoundMatchCount(round1Count, n) >= 1; n++) {
+		const expected = championshipRoundMatchCount(round1Count, n);
+		const reported = byNumber.get(n)?.matches_reported ?? 0;
+		if (reported < expected) {
+			return {
+				round_number: n,
+				matches_total: expected,
+				matches_reported: reported,
+			};
+		}
+	}
+	return null;
 }
 
 // Fan out batched aggregates for the listed tournaments. Bounded by
@@ -342,12 +370,13 @@ async function loadListAggregates(
 		)
 			.bind(...ids)
 			.all<{ tournament_id: string; phase: string; count: number }>(),
-		// "Active round" = the highest-numbered round in the tournament's
-		// current phase (whatever phase the tournament's status names). For
-		// swiss this aggregates across divisions A+B; the client renders a
-		// single counter rather than separate per-division progress.
+		// Match progress per round of the tournament's current phase (whatever
+		// phase its status names). For swiss a round aggregates across
+		// divisions A+B; the client renders a single counter rather than
+		// separate per-division progress. The active round is picked below.
 		env.SHARE_DB.prepare(
 			`SELECT r.tournament_id,
+			        t.status,
 			        r.round_number,
 			        COUNT(m.match_id) AS matches_total,
 			        SUM(CASE WHEN m.status != 'pending' THEN 1 ELSE 0 END) AS matches_reported
@@ -357,18 +386,15 @@ async function loadListAggregates(
 			 WHERE r.tournament_id IN (${placeholders})
 			   AND t.status IN ('swiss','championship')
 			   AND r.phase = t.status
-			   AND r.round_number = (
-			     SELECT MAX(round_number) FROM tournament_rounds r2
-			     WHERE r2.tournament_id = r.tournament_id AND r2.phase = t.status
-			   )
 			 GROUP BY r.tournament_id, r.round_number`,
 		)
 			.bind(...ids)
 			.all<{
 				tournament_id: string;
+				status: string;
 				round_number: number;
 				matches_total: number;
-				matches_reported: number;
+				matches_reported: number | null;
 			}>(),
 		// Champion = the winner of the final championship match (the round
 		// with the highest round_number where status='complete' and exactly
@@ -416,16 +442,31 @@ async function loadListAggregates(
 		slotCounts.set(row.tournament_id, entry);
 	}
 
-	const activeRounds = new Map<
+	// The active round: for swiss the highest-numbered round, for the
+	// championship championshipActiveRound's pick.
+	const progressByTournament = new Map<
 		string,
-		{ round_number: number; matches_total: number; matches_reported: number }
+		{ status: string; rounds: RoundProgress[] }
 	>();
 	for (const row of roundsRes.results ?? []) {
-		activeRounds.set(row.tournament_id, {
+		const entry = progressByTournament.get(row.tournament_id) ?? {
+			status: row.status,
+			rounds: [],
+		};
+		entry.rounds.push({
 			round_number: row.round_number,
 			matches_total: row.matches_total ?? 0,
 			matches_reported: row.matches_reported ?? 0,
 		});
+		progressByTournament.set(row.tournament_id, entry);
+	}
+	const activeRounds = new Map<string, RoundProgress>();
+	for (const [tournamentId, { status, rounds }] of progressByTournament) {
+		const active =
+			status === "championship"
+				? championshipActiveRound(rounds)
+				: rounds.reduce((a, b) => (b.round_number > a.round_number ? b : a));
+		if (active) activeRounds.set(tournamentId, active);
 	}
 
 	const champions = new Map<
@@ -1726,6 +1767,10 @@ function buildBracket(
 					partsByMatchId.get(m.match_id),
 				),
 				total_turns: m.game_id ? (turnsByGame.get(m.game_id) ?? null) : null,
+				// The match's place in its round. A later round fills in as its
+				// pairs are decided, so the client places each match by this
+				// rather than by its position in the list.
+				match_index: m.match_index,
 			})),
 		})),
 	};

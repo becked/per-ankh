@@ -371,6 +371,70 @@ export async function makeTournament(
 	return t;
 }
 
+// A tournament taken through a one-round Swiss into its championship, seeded
+// by override_ranks from its first `qualifiers` Swiss slots (division A, then
+// B, each in seed order). Every Swiss match is won by slot_a. The bracket is
+// the next power of two at or above `qualifiers`, with byes for the top seeds.
+export async function makeChampionship(
+	opts: MakeTournamentOpts & { readonly qualifiers: number },
+): Promise<TestTournament> {
+	const t = await makeTournament({ ...opts, advanceTo: "setup" });
+	await expectOk(
+		await request.patch({
+			path: `/v1/tournaments/${t.tournamentId}`,
+			as: t.admin,
+			body: {
+				swiss_wins_to_advance: 1,
+				swiss_losses_to_eliminate: 1,
+				swiss_max_rounds: 1,
+			},
+		}),
+	);
+	await expectOk(
+		await request.post({
+			path: `/v1/tournaments/${t.tournamentId}/start`,
+			as: t.admin,
+		}),
+	);
+	for (const m of await t.matches()) {
+		if (m.status !== "pending") continue;
+		await expectOk(
+			await request.patch({
+				path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
+				as: t.admin,
+				body: { winner_slot_id: m.slot_a_id, status: "complete" },
+			}),
+		);
+	}
+	const seedOrder = [...t.slotsByDivision.A, ...t.slotsByDivision.B]
+		.slice(0, opts.qualifiers)
+		.map((s) => s.slotId);
+	await expectOk(
+		await request.post({
+			path: `/v1/tournaments/${t.tournamentId}/transition-championship`,
+			as: t.admin,
+			body: { override_ranks: seedOrder },
+		}),
+	);
+	return t;
+}
+
+// The championship match at (round, match_index), or undefined while it has
+// no row.
+export async function championshipMatchAt(
+	t: TestTournament,
+	roundNumber: number,
+	matchIndex: number,
+): Promise<MatchRow | undefined> {
+	const round = (await t.rounds()).find(
+		(r) => r.phase === "championship" && r.round_number === roundNumber,
+	);
+	if (!round) return undefined;
+	return (await t.matches()).find(
+		(m) => m.round_id === round.round_id && m.match_index === matchIndex,
+	);
+}
+
 export async function firstPendingMatchOf(
 	t: TestTournament,
 ): Promise<MatchRow> {

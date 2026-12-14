@@ -159,6 +159,56 @@ describe("POST /v1/tournaments/:id/transition-championship", () => {
 		});
 	});
 
+	describe("adjacent byes", () => {
+		it("creates the second-round match two adjacent byes feed at the transition (#488)", async () => {
+			// 5 qualifiers in an 8-bracket: seeds 1, 2 and 3 have byes, and
+			// the byes of seeds 2 and 3 feed the same semifinal.
+			const t = await makeSwissDoneTournament();
+			const five = [
+				...t.slotsByDivision.A.slice(0, 3).map((s) => s.slotId),
+				...t.slotsByDivision.B.slice(0, 2).map((s) => s.slotId),
+			];
+			await expectOk(
+				await request.post({
+					path: `/v1/tournaments/${t.tournamentId}/transition-championship`,
+					as: t.admin,
+					body: { override_ranks: five },
+				}),
+			);
+
+			const rows =
+				(
+					await env.SHARE_DB.prepare(
+						`SELECT r.round_number, m.match_index, m.status, m.map_pool_id,
+						        sa.championship_seed AS seed_a, sb.championship_seed AS seed_b
+						 FROM tournament_matches m
+						 JOIN tournament_rounds r ON r.round_id = m.round_id
+						 JOIN tournament_slots sa ON sa.slot_id = m.slot_a_id
+						 LEFT JOIN tournament_slots sb ON sb.slot_id = m.slot_b_id
+						 WHERE r.tournament_id = ? AND r.phase = 'championship'
+						   AND r.round_number = 2`,
+					)
+						.bind(t.tournamentId)
+						.all<{
+							round_number: number;
+							match_index: number;
+							status: string;
+							map_pool_id: string | null;
+							seed_a: number;
+							seed_b: number | null;
+						}>()
+				).results ?? [];
+			expect(rows).toHaveLength(1);
+			expect(rows[0]).toMatchObject({
+				match_index: 2,
+				status: "pending",
+				seed_a: 2,
+				seed_b: 3,
+			});
+			expect(rows[0].map_pool_id).not.toBeNull();
+		});
+	});
+
 	describe("substitutes are seeded on their own games", () => {
 		async function autoSeeds(t: TestTournament) {
 			const body = await expectOk<{

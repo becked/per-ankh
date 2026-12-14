@@ -7,9 +7,12 @@ import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import {
+	championshipMatchAt,
 	firstPendingMatchOf,
+	makeChampionship,
 	makeTournament,
 	makeUser,
+	type TestTournament,
 } from "../../helpers/builders";
 import { postMultipart, request } from "../../helpers/requests";
 import { buildUploadFormData } from "../../helpers/save-blob";
@@ -640,5 +643,86 @@ describe("POST /v1/games with tournament_match_id", () => {
 			status: 409,
 			code: "TOURNAMENT_COMPLETE",
 		});
+	});
+});
+
+describe("admin observer upload to a reported championship match (#488)", () => {
+	// An 8-player bracket with quarterfinals 1 and 2 won by slot_a, so
+	// semifinal 1 exists.
+	async function withSemifinal1() {
+		const t = await makeChampionship({ qualifiers: 8 });
+		const qf1 = (await championshipMatchAt(t, 1, 1))!;
+		const qf2 = (await championshipMatchAt(t, 1, 2))!;
+		for (const m of [qf1, qf2]) {
+			await expectOk(
+				await request.patch({
+					path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
+					as: t.admin,
+					body: { winner_slot_id: m.slot_a_id, status: "complete" },
+				}),
+			);
+		}
+		const sf1 = (await championshipMatchAt(t, 2, 1))!;
+		return { t, qf1, qf2, sf1 };
+	}
+
+	// A save of the match in which slot_b won: player 0 won, and the
+	// mapping puts slot_b on player 0.
+	async function uploadSlotBWin(
+		t: TestTournament,
+		matchId: string,
+	): Promise<Response> {
+		const form = await buildUploadFormData({
+			winnerIndex: 0,
+			uploaderIndex: null,
+		});
+		form.set("tournament_match_id", matchId);
+		form.set("tournament_slot_a_player_index", "1");
+		form.set("tournament_slot_b_player_index", "0");
+		return postMultipart({ path: "/v1/games", form, as: t.admin });
+	}
+
+	it("rejects 409 DOWNSTREAM_BLOCKED when the new winner would unseat a reported fed match", async () => {
+		const { t, qf1, sf1 } = await withSemifinal1();
+		await expectOk(
+			await request.patch({
+				path: `/v1/tournaments/${t.tournamentId}/matches/${sf1.match_id}`,
+				as: t.admin,
+				body: { winner_slot_id: sf1.slot_a_id, status: "complete" },
+			}),
+		);
+
+		await expectErrorCode(await uploadSlotBWin(t, qf1.match_id), {
+			status: 409,
+			code: "DOWNSTREAM_BLOCKED",
+		});
+
+		const qf1After = await loadMatch(qf1.match_id);
+		expect(qf1After?.winner_slot_id).toBe(qf1.slot_a_id);
+		expect(qf1After?.game_id).toBeNull();
+		const stored = await env.SHARE_DB.prepare(
+			"SELECT COUNT(*) AS n FROM games WHERE user_id = ?",
+		)
+			.bind(t.admin.userId)
+			.first<{ n: number }>();
+		expect(stored?.n).toBe(0);
+	});
+
+	it("replaces a pending fed match when the new winner unseats it", async () => {
+		const { t, qf1, qf2, sf1 } = await withSemifinal1();
+
+		const body = await expectOk<{ game_id: string }>(
+			await uploadSlotBWin(t, qf1.match_id),
+		);
+
+		const qf1After = await loadMatch(qf1.match_id);
+		expect(qf1After?.winner_slot_id).toBe(qf1.slot_b_id);
+		expect(qf1After?.game_id).toBe(body.game_id);
+		expect(await loadMatch(sf1.match_id)).toBeNull();
+		const rebuilt = (await championshipMatchAt(t, 2, 1))!;
+		expect([rebuilt.slot_a_id, rebuilt.slot_b_id]).toEqual([
+			qf1.slot_b_id,
+			qf2.slot_a_id,
+		]);
 	});
 });

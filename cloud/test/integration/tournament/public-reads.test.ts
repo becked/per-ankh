@@ -14,7 +14,9 @@ import { nanoid } from "nanoid";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import {
+	championshipMatchAt,
 	firstPendingMatchOf,
+	makeChampionship,
 	makeTournament,
 	makeUser,
 	type MakeTournamentOpts,
@@ -297,6 +299,7 @@ describe("public read handlers", () => {
 					slot_b_id: string | null;
 					status: string;
 					winner_slot_id: string | null;
+					match_index: number | null;
 				}>;
 			}>;
 		}>(res);
@@ -320,6 +323,65 @@ describe("public read handlers", () => {
 			expect(typeof m.slot_a_id).toBe("string");
 			expect(typeof m.status).toBe("string");
 		}
+		// The client places each match in its round by match_index (#488).
+		expect(r1.matches.map((m) => m.match_index).sort()).toEqual([1, 2]);
+	});
+
+	it("GET /v1/tournaments counts a championship's active round from the matches it will hold (#488)", async () => {
+		const t = await makeChampionship({ qualifiers: 8 });
+		const report = async (roundNumber: number, matchIndex: number) => {
+			const m = (await championshipMatchAt(t, roundNumber, matchIndex))!;
+			await expectOk(
+				await request.patch({
+					path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
+					as: t.admin,
+					body: { winner_slot_id: m.slot_a_id, status: "complete" },
+				}),
+			);
+		};
+		const activeRound = async () => {
+			const body = await expectOk<{
+				tournaments: Array<{
+					tournament_id: string;
+					active_round: {
+						round_number: number;
+						matches_total: number;
+						matches_reported: number;
+					} | null;
+				}>;
+			}>(await request.get({ path: "/v1/tournaments?limit=100", as: t.admin }));
+			return body.tournaments.find((r) => r.tournament_id === t.tournamentId)
+				?.active_round;
+		};
+
+		// Semifinal 1 is created and reported while half the quarterfinals
+		// are pending: the quarterfinals are still the active round.
+		await report(1, 1);
+		await report(1, 2);
+		await report(2, 1);
+		expect(await activeRound()).toEqual({
+			round_number: 1,
+			matches_total: 4,
+			matches_reported: 2,
+		});
+
+		// Quarterfinals done: the semifinals are active, counted out of the
+		// two they will hold.
+		await report(1, 3);
+		await report(1, 4);
+		expect(await activeRound()).toEqual({
+			round_number: 2,
+			matches_total: 2,
+			matches_reported: 1,
+		});
+
+		// Semifinals done: the Final is active.
+		await report(2, 2);
+		expect(await activeRound()).toEqual({
+			round_number: 3,
+			matches_total: 1,
+			matches_reported: 0,
+		});
 	});
 
 	it("GET /v1/tournaments/:id/rounds returns a flat list of round metadata", async () => {

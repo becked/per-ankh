@@ -14,7 +14,9 @@ import {
 	type AdminEventRow,
 } from "../../helpers/audit-events";
 import {
+	championshipMatchAt,
 	firstPendingMatchOf,
+	makeChampionship,
 	makeTournament,
 	type TestTournament,
 } from "../../helpers/builders";
@@ -251,6 +253,53 @@ describe("tournament admin audit log", () => {
 		expect(
 			actionsFor(await systemEventsForTournament(t.tournamentId)),
 		).toContain("tournament_completed");
+	});
+
+	it("creating and deleting a championship match emits tournament_system events naming it (#488)", async () => {
+		const t = await makeChampionship({ qualifiers: 8 });
+		const qf1 = (await championshipMatchAt(t, 1, 1))!;
+		const qf2 = (await championshipMatchAt(t, 1, 2))!;
+		for (const m of [qf1, qf2]) {
+			await expectOk(
+				await request.patch({
+					path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
+					as: t.admin,
+					body: { winner_slot_id: m.slot_a_id, status: "complete" },
+				}),
+			);
+		}
+		const sf1 = (await championshipMatchAt(t, 2, 1))!;
+		expect(
+			metadataFor(
+				await systemEventsForTournament(t.tournamentId),
+				"championship_match_created",
+			),
+		).toMatchObject({
+			match_id: sf1.match_id,
+			round_number: 2,
+			match_index: 1,
+			slot_a_id: qf1.slot_a_id,
+			slot_b_id: qf2.slot_a_id,
+			map_pool_id: sf1.map_pool_id,
+		});
+
+		await expectOk(
+			await request.patch({
+				path: `/v1/tournaments/${t.tournamentId}/matches/${qf1.match_id}`,
+				as: t.admin,
+				body: { status: "pending" },
+			}),
+		);
+		expect(
+			metadataFor(
+				await systemEventsForTournament(t.tournamentId),
+				"championship_match_deleted",
+			),
+		).toMatchObject({
+			match_id: sf1.match_id,
+			match_number: sf1.match_number,
+			feeder_match_id: qf1.match_id,
+		});
 	});
 });
 

@@ -12,8 +12,8 @@
 // the top seed gets the lowest real opponent in R1 (often a bye), and the
 // top two seeds can only meet in the final.
 //
-// `buildChampionshipFollowupRound` is unchanged: R2+ pair adjacent winners
-// (winner of match 2i-1 faces winner of match 2i). That works for any R1
+// Later rounds pair adjacent winners: the winner of match 2i-1 faces the
+// winner of match 2i (`readyChampionshipMatches`). That works for any R1
 // pairing order, including standard 1-vs-N.
 
 export function largestPowerOfTwoAtLeast(n: number): number {
@@ -183,31 +183,90 @@ export function buildChampionshipRound1(
 	return { bracket_size, bye_count, matches };
 }
 
-// Subsequent rounds: winner of match 2i-1 faces winner of match 2i. We don't
-// know the actual winner seeds at generation time — this is a structural
-// template the handler fills in when it has slot IDs from the prior round's
-// reported matches.
-export interface ChampionshipFollowupTemplate {
-	match_index: number; // 1-based within the new round
-	source_match_a_index: number; // prior round match whose winner becomes slot_a
-	source_match_b_index: number;
+// The number of matches championship round `roundNumber` holds once every one
+// of them exists. Round 1 holds every seat, byes included, and each round
+// after it holds half the one before.
+export function championshipRoundMatchCount(
+	round1MatchCount: number,
+	roundNumber: number,
+): number {
+	return round1MatchCount >> (roundNumber - 1);
 }
 
-export function buildChampionshipFollowupRound(
-	priorRoundMatchCount: number,
-): ChampionshipFollowupTemplate[] {
-	if (priorRoundMatchCount % 2 !== 0) {
-		throw new Error(
-			`Prior round must have an even number of matches; got ${priorRoundMatchCount}`,
-		);
+// A match's place in the championship: its round and its 1-based index in
+// that round.
+export interface BracketPosition {
+	round_number: number;
+	match_index: number;
+}
+
+// The match a championship match feeds: the winner of match i of round N
+// plays in match ceil(i / 2) of round N + 1, in seat A from an odd i and seat
+// B from an even one. The Final feeds nothing; the caller knows which round
+// that is.
+export function fedChampionshipMatch(
+	from: BracketPosition,
+): BracketPosition & { seat: "a" | "b" } {
+	return {
+		round_number: from.round_number + 1,
+		match_index: Math.ceil(from.match_index / 2),
+		seat: from.match_index % 2 === 1 ? "a" : "b",
+	};
+}
+
+export interface ChampionshipMatchState extends BracketPosition {
+	match_id: string;
+	winner_slot_id: string | null;
+}
+
+export interface ReadyChampionshipMatch extends BracketPosition {
+	slot_a_id: string;
+	slot_b_id: string;
+	// The feeders whose winners fill the seats. A writer re-checks that they
+	// still hold those winners when it inserts the match.
+	feeder_a_match_id: string;
+	feeder_b_match_id: string;
+}
+
+// Every championship match that can be created now: a missing match whose two
+// feeders both have a winner. A bye has one, so it counts as decided. The
+// answer is the whole bracket rather than the pair a report just decided,
+// because some pairs are never named by a report: two adjacent byes are
+// decided at the transition, a pair can be decided again after a feeder was
+// set back to pending, and a pair decided before this rule shipped reports
+// nothing more. A match listed here is created pending, so it cannot make a
+// pair of the round after it ready in the same pass.
+export function readyChampionshipMatches(
+	matches: readonly ChampionshipMatchState[],
+	round1MatchCount: number,
+): ReadyChampionshipMatch[] {
+	const byPosition = new Map<string, ChampionshipMatchState>();
+	const key = (roundNumber: number, matchIndex: number) =>
+		`${roundNumber}:${matchIndex}`;
+	for (const m of matches) {
+		byPosition.set(key(m.round_number, m.match_index), m);
 	}
-	const matches: ChampionshipFollowupTemplate[] = [];
-	for (let i = 0; i < priorRoundMatchCount / 2; i++) {
-		matches.push({
-			match_index: i + 1,
-			source_match_a_index: 2 * i + 1,
-			source_match_b_index: 2 * i + 2,
-		});
+	const ready: ReadyChampionshipMatch[] = [];
+	for (
+		let roundNumber = 1;
+		championshipRoundMatchCount(round1MatchCount, roundNumber) >= 2;
+		roundNumber++
+	) {
+		const next = championshipRoundMatchCount(round1MatchCount, roundNumber + 1);
+		for (let k = 1; k <= next; k++) {
+			if (byPosition.has(key(roundNumber + 1, k))) continue;
+			const a = byPosition.get(key(roundNumber, 2 * k - 1));
+			const b = byPosition.get(key(roundNumber, 2 * k));
+			if (a?.winner_slot_id == null || b?.winner_slot_id == null) continue;
+			ready.push({
+				round_number: roundNumber + 1,
+				match_index: k,
+				slot_a_id: a.winner_slot_id,
+				slot_b_id: b.winner_slot_id,
+				feeder_a_match_id: a.match_id,
+				feeder_b_match_id: b.match_id,
+			});
+		}
 	}
-	return matches;
+	return ready;
 }

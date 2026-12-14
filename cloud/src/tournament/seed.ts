@@ -13,16 +13,20 @@
 // decided match, so the whole tournament is reproducible.
 
 import {
-	buildChampionshipFollowupRound,
 	buildChampionshipRound1,
+	championshipRoundMatchCount,
+	readyChampionshipMatches,
 } from "./bracket";
 import { CANONICAL_MAP_SCRIPTS } from "./canonical-maps";
 import {
+	assignMap,
 	assignMapsToPairings,
 	indexChampionshipSlotsBySwissSlot,
+	type MapAssignment,
 	withSwissMapHistory,
 } from "./maps";
 import { type Pairing, pairSwissRound } from "./pairing";
+import { createRng } from "./rng";
 import { computeStandings, rankStandings } from "./standings";
 import type {
 	Division,
@@ -408,9 +412,12 @@ export function planSeededTournament(
 				roundNumber,
 				phase: "swiss",
 				division,
-				pairings,
-				pool: mapPool,
-				mapSeed: `${tournamentId}|swiss|${division}|r${roundNumber}`,
+				withMaps: assignMapsToPairings(
+					pairings,
+					mapPool,
+					refs,
+					`${tournamentId}|swiss|${division}|r${roundNumber}`,
+				),
 				seedBySlot: swissSeedBySlot,
 				nameBySlot,
 				userIdBySlot,
@@ -528,37 +535,70 @@ export function planSeededTournament(
 			roundNumber: 1,
 			phase: "championship",
 			division: null,
-			pairings: r1Pairings,
-			pool: mapPool,
-			mapSeed: `${tournamentId}|championship|r1`,
+			withMaps: assignMapsToPairings(
+				r1Pairings,
+				mapPool,
+				withSwissMapHistory(refs, championshipSlotBySwissSlot),
+				`${tournamentId}|championship|r1`,
+			),
 			seedBySlot: champSeedBySlot,
 			nameBySlot,
 			userIdBySlot,
 			matches,
 			refs,
-			championshipSlotBySwissSlot,
 			makeId,
 			pendingReal: r1Pending,
 		});
 
-		// Follow-up rounds: pair adjacent winners of the prior round. Stop once a
-		// round is left partial.
-		let priorRoundId = r1Id;
-		let priorMatchCount = round1.matches.length;
+		// Later rounds, created as the Worker's advanceChampionship creates
+		// them: each match whose two feeders are decided, with its map drawn
+		// on its own (seeded per match) and the round's earlier matches as the
+		// spread preference's used scripts. A round after a partial one holds
+		// only the pairs its decided feeders make, and leaves them pending.
+		const roundNumberById = new Map(
+			rounds
+				.filter((r) => r.phase === "championship")
+				.map((r) => [r.round_id, r.round_number]),
+		);
 		let priorPartial = r1Partial;
-		let roundNumber = 2;
-		while (!priorPartial && priorMatchCount > 1) {
-			const templates = buildChampionshipFollowupRound(priorMatchCount);
-			const priorMatches = matches
-				.filter((m) => m.round_id === priorRoundId)
-				.sort((a, b) => a.match_index - b.match_index);
-			const pairings: Pairing[] = templates.map((t) => ({
-				slot_a_id: priorMatches[t.source_match_a_index - 1].winner_slot_id!,
-				slot_b_id: priorMatches[t.source_match_b_index - 1].winner_slot_id!,
-			}));
+		for (let roundNumber = 2; roundNumber <= totalRounds; roundNumber++) {
+			const ready = readyChampionshipMatches(
+				matches.flatMap((m) => {
+					const n = roundNumberById.get(m.round_id);
+					return n === undefined ? [] : [{ ...m, round_number: n }];
+				}),
+				round1.matches.length,
+			).filter((m) => m.round_number === roundNumber);
+			if (ready.length === 0) break;
+			const history = withSwissMapHistory(refs, championshipSlotBySwissSlot);
+			const usedScripts = new Set<string>();
+			const withMaps: MapAssignment[] = ready.map((m) => {
+				const entry = assignMap(
+					m.slot_a_id,
+					m.slot_b_id,
+					mapPool,
+					history,
+					createRng(
+						`${tournamentId}|championship|r${roundNumber}|m${m.match_index}`,
+					),
+					usedScripts,
+				);
+				usedScripts.add(entry.script);
+				return {
+					slot_a_id: m.slot_a_id,
+					slot_b_id: m.slot_b_id,
+					map_pool_id: entry.id,
+					map_script: entry.script,
+				};
+			});
+			const pending = priorPartial
+				? ready.length
+				: pendingIn(roundNumber, withMaps);
+			const partial =
+				pending > 0 ||
+				ready.length <
+					championshipRoundMatchCount(round1.matches.length, roundNumber);
 			const roundId = makeId();
-			const pending = pendingIn(roundNumber, pairings);
-			const partial = pending > 0;
 			rounds.push({
 				round_id: roundId,
 				phase: "championship",
@@ -566,27 +606,23 @@ export function planSeededTournament(
 				round_number: roundNumber,
 				status: partial ? "in_progress" : "complete",
 			});
+			roundNumberById.set(roundId, roundNumber);
 			emitDecidedRound({
 				roundId,
 				roundNumber,
 				phase: "championship",
 				division: null,
-				pairings,
-				pool: mapPool,
-				mapSeed: `${tournamentId}|championship|r${roundNumber}`,
+				withMaps,
+				matchIndexes: ready.map((m) => m.match_index),
 				seedBySlot: champSeedBySlot,
 				nameBySlot,
 				userIdBySlot,
 				matches,
 				refs,
-				championshipSlotBySwissSlot,
 				makeId,
 				pendingReal: pending,
 			});
-			priorRoundId = roundId;
-			priorMatchCount = pairings.length;
 			priorPartial = partial;
-			roundNumber++;
 		}
 	}
 
@@ -595,7 +631,9 @@ export function planSeededTournament(
 	// builders and the migration-0030 backfill use (phase → round → division →
 	// within-round index). A pass rather than inline during emission because the
 	// Swiss rounds above are emitted division-by-division (all of A, then all of
-	// B), not in that interleaved order.
+	// B), not in that interleaved order. The Worker numbers a championship match
+	// after round 1 when it creates it; the fixture decides each round's pairs
+	// in bracket order, so creation order and this order agree.
 	const roundById = new Map(rounds.map((r) => [r.round_id, r]));
 	const phaseRank = (p: Phase): number => (p === "swiss" ? 0 : 1);
 	const divisionRank = (d: Division | null): number =>
@@ -760,17 +798,16 @@ interface EmitRoundArgs {
 	roundNumber: number;
 	phase: Phase;
 	division: Division | null;
-	pairings: Pairing[];
-	pool: MapPoolEntry[];
-	mapSeed: string;
+	// The round's pairings with their maps, drawn by the caller the way the
+	// Worker draws that round.
+	withMaps: MapAssignment[];
+	// Each pairing's match_index. Default: 1..N in order, a whole round.
+	matchIndexes?: number[];
 	seedBySlot: Map<string, number>;
 	nameBySlot: Map<string, string>;
 	userIdBySlot: Map<string, string | null>;
 	matches: SeedMatchRow[];
 	refs: MatchRef[];
-	// Championship rounds: Swiss slot → the championship slot seeded from it,
-	// so the map draw sees Swiss history (withSwissMapHistory).
-	championshipSlotBySwissSlot?: ReadonlyMap<string, string>;
 	makeId: () => string;
 	// The highest-index N *real* (non-bye) matches are left pending — used to
 	// render a round that's under way but not finished. Default 0.
@@ -781,15 +818,7 @@ interface EmitRoundArgs {
 // decided by the better seed (lower seed number wins), with both occupants
 // snapshotted — except optional trailing real matches left pending.
 function emitDecidedRound(args: EmitRoundArgs): void {
-	const withMaps = assignMapsToPairings(
-		args.pairings,
-		args.pool,
-		withSwissMapHistory(
-			args.refs,
-			args.championshipSlotBySwissSlot ?? new Map(),
-		),
-		args.mapSeed,
-	);
+	const withMaps = args.withMaps;
 
 	// Indexes of the last pendingReal real (non-bye) pairings.
 	const realIndexes = withMaps.flatMap((p, i) =>
@@ -837,7 +866,7 @@ function emitDecidedRound(args: EmitRoundArgs): void {
 			pick_order_winner_slot_id: isBye ? null : p.slot_b_id,
 			status,
 			winner_slot_id: winner,
-			match_index: i + 1,
+			match_index: args.matchIndexes?.[i] ?? i + 1,
 			// Filled by the canonical-order numbering pass in the planner; byes
 			// stay null (never numbered).
 			match_number: null,
