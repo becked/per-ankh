@@ -2,9 +2,10 @@
 	// Religion tab: one card per founded religion, then one block per nation.
 	//
 	// The cards say where each religion ended up at the save's last turn. The
-	// save keeps no spread history: RELIGION_SPREAD is not a permanent log, so
-	// it survives only in the last turns' TurnLogList. The opinion history is
-	// stored per player, so its chart sits on the nation block, not on a card.
+	// save keeps no spread history: RELIGION_SPREAD is not a permanent log
+	// (`Player.isPermanentGameLog`, Player.cs:15765), so it survives only in
+	// the last turns' TurnLogList. The opinion history is stored per player, so
+	// its chart sits on the nation block, not on a card.
 	import { SvelteSet } from "svelte/reactivity";
 	import type { ChartOption } from "$lib/echarts";
 	import type { CityStatistics } from "$lib/types/CityStatistics";

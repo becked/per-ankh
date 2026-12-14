@@ -143,6 +143,21 @@ describe("theologyRows", () => {
 		]);
 	});
 
+	it("leaves a theology the bake doesn't know unreplaced", () => {
+		const rows = theologyRows({
+			...base,
+			theologies: ["THEOLOGY_NEWER_A", "THEOLOGY_NEWER_B"],
+			theology_history: [
+				{ theology: "THEOLOGY_NEWER_A", turn: 40, player_xml_id: 0 },
+				{ theology: "THEOLOGY_NEWER_B", turn: 60, player_xml_id: 0 },
+			],
+		});
+		expect(rows.map((r) => [r.theology, r.tier, r.replaced])).toEqual([
+			["THEOLOGY_NEWER_A", null, false],
+			["THEOLOGY_NEWER_B", null, false],
+		]);
+	});
+
 	it("falls back to the current list on a blob without the history", () => {
 		const rows = theologyRows({
 			...base,

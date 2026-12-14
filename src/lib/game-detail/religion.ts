@@ -35,15 +35,22 @@ export function theologyRows(religion: GameReligion): TheologyRow[] {
 	const history = religion.theology_history;
 	const rows: TheologyRow[] =
 		history != null
-			? history.map((entry, i) => ({
-					theology: entry.theology,
-					tier: tierOf(entry.theology),
-					turn: entry.turn,
-					playerId: entry.player_xml_id,
-					replaced: history
-						.slice(i + 1)
-						.some((later) => tierOf(later.theology) === tierOf(entry.theology)),
-				}))
+			? history.map((entry, i) => {
+					const tier = tierOf(entry.theology);
+					return {
+						theology: entry.theology,
+						tier,
+						turn: entry.turn,
+						playerId: entry.player_xml_id,
+						// An unknown tier matches nothing: two theologies the bake
+						// doesn't know are not known to share a tier.
+						replaced:
+							tier != null &&
+							history
+								.slice(i + 1)
+								.some((later) => tierOf(later.theology) === tier),
+					};
+				})
 			: (religion.theologies ?? []).map((theology) => ({
 					theology,
 					tier: tierOf(theology),
