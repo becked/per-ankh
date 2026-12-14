@@ -15,7 +15,7 @@ type LazyTabId = Exclude<GameTabId, "overview">;
 
 // One tab's chunk and what it resolved to — the component, which is the
 // module's default export. Each slot keeps its own component type, inferred
-// from its own `import()`: one shared component type across the thirteen would
+// from its own `import()`: one shared component type across the fourteen would
 // accept any props at all, and a prop a tab never received is exactly the
 // defect that would hide behind it.
 //
@@ -41,6 +41,7 @@ export const LAZY_TABS = {
 	economy: deferredTab(() => import("./EconomyTab.svelte")),
 	wonders: deferredTab(() => import("./WondersTab.svelte")),
 	families: deferredTab(() => import("./FamiliesTab.svelte")),
+	religion: deferredTab(() => import("./ReligionTab.svelte")),
 	specialists: deferredTab(() => import("./SpecialistsTab.svelte")),
 	settings: deferredTab(() => import("./SettingsTab.svelte")),
 } satisfies Record<LazyTabId, Deferred<unknown>>;

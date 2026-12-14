@@ -28,6 +28,7 @@ export type GameTabId =
 	| "economy"
 	| "wonders"
 	| "families"
+	| "religion"
 	| "specialists"
 	| "settings";
 
@@ -110,6 +111,11 @@ const GAME_TABS: GameTabEntry[] = [
 		id: "families",
 		label: "Families",
 		icon: { category: "icons", value: "RELATIONSHIPS" },
+	},
+	{
+		id: "religion",
+		label: "Religion",
+		icon: { category: "religions", value: "RELIGION_FOUNDED" },
 	},
 	{
 		id: "specialists",
