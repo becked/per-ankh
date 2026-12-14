@@ -4,14 +4,10 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
-import {
-	acceptTerms,
-	makeSiteAdmin,
-	makeUser,
-	type TestUser,
-} from "../../helpers/builders";
+import { makeSiteAdmin, makeUser, type TestUser } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 import {
+	author,
 	installClefStub,
 	publishedGuide,
 	uploadGuideImage,
@@ -29,12 +25,6 @@ beforeAll(async () => {
 beforeEach(() => {
 	installClefStub();
 });
-
-async function author(): Promise<TestUser> {
-	const user = await makeUser();
-	await acceptTerms(user);
-	return user;
-}
 
 function report(user: TestUser, guideId: string, reason = "profanity") {
 	return request.post({
@@ -132,6 +122,13 @@ describe("POST /v1/admin/guides/:id/moderate", () => {
 		);
 		await expectErrorCode(
 			await request.get({ path: `/v1/guides/${guide.guide_id}`, as: writer }),
+			{ status: 404, code: "NOT_FOUND" },
+		);
+		await expectErrorCode(
+			await request.get({
+				path: `/v1/guides/${guide.guide_id}/export`,
+				as: writer,
+			}),
 			{ status: 404, code: "NOT_FOUND" },
 		);
 		const mine = await expectOk<{ guides: { guide_id: string }[] }>(

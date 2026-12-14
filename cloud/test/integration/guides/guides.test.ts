@@ -7,6 +7,7 @@
 // is spent.
 
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import { strFromU8, unzipSync } from "fflate";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
 	expectErrorCode,
@@ -15,10 +16,11 @@ import {
 } from "../../helpers/assertions";
 import { aiUsageRows, withAiSpend } from "../../helpers/ai-usage";
 import { withVar } from "../../helpers/vars";
-import { acceptTerms, makeUser, type TestUser } from "../../helpers/builders";
+import { makeUser, type TestUser } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 import { tooSmallScreenshotBytes } from "../../helpers/screenshot-image";
 import {
+	author,
 	createGuide,
 	installClefStub,
 	paragraphDoc,
@@ -36,7 +38,10 @@ import {
 	GUIDE_DRAFTS_MAX,
 	GUIDE_TEXT_MAX,
 } from "../../../../src/lib/guides/content";
-import { guideImagePrefix } from "../../../../src/lib/guides/public-urls";
+import {
+	guideImageKey,
+	guideImagePrefix,
+} from "../../../../src/lib/guides/public-urls";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
@@ -46,12 +51,6 @@ let clef: ClefStub;
 beforeEach(() => {
 	clef = installClefStub();
 });
-
-async function author(): Promise<TestUser> {
-	const user = await makeUser();
-	await acceptTerms(user);
-	return user;
-}
 
 function imageSrc(guideId: string, imageId: string): string {
 	return `${env.SCREENSHOT_BASE_URL}/${guideImagePrefix(guideId)}${imageId}.webp`;
@@ -961,6 +960,168 @@ describe("DELETE /v1/guides/:id", () => {
 			prefix: guideImagePrefix(published.guide_id),
 		});
 		expect(listed.objects).toHaveLength(0);
+	});
+});
+
+describe("GET /v1/guides/:id/export", () => {
+	function exportGuide(user: TestUser | undefined, guideId: string) {
+		return request.get({ path: `/v1/guides/${guideId}/export`, as: user });
+	}
+
+	it("zips the working copy as Markdown beside every image it references", async () => {
+		const user = await author();
+		const guide = await createGuide(user, "Pics");
+		const sized = await expectOk<UploadedImage>(
+			await uploadGuideImage(user, guide.guide_id),
+		);
+		const plain = await expectOk<UploadedImage>(
+			await uploadGuideImage(user, guide.guide_id),
+		);
+		// Uploaded and never placed in the text: not in the export.
+		await expectOk(await uploadGuideImage(user, guide.guide_id));
+		await expectOk(
+			await saveGuide(user, guide.guide_id, {
+				title: "Pics",
+				doc: {
+					type: "doc",
+					content: [
+						{ type: "paragraph", content: [{ type: "text", text: "Look." }] },
+						{
+							type: "image",
+							attrs: { src: sized.image.url, width: 320, height: 240 },
+						},
+						{ type: "image", attrs: { src: plain.image.url } },
+						// The same image twice is one file.
+						{ type: "image", attrs: { src: plain.image.url } },
+					],
+				},
+				rev: guide.rev,
+			}),
+		);
+
+		const res = await exportGuide(user, guide.guide_id);
+		expect(res.status).toBe(200);
+		expect(res.headers.get("Content-Type")).toBe("application/zip");
+		expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+		expect(res.headers.get("Content-Disposition")).toContain(
+			'filename="pics.zip"',
+		);
+		expect(res.headers.get("Access-Control-Expose-Headers")).toBe(
+			"Content-Disposition",
+		);
+
+		const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+		const sizedPath = `images/${sized.image.image_id}.webp`;
+		const plainPath = `images/${plain.image.image_id}.webp`;
+		expect(Object.keys(files).sort()).toEqual(
+			["pics.md", sizedPath, plainPath].sort(),
+		);
+		expect(strFromU8(files["pics.md"])).toBe(
+			[
+				"# Pics",
+				"",
+				"Look.",
+				"",
+				`<img src="${sizedPath}" alt="" width="320" height="240">`,
+				"",
+				`![](${plainPath})`,
+				"",
+				`![](${plainPath})`,
+				"",
+			].join("\n"),
+		);
+		const stored = await env.SCREENSHOT_BUCKET.get(
+			guideImageKey(guide.guide_id, plain.image.image_id),
+		);
+		expect(files[plainPath]).toEqual(
+			new Uint8Array(await stored!.arrayBuffer()),
+		);
+	});
+
+	it("leaves out an image whose object is missing and finishes the ZIP", async () => {
+		const user = await author();
+		const guide = await createGuide(user, "Lost");
+		const lost = await expectOk<UploadedImage>(
+			await uploadGuideImage(user, guide.guide_id),
+		);
+		const kept = await expectOk<UploadedImage>(
+			await uploadGuideImage(user, guide.guide_id),
+		);
+		await expectOk(
+			await saveGuide(user, guide.guide_id, {
+				title: "Lost",
+				doc: {
+					type: "doc",
+					content: [
+						{ type: "image", attrs: { src: lost.image.url } },
+						{ type: "image", attrs: { src: kept.image.url } },
+					],
+				},
+				rev: guide.rev,
+			}),
+		);
+		await env.SCREENSHOT_BUCKET.delete(
+			guideImageKey(guide.guide_id, lost.image.image_id),
+		);
+
+		const res = await exportGuide(user, guide.guide_id);
+		expect(res.status).toBe(200);
+		const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+		const lostPath = `images/${lost.image.image_id}.webp`;
+		const keptPath = `images/${kept.image.image_id}.webp`;
+		expect(Object.keys(files).sort()).toEqual(["lost.md", keptPath].sort());
+		// The Markdown still names the missing image.
+		expect(strFromU8(files["lost.md"])).toBe(
+			["# Lost", "", `![](${lostPath})`, "", `![](${keptPath})`, ""].join("\n"),
+		);
+	});
+
+	it("names a published guide's files by its slug, and holds the working copy", async () => {
+		const user = await author();
+		const published = await publishedGuide(user, "Exported guide");
+		await expectOk(
+			await saveGuide(user, published.guide_id, {
+				title: "Exported guide, revised",
+				doc: paragraphDoc("Not published yet."),
+				rev: published.rev,
+			}),
+		);
+
+		const res = await exportGuide(user, published.guide_id);
+		expect(res.headers.get("Content-Disposition")).toContain(
+			`filename="${published.slug}.zip"`,
+		);
+		const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+		expect(strFromU8(files[`${published.slug}.md`])).toBe(
+			"# Exported guide, revised\n\nNot published yet.\n",
+		);
+	});
+
+	it("is the author's alone", async () => {
+		const user = await author();
+		const guide = await publishedGuide(user);
+		await expectErrorCode(await exportGuide(await makeUser(), guide.guide_id), {
+			status: 404,
+			code: "NOT_FOUND",
+		});
+		await expectErrorCode(await exportGuide(undefined, guide.guide_id), {
+			status: 401,
+			code: "UNAUTHORIZED",
+		});
+	});
+
+	it("refuses past the hourly ceiling", async () => {
+		const user = await makeUser();
+		const guide = await createGuide(user, "Twice");
+		await withVar("GUIDE_EXPORTS_PER_HOUR", "1", async () => {
+			const first = await exportGuide(user, guide.guide_id);
+			expect(first.status).toBe(200);
+			await first.arrayBuffer();
+			await expectErrorCode(await exportGuide(user, guide.guide_id), {
+				status: 429,
+				code: "RATE_LIMIT_GUIDE_EXPORT",
+			});
+		});
 	});
 });
 

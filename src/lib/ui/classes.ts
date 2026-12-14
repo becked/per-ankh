@@ -24,8 +24,9 @@ export const DESTRUCTIVE_BTN =
 	"whitespace-nowrap rounded border border-red-400 px-3 py-1.5 text-xs text-red-400 transition-colors hover:bg-red-400 hover:text-black disabled:opacity-50";
 
 // PRIMARY_BTN's shape filled with --color-brown, the colour the confirm
-// dialog's destructive action uses: an irreversible action that sits beside a
-// PRIMARY_BTN at the same size. The guide editor's Delete, beside Publish.
+// dialog's destructive action uses: an irreversible action in a button group
+// with a PRIMARY_BTN, at the same size. The guide editor's Delete, in the
+// group with Publish.
 export const DESTRUCTIVE_FILLED_BTN =
 	"rounded bg-brown px-4 py-2 text-sm font-bold text-tan transition-colors hover:bg-brown/80 disabled:cursor-not-allowed disabled:opacity-50";
 

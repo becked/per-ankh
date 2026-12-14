@@ -267,6 +267,7 @@ export type RateLimitedEventType =
 	| "screenshot_view"
 	| "screenshot_report"
 	| "guide_image_upload_attempt"
+	| "guide_export"
 	| "guide_report"
 	| "og_card_view"
 	| "momentum_summary_view";
@@ -4290,13 +4291,15 @@ async function streamZipFromR2(
 	return await env.SHARE_BUCKET.get(key);
 }
 
-// A save ZIP as an attachment. Access-Control-Expose-Headers is set
-// per-response (not in the global CORS helper) so cross-origin JS in the
-// browser can read Content-Disposition to pick the filename. Shared by the
-// save download, the challenge-map download (challenges/handlers.ts) and the
-// admin download, which passes its own `cacheControl`.
+// A ZIP as an attachment. Access-Control-Expose-Headers is set per-response
+// (not in the global CORS helper) so cross-origin JS in the browser can read
+// Content-Disposition to pick the filename. Shared by the save download, the
+// challenge-map download (challenges/handlers.ts), the admin download and the
+// guide export (guides/handlers.ts). The last two pass their own
+// `cacheControl`. The guide export writes its archive as the response
+// streams, so it has no size to send as Content-Length.
 export function zipResponse(
-	zip: ZipBody,
+	zip: { body: ReadableStream | Uint8Array; size?: number },
 	filename: string,
 	cors: Record<string, string>,
 	cacheControl = "private, max-age=300",
@@ -4305,7 +4308,7 @@ export function zipResponse(
 		status: 200,
 		headers: {
 			"Content-Type": "application/zip",
-			"Content-Length": String(zip.size),
+			...(zip.size != null ? { "Content-Length": String(zip.size) } : {}),
 			"Content-Disposition": buildContentDisposition(filename),
 			"Cache-Control": cacheControl,
 			...cors,

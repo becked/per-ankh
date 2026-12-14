@@ -1,5 +1,5 @@
-// User guides (issue #401): the author's draft, autosave, publish, delete and
-// image upload, and the three public reads.
+// User guides (issue #401): the author's draft, autosave, publish, delete,
+// image upload and export (issue #447), and the three public reads.
 //
 // A guide has two document slots (migration 0059). Autosave writes the working
 // copy and is never classified. Publish runs the text gate (clef.ts) over the
@@ -11,6 +11,7 @@
 // probability for anything, so a gate that opened on an error would be a gate
 // only while the model was up.
 
+import { strToU8, Zip, ZipDeflate, ZipPassThrough } from "fflate";
 import { customAlphabet, nanoid } from "nanoid";
 import * as v from "valibot";
 
@@ -37,9 +38,9 @@ import {
 	type MeteredResult,
 } from "../ai-usage";
 import { buildAvatarUrl } from "../auth";
-import { countEventsSince } from "../games";
+import { countEventsSince, zipResponse } from "../games";
 import { displayNameSql } from "../identity";
-import { beginR2Op, logError, setLogField } from "../log";
+import { beginR2Op, logError, logWarn, setLogField } from "../log";
 import { ceilingFrom } from "../read-budget";
 import {
 	CreateGuideSchema,
@@ -75,6 +76,7 @@ import {
 	type GuideDoc,
 } from "../../../src/lib/guides/content";
 import { flattenGuide, guideExcerpt } from "../../../src/lib/guides/flatten";
+import { guideMarkdown } from "../../../src/lib/guides/markdown";
 import { guideImageKey } from "../../../src/lib/guides/public-urls";
 import { slugify } from "../../../src/lib/utils/slug";
 
@@ -89,6 +91,7 @@ export interface GuidesEnv
 	GUIDE_UPDATES_PER_DAY?: string;
 	GUIDE_PUBLISH_ATTEMPTS_PER_HOUR?: string;
 	PER_USER_GUIDE_IMAGES_PER_HOUR?: string;
+	GUIDE_EXPORTS_PER_HOUR?: string;
 }
 
 // ---------- Caps ----------
@@ -112,6 +115,9 @@ const GUIDE_PUBLISH_ATTEMPTS_PER_HOUR = 20;
 // than the screenshot upload's, because one guide can hold 20 images and a
 // shared budget would let a guide lock its author out of game screenshots.
 const PER_USER_GUIDE_IMAGES_PER_HOUR = 40;
+// Exports, per account. Each one reads every image the guide references out of
+// R2, up to 20 of them.
+const GUIDE_EXPORTS_PER_HOUR = 30;
 
 function cap(env: GuidesEnv, name: keyof GuidesEnv, fallback: number): number {
 	return ceilingFrom(env[name] as string | undefined, fallback, name);
@@ -365,11 +371,8 @@ async function validateDoc(
 	if (guideTextLength(doc) > GUIDE_TEXT_MAX) {
 		return refuse(GUIDE_TOO_LONG_MESSAGE, "GUIDE_TOO_LONG");
 	}
-	const pattern = guideImageSrcPattern(prefix);
-	const referenced = new Set(
-		guideImageSources(doc).map((src) => pattern.exec(src)?.[1] as string),
-	);
-	if (referenced.size > 0) {
+	const referenced = guideImageIds(doc, guideImageIdOf(prefix));
+	if (referenced.length > 0) {
 		const stored = await env.SHARE_DB.prepare(
 			"SELECT image_id FROM guide_images WHERE guide_id = ?",
 		)
@@ -487,11 +490,18 @@ const SLUG_BASE_MAX = 60;
 
 const slugSuffix = customAlphabet("0123456789abcdefghijklmnopqrstuvwxyz", 6);
 
+// A title as a slug, cut to SLUG_BASE_MAX, or "guide" when slugify leaves
+// nothing of the title. A first publish builds the guide's slug from it, and
+// a draft's export names its file with it.
+function titleSlug(title: string): string {
+	const base = slugify(title).slice(0, SLUG_BASE_MAX).replace(/-+$/, "");
+	return base === "" ? "guide" : base;
+}
+
 // The slugs a first publish tries, in order. The title's own slug first, then
 // numbered variants, then a random suffix that a collision cannot repeat.
 function slugCandidates(title: string): string[] {
-	let base = slugify(title).slice(0, SLUG_BASE_MAX).replace(/-+$/, "");
-	if (base === "") base = "guide";
+	let base = titleSlug(title);
 	if (RESERVED_SLUGS.has(base)) base = `${base}-guide`;
 	return [
 		base,
@@ -729,6 +739,178 @@ export async function handleDeleteGuide(
 		guide_id: guideId,
 	});
 	return jsonResponse({ ok: true }, 200, cors);
+}
+
+// ---------- Export ----------
+
+// GET /v1/guides/:id/export — the author's own copy of their guide (issue
+// #447): a ZIP holding the working copy as Markdown (src/lib/guides/
+// markdown.ts) and the images it references, under images/, which the
+// Markdown links by relative path so the folder reads offline. An image whose
+// object is missing from the bucket is left out, and the Markdown still links
+// it.
+//
+// The working copy rather than the published one: it is what the editor
+// shows, the export is offered there, and a draft has no other. The editor
+// saves before it asks, so the file holds the newest saved working copy.
+// That is the author's screen, unless another tab has saved since. The export
+// takes no rev: the file is the author's own newest text, and nobody else
+// sees it.
+//
+// Author-only, and answered 404 for anyone else, no such guide or a taken-down
+// one, exactly as GET /v1/guides/:id answers.
+export async function handleExportGuide(
+	guideId: string,
+	request: Request,
+	env: GuidesEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const session = await sessionFromRequest(env, request);
+	if (!session) return errorResponse("Unauthorized", 401, cors, "UNAUTHORIZED");
+	const userId = session.data.user_id;
+
+	const row = await loadOwnGuide(env, guideId, userId);
+	if (!row) return notFound(cors);
+
+	const exports = await countEventsSince(
+		env.EVENTS_DB,
+		"guide_export",
+		"user_id",
+		userId,
+	);
+	if (exports >= cap(env, "GUIDE_EXPORTS_PER_HOUR", GUIDE_EXPORTS_PER_HOUR)) {
+		return errorResponse(
+			"You've downloaded a lot of guides this hour. Try again later.",
+			429,
+			cors,
+			"RATE_LIMIT_GUIDE_EXPORT",
+		);
+	}
+	await recordGuideEvent(env, "guide_export", userId, request, null);
+
+	const doc = JSON.parse(row.working_doc) as GuideDoc;
+	const imageIdOf = guideImageIdOf(guideImageSrcPrefix(env, guideId));
+	const imageIds = guideImageIds(doc, imageIdOf);
+	const markdown = guideMarkdown(row.working_title, doc, (src) => {
+		const imageId = imageIdOf(src);
+		return imageId == null ? src : exportImagePath(imageId);
+	});
+
+	// The images are read as the response streams, after emitAccessLog has
+	// fired, so the line logs r2_ms 0. r2_op says the route did read R2, as
+	// on the streamed save download (streamZipFromR2 in games.ts).
+	if (imageIds.length > 0) setLogField("r2_op", "streamed");
+	// A published guide's files take its slug, a draft's its title's.
+	const name = row.slug ?? titleSlug(row.working_title);
+	return zipResponse(
+		{ body: guideZipStream(env, guideId, `${name}.md`, markdown, imageIds) },
+		`${name}.zip`,
+		cors,
+		// The author's own document, never for a shared cache.
+		"private, no-store",
+	);
+}
+
+// A function reading the image id out of a guide image's src, or null for a
+// src that is not one of this guide's images. The pattern holds the guide's
+// prefix, so it is built once per guide.
+function guideImageIdOf(prefix: string): (src: string) => string | null {
+	const pattern = guideImageSrcPattern(prefix);
+	return (src) => pattern.exec(src)?.[1] ?? null;
+}
+
+// The ids of the images a document shows, each once.
+function guideImageIds(
+	doc: GuideDoc,
+	imageIdOf: (src: string) => string | null,
+): string[] {
+	return [
+		...new Set(
+			guideImageSources(doc)
+				.map(imageIdOf)
+				.filter((id) => id != null),
+		),
+	];
+}
+
+// An image's path inside the export's ZIP. It is both the entry's name and
+// the address the Markdown links to, so the two cannot drift apart.
+function exportImagePath(imageId: string): string {
+	return `images/${imageId}.webp`;
+}
+
+// The export's ZIP, written as the response streams, one image at a time.
+//
+// zipSync would hold every input and the whole output at once. A guide holds
+// up to 20 images of up to 4 MiB (CLEF_MAX_IMAGE_BYTES), so at the cap that
+// is ~80 MiB of images plus an ~80 MiB archive, past the Worker's 128 MB
+// isolate limit. Streamed, the Worker holds one image. The images are stored
+// rather than deflated, because WebP is compressed already.
+//
+// The reads happen after the handler has returned, so they are outside the
+// request's access-log timing, and a failure cannot change the status: it
+// errors the stream, and is logged here. The editor reads the body whole
+// (downloadResponse in src/lib/api-cloud.ts), so the read rejects and the
+// editor's download dialog reports the failure.
+function guideZipStream(
+	env: GuidesEnv,
+	guideId: string,
+	markdownName: string,
+	markdown: string,
+	imageIds: string[],
+): ReadableStream<Uint8Array> {
+	let zip: Zip;
+	let next = 0;
+	return new ReadableStream<Uint8Array>({
+		start(controller) {
+			zip = new Zip((err, chunk, final) => {
+				if (err) {
+					controller.error(err);
+					return;
+				}
+				controller.enqueue(chunk);
+				if (final) controller.close();
+			});
+			const text = new ZipDeflate(markdownName);
+			zip.add(text);
+			text.push(strToU8(markdown), true);
+			if (imageIds.length === 0) zip.end();
+		},
+		async pull(controller) {
+			while (next < imageIds.length) {
+				const imageId = imageIds[next++];
+				let bytes: Uint8Array | null;
+				try {
+					const object = await env.SCREENSHOT_BUCKET.get(
+						guideImageKey(guideId, imageId),
+					);
+					bytes = object ? new Uint8Array(await object.arrayBuffer()) : null;
+				} catch (e) {
+					logError("guide_export_failed", e, {
+						guide_id: guideId,
+						image_id: imageId,
+					});
+					controller.error(e);
+					return;
+				}
+				if (bytes == null) {
+					// A save refuses an image with no row, so this is an object
+					// lost from the bucket. The Markdown still names it; the rest
+					// of the export goes ahead.
+					logWarn("guide_export_image_missing", {
+						guide_id: guideId,
+						image_id: imageId,
+					});
+					continue;
+				}
+				const file = new ZipPassThrough(exportImagePath(imageId));
+				zip.add(file);
+				file.push(bytes, true);
+				break;
+			}
+			if (next >= imageIds.length) zip.end();
+		},
+	});
 }
 
 // ---------- Images ----------
@@ -1141,6 +1323,7 @@ export async function recordGuideEvent(
 	eventType:
 		| "guide_publish"
 		| "guide_delete"
+		| "guide_export"
 		| "guide_image_upload_attempt"
 		| "guide_report"
 		| "guide_moderate",

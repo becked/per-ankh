@@ -1038,7 +1038,8 @@ function globalStatsQuery(
 // A ZIP download as `{ blob, filename }`, the filename taken from
 // Content-Disposition. RFC 6266: prefer filename*=UTF-8'' over plain
 // filename when both are present so non-ASCII game names land correctly.
-// Shared by the game, admin, and challenge-map downloads.
+// Shared by the game, admin, and challenge-map downloads and the guide
+// export.
 async function downloadResponse(
 	res: Response,
 	fallbackFilename: string,
@@ -1780,6 +1781,17 @@ export const cloudApi = {
 	// Delete one of the caller's guides, published or not, with its images.
 	deleteGuide: async (guideId: string, opts?: CallOpts): Promise<void> => {
 		await request(`/guides/${guideId}`, { ...opts, method: "DELETE" });
+	},
+
+	// The author's copy of their guide (issue #447): a ZIP of the working copy
+	// as Markdown, beside the images it references. 404 for anyone else's,
+	// 429 RATE_LIMIT_GUIDE_EXPORT past the hourly ceiling.
+	exportGuide: async (
+		guideId: string,
+		opts?: CallOpts,
+	): Promise<{ blob: Blob; filename: string }> => {
+		const res = await request(`/guides/${guideId}/export`, opts);
+		return downloadResponse(res, "guide.zip");
 	},
 
 	// Upload an image into a guide. Multipart, an `image` part carrying the

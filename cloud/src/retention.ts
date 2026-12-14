@@ -101,6 +101,11 @@ export const RETENTION_BUCKETS: readonly RetentionBucket[] = [
 			// attempt counter's twin: one per request that reaches the
 			// classifier. Metadata-free.
 			"guide_image_upload_attempt",
+			// Guide exports (guides/handlers.ts): one per ZIP an author
+			// downloads, read only by the hourly export ceiling. The author
+			// copying their own guide is not an audit record, unlike
+			// tournament_export, which is an organizer's. Metadata-free.
+			"guide_export",
 			// Screenshot gallery reads (screenshots/handlers.ts): the game
 			// strip and the profile tab, on one budget rather than two — they
 			// have the same one-read-per-gallery-view shape, so there is

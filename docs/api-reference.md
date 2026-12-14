@@ -113,6 +113,7 @@ The three tournament read buckets are split by the *surface that spends them*, n
 | `season_view` | 600 reads / hr per IP | `GET /v1/stats/players`. Its own budget rather than a share of `anon_read`: `/players` and `/games/*` are different populations, and pooling them would let a crawl of game pages decide when the players board starts refusing. Not a share of `global_stats_view` either — `/players` is anonymous where `/stats` is session-gated. One read per `/players` load — the board named in the URL, and only that board — so 600 is 600 page loads an hour. Own ceiling var (`SEASON_VIEW_PER_HOUR`), retuned like the others |
 | `home_summary_view` | 600 reads / hr per IP | `GET /v1/home-summary`. Its own budget rather than a share of `anon_read` even though one home page load spends both: `anon_read` at 200/hr is already the tightest ceiling that page meets, so pooling would halve its headroom against itself. Not a share of `global_stats_view` either — home is anonymous where `/stats` is session-gated. One read per home page load, so 600 is 600 loads an hour. Own ceiling var (`HOME_SUMMARY_VIEW_PER_HOUR`) |
 | `tournament_export` | 30 / hr per user | `GET /v1/tournaments/:id/export` |
+| `guide_export` | 30 / hr per user | `GET /v1/guides/:id/export`. Each export reads every image the guide references out of R2, up to 20. Own ceiling var (`GUIDE_EXPORTS_PER_HOUR`) |
 | `tournament_admin` | 30 / hr per user | tournament admin mutations |
 | `tournament_schedule` | 60 / hr per user | match schedule + caster self-service |
 | `tournament_prediction` | 120 / hr per user | the four prediction writes (match pick and champion pick, set and clear); counted per write that commits, so a refused one costs nothing. A clear with no pick to remove answers 204 and counts |
@@ -159,7 +160,7 @@ So the default is closed, and applied rather than merely conventional: a respons
 
 The `s-maxage` values on those were inert before this cache existed — they constrained browsers and intermediaries only, since a Worker-generated response never reached Cloudflare's cache. They are live now, which is what makes the "edge-cached 60s" notes on the video, screenshot and stats endpoints below descriptions rather than intentions.
 
-Downloads and exports are not JSON and carry their own directive: `private, max-age=300` for the save and challenge-map ZIPs, `private, max-age=0` for the admin download, `private, no-store` for the tournament CSV export.
+Downloads and exports are not JSON and carry their own directive: `private, max-age=300` for the save and challenge-map ZIPs, `private, max-age=0` for the admin download, `private, no-store` for the tournament CSV export and the guide export.
 
 ### PII
 
@@ -539,6 +540,14 @@ Upload an image into a guide.
 - **Response 201:** `{ image: { image_id, url, width, height } }` — `url` is the `src` the editor inserts.
 - **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED`, `404 NOT_FOUND`, `409 GUIDE_IMAGE_LIMIT` (20 per guide), `429 RATE_LIMIT_GUIDE_IMAGE_UPLOAD` (`PER_USER_GUIDE_IMAGES_PER_HOUR`, 40), `400` (`INVALID_FORM`, `MISSING_IMAGE`, `EMPTY_IMAGE`, `INVALID_IMAGE`), `413 IMAGE_TOO_LARGE`, `422 GUIDE_IMAGE_REJECTED` — carries `{ questions }`, `429 RATE_LIMIT_AI_BUDGET` or `RATE_LIMIT_CLASSIFIER_DAILY` once the month's AI budget or the classifier's daily ceiling is spent (see the `ai_usage` bucket under [Rate limiting](#rate-limiting)), `503 CLASSIFIER_UNAVAILABLE`, `500` (`R2_FAILED`, `D1_FAILED`).
 - **Notes:** Screened by the screenshot gate (`cloud/src/screenshots/clef.ts`, `screenImagePart`) without its 400 px long-edge floor, because the article renders the image at its own size and has no tile to fill. Only an accept is stored: an image in the review band is refused rather than queued, because guide text has no review step and an image waiting on one would be a hole in a published guide. Stored at `guides/{guide_id}/{image_id}.webp` in `SCREENSHOT_BUCKET` and served from the same image host as screenshots, with no thumbnail transformation. The cap counts stored rows, including an image the author removed from the text: the nightly sweep (`cloud/src/guides/sweep.ts`) deletes and purges images a day old that neither document references, which frees the slot.
+
+### `GET /v1/guides/:id/export`
+The author's own copy of their guide (issue #447): the working copy as Markdown, with its images.
+
+- **Auth:** Session + author. Anyone else, no such guide, or taken down → `404` (does not distinguish), as on [`GET /v1/guides/:id`](#get-v1guidesid).
+- **Response 200:** `application/zip`, `Content-Disposition: attachment` naming `<slug>.zip` (a draft: its title's slug, or `guide`), `Access-Control-Expose-Headers: Content-Disposition`, `Cache-Control: private, no-store`. The ZIP holds `<slug>.md` and the images the working copy references as `images/<image_id>.webp`, linked from the Markdown by relative path.
+- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `429 RATE_LIMIT_GUIDE_EXPORT` (`GUIDE_EXPORTS_PER_HOUR`, 30).
+- **Notes:** The working copy, not the published one: it is what the editor shows, and a draft has no other. No `rev` is sent, so a tab that another tab has saved past exports the newer text. The Markdown is written by `src/lib/guides/markdown.ts`, whose header lists what Markdown cannot hold and what is written instead (a resized image is an `<img>` tag, an ordered list's marker type is dropped, empty paragraphs are dropped). The archive is streamed one image at a time and the images are stored, not deflated; an image read that fails after the response has started errors the stream rather than the status. An image whose object is missing from the bucket is left out of the ZIP and logged as `guide_export_image_missing`, and the Markdown still links it. Writes a `guide_export` event (24-hour retention), which is the counter.
 
 ### `POST /v1/guides/:id/report`
 A signed-in viewer reports a published guide.

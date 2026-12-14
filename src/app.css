@@ -426,3 +426,73 @@ body {
 .guide-prose .ProseMirror-selectednode img {
 	outline: 2px solid rgb(var(--color-orange));
 }
+
+/*
+ * Printing a guide from its editor (issue #447): the editor's Print, or the
+ * browser's own print while the editor is open. Scoped to a page that holds a
+ * .guide-print element, so every other page prints as it did.
+ *
+ * The app is a fixed-height viewport with its own scroll panes (html and body
+ * are overflow: hidden, and a route scrolls an inner div), which clips a
+ * printout to its first page. So every element on the way down to
+ * .guide-print gives up its height, scrolling and frame, and every element
+ * beside that path is hidden: the header, the breadcrumb, the editor's title
+ * row and toolbar, and the dialog and toast hosts.
+ *
+ * The page prints dark on light whatever the app's palette, because browsers
+ * drop backgrounds by default and would leave the app's light text on white
+ * paper. A link's address follows its text, since paper can't be clicked.
+ */
+@media print {
+	:root:has(.guide-print),
+	:root:has(.guide-print) :has(.guide-print) {
+		display: block;
+		height: auto;
+		min-height: 0;
+		max-width: none;
+		overflow: visible;
+		position: static;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+	}
+	:root:has(.guide-print)
+		:has(.guide-print)
+		> :not(:has(.guide-print), .guide-print) {
+		display: none;
+	}
+	.guide-print {
+		color: rgb(var(--color-black));
+	}
+	.guide-print .guide-prose {
+		min-height: 0;
+		padding: 0;
+		border-radius: 0;
+		background: none;
+		color: inherit;
+	}
+	.guide-print .guide-prose :is(h2, h3, blockquote, a) {
+		color: inherit;
+	}
+	.guide-print .guide-prose :is(blockquote, hr) {
+		border-color: rgb(var(--color-black) / 0.3);
+	}
+	.guide-print .guide-prose :is(h2, h3) {
+		break-after: avoid;
+		break-inside: avoid;
+	}
+	.guide-print .guide-prose :is(img, [data-resize-container]) {
+		break-inside: avoid;
+	}
+	.guide-print .guide-prose a[href]::after {
+		content: " (" attr(href) ")";
+		overflow-wrap: anywhere;
+	}
+	.guide-print [data-resize-handle] {
+		display: none;
+	}
+	.guide-print .ProseMirror-selectednode img {
+		outline: none;
+	}
+}

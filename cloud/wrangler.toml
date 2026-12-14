@@ -526,6 +526,9 @@ PER_USER_GUIDE_IMAGES_PER_HOUR = "40"
 # Guide reports per account per hour, charged on success, for the reasons
 # PER_USER_SCREENSHOT_REPORTS_PER_HOUR gives.
 PER_USER_GUIDE_REPORTS_PER_HOUR = "20"
+# Guide exports (issue #447) per account per hour. Each reads every image the
+# guide references out of R2, up to 20.
+GUIDE_EXPORTS_PER_HOUR = "30"
 # Public base of the R2 custom domain in front of SCREENSHOT_BUCKET. The Worker
 # builds screenshot URLs from this plus the object key, so the host is config
 # and the key layout is code. Must stay in step with the hostnames in the
@@ -720,6 +723,7 @@ GUIDE_UPDATES_PER_DAY = "10"
 GUIDE_PUBLISH_ATTEMPTS_PER_HOUR = "20"
 PER_USER_GUIDE_IMAGES_PER_HOUR = "40"
 PER_USER_GUIDE_REPORTS_PER_HOUR = "20"
+GUIDE_EXPORTS_PER_HOUR = "30"
 SCREENSHOT_BASE_URL = "https://img.staging.per-ankh.app"
 # Same zone as prod — img.staging.per-ankh.app is a hostname in per-ankh.app,
 # which is why one purge token covers both, and why this is the same id. See

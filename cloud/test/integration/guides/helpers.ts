@@ -7,7 +7,7 @@
 
 import { env } from "cloudflare:test";
 import { expectOk } from "../../helpers/assertions";
-import type { TestUser } from "../../helpers/builders";
+import { acceptTerms, makeUser, type TestUser } from "../../helpers/builders";
 import {
 	CLEAN_IMAGE,
 	clefImageResponse,
@@ -75,6 +75,13 @@ export interface OwnerGuide {
 	doc: GuideDoc;
 	published: { title: string; published_at: string } | null;
 	has_unpublished_changes: boolean;
+}
+
+// A user who has accepted the terms, which publish and image upload require.
+export async function author(): Promise<TestUser> {
+	const user = await makeUser();
+	await acceptTerms(user);
+	return user;
 }
 
 export async function createGuide(

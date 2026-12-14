@@ -20,6 +20,14 @@ import { makeUser } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 import { seedGame } from "../../helpers/games";
 import { buildSaveZip } from "../../helpers/save-blob";
+import {
+	author,
+	createGuide,
+	installClefStub,
+	saveGuide,
+	uploadGuideImage,
+	writtenGuide,
+} from "../guides/helpers";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
@@ -191,5 +199,48 @@ describe("blob_cache on the access log", () => {
 		expect(line.route).toBe("GET /v1/games/:id/download");
 		expect(line.r2_op).toBeUndefined();
 		expect(line.blob_cache).toBeUndefined();
+	});
+
+	it("marks a guide export that reads its images as the ZIP streams", async () => {
+		// guideZipStream reads each image after emitAccessLog has fired, so the
+		// line logs r2_ms 0, as the owner's save download does.
+		installClefStub();
+		const user = await author();
+		const guide = await createGuide(user, "Pics");
+		const { image } = await expectOk<{ image: { url: string } }>(
+			await uploadGuideImage(user, guide.guide_id),
+		);
+		await expectOk(
+			await saveGuide(user, guide.guide_id, {
+				title: "Pics",
+				doc: {
+					type: "doc",
+					content: [{ type: "image", attrs: { src: image.url } }],
+				},
+				rev: guide.rev,
+			}),
+		);
+
+		const { response, line } = await accessLog(() =>
+			request.get({ path: `/v1/guides/${guide.guide_id}/export`, as: user }),
+		);
+		expect(response.status).toBe(200);
+		await response.arrayBuffer();
+		expect(line.route).toBe("GET /v1/guides/:id/export");
+		expect(line.r2_op).toBe("streamed");
+		expect(line.r2_ms).toBe(0);
+	});
+
+	it("leaves the streamed mark off a guide export with no image", async () => {
+		const user = await makeUser();
+		const { guide } = await writtenGuide(user);
+
+		const { response, line } = await accessLog(() =>
+			request.get({ path: `/v1/guides/${guide.guide_id}/export`, as: user }),
+		);
+		expect(response.status).toBe(200);
+		await response.arrayBuffer();
+		expect(line.route).toBe("GET /v1/guides/:id/export");
+		expect(line.r2_op).toBeUndefined();
 	});
 });

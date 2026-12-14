@@ -14,13 +14,13 @@ metadata:
 
 # Fit-review loop
 
-Each review round runs in a subagent that starts with no context. The reviewer is not anchored on earlier rounds, so the user doesn't need to clear context between reviews. Fixes are made in this session. The loop stops when a review finds only soft findings and findings already on `origin/main`, when a finding needs the user's decision, or after five rounds.
+Each review round runs in a subagent that starts with no context. The reviewer is not anchored on earlier rounds, so the user doesn't need to clear context between reviews. Fixes are made in this session. The loop stops when a review finds nothing that needs a fix: only soft findings, comment-only findings, PR-body findings and findings already on `origin/main`. It also stops when a finding needs the user's decision, or after five rounds.
 
 ## What invoking this skill approves
 
 - One commit per round, on the current branch.
 - One comment per round on the PR, when there is one. See [Round record](#round-record).
-- `./per-ankh ux-review` in the review subagent, when the branch's diff touches `src/` or `tailwind.config.js` and the dev server is already running.
+- `./per-ankh ux-review` in the first round's review subagent, run as `pr-review` step 3 says, when the branch's diff touches `src/` or `tailwind.config.js` and the dev server is already running.
 - The edits that fix the round's findings.
 
 It does not approve a push, creating or switching a branch, an amend, a rebase, starting the dev server, writes to local D1, or fixing soft findings and findings already on `origin/main`. The approval ends when the loop stops. The one exception is a stop to ask for a decision: the user's answer resumes the loop.
@@ -50,7 +50,7 @@ It does not approve a push, creating or switching a branch, an amend, a rebase, 
 Spawn a `general-purpose` subagent and wait for it. Don't pass it earlier findings or this session's reasoning. It starts from the code. When it finishes, note its token count and duration for the round record. They are in the `<usage>` block of its completion notification: `subagent_tokens` and `duration_ms`. The spawn result reports neither. Its prompt says:
 
 - Load the `pr-review` skill and follow its protocol in full.
-- For protocol step 3, list the frontend files in the branch's diff with `git diff --name-only <base>...HEAD -- src/ tailwind.config.js`, where `<base>` is the base ref. Run it from the repo root. If it lists none, skip step 3. Otherwise check the dev server with `curl -s -o /dev/null -w '%{http_code}' http://localhost:1420`. If it answers, run `./per-ankh ux-review` and read the changed surfaces next to their siblings. If it doesn't answer, skip step 3. Never start the dev server.
+- For protocol step 3 in the first round of this run, list the frontend files in the branch's diff with `git diff --name-only <base>...HEAD -- src/ tailwind.config.js`, where `<base>` is the base ref. Run it from the repo root. If it lists none, skip step 3. Otherwise check the dev server with `curl -s -o /dev/null -w '%{http_code}' http://localhost:1420`. If it answers, run ux-review as step 3 says. If it doesn't answer, skip step 3. Never start the dev server. In every later round, skip step 3: ux-review runs once per loop.
 - The PR number, title and body, or the branch name. The base ref.
 - The SHAs and subjects of the branch's `address the <ordinal> fit review` commits. These are the fix commits that protocol step 2 reads first.
 - The settled list, as decisions the user has made. Don't raise them again.
@@ -65,17 +65,17 @@ Each finding in the output has:
 - `decision: yes` or `decision: no`. A finding is a decision when its fix picks between user-visible behaviors, replaces or deletes a working mechanism, or changes the rendering approach. A finding whose fix matches an existing pattern, or follows a `CLAUDE.md` rule, is not. Extracting copies into one helper under rule 6 is not a decision.
 - Full sentences: the problem, the evidence, then what to do.
 
-The output ends with the surfaces ux-review captured. If ux-review was skipped, it ends with "ux-review skipped: no frontend files in the diff" or "ux-review skipped: dev server not running". If ux-review exited non-zero, it ends with "ux-review failed:" and the error.
+The output ends with the page keys ux-review ran and the surfaces each run captured. If ux-review was skipped, it ends with "ux-review skipped: no frontend files in the diff", "ux-review skipped: dev server not running" or "ux-review skipped: ran in the first round". If a run exited non-zero, it ends with "ux-review failed:", the page key and the error.
 
 ### 2. Triage
 
 1. Verify each finding before acting on it. Open the cited file and line, and run the grep the finding depends on. Drop a finding the code doesn't support, and say why in the round report.
-2. If every remaining finding is soft or has origin `main`, stop. See [Stopping](#stopping).
+2. If every remaining finding is soft, has origin `main`, only changes a comment, or is about the PR body, stop. See [Stopping](#stopping). A finding only changes a comment when its fix touches comment text and no code, test, doc or config. The loop doesn't edit the PR body, so a PR-body finding goes on the worklist.
 3. If a finding that is not soft and not `main` has `decision: yes`, stop and ask. Give each decision finding its options and a recommendation. List the other findings as the planned fixes. Fix nothing until the user answers. Add the answer to the settled list, then continue at step 3.
 
 ### 3. Fix
 
-Fix each finding that is not soft and does not have origin `main`. Before moving to the next finding, check the fix:
+Fix each finding that is not soft and does not have origin `main`. That includes comment-only findings, since the round goes ahead for another finding. It excludes PR-body findings. Before moving to the next finding, check the fix:
 
 - Grep for siblings of the changed pattern: other call sites, other writers and readers of the same field, other copies of the idiom. This is `pr-review` step 2, run at fix time.
 - If the fix changes a behavior or a claim, grep for the old claim in `docs/api-reference.md` Notes, `docs/tournament-rules.md`, the design docs under `docs/`, and code comments.
@@ -134,7 +134,7 @@ Write the body to a file outside the repository and post it with `gh pr comment 
 | `file:line` and the problem in one sentence | review or fix check | pr, fix or main | yes or no | fixed, fixed uncommitted, left, or dropped with the reason |
 ```
 
-- The table has one row per finding either subagent raised, the dropped ones included. The counts in the list are counts of its rows. In the Left line, a finding that is soft and has origin `main` counts once, as main.
+- The table has one row per finding either subagent raised, the dropped ones included. The counts in the list are counts of its rows. In the Left line, a finding that is soft and has origin `main` counts once, as main. A PR-body finding, and a comment-only finding left when the loop stops, count as soft.
 - A round that stops at triage has no commit and no fix check. Write "none" and "not run".
 - A round that stops at the checks in step 5 has no commit, and its fixes are still uncommitted. Write "Commit: none, stopped at the checks", and give those findings the outcome "fixed uncommitted".
 - Tokens are `subagent_tokens`. Minutes are `duration_ms` divided by 60,000, to one decimal place. If the completion notification has no `<usage>` block, write "not reported". Don't estimate one.
@@ -147,7 +147,7 @@ Post the [round record](#round-record) for the round that ended the loop, unless
 
 - Why the loop stopped: a clean review, a decision, the round cap, or a check failure.
 - Each commit, by SHA and subject.
-- The soft findings and the findings with origin `main`, as a worklist. Each item has `file:line`, the problem and the suggested fix.
+- The soft findings, the comment-only and PR-body findings left, and the findings with origin `main`, as a worklist. Each item has `file:line`, the problem and the suggested fix.
 - The dropped findings, and why each was dropped.
 - Baseline check failures, by name.
 - Whether ux-review ran, was skipped or failed in each round.
