@@ -81,8 +81,8 @@
 		tournamentSlug: string;
 		// eslint-disable-next-line no-unused-vars -- param name is documentary
 		onMatchClick: (matchId: string) => void;
-		// A championship match synthesized for a round the backend hasn't
-		// generated yet. Its empty sides wait on a feeder match, so they read
+		// A championship match synthesized for a cell the backend hasn't
+		// created yet. Its empty sides wait on a feeder match, so they read
 		// "TBD" rather than "BYE".
 		placeholder?: boolean;
 		// The Swiss hover-trace. SwissFlowBracket finds a player's rows by
@@ -233,8 +233,8 @@
 		background-color: rgb(var(--color-surface-sunken));
 	}
 
-	/* A championship placeholder stands in for a round the backend hasn't
-	   generated yet. Its flatter background marks it as not yet live without
+	/* A championship placeholder stands in for a match the backend hasn't
+	   created yet. Its flatter background marks it as not yet live without
 	   dimming it, so an already-known advancer stays legible. */
 	.match.placeholder {
 		background-color: rgb(var(--color-surface-sunken));

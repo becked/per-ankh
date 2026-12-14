@@ -2,16 +2,17 @@ import type { BracketResponse, TournamentMatch } from "$lib/api-cloud";
 import { championshipRounds } from "$lib/tournament/championship-rounds";
 
 // The championship's synthesized cells as TournamentMatch rows, for the
-// page-level match-popover lookup and the Next Match panel. Future rounds are
-// materialized server-side only after the prior round fully reports, so the
-// final between the two semifinal winners has no row until both semis report.
+// page-level match-popover lookup and the Next Match panel. A championship
+// match after round 1 is created server-side only once both of the matches
+// feeding it are decided, so a semifinal has no row while one of its
+// quarterfinals is unplayed, and the final has none until both semis report.
 // The cells are the ones `championshipRounds` draws, so the popover and the
 // bracket agree on their ids and on which feeder winners prefill them. An
 // undecided feeder leaves its side empty, which renders as "TBD" downstream.
 //
 // Returns one TournamentMatch per synthetic cell, flat (callers can re-group
 // by round_number if needed). Returns an empty list when the bracket has no
-// rounds yet, or has every round it will have.
+// rounds yet, or every match it will have.
 export function synthesizeChampionshipPlaceholders(
 	bracket: BracketResponse,
 ): TournamentMatch[] {

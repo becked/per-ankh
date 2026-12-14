@@ -222,11 +222,11 @@
 		if (typeof stateValue === "string") return stateValue;
 		return page.url.searchParams.get("match");
 	});
-	// Client-synthesized placeholder cells for future championship rounds the
-	// backend hasn't generated yet (final between two semis before both
-	// semis report, etc.). The Next Match panel reads the flat list (a player
-	// who's advanced into an ungenerated cell still gets a row); currentMatch
-	// looks them up by synthetic match_id.
+	// Client-synthesized placeholder cells for championship matches the
+	// backend hasn't created yet (a semifinal before both of its quarterfinals
+	// report, the final before both semis, etc.). The Next Match panel reads
+	// the flat list (a player who's advanced into an uncreated cell still gets
+	// a row); currentMatch looks them up by synthetic match_id.
 	const placeholders = $derived(
 		synthesizeChampionshipPlaceholders(data.bracket),
 	);
