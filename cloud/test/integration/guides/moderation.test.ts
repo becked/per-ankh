@@ -4,14 +4,10 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
-import {
-	acceptTerms,
-	makeSiteAdmin,
-	makeUser,
-	type TestUser,
-} from "../../helpers/builders";
+import { makeSiteAdmin, makeUser, type TestUser } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 import {
+	author,
 	installClefStub,
 	publishedGuide,
 	uploadGuideImage,
@@ -29,12 +25,6 @@ beforeAll(async () => {
 beforeEach(() => {
 	installClefStub();
 });
-
-async function author(): Promise<TestUser> {
-	const user = await makeUser();
-	await acceptTerms(user);
-	return user;
-}
 
 function report(user: TestUser, guideId: string, reason = "profanity") {
 	return request.post({

@@ -16,11 +16,12 @@
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { expectOk } from "../../helpers/assertions";
-import { acceptTerms, makeUser } from "../../helpers/builders";
+import { makeUser } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 import { seedGame } from "../../helpers/games";
 import { buildSaveZip } from "../../helpers/save-blob";
 import {
+	author,
 	createGuide,
 	installClefStub,
 	saveGuide,
@@ -204,8 +205,7 @@ describe("blob_cache on the access log", () => {
 		// guideZipStream reads each image after emitAccessLog has fired, so the
 		// line logs r2_ms 0, as the owner's save download does.
 		installClefStub();
-		const user = await makeUser();
-		await acceptTerms(user);
+		const user = await author();
 		const guide = await createGuide(user, "Pics");
 		const { image } = await expectOk<{ image: { url: string } }>(
 			await uploadGuideImage(user, guide.guide_id),
@@ -233,7 +233,6 @@ describe("blob_cache on the access log", () => {
 
 	it("leaves the streamed mark off a guide export with no image", async () => {
 		const user = await makeUser();
-		await acceptTerms(user);
 		const { guide } = await writtenGuide(user);
 
 		const { response, line } = await accessLog(() =>

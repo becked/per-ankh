@@ -10,9 +10,9 @@ import {
 } from "../../../src/lib/guides/content";
 import { guideMarkdown } from "../../../src/lib/guides/markdown";
 
-// The export's Markdown (issue #447). Each expected string was checked by
-// rendering it with commonmark.js, markdown-it and micromark (GFM), which all
-// produce the HTML the guide page renders for the same document.
+// The export's Markdown (issue #447). Each expected string should render as
+// the guide page renders the same document, except where the header of
+// markdown.ts says what is written instead.
 
 const SRC = (id: string): string => `https://img.example/guides/g/${id}.webp`;
 

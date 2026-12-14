@@ -16,10 +16,11 @@ import {
 } from "../../helpers/assertions";
 import { aiUsageRows, withAiSpend } from "../../helpers/ai-usage";
 import { withVar } from "../../helpers/vars";
-import { acceptTerms, makeUser, type TestUser } from "../../helpers/builders";
+import { makeUser, type TestUser } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 import { tooSmallScreenshotBytes } from "../../helpers/screenshot-image";
 import {
+	author,
 	createGuide,
 	installClefStub,
 	paragraphDoc,
@@ -50,12 +51,6 @@ let clef: ClefStub;
 beforeEach(() => {
 	clef = installClefStub();
 });
-
-async function author(): Promise<TestUser> {
-	const user = await makeUser();
-	await acceptTerms(user);
-	return user;
-}
 
 function imageSrc(guideId: string, imageId: string): string {
 	return `${env.SCREENSHOT_BASE_URL}/${guideImagePrefix(guideId)}${imageId}.webp`;
@@ -1116,7 +1111,7 @@ describe("GET /v1/guides/:id/export", () => {
 	});
 
 	it("refuses past the hourly ceiling", async () => {
-		const user = await author();
+		const user = await makeUser();
 		const guide = await createGuide(user, "Twice");
 		await withVar("GUIDE_EXPORTS_PER_HOUR", "1", async () => {
 			const first = await exportGuide(user, guide.guide_id);
