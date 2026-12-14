@@ -14,11 +14,11 @@ import { nanoid } from "nanoid";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import {
-	championshipMatchAt,
 	firstPendingMatchOf,
 	makeChampionship,
 	makeTournament,
 	makeUser,
+	reportChampionshipMatch,
 	type MakeTournamentOpts,
 	type TestTournament,
 	type TestUser,
@@ -329,16 +329,6 @@ describe("public read handlers", () => {
 
 	it("GET /v1/tournaments counts a championship's active round from the matches it will hold (#488)", async () => {
 		const t = await makeChampionship({ qualifiers: 8 });
-		const report = async (roundNumber: number, matchIndex: number) => {
-			const m = (await championshipMatchAt(t, roundNumber, matchIndex))!;
-			await expectOk(
-				await request.patch({
-					path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
-					as: t.admin,
-					body: { winner_slot_id: m.slot_a_id, status: "complete" },
-				}),
-			);
-		};
 		const activeRound = async () => {
 			const body = await expectOk<{
 				tournaments: Array<{
@@ -356,9 +346,9 @@ describe("public read handlers", () => {
 
 		// Semifinal 1 is created and reported while half the quarterfinals
 		// are pending: the quarterfinals are still the active round.
-		await report(1, 1);
-		await report(1, 2);
-		await report(2, 1);
+		await reportChampionshipMatch(t, 1, 1);
+		await reportChampionshipMatch(t, 1, 2);
+		await reportChampionshipMatch(t, 2, 1);
 		expect(await activeRound()).toEqual({
 			round_number: 1,
 			matches_total: 4,
@@ -367,8 +357,8 @@ describe("public read handlers", () => {
 
 		// Quarterfinals done: the semifinals are active, counted out of the
 		// two they will hold.
-		await report(1, 3);
-		await report(1, 4);
+		await reportChampionshipMatch(t, 1, 3);
+		await reportChampionshipMatch(t, 1, 4);
 		expect(await activeRound()).toEqual({
 			round_number: 2,
 			matches_total: 2,
@@ -376,7 +366,7 @@ describe("public read handlers", () => {
 		});
 
 		// Semifinals done: the Final is active.
-		await report(2, 2);
+		await reportChampionshipMatch(t, 2, 2);
 		expect(await activeRound()).toEqual({
 			round_number: 3,
 			matches_total: 1,

@@ -1576,9 +1576,12 @@ async function linkTournamentMatch(
 				.bind(tournamentContext.tournament_id)
 				.run();
 			// First report (or admin override) flipped the match to
-			// non-pending. Auto-advance handles closing the round +
-			// generating the next round / completing the tournament. Helper
-			// swallows its own errors so upload success is never gated on it.
+			// non-pending. Auto-advance handles what follows: in Swiss,
+			// closing the round and generating the next one; in the
+			// championship, creating each match whose two feeders are now
+			// decided, closing the round and completing the tournament.
+			// Helper swallows its own errors so upload success is never gated
+			// on it.
 			await maybeAdvanceAfterMatchReport(env, tournamentContext.match_id);
 		}
 	} catch (e) {

@@ -12,6 +12,7 @@ import {
 	makeChampionship,
 	makeTournament,
 	makeUser,
+	reportChampionshipMatch,
 } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 import type { MatchRow, RoundRow } from "../../../src/tournament/data";
@@ -98,15 +99,8 @@ describe("admin withdraw slot", () => {
 
 	it("creates the championship match the forfeit decides (#488)", async () => {
 		const t = await makeChampionship({ qualifiers: 8 });
-		const qf1 = (await championshipMatchAt(t, 1, 1))!;
+		const qf1 = await reportChampionshipMatch(t, 1, 1);
 		const qf2 = (await championshipMatchAt(t, 1, 2))!;
-		await expectOk(
-			await request.patch({
-				path: `/v1/tournaments/${t.tournamentId}/matches/${qf1.match_id}`,
-				as: t.admin,
-				body: { winner_slot_id: qf1.slot_a_id, status: "complete" },
-			}),
-		);
 
 		await expectOk(
 			await request.post({

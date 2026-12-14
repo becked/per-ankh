@@ -435,6 +435,41 @@ export async function championshipMatchAt(
 	);
 }
 
+// Reports the championship match at (round, match_index) as won by slot_a,
+// through the admin result edit. Returns the match as it was before the
+// report.
+export async function reportChampionshipMatch(
+	t: TestTournament,
+	roundNumber: number,
+	matchIndex: number,
+): Promise<MatchRow> {
+	const m = (await championshipMatchAt(t, roundNumber, matchIndex))!;
+	await expectOk(
+		await request.patch({
+			path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
+			as: t.admin,
+			body: { winner_slot_id: m.slot_a_id, status: "complete" },
+		}),
+	);
+	return m;
+}
+
+// An 8-player championship with quarterfinals 1 and 2 won by slot_a, so
+// semifinal 1 exists and is pending. qf1 and qf2 are the rows as they were
+// before their reports.
+export async function makeChampionshipAtSemifinal1(): Promise<{
+	t: TestTournament;
+	qf1: MatchRow;
+	qf2: MatchRow;
+	sf1: MatchRow;
+}> {
+	const t = await makeChampionship({ qualifiers: 8 });
+	const qf1 = await reportChampionshipMatch(t, 1, 1);
+	const qf2 = await reportChampionshipMatch(t, 1, 2);
+	const sf1 = (await championshipMatchAt(t, 2, 1))!;
+	return { t, qf1, qf2, sf1 };
+}
+
 export async function firstPendingMatchOf(
 	t: TestTournament,
 ): Promise<MatchRow> {

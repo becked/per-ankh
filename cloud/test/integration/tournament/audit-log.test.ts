@@ -14,9 +14,8 @@ import {
 	type AdminEventRow,
 } from "../../helpers/audit-events";
 import {
-	championshipMatchAt,
 	firstPendingMatchOf,
-	makeChampionship,
+	makeChampionshipAtSemifinal1,
 	makeTournament,
 	type TestTournament,
 } from "../../helpers/builders";
@@ -256,19 +255,7 @@ describe("tournament admin audit log", () => {
 	});
 
 	it("creating and deleting a championship match emits tournament_system events naming it (#488)", async () => {
-		const t = await makeChampionship({ qualifiers: 8 });
-		const qf1 = (await championshipMatchAt(t, 1, 1))!;
-		const qf2 = (await championshipMatchAt(t, 1, 2))!;
-		for (const m of [qf1, qf2]) {
-			await expectOk(
-				await request.patch({
-					path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
-					as: t.admin,
-					body: { winner_slot_id: m.slot_a_id, status: "complete" },
-				}),
-			);
-		}
-		const sf1 = (await championshipMatchAt(t, 2, 1))!;
+		const { t, qf1, qf2, sf1 } = await makeChampionshipAtSemifinal1();
 		expect(
 			metadataFor(
 				await systemEventsForTournament(t.tournamentId),

@@ -11,6 +11,7 @@ import {
 	championshipMatchAt,
 	makeChampionship,
 	makeTournament,
+	reportChampionshipMatch,
 } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 
@@ -99,24 +100,14 @@ describe("persisted match numbers", () => {
 				.then((rows) =>
 					Math.max(...rows.map((m) => (m.match_number as number | null) ?? 0)),
 				);
-		const report = async (matchIndex: number) => {
-			const m = (await championshipMatchAt(t, 1, matchIndex))!;
-			await expectOk(
-				await request.patch({
-					path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
-					as: t.admin,
-					body: { winner_slot_id: m.slot_a_id, status: "complete" },
-				}),
-			);
-		};
 
 		// The lower pair decides first, so semifinal 2 is numbered first.
 		const before = await highest();
-		await report(3);
-		await report(4);
+		await reportChampionshipMatch(t, 1, 3);
+		await reportChampionshipMatch(t, 1, 4);
 		expect((await championshipMatchAt(t, 2, 2))!.match_number).toBe(before + 1);
-		await report(1);
-		await report(2);
+		await reportChampionshipMatch(t, 1, 1);
+		await reportChampionshipMatch(t, 1, 2);
 		expect((await championshipMatchAt(t, 2, 1))!.match_number).toBe(before + 2);
 	});
 });

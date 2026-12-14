@@ -13,7 +13,7 @@ import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import {
 	championshipMatchAt,
 	firstPendingMatchOf,
-	makeChampionship,
+	makeChampionshipAtSemifinal1,
 	makeTournament,
 	makeUser,
 	type TestTournament,
@@ -267,24 +267,12 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 			);
 		}
 
-		// An 8-player bracket with quarterfinals 1 and 2 won by slot_a, so
-		// semifinal 1 exists and is pending.
-		async function withSemifinal1() {
-			const t = await makeChampionship({ qualifiers: 8 });
-			const qf1 = (await championshipMatchAt(t, 1, 1))!;
-			const qf2 = (await championshipMatchAt(t, 1, 2))!;
-			await report(t, qf1, qf1.slot_a_id);
-			await report(t, qf2, qf2.slot_a_id);
-			const sf1 = (await championshipMatchAt(t, 2, 1))!;
+		it("replaces the pending fed match when the winner flips", async () => {
+			const { t, qf1, qf2, sf1 } = await makeChampionshipAtSemifinal1();
 			expect([sf1.slot_a_id, sf1.slot_b_id]).toEqual([
 				qf1.slot_a_id,
 				qf2.slot_a_id,
 			]);
-			return { t, qf1, qf2, sf1 };
-		}
-
-		it("replaces the pending fed match when the winner flips", async () => {
-			const { t, qf1, qf2, sf1 } = await withSemifinal1();
 
 			await report(t, qf1, qf1.slot_b_id!);
 
@@ -301,7 +289,7 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 		});
 
 		it("deletes the pending fed match when the result is reverted, and leaves it uncreated", async () => {
-			const { t, qf1, sf1 } = await withSemifinal1();
+			const { t, qf1, sf1 } = await makeChampionshipAtSemifinal1();
 
 			await expectOk(await patchMatch(t, qf1, { status: "pending" }));
 
@@ -312,7 +300,7 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 		});
 
 		it("deletes the fed match's casters and picks with it", async () => {
-			const { t, qf1, sf1 } = await withSemifinal1();
+			const { t, qf1, sf1 } = await makeChampionshipAtSemifinal1();
 			const fan = await makeUser();
 			await env.SHARE_DB.batch([
 				env.SHARE_DB.prepare(
@@ -342,7 +330,7 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 		});
 
 		it("refuses a winner flip or a revert once the fed match is reported", async () => {
-			const { t, qf1, sf1 } = await withSemifinal1();
+			const { t, qf1, sf1 } = await makeChampionshipAtSemifinal1();
 			await report(t, sf1, sf1.slot_a_id);
 
 			await expectErrorCode(
@@ -365,7 +353,7 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 		});
 
 		it("allows an edit that keeps the winner once the fed match is reported", async () => {
-			const { t, qf1, sf1 } = await withSemifinal1();
+			const { t, qf1, sf1 } = await makeChampionshipAtSemifinal1();
 			await report(t, sf1, sf1.slot_a_id);
 
 			const body = await expectOk<{ match: MatchRow }>(
@@ -379,7 +367,7 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 		});
 
 		it("records a result on a pending match while a later round has reported matches", async () => {
-			const { t, sf1 } = await withSemifinal1();
+			const { t, sf1 } = await makeChampionshipAtSemifinal1();
 			await report(t, sf1, sf1.slot_a_id);
 			const qf3 = (await championshipMatchAt(t, 1, 3))!;
 			const qf4 = (await championshipMatchAt(t, 1, 4))!;

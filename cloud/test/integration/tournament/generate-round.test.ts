@@ -12,6 +12,7 @@ import {
 	championshipMatchAt,
 	makeChampionship,
 	makeTournament,
+	reportChampionshipMatch,
 	type TestTournament,
 } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
@@ -375,21 +376,6 @@ describe("auto-advance", () => {
 });
 
 describe("championship matches are created per pair (#488)", () => {
-	async function report(
-		t: TestTournament,
-		roundNumber: number,
-		matchIndex: number,
-	): Promise<void> {
-		const m = (await championshipMatchAt(t, roundNumber, matchIndex))!;
-		await expectOk(
-			await request.patch({
-				path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
-				as: t.admin,
-				body: { winner_slot_id: m.slot_a_id, status: "complete" },
-			}),
-		);
-	}
-
 	async function roundStatus(
 		t: TestTournament,
 		roundNumber: number,
@@ -403,12 +389,12 @@ describe("championship matches are created per pair (#488)", () => {
 		const t = await makeChampionship({ qualifiers: 8 });
 
 		// One quarterfinal decides nothing downstream.
-		await report(t, 1, 1);
+		await reportChampionshipMatch(t, 1, 1);
 		expect(await roundStatus(t, 2)).toBeUndefined();
 
 		// Its pair decided: semifinal 1 exists, with a map, and the
 		// quarterfinal round stays open.
-		await report(t, 1, 2);
+		await reportChampionshipMatch(t, 1, 2);
 		const sf1 = (await championshipMatchAt(t, 2, 1))!;
 		expect(sf1.status).toBe("pending");
 		expect(sf1.map_pool_id).not.toBeNull();
@@ -417,22 +403,22 @@ describe("championship matches are created per pair (#488)", () => {
 		expect(await roundStatus(t, 2)).toBe("in_progress");
 
 		// Semifinal 1 is played before the other quarterfinals finish.
-		await report(t, 2, 1);
+		await reportChampionshipMatch(t, 2, 1);
 		expect(await roundStatus(t, 3)).toBeUndefined();
 		expect((await t.refresh()).status).toBe("championship");
 
-		await report(t, 1, 3);
-		await report(t, 1, 4);
+		await reportChampionshipMatch(t, 1, 3);
+		await reportChampionshipMatch(t, 1, 4);
 		expect(await roundStatus(t, 1)).toBe("complete");
 		expect(await championshipMatchAt(t, 2, 2)).toBeDefined();
 		expect(await roundStatus(t, 2)).toBe("in_progress");
 
-		await report(t, 2, 2);
+		await reportChampionshipMatch(t, 2, 2);
 		expect(await roundStatus(t, 2)).toBe("complete");
 		expect(await championshipMatchAt(t, 3, 1)).toBeDefined();
 		expect((await t.refresh()).status).toBe("championship");
 
-		await report(t, 3, 1);
+		await reportChampionshipMatch(t, 3, 1);
 		expect(await roundStatus(t, 3)).toBe("complete");
 		expect((await t.refresh()).status).toBe("complete");
 	});

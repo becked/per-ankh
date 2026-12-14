@@ -1582,8 +1582,10 @@ export async function handleReinstateSlot(
 }
 
 // Forfeit every pending match the slot is currently in, awarding the win to
-// the opponent, and route each through maybeAdvanceAfterMatchReport so the
-// round closes / the next round generates (now excluding the withdrawn slot).
+// the opponent, and route each through maybeAdvanceAfterMatchReport. In
+// Swiss the round closes and the next round generates (now excluding the
+// withdrawn slot). In the championship the match the forfeit decides is
+// created once its other feeder is decided.
 // Normally there is at most one such match (the current in_progress round);
 // the set is handled defensively. Mirrors handleRetroEditMatch's forward
 // transition: snapshot both occupants so the forfeited card keeps correct
