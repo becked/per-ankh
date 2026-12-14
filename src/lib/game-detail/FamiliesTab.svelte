@@ -20,6 +20,7 @@
 		CHART_THEME,
 		TOOLTIP_MUTED,
 		TOOLTIP_TEXT,
+		crestRichStyle,
 		getFamilyChartColor,
 		tooltipHeading,
 		tooltipMarker,
@@ -31,6 +32,7 @@
 	import {
 		type DetailPlayer,
 		getSpritePath,
+		nationCrest,
 		opinionChartOption,
 		orderPlayersLeadFirst,
 	} from "./helpers";
@@ -103,10 +105,6 @@
 		return out;
 	});
 
-	function nationCrest(nation: string | null): string | null {
-		return nation != null ? getSpritePath("crests", nation) : null;
-	}
-
 	function familyCrest(family: string): string | null {
 		const own = getSpritePath("crests", family);
 		if (own != null) return own;
@@ -122,12 +120,6 @@
 			: null;
 	}
 
-	// A rich style that draws one crest inline in a label. Keyed per row rather
-	// than per style, since every row carries a different image.
-	function crestStyle(url: string, size: number): object {
-		return { height: size, width: size, backgroundColor: { image: url } };
-	}
-
 	// Category-axis labels sit flush against the canvas edge, so the grid's
 	// left inset and the label's margin are the same number — this one. Wide
 	// enough for a crest plus a mirror-match label ("Assyria (name)").
@@ -135,7 +127,6 @@
 
 	// One box for every crest in an axis label, whichever kind it is.
 	const CREST_SIZE = 16;
-	const TITLE_CREST_SIZE = 22;
 
 	// ─── Opinion over time ────────────────────────────────────────────
 	// One chart per nation rather than one with everybody on it: six lines in
@@ -146,18 +137,9 @@
 	function opinionChartFor(player: DetailPlayer): ChartOption | null {
 		const mine = opinions.filter((s) => s.playerId === player.playerId);
 		if (mine.length === 0) return null;
-		const crest = nationCrest(player.nation);
 		return opinionChartOption(
-			{
-				text: `${crest != null ? "{crest|} " : ""}${player.label} — family opinion`,
-				textStyle: {
-					...CHART_THEME.title.textStyle,
-					// Sized to the title text rather than to the axis crests.
-					...(crest != null
-						? { rich: { crest: crestStyle(crest, TITLE_CREST_SIZE) } }
-						: {}),
-				},
-			},
+			player,
+			"family",
 			mine.map((s, i) => ({
 				name: formatEnum(s.family, "FAMILY_"),
 				color: getFamilyChartColor(s.family, i),
@@ -220,7 +202,7 @@
 		ordered.forEach((t, i) => {
 			const url =
 				t.family == null ? nationCrest(t.player.nation) : familyCrest(t.family);
-			if (url != null) rich[`crest${i}`] = crestStyle(url, CREST_SIZE);
+			if (url != null) rich[`crest${i}`] = crestRichStyle(url, CREST_SIZE);
 			if (t.family != null) {
 				rich[`family${i}`] = {
 					color: getFamilyChartColor(
@@ -371,7 +353,7 @@
 		const rich: Record<string, object> = { row: { fontSize: 12 } };
 		familyWorkRows.forEach((r, i) => {
 			const url = r.key === "" ? null : archetypeCrest(r.key);
-			if (url != null) rich[`crest${i}`] = crestStyle(url, CREST_SIZE);
+			if (url != null) rich[`crest${i}`] = crestRichStyle(url, CREST_SIZE);
 		});
 		return {
 			...CHART_THEME,

@@ -2,7 +2,7 @@
 // existing chart-theme constants from $lib/config.
 
 import type { ChartOption } from "$lib/echarts";
-import { CHART_THEME, tooltipHeading } from "$lib/config";
+import { CHART_THEME, crestRichStyle, tooltipHeading } from "$lib/config";
 import {
 	MILITARY_POWER_COLOR,
 	YIELD_COLORS,
@@ -140,12 +140,7 @@ export function crestAxisLabel(
 	const rich: Record<string, object> = {};
 	for (const v of values) {
 		const url = crestUrl(v);
-		if (url)
-			rich[key(v)] = {
-				height: size,
-				width: size,
-				backgroundColor: { image: url },
-			};
+		if (url) rich[key(v)] = crestRichStyle(url, size);
 	}
 	return {
 		interval: 0,

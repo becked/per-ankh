@@ -29,6 +29,7 @@ import { toRgba } from "$lib/utils/color";
 import {
 	CHART_THEME,
 	TURN_AXIS_POINTER,
+	crestRichStyle,
 	getChartColor,
 	getCivilizationColor,
 	getNationChartColor,
@@ -547,6 +548,11 @@ function resolveTechSprite(
 		}
 	}
 	return null;
+}
+
+/** A nation's crest sprite, or null when it has none or there is no nation. */
+export function nationCrest(nation: string | null): string | null {
+	return nation != null ? getSpritePath("crests", nation) : null;
 }
 
 export function getSpritePath(
@@ -1348,13 +1354,17 @@ export function opinionSeries<
 	);
 }
 
+// The crest in an opinion chart's title, sized to the title text.
+const OPINION_TITLE_CREST_SIZE = 22;
+
 /**
  * One nation's opinion-over-time chart, the option the Families and Religion
- * tabs share: a line per subject across the game's turns. `title` is merged
- * over the theme's, so a caller can add rich text to it.
+ * tabs share: a line per subject across the game's turns. The title names
+ * and crests the nation, since the fullscreen view shows the chart alone.
  */
 export function opinionChartOption(
-	title: { text: string; textStyle?: object },
+	player: { label: string; nation: string | null },
+	subject: "family" | "religion",
 	lines: readonly {
 		name: string;
 		color: string | undefined;
@@ -1362,9 +1372,19 @@ export function opinionChartOption(
 	}[],
 	finalTurn: number,
 ): ChartOption {
+	const crest = nationCrest(player.nation);
 	return {
 		...CHART_THEME,
-		title: { ...CHART_THEME.title, ...title },
+		title: {
+			...CHART_THEME.title,
+			text: `${crest != null ? "{crest|} " : ""}${player.label} — ${subject} opinion`,
+			textStyle: {
+				...CHART_THEME.title.textStyle,
+				...(crest != null
+					? { rich: { crest: crestRichStyle(crest, OPINION_TITLE_CREST_SIZE) } }
+					: {}),
+			},
+		},
 		legend: {
 			show: true,
 			bottom: 0,

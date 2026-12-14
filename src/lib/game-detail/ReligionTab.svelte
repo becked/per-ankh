@@ -187,7 +187,8 @@
 		const mine = opinions.filter((s) => s.playerId === player.playerId);
 		if (mine.length === 0) return null;
 		return opinionChartOption(
-			{ text: "Religion opinion" },
+			player,
+			"religion",
 			mine.map((s) => ({
 				name: religionName(s.key),
 				color: religionColor.get(s.key),
@@ -445,7 +446,7 @@
 						<ChartContainer
 							{option}
 							height="320px"
-							title="{player.label} religion opinion"
+							title="{player.label} — religion opinion"
 						/>
 					</div>
 				{/if}
