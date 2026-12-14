@@ -311,6 +311,36 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 			);
 		});
 
+		it("deletes the fed match's casters and picks with it", async () => {
+			const { t, qf1, sf1 } = await withSemifinal1();
+			const fan = await makeUser();
+			await env.SHARE_DB.batch([
+				env.SHARE_DB.prepare(
+					`INSERT INTO tournament_match_casters (match_id, part_id, user_id)
+					 VALUES (?, 'p1', ?)`,
+				).bind(sf1.match_id, fan.userId),
+				env.SHARE_DB.prepare(
+					`INSERT INTO tournament_predictions
+					   (match_id, user_id, tournament_id, picked_slot_id)
+					 VALUES (?, ?, ?, ?)`,
+				).bind(sf1.match_id, fan.userId, t.tournamentId, sf1.slot_a_id),
+			]);
+
+			await report(t, qf1, qf1.slot_b_id!);
+
+			for (const table of [
+				"tournament_match_casters",
+				"tournament_predictions",
+			]) {
+				const row = await env.SHARE_DB.prepare(
+					`SELECT COUNT(*) AS n FROM ${table} WHERE match_id = ?`,
+				)
+					.bind(sf1.match_id)
+					.first<{ n: number }>();
+				expect(row?.n, table).toBe(0);
+			}
+		});
+
 		it("refuses a winner flip or a revert once the fed match is reported", async () => {
 			const { t, qf1, sf1 } = await withSemifinal1();
 			await report(t, sf1, sf1.slot_a_id);

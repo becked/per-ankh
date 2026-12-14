@@ -1,6 +1,6 @@
-// Persisted global "Match N" (migration 0030): assigned append-only per
-// tournament at round-generation, byes never numbered, and — the property the
-// whole feature exists for — numbers never change once assigned, even when a
+// Persisted global "Match N" (migration 0030): assigned per tournament when a
+// match is created, byes never numbered, and — the property the whole feature
+// exists for — a match's number never changes once assigned, even when a
 // later-generated round would sort before existing matches or a retro-edit
 // flips a match to a bye.
 
@@ -77,7 +77,8 @@ describe("persisted match numbers", () => {
 		expect(new Set(nums).size).toBe(real.length);
 		expect(Math.min(...nums)).toBe(1);
 		expect(Math.max(...nums)).toBe(real.length);
-		// created_at order implies number order (append-only assignment).
+		// created_at order implies number order (each number is MAX + 1 when
+		// it is assigned).
 		const byCreation = [...real].sort(
 			(a, b) =>
 				String(a.created_at).localeCompare(String(b.created_at)) ||

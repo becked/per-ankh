@@ -3777,6 +3777,20 @@ async function advanceChampionship(
 	}
 }
 
+// FROM and WHERE for the championship match at one bracket position, as
+// alias `f`. Takes the placeholders for tournament_id, round_number and
+// match_index: positional `?` by default, or explicit `?N` for a statement
+// that numbers its parameters (see nextMatchNumberSql).
+const championshipMatchAtSql = (
+	tournamentIdParam = "?",
+	roundNumberParam = "?",
+	matchIndexParam = "?",
+) =>
+	`FROM tournament_matches f
+	 JOIN tournament_rounds fr ON fr.round_id = f.round_id
+	 WHERE fr.tournament_id = ${tournamentIdParam} AND fr.phase = 'championship'
+	   AND fr.round_number = ${roundNumberParam} AND f.match_index = ${matchIndexParam}`;
+
 // An edit to the winner of a championship match, and the match it feeds.
 // The fed match was derived from this match's old winner, so an edit that
 // leaves its seat holding someone else has to deal with it. Two writers
@@ -3807,10 +3821,7 @@ export async function fedMatchBlockReason(
 ): Promise<string | null> {
 	const fed = fedChampionshipMatch(from);
 	const row = await env.SHARE_DB.prepare(
-		`SELECT m.status, m.slot_${fed.seat}_id AS seat FROM tournament_matches m
-		 JOIN tournament_rounds r ON r.round_id = m.round_id
-		 WHERE r.tournament_id = ? AND r.phase = 'championship'
-		   AND r.round_number = ? AND m.match_index = ?`,
+		`SELECT f.status, f.slot_${fed.seat}_id AS seat ${championshipMatchAtSql()}`,
 	)
 		.bind(tournamentId, fed.round_number, fed.match_index)
 		.first<{ status: string; seat: string | null }>();
@@ -3843,19 +3854,13 @@ export function fedMatchStatements(
 	const position = [tournamentId, fed.round_number, fed.match_index];
 	return {
 		guardSql: `AND NOT EXISTS (
-		             SELECT 1 FROM tournament_matches f
-		             JOIN tournament_rounds fr ON fr.round_id = f.round_id
-		             WHERE fr.tournament_id = ? AND fr.phase = 'championship'
-		               AND fr.round_number = ? AND f.match_index = ?
+		             SELECT 1 ${championshipMatchAtSql()}
 		               AND f.status != 'pending' AND f.slot_${fed.seat}_id IS NOT ?)`,
 		guardBinds: [...position, newWinnerSlotId],
 		deleteStatement: env.SHARE_DB.prepare(
 			`DELETE FROM tournament_matches
 			 WHERE match_id IN (
-			         SELECT f.match_id FROM tournament_matches f
-			         JOIN tournament_rounds fr ON fr.round_id = f.round_id
-			         WHERE fr.tournament_id = ?1 AND fr.phase = 'championship'
-			           AND fr.round_number = ?2 AND f.match_index = ?3
+			         SELECT f.match_id ${championshipMatchAtSql("?1", "?2", "?3")}
 			           AND f.status = 'pending' AND f.slot_${fed.seat}_id IS NOT ?4)
 			   AND EXISTS (SELECT 1 FROM tournament_matches
 			               WHERE match_id = ?5 AND winner_slot_id IS ?4)
