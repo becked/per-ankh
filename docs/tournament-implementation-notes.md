@@ -316,7 +316,7 @@ with elbow connectors (commit `336c5af`). Swiss phase got
 Power-of-2 advance count means no bye geometry to worry about.
 Subsequent polish in `a242f8a` tightened the round-column min-width.
 
-The tree has two layouts (#448). At the page's `wide` container size it is two-sided. The first half of each round before the final runs in from the left edge, and the second half mirrors it from the right edge. The final sits in the middle column. Below that size, the tree runs left to right with one column per round. A bracket too wide for two sides, 64 seats and up, runs left to right at every size.
+The tree has two layouts (#448). At the page's `wide` container size it is two-sided. The first half of each round before the final runs in from the left edge, and the second half mirrors it from the right edge. The semifinals face each other across the middle gap, and the final sits above them, as wide as both, under its own label (#466). The two-sided layout stretches to the panel's width, up to its own, so it never scrolls sideways. Below that size, the tree runs left to right with one column per round. A bracket too wide for two sides, 64 seats and up, runs left to right at every size.
 
 ### 2. Cross-match analytics pages
 

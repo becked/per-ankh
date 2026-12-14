@@ -1348,11 +1348,14 @@ setup (no matches) and complete (bracket/standings tell that story). -->
 	     toggled (not stacked), matching the Swiss divisions.
 	     MAX_BRACKET_W (ChampionshipBracketTree.svelte) subtracts this
 	     card's p-4 from the full track's width. Change it with the
-	     padding. -->
+	     padding.
+	     The vignette darkens the panel from its surface at the centre to
+	     surface-deep at the edges, behind both views. It is the
+	     championship's alone: the Swiss division panels keep a flat fill. -->
 	<Tabs.Root
 		bind:value={championshipView}
 		class="mb-3 rounded-lg p-4 pb-2"
-		style="background-color: rgb(var(--color-surface));"
+		style="background-color: rgb(var(--color-surface)); background-image: radial-gradient(ellipse at center, rgb(var(--color-surface)) 40%, rgb(var(--color-surface-deep)) 100%);"
 	>
 		<div
 			class="mb-3 flex items-center justify-between gap-3 rounded-lg px-3 py-2"
