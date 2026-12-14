@@ -292,8 +292,8 @@
 			     ruler is on the left rail, what the realm holds on the right, the
 			     name above the portrait and the ratings below it. The block is one
 			     target for the Families tab, which opens on the leaders; nothing
-			     inside the panel links anywhere else. The switcher sits on top, because everything under it is that
-			     player's. -->
+			     inside the panel links anywhere else. The switcher sits on top,
+			     because everything under it is that player's. -->
 			<div
 				class="pointer-events-auto absolute bottom-0 left-0 flex w-max flex-col items-center gap-1.5 p-1.5 {CHROME_PANEL_CLASS}"
 			>
@@ -315,7 +315,7 @@
 						type="button"
 						onclick={() => onOpenTab("families")}
 						class="flex cursor-pointer flex-col items-center gap-1 text-center transition-colors hover:text-bright"
-						title="Families"
+						title="Succession"
 					>
 						<span class="block text-sm font-bold leading-tight text-bright">
 							{rulerLabel}
