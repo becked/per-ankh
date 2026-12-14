@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
 	avoidEarlyRematches,
-	buildChampionshipFollowupRound,
 	buildChampionshipRound1,
+	championshipRoundMatchCount,
+	type ChampionshipMatchState,
+	fedChampionshipMatch,
 	largestPowerOfTwoAtLeast,
+	readyChampionshipMatches,
 	standardBracketPairs,
 } from "./bracket";
 
@@ -136,38 +139,110 @@ describe("buildChampionshipRound1", () => {
 	});
 });
 
-describe("buildChampionshipFollowupRound", () => {
-	it("templates winner-of-(2i-1) vs winner-of-(2i)", () => {
-		const templates = buildChampionshipFollowupRound(8);
-		expect(templates).toEqual([
-			{ match_index: 1, source_match_a_index: 1, source_match_b_index: 2 },
-			{ match_index: 2, source_match_a_index: 3, source_match_b_index: 4 },
-			{ match_index: 3, source_match_a_index: 5, source_match_b_index: 6 },
-			{ match_index: 4, source_match_a_index: 7, source_match_b_index: 8 },
+describe("championshipRoundMatchCount", () => {
+	it("halves each round down to the Final", () => {
+		// 16 seats: 8 → 4 → 2 → 1
+		expect([1, 2, 3, 4].map((r) => championshipRoundMatchCount(8, r))).toEqual([
+			8, 4, 2, 1,
+		]);
+		expect(championshipRoundMatchCount(1, 1)).toBe(1);
+	});
+});
+
+describe("fedChampionshipMatch", () => {
+	it("sends match i of round N to match ceil(i/2) of round N+1", () => {
+		expect(fedChampionshipMatch({ round_number: 1, match_index: 1 })).toEqual({
+			round_number: 2,
+			match_index: 1,
+			seat: "a",
+		});
+		expect(fedChampionshipMatch({ round_number: 1, match_index: 2 })).toEqual({
+			round_number: 2,
+			match_index: 1,
+			seat: "b",
+		});
+		expect(fedChampionshipMatch({ round_number: 2, match_index: 3 })).toEqual({
+			round_number: 3,
+			match_index: 2,
+			seat: "a",
+		});
+	});
+});
+
+describe("readyChampionshipMatches", () => {
+	// A decided match is won by its slot_a seat, named after its position.
+	const decided = (
+		roundNumber: number,
+		matchIndex: number,
+	): ChampionshipMatchState => ({
+		round_number: roundNumber,
+		match_index: matchIndex,
+		match_id: `m${roundNumber}-${matchIndex}`,
+		winner_slot_id: `w${roundNumber}-${matchIndex}`,
+	});
+	const pending = (
+		roundNumber: number,
+		matchIndex: number,
+	): ChampionshipMatchState => ({
+		...decided(roundNumber, matchIndex),
+		winner_slot_id: null,
+	});
+
+	it("pairs the winners of matches 2k-1 and 2k once both are decided", () => {
+		const ready = readyChampionshipMatches(
+			[decided(1, 1), decided(1, 2), decided(1, 3), pending(1, 4)],
+			4,
+		);
+		expect(ready).toEqual([
+			{
+				round_number: 2,
+				match_index: 1,
+				slot_a_id: "w1-1",
+				slot_b_id: "w1-2",
+				feeder_a_match_id: "m1-1",
+				feeder_b_match_id: "m1-2",
+			},
 		]);
 	});
 
-	it("R2 of a 6-qualifier (8-bracket) tournament pairs correctly", () => {
-		// R1 has 4 matches: (1,bye), (4,5), (2,bye), (3,6).
-		// R2 should pair winners of matches 1&2 and matches 3&4.
-		// Match 1 winner = seed 1; match 2 winner = seed 4 or 5;
-		// match 3 winner = seed 2; match 4 winner = seed 3 or 6.
-		// So R2 finals: (seed 1) vs (4 or 5), and (seed 2) vs (3 or 6).
-		// Templates only need to map structurally — the handler reads
-		// winner_slot_id from the prior round at advance time.
-		const templates = buildChampionshipFollowupRound(4);
-		expect(templates).toEqual([
-			{ match_index: 1, source_match_a_index: 1, source_match_b_index: 2 },
-			{ match_index: 2, source_match_a_index: 3, source_match_b_index: 4 },
-		]);
+	it("finds a pair of adjacent byes with no report at all", () => {
+		// 5 qualifiers in an 8 bracket: (1,8) (4,5) (2,7) (3,6), and seeds
+		// 6, 7 and 8 are phantoms, so matches 1, 3 and 4 are byes. Round 2
+		// match 2 (seed 2 against seed 3) is known before anything is played.
+		const ready = readyChampionshipMatches(
+			[decided(1, 1), pending(1, 2), decided(1, 3), decided(1, 4)],
+			4,
+		);
+		expect(ready.map((m) => [m.round_number, m.match_index])).toEqual([[2, 2]]);
 	});
 
-	it("collapses correctly across rounds", () => {
-		// 16 → 8 → 4 → 2 → 1
-		expect(buildChampionshipFollowupRound(16)).toHaveLength(8);
-		expect(buildChampionshipFollowupRound(8)).toHaveLength(4);
-		expect(buildChampionshipFollowupRound(4)).toHaveLength(2);
-		expect(buildChampionshipFollowupRound(2)).toHaveLength(1);
+	it("skips a match that already exists", () => {
+		const ready = readyChampionshipMatches(
+			[decided(1, 1), decided(1, 2), pending(2, 1)],
+			2,
+		);
+		expect(ready).toEqual([]);
+	});
+
+	it("looks at every round, not only the one last reported", () => {
+		// Round 1 is whole and decided; round 2 match 2 was set back to
+		// pending and decided again, so the Final is missing.
+		const ready = readyChampionshipMatches(
+			[
+				decided(1, 1),
+				decided(1, 2),
+				decided(1, 3),
+				decided(1, 4),
+				decided(2, 1),
+				decided(2, 2),
+			],
+			4,
+		);
+		expect(ready.map((m) => [m.round_number, m.match_index])).toEqual([[3, 1]]);
+	});
+
+	it("never goes past the Final", () => {
+		expect(readyChampionshipMatches([decided(1, 1)], 1)).toEqual([]);
 	});
 });
 

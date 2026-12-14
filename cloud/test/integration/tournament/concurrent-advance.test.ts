@@ -7,17 +7,32 @@
 //
 // The integration runner is single-threaded, so this can't reproduce a true
 // race. Instead it pins the guards that make a race safe: the downstream-exists
-// check and the status-scoped WHERE clauses. The DB-level backstop — the
-// UNIQUE(tournament_id, phase, division, round_number) index on
+// check and the status-scoped WHERE clauses. The DB-level backstop for Swiss —
+// the UNIQUE(tournament_id, phase, division, round_number) index on
 // tournament_rounds combined with the transactional batch in advance — is what
-// makes a genuinely concurrent duplicate-insert fail atomically.
+// makes a genuinely concurrent duplicate-insert fail atomically. That index
+// does not cover a championship round, whose division is NULL; there the
+// round insert checks for an existing row and the match insert does nothing
+// on a conflict with UNIQUE(round_id, match_index) (#488). Concurrent advance
+// calls interleave at their awaits, so both read the bracket before either
+// writes, which is the race those guards are for.
 
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectOk } from "../../helpers/assertions";
-import { makeTournament } from "../../helpers/builders";
+import {
+	championshipMatchAt,
+	makeChampionship,
+	makeChampionshipAtSemifinal1,
+	makeTournament,
+	reportMatch,
+	type TestTournament,
+} from "../../helpers/builders";
 import { request } from "../../helpers/requests";
-import { maybeAdvanceAfterMatchReport } from "../../../src/tournament/admin";
+import {
+	fedMatchStatements,
+	maybeAdvanceAfterMatchReport,
+} from "../../../src/tournament/admin";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
@@ -32,21 +47,6 @@ beforeAll(async () => {
 // typechecks test/ (tsconfig includes src/**/*.ts only), so the compiler
 // won't catch it either.
 const handlerEnv = { ...env, EVENTS_DB: env.SHARE_DB };
-
-async function reportMatch(
-	tournamentId: string,
-	matchId: string,
-	winnerSlotId: string,
-	as: { sessionToken: string },
-): Promise<void> {
-	await expectOk(
-		await request.patch({
-			path: `/v1/tournaments/${tournamentId}/matches/${matchId}`,
-			as,
-			body: { winner_slot_id: winnerSlotId, status: "complete" },
-		}),
-	);
-}
 
 describe("idempotent auto-advance (parallel last-match reports)", () => {
 	it("re-running advance after a swiss round closes does not generate a duplicate next round", async () => {
@@ -67,7 +67,7 @@ describe("idempotent auto-advance (parallel last-match reports)", () => {
 		// Report every division-A match; the last one's report fires advance,
 		// closing round 1 and generating round 2 for division A.
 		for (const m of aMatches) {
-			await reportMatch(t.tournamentId, m.match_id, m.slot_a_id, t.admin);
+			await reportMatch(t, m.match_id, m.slot_a_id);
 		}
 		const lastMatch = aMatches[aMatches.length - 1];
 
@@ -113,7 +113,7 @@ describe("idempotent auto-advance (parallel last-match reports)", () => {
 		);
 		for (const m of await t.matches()) {
 			if (m.status === "bye") continue;
-			await reportMatch(t.tournamentId, m.match_id, m.slot_a_id, t.admin);
+			await reportMatch(t, m.match_id, m.slot_a_id);
 		}
 		await expectOk(
 			await request.post({
@@ -129,7 +129,7 @@ describe("idempotent auto-advance (parallel last-match reports)", () => {
 		for (const m of (await t.matches()).filter(
 			(m) => m.round_id === champR1.round_id,
 		)) {
-			await reportMatch(t.tournamentId, m.match_id, m.slot_a_id, t.admin);
+			await reportMatch(t, m.match_id, m.slot_a_id);
 		}
 
 		const champR2 = (await t.rounds()).find(
@@ -142,7 +142,7 @@ describe("idempotent auto-advance (parallel last-match reports)", () => {
 		const final = finals[0];
 
 		// Report the final → tournament completes.
-		await reportMatch(t.tournamentId, final.match_id, final.slot_a_id, t.admin);
+		await reportMatch(t, final.match_id, final.slot_a_id);
 		expect((await t.refresh()).status).toBe("complete");
 		const roundCountBefore = (await t.rounds()).length;
 
@@ -150,5 +150,120 @@ describe("idempotent auto-advance (parallel last-match reports)", () => {
 		await maybeAdvanceAfterMatchReport(handlerEnv, final.match_id);
 		expect((await t.refresh()).status).toBe("complete");
 		expect((await t.rounds()).length).toBe(roundCountBefore);
+	});
+
+	// Decide championship matches without the report path, so no advance has
+	// run for them yet.
+	async function decideWithoutAdvance(
+		matchIds: readonly string[],
+	): Promise<void> {
+		for (const id of matchIds) {
+			await env.SHARE_DB.prepare(
+				`UPDATE tournament_matches
+				 SET status = 'complete', winner_slot_id = slot_a_id
+				 WHERE match_id = ?`,
+			)
+				.bind(id)
+				.run();
+		}
+	}
+
+	async function semifinals(t: TestTournament) {
+		const rounds = (await t.rounds()).filter(
+			(r) => r.phase === "championship" && r.round_number === 2,
+		);
+		const matches = (await t.matches()).filter((m) =>
+			rounds.some((r) => r.round_id === m.round_id),
+		);
+		return { rounds, matches };
+	}
+
+	it("creates a championship match once when both of its feeders advance at the same time", async () => {
+		const t = await makeChampionship({ qualifiers: 8 });
+		const qf1 = (await championshipMatchAt(t, 1, 1))!;
+		const qf2 = (await championshipMatchAt(t, 1, 2))!;
+		await decideWithoutAdvance([qf1.match_id, qf2.match_id]);
+
+		await Promise.all([
+			maybeAdvanceAfterMatchReport(handlerEnv, qf1.match_id),
+			maybeAdvanceAfterMatchReport(handlerEnv, qf2.match_id),
+		]);
+
+		const { rounds, matches } = await semifinals(t);
+		expect(rounds).toHaveLength(1);
+		expect(matches.map((m) => m.match_index)).toEqual([1]);
+	});
+
+	it("creates one round row and both matches when two pairs of a round become ready at the same time", async () => {
+		const t = await makeChampionship({ qualifiers: 8 });
+		const qfs = await Promise.all(
+			[1, 2, 3, 4].map(async (k) => (await championshipMatchAt(t, 1, k))!),
+		);
+		await decideWithoutAdvance(qfs.map((m) => m.match_id));
+
+		await Promise.all(
+			qfs.map((m) => maybeAdvanceAfterMatchReport(handlerEnv, m.match_id)),
+		);
+
+		const { rounds, matches } = await semifinals(t);
+		expect(rounds).toHaveLength(1);
+		expect(matches.map((m) => m.match_index).sort()).toEqual([1, 2]);
+		const numbers = matches.map((m) => m.match_number);
+		expect(new Set(numbers).size).toBe(2);
+		// The quarterfinal round closed once, with every match decided.
+		const qfRound = (await t.rounds()).find(
+			(r) => r.phase === "championship" && r.round_number === 1,
+		)!;
+		expect(qfRound.status).toBe("complete");
+	});
+
+	// A championship edit reads the fed match before it writes, and another
+	// request can create or report that match in between. The write finds the
+	// fed match by bracket position itself, so these run the edit's batch
+	// with no read before it: the fed match is one the edit never saw.
+	async function flipWinnerBatch(
+		t: TestTournament,
+		qf1: { match_id: string; slot_b_id: string | null },
+	) {
+		const fed = fedMatchStatements(
+			handlerEnv,
+			t.tournamentId,
+			{ round_number: 1, match_index: 1 },
+			qf1.match_id,
+			qf1.slot_b_id,
+		);
+		return env.SHARE_DB.batch([
+			env.SHARE_DB.prepare(
+				`UPDATE tournament_matches SET winner_slot_id = ?
+				 WHERE match_id = ? ${fed.guardSql}`,
+			).bind(qf1.slot_b_id, qf1.match_id, ...fed.guardBinds),
+			fed.deleteStatement,
+		]);
+	}
+
+	it("deletes a pending fed match the edit did not read", async () => {
+		const { t, qf1, sf1 } = await makeChampionshipAtSemifinal1();
+
+		const results = await flipWinnerBatch(t, qf1);
+
+		expect(results[0].meta.changes).toBe(1);
+		expect(results[1].results).toEqual([
+			{ match_id: sf1.match_id, match_number: sf1.match_number },
+		]);
+		expect(await championshipMatchAt(t, 2, 1)).toBeUndefined();
+	});
+
+	it("leaves the edit unwritten when the fed match it did not read is reported", async () => {
+		const { t, qf1, sf1 } = await makeChampionshipAtSemifinal1();
+		await reportMatch(t, sf1.match_id, sf1.slot_a_id);
+
+		const results = await flipWinnerBatch(t, qf1);
+
+		expect(results[0].meta.changes).toBe(0);
+		expect(results[1].results).toEqual([]);
+		expect((await championshipMatchAt(t, 1, 1))!.winner_slot_id).toBe(
+			qf1.slot_a_id,
+		);
+		expect((await championshipMatchAt(t, 2, 1))!.match_id).toBe(sf1.match_id);
 	});
 });

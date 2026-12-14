@@ -15,8 +15,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import {
 	firstPendingMatchOf,
+	makeChampionship,
+	makeSwissDoneTournament,
 	makeTournament,
 	makeUser,
+	reportChampionshipMatch,
 	type MakeTournamentOpts,
 	type TestTournament,
 	type TestUser,
@@ -297,6 +300,7 @@ describe("public read handlers", () => {
 					slot_b_id: string | null;
 					status: string;
 					winner_slot_id: string | null;
+					match_index: number | null;
 				}>;
 			}>;
 		}>(res);
@@ -320,6 +324,55 @@ describe("public read handlers", () => {
 			expect(typeof m.slot_a_id).toBe("string");
 			expect(typeof m.status).toBe("string");
 		}
+		// The client places each match in its round by match_index (#488).
+		expect(r1.matches.map((m) => m.match_index).sort()).toEqual([1, 2]);
+	});
+
+	it("GET /v1/tournaments counts a championship's active round from the matches it will hold (#488)", async () => {
+		const t = await makeChampionship({ qualifiers: 8 });
+		const activeRound = async () => {
+			const body = await expectOk<{
+				tournaments: Array<{
+					tournament_id: string;
+					active_round: {
+						round_number: number;
+						matches_total: number;
+						matches_reported: number;
+					} | null;
+				}>;
+			}>(await request.get({ path: "/v1/tournaments?limit=100", as: t.admin }));
+			return body.tournaments.find((r) => r.tournament_id === t.tournamentId)
+				?.active_round;
+		};
+
+		// Semifinal 1 is created and reported while half the quarterfinals
+		// are pending: the quarterfinals are still the active round.
+		await reportChampionshipMatch(t, 1, 1);
+		await reportChampionshipMatch(t, 1, 2);
+		await reportChampionshipMatch(t, 2, 1);
+		expect(await activeRound()).toEqual({
+			round_number: 1,
+			matches_total: 4,
+			matches_reported: 2,
+		});
+
+		// Quarterfinals done: the semifinals are active, counted out of the
+		// two they will hold.
+		await reportChampionshipMatch(t, 1, 3);
+		await reportChampionshipMatch(t, 1, 4);
+		expect(await activeRound()).toEqual({
+			round_number: 2,
+			matches_total: 2,
+			matches_reported: 1,
+		});
+
+		// Semifinals done: the Final is active.
+		await reportChampionshipMatch(t, 2, 2);
+		expect(await activeRound()).toEqual({
+			round_number: 3,
+			matches_total: 1,
+			matches_reported: 0,
+		});
 	});
 
 	it("GET /v1/tournaments/:id/rounds returns a flat list of round metadata", async () => {
@@ -934,40 +987,13 @@ describe("GET /v1/tournaments/:id/page", () => {
 	});
 });
 
-// Drives the smallest possible 4v4 swiss to championship — used by the
-// bracket-shape and page-read cases. Mirrors flow.test.ts but local to keep
-// the builder API minimal.
+// Drives the smallest possible 4v4 swiss to championship by auto-promotion
+// (no override_ranks, unlike makeChampionship) — used by the bracket-shape
+// and page-read cases.
 async function driveToChampionship(
 	opts: Pick<MakeTournamentOpts, "slotOwners"> = {},
 ): Promise<TestTournament> {
-	const t = await makeTournament({ slotsPerDivision: 4, ...opts });
-	await expectOk(
-		await request.patch({
-			path: `/v1/tournaments/${t.tournamentId}`,
-			as: t.admin,
-			body: {
-				swiss_wins_to_advance: 1,
-				swiss_losses_to_eliminate: 1,
-				swiss_max_rounds: 1,
-			},
-		}),
-	);
-	await expectOk(
-		await request.post({
-			path: `/v1/tournaments/${t.tournamentId}/start`,
-			as: t.admin,
-		}),
-	);
-	for (const m of await t.matches()) {
-		if (m.status === "bye") continue;
-		await expectOk(
-			await request.patch({
-				path: `/v1/tournaments/${t.tournamentId}/matches/${m.match_id}`,
-				as: t.admin,
-				body: { winner_slot_id: m.slot_a_id, status: "complete" },
-			}),
-		);
-	}
+	const t = await makeSwissDoneTournament(opts);
 	await expectOk(
 		await request.post({
 			path: `/v1/tournaments/${t.tournamentId}/transition-championship`,

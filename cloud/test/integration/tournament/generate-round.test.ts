@@ -1,13 +1,20 @@
 // Auto-advance + match_index tests. With the manual lifecycle gates
 // collapsed, round generation now happens implicitly: Round 1 spawns
-// from POST /start, and Round N+1 spawns automatically when Round N's
-// last pending match is reported. Championship works the same way after
-// the (still manual) /transition-championship gate.
+// from POST /start, and Swiss Round N+1 spawns automatically when Round N's
+// last pending match is reported. After the (still manual)
+// /transition-championship gate, each championship match is created as soon
+// as both of the matches feeding it are decided (#488).
 
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectOk } from "../../helpers/assertions";
-import { makeTournament } from "../../helpers/builders";
+import {
+	championshipMatchAt,
+	makeChampionship,
+	makeTournament,
+	reportChampionshipMatch,
+	type TestTournament,
+} from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 
 beforeAll(async () => {
@@ -365,5 +372,54 @@ describe("auto-advance", () => {
 		);
 		const tournamentRow = await t.refresh();
 		expect(tournamentRow.status).toBe("complete");
+	});
+});
+
+describe("championship matches are created per pair (#488)", () => {
+	async function roundStatus(
+		t: TestTournament,
+		roundNumber: number,
+	): Promise<string | undefined> {
+		return (await t.rounds()).find(
+			(r) => r.phase === "championship" && r.round_number === roundNumber,
+		)?.status;
+	}
+
+	it("creates each match when its two feeders are decided, and closes a round when all of it is", async () => {
+		const t = await makeChampionship({ qualifiers: 8 });
+
+		// One quarterfinal decides nothing downstream.
+		await reportChampionshipMatch(t, 1, 1);
+		expect(await roundStatus(t, 2)).toBeUndefined();
+
+		// Its pair decided: semifinal 1 exists, with a map, and the
+		// quarterfinal round stays open.
+		await reportChampionshipMatch(t, 1, 2);
+		const sf1 = (await championshipMatchAt(t, 2, 1))!;
+		expect(sf1.status).toBe("pending");
+		expect(sf1.map_pool_id).not.toBeNull();
+		expect(await championshipMatchAt(t, 2, 2)).toBeUndefined();
+		expect(await roundStatus(t, 1)).toBe("in_progress");
+		expect(await roundStatus(t, 2)).toBe("in_progress");
+
+		// Semifinal 1 is played before the other quarterfinals finish.
+		await reportChampionshipMatch(t, 2, 1);
+		expect(await roundStatus(t, 3)).toBeUndefined();
+		expect((await t.refresh()).status).toBe("championship");
+
+		await reportChampionshipMatch(t, 1, 3);
+		await reportChampionshipMatch(t, 1, 4);
+		expect(await roundStatus(t, 1)).toBe("complete");
+		expect(await championshipMatchAt(t, 2, 2)).toBeDefined();
+		expect(await roundStatus(t, 2)).toBe("in_progress");
+
+		await reportChampionshipMatch(t, 2, 2);
+		expect(await roundStatus(t, 2)).toBe("complete");
+		expect(await championshipMatchAt(t, 3, 1)).toBeDefined();
+		expect((await t.refresh()).status).toBe("championship");
+
+		await reportChampionshipMatch(t, 3, 1);
+		expect(await roundStatus(t, 3)).toBe("complete");
+		expect((await t.refresh()).status).toBe("complete");
 	});
 });

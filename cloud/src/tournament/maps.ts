@@ -1,4 +1,6 @@
-// Auto-assignment of map scripts to matches at round-generation time.
+// Auto-assignment of map scripts to matches when they are created: a whole
+// round at once, or one match on its own (a late Swiss pairing, or a
+// championship match after round 1).
 //
 // Two objectives, in priority order. For each match (slot_a, slot_b):
 //
@@ -27,6 +29,7 @@
 // options) in the pool, the pick is uniform over instances — so a script with
 // more option-variants is proportionally more likely.
 
+import type { BracketPosition } from "./bracket";
 import { createRng } from "./rng";
 import type { MapPoolEntry, MatchRef, Phase } from "./types";
 
@@ -154,10 +157,35 @@ export function assignMapsToPairings(
 	});
 }
 
+// The map for one championship match after round 1, drawn when the match is
+// created (advanceChampionship, and the seed planner that mirrors it). Seeded
+// per match, so a retry of the same creation draws the same map. The script
+// is added to usedScriptsThisRound for the round's next draw.
+export function assignChampionshipMatchMap(
+	tournamentId: string,
+	match: BracketPosition & { slot_a_id: string; slot_b_id: string },
+	pool: MapPoolEntry[],
+	priorMatches: MatchRef[],
+	usedScriptsThisRound: Set<string>,
+): MapPoolEntry {
+	const entry = assignMap(
+		match.slot_a_id,
+		match.slot_b_id,
+		pool,
+		priorMatches,
+		createRng(
+			`${tournamentId}|championship|r${match.round_number}|m${match.match_index}`,
+		),
+		usedScriptsThisRound,
+	);
+	usedScriptsThisRound.add(entry.script);
+	return entry;
+}
+
 // The scripts a round's matches already hold: the SECONDARY preference's input
-// when one match is drawn into an existing round, a late pairing or a redraw,
-// where assignMapsToPairings has no batch to build it from. exceptMatchId
-// leaves out the match being redrawn.
+// when one match is drawn into an existing round (a late pairing, a redraw, or
+// a championship match created after round 1), where assignMapsToPairings has
+// no batch to build it from. exceptMatchId leaves out the match being redrawn.
 export function scriptsUsedInRound(
 	matches: readonly {
 		match_id: string;

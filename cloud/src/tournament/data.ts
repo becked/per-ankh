@@ -178,8 +178,9 @@ export interface MatchRow {
 	// Optimistic-concurrency version for `parts`: bumped on every write, and
 	// writers condition their UPDATE on the value they read (see 0029).
 	parts_rev: number;
-	// Persisted global "Match N" (migration 0030): assigned append-only per
-	// tournament at round-generation; NULL for byes (never numbered).
+	// Persisted global "Match N" (migration 0030): assigned per tournament
+	// when the match is created (nextMatchNumberSql) and kept for as long as
+	// the row exists; NULL for byes (never numbered).
 	match_number: number | null;
 	// When predictions on this match close (migration 0066). Written by the
 	// schedule writer and a revert to pending; read through isPredictionLocked

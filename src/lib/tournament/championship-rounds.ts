@@ -1,14 +1,15 @@
 // The championship's rounds as the bracket draws them, real and synthesized:
 // the bracket tree (ChampionshipBracketTree) and the phone's round-by-round
 // view (ChampionshipRoundList) both read them.
-import type { BracketResponse } from "$lib/api-cloud";
+import type { BracketResponse, TournamentMatch } from "$lib/api-cloud";
+import { championshipCells } from "$lib/tournament/championship-layout";
 import {
 	matchDisplayStatus,
 	type MatchDisplayStatus,
 } from "$lib/tournament/parts";
 
 // Live (current-occupant) lookup maps, the fall-through for pending matches
-// and for synthesized placeholder cells in unreported rounds.
+// and for synthesized placeholder cells.
 export function championshipLiveSlots(bracket: BracketResponse): {
 	labels: Record<string, string>;
 	avatars: Record<string, string | null>;
@@ -30,7 +31,7 @@ export function roundTitle(roundNumber: number, totalRounds: number): string {
 }
 
 // A match in the bracket model: either a real DB match or a synthesized
-// placeholder standing in for a future round.
+// placeholder standing in for a match that has no row yet.
 export type BracketMatch = {
 	match_id: string; // real match_id, or a synthetic key for placeholders
 	slot_a_id: string | null;
@@ -65,100 +66,81 @@ export type BracketRoundModel = {
 	matches: BracketMatch[];
 };
 
-// The championship's full round structure, including rounds the backend
-// hasn't generated yet. Future rounds are materialized lazily server-side
-// (a round is only created once the prior round completes), so to render
-// the complete bracket we synthesize the missing rounds here.
-//
-// Bracket depth is fixed by round 1's match count: R1 holds bracket_size/2
-// matches and the field halves each round down to a single final, so
-// totalRounds = log2(r1Count) + 1. bracket_size is always a power of two,
-// so r1Count is too and the log is exact.
-//
-// A synthesized match pre-fills a slot only when its feeder match already
-// has a winner (a completed match or a bye); otherwise the slot stays null
-// and renders as "TBD". Synthesized matches never carry a winner of their
-// own, so prefill only ever propagates outward from real, decided matches.
+// The championship's rounds for the bracket: every cell championshipCells lays
+// out (see it for the layout rules), a real match as itself and an empty cell
+// as a synthesized placeholder. A placeholder side its feeder has not decided
+// stays null and renders as "TBD".
 export function championshipRounds(
 	bracket: BracketResponse,
 ): BracketRoundModel[] {
-	const real = [...bracket.rounds].sort(
-		(a, b) => a.round_number - b.round_number,
-	);
-	if (real.length === 0) return [];
-
-	const model: BracketRoundModel[] = real.map((r) => ({
-		round_id: r.round_id,
-		round_number: r.round_number,
-		matches: r.matches.map((m) => ({
-			match_id: m.match_id,
-			slot_a_id: m.slot_a_id,
-			slot_b_id: m.slot_b_id,
-			winner_slot_id: m.winner_slot_id,
-			map_pool_id: m.map_pool_id,
-			map_script: m.map_script,
-			status: m.status,
-			display_status: matchDisplayStatus(m),
-			is_placeholder: false,
-			match_number: m.match_number,
-			slot_a_display_name: m.slot_a_display_name,
-			slot_a_user_id: m.slot_a_user_id,
-			slot_a_avatar_url: m.slot_a_avatar_url,
-			slot_a_nation: m.slot_a_nation,
-			slot_a_archetype: m.slot_a_archetype,
-			slot_b_display_name: m.slot_b_display_name,
-			slot_b_user_id: m.slot_b_user_id,
-			slot_b_avatar_url: m.slot_b_avatar_url,
-			slot_b_nation: m.slot_b_nation,
-			slot_b_archetype: m.slot_b_archetype,
-		})),
+	return championshipCells(bracket.rounds).map((round) => ({
+		round_id: round.round_id ?? `placeholder-round-${round.round_number}`,
+		round_number: round.round_number,
+		matches: round.cells.map((cell, k) =>
+			cell.match
+				? realMatch(cell.match)
+				: placeholderMatch(
+						round.round_number,
+						k,
+						cell.slot_a_id,
+						cell.slot_b_id,
+					),
+		),
 	}));
+}
 
-	const r1Count = model[0].matches.length;
-	const totalRounds = Math.round(Math.log2(r1Count)) + 1;
+function realMatch(m: TournamentMatch): BracketMatch {
+	return {
+		match_id: m.match_id,
+		slot_a_id: m.slot_a_id,
+		slot_b_id: m.slot_b_id,
+		winner_slot_id: m.winner_slot_id,
+		map_pool_id: m.map_pool_id,
+		map_script: m.map_script,
+		status: m.status,
+		display_status: matchDisplayStatus(m),
+		is_placeholder: false,
+		match_number: m.match_number,
+		slot_a_display_name: m.slot_a_display_name,
+		slot_a_user_id: m.slot_a_user_id,
+		slot_a_avatar_url: m.slot_a_avatar_url,
+		slot_a_nation: m.slot_a_nation,
+		slot_a_archetype: m.slot_a_archetype,
+		slot_b_display_name: m.slot_b_display_name,
+		slot_b_user_id: m.slot_b_user_id,
+		slot_b_avatar_url: m.slot_b_avatar_url,
+		slot_b_nation: m.slot_b_nation,
+		slot_b_archetype: m.slot_b_archetype,
+	};
+}
 
-	// Append synthesized rounds until the bracket reaches full depth. Round
-	// numbers are contiguous from 1, so the next round's number is always
-	// the current model length + 1, and its feeder is the prior round.
-	for (
-		let roundNumber = model.length + 1;
-		roundNumber <= totalRounds;
-		roundNumber++
-	) {
-		const prior = model[roundNumber - 2];
-		const matches: BracketMatch[] = [];
-		for (let k = 0; k < prior.matches.length / 2; k++) {
-			const feederA = prior.matches[2 * k];
-			const feederB = prior.matches[2 * k + 1];
-			matches.push({
-				match_id: `placeholder-r${roundNumber}-m${k}`,
-				slot_a_id: feederA?.winner_slot_id ?? null,
-				slot_b_id: feederB?.winner_slot_id ?? null,
-				winner_slot_id: null,
-				map_pool_id: null,
-				map_script: null,
-				status: "pending",
-				display_status: null,
-				is_placeholder: true,
-				match_number: null,
-				slot_a_display_name: null,
-				slot_a_user_id: null,
-				slot_a_avatar_url: null,
-				slot_a_nation: null,
-				slot_a_archetype: null,
-				slot_b_display_name: null,
-				slot_b_user_id: null,
-				slot_b_avatar_url: null,
-				slot_b_nation: null,
-				slot_b_archetype: null,
-			});
-		}
-		model.push({
-			round_id: `placeholder-round-${roundNumber}`,
-			round_number: roundNumber,
-			matches,
-		});
-	}
-
-	return model;
+// `k` is the cell's 0-based position in its round.
+function placeholderMatch(
+	roundNumber: number,
+	k: number,
+	slotAId: string | null,
+	slotBId: string | null,
+): BracketMatch {
+	return {
+		match_id: `placeholder-r${roundNumber}-m${k}`,
+		slot_a_id: slotAId,
+		slot_b_id: slotBId,
+		winner_slot_id: null,
+		map_pool_id: null,
+		map_script: null,
+		status: "pending",
+		display_status: null,
+		is_placeholder: true,
+		match_number: null,
+		slot_a_display_name: null,
+		slot_a_user_id: null,
+		slot_a_avatar_url: null,
+		slot_a_nation: null,
+		slot_a_archetype: null,
+		slot_b_display_name: null,
+		slot_b_user_id: null,
+		slot_b_avatar_url: null,
+		slot_b_nation: null,
+		slot_b_archetype: null,
+	};
 }

@@ -7,7 +7,13 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
-import { makeTournament, makeUser } from "../../helpers/builders";
+import {
+	championshipMatchAt,
+	makeChampionship,
+	makeTournament,
+	makeUser,
+	reportChampionshipMatch,
+} from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 import type { MatchRow, RoundRow } from "../../../src/tournament/data";
 
@@ -89,6 +95,26 @@ describe("admin withdraw slot", () => {
 			expect(m.slot_a_id).not.toBe(withdrawnSlot);
 			expect(m.slot_b_id).not.toBe(withdrawnSlot);
 		}
+	});
+
+	it("creates the championship match the forfeit decides (#488)", async () => {
+		const t = await makeChampionship({ qualifiers: 8 });
+		const qf1 = await reportChampionshipMatch(t, 1, 1);
+		const qf2 = (await championshipMatchAt(t, 1, 2))!;
+
+		await expectOk(
+			await request.post({
+				path: `/v1/tournaments/${t.tournamentId}/slots/${qf2.slot_a_id}/withdraw`,
+				as: t.admin,
+			}),
+		);
+
+		const sf1 = (await championshipMatchAt(t, 2, 1))!;
+		expect(sf1.status).toBe("pending");
+		expect([sf1.slot_a_id, sf1.slot_b_id]).toEqual([
+			qf1.slot_a_id,
+			qf2.slot_b_id,
+		]);
 	});
 
 	it("reinstate clears the withdrawn flag", async () => {

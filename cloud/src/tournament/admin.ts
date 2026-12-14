@@ -44,10 +44,15 @@ import {
 	TOURNAMENT_SCHEDULE_ACTIONS_PER_HOUR,
 } from "./limits";
 import {
-	buildChampionshipFollowupRound,
 	buildChampionshipRound1,
+	championshipRoundMatchCount,
+	championshipShape,
+	fedChampionshipMatch,
+	readyChampionshipMatches,
+	type BracketPosition,
 } from "./bracket";
 import {
+	assignChampionshipMatchMap,
 	assignMapsToPairings,
 	assignMap,
 	indexChampionshipSlotsBySwissSlot,
@@ -94,7 +99,11 @@ import {
 	type TournamentEnv,
 	type TournamentRow,
 } from "./data";
-import { lockAfterRevert, lockAfterScheduleEdit } from "./predictions";
+import {
+	championshipRoundCount,
+	lockAfterRevert,
+	lockAfterScheduleEdit,
+} from "./predictions";
 import {
 	CANONICAL_MAP_OPTIONS,
 	CANONICAL_MAP_OPTION_DEFAULTS,
@@ -107,7 +116,6 @@ import type {
 	MapPoolEntry,
 	MatchRef,
 	MatchStatus,
-	Phase,
 	SlotRef,
 } from "./types";
 import type { EventsEnv } from "../d1";
@@ -1574,8 +1582,10 @@ export async function handleReinstateSlot(
 }
 
 // Forfeit every pending match the slot is currently in, awarding the win to
-// the opponent, and route each through maybeAdvanceAfterMatchReport so the
-// round closes / the next round generates (now excluding the withdrawn slot).
+// the opponent, and route each through maybeAdvanceAfterMatchReport. In
+// Swiss the round closes and the next round generates (now excluding the
+// withdrawn slot). In the championship the match the forfeit decides is
+// created once its other feeder is decided.
 // Normally there is at most one such match (the current in_progress round);
 // the set is handled defensively. Mirrors handleRetroEditMatch's forward
 // transition: snapshot both occupants so the forfeited card keeps correct
@@ -2064,9 +2074,9 @@ export async function handlePatchMatchMap(
 // Swiss match can still be pending after the bracket starts, and re-keying
 // would move its seats' Swiss maps onto their championship slots.
 //
-// The rng is not the per-round seeded one, so a second redraw can answer
-// differently while a script neither player has played remains. Once none
-// does, assignMap's fallback is deterministic.
+// The rng is not seeded as a match's first draw is, so a second redraw can
+// answer differently while a script neither player has played remains. Once
+// none does, assignMap's fallback is deterministic.
 export async function handleRedrawMatchMap(
 	tournamentId: string,
 	matchId: string,
@@ -2651,10 +2661,13 @@ export async function handlePatchMatchSchedule(
 // ----------------------------------------------------------------------
 // PATCH /v1/tournaments/:id/matches/:match_id — retro-edit
 //
-// Refuses with 409 if any downstream round has any non-pending match
-// (for swiss: same division, higher round_number, OR tournament already
-// in championship phase; for championship: any later round with reported
-// matches).
+// Refuses with 409 DOWNSTREAM_BLOCKED when the edit would rewrite a result
+// something later was built on. Swiss: any later round of the division has a
+// non-pending match, or the championship has started (downstreamBlocked).
+// Championship: the match this one feeds has been reported and its seat would
+// no longer hold this match's winner (fedMatchBlockReason). Later rounds alone do
+// not block a championship edit, so an admin can record a forfeit or a
+// no-save result on a pending match while other pairs play on.
 // ----------------------------------------------------------------------
 
 export async function handleRetroEditMatch(
@@ -2673,16 +2686,16 @@ export async function handleRetroEditMatch(
 	}
 	const { match, round } = scoped;
 
-	// Downstream guard
-	const blockReason = await downstreamBlocked(
-		env,
-		tournament,
-		round.phase,
-		round.division,
-		round.round_number,
-	);
-	if (blockReason) {
-		return errorResponse(blockReason, 409, cors, "DOWNSTREAM_BLOCKED");
+	if (round.phase === "swiss") {
+		const blockReason = await downstreamBlocked(
+			env,
+			tournament,
+			round.division,
+			round.round_number,
+		);
+		if (blockReason) {
+			return errorResponse(blockReason, 409, cors, "DOWNSTREAM_BLOCKED");
+		}
 	}
 
 	const body = await parseJsonBody(request, PatchMatchSchema, cors);
@@ -2797,12 +2810,51 @@ export async function handleRetroEditMatch(
 	}
 
 	if (fragments.length === 0) return jsonResponse({ match }, 200, cors);
-	binds.push(matchId);
-	await env.SHARE_DB.prepare(
-		`UPDATE tournament_matches SET ${fragments.join(", ")} WHERE match_id = ?`,
-	)
-		.bind(...binds)
-		.run();
+
+	// A championship edit that leaves the fed match's seat holding someone
+	// other than this match's winner: refused if that match was reported,
+	// else it is deleted in the same batch (fedMatchStatements).
+	let fedStatements: ReturnType<typeof fedMatchStatements> | null = null;
+	if (round.phase === "championship" && match.match_index != null) {
+		const position = {
+			round_number: round.round_number,
+			match_index: match.match_index,
+		};
+		const blockReason = await fedMatchBlockReason(
+			env,
+			tournamentId,
+			position,
+			postWinner ?? null,
+		);
+		if (blockReason) {
+			return errorResponse(blockReason, 409, cors, "DOWNSTREAM_BLOCKED");
+		}
+		fedStatements = fedMatchStatements(
+			env,
+			tournamentId,
+			position,
+			matchId,
+			postWinner ?? null,
+		);
+	}
+
+	binds.push(matchId, ...(fedStatements?.guardBinds ?? []));
+	const results = await env.SHARE_DB.batch([
+		env.SHARE_DB.prepare(
+			`UPDATE tournament_matches SET ${fragments.join(", ")}
+			 WHERE match_id = ? ${fedStatements?.guardSql ?? ""}`,
+		).bind(...binds),
+		...(fedStatements ? [fedStatements.deleteStatement] : []),
+	]);
+	if (fedStatements && (results[0]?.meta?.changes ?? 0) === 0) {
+		// The fed match was reported after fedMatchBlockReason read it.
+		return errorResponse(
+			"The match this one feeds was reported while the edit was in flight",
+			409,
+			cors,
+			"DOWNSTREAM_BLOCKED",
+		);
+	}
 	await bumpTournamentUpdatedAt(env, tournamentId);
 	const updated = await loadMatch(env, matchId);
 	await logTournamentAdminAction(
@@ -2817,32 +2869,42 @@ export async function handleRetroEditMatch(
 			),
 		},
 	);
-	// Forward transition (pending → non-pending) may complete the round.
-	// Reverse transitions are intentional admin un-reports; leave any
-	// already-auto-generated next round alone (admin can manually fix or
-	// retro-edit further). See docs/tournament-implementation-notes.md.
-	if (match.status === "pending" && postStatus !== "pending") {
+	if (fedStatements) {
+		await logFedMatchDeleted(env, tournamentId, matchId, results[1]);
+	}
+	// Championship: any edit can make a pair ready, close a round or decide
+	// the Final, including a winner flip whose fed match was just deleted.
+	// Swiss: a forward transition (pending → non-pending) may complete the
+	// round. A Swiss reverse transition is an intentional admin un-report and
+	// leaves an already-generated next round alone.
+	if (
+		round.phase === "championship" ||
+		(match.status === "pending" && postStatus !== "pending")
+	) {
 		await maybeAdvanceAfterMatchReport(env, matchId);
 	}
 	return jsonResponse({ match: updated }, 200, cors);
 }
 
+// The Swiss half of the retro-edit guard: an edit is refused once the
+// championship has started, or once a later round of the same division has a
+// reported match.
 async function downstreamBlocked(
 	env: TournamentEnv,
 	tournament: TournamentRow,
-	phase: Phase,
 	division: Division | null,
 	roundNumber: number,
 ): Promise<string | null> {
-	if (phase === "swiss" && tournament.status === "championship") {
+	if (tournament.status === "championship") {
 		return "Championship has started; Swiss edits would invalidate it";
 	}
 	const rounds = await loadRounds(env, tournament.tournament_id);
-	const downstream = rounds.filter((r) => {
-		if (r.phase !== phase) return false;
-		if (phase === "swiss" && r.division !== division) return false;
-		return r.round_number > roundNumber;
-	});
+	const downstream = rounds.filter(
+		(r) =>
+			r.phase === "swiss" &&
+			r.division === division &&
+			r.round_number > roundNumber,
+	);
 	for (const r of downstream) {
 		const cnt = await env.SHARE_DB.prepare(
 			"SELECT COUNT(*) AS count FROM tournament_matches WHERE round_id = ? AND status != 'pending'",
@@ -2856,10 +2918,15 @@ async function downstreamBlocked(
 	return null;
 }
 
-// Correlated subquery assigning the next dense global match_number for a
-// tournament: MAX(existing) + 1. Evaluated per-INSERT inside the
-// round-generation D1 batch, so each statement sees the rows the prior
-// statements in the batch inserted — dense and append-only by construction.
+// Correlated subquery assigning the next global match_number for a
+// tournament: MAX(existing) + 1. Evaluated per-INSERT inside the writer's D1
+// batch, so each statement sees the rows the prior statements in the batch
+// inserted. A match keeps its number for as long as its row exists.
+// A championship match after round 1 is numbered when it is created, so a
+// round's numbers follow the order its pairs were decided, not bracket
+// position. A deleted one (fedMatchStatements) frees its number: when it held
+// the highest, the next match created takes it, and otherwise the sequence
+// keeps a gap.
 // Takes the tournament_id's placeholder: positional `?` by default, or an
 // explicit `?N` for callers that number their parameters — a bare `?` mixed
 // into a numbered statement would silently take max-used-index + 1, so the
@@ -2871,9 +2938,9 @@ const nextMatchNumberSql = (tournamentIdParam = "?") =>
 	WHERE r2.tournament_id = ${tournamentIdParam})`;
 
 // Swiss / championship-transition variant: byes are never numbered (NULL).
-// Championship rounds 2+ can't bye, so buildChampionshipRoundStatements uses
-// the bare nextMatchNumberSql() instead. Binds two params in order: the match
-// status, then the tournament_id.
+// Championship rounds 2+ can't bye, so advanceChampionship uses the bare
+// nextMatchNumberSql() instead. Binds two params in order: the match status,
+// then the tournament_id.
 const NEXT_MATCH_NUMBER_OR_NULL_FOR_BYE_SQL = `CASE WHEN ? = 'bye' THEN NULL ELSE ${nextMatchNumberSql()} END`;
 
 // ----------------------------------------------------------------------
@@ -3174,6 +3241,10 @@ export async function handleTransitionChampionship(
 			override: !!override,
 		},
 	);
+	// Two adjacent byes decide a round 2 pair before anything is played (5
+	// qualifiers: matches 3 and 4 of an 8 bracket), and no report will ever
+	// name it.
+	await advanceChampionship(env, tournamentId);
 	return jsonResponse(
 		{
 			status: "championship",
@@ -3323,57 +3394,6 @@ function buildSwissRoundStatements(
 	return { statements, roundId, matchCount: withMaps.length };
 }
 
-// Build the D1 statements to insert a championship round (rounds 2+; round 1
-// is built inline by handleTransitionChampionship). Caller supplies the
-// pairings (derived from prior-round winners) so this function stays a
-// pure builder.
-function buildChampionshipRoundStatements(
-	env: TournamentEnv,
-	tournament: TournamentRow,
-	nextRoundNumber: number,
-	pairings: Pairing[],
-	matchRefs: MatchRef[],
-	pool: MapPoolEntry[],
-): { statements: D1PreparedStatement[]; roundId: string; matchCount: number } {
-	const seed = `${tournament.tournament_id}|championship|r${nextRoundNumber}`;
-	const withMaps = assignMapsToPairings(pairings, pool, matchRefs, seed);
-	const roundId = nanoid(21);
-	const statements: D1PreparedStatement[] = [
-		env.SHARE_DB.prepare(
-			`INSERT INTO tournament_rounds
-			   (round_id, tournament_id, phase, division, round_number, status,
-			    generated_at, started_at)
-			 VALUES (?, ?, 'championship', NULL, ?, 'in_progress',
-			         datetime('now'), datetime('now'))`,
-		).bind(roundId, tournament.tournament_id, nextRoundNumber),
-	];
-	for (let i = 0; i < withMaps.length; i++) {
-		const p = withMaps[i];
-		const matchId = nanoid(21);
-		statements.push(
-			env.SHARE_DB.prepare(
-				`INSERT INTO tournament_matches
-				   (match_id, round_id, slot_a_id, slot_b_id, map_pool_id, map_script,
-				    pick_order_winner_slot_id, status, winner_slot_id, match_index,
-				    match_number)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', NULL, ?,
-				         ${nextMatchNumberSql()})`,
-			).bind(
-				matchId,
-				roundId,
-				p.slot_a_id,
-				p.slot_b_id,
-				p.map_pool_id,
-				p.map_script,
-				p.slot_b_id,
-				i + 1,
-				tournament.tournament_id,
-			),
-		);
-	}
-	return { statements, roundId, matchCount: withMaps.length };
-}
-
 // System-triggered audit entry (no admin user_id). event_type is distinct
 // from 'tournament_admin' so per-admin rate-limit queries naturally skip
 // these rows and log inspection can separate human from automatic actions.
@@ -3404,17 +3424,17 @@ async function logSystemTournamentAction(
 		});
 }
 
-// Called after any match transitions pending → non-pending (upload-reports
-// from cloud/src/games.ts and admin retro-edits in handleRetroEditMatch).
-// If the just-reported match completes its round, this auto-closes the
-// round and either auto-generates the next round in that phase/division
-// or auto-completes the tournament (championship final).
+// Called after a match is reported or edited: upload reports from
+// cloud/src/games.ts, admin edits in handleRetroEditMatch and the forfeits a
+// withdrawal records. A championship match hands over to advanceChampionship,
+// whatever its round's state. For a Swiss match: if the match completes its
+// round, this closes the round and generates the division's next round.
 //
 // Idempotent and best-effort: any failure logs but does not propagate.
 // Skips when the work has already been done (race-safe against parallel
 // reports racing the same round to completion).
 //
-// WHY concurrency is safe (so the next reader doesn't reach for a fault-
+// WHY Swiss concurrency is safe (so the next reader doesn't reach for a fault-
 // injection harness): two reports completing the last matches of a round can
 // both pass the `roundMatches.some(pending)` gate. The application guards —
 // the `downstream`-exists check and the status-scoped WHERE clauses below —
@@ -3423,8 +3443,10 @@ async function logSystemTournamentAction(
 // are pushed into a single transactional env.SHARE_DB.batch(...), and
 // tournament_rounds has UNIQUE(tournament_id, phase, division, round_number)
 // (migration 0006). A duplicate round insert fails that constraint, rolling
-// the whole batch back (no orphan matches) into the try/catch. Idempotency is
-// pinned by test/integration/tournament/concurrent-advance.test.ts.
+// the whole batch back (no orphan matches) into the try/catch. That key holds
+// for Swiss only, where division is set; advanceChampionship has its own
+// guards. Idempotency is pinned by
+// test/integration/tournament/concurrent-advance.test.ts.
 export async function maybeAdvanceAfterMatchReport(
 	env: TournamentEnv & EventsEnv,
 	matchId: string,
@@ -3434,6 +3456,10 @@ export async function maybeAdvanceAfterMatchReport(
 		if (!match) return;
 		const round = await loadRound(env, match.round_id);
 		if (!round) return;
+		if (round.phase === "championship") {
+			await advanceChampionship(env, round.tournament_id);
+			return;
+		}
 		const tournament = await loadTournamentById(env, round.tournament_id);
 		if (!tournament) return;
 
@@ -3464,114 +3490,55 @@ export async function maybeAdvanceAfterMatchReport(
 			division: round.division,
 		};
 
-		if (round.phase === "swiss") {
-			const division = round.division as Division;
-			const downstream = allRounds.find(
-				(r) =>
-					r.phase === "swiss" &&
-					r.division === division &&
-					r.round_number > round.round_number,
+		const division = round.division as Division;
+		const downstream = allRounds.find(
+			(r) =>
+				r.phase === "swiss" &&
+				r.division === division &&
+				r.round_number > round.round_number,
+		);
+		if (
+			!downstream &&
+			round.round_number < tournament.swiss_max_rounds &&
+			tournament.status === "swiss"
+		) {
+			const slots = await loadSlots(env, tournament.tournament_id);
+			const divSlots = slots
+				.filter((s) => s.phase === "swiss" && s.division === division)
+				.map(slotRowToRef);
+			const matchRefs = await matchRefsForTournament(
+				env,
+				tournament.tournament_id,
+				allMatches,
 			);
-			if (
-				!downstream &&
-				round.round_number < tournament.swiss_max_rounds &&
-				tournament.status === "swiss"
-			) {
-				const slots = await loadSlots(env, tournament.tournament_id);
-				const divSlots = slots
-					.filter((s) => s.phase === "swiss" && s.division === division)
-					.map(slotRowToRef);
-				const matchRefs = await matchRefsForTournament(
-					env,
-					tournament.tournament_id,
-					allMatches,
-				);
-				const divMatchRefs = matchRefs.filter((m) => m.division === division);
-				const mapPool = parseMapPool(tournament);
-				const slotIdentityById = new Map(
-					slots
-						.filter((s) => s.phase === "swiss")
-						.map((s) => [
-							s.slot_id,
-							{ discord_username: s.discord_username, user_id: s.user_id },
-						]),
-				);
-				const built = buildSwissRoundStatements(
-					env,
-					tournament,
-					division,
-					round.round_number + 1,
-					divSlots,
-					divMatchRefs,
-					mapPool,
-					slotIdentityById,
-				);
-				statements.push(...built.statements);
-				auditAction = "round_generated";
-				auditMetadata = {
-					phase: "swiss",
-					division,
-					round_number: round.round_number + 1,
-					round_id: built.roundId,
-				};
-			}
-		} else {
-			// championship
-			const downstream = allRounds.find(
-				(r) =>
-					r.phase === "championship" && r.round_number > round.round_number,
+			const divMatchRefs = matchRefs.filter((m) => m.division === division);
+			const mapPool = parseMapPool(tournament);
+			const slotIdentityById = new Map(
+				slots
+					.filter((s) => s.phase === "swiss")
+					.map((s) => [
+						s.slot_id,
+						{ discord_username: s.discord_username, user_id: s.user_id },
+					]),
 			);
-			if (!downstream && tournament.status === "championship") {
-				if (roundMatches.length === 1) {
-					// The just-closed round was the final.
-					statements.push(
-						env.SHARE_DB.prepare(
-							`UPDATE tournaments
-							 SET status = 'complete',
-							     completed_at = datetime('now'),
-							     updated_at = datetime('now')
-							 WHERE tournament_id = ? AND status = 'championship'`,
-						).bind(tournament.tournament_id),
-					);
-					auditAction = "tournament_completed";
-					auditMetadata = {
-						round_id: round.round_id,
-					};
-				} else {
-					// roundMatches is already in match_index order (loadMatches
-					// orders by phase, division, round_number, match_index).
-					const templates = buildChampionshipFollowupRound(roundMatches.length);
-					const pairings: Pairing[] = templates.map((t) => ({
-						slot_a_id: roundMatches[t.source_match_a_index - 1].winner_slot_id!,
-						slot_b_id: roundMatches[t.source_match_b_index - 1].winner_slot_id!,
-					}));
-					const matchRefs = await matchRefsForTournament(
-						env,
-						tournament.tournament_id,
-						allMatches,
-					);
-					const mapPool = parseMapPool(tournament);
-					const slots = await loadSlots(env, tournament.tournament_id);
-					const built = buildChampionshipRoundStatements(
-						env,
-						tournament,
-						round.round_number + 1,
-						pairings,
-						withSwissMapHistory(
-							matchRefs,
-							indexChampionshipSlotsBySwissSlot(slots),
-						),
-						mapPool,
-					);
-					statements.push(...built.statements);
-					auditAction = "round_generated";
-					auditMetadata = {
-						phase: "championship",
-						round_number: round.round_number + 1,
-						round_id: built.roundId,
-					};
-				}
-			}
+			const built = buildSwissRoundStatements(
+				env,
+				tournament,
+				division,
+				round.round_number + 1,
+				divSlots,
+				divMatchRefs,
+				mapPool,
+				slotIdentityById,
+			);
+			statements.push(...built.statements);
+			auditAction = "round_generated";
+			auditMetadata = {
+				phase: "swiss",
+				division,
+				round_number: round.round_number + 1,
+				round_id: built.roundId,
+			};
 		}
 
 		if (statements.length === 0) return;
@@ -3590,5 +3557,341 @@ export async function maybeAdvanceAfterMatchReport(
 		);
 	} catch (e) {
 		logError("tournament_auto_advance_failed", e, { match_id: matchId });
+	}
+}
+
+// The championship advances one match at a time (issue #488). Each call:
+//   - creates every missing match whose two feeders both have a winner
+//     (readyChampionshipMatches), with its map drawn at that moment;
+//   - closes every round whose expected matches all exist and are decided;
+//   - completes the tournament once the Final is decided.
+// It reads the whole bracket rather than the match just reported, so it also
+// creates what no report names: adjacent byes at the transition, a pair
+// decided again after a revert, and a round that was under way when this
+// shipped. Round shape comes from round 1's match count, never from the rows
+// a later round holds, because a later round fills in as its pairs decide.
+//
+// Concurrency. Two reports can decide both feeders of one match, or two pairs
+// of one round, at the same moment, and both calls then read the same missing
+// rows. Every write re-checks at insert time:
+//   - the round row is inserted only where none exists for that round number
+//     (the round's unique key does not apply: a championship round's division
+//     is NULL, and SQLite treats NULLs as distinct);
+//   - the match insert takes that round's id by lookup, so it cannot fail on
+//     a round row the other call created, and does nothing on a conflict with
+//     the (round_id, match_index) index (migration 0068);
+//   - the match insert also requires both feeders to still hold the winners
+//     it seats, so an edit that landed first is not undone;
+//   - a round closes only if its row count and pending count still allow it.
+// Best-effort like maybeAdvanceAfterMatchReport: failures log and return.
+async function advanceChampionship(
+	env: TournamentEnv & EventsEnv,
+	tournamentId: string,
+): Promise<void> {
+	try {
+		const tournament = await loadTournamentById(env, tournamentId);
+		if (!tournament || tournament.status !== "championship") return;
+		const [rounds, matches] = await Promise.all([
+			loadRounds(env, tournamentId),
+			loadMatches(env, tournamentId),
+		]);
+		const state = championshipShape(rounds, matches);
+		if (state.round1MatchCount === 0) return;
+		const totalRounds = championshipRoundCount(state.round1MatchCount);
+
+		const statements: D1PreparedStatement[] = [];
+		// Audit entries, each written only if its statement changed a row.
+		const audits: {
+			statement: number;
+			action: string;
+			metadata: Record<string, unknown>;
+		}[] = [];
+
+		const ready = readyChampionshipMatches(
+			state.matches.flatMap((m) =>
+				m.match_index == null ? [] : [{ ...m, match_index: m.match_index }],
+			),
+			state.round1MatchCount,
+		);
+		if (ready.length > 0) {
+			const pool = parseMapPool(tournament);
+			const history = withSwissMapHistory(
+				await matchRefsForTournament(env, tournamentId, matches),
+				indexChampionshipSlotsBySwissSlot(await loadSlots(env, tournamentId)),
+			);
+			// The scripts each round already holds, the spread preference's
+			// input. A match created below adds its script for the next one.
+			const usedScripts = new Map<number, Set<string>>();
+			const roundInserted = new Set<number>();
+			for (const m of ready) {
+				const roundRow = state.rounds.find(
+					(r) => r.round_number === m.round_number,
+				);
+				let used = usedScripts.get(m.round_number);
+				if (!used) {
+					used = roundRow
+						? scriptsUsedInRound(matches, roundRow.round_id)
+						: new Set<string>();
+					usedScripts.set(m.round_number, used);
+				}
+				const entry = assignChampionshipMatchMap(
+					tournamentId,
+					m,
+					pool,
+					history,
+					used,
+				);
+				if (!roundRow && !roundInserted.has(m.round_number)) {
+					roundInserted.add(m.round_number);
+					statements.push(
+						env.SHARE_DB.prepare(
+							`INSERT INTO tournament_rounds
+							   (round_id, tournament_id, phase, division, round_number, status,
+							    generated_at, started_at)
+							 SELECT ?1, ?2, 'championship', NULL, ?3, 'in_progress',
+							        datetime('now'), datetime('now')
+							 WHERE NOT EXISTS (SELECT 1 FROM tournament_rounds
+							                   WHERE tournament_id = ?2 AND phase = 'championship'
+							                     AND round_number = ?3)`,
+						).bind(nanoid(21), tournamentId, m.round_number),
+					);
+				}
+				const matchId = nanoid(21);
+				// Numbered parameters, so nextMatchNumberSql is handed the
+				// tournament id's index (?2). Pick order defaults to slot_b
+				// (?4), as in every other pending-match insert.
+				statements.push(
+					env.SHARE_DB.prepare(
+						`INSERT INTO tournament_matches
+						   (match_id, round_id, slot_a_id, slot_b_id, map_pool_id, map_script,
+						    pick_order_winner_slot_id, status, winner_slot_id, match_index,
+						    match_number)
+						 SELECT ?1, r.round_id, ?3, ?4, ?5, ?6, ?4, 'pending', NULL, ?7,
+						        ${nextMatchNumberSql("?2")}
+						 FROM tournament_rounds r
+						 WHERE r.tournament_id = ?2 AND r.phase = 'championship'
+						   AND r.round_number = ?8
+						   AND EXISTS (SELECT 1 FROM tournament_matches fa
+						               WHERE fa.match_id = ?9 AND fa.winner_slot_id = ?3)
+						   AND EXISTS (SELECT 1 FROM tournament_matches fb
+						               WHERE fb.match_id = ?10 AND fb.winner_slot_id = ?4)
+						 ORDER BY r.round_id LIMIT 1
+						 ON CONFLICT (round_id, match_index) DO NOTHING`,
+					).bind(
+						matchId,
+						tournamentId,
+						m.slot_a_id,
+						m.slot_b_id,
+						entry.id,
+						entry.script,
+						m.match_index,
+						m.round_number,
+						m.feeder_a_match_id,
+						m.feeder_b_match_id,
+					),
+				);
+				audits.push({
+					statement: statements.length - 1,
+					action: "championship_match_created",
+					metadata: {
+						match_id: matchId,
+						round_number: m.round_number,
+						match_index: m.match_index,
+						slot_a_id: m.slot_a_id,
+						slot_b_id: m.slot_b_id,
+						map_pool_id: entry.id,
+					},
+				});
+			}
+		}
+
+		// A round closes when every match it will hold exists and none is
+		// pending. The matches created above are pending, so they close
+		// nothing.
+		for (const r of state.rounds) {
+			if (r.status === "complete") continue;
+			const expected = championshipRoundMatchCount(
+				state.round1MatchCount,
+				r.round_number,
+			);
+			const held = state.matches.filter((m) => m.round_id === r.round_id);
+			if (held.length !== expected) continue;
+			if (held.some((m) => m.status === "pending")) continue;
+			statements.push(
+				env.SHARE_DB.prepare(
+					`UPDATE tournament_rounds SET status = 'complete', completed_at = datetime('now')
+					 WHERE round_id = ?1 AND status != 'complete'
+					   AND (SELECT COUNT(*) FROM tournament_matches WHERE round_id = ?1) = ?2
+					   AND NOT EXISTS (SELECT 1 FROM tournament_matches
+					                   WHERE round_id = ?1 AND status = 'pending')`,
+				).bind(r.round_id, expected),
+			);
+			audits.push({
+				statement: statements.length - 1,
+				action: "round_closed",
+				metadata: {
+					round_id: r.round_id,
+					phase: r.phase,
+					division: r.division,
+				},
+			});
+		}
+
+		// The tournament completes when the Final is decided.
+		const finalRound = state.rounds.find((r) => r.round_number === totalRounds);
+		const final = state.matches.find(
+			(m) => m.round_number === totalRounds && m.match_index === 1,
+		);
+		if (finalRound && final?.winner_slot_id != null) {
+			statements.push(
+				env.SHARE_DB.prepare(
+					`UPDATE tournaments
+					 SET status = 'complete',
+					     completed_at = datetime('now'),
+					     updated_at = datetime('now')
+					 WHERE tournament_id = ?1 AND status = 'championship'
+					   AND EXISTS (SELECT 1 FROM tournament_matches
+					               WHERE match_id = ?2 AND winner_slot_id IS NOT NULL)`,
+				).bind(tournamentId, final.match_id),
+			);
+			audits.push({
+				statement: statements.length - 1,
+				action: "tournament_completed",
+				metadata: { round_id: finalRound.round_id },
+			});
+		}
+
+		if (statements.length === 0) return;
+		statements.push(
+			env.SHARE_DB.prepare(
+				"UPDATE tournaments SET updated_at = datetime('now') WHERE tournament_id = ?",
+			).bind(tournamentId),
+		);
+		const results = await env.SHARE_DB.batch(statements);
+		for (const a of audits) {
+			if ((results[a.statement]?.meta?.changes ?? 0) === 0) continue;
+			await logSystemTournamentAction(env, tournamentId, a.action, a.metadata);
+		}
+	} catch (e) {
+		logError("tournament_auto_advance_failed", e, {
+			tournament_id: tournamentId,
+		});
+	}
+}
+
+// FROM and WHERE for the championship match at one bracket position, as
+// alias `f`. Takes the placeholders for tournament_id, round_number and
+// match_index: positional `?` by default, or explicit `?N` for a statement
+// that numbers its parameters (see nextMatchNumberSql).
+const championshipMatchAtSql = (
+	tournamentIdParam = "?",
+	roundNumberParam = "?",
+	matchIndexParam = "?",
+) =>
+	`FROM tournament_matches f
+	 JOIN tournament_rounds fr ON fr.round_id = f.round_id
+	 WHERE fr.tournament_id = ${tournamentIdParam} AND fr.phase = 'championship'
+	   AND fr.round_number = ${roundNumberParam} AND f.match_index = ${matchIndexParam}`;
+
+// An edit to the winner of a championship match, and the match it feeds.
+// The fed match was derived from this match's old winner, so an edit that
+// leaves its seat holding someone else has to deal with it. Two writers
+// follow this: handleRetroEditMatch, and linkTournamentMatch (games.ts) when
+// an admin uploads a save to a match already reported.
+//   - The fed match is reported: the edit is refused.
+//   - It is pending: it is deleted in the same batch as the edit, and
+//     advanceChampionship creates it again once both its feeders are
+//     decided, with the current winners and a new map draw. Its schedule,
+//     casters and picks go with it.
+//   - It does not exist, or its seat already holds the new winner: nothing.
+// One level is enough: a pending match has no winner, so nothing after it was
+// derived from it.
+//
+// Every check compares the fed match's seat with the new winner rather than
+// the old winner with the new one, so a fed match left behind by an edit made
+// before this rule existed is also caught.
+//
+// fedMatchBlockReason reads ahead of the write for a clear refusal. The write
+// does not trust that read: fedMatchStatements finds the fed match by its
+// bracket position inside the batch, so a fed match created or reported
+// between the read and the write is still handled.
+export async function fedMatchBlockReason(
+	env: TournamentEnv,
+	tournamentId: string,
+	from: BracketPosition,
+	newWinnerSlotId: string | null,
+): Promise<string | null> {
+	const fed = fedChampionshipMatch(from);
+	const row = await env.SHARE_DB.prepare(
+		`SELECT f.status, f.slot_${fed.seat}_id AS seat ${championshipMatchAtSql()}`,
+	)
+		.bind(tournamentId, fed.round_number, fed.match_index)
+		.first<{ status: string; seat: string | null }>();
+	if (!row || row.seat === newWinnerSlotId || row.status === "pending") {
+		return null;
+	}
+	return `Round ${fed.round_number} match ${fed.match_index} was played by this match's winner and has been reported`;
+}
+
+// The two pieces a writer adds to its batch. `guardSql` goes on the end of
+// the writer's UPDATE of the edited match (positional binds, appended after
+// the writer's own): the UPDATE does nothing while the fed match is reported
+// with someone other than the new winner in its seat. `deleteStatement` goes
+// after the UPDATE. It deletes the fed match while it is pending with someone
+// else in that seat, and only once the edited match holds the new winner, so
+// an UPDATE that did nothing leaves the fed match alone. It returns the
+// deleted row for logFedMatchDeleted.
+export function fedMatchStatements(
+	env: TournamentEnv,
+	tournamentId: string,
+	from: BracketPosition,
+	editedMatchId: string,
+	newWinnerSlotId: string | null,
+): {
+	guardSql: string;
+	guardBinds: unknown[];
+	deleteStatement: D1PreparedStatement;
+} {
+	const fed = fedChampionshipMatch(from);
+	const position = [tournamentId, fed.round_number, fed.match_index];
+	return {
+		guardSql: `AND NOT EXISTS (
+		             SELECT 1 ${championshipMatchAtSql()}
+		               AND f.status != 'pending' AND f.slot_${fed.seat}_id IS NOT ?)`,
+		guardBinds: [...position, newWinnerSlotId],
+		deleteStatement: env.SHARE_DB.prepare(
+			`DELETE FROM tournament_matches
+			 WHERE match_id IN (
+			         SELECT f.match_id ${championshipMatchAtSql("?1", "?2", "?3")}
+			           AND f.status = 'pending' AND f.slot_${fed.seat}_id IS NOT ?4)
+			   AND EXISTS (SELECT 1 FROM tournament_matches
+			               WHERE match_id = ?5 AND winner_slot_id IS ?4)
+			 RETURNING match_id, match_number`,
+		).bind(...position, newWinnerSlotId, editedMatchId),
+	};
+}
+
+// Audit entry for the fed match deleteStatement removed, if it removed one.
+export async function logFedMatchDeleted(
+	env: TournamentEnv & EventsEnv,
+	tournamentId: string,
+	editedMatchId: string,
+	deleteResult: D1Result | undefined,
+): Promise<void> {
+	const rows = (deleteResult?.results ?? []) as {
+		match_id: string;
+		match_number: number | null;
+	}[];
+	for (const fed of rows) {
+		await logSystemTournamentAction(
+			env,
+			tournamentId,
+			"championship_match_deleted",
+			{
+				match_id: fed.match_id,
+				match_number: fed.match_number,
+				feeder_match_id: editedMatchId,
+			},
+		);
 	}
 }

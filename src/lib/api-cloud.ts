@@ -3035,9 +3035,11 @@ export interface TournamentListItem {
 	// Slot count for the tournament's current phase: championship/complete
 	// → bracket size; setup/swiss → swiss signups.
 	player_count: number;
-	// Aggregated match progress for the highest-numbered round in the
-	// tournament's current phase. Null for setup/complete tournaments and
-	// for in-flight tournaments whose latest round has no matches yet.
+	// Aggregated match progress for the active round of the tournament's
+	// current phase. Swiss: the highest-numbered round, across both divisions.
+	// Championship: the lowest round not yet fully decided, with
+	// matches_total the count it will hold, because a later round's matches
+	// are created one pair at a time. Null for setup/complete tournaments.
 	active_round: {
 		round_number: number;
 		matches_total: number;
@@ -3501,6 +3503,11 @@ export interface TournamentMatch {
 	// header's "won the final in N turns" line). Null when no game was uploaded
 	// for the match, and absent from non-bracket match payloads.
 	total_turns?: number | null;
+	// The match's 1-based place in its round, surfaced on bracket matches only.
+	// A championship round after the first fills in as its pairs are decided,
+	// so its matches are not a contiguous list: championshipCells places each
+	// one by this. Absent from non-bracket match payloads.
+	match_index?: number | null;
 	// Display labels for the slot-occupant snapshot taken at report time
 	// (migration 0024): resolved server-side from the snapshot user_id (the
 	// occupant's *current* display name — presentation follows the profile,
@@ -3570,10 +3577,11 @@ export interface TournamentMatch {
 	// Optimistic-concurrency version of `parts`. Editors echo it back as
 	// expected_rev on save; the worker 409s when the row moved on.
 	parts_rev: number;
-	// Persisted global "Match N" — a stable public handle assigned append-only
-	// at round-generation (admins paste it into Discord). Null for byes.
+	// Persisted global "Match N" — a public handle assigned when the match is
+	// created and kept for as long as its row exists (admins paste it into
+	// Discord). Null for byes.
 	match_number: number | null;
-	// Client-only flag: true for synthesized future-round bracket cells that
+	// Client-only flag: true for synthesized championship bracket cells that
 	// don't yet correspond to a real tournament_matches row. The server never
 	// sets this. MatchPopover uses it to render a stripped-down preview view
 	// (no map name / no retro-edit / no upload actions; substitute pencil

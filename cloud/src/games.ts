@@ -90,7 +90,13 @@ import {
 	type ScreenshotStorageEnv,
 } from "./screenshots/storage";
 import { isTournamentAdmin } from "./tournament/authz";
-import { maybeAdvanceAfterMatchReport } from "./tournament/admin";
+import {
+	fedMatchBlockReason,
+	fedMatchStatements,
+	logFedMatchDeleted,
+	maybeAdvanceAfterMatchReport,
+} from "./tournament/admin";
+import type { BracketPosition } from "./tournament/bracket";
 import {
 	buildSummaryGameContext,
 	derivePlayerSummary,
@@ -1417,6 +1423,11 @@ interface TournamentUploadContext {
 	slot_a_username: string | null;
 	slot_b_username: string | null;
 	is_participant: boolean;
+	// The match's status when the upload began, and its place in the
+	// championship bracket (null for a Swiss match). Together they decide
+	// whether the result can change the match it feeds (fedMatchBlockReason).
+	match_status: string;
+	championship_position: BracketPosition | null;
 	slot_a_player_index?: number;
 	slot_b_player_index?: number;
 	winner_slot_id?: string;
@@ -1490,19 +1501,49 @@ async function linkTournamentMatch(
 	// block populated slot_a/b_player_index and winner_slot_id.
 	try {
 		const isOverride = tournamentContext.is_admin_override;
-		const matchUpdate = await env.SHARE_DB.prepare(
-			`UPDATE tournament_matches
-			   SET game_id = ?, winner_slot_id = ?, status = 'complete',
-			       slot_a_player_index = ?, slot_b_player_index = ?,
-			       reported_by_user_id = ?, reported_at = datetime('now'),
-			       slot_a_username = ?, slot_a_user_id = ?,
-			       slot_b_username = ?, slot_b_user_id = ?
-			 WHERE match_id = ?
-			   AND (? = 1 OR status = 'pending')`,
-		)
-			.bind(
+		const winnerSlotId = tournamentContext.winner_slot_id ?? null;
+		// A championship result that unseats the winner the fed match was
+		// built from: the upload's pre-check refused it if that match was
+		// reported, and this re-reads in case it was reported since. A
+		// pending fed match is deleted with the write (fedMatchStatements).
+		const position = tournamentContext.championship_position;
+		let fedStatements: ReturnType<typeof fedMatchStatements> | null = null;
+		if (position) {
+			const blockReason = await fedMatchBlockReason(
+				env,
+				tournamentContext.tournament_id,
+				position,
+				winnerSlotId,
+			);
+			if (blockReason) {
+				logWarn("tournament_match_link_blocked", {
+					game_id: gameId,
+					match_id: tournamentContext.match_id,
+				});
+				return;
+			}
+			fedStatements = fedMatchStatements(
+				env,
+				tournamentContext.tournament_id,
+				position,
+				tournamentContext.match_id,
+				winnerSlotId,
+			);
+		}
+		const results = await env.SHARE_DB.batch([
+			env.SHARE_DB.prepare(
+				`UPDATE tournament_matches
+				   SET game_id = ?, winner_slot_id = ?, status = 'complete',
+				       slot_a_player_index = ?, slot_b_player_index = ?,
+				       reported_by_user_id = ?, reported_at = datetime('now'),
+				       slot_a_username = ?, slot_a_user_id = ?,
+				       slot_b_username = ?, slot_b_user_id = ?
+				 WHERE match_id = ?
+				   AND (? = 1 OR status = 'pending')
+				   ${fedStatements?.guardSql ?? ""}`,
+			).bind(
 				gameId,
-				tournamentContext.winner_slot_id ?? null,
+				winnerSlotId,
 				tournamentContext.slot_a_player_index ?? null,
 				tournamentContext.slot_b_player_index ?? null,
 				userId,
@@ -1512,22 +1553,35 @@ async function linkTournamentMatch(
 				tournamentContext.slot_b_user_id,
 				tournamentContext.match_id,
 				isOverride ? 1 : 0,
-			)
-			.run();
+				...(fedStatements?.guardBinds ?? []),
+			),
+			...(fedStatements ? [fedStatements.deleteStatement] : []),
+		]);
+		if (fedStatements) {
+			await logFedMatchDeleted(
+				env,
+				tournamentContext.tournament_id,
+				tournamentContext.match_id,
+				results[1],
+			);
+		}
 		// rowcount=0 + non-override means the match was already reported by
 		// someone else. The save still lives in the uploader's library; we
 		// just don't change the match link. Fits the first-upload-wins
 		// semantic the spec calls for.
-		if ((matchUpdate.meta?.changes ?? 0) > 0) {
+		if ((results[0]?.meta?.changes ?? 0) > 0) {
 			await env.SHARE_DB.prepare(
 				"UPDATE tournaments SET updated_at = datetime('now') WHERE tournament_id = ?",
 			)
 				.bind(tournamentContext.tournament_id)
 				.run();
 			// First report (or admin override) flipped the match to
-			// non-pending. Auto-advance handles closing the round +
-			// generating the next round / completing the tournament. Helper
-			// swallows its own errors so upload success is never gated on it.
+			// non-pending. Auto-advance handles what follows: in Swiss,
+			// closing the round and generating the next one; in the
+			// championship, creating each match whose two feeders are now
+			// decided, closing the round and completing the tournament.
+			// Helper swallows its own errors so upload success is never gated
+			// on it.
 			await maybeAdvanceAfterMatchReport(env, tournamentContext.match_id);
 		}
 	} catch (e) {
@@ -1746,6 +1800,8 @@ export async function handleGameUpload(
 		// an admin uploading on behalf of others (observer mode) — then the
 		// slot_*_player_index form fields are required.
 		is_participant: boolean;
+		match_status: string;
+		championship_position: BracketPosition | null;
 		// Derived after the blob is parsed, before D1 write. Populated by
 		// the slot-mapping + winner-derivation block further down.
 		slot_a_player_index?: number;
@@ -1772,7 +1828,9 @@ export async function handleGameUpload(
 		// Authorization is the isParticipant-or-isAdmin check below; match
 		// reporting is open to any logged-in participant (no beta gate).
 		const match = await env.SHARE_DB.prepare(
-			`SELECT m.slot_a_id, m.slot_b_id, r.tournament_id, t.name AS tournament_name,
+			`SELECT m.slot_a_id, m.slot_b_id, m.status, m.match_index,
+			        r.phase, r.round_number,
+			        r.tournament_id, t.name AS tournament_name,
 			        t.status AS tournament_status,
 			        sa.user_id AS slot_a_user, sb.user_id AS slot_b_user,
 			        sa.discord_username AS slot_a_username,
@@ -1788,6 +1846,10 @@ export async function handleGameUpload(
 			.first<{
 				slot_a_id: string;
 				slot_b_id: string | null;
+				status: string;
+				match_index: number | null;
+				phase: string;
+				round_number: number;
 				tournament_id: string;
 				tournament_name: string;
 				tournament_status: string;
@@ -1843,6 +1905,11 @@ export async function handleGameUpload(
 			// may replace a save on an already-reported match, including an
 			// admin replacing the save for their own match.
 			is_participant: isParticipant,
+			match_status: match.status,
+			championship_position:
+				match.phase === "championship" && match.match_index != null
+					? { round_number: match.round_number, match_index: match.match_index }
+					: null,
 			is_admin_override: isAdmin,
 		};
 	}
@@ -2140,6 +2207,28 @@ export async function handleGameUpload(
 		tournamentContext.slot_a_player_index = slotAIdx;
 		tournamentContext.slot_b_player_index = slotBIdx;
 		tournamentContext.winner_slot_id = winnerSlotId;
+
+		// A result that would unseat the winner of a reported championship
+		// match is refused before anything is stored. Only an upload that
+		// will write the result counts: a participant's upload to a match
+		// already reported changes nothing (first upload wins).
+		// linkTournamentMatch checks again when it writes.
+		const position = tournamentContext.championship_position;
+		if (
+			position &&
+			(tournamentContext.is_admin_override ||
+				tournamentContext.match_status === "pending")
+		) {
+			const blockReason = await fedMatchBlockReason(
+				env,
+				tournamentContext.tournament_id,
+				position,
+				winnerSlotId,
+			);
+			if (blockReason) {
+				return errorResponse(blockReason, 409, cors, "DOWNSTREAM_BLOCKED");
+			}
+		}
 	}
 
 	// Server-side hash of the raw ZIP. Don't trust client.

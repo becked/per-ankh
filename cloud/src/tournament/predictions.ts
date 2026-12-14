@@ -39,6 +39,7 @@ import {
 	type TournamentEnv,
 	type TournamentRow,
 } from "./data";
+import { championshipShape } from "./bracket";
 import { TOURNAMENT_PREDICTION_ACTIONS_PER_HOUR } from "./limits";
 import {
 	loadUserIdentities,
@@ -240,8 +241,8 @@ async function loadChampionPredictions(
 
 interface ChampionshipView {
 	rounds: RoundRow[]; // championship rounds, by round_number
-	matches: MatchRow[]; // championship matches, byes excluded
-	roundNumberById: Map<string, number>;
+	// championship matches, byes excluded
+	matches: (MatchRow & { round_number: number })[];
 	totalRounds: number;
 	slotById: Map<string, SlotRow>;
 	championshipSlots: SlotRow[];
@@ -254,18 +255,12 @@ function championshipView(
 	rounds: RoundRow[],
 	matches: MatchRow[],
 ): ChampionshipView {
-	const champRounds = rounds
-		.filter((r) => r.phase === "championship")
-		.sort((x, y) => x.round_number - y.round_number);
-	const roundNumberById = new Map(
-		champRounds.map((r) => [r.round_id, r.round_number]),
-	);
-	const champMatches = matches.filter((m) => roundNumberById.has(m.round_id));
-	const round1 = champRounds[0];
-	const round1Count = round1
-		? champMatches.filter((m) => m.round_id === round1.round_id).length
-		: 0;
-	const totalRounds = championshipRoundCount(round1Count);
+	const {
+		rounds: champRounds,
+		matches: champMatches,
+		round1MatchCount,
+	} = championshipShape(rounds, matches);
+	const totalRounds = championshipRoundCount(round1MatchCount);
 	const lastRound = champRounds[champRounds.length - 1];
 	const lastMatches = lastRound
 		? champMatches.filter((m) => m.round_id === lastRound.round_id)
@@ -280,7 +275,6 @@ function championshipView(
 	return {
 		rounds: champRounds,
 		matches: champMatches.filter((m) => m.status !== "bye"),
-		roundNumberById,
 		totalRounds,
 		slotById: new Map(slots.map((s) => [s.slot_id, s])),
 		championshipSlots: slots.filter((s) => s.phase === "championship"),
@@ -479,7 +473,7 @@ export async function handleTournamentPredictions(
 		agg.count++;
 		agg.split.set(p.picked_slot_id, (agg.split.get(p.picked_slot_id) ?? 0) + 1);
 		if (outcome === "correct") {
-			const round = view.roundNumberById.get(m.round_id)!;
+			const round = m.round_number;
 			const pts = roundPoints(round, view.totalRounds);
 			t.points += pts;
 			t.correct++;
@@ -497,7 +491,7 @@ export async function handleTournamentPredictions(
 
 	const outMatches: PredictionMatch[] = view.matches.map((m) => {
 		const agg = aggByMatch.get(m.match_id);
-		const round = view.roundNumberById.get(m.round_id)!;
+		const round = m.round_number;
 		const locked = isPredictionLocked(m, now);
 		const decided = m.status !== "pending";
 		const playing =

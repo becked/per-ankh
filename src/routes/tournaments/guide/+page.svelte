@@ -204,8 +204,10 @@
 								<h3 class="mb-1 text-sm font-bold">How maps are chosen</h3>
 								<p>
 									Every match is auto-assigned a map from the tournament's map
-									pool when its round is generated — nobody picks. The
-									assignment follows a priority order:
+									pool when the match is created — nobody picks. A championship
+									match after the first round is created once both of the
+									matches feeding it are decided. The assignment follows a
+									priority order:
 								</p>
 								<ol class="ml-4 mt-2 list-decimal space-y-1">
 									<li>

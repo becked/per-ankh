@@ -371,6 +371,119 @@ export async function makeTournament(
 	return t;
 }
 
+// A tournament whose Swiss is finished, so the championship transition is
+// eligible. Configuration: 1 round, win threshold 1, loss threshold 1, so
+// Swiss wraps after a single round. Every Swiss match is won by slot_a. With
+// the default 4 slots per division that is 4 clinchers, 2 from each division.
+export async function makeSwissDoneTournament(
+	opts: MakeTournamentOpts = {},
+): Promise<TestTournament> {
+	const t = await makeTournament({ ...opts, advanceTo: "setup" });
+	await expectOk(
+		await request.patch({
+			path: `/v1/tournaments/${t.tournamentId}`,
+			as: t.admin,
+			body: {
+				swiss_wins_to_advance: 1,
+				swiss_losses_to_eliminate: 1,
+				swiss_max_rounds: 1,
+			},
+		}),
+	);
+	await expectOk(
+		await request.post({
+			path: `/v1/tournaments/${t.tournamentId}/start`,
+			as: t.admin,
+		}),
+	);
+	for (const m of await t.matches()) {
+		if (m.status !== "pending") continue;
+		await reportMatch(t, m.match_id, m.slot_a_id);
+	}
+	return t;
+}
+
+// A tournament taken through a one-round Swiss into its championship, seeded
+// by override_ranks from its first `qualifiers` Swiss slots (division A, then
+// B, each in seed order). The bracket is the next power of two at or above
+// `qualifiers`, with byes for the top seeds.
+export async function makeChampionship(
+	opts: MakeTournamentOpts & { readonly qualifiers: number },
+): Promise<TestTournament> {
+	const t = await makeSwissDoneTournament(opts);
+	const seedOrder = [...t.slotsByDivision.A, ...t.slotsByDivision.B]
+		.slice(0, opts.qualifiers)
+		.map((s) => s.slotId);
+	await expectOk(
+		await request.post({
+			path: `/v1/tournaments/${t.tournamentId}/transition-championship`,
+			as: t.admin,
+			body: { override_ranks: seedOrder },
+		}),
+	);
+	return t;
+}
+
+// The championship match at (round, match_index), or undefined while it has
+// no row.
+export async function championshipMatchAt(
+	t: TestTournament,
+	roundNumber: number,
+	matchIndex: number,
+): Promise<MatchRow | undefined> {
+	const round = (await t.rounds()).find(
+		(r) => r.phase === "championship" && r.round_number === roundNumber,
+	);
+	if (!round) return undefined;
+	return (await t.matches()).find(
+		(m) => m.round_id === round.round_id && m.match_index === matchIndex,
+	);
+}
+
+// Reports a match as complete with the given winner, through the admin
+// result edit.
+export async function reportMatch(
+	t: TestTournament,
+	matchId: string,
+	winnerSlotId: string,
+): Promise<void> {
+	await expectOk(
+		await request.patch({
+			path: `/v1/tournaments/${t.tournamentId}/matches/${matchId}`,
+			as: t.admin,
+			body: { winner_slot_id: winnerSlotId, status: "complete" },
+		}),
+	);
+}
+
+// Reports the championship match at (round, match_index) as won by slot_a.
+// Returns the match as it was before the report.
+export async function reportChampionshipMatch(
+	t: TestTournament,
+	roundNumber: number,
+	matchIndex: number,
+): Promise<MatchRow> {
+	const m = (await championshipMatchAt(t, roundNumber, matchIndex))!;
+	await reportMatch(t, m.match_id, m.slot_a_id);
+	return m;
+}
+
+// An 8-player championship with quarterfinals 1 and 2 won by slot_a, so
+// semifinal 1 exists and is pending. qf1 and qf2 are the rows as they were
+// before their reports.
+export async function makeChampionshipAtSemifinal1(): Promise<{
+	t: TestTournament;
+	qf1: MatchRow;
+	qf2: MatchRow;
+	sf1: MatchRow;
+}> {
+	const t = await makeChampionship({ qualifiers: 8 });
+	const qf1 = await reportChampionshipMatch(t, 1, 1);
+	const qf2 = await reportChampionshipMatch(t, 1, 2);
+	const sf1 = (await championshipMatchAt(t, 2, 1))!;
+	return { t, qf1, qf2, sf1 };
+}
+
 export async function firstPendingMatchOf(
 	t: TestTournament,
 ): Promise<MatchRow> {
