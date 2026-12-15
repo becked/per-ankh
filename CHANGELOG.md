@@ -1,5 +1,32 @@
 # Changelog
 
+## [2026-12-14-a188baa] - 2026-12-14
+
+### Features
+
+- (parser) religion fields for the Religion tab (PARSER_VERSION 2.36.0) — [48efcdb](https://github.com/becked/per-ankh/commit/48efcdb8a6605d44a44ce4e102e2255d7c64e27a)
+- (game-detail) Religion tab — [cfec891](https://github.com/becked/per-ankh/commit/cfec891f939d699356fc00baf0b398a33c7f3d93)
+
+### Fixes
+
+- (game-detail) address the first fit review — [488ac7d](https://github.com/becked/per-ankh/commit/488ac7d7ecd2fe501a4dd47f3e8f935d369d11c0)
+- (game-detail) address the second fit review — [569baab](https://github.com/becked/per-ankh/commit/569baab75e6afd953c333ac9933e2ae8a816f743)
+- (game-detail) address the third fit review — [c600bd1](https://github.com/becked/per-ankh/commit/c600bd175872d064033d027632c25593550fec80)
+- (game-detail) address the fourth fit review — [d21033e](https://github.com/becked/per-ankh/commit/d21033ee3036ac7af343aa8add42da1c31f6b03b)
+- (game-detail) address the fifth fit review — [8329c74](https://github.com/becked/per-ankh/commit/8329c74b8b53eed25fdc8fdf653400ccd6c8fe12)
+- (game-detail) keep tabs clickable after a reload with a hash — [c644096](https://github.com/becked/per-ankh/commit/c6440962b3e87bbe9b3d5abf51daa54e880e4686)
+- (game-detail) address the fit review of the Leaders fold — [62072a8](https://github.com/becked/per-ankh/commit/62072a8025b4a3d8c41d3efa1df7af1f33b2d306)
+- (tournament) list the better seed first in every championship match — [2111f84](https://github.com/becked/per-ankh/commit/2111f8440c0d912f82399687af267b98b4f600d9)
+
+### Other
+
+- (game-detail) fold the Leaders tab into Families — [74d572b](https://github.com/becked/per-ankh/commit/74d572b7e9939385750c8b8a1334d179b3f3a694)
+- (ux-review) count the game's 14 tabs — [a7bd328](https://github.com/becked/per-ankh/commit/a7bd328159c3cec313f7bd15aba1e75dc22b81b2)
+- (tournament) state the championship seat rule and the pick choice — [b681174](https://github.com/becked/per-ankh/commit/b68117421c1a64796edbb28c8f843e30e31a15cf)
+- (tournament) address the first fit review — [1daf46a](https://github.com/becked/per-ankh/commit/1daf46a5f7e4896d68cb5171224844cdb934e260)
+- (tournament) address the second fit review — [8369413](https://github.com/becked/per-ankh/commit/836941394d0d76bb6a64a5f757570affb7b87880)
+- (tournament) address the third fit review — [adac1b2](https://github.com/becked/per-ankh/commit/adac1b2f6f29a2af35c6ac391c212fc00b31e967)
+
 ## [2026-12-14-9c6b1a3] - 2026-12-14
 
 ### Features
