@@ -37,7 +37,15 @@ const CLOUD_DIR = resolve(REPO_ROOT, "cloud");
 // screenshot keeps being served for up to the 30-day Edge TTL — which has no
 // other symptom, so a missing staging secret is worth catching here rather
 // than in a log line nobody is reading.
-const REQUIRED_SECRETS = ["DISCORD_CLIENT_SECRET", "CLOUDFLARE_PURGE_TOKEN"];
+// DISCORD_BOT_TOKEN joins it with issue #486's sign-in gate. The guild id is
+// committed in both [vars] blocks, so the token alone decides whether the gate
+// is on. A Worker without it signs in anyone who completes Discord OAuth, and
+// nothing else reports that.
+const REQUIRED_SECRETS = [
+	"DISCORD_CLIENT_SECRET",
+	"CLOUDFLARE_PURGE_TOKEN",
+	"DISCORD_BOT_TOKEN",
+];
 
 interface SecretEntry {
 	name: string;
