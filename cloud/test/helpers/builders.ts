@@ -456,15 +456,17 @@ export async function reportMatch(
 	);
 }
 
-// Reports the championship match at (round, match_index) as won by slot_a.
-// Returns the match as it was before the report.
+// Reports the championship match at (round, match_index) as won by the
+// given seat, slot_a by default. Returns the match as it was before the
+// report.
 export async function reportChampionshipMatch(
 	t: TestTournament,
 	roundNumber: number,
 	matchIndex: number,
+	wonBy: "a" | "b" = "a",
 ): Promise<MatchRow> {
 	const m = (await championshipMatchAt(t, roundNumber, matchIndex))!;
-	await reportMatch(t, m.match_id, m.slot_a_id);
+	await reportMatch(t, m.match_id, wonBy === "a" ? m.slot_a_id : m.slot_b_id!);
 	return m;
 }
 
@@ -483,12 +485,7 @@ export async function makeChampionshipAtSemifinal1(
 	sf1: MatchRow;
 }> {
 	const t = await makeChampionship({ qualifiers: 8 });
-	const qf1 = (await championshipMatchAt(t, 1, 1))!;
-	await reportMatch(
-		t,
-		qf1.match_id,
-		qf1WonBy === "a" ? qf1.slot_a_id : qf1.slot_b_id!,
-	);
+	const qf1 = await reportChampionshipMatch(t, 1, 1, qf1WonBy);
 	const qf2 = await reportChampionshipMatch(t, 1, 2);
 	const sf1 = (await championshipMatchAt(t, 2, 1))!;
 	return { t, qf1, qf2, sf1 };
