@@ -48,7 +48,8 @@ const DISCORD_API = "https://discord.com/api";
 const UNKNOWN_MEMBER = 10007;
 
 // The gate is on only when both values are set. Local dev and the test suite
-// set neither token nor (in dev) a guild, so sign-in there is ungated.
+// both have the guild id from the top-level vars and no token, so sign-in
+// there is ungated.
 export function guildGateConfig(env: GuildGateEnv): GuildGateConfig | null {
 	const guildId = env.DISCORD_GUILD_ID;
 	const botToken = env.DISCORD_BOT_TOKEN;
