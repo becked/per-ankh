@@ -3,10 +3,11 @@ name: fit-loop
 description: >-
   Run fit reviews on a PR or the current branch in a loop until a review comes
   back clean. Each round, a fresh subagent reviews with the pr-review skill,
-  this session fixes the findings, a second fresh subagent checks the fixes,
-  and the round is committed. Use when the user types /fit-loop or asks to run
-  the fit-review loop. Invoking it approves the per-round commits, one PR
-  comment per round and the ux-review screenshots. It never pushes.
+  this session fixes the findings, and the round is committed. In the third
+  and last round, a second fresh subagent also checks the fixes. Use when the
+  user types /fit-loop or asks to run the fit-review loop. Invoking it
+  approves the per-round commits, one PR comment per round and the ux-review
+  screenshots. It never pushes.
 metadata:
   type: project
   depends-on: .claude/skills/pr-review/SKILL.md
@@ -14,7 +15,7 @@ metadata:
 
 # Fit-review loop
 
-Each review round runs in a subagent that starts with no context. The reviewer is not anchored on earlier rounds, so the user doesn't need to clear context between reviews. Fixes are made in this session. The loop stops when a review finds nothing that needs a fix: only soft findings, comment-only findings, PR-body findings and findings already on `origin/main`. It also stops when a finding needs the user's decision, or after five rounds.
+Each review round runs in a subagent that starts with no context. The reviewer is not anchored on earlier rounds, so the user doesn't need to clear context between reviews. It is told only which findings earlier rounds left, so that it doesn't raise them again. Fixes are made in this session. The loop stops when a review finds nothing that needs a fix: only soft findings, comment-only findings, PR-body findings and findings already on `origin/main`. It also stops when a finding needs the user's decision, or after three rounds.
 
 ## What invoking this skill approves
 
@@ -40,20 +41,23 @@ It does not approve a push, creating or switching a branch, an amend, a rebase, 
 
    Run the cloud half even when the frontend half fails. A failure in this baseline is not the loop's. Each round compares against it.
 6. Find the ordinal for the first round. Look for commits since the base whose subject says `address the <ordinal> fit review`. The first round takes the next ordinal after the latest one. With none, it is `first`.
-7. Start an empty settled list. It holds decisions the user makes during the loop.
+7. Start an empty settled list. It holds decisions the user makes during the loop. Also start an empty left list. It holds the findings that earlier rounds of this run left.
 8. Find the PR the round records go to. With a PR number, it is that PR. With no argument, run `gh pr view --json number,state`; an open PR for the current branch is the one. With no open PR, no comment is posted, and each round record goes in this session's report instead.
 
 ## Each round
 
+Each round starts by noting the time with `date -u +%Y-%m-%dT%H:%M:%S`. The round record's Usage line counts this session's calls from that time. The first round notes it before setup step 1, so its usage includes the setup.
+
 ### 1. Review
 
-Spawn a `general-purpose` subagent and wait for it. Don't pass it earlier findings or this session's reasoning. It starts from the code. When it finishes, note its token count and duration for the round record. They are in the `<usage>` block of its completion notification: `subagent_tokens` and `duration_ms`. The spawn result reports neither. Its prompt says:
+Spawn a `general-purpose` subagent and wait for it. Don't pass it this session's reasoning, or the findings that earlier rounds fixed or dropped. It starts from the code. Note its agent id from the spawn result. When it finishes, note its duration: `duration_ms` in the `<usage>` block of its completion notification. The round record needs both. Its prompt says:
 
 - Load the `pr-review` skill and follow its protocol in full.
 - For protocol step 3 in the first round of this run, list the frontend files in the branch's diff with `git diff --name-only <base>...HEAD -- src/ tailwind.config.js`, where `<base>` is the base ref. Run it from the repo root. If it lists none, skip step 3. Otherwise check the dev server with `curl -s -o /dev/null -w '%{http_code}' http://localhost:1420`. If it answers, run ux-review as step 3 says. If it doesn't answer, skip step 3. Never start the dev server. In every later round, skip step 3: ux-review runs once per loop.
 - The PR number, title and body, or the branch name. The base ref.
 - The SHAs and subjects of the branch's `address the <ordinal> fit review` commits. These are the fix commits that protocol step 2 reads first.
 - The settled list, as decisions the user has made. Don't raise them again.
+- The left list, as findings already known. Each item has `file:line`, the origin, the soft label and the problem. Don't raise them again.
 - Read only. No edits, commits or local D1 writes.
 - The output format below.
 
@@ -83,7 +87,9 @@ Fix each finding that is not soft and does not have origin `main`. That includes
 
 ### 4. Fix check
 
-Spawn a second `general-purpose` subagent and wait for it. Note its token count and duration, as in step 1. Its prompt says:
+Run the fix check only in the third round of this run. In the first and second rounds, go to step 5. The next round's review covers their fixes.
+
+Spawn a second `general-purpose` subagent and wait for it. Note its agent id and duration, as in step 1. Its prompt says:
 
 - Review only the uncommitted changes: `git diff`, plus untracked files from `git status --porcelain`.
 - Which finding each change addresses.
@@ -91,7 +97,7 @@ Spawn a second `general-purpose` subagent and wait for it. Note its token count 
 - Read only. No ux-review.
 - The output format from step 1.
 
-Verify its findings and fix them in this round, with the same triage rules. Don't run the fix check twice in one round. The next round's review covers these fixes.
+Verify its findings and fix them in this round, with the same triage rules. Don't run the fix check twice in one round. No review covers these fixes, because the loop stops after this round.
 
 ### 5. Checks
 
@@ -106,7 +112,7 @@ Run the checks from setup step 5. Fix any failure that is not in the baseline. I
 
 ### 7. Next round
 
-Post the [round record](#round-record). In the fifth round of this run, its Loop line says the loop stopped at the round cap. Report the round in a few lines: the commit, the findings fixed, the findings dropped, and the soft and `main` findings left. Then start the next round at step 1. Stop after the fifth round of this run.
+Add the round's left findings to the left list. Post the [round record](#round-record). In the third round of this run, its Loop line says the loop stopped at the round cap. Report the round in a few lines: the commit, the findings fixed, the findings dropped, and the soft and `main` findings left. Then start the next round at step 1. Stop after the third round of this run.
 
 ## Round record
 
@@ -126,7 +132,7 @@ Write the body to a file outside the repository and post it with `gh pr comment 
 - Left: <n> soft, <n> main.
 - Decisions: none. Or: each decision finding and the user's answer.
 - ux-review: ran, skipped or failed.
-- Review subagent: <tokens> tokens, <minutes> min. Fix-check subagent: <tokens> tokens, <minutes> min.
+- Usage: review <calls> calls, <weighted> weighted tokens, <minutes> min. Fix check: <calls> calls, <weighted> weighted tokens, <minutes> min, or not run. This session: <calls> calls, <weighted> weighted tokens. Round: <weighted> weighted tokens.
 - Loop: continues. Or: stopped, with the reason.
 
 | Finding | From | Origin | Soft | Outcome |
@@ -136,10 +142,25 @@ Write the body to a file outside the repository and post it with `gh pr comment 
 
 - The table has one row per finding either subagent raised, the dropped ones included. The counts in the list are counts of its rows. In the Left line, a finding that is soft and has origin `main` counts once, as main. A PR-body finding, and a comment-only finding left when the loop stops, count as soft.
 - A round that stops at triage has no commit and no fix check. Write "none" and "not run".
+- The first and second rounds have no fix check. Write "not run".
 - A round that stops at the checks in step 5 has no commit, and its fixes are still uncommitted. Write "Commit: none, stopped at the checks", and give those findings the outcome "fixed uncommitted".
-- Tokens are `subagent_tokens`. Minutes are `duration_ms` divided by 60,000, to one decimal place. If the completion notification has no `<usage>` block, write "not reported". Don't estimate one.
+- Minutes are `duration_ms` divided by 60,000, to one decimal place. If the completion notification has no `<usage>` block, write "not reported" for the minutes. Don't estimate them.
+- Calls and weighted tokens come from the transcripts. Run the command below when the round ends, with `START` set to the time the round started and the agent ids from the spawn results. It counts each API request once. Weighted tokens count an uncached input token as 1, a cache read as 0.1, a five-minute cache write as 1.25, a one-hour cache write as 2 and an output token as 5. The round's figure is the sum of the agents' figures.
+- Don't use `subagent_tokens` from the `<usage>` block. It is the agent's context size at its last call, not what the agent used.
+- If a transcript is missing, write "not reported" for that agent. Don't estimate it.
+- The agent ids go in the command only, never in the comment.
 - The commit is local until the user pushes, so the comment says "not pushed".
 - The comment is public. It gives counts and code locations. It never quotes rows from a save or from D1 (`CLAUDE.md` rule 4).
+
+```bash
+F='[.[] | select(.type == "assistant" and .message.usage != null and .timestamp >= $since)] | unique_by(.requestId // .message.id) | map(.message.usage) | "\(length) calls, \(map((.input_tokens // 0) + 1.25 * (.cache_creation.ephemeral_5m_input_tokens // .cache_creation_input_tokens // 0) + 2 * (.cache_creation.ephemeral_1h_input_tokens // 0) + 0.1 * (.cache_read_input_tokens // 0) + 5 * (.output_tokens // 0)) | add // 0 | round) weighted tokens"'
+T=$(echo ~/.claude/projects/*/"$CLAUDE_CODE_SESSION_ID".jsonl)
+u() { if [ -f "$2" ]; then jq -rs --arg since "$1" "$F" "$2"; else echo "not reported"; fi; }
+echo "this session: $(u "$START" "$T")"
+for a in <review agent id> <fix-check agent id>; do
+  echo "$a: $(u '' "${T%.jsonl}/subagents/agent-$a.jsonl")"
+done
+```
 
 ## Stopping
 
@@ -147,7 +168,7 @@ Post the [round record](#round-record) for the round that ended the loop, unless
 
 - Why the loop stopped: a clean review, a decision, the round cap, or a check failure.
 - Each commit, by SHA and subject.
-- The soft findings, the comment-only and PR-body findings left, and the findings with origin `main`, as a worklist. Each item has `file:line`, the problem and the suggested fix.
+- Every finding left during the run, from the left list and the last round, as a worklist: soft findings, comment-only and PR-body findings, and findings with origin `main`. Each item has `file:line`, the problem and the suggested fix.
 - The dropped findings, and why each was dropped.
 - Baseline check failures, by name.
 - Whether ux-review ran, was skipped or failed in each round.
