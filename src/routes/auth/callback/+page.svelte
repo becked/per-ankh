@@ -5,6 +5,7 @@
 	import { cloudApi, ApiError } from "$lib/api-cloud";
 	import { safeNext } from "$lib/utils/safe-next";
 	import DiscordMark from "$lib/ui/DiscordMark.svelte";
+	import Wordmark from "$lib/ui/Wordmark.svelte";
 	import { DISCORD_SIGN_IN_BTN } from "$lib/ui/classes";
 
 	// The Old World server's vanity invite, which has no expiry (issue #486).
@@ -79,17 +80,7 @@
 	<header
 		class="flex w-full shrink-0 items-center justify-center border-b-[3px] border-black bg-blue-gray px-4 pb-2 pt-2"
 	>
-		<a
-			href={resolve("/")}
-			class="flex-shrink-0 cursor-pointer transition-opacity hover:opacity-80"
-			aria-label="Per Ankh — home"
-		>
-			<div
-				class="border-b-2 border-orange pb-1 text-3xl font-bold text-gray-200"
-			>
-				𓉑 Per Ankh
-			</div>
-		</a>
+		<Wordmark />
 	</header>
 
 	<div class="flex flex-1 items-center justify-center p-4">
