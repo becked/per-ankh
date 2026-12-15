@@ -65,7 +65,8 @@
 	} from "./content";
 	import { GUIDE_FRAME_CLASS, GUIDE_PAGE_CLASS } from "./classes";
 	import { guideSchemaExtensions, tableAround } from "./editor-extensions";
-	import { cellSlice, flattenPastedTables, holdsLeafBlock } from "./paste";
+	import { cellSlice, holdsLeafBlock } from "./cell-slice";
+	import { flattenPastedTables } from "./paste";
 
 	// `guidesHref` is the author's Guides tab. A draft's line links to it, and
 	// a deleted guide leaves them there.
@@ -553,21 +554,6 @@
 						dropAt =
 							view.posAtCoords({ left: event.clientX, top: event.clientY })
 								?.pos ?? null;
-						// Content moved within the guide into a cell becomes its text
-						// (transformPasted below). An image or a divider in it would
-						// be lost, so that drop is refused, and nothing moves.
-						const dragged = view.dragging?.slice;
-						if (
-							dropAt != null &&
-							dragged != null &&
-							(dragged.openStart > 0 || dragged.openEnd > 0) &&
-							tableAround(view.state.doc.resolve(dropAt)) != null &&
-							holdsLeafBlock(dragged)
-						) {
-							dropAt = null;
-							event.preventDefault();
-							return true;
-						}
 						return false;
 					},
 					paste: () => {
@@ -580,11 +566,32 @@
 				// A pasted table becomes a guide's plain grid (./paste.ts).
 				transformPastedHTML: (html) =>
 					flattenPastedTables(html.replace(/<img\b[^>]*>/gi, "")),
-				// A paste or a drop into a cell becomes text that fits the cell
-				// (cellSlice in ./paste.ts). ProseMirror places a closed slice
-				// that is dropped: in the cell when it fits, and beside the table
-				// when it doesn't. Only an open one splits the table, so a closed
-				// drop is left as it is.
+				// Content moved within the guide into a cell becomes its text
+				// (transformPasted below). An image or a divider in it would be
+				// lost, so that move is refused, and nothing moves. A copy loses
+				// nothing, so it goes in as its text.
+				handleDrop: (view, event, _slice, moved) => {
+					const dragged = view.dragging?.slice;
+					if (
+						!moved ||
+						dragged == null ||
+						(dragged.openStart === 0 && dragged.openEnd === 0) ||
+						!holdsLeafBlock(dragged)
+					) {
+						return false;
+					}
+					const pos = view.posAtCoords({
+						left: event.clientX,
+						top: event.clientY,
+					})?.pos;
+					return (
+						pos != null && tableAround(view.state.doc.resolve(pos)) != null
+					);
+				},
+				// A paste or a drop into a cell becomes what the cell can hold
+				// (./cell-slice.ts). A closed slice that is dropped can't split
+				// the table: ProseMirror puts it in the cell when it fits, and
+				// beside the table when it doesn't. So it is left as it is.
 				transformPasted: (slice, view) => {
 					const at = dropAt;
 					dropAt = null;
@@ -593,7 +600,7 @@
 					if (at != null && slice.openStart === 0 && slice.openEnd === 0) {
 						return slice;
 					}
-					return cellSlice(slice, view.state.schema);
+					return cellSlice(slice, view.state.schema, at == null);
 				},
 			},
 			onCreate: ({ editor: ed }) => {
