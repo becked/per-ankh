@@ -6,7 +6,11 @@
 	import { signInDialog } from "$lib/auth/sign-in";
 	import Breadcrumb from "$lib/Breadcrumb.svelte";
 	import GuideContent from "$lib/guides/GuideContent.svelte";
-	import { GUIDE_FRAME_CLASS, GUIDE_PAGE_CLASS } from "$lib/guides/classes";
+	import {
+		GUIDE_COLUMN_CLASS,
+		GUIDE_FRAME_CLASS,
+		GUIDE_PAGE_CLASS,
+	} from "$lib/guides/classes";
 	import {
 		GUIDE_REPORT_REASON_LABELS,
 		GUIDE_REPORT_REASONS,
@@ -160,7 +164,7 @@
 
 <main class="isolate flex flex-1 flex-col overflow-hidden">
 	<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
-		<div class="mx-auto max-w-3xl">
+		<div class={GUIDE_COLUMN_CLASS}>
 			<Breadcrumb {crumbs} class="mb-4" />
 			<article class={GUIDE_FRAME_CLASS}>
 				<div class={GUIDE_PAGE_CLASS}>

@@ -13,9 +13,9 @@
 //     (cloud/src/guides/handlers.ts), which a schema cannot.
 //
 // v.object drops keys it does not name. Tiptap writes `target`, `rel` and
-// `class` on a link and `alt` and `title` on an image; none of them is kept,
-// so none of them reaches the page. The stored document is the schema's
-// output, not the request body.
+// `class` on a link, `alt` and `title` on an image, and `colwidth` and
+// `align` on a table cell; none of them is kept, so none of them reaches the
+// page. The stored document is the schema's output, not the request body.
 
 import * as v from "valibot";
 
@@ -32,6 +32,8 @@ import {
 	type GuideListItemNode,
 	type GuideMark,
 	type GuideNodeType,
+	type GuideTableCellNode,
+	type GuideTableRowNode,
 } from "../../../src/lib/guides/content";
 import { GUIDE_REPORT_REASONS } from "../../../src/lib/guides/report-reasons";
 import { escapeRegExp } from "../../../src/lib/utils/regex";
@@ -91,6 +93,7 @@ function nodeSchemas(imagePrefix: string) {
 			schemas.blockquote,
 			schemas.horizontalRule,
 			schemas.image,
+			schemas.table,
 		]),
 	);
 	const blocks = v.pipe(v.array(block), v.minLength(1));
@@ -108,14 +111,34 @@ function nodeSchemas(imagePrefix: string) {
 	});
 	const listItems = v.pipe(v.array(listItem), v.minLength(1));
 
+	const paragraph = v.object({
+		type: v.literal("paragraph"),
+		content: v.optional(v.array(inline)),
+	});
+
+	// A cell is never merged: no button or key in the editor calls Tiptap's
+	// mergeCells command, and the editor splits a pasted merge
+	// (src/lib/guides/paste.ts). Tiptap writes both
+	// spans on every cell; the stored cell keeps neither.
+	const span = v.optional(v.literal(1, "Table cells can't be merged"));
+	const tableCell: v.GenericSchema<unknown, GuideTableCellNode> = v.pipe(
+		v.object({
+			type: v.literal("tableCell"),
+			attrs: v.optional(v.object({ colspan: span, rowspan: span })),
+			content: v.pipe(v.array(paragraph), v.minLength(1)),
+		}),
+		v.transform(({ type, content }) => ({ type, content })),
+	);
+	const tableRow: v.GenericSchema<unknown, GuideTableRowNode> = v.object({
+		type: v.literal("tableRow"),
+		content: v.pipe(v.array(tableCell), v.minLength(1)),
+	});
+
 	const schemas = {
 		doc: v.object({ type: v.literal("doc"), content: blocks }),
 		text,
 		hardBreak,
-		paragraph: v.object({
-			type: v.literal("paragraph"),
-			content: v.optional(v.array(inline)),
-		}),
+		paragraph,
 		heading: v.object({
 			type: v.literal("heading"),
 			attrs: v.object({ level: v.picklist(GUIDE_HEADING_LEVELS) }),
@@ -153,6 +176,22 @@ function nodeSchemas(imagePrefix: string) {
 				height: v.optional(DimensionSchema, null),
 			}),
 		}),
+		// Every row the same width, as the editor keeps it, so the first row
+		// is a header over every column.
+		table: v.object({
+			type: v.literal("table"),
+			content: v.pipe(
+				v.array(tableRow),
+				v.minLength(1),
+				v.check(
+					(rows) =>
+						rows.every((row) => row.content.length === rows[0].content.length),
+					"Every row of a table has the same number of cells",
+				),
+			),
+		}),
+		tableRow,
+		tableCell,
 	} satisfies Record<GuideNodeType, v.GenericSchema>;
 	return schemas;
 }

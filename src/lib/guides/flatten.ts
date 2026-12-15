@@ -10,12 +10,15 @@
 //   - each paragraph, heading or list item on its own, separated by a blank
 //     line;
 //   - a hard break inside a block as a single newline;
-//   - a link as its text followed by its URL in parentheses.
+//   - a link as its text followed by its URL in parentheses;
+//   - a table as one block, one row to a line, with ` | ` between the cells.
+//     A cell's paragraphs and hard breaks are spaces.
 //
 // Images contribute nothing. Their only text is the address, and the screenshot
 // classifier already screened their content at upload.
 //
-// guideExcerpt reads the same text without the title and without link URLs.
+// guideExcerpt reads the same text without the title and without link URLs,
+// with ` · ` between a table's rows, since it puts every block on one line.
 // It is what a reader sees of a guide before opening it: the home card and the
 // guide page's link preview. It is not sent to Clef, so it can change without
 // re-running the eval.
@@ -27,6 +30,7 @@ import type {
 	GuideDoc,
 	GuideInlineNode,
 	GuideListItemNode,
+	GuideTableNode,
 } from "./content";
 
 function inlineText(
@@ -54,9 +58,29 @@ function inlineText(
 	return out;
 }
 
+// A table's text, or "" when every cell is empty.
+function tableText(
+	table: GuideTableNode,
+	linkUrls: boolean,
+	rowSeparator: string,
+): string {
+	const rows = table.content.map((row) =>
+		row.content.map((cell) =>
+			cell.content
+				.map((p) => inlineText(p.content, linkUrls))
+				.join(" ")
+				.replace(/\s+/g, " ")
+				.trim(),
+		),
+	);
+	if (rows.every((cells) => cells.every((text) => text === ""))) return "";
+	return rows.map((cells) => cells.join(" | ")).join(rowSeparator);
+}
+
 function blockTexts(
 	nodes: (GuideBlockNode | GuideListItemNode)[],
 	linkUrls: boolean,
+	rowSeparator: string,
 ): string[] {
 	const out: string[] = [];
 	for (const node of nodes) {
@@ -71,8 +95,13 @@ function blockTexts(
 			case "orderedList":
 			case "listItem":
 			case "blockquote":
-				out.push(...blockTexts(node.content, linkUrls));
+				out.push(...blockTexts(node.content, linkUrls, rowSeparator));
 				break;
+			case "table": {
+				const text = tableText(node, linkUrls, rowSeparator);
+				if (text !== "") out.push(text);
+				break;
+			}
 			case "horizontalRule":
 			case "image":
 				break;
@@ -82,14 +111,14 @@ function blockTexts(
 }
 
 export function flattenGuide(title: string, doc: GuideDoc): string {
-	return [title.trim(), ...blockTexts(doc.content, true)].join("\n\n");
+	return [title.trim(), ...blockTexts(doc.content, true, "\n")].join("\n\n");
 }
 
 // The guide's opening text on one line, at most `maxChars` and an ellipsis,
 // cut at the last space. When that space falls in the first half of
 // `maxChars`, the cut is mid-word instead.
 export function guideExcerpt(doc: GuideDoc, maxChars: number): string {
-	const text = blockTexts(doc.content, false)
+	const text = blockTexts(doc.content, false, " · ")
 		.join(" ")
 		.replace(/\s+/g, " ")
 		.trim();

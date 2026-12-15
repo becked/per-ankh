@@ -33,8 +33,10 @@
 	import { onDestroy, onMount } from "svelte";
 	import { beforeNavigate, goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
-	import { Editor, type JSONContent } from "@tiptap/core";
+	import { Editor, type EditorEvents, type JSONContent } from "@tiptap/core";
 	import { FileHandler } from "@tiptap/extension-file-handler";
+	import { findTable, isInTable, selectedRect } from "@tiptap/pm/tables";
+	import type { EditorView } from "@tiptap/pm/view";
 	import {
 		ApiError,
 		cloudApi,
@@ -65,6 +67,13 @@
 	} from "./content";
 	import { GUIDE_FRAME_CLASS, GUIDE_PAGE_CLASS } from "./classes";
 	import { guideSchemaExtensions } from "./editor-extensions";
+	import {
+		cellSlice,
+		dropsWhole,
+		holdsLeafBlock,
+		holdsTable,
+	} from "./cell-slice";
+	import { flattenPastedTables } from "./paste";
 
 	// `guidesHref` is the author's Guides tab. A draft's line links to it, and
 	// a deleted guide leaves them there.
@@ -111,9 +120,13 @@
 	let version = $state(0);
 	let linkOpen = $state(false);
 	let linkHref = $state("");
+	let tableBarOpen = $state(false);
 
 	let host: HTMLDivElement;
 	let editor: Editor | null = null;
+	// Where a drop lands, for transformPasted. A drop goes where the pointer
+	// is, not where the cursor is. A paste clears it.
+	let dropAt: number | null = null;
 
 	// The document as of the last edit, kept so a save that runs after the
 	// editor is destroyed (a navigation away) still has something to send.
@@ -233,49 +246,88 @@
 		return file.type.startsWith("image/");
 	}
 
+	// Returns the position just after the table that holds `pos`. Uses the
+	// cursor when `pos` is null. Returns null outside a table. A cell holds
+	// text only, and an image inserted in one splits the table in two. This
+	// runs when the upload finishes, because the cursor can move into a table
+	// while the upload runs.
+	function afterTable(ed: Editor, pos: number | null): number | null {
+		const table = findTable(
+			ed.state.doc.resolve(pos ?? ed.state.selection.from),
+		);
+		return table ? table.pos + table.node.nodeSize : null;
+	}
+
+	// The document position under a drop's pointer, or null off the document.
+	function dropPos(view: EditorView, event: DragEvent): number | null {
+		return (
+			view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? null
+		);
+	}
+
 	async function uploadImages(
 		files: File[],
 		pos: number | null,
 	): Promise<void> {
-		for (let i = 0; i < files.length; i++) {
-			const file = files[i];
-			uploads++;
-			try {
-				const variant = await downscaleToStoredVariant(file);
-				const form = new FormData();
-				form.append("image", variant.webp, "image.webp");
-				const { image } = await cloudApi.uploadGuideImage(guideId, form);
-				const node = { type: "image", attrs: { src: image.url } };
-				if (!editor || editor.isDestroyed) return;
-				if (pos == null) editor.chain().focus().insertContent(node).run();
-				else editor.chain().insertContentAt(pos, node).run();
-			} catch (err) {
-				if (err instanceof UnauthorizedError) {
-					askSignIn();
-					return;
+		// Where the next image goes. Each edit made while an image uploads
+		// moves it, and so does each image put there, so several images land
+		// in order, at the place they were pasted or dropped.
+		let at = pos;
+		const follow = ({ transaction }: EditorEvents["transaction"]) => {
+			if (at != null) at = transaction.mapping.map(at);
+		};
+		const ed = editor;
+		ed?.on("transaction", follow);
+		try {
+			for (let i = 0; i < files.length; i++) {
+				const file = files[i];
+				uploads++;
+				try {
+					const variant = await downscaleToStoredVariant(file);
+					const form = new FormData();
+					form.append("image", variant.webp, "image.webp");
+					const { image } = await cloudApi.uploadGuideImage(guideId, form);
+					const node = { type: "image", attrs: { src: image.url } };
+					if (!editor || editor.isDestroyed) return;
+					const place = afterTable(editor, at) ?? at;
+					const chain = pos == null ? editor.chain().focus() : editor.chain();
+					if (place == null) {
+						chain.insertContent(node).run();
+					} else {
+						at = place;
+						chain.insertContentAt(place, node).run();
+					}
+				} catch (err) {
+					if (err instanceof UnauthorizedError) {
+						askSignIn();
+						return;
+					}
+					if (
+						err instanceof ApiError &&
+						err.code === "TERMS_NOT_ACCEPTED" &&
+						termsRetry == null
+					) {
+						const rest = files.slice(i);
+						const from = at;
+						termsRetry = {
+							action: "upload",
+							run: () => uploadImages(rest, from),
+						};
+						return;
+					}
+					alertDialog({
+						title: "Couldn't upload that image",
+						message:
+							err instanceof DownscaleFailure || err instanceof ApiError
+								? err.message
+								: "Try again.",
+					});
+				} finally {
+					uploads--;
 				}
-				if (
-					err instanceof ApiError &&
-					err.code === "TERMS_NOT_ACCEPTED" &&
-					termsRetry == null
-				) {
-					const rest = files.slice(i);
-					termsRetry = {
-						action: "upload",
-						run: () => uploadImages(rest, pos),
-					};
-					return;
-				}
-				alertDialog({
-					title: "Couldn't upload that image",
-					message:
-						err instanceof DownscaleFailure || err instanceof ApiError
-							? err.message
-							: "Try again.",
-				});
-			} finally {
-				uploads--;
 			}
+		} finally {
+			ed?.off("transaction", follow);
 		}
 	}
 
@@ -440,9 +492,58 @@
 		return editor?.isActive(name, attrs) ?? false;
 	}
 
+	// Whether the selection starts in a table, where a paste or an inserted
+	// block goes. A cell holds text only, so the block buttons are off then,
+	// and Table opens or closes the table toolbar.
+	const inTable = $derived.by(() => {
+		void version;
+		return editor != null && findTable(editor.state.selection.$from) != null;
+	});
+
+	// Which table commands act on the selection, each by its own test in
+	// prosemirror-tables. Add and delete row and column act when the
+	// selection's head is in a cell (isInTable). They won't delete every row
+	// or every column of a table, and do nothing when asked, so those buttons
+	// are off when the selected cells, or the cell at the cursor, cover every
+	// row or every column. Delete table acts on the table around the
+	// selection's anchor.
+	const tableCommands = $derived.by(() => {
+		void version;
+		const state = editor?.state;
+		if (state == null) return null;
+		const rect = isInTable(state) ? selectedRect(state) : null;
+		return {
+			addRowOrColumn: rect != null,
+			deleteRow:
+				rect != null && !(rect.top === 0 && rect.bottom === rect.map.height),
+			deleteColumn:
+				rect != null && !(rect.left === 0 && rect.right === rect.map.width),
+			deleteTable: findTable(state.selection.$anchor) != null,
+		};
+	});
+
 	// eslint-disable-next-line no-unused-vars -- parameter in callback signature
 	function run(command: (e: Editor) => void): void {
 		if (editor) command(editor);
+	}
+
+	// Outside a table, Table adds one and opens the table toolbar. In a table,
+	// Table opens or closes the table toolbar. Clicking into a table doesn't
+	// open the table toolbar, so the page doesn't jump down a row under the
+	// pointer.
+	function pressTable(): void {
+		if (!editor) return;
+		if (inTable) {
+			tableBarOpen = !tableBarOpen;
+			editor.commands.focus();
+			return;
+		}
+		editor
+			.chain()
+			.focus()
+			.insertTable({ rows: 3, cols: 3, withHeaderRow: false })
+			.run();
+		tableBarOpen = true;
 	}
 
 	function openLink(): void {
@@ -483,7 +584,7 @@
 				// drop filter here instead.
 				FileHandler.configure({
 					onPaste: (ed, files) =>
-						void uploadImages(files.filter(isImage), ed.state.selection.anchor),
+						void uploadImages(files.filter(isImage), ed.state.selection.from),
 					onDrop: (_ed, files, pos) =>
 						void uploadImages(files.filter(isImage), pos),
 				}),
@@ -493,9 +594,50 @@
 				attributes: {
 					class: `guide-prose min-h-[40vh] ${GUIDE_PAGE_CLASS} focus:outline-none`,
 				},
+				// ProseMirror reads a drop through transformPasted right after
+				// these handlers run.
+				handleDOMEvents: {
+					drop: (view, event) => {
+						dropAt = dropPos(view, event);
+						return false;
+					},
+					paste: () => {
+						dropAt = null;
+						return false;
+					},
+				},
 				// Pasted <img> tags point at other hosts, which a save refuses.
 				// Images come in as files instead, through the handler above.
-				transformPastedHTML: (html) => html.replace(/<img\b[^>]*>/gi, ""),
+				// A pasted table becomes a guide's plain grid (./paste.ts).
+				transformPastedHTML: (html) =>
+					flattenPastedTables(html.replace(/<img\b[^>]*>/gi, "")),
+				// Content moved within the guide into a cell becomes its text
+				// (transformPasted below), unless it goes in whole (dropsWhole).
+				// An image or a divider in it would be lost, so that move is
+				// refused, and nothing moves. A copy loses nothing, so it goes in
+				// as its text.
+				handleDrop: (view, event, _slice, moved) => {
+					const dragged = view.dragging?.slice;
+					if (
+						!moved ||
+						dragged == null ||
+						dropsWhole(dragged) ||
+						!holdsLeafBlock(dragged)
+					) {
+						return false;
+					}
+					const pos = dropPos(view, event);
+					return pos != null && findTable(view.state.doc.resolve(pos)) != null;
+				},
+				// A paste or a drop into a cell becomes what the cell can hold
+				// (./cell-slice.ts).
+				transformPasted: (slice, view) => {
+					const at = dropAt;
+					dropAt = null;
+					const place = view.state.doc.resolve(at ?? view.state.selection.from);
+					if (findTable(place) == null) return slice;
+					return cellSlice(slice, view.state.schema, at == null);
+				},
 			},
 			onCreate: ({ editor: ed }) => {
 				textLength = ed.state.doc.textContent.length;
@@ -503,6 +645,11 @@
 			onUpdate: ({ editor: ed }) => {
 				textLength = ed.state.doc.textContent.length;
 				changed();
+				// With no table left, none of the table commands can act, and
+				// Table would add a table rather than close the row.
+				if (tableBarOpen && !holdsTable(ed.state.doc.content)) {
+					tableBarOpen = false;
+				}
 			},
 			onTransaction: () => {
 				version++;
@@ -661,6 +808,8 @@
 	     opens it under the toolbar wherever the author has scrolled to. -->
 	<PanelInset class="sticky top-0 z-10">
 		<div class="flex flex-wrap items-center gap-1">
+			<!-- A cell holds text only, so the block buttons are off in a
+			     table. Image stays on: uploadImages puts it after the table. -->
 			<div
 				class="flex flex-wrap items-center gap-1"
 				role="toolbar"
@@ -684,6 +833,7 @@
 					type="button"
 					class={toolbarBtn(active("heading", { level: 2 }))}
 					aria-pressed={active("heading", { level: 2 })}
+					disabled={inTable}
 					onclick={() =>
 						run((e) => e.chain().focus().toggleHeading({ level: 2 }).run())}
 					>Heading</button
@@ -692,6 +842,7 @@
 					type="button"
 					class={toolbarBtn(active("heading", { level: 3 }))}
 					aria-pressed={active("heading", { level: 3 })}
+					disabled={inTable}
 					onclick={() =>
 						run((e) => e.chain().focus().toggleHeading({ level: 3 }).run())}
 					>Subheading</button
@@ -700,6 +851,7 @@
 					type="button"
 					class={toolbarBtn(active("bulletList"))}
 					aria-pressed={active("bulletList")}
+					disabled={inTable}
 					onclick={() => run((e) => e.chain().focus().toggleBulletList().run())}
 					>Bullets</button
 				>
@@ -707,6 +859,7 @@
 					type="button"
 					class={toolbarBtn(active("orderedList"))}
 					aria-pressed={active("orderedList")}
+					disabled={inTable}
 					onclick={() =>
 						run((e) => e.chain().focus().toggleOrderedList().run())}
 					>Numbers</button
@@ -715,15 +868,25 @@
 					type="button"
 					class={toolbarBtn(active("blockquote"))}
 					aria-pressed={active("blockquote")}
+					disabled={inTable}
 					onclick={() => run((e) => e.chain().focus().toggleBlockquote().run())}
 					>Quote</button
 				>
 				<button
 					type="button"
 					class={COMPACT_BTN}
+					disabled={inTable}
 					onclick={() =>
 						run((e) => e.chain().focus().setHorizontalRule().run())}
 					>Divider</button
+				>
+				<!-- A new table is three rows and three columns, the first row
+				     the header. -->
+				<button
+					type="button"
+					class={toolbarBtn(tableBarOpen)}
+					aria-pressed={tableBarOpen}
+					onclick={pressTable}>Table</button
 				>
 				<button
 					type="button"
@@ -744,6 +907,54 @@
 			</div>
 			<p class="ml-auto text-xs text-tan" aria-live="polite">{statusText}</p>
 		</div>
+
+		<!-- The table commands, opened and closed by Table, and closed when the
+		     guide has no table left. Each is off when its command can't act on
+		     the selection, as outside a table. A row or column is added after
+		     the cursor's. -->
+		{#if tableBarOpen}
+			<div
+				class="mt-2 flex flex-wrap items-center gap-1"
+				role="toolbar"
+				aria-label="Table"
+			>
+				<button
+					type="button"
+					class={COMPACT_BTN}
+					disabled={!tableCommands?.addRowOrColumn}
+					onclick={() => run((e) => e.chain().focus().addRowAfter().run())}
+					>Add row</button
+				>
+				<button
+					type="button"
+					class={COMPACT_BTN}
+					disabled={!tableCommands?.addRowOrColumn}
+					onclick={() => run((e) => e.chain().focus().addColumnAfter().run())}
+					>Add column</button
+				>
+				<button
+					type="button"
+					class={COMPACT_BTN}
+					disabled={!tableCommands?.deleteRow}
+					onclick={() => run((e) => e.chain().focus().deleteRow().run())}
+					>Delete row</button
+				>
+				<button
+					type="button"
+					class={COMPACT_BTN}
+					disabled={!tableCommands?.deleteColumn}
+					onclick={() => run((e) => e.chain().focus().deleteColumn().run())}
+					>Delete column</button
+				>
+				<button
+					type="button"
+					class={COMPACT_BTN}
+					disabled={!tableCommands?.deleteTable}
+					onclick={() => run((e) => e.chain().focus().deleteTable().run())}
+					>Delete table</button
+				>
+			</div>
+		{/if}
 
 		{#if linkOpen}
 			<div class="mt-2 flex flex-wrap items-center gap-2">

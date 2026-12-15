@@ -22,6 +22,9 @@ export const GUIDE_NODE_TYPES = [
 	"horizontalRule",
 	"hardBreak",
 	"image",
+	"table",
+	"tableRow",
+	"tableCell",
 ] as const;
 
 export type GuideNodeType = (typeof GUIDE_NODE_TYPES)[number];
@@ -129,7 +132,7 @@ interface GuideHardBreakNode {
 
 export type GuideInlineNode = GuideTextNode | GuideHardBreakNode;
 
-interface GuideParagraphNode {
+export interface GuideParagraphNode {
 	type: "paragraph";
 	content?: GuideInlineNode[];
 }
@@ -176,6 +179,25 @@ interface GuideImageNode {
 	attrs: { src: string; width: number | null; height: number | null };
 }
 
+// A plain grid. The first row is the header, by position: there is no header
+// cell node, so every table has exactly one header row and a guide's table is
+// always a GFM table. A cell holds paragraphs only, and never spans more than
+// one row or column. Every row has the same number of cells.
+export interface GuideTableCellNode {
+	type: "tableCell";
+	content: GuideParagraphNode[];
+}
+
+export interface GuideTableRowNode {
+	type: "tableRow";
+	content: GuideTableCellNode[];
+}
+
+export interface GuideTableNode {
+	type: "table";
+	content: GuideTableRowNode[];
+}
+
 export type GuideBlockNode =
 	| GuideParagraphNode
 	| GuideHeadingNode
@@ -183,7 +205,8 @@ export type GuideBlockNode =
 	| GuideOrderedListNode
 	| GuideBlockquoteNode
 	| GuideHorizontalRuleNode
-	| GuideImageNode;
+	| GuideImageNode
+	| GuideTableNode;
 
 export interface GuideDoc {
 	type: "doc";
@@ -200,7 +223,12 @@ export const EMPTY_GUIDE_DOC: GuideDoc = {
 // ---------- Walks ----------
 
 type AnyGuideNode =
-	GuideDoc | GuideBlockNode | GuideInlineNode | GuideListItemNode;
+	| GuideDoc
+	| GuideBlockNode
+	| GuideInlineNode
+	| GuideListItemNode
+	| GuideTableRowNode
+	| GuideTableCellNode;
 
 function childrenOf(node: AnyGuideNode): AnyGuideNode[] {
 	return "content" in node && Array.isArray(node.content) ? node.content : [];

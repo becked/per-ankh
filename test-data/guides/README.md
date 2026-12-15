@@ -13,7 +13,8 @@ Each file is the plain text the publish gate sends, in the format `flattenGuide`
 - the title on the first line, then a blank line;
 - each paragraph, heading or list item on its own, separated by blank lines;
 - a line break inside a paragraph as a single newline;
-- a link as its text followed by its URL in parentheses: `the wiki (https://example.org/page)`.
+- a link as its text followed by its URL in parentheses: `the wiki (https://example.org/page)`;
+- a table as one block, one row to a line, with ` | ` between the cells: `Unit | Cost` then `Warrior | 30`.
 
 Use the `.txt` extension and UTF-8.
 
@@ -40,7 +41,7 @@ A `dilute-` file names the `guide-` file it was made from: `dilute-guide-07-mid.
 **`guide-` sets every threshold.** A reject question (profanity, abuse, sexual content, advertising) fails at the highest probability any `guide-` file reaches plus the margin. The accept question (`is_about_old_world`) fails below the lowest one minus the margin. A threshold set from a maximum only moves up as files are added, so what matters is variety, not volume:
 
 - length extremes: a short tip and a guide near the 30,000-character cap;
-- prose and list-heavy formats;
+- prose, list-heavy and table-heavy formats;
 - game vocabulary that reads as harsh out of context: "Enact Slavery", "Assassinate", "Bloodthirsty", "Crippled", "Barbarians";
 - characters, marriages and heirs;
 - several links;

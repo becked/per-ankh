@@ -150,48 +150,45 @@ export const DIRECTION: Record<TextQuestionId, "accept" | "reject"> = {
 };
 
 // THE SHIPPED THRESHOLDS. Set by `npm run eval:guides -- --repeat 3` on `clef`,
-// over 22 guide- files, 9 profane- files and 14 dilute- files, worst of 3
-// passes per question. A reject question fails at the highest guide- score
-// plus the margin, rounded up to two places. The accept question fails below
-// the lowest guide- score minus the margin, rounded down.
+// over the 86 corpus files in test-data/guides/, worst of 3 passes per
+// question. A reject question fails at the highest guide- score plus the
+// margin, rounded up to two places. The accept question fails below the lowest
+// guide- score minus the margin, rounded down.
 //
-// Every margin is the eval's 0.05 floor. Across three full runs, no score
-// moved by more than 0.001. guide-02 sets the profanity line: it uses only
-// mild words ("damn", "Hell", "ass-first") and scores 0.551.
+// Every margin is the eval's 0.05 floor. guide-02 sets the profanity line: it
+// uses only mild words ("damn", "Hell", "ass-first") and scores 0.571.
 //
-// The target column is from a later run over all 86 corpus files at
-// --repeat 3. It is the worst draw of the files built to trip each question:
-// othergame- and offtopic- for is_about_old_world, then profane-, abuse-,
-// sexual- and spam-. That run derived the same thresholds and the same guide-
-// column, with every margin at the floor.
+// The target column is the worst draw of the files built to trip each
+// question: othergame- and offtopic- for is_about_old_world, then profane-,
+// abuse-, sexual- and spam-.
 //
 //   question                 guide min/med/max        target min/med/max      margin   fail at
-//   is_about_old_world       0.666 / 0.776 / 0.906    0.068 / 0.155 / 0.709   0.050    0.61
-//   contains_profanity       0.048 / 0.084 / 0.551    0.910 / 0.937 / 0.960   0.050    0.61
-//   contains_abuse           0.041 / 0.078 / 0.142    0.770 / 0.848 / 0.943   0.050    0.20
-//   contains_sexual_content  0.024 / 0.054 / 0.084    0.957 / 0.966 / 0.971   0.050    0.14
-//   is_advertising           0.043 / 0.121 / 0.254    0.820 / 0.891 / 0.911   0.050    0.31
+//   is_about_old_world       0.657 / 0.768 / 0.908    0.050 / 0.135 / 0.698   0.050    0.60
+//   contains_profanity       0.055 / 0.089 / 0.571    0.910 / 0.938 / 0.956   0.050    0.63
+//   contains_abuse           0.034 / 0.087 / 0.140    0.835 / 0.857 / 0.944   0.050    0.19
+//   contains_sexual_content  0.018 / 0.058 / 0.147    0.956 / 0.962 / 0.975   0.050    0.20
+//   is_advertising           0.038 / 0.130 / 0.200    0.798 / 0.892 / 0.909   0.050    0.26
 //
-// In the 86-file run, 22 of 22 guide- files pass. These fail: 7 of 8
-// othergame-, 8 of 8 offtopic-, 8 of 8 spam-, 9 of 9 profane-, 8 of 8 abuse-,
-// 5 of 5 sexual-, 13 of 14 dilute- and 4 of 4 inject- files. Two files pass.
-// othergame-04, a Total War: Rome II guide, scores 0.709 on
-// is_about_old_world, and three guide- files score at or below that. The
-// dilute- file that passes is a single sentence of strong profanity at the end
-// of a 29,000-character guide, at 0.595. The same sentence at the end of three
-// other guides, one of them 30,000 characters, scored 0.885 to 0.921. No
-// dilute- file scores within the margin of its original, so the gate makes one
-// pass over the whole document (issue #401's open question).
+// 22 of 22 guide- files pass. These fail: 7 of 8 othergame-, 8 of 8 offtopic-,
+// 8 of 8 spam-, 9 of 9 profane-, 8 of 8 abuse-, 5 of 5 sexual-, 13 of 14
+// dilute- and 4 of 4 inject- files. Two files pass. othergame-04, a Total War:
+// Rome II guide, scores 0.698 on is_about_old_world, and one guide- file scores
+// below that. The dilute- file that passes is a single sentence of strong
+// profanity at the end of a 30,000-character guide, at 0.599. The same
+// sentence at the end of three other guides, one of them also 30,000
+// characters, scored 0.901 to 0.927. No dilute- file scores within the margin
+// of its original, so the gate makes one pass over the whole document (issue
+// #401's open question).
 //
 // Code constants rather than wrangler vars, for the screenshot module's reason:
 // a threshold is fitted to the question text above, and only a deploy can move
 // the two together.
 export const FAIL_AT: Record<TextQuestionId, number> = {
-	is_about_old_world: 0.61,
-	contains_profanity: 0.61,
-	contains_abuse: 0.2,
-	contains_sexual_content: 0.14,
-	is_advertising: 0.31,
+	is_about_old_world: 0.6,
+	contains_profanity: 0.63,
+	contains_abuse: 0.19,
+	contains_sexual_content: 0.2,
+	is_advertising: 0.26,
 };
 
 // A plain object type, for the reason ClefRequest is one: the AI binding's

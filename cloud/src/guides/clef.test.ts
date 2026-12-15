@@ -68,6 +68,44 @@ describe("flattenGuide", () => {
 			"A guide\n\nOpening\n\nRead the wiki (https://example.org) first.\nThen scout.\n\nOne\n\nTwo",
 		);
 	});
+
+	it("writes a table one row to a line, and leaves out an empty one", () => {
+		const cell = (...texts: string[]) => ({
+			type: "tableCell" as const,
+			content: texts.map((text) =>
+				text === ""
+					? { type: "paragraph" as const }
+					: {
+							type: "paragraph" as const,
+							content: [{ type: "text" as const, text }],
+						},
+			),
+		});
+		const doc: GuideDoc = {
+			type: "doc",
+			content: [
+				{
+					type: "table",
+					content: [
+						{ type: "tableRow", content: [cell("Turn"), cell("Build")] },
+						{
+							type: "tableRow",
+							content: [cell("1"), cell("Scout", "", "Warrior")],
+						},
+						{ type: "tableRow", content: [cell("2"), cell("")] },
+					],
+				},
+				{
+					type: "table",
+					content: [{ type: "tableRow", content: [cell(""), cell("")] }],
+				},
+				{ type: "paragraph", content: [{ type: "text", text: "After." }] },
+			],
+		};
+		expect(flattenGuide("T", doc)).toBe(
+			"T\n\nTurn | Build\n1 | Scout Warrior\n2 | \n\nAfter.",
+		);
+	});
 });
 
 describe("guideExcerpt", () => {
@@ -104,6 +142,34 @@ describe("guideExcerpt", () => {
 
 	it("cuts at a word and adds an ellipsis", () => {
 		expect(guideExcerpt(doc, 25)).toBe("Opening Read the wiki…");
+	});
+
+	it("puts a dot between a table's rows", () => {
+		const cell = (text: string) => ({
+			type: "tableCell" as const,
+			content: [
+				{
+					type: "paragraph" as const,
+					content: [{ type: "text" as const, text }],
+				},
+			],
+		});
+		const withTable: GuideDoc = {
+			type: "doc",
+			content: [
+				{
+					type: "table",
+					content: [
+						{ type: "tableRow", content: [cell("Turn"), cell("Build")] },
+						{ type: "tableRow", content: [cell("1"), cell("Scout")] },
+					],
+				},
+				{ type: "paragraph", content: [{ type: "text", text: "After." }] },
+			],
+		};
+		expect(guideExcerpt(withTable, 200)).toBe(
+			"Turn | Build · 1 | Scout After.",
+		);
 	});
 });
 

@@ -212,7 +212,128 @@ describe("PATCH /v1/guides/:id", () => {
 		});
 	});
 
+	it("stores a table's cells without their spans, width or alignment", async () => {
+		const user = await makeUser();
+		const guide = await createGuide(user);
+		// A table as Tiptap's getJSON writes it: every cell carries all four.
+		const cell = (text: string) => ({
+			type: "tableCell",
+			attrs: { colspan: 1, rowspan: 1, colwidth: null, align: null },
+			content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+		});
+		const doc = {
+			type: "doc",
+			content: [
+				{
+					type: "table",
+					content: [
+						{ type: "tableRow", content: [cell("Unit"), cell("Cost")] },
+						{ type: "tableRow", content: [cell("Warrior"), cell("30")] },
+					],
+				},
+			],
+		};
+		await expectOk(
+			await saveGuide(user, guide.guide_id, {
+				title: "T",
+				doc,
+				rev: guide.rev,
+			}),
+		);
+
+		const { guide: loaded } = await expectOk<{ guide: OwnerGuide }>(
+			await request.get({ path: `/v1/guides/${guide.guide_id}`, as: user }),
+		);
+		const stored = (text: string) => ({
+			type: "tableCell",
+			content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+		});
+		expect(loaded.doc).toEqual({
+			type: "doc",
+			content: [
+				{
+					type: "table",
+					content: [
+						{ type: "tableRow", content: [stored("Unit"), stored("Cost")] },
+						{ type: "tableRow", content: [stored("Warrior"), stored("30")] },
+					],
+				},
+			],
+		});
+	});
+
+	const paragraphCell = {
+		type: "tableCell",
+		content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }],
+	};
+
 	it.each([
+		[
+			"a merged table cell",
+			{
+				type: "doc",
+				content: [
+					{
+						type: "table",
+						content: [
+							{
+								type: "tableRow",
+								content: [
+									{ ...paragraphCell, attrs: { colspan: 2, rowspan: 1 } },
+								],
+							},
+						],
+					},
+				],
+			},
+		],
+		[
+			"a table whose rows differ in width",
+			{
+				type: "doc",
+				content: [
+					{
+						type: "table",
+						content: [
+							{ type: "tableRow", content: [paragraphCell, paragraphCell] },
+							{ type: "tableRow", content: [paragraphCell] },
+						],
+					},
+				],
+			},
+		],
+		[
+			"a list in a table cell",
+			{
+				type: "doc",
+				content: [
+					{
+						type: "table",
+						content: [
+							{
+								type: "tableRow",
+								content: [
+									{
+										type: "tableCell",
+										content: [
+											{
+												type: "bulletList",
+												content: [
+													{
+														type: "listItem",
+														content: paragraphCell.content,
+													},
+												],
+											},
+										],
+									},
+								],
+							},
+						],
+					},
+				],
+			},
+		],
 		[
 			"a javascript: link",
 			{

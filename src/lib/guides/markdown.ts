@@ -22,12 +22,17 @@
 //     character renderers read differently, such as an arrow or an emoji.
 //     Those lines' bold and italic are <strong> and <em> instead.
 //     delimitersPlace decides which lines.
+//   - A table is a GFM table, which CommonMark without the extension reads
+//     as text. Its first row is the header row, as on the page. A cell is one
+//     line, so its paragraphs and hard breaks are <br>.
 
 import type {
 	GuideBlockNode,
 	GuideDoc,
 	GuideInlineNode,
 	GuideListItemNode,
+	GuideTableCellNode,
+	GuideTableNode,
 	GuideTextNode,
 } from "./content";
 import { escapeHtml } from "../utils/formatting";
@@ -59,14 +64,15 @@ const DESTINATION_END = /[\x00-\x20\x7f]/g;
 
 // A link or image destination. A character that would end it is
 // percent-encoded. A backslash or parenthesis is escaped instead, which keeps
-// the address exactly as the author wrote it.
+// the address exactly as the author wrote it, and so is a pipe, which would
+// end a table cell partway through a link.
 function linkDestination(url: string): string {
 	return url
 		.replace(
 			DESTINATION_END,
 			(c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
 		)
-		.replace(/[\\()]/g, "\\$&");
+		.replace(/[\\()|]/g, "\\$&");
 }
 
 // ---------- Inline ----------
@@ -433,10 +439,11 @@ function inlineLines(
 	return out;
 }
 
-// A heading's inline content on its one line, with <br> where the author
-// broke it. Written as one piece, because a delimiter beside a <br> has the
-// tag's bracket beside it rather than the start or end of a line.
-function headingInline(nodes: GuideInlineNode[] | undefined): string {
+// Inline content on one line, as a heading or a table cell is, with <br>
+// where the author broke it. Written as one piece, because a delimiter beside
+// a <br> has the tag's bracket beside it rather than the start or end of a
+// line.
+function singleLine(nodes: GuideInlineNode[] | undefined): string {
 	const lines = inlineLines(nodes, false);
 	return writeInline(
 		lines.flatMap((line, i) =>
@@ -478,6 +485,23 @@ function listMarkdown(
 	return rendered.map((item) => item.text).join(separator);
 }
 
+// A cell's paragraphs as one run of inline content, a hard break between
+// each two.
+function cellInline(cell: GuideTableCellNode): GuideInlineNode[] {
+	return cell.content.flatMap((p, i) =>
+		i === 0 ? (p.content ?? []) : [{ type: "hardBreak" }, ...(p.content ?? [])],
+	);
+}
+
+function tableMarkdown(table: GuideTableNode): string {
+	const line = (cells: string[]): string => `| ${cells.join(" | ")} |`;
+	const [header, ...body] = table.content.map((row) =>
+		line(row.content.map((cell) => singleLine(cellInline(cell)))),
+	);
+	const delimiter = line(table.content[0].content.map(() => "---"));
+	return [header, delimiter, ...body].join("\n");
+}
+
 function blockMarkdown(
 	node: GuideBlockNode,
 	imagePath: ImagePath,
@@ -487,7 +511,7 @@ function blockMarkdown(
 		case "paragraph":
 			return inlineLines(node.content, true).map(writeInline).join("\\\n");
 		case "heading": {
-			const text = headingInline(node.content);
+			const text = singleLine(node.content);
 			return text === "" ? "" : `${"#".repeat(node.attrs.level)} ${text}`;
 		}
 		// Two lists of one kind in a row would merge into one list, so the
@@ -532,6 +556,8 @@ function blockMarkdown(
 			].join("");
 			return `<img src="${escapeHtml(path)}" alt=""${size}>`;
 		}
+		case "table":
+			return tableMarkdown(node);
 	}
 }
 
@@ -598,7 +624,7 @@ export function guideMarkdown(
 	doc: GuideDoc,
 	imagePath: ImagePath,
 ): string {
-	const heading = headingInline([{ type: "text", text: title }]);
+	const heading = singleLine([{ type: "text", text: title }]);
 	const parts = [
 		heading === "" ? "" : `# ${heading}`,
 		containerMarkdown(doc.content, imagePath, false).text,
