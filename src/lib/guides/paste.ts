@@ -1,6 +1,7 @@
-// A pasted table, rewritten into the grid a guide's table is (content.ts)
-// before ProseMirror parses it. Browser only: it uses DOMParser, and only the
-// editor imports it.
+// Pasted HTML, rewritten before ProseMirror parses it: a pasted table into
+// the grid a guide's table is (content.ts), and a paste into a cell into
+// paragraphs. Browser only: it uses DOMParser, and only the editor imports
+// it.
 //
 // A table copied from a web page or a spreadsheet can merge cells, and can
 // hold lists, quotes, headings or another table in a cell. ProseMirror keeps
@@ -18,12 +19,20 @@
 //
 // A caption needs nothing: ProseMirror already puts it before the table as a
 // paragraph.
+//
+// Pasted into a cell, a list, quote, heading or rule outside a pasted table
+// also becomes paragraphs of the cell. Left as it is, it splits the table in
+// two. A pasted table stays whole, so prosemirror-tables can paste its cells
+// into the grid.
 
-// The tags in a cell that parse as a guide node a cell cannot hold. Left as
-// they are, an <hr> would split the table in two, and the rest would move
-// their text out of the table.
-const CELL_BLOCK_SELECTOR =
-	"ul, ol, li, blockquote, h2, h3, hr, table, thead, tbody, tfoot, tr, td, th";
+// The tags that parse as a guide block a cell cannot hold, other than a
+// table's own.
+const BLOCK_SELECTOR = "ul, ol, li, blockquote, h2, h3, hr";
+
+// The tags in a pasted cell that parse as a guide node a cell cannot hold.
+// Left as they are, an <hr> would split the table in two, and the rest would
+// move their text out of the table.
+const CELL_BLOCK_SELECTOR = `${BLOCK_SELECTOR}, table, thead, tbody, tfoot, tr, td, th`;
 
 function toDiv(el: Element): void {
 	const div = el.ownerDocument.createElement("div");
@@ -36,8 +45,10 @@ function toDiv(el: Element): void {
 function unmerge(table: HTMLTableElement): void {
 	const doc = table.ownerDocument;
 	// For each column a cell from a row above still covers, how many more
-	// rows it covers.
+	// rows it covers. A span ends with its row group (thead, tbody or
+	// tfoot), as it does in the browser's table model.
 	const covered = new Map<number, number>();
+	let group: Element | null = null;
 	const coversHere = (col: number): boolean => {
 		const rows = covered.get(col) ?? 0;
 		if (rows > 0) covered.set(col, rows - 1);
@@ -45,6 +56,10 @@ function unmerge(table: HTMLTableElement): void {
 	};
 
 	for (const row of Array.from(table.rows)) {
+		if (row.parentElement !== group) {
+			group = row.parentElement;
+			covered.clear();
+		}
 		const cells: HTMLTableCellElement[] = [];
 		let col = 0;
 		for (const cell of Array.from(row.cells)) {
@@ -79,8 +94,9 @@ function unmerge(table: HTMLTableElement): void {
 	}
 }
 
-export function flattenPastedTables(html: string): string {
-	if (!/<table\b/i.test(html)) return html;
+// `intoCell` is whether the paste or drop lands in a table cell.
+export function flattenPasted(html: string, intoCell: boolean): string {
+	if (!intoCell && !/<table\b/i.test(html)) return html;
 	const doc = new DOMParser().parseFromString(html, "text/html");
 	const tables = Array.from(doc.body.querySelectorAll("table")).filter(
 		(table) => table.parentElement?.closest("table") == null,
@@ -93,5 +109,8 @@ export function flattenPastedTables(html: string): string {
 			}
 		}
 	}
+	// The blocks inside pasted cells are <div>s by now, so these are the ones
+	// outside a pasted table.
+	if (intoCell) doc.body.querySelectorAll(BLOCK_SELECTOR).forEach(toDiv);
 	return doc.body.innerHTML;
 }

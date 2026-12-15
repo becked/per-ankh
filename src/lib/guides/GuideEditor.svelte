@@ -33,7 +33,7 @@
 	import { onDestroy, onMount } from "svelte";
 	import { beforeNavigate, goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
-	import { Editor, findParentNode, type JSONContent } from "@tiptap/core";
+	import { Editor, type JSONContent } from "@tiptap/core";
 	import { FileHandler } from "@tiptap/extension-file-handler";
 	import {
 		ApiError,
@@ -64,8 +64,8 @@
 		isGuideLinkHref,
 	} from "./content";
 	import { GUIDE_FRAME_CLASS, GUIDE_PAGE_CLASS } from "./classes";
-	import { guideSchemaExtensions } from "./editor-extensions";
-	import { flattenPastedTables } from "./paste";
+	import { guideSchemaExtensions, tableAround } from "./editor-extensions";
+	import { flattenPasted } from "./paste";
 
 	// `guidesHref` is the author's Guides tab. A draft's line links to it, and
 	// a deleted guide leaves them there.
@@ -112,9 +112,13 @@
 	let version = $state(0);
 	let linkOpen = $state(false);
 	let linkHref = $state("");
+	let tableBarOpen = $state(false);
 
 	let host: HTMLDivElement;
 	let editor: Editor | null = null;
+	// Where a drop of HTML lands, for transformPastedHTML. A drop goes where
+	// the pointer is, not where the cursor is. A paste clears it.
+	let dropAt: number | null = null;
 
 	// The document as of the last edit, kept so a save that runs after the
 	// editor is destroyed (a navigation away) still has something to send.
@@ -234,6 +238,18 @@
 		return file.type.startsWith("image/");
 	}
 
+	// Returns the position just after the table that holds `pos`. Uses the
+	// cursor when `pos` is null. Returns null outside a table. A cell holds
+	// text only, and an image inserted in one splits the table in two. This
+	// runs when the upload finishes, because the cursor can move into a table
+	// while the upload runs.
+	function afterTable(ed: Editor, pos: number | null): number | null {
+		const table = tableAround(
+			ed.state.doc.resolve(pos ?? ed.state.selection.from),
+		);
+		return table ? table.pos + table.node.nodeSize : null;
+	}
+
 	async function uploadImages(
 		files: File[],
 		pos: number | null,
@@ -248,8 +264,10 @@
 				const { image } = await cloudApi.uploadGuideImage(guideId, form);
 				const node = { type: "image", attrs: { src: image.url } };
 				if (!editor || editor.isDestroyed) return;
-				if (pos == null) editor.chain().focus().insertContent(node).run();
-				else editor.chain().insertContentAt(pos, node).run();
+				const at = afterTable(editor, pos) ?? pos;
+				const chain = pos == null ? editor.chain().focus() : editor.chain();
+				if (at == null) chain.insertContent(node).run();
+				else chain.insertContentAt(at, node).run();
 			} catch (err) {
 				if (err instanceof UnauthorizedError) {
 					askSignIn();
@@ -446,9 +464,7 @@
 	const tableSize = $derived.by(() => {
 		void version;
 		const table = editor
-			? findParentNode((node) => node.type.name === "table")(
-					editor.state.selection,
-				)
+			? tableAround(editor.state.selection.$from)
 			: undefined;
 		return table
 			? {
@@ -461,6 +477,25 @@
 	// eslint-disable-next-line no-unused-vars -- parameter in callback signature
 	function run(command: (e: Editor) => void): void {
 		if (editor) command(editor);
+	}
+
+	// Outside a table, Table adds one and opens the table toolbar. In a table,
+	// Table opens or closes the table toolbar. Clicking into a table doesn't
+	// open the table toolbar, so the page doesn't jump down a row under the
+	// pointer.
+	function pressTable(): void {
+		if (!editor) return;
+		if (tableSize != null) {
+			tableBarOpen = !tableBarOpen;
+			editor.commands.focus();
+			return;
+		}
+		editor
+			.chain()
+			.focus()
+			.insertTable({ rows: 3, cols: 3, withHeaderRow: false })
+			.run();
+		tableBarOpen = true;
 	}
 
 	function openLink(): void {
@@ -511,11 +546,32 @@
 				attributes: {
 					class: `guide-prose min-h-[40vh] ${GUIDE_PAGE_CLASS} focus:outline-none`,
 				},
+				// ProseMirror reads dropped HTML through transformPastedHTML
+				// right after these handlers run.
+				handleDOMEvents: {
+					drop: (view, event) => {
+						dropAt =
+							view.posAtCoords({ left: event.clientX, top: event.clientY })
+								?.pos ?? null;
+						return false;
+					},
+					paste: () => {
+						dropAt = null;
+						return false;
+					},
+				},
 				// Pasted <img> tags point at other hosts, which a save refuses.
 				// Images come in as files instead, through the handler above.
-				// A pasted table becomes a guide's plain grid (./paste.ts).
-				transformPastedHTML: (html) =>
-					flattenPastedTables(html.replace(/<img\b[^>]*>/gi, "")),
+				// A pasted table becomes a guide's plain grid, and a block pasted
+				// into a cell becomes lines of the cell (./paste.ts).
+				transformPastedHTML: (html, view) => {
+					const at = dropAt ?? view.state.selection.from;
+					dropAt = null;
+					return flattenPasted(
+						html.replace(/<img\b[^>]*>/gi, ""),
+						tableAround(view.state.doc.resolve(at)) != null,
+					);
+				},
 			},
 			onCreate: ({ editor: ed }) => {
 				textLength = ed.state.doc.textContent.length;
@@ -681,6 +737,8 @@
 	     opens it under the toolbar wherever the author has scrolled to. -->
 	<PanelInset class="sticky top-0 z-10">
 		<div class="flex flex-wrap items-center gap-1">
+			<!-- A cell holds text only, so the block buttons are off in a
+			     table. Image stays on: uploadImages puts it after the table. -->
 			<div
 				class="flex flex-wrap items-center gap-1"
 				role="toolbar"
@@ -704,6 +762,7 @@
 					type="button"
 					class={toolbarBtn(active("heading", { level: 2 }))}
 					aria-pressed={active("heading", { level: 2 })}
+					disabled={tableSize != null}
 					onclick={() =>
 						run((e) => e.chain().focus().toggleHeading({ level: 2 }).run())}
 					>Heading</button
@@ -712,6 +771,7 @@
 					type="button"
 					class={toolbarBtn(active("heading", { level: 3 }))}
 					aria-pressed={active("heading", { level: 3 })}
+					disabled={tableSize != null}
 					onclick={() =>
 						run((e) => e.chain().focus().toggleHeading({ level: 3 }).run())}
 					>Subheading</button
@@ -720,6 +780,7 @@
 					type="button"
 					class={toolbarBtn(active("bulletList"))}
 					aria-pressed={active("bulletList")}
+					disabled={tableSize != null}
 					onclick={() => run((e) => e.chain().focus().toggleBulletList().run())}
 					>Bullets</button
 				>
@@ -727,6 +788,7 @@
 					type="button"
 					class={toolbarBtn(active("orderedList"))}
 					aria-pressed={active("orderedList")}
+					disabled={tableSize != null}
 					onclick={() =>
 						run((e) => e.chain().focus().toggleOrderedList().run())}
 					>Numbers</button
@@ -735,30 +797,25 @@
 					type="button"
 					class={toolbarBtn(active("blockquote"))}
 					aria-pressed={active("blockquote")}
+					disabled={tableSize != null}
 					onclick={() => run((e) => e.chain().focus().toggleBlockquote().run())}
 					>Quote</button
 				>
 				<button
 					type="button"
 					class={COMPACT_BTN}
+					disabled={tableSize != null}
 					onclick={() =>
 						run((e) => e.chain().focus().setHorizontalRule().run())}
 					>Divider</button
 				>
-				<!-- Three rows and three columns, the first row the header. Off
-				     in a table, since a cell holds text only. -->
+				<!-- A new table is three rows and three columns, the first row
+				     the header. -->
 				<button
 					type="button"
-					class={COMPACT_BTN}
-					disabled={tableSize != null}
-					onclick={() =>
-						run((e) =>
-							e
-								.chain()
-								.focus()
-								.insertTable({ rows: 3, cols: 3, withHeaderRow: false })
-								.run(),
-						)}>Table</button
+					class={toolbarBtn(tableBarOpen)}
+					aria-pressed={tableBarOpen}
+					onclick={pressTable}>Table</button
 				>
 				<button
 					type="button"
@@ -780,9 +837,10 @@
 			<p class="ml-auto text-xs text-tan" aria-live="polite">{statusText}</p>
 		</div>
 
-		<!-- The table commands, while the cursor is in a table. A row or
-		     column is added after the cursor's. -->
-		{#if tableSize}
+		<!-- The table commands, opened and closed by Table. They are off while
+		     the cursor is outside a table. A row or column is added after the
+		     cursor's. -->
+		{#if tableBarOpen}
 			<div
 				class="mt-2 flex flex-wrap items-center gap-1"
 				role="toolbar"
@@ -791,32 +849,35 @@
 				<button
 					type="button"
 					class={COMPACT_BTN}
+					disabled={tableSize == null}
 					onclick={() => run((e) => e.chain().focus().addRowAfter().run())}
 					>Add row</button
 				>
 				<button
 					type="button"
 					class={COMPACT_BTN}
+					disabled={tableSize == null}
 					onclick={() => run((e) => e.chain().focus().addColumnAfter().run())}
 					>Add column</button
 				>
 				<button
 					type="button"
 					class={COMPACT_BTN}
-					disabled={tableSize.rows === 1}
+					disabled={tableSize == null || tableSize.rows === 1}
 					onclick={() => run((e) => e.chain().focus().deleteRow().run())}
 					>Delete row</button
 				>
 				<button
 					type="button"
 					class={COMPACT_BTN}
-					disabled={tableSize.columns === 1}
+					disabled={tableSize == null || tableSize.columns === 1}
 					onclick={() => run((e) => e.chain().focus().deleteColumn().run())}
 					>Delete column</button
 				>
 				<button
 					type="button"
 					class={COMPACT_BTN}
+					disabled={tableSize == null}
 					onclick={() => run((e) => e.chain().focus().deleteTable().run())}
 					>Delete table</button
 				>
