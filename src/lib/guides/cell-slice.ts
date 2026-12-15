@@ -37,10 +37,32 @@ export function holdsLeafBlock(slice: Slice): boolean {
 	return found;
 }
 
+// Whether the content holds a table, at any depth.
+export function holdsTable(content: Fragment): boolean {
+	let found = false;
+	content.descendants((node) => {
+		if (node.type.name === "table") found = true;
+		return !found;
+	});
+	return found;
+}
+
+// Whether a dropped slice goes in whole, where ProseMirror fits it: a closed
+// slice with no table in it. It can't split the table, since ProseMirror puts
+// it in the cell when it fits and beside the table when it doesn't. A table
+// dropped on a cell would land beside the table, so a slice holding one
+// becomes its text instead.
+export function dropsWhole(slice: Slice): boolean {
+	return (
+		slice.openStart === 0 && slice.openEnd === 0 && !holdsTable(slice.content)
+	);
+}
+
 // What a paste or a drop into a cell puts there. A cell holds text only, and
 // anything else splits the table in two.
 //
-// Text and paragraphs stay as they are.
+// Text and paragraphs stay as they are, and so does a drop that goes in whole
+// (dropsWhole).
 //
 // A pasted table and nothing else stays as it is too: prosemirror-tables
 // pastes its cells into the grid from the cursor. So do the rows that copying
@@ -56,7 +78,10 @@ export function cellSlice(slice: Slice, schema: Schema, paste: boolean): Slice {
 	const { paragraph } = schema.nodes;
 	const nodes: PMNode[] = [];
 	slice.content.forEach((node) => nodes.push(node));
-	if (nodes.every((node) => node.isInline || node.type === paragraph)) {
+	if (
+		nodes.every((node) => node.isInline || node.type === paragraph) ||
+		(!paste && dropsWhole(slice))
+	) {
 		return slice;
 	}
 

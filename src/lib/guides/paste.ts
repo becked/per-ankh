@@ -24,9 +24,11 @@
 
 // The tags in a cell that parse as a guide node a cell cannot hold. Left as
 // they are, an <hr> would split the table in two, and the rest would move
-// their text out of the table.
+// their text out of the table. Every heading level is listed, so the list
+// holds whichever levels a guide allows (GUIDE_HEADING_LEVELS in
+// ./content.ts).
 const CELL_BLOCK_SELECTOR =
-	"ul, ol, li, blockquote, h2, h3, hr, table, thead, tbody, tfoot, tr, td, th";
+	"ul, ol, li, blockquote, h1, h2, h3, h4, h5, h6, hr, table, thead, tbody, tfoot, tr, td, th";
 
 function toDiv(el: Element): void {
 	const div = el.ownerDocument.createElement("div");

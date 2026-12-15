@@ -116,8 +116,9 @@ function nodeSchemas(imagePrefix: string) {
 		content: v.optional(v.array(inline)),
 	});
 
-	// A cell is never merged: the editor has no command that merges cells,
-	// and splits a pasted merge (src/lib/guides/paste.ts). Tiptap writes both
+	// A cell is never merged: no button or key in the editor calls Tiptap's
+	// mergeCells command, and the editor splits a pasted merge
+	// (src/lib/guides/paste.ts). Tiptap writes both
 	// spans on every cell; the stored cell keeps neither.
 	const span = v.optional(v.literal(1, "Table cells can't be merged"));
 	const tableCell: v.GenericSchema<unknown, GuideTableCellNode> = v.pipe(

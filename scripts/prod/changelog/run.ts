@@ -50,17 +50,37 @@ function todayLocal(): string {
 	return `${y}-${m}-${day}`;
 }
 
+// The stamp goes in package.json's version, and in the two copies of it that
+// package-lock.json keeps: its own top level and its root package. A lockfile
+// left behind is rewritten by the next npm install.
 function bumpPackageVersion(stamp: string): void {
-	const path = resolve(repoRoot(), "package.json");
-	const content = readFileSync(path, "utf8");
-	const updated = content.replace(
-		/^(\t"version"\s*:\s*)"[^"]*"/m,
-		`$1"${stamp}"`,
-	);
-	if (updated === content) {
-		throw new Error("package.json top-level `version` field not found");
+	setVersion("package.json", stamp, [
+		["top-level", /^(\t"version"\s*:\s*)"[^"]*"/m],
+	]);
+	setVersion("package-lock.json", stamp, [
+		["top-level", /^(\t"version"\s*:\s*)"[^"]*"/m],
+		[
+			"root package",
+			/("packages"\s*:\s*\{\s*""\s*:\s*\{[^{}]*?"version"\s*:\s*)"[^"]*"/,
+		],
+	]);
+}
+
+function setVersion(
+	file: string,
+	stamp: string,
+	fields: [name: string, pattern: RegExp][],
+): void {
+	const path = resolve(repoRoot(), file);
+	let content = readFileSync(path, "utf8");
+	for (const [name, pattern] of fields) {
+		const updated = content.replace(pattern, `$1"${stamp}"`);
+		if (updated === content) {
+			throw new Error(`${file} ${name} \`version\` field not found`);
+		}
+		content = updated;
 	}
-	writeFileSync(path, updated);
+	writeFileSync(path, content);
 }
 
 function openInEditor(filePath: string): void {

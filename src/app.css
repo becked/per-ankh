@@ -363,7 +363,8 @@ body {
 	padding-left: 1.5em;
 }
 .guide-prose li > * + *,
-.guide-prose blockquote > * + * {
+.guide-prose blockquote > * + *,
+.guide-prose :is(th, td) > * + * {
 	margin-top: 0.35em;
 }
 .guide-prose li + li {
@@ -415,9 +416,6 @@ body {
 	padding: 0.35em 0.6em;
 	text-align: left;
 	vertical-align: top;
-}
-.guide-prose :is(th, td) > * + * {
-	margin-top: 0.35em;
 }
 .guide-prose tr:first-child > :is(th, td) {
 	font-weight: 700;

@@ -6,7 +6,11 @@ import { dropPoint } from "@tiptap/pm/transform";
 import type { EditorView } from "@tiptap/pm/view";
 import { describe, expect, it } from "vitest";
 import { guideSchemaExtensions } from "../../../src/lib/guides/editor-extensions";
-import { cellSlice, holdsLeafBlock } from "../../../src/lib/guides/cell-slice";
+import {
+	cellSlice,
+	dropsWhole,
+	holdsLeafBlock,
+} from "../../../src/lib/guides/cell-slice";
 
 // What a paste or a drop into a table cell puts there. The schema is the
 // editor's, built in Node as editor-schema.test.ts builds it.
@@ -202,9 +206,44 @@ describe("cellSlice", () => {
 		]);
 	});
 
+	it("makes a dropped whole table paragraphs of the cell", () => {
+		const state = cursorAfterC();
+		const dropped = cellSlice(
+			slice([table(row("x", "y"))], 0, 0),
+			schema,
+			false,
+		);
+		const after = read(drop(state, dropped));
+		expect(after.top).toEqual(["table"]);
+		expect(after.rows).toEqual([
+			["a", "b"],
+			["c / x / y", "d"],
+		]);
+	});
+
+	it("leaves a dropped whole list for ProseMirror to place", () => {
+		const dropped = slice([bullets("li")], 0, 0);
+		expect(cellSlice(dropped, schema, false)).toBe(dropped);
+	});
+
 	it("puts nothing in for a divider alone", () => {
 		const pasted = slice([nodes.horizontalRule.create()], 0, 0);
 		expect(cellSlice(pasted, schema, true).size).toBe(0);
+	});
+});
+
+describe("dropsWhole", () => {
+	it("takes a closed slice with no table", () => {
+		expect(dropsWhole(slice([bullets("li")], 0, 0))).toBe(true);
+		expect(dropsWhole(slice([nodes.horizontalRule.create()], 0, 0))).toBe(true);
+	});
+
+	it("refuses an open slice, and a slice holding a table", () => {
+		expect(dropsWhole(slice([p(text("x")), bullets("li")], 1, 0))).toBe(false);
+		expect(dropsWhole(slice([table(row("t"))], 0, 0))).toBe(false);
+		expect(
+			dropsWhole(slice([nodes.blockquote.create(null, table(row("t")))], 0, 0)),
+		).toBe(false);
 	});
 });
 

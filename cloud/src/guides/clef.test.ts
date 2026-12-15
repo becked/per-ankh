@@ -143,6 +143,34 @@ describe("guideExcerpt", () => {
 	it("cuts at a word and adds an ellipsis", () => {
 		expect(guideExcerpt(doc, 25)).toBe("Opening Read the wiki…");
 	});
+
+	it("puts a dot between a table's rows", () => {
+		const cell = (text: string) => ({
+			type: "tableCell" as const,
+			content: [
+				{
+					type: "paragraph" as const,
+					content: [{ type: "text" as const, text }],
+				},
+			],
+		});
+		const withTable: GuideDoc = {
+			type: "doc",
+			content: [
+				{
+					type: "table",
+					content: [
+						{ type: "tableRow", content: [cell("Turn"), cell("Build")] },
+						{ type: "tableRow", content: [cell("1"), cell("Scout")] },
+					],
+				},
+				{ type: "paragraph", content: [{ type: "text", text: "After." }] },
+			],
+		};
+		expect(guideExcerpt(withTable, 200)).toBe(
+			"Turn | Build · 1 | Scout After.",
+		);
+	});
 });
 
 describe("textGateTripped", () => {

@@ -69,7 +69,12 @@ export async function createDeployTag(stamp: string): Promise<void> {
 }
 
 export async function commitChangelog(stamp: string): Promise<void> {
-	const add = await git(["add", "CHANGELOG.md", "package.json"]);
+	const add = await git([
+		"add",
+		"CHANGELOG.md",
+		"package.json",
+		"package-lock.json",
+	]);
 	if (add.code !== 0) {
 		throw new Error(`git add failed: ${add.stderr.trim()}`);
 	}
