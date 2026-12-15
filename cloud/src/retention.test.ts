@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { HEALTH_WINDOW_HOURS } from "./admin-health";
 import {
 	KEEP_FOREVER,
 	GUIDE_PUBLISHES_RETENTION,
 	AI_USAGE_RETENTION,
 	RETENTION_BUCKETS,
+	SECURITY_EVENTS_RETENTION,
 } from "./retention";
 
 // An event type appearing in two lists would make the policy ambiguous
@@ -84,6 +86,19 @@ describe("retention windows", () => {
 		expect(AI_USAGE_RETENTION).toMatch(WINDOW_SHAPE);
 		// The monthly budget reads back to the 1st, at most 31 days.
 		expect(windowInHours(AI_USAGE_RETENTION)).toBeGreaterThan(31 * 24);
+	});
+
+	it("both tables the admin Health tab reads keep its longest window", () => {
+		// 5xx counts from security_events, refused downloads from `download`
+		// rows in events (admin-health.ts).
+		expect(SECURITY_EVENTS_RETENTION).toMatch(WINDOW_SHAPE);
+		expect(windowInHours(SECURITY_EVENTS_RETENTION)).toBeGreaterThan(
+			HEALTH_WINDOW_HOURS,
+		);
+		expect(bucket("general_audit").types).toContain("download");
+		expect(windowInHours(bucket("general_audit").olderThan)).toBeGreaterThan(
+			HEALTH_WINDOW_HOURS,
+		);
 	});
 
 	it("guide_publishes keeps the 30 days the new-guide cap reads", () => {

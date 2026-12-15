@@ -292,7 +292,9 @@ export async function sweepEvents(
 // continuously over the D1 REST API. This nightly sweep is only a safety floor
 // so the table can't grow unbounded if that drain stalls — Skiff's credential
 // is read-only by design, so deletion is ours. Unlike `events`, every row ages
-// out uniformly (no per-type buckets). See cloud/src/security-events.ts.
+// out uniformly (no per-type buckets). See cloud/src/security-events.ts. Its
+// one reader in this repo is the admin Health tab, which counts 5xx rows over
+// the last 7 days (admin-health.ts).
 export const SECURITY_EVENTS_RETENTION = "-30 days";
 
 export async function sweepSecurityEvents(db: D1Database): Promise<number> {
