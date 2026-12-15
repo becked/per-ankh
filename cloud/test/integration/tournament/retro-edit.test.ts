@@ -18,6 +18,7 @@ import {
 	makeChampionshipAtSemifinal1,
 	makeTournament,
 	makeUser,
+	reportChampionshipMatch,
 	reportMatch,
 	type TestTournament,
 } from "../../helpers/builders";
@@ -361,11 +362,8 @@ describe("PATCH /v1/tournaments/:id/matches/:match_id (retro-edit)", () => {
 		it("records a result on a pending match while a later round has reported matches", async () => {
 			const { t, sf1 } = await makeChampionshipAtSemifinal1();
 			await reportMatch(t, sf1.match_id, sf1.slot_a_id);
-			const qf3 = (await championshipMatchAt(t, 1, 3))!;
-			const qf4 = (await championshipMatchAt(t, 1, 4))!;
-
-			await reportMatch(t, qf3.match_id, qf3.slot_b_id!);
-			await reportMatch(t, qf4.match_id, qf4.slot_a_id);
+			const qf3 = await reportChampionshipMatch(t, 1, 3, "b");
+			const qf4 = await reportChampionshipMatch(t, 1, 4);
 
 			// Seed 7 won quarterfinal 3 and seed 3 won quarterfinal 4, so
 			// seed 3 takes seat A.

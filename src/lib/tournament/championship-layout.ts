@@ -38,16 +38,18 @@ export interface LayoutRound<M> {
 //
 // An empty cell pre-fills a side only when its feeder (cell 2k or 2k+1 of the
 // round before) has a winner (a completed match or a bye); otherwise the side
-// stays null. A feeder with a winner and no match after it is the moment
-// between a result and its pair's: the other feeder is still undecided, so
-// the cell is still empty. An empty cell never carries a winner of its own, so
-// prefill only ever propagates outward from real, decided matches.
+// stays null. An empty cell with one decided feeder is waiting on the other
+// feeder. An empty cell can also have both feeders decided. That state lasts
+// until advanceChampionship creates the match. It lasts longer if that call
+// fails. An empty cell never carries a winner of its own, so prefill only ever
+// propagates outward from real, decided matches.
 //
 // The sides follow the feeders: cell 2k's winner on side A, cell 2k+1's on
 // side B. The match itself lists the better championship seed first
-// (readyChampionshipMatches, cloud/src/tournament/bracket.ts), and while the
-// other feeder is undecided that order is unknown. So a player shown on one
-// side of an empty cell can move to the other side when the match is created.
+// (readyChampionshipMatches, cloud/src/tournament/bracket.ts). This function
+// reads no seeds, so an empty cell with a decided feeder keeps feeder order. A
+// player shown on one side of an empty cell can move to the other side when
+// the match is created.
 export function championshipCells<M extends LayoutMatch>(
 	rounds: readonly {
 		round_id: string;
