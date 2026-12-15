@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026-12-14-e418779] - 2026-12-14
+
+### Fixes
+
+- (game-detail) bring the Religion tab in line with the house style — [02d0675](https://github.com/becked/per-ankh/commit/02d0675d97ade29814571bb84ea5098423c5bf17)
+- (game-detail) keep the opinion chart legends clear of the Turn axis — [e418779](https://github.com/becked/per-ankh/commit/e4187795fd7bdc569aa6368e214b31ebe2453daa)
+
 ## [2026-12-14-a188baa] - 2026-12-14
 
 ### Features
