@@ -444,7 +444,7 @@
 					<ChartContainer
 						option={chart.option}
 						height="320px"
-						title="{chart.player.label} — family opinion"
+						title="{chart.player.label} family opinion"
 					/>
 				</div>
 			{/each}

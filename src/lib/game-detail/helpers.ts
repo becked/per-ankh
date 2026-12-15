@@ -1377,7 +1377,7 @@ export function opinionChartOption(
 		...CHART_THEME,
 		title: {
 			...CHART_THEME.title,
-			text: `${crest != null ? "{crest|} " : ""}${player.label} — ${subject} opinion`,
+			text: `${crest != null ? "{crest|} " : ""}${player.label} ${subject} opinion`,
 			textStyle: {
 				...CHART_THEME.title.textStyle,
 				...(crest != null
@@ -1387,8 +1387,15 @@ export function opinionChartOption(
 		},
 		legend: {
 			show: true,
+			// One row, paged when the lines don't fit on it: a wrapped legend
+			// climbs into the axis name above it, and a religion chart has a
+			// line for every founded religion.
+			type: "scroll",
 			bottom: 0,
 			textStyle: { color: CHART_THEME.textStyle.color, fontSize: 11 },
+			pageIconColor: CHART_THEME.textStyle.color,
+			pageIconInactiveColor: toRgba(CHART_THEME.textStyle.color, 0.3),
+			pageTextStyle: { color: CHART_THEME.textStyle.color, fontSize: 11 },
 		},
 		tooltip: { ...CHART_THEME.tooltip, axisPointer: TURN_AXIS_POINTER },
 		grid: { left: 56, right: 32, top: 48, bottom: 64 },

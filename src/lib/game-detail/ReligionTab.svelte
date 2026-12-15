@@ -441,13 +441,13 @@
 	</div>
 
 	{#if opinionCharts.length > 0}
-		<div class="grid items-start gap-4 lg:grid-cols-2">
+		<div class="grid gap-4">
 			{#each opinionCharts as { player, option } (player.playerId)}
 				<section class="rounded-lg bg-surface p-4">
 					<ChartContainer
 						{option}
 						height="320px"
-						title="{player.label} — religion opinion"
+						title="{player.label} religion opinion"
 					/>
 				</section>
 			{/each}
