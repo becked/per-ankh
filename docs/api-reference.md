@@ -480,7 +480,7 @@ The home page's guides panel.
 
 - **Auth:** None, and no session is read.
 - **Response 200:** `{ guides: [{ guide_id, slug, title, excerpt, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }` — at most 6.
-- **Notes:** Featured guides first, newest star first, then the newest by **first** publish, so republishing a guide does not move it to the top. `excerpt` is the first ~180 characters of the published text, without the title or link URLs, cut at a word. Outside every read budget, edge-cached 60s (`s-maxage`), no browser cache. Best-effort: a D1 failure answers an empty list with `private, no-store`, so the failure is not stored for other visitors.
+- **Notes:** Featured guides first, newest star first, then the newest by **first** publish, so republishing a guide does not move it to the top. `excerpt` is the first ~180 characters of the published text, without the title, top-level headings or link URLs, cut at a word. Outside every read budget, edge-cached 60s (`s-maxage`), no browser cache. Best-effort: a D1 failure answers an empty list with `private, no-store`, so the failure is not stored for other visitors.
 
 ### `GET /v1/guides/by-slug/:slug`
 One published guide, as its page renders it.
