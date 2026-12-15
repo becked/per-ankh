@@ -83,8 +83,14 @@ describe("GET /v1/tournaments/:id/stats (Plane A)", () => {
 		const caster = await makeUser({ displayName: "Caster McCastface" });
 		const t = await makeTournament({ advanceTo: "swiss-round-1-complete" });
 
-		// Attach a caster to one match's parts (migration 0029 JSON).
+		// Attach a caster to one match's parts (migration 0029 JSON): one sitting
+		// already played, which counts, and one still ahead, which doesn't.
 		const someMatch = (await t.matches())[0];
+		const playedAt = new Date(Date.now() - 86_400_000).toISOString();
+		const casterEntry = {
+			user_id: caster.userId,
+			name: caster.discordUsername,
+		};
 		await env.SHARE_DB.prepare(
 			`UPDATE tournament_matches SET parts = ?, parts_rev = parts_rev + 1
 			 WHERE match_id = ?`,
@@ -93,8 +99,14 @@ describe("GET /v1/tournaments/:id/stats (Plane A)", () => {
 				JSON.stringify([
 					{
 						id: "pt1",
-						scheduled_at: null,
-						casters: [{ user_id: caster.userId, name: caster.discordUsername }],
+						scheduled_at: playedAt,
+						casters: [casterEntry],
+						streams: [],
+					},
+					{
+						id: "pt2",
+						scheduled_at: new Date(Date.now() + 86_400_000).toISOString(),
+						casters: [casterEntry],
 						streams: [],
 					},
 				]),
@@ -114,6 +126,7 @@ describe("GET /v1/tournaments/:id/stats (Plane A)", () => {
 				display_name: string | null;
 				avatar_url: string | null;
 				appearances: number;
+				casts: Array<{ match_id: string; scheduled_at: string }>;
 			}>;
 		}>(
 			await request.get({
@@ -133,6 +146,9 @@ describe("GET /v1/tournaments/:id/stats (Plane A)", () => {
 		expect(row.user_id).toBe(caster.userId);
 		expect(row.display_name).toBe("Caster McCastface");
 		expect(row.appearances).toBe(1);
+		expect(row.casts).toEqual([
+			{ match_id: someMatch.match_id, scheduled_at: playedAt },
+		]);
 	});
 
 	it("attributes per-player nation picks from completed games", async () => {
