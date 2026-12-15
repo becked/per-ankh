@@ -163,10 +163,11 @@ export function standingsOption(
 	};
 }
 
-// Caster leaderboard — horizontal bar of part-appearances per caster, most
-// active at top. The list arrives pre-sorted descending from the server; each
-// caster gets a distinct SERIES_COLORS entry, the same row-per-person palette
-// the standings bars use. The caller preloads `avatarImages`
+// Caster leaderboard — horizontal bar of part-appearances per caster (sittings
+// that have started; the server leaves bookings out), most active at top. The
+// list arrives pre-sorted descending from the server; each caster gets a
+// distinct SERIES_COLORS entry, the same row-per-person palette the standings
+// bars use. The caller preloads `avatarImages`
 // (loadCircularAvatars, aligned to the leaderboard).
 export function casterLeaderboardOption(
 	leaderboard: CasterLeaderboardEntry[],
