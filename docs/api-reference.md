@@ -103,7 +103,7 @@ The three tournament read buckets are split by the *surface that spends them*, n
 | `anon_read` | 200 / hr per IP | anonymous game reads (`GET /v1/games/:id`, `public-recent`) |
 | `tournament_view` | 2400 reads / hr per IP | the tournament page reads: the page read, detail, standings, bracket, rounds, matches, match detail, all three stats endpoints, the video archive, the predictions read, and the profile Tournaments tab — plus the **home page**, whose Featured Tournament panel spends 1 (the page read) per load. 1 read per tournament page load (2 on predictions, plus 2 per pick, which refreshes both; 3 on stats, 4 with the Records tab open), so ~2400 page loads an hour. The ceiling was set when a page load was ~4 reads; its per-page figure is open in issue #364. The ceiling is the `TOURNAMENT_VIEW_PER_HOUR` var, so it can be retuned mid-event with `wrangler secret put` instead of a redeploy — until the next deploy restores the `wrangler.toml` value |
 | `tournament_list_view` | 600 reads / hr per IP | `GET /v1/tournaments` — the `/tournaments` index and the admin dashboard. Its own budget, not `tournament_view`'s: a list read on a busy index must not decide when `/tournaments/[slug]` starts refusing. Own ceiling var (`TOURNAMENT_LIST_VIEW_PER_HOUR`), retuned the same way |
-| `og_card_view` | 600 reads / hr per IP | `GET /v1/games/:id/card.png`. Its own budget: this meters whatever fetched a link someone pasted into a chat, where `anon_read` meters people reading the page — on one bucket a link going round a busy server would decide when the game pages start refusing. Own ceiling var (`OG_CARD_VIEW_PER_HOUR`) |
+| `og_card_view` | 600 reads / hr per IP | `GET /v1/games/:id/card.png` and `GET /v1/guides/:id/card.png`, from one bucket. Its own budget: this meters whatever fetched a link someone pasted into a chat, where `anon_read` meters people reading the page — on one bucket a link going round a busy server would decide when the game pages start refusing. Own ceiling var (`OG_CARD_VIEW_PER_HOUR`) |
 | `momentum_summary_view` | 600 reads / hr per IP | `GET /v1/games/:id/momentum-summary`. Its own budget: the route is signed-in only and polled, where `anon_read` meters signed-out game reads. A view that starts a summary attempt polls at most 14 times and usually once, and no view polls once the summary is stored. Own ceiling var (`MOMENTUM_SUMMARY_VIEW_PER_HOUR`) |
 | `tournament_link_view` | 600 reads / hr per IP | `GET /v1/games/:id/tournament-link`. Its own budget for the same reason: every game-page render calls it, and sharing let a `/games/*` crawl 429 the tournament pages. Own ceiling var too (`TOURNAMENT_LINK_VIEW_PER_HOUR`) |
 | `global_stats_view` | 600 reads / hr per IP | `GET /v1/stats` and `GET /v1/stats/records`. Per IP even though the endpoint requires a session, matching the other read budgets — the session is the door, this is the throughput. Its own budget rather than a share of `anon_read`: the two never overlap now that `/stats` is signed-in only, and pooling them would still tie `/stats`'s abuse ceiling to the cold-start ceiling, two knobs that want to move independently. One read per page load — two when the Records tab is opened, which fetches its own payload — so 600 is 600 page loads an hour. The records endpoint shares this budget rather than taking its own: it is the same corpus, the same cost on a miss and the same page asking, so a separate ceiling would only let one of the page's two reads starve the other. Own ceiling var (`GLOBAL_STATS_VIEW_PER_HOUR`), retuned like the tournament ones |
@@ -147,6 +147,7 @@ So the default is closed, and applied rather than merely conventional: a respons
 | Endpoint | Directive | Why it is shareable |
 | --- | --- | --- |
 | `GET /v1/games/public-recent` | `public, max-age=300, s-maxage=60` | reads no session |
+| `GET /v1/games/:id/card.png`, `GET /v1/guides/:id/card.png` | `public, max-age=31536000, s-maxage=86400`; the redirect to the canonical URL `public, max-age=3600, s-maxage=3600` | read no session; the query string versions the image, and is in the key |
 | `GET /v1/games/:id` | `public, max-age=3600, s-maxage=60` (non-owner) | two bodies on one URL, separated by `Vary: Cookie, Origin`; the owner's is `private, no-store` |
 | `GET /v1/stats`, `GET /v1/stats/records` | `public, max-age=0, s-maxage=60` | session-gated but viewer-independent — `is_public = 1` is the whole visibility rule |
 | `GET /v1/stats/players` | `public, max-age=300, s-maxage=60` | anonymous; board and window are query parameters |
@@ -480,16 +481,27 @@ The home page's guides panel.
 
 - **Auth:** None, and no session is read.
 - **Response 200:** `{ guides: [{ guide_id, slug, title, excerpt, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }` — at most 6.
-- **Notes:** Featured guides first, newest star first, then the newest by **first** publish, so republishing a guide does not move it to the top. `excerpt` is the first ~180 characters of the published text, without the title or link URLs, cut at a word. Outside every read budget, edge-cached 60s (`s-maxage`), no browser cache. Best-effort: a D1 failure answers an empty list with `private, no-store`, so the failure is not stored for other visitors.
+- **Notes:** Featured guides first, newest star first, then the newest by **first** publish, so republishing a guide does not move it to the top. `excerpt` is the first ~180 characters of the published text, without the title, top-level headings or link URLs, cut at a word. Outside every read budget, edge-cached 60s (`s-maxage`), no browser cache. Best-effort: a D1 failure answers an empty list with `private, no-store`, so the failure is not stored for other visitors.
 
 ### `GET /v1/guides/by-slug/:slug`
 One published guide, as its page renders it.
 
 - **Auth:** None. The session is read only to tell the author apart.
 - **Path:** `slug` — set at first publish from the title and never changed after.
-- **Response 200:** `{ guide: { guide_id, slug, title, doc, published_at, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } } }` — the published slot only.
+- **Response 200:** `{ guide: { guide_id, slug, title, doc, published_at, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } } }` — the published slot only. `published_at` is what the page versions its `og:image` with — see [`GET /v1/guides/:id/card.png`](#get-v1guidesidcardpng).
 - **Errors:** `404 NOT_FOUND` (no such slug, a draft, or taken down).
 - **Notes:** Edge-cached 60s, which is also how long a taken-down or deleted guide can still be served from the edge. The author's own read is `private, no-store` with `Vary: Cookie, Origin`, so a publish shows them the version they just published. `featured` is sent to every viewer, like the screenshot payloads' `featured`, for the site admin's control on the page.
+
+### `GET /v1/guides/:id/card.png`
+The guide's link-preview image — a PNG render of the home panel's guide card. The same route as [`GET /v1/games/:id/card.png`](#get-v1gamesidcardpng) for a guide: the same budget, cache policy and redirect.
+
+- **Auth:** Public. Serves published guides only; a draft, a taken-down guide or an unknown id is `404`.
+- **Path:** `id` (21-char).
+- **Query:** `v` — the guide's `published_at`, which `GET /v1/guides/by-slug/:slug` returns — and `c`, the renderer version (`OG_CARD_VERSION` in `src/lib/og-card.ts`). Every publish moves `published_at`, and a publish is the only way the title can change. The author's display name moves neither, and reaches a stored card only at the next publish.
+- **Response 200:** `image/png`, 1200×630. The title on one line, clipped at the card's edge rather than ellipsised, the author's display name and the first-publish date, under the site's wordmark. No excerpt (it would need line breaking, and the card is built without text widths) and no avatar (resvg makes no network requests).
+- **Response 302:** any other query string redirects to the canonical one, `public, max-age=3600`, as on the game card.
+- **Errors:** `404 NOT_FOUND`, `429 RATE_LIMIT`.
+- **Notes:** Spends the game card's `og_card_view` bucket. Cached `public, max-age=31536000, s-maxage=86400`, so a guide that is taken down or deleted keeps its stored card for up to a day. The takedown and the delete purge the guide's images through the zone's purge API, which does not reach entries in the Worker's cache.
 
 ### `GET /v1/users/:user_id/guides`
 One author's published guides, newest first publish first — the profile **Guides** tab as a visitor sees it. The author's own tab reads [`GET /v1/users/me/guides`](#get-v1usersmeguides), which includes drafts.

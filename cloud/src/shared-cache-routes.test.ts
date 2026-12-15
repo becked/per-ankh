@@ -41,6 +41,9 @@ const REVIEWED: Record<string, string> = {
 	// what they may see; a crawler, the population this route exists for, is
 	// exempt from it anyway.
 	"GET /v1/games/:id/card.png": "no session read",
+	// The guide's link-preview image, the same route on a guide: no session,
+	// and PUBLISHED_WHERE is the whole visibility rule.
+	"GET /v1/guides/:id/card.png": "no session read",
 	// The exception to the rule rather than an instance of it: two bodies on
 	// one URL, separated by `Vary: Cookie, Origin`. The cookie-less key can
 	// only ever hold the stripOnlineIds variant, and the owner's body is
@@ -91,9 +94,9 @@ const REVIEWED: Record<string, string> = {
 // routes a reviewer cleared, and this says no *handler* started serving
 // `public` without one. Counts, not routes, because the mapping isn't 1:1 in
 // either direction: `globalStatsResponse` serves two routes from one site and
-// the guides' `publicHeaders` three, and the card route has two sites of its
-// own — the image, and the redirect that sends a superseded version pair to
-// the canonical URL. Sixteen flags stand on fourteen sites.
+// the guides' `publicHeaders` three, and the two card routes share two sites —
+// the image, and the redirect that sends a superseded version pair to the
+// canonical URL. Seventeen flags stand on fourteen sites.
 const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
 	// handleCreatorVideos.
 	"channels.ts": 1,
@@ -101,7 +104,8 @@ const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
 	"featured.ts": 1,
 	// handlePublicRecentGames, and handleGameDetail's non-owner branch.
 	"games.ts": 2,
-	// handleGameCard — twice: the card itself, and the redirect that sends a
+	// cardResponse and canonicalRedirect, shared by handleGameCard and
+	// handleGuideCard: the card itself, and the redirect that sends a
 	// superseded version pair to the canonical URL.
 	"og-card/handler.ts": 2,
 	// handleFeaturedScreenshots.

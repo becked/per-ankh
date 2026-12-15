@@ -15,6 +15,7 @@ import { nanoid } from "nanoid";
 import { expectErrorCode } from "../../helpers/assertions";
 import { makeUser, type TestUser } from "../../helpers/builders";
 import { seedGame, seedSeats } from "../../helpers/games";
+import { countCardViews, pngSize } from "../../helpers/og-card";
 import { request } from "../../helpers/requests";
 import { CARD_HEIGHT, CARD_WIDTH } from "../../../../src/lib/og-card";
 
@@ -40,15 +41,6 @@ async function seedPoints(
 	)
 		.bind(turns, gameId, playerIndex)
 		.run();
-}
-
-// The PNG signature, then the IHDR width/height — the only two numbers that
-// have to match what buildMeta declares as og:image:width / :height.
-function pngSize(bytes: Uint8Array): { width: number; height: number } {
-	const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-	expect([...bytes.slice(0, 8)]).toEqual(signature);
-	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-	return { width: view.getUint32(16), height: view.getUint32(20) };
 }
 
 async function updatedAt(gameId: string): Promise<string> {
@@ -252,10 +244,3 @@ describe("GET /v1/games/:id/card.png", () => {
 		expect(await countCardViews()).toBe(before + 1);
 	});
 });
-
-async function countCardViews(): Promise<number> {
-	const row = await env.SHARE_DB.prepare(
-		`SELECT COUNT(*) AS n FROM events WHERE event_type = 'og_card_view'`,
-	).first<{ n: number }>();
-	return row?.n ?? 0;
-}
