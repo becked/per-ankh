@@ -1118,19 +1118,29 @@ Standard authorization-code OAuth 2.0. Discord is the right primary for Per-Ankh
       ...
     }
 
-12. Worker stores the avatar hash in D1 (URL is constructed at read time).
+12. The avatar hash is stored on the user row in step 14 (URL is constructed
+    at read time).
     Display URL form:
       https://cdn.discordapp.com/avatars/<id>/<avatar>.png         // custom
       https://cdn.discordapp.com/embed/avatars/<(id >> 22) % 6>.png // default
     Storing the hash rather than a fully-formed URL keeps avatars fresh
     across Discord-side changes without re-running OAuth.
 
-13. Creates/updates user in D1 (display_name = global_name ?? username).
-14. Creates session in KV (30-day TTL).
-15. Clears the oauth_pending cookie and returns Set-Cookie: session=...
+13. If DISCORD_GUILD_ID and the DISCORD_BOT_TOKEN secret are both set,
+    Worker checks Old World Discord membership with the bot token:
+      GET https://discord.com/api/guilds/<DISCORD_GUILD_ID>/members/<id>
+        Authorization: Bot <DISCORD_BOT_TOKEN>
+    200 continues. 404 with code 10007 refuses with 403 NOT_GUILD_MEMBER.
+    Any other answer, or a lookup that does not answer, refuses with
+    502 GUILD_CHECK_FAILED. Both refusals come before step 14, so a refused
+    visitor leaves no user row.
+
+14. Creates/updates user in D1 (display_name = global_name ?? username).
+15. Creates session in KV (30-day TTL).
+16. Clears the oauth_pending cookie and returns Set-Cookie: session=...
 ```
 
-The access token is discarded after step 13 — Per-Ankh only needs identity, not ongoing Discord API access. Session lifetime is independent of Discord's token expiry.
+The access token is discarded after step 14 — Per-Ankh only needs identity, not ongoing Discord API access. Session lifetime is independent of Discord's token expiry.
 
 ### Session Management
 

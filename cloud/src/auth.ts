@@ -8,7 +8,9 @@
 //   POST /v1/auth/discord/callback
 //     SvelteKit page passes back code + state. Worker validates state
 //     matches the KV entry referenced by the cookie (single-use), exchanges
-//     code for token, fetches user, upserts D1 user row, creates session.
+//     code for token, fetches user, checks Old World Discord membership when
+//     the gate is configured (discord-guild.ts), upserts D1 user row, creates
+//     session.
 //
 //   GET  /v1/auth/me        → return current user info (401 if no session)
 //   POST /v1/auth/logout    → delete session + clear cookie
