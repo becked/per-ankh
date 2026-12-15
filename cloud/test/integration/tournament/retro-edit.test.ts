@@ -6,8 +6,8 @@
 //   regression: downstream-block, cross-tournament 404, status transitions.
 //   #488 a championship edit and the match it feeds: deleted while pending,
 //        refused once reported, never blocked by later rounds alone.
-//   #506 a match after round 1 lists the better seed first, so the edited
-//        match's winner can sit in either seat of the match it feeds.
+//   #506 a match after round 1 lists the better seed first. The edited
+//        match's winner can then sit in either seat of the match it feeds.
 
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";

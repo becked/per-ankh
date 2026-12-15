@@ -704,8 +704,8 @@ describe("admin observer upload to a reported championship match (#488)", () => 
 		]);
 	});
 
-	// Quarterfinal 1 won by seed 8, who sits in seat B of semifinal 1 because
-	// seed 4 is the better seed (#506). The upload keeps that winner.
+	// Seed 8 wins quarterfinal 1. Seed 4 is the better seed, so seed 8 sits in
+	// seat B of semifinal 1 (#506). The upload keeps that winner.
 	it("accepts an upload that keeps a winner seated in seat B of a reported fed match", async () => {
 		const { t, qf1, sf1 } = await makeChampionshipAtSemifinal1("b");
 		expect(sf1.slot_b_id).toBe(qf1.slot_b_id);

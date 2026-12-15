@@ -19,8 +19,8 @@
 // Every match lists the better seed first: seat A holds the lower
 // championship_seed number. The player in seat B chooses nation pick order or
 // turn order, so the pick choice goes to the worse seed. Round 1 gets this
-// order from standardBracketPairs. Later rounds sort each pair by seed,
-// because bracket position does not decide it: the winner of an odd-numbered
+// order from standardBracketPairs. Later rounds sort each pair by seed.
+// Bracket position does not decide the order: the winner of an odd-numbered
 // match can hold the higher seed number of the two.
 
 import type { Phase } from "./types";

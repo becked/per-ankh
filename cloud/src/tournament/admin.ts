@@ -3796,10 +3796,10 @@ const championshipMatchAtSql = (
 	   AND fr.round_number = ${roundNumberParam} AND f.match_index = ${matchIndexParam}`;
 
 // An edit to the winner of a championship match, and the match it feeds.
-// The fed match was derived from this match's old winner, so an edit that
-// leaves the new winner out of it has to deal with it. Two writers follow
-// this: handleRetroEditMatch, and linkTournamentMatch (games.ts) when an admin
-// uploads a save to a match already reported.
+// The fed match was derived from this match's old winner. An edit that
+// leaves the new winner out of the fed match has to deal with that match.
+// Two writers follow this: handleRetroEditMatch, and linkTournamentMatch
+// (games.ts) when an admin uploads a save to a match already reported.
 //   - The fed match is reported: the edit is refused.
 //   - It is pending: it is deleted in the same batch as the edit, and
 //     advanceChampionship creates it again once both its feeders are
@@ -3810,11 +3810,10 @@ const championshipMatchAtSql = (
 // One level is enough: a pending match has no winner, so nothing after it was
 // derived from it.
 //
-// The new winner can be in either seat of the fed match, because seats go by
-// championship seed (readyChampionshipMatches), not by which feeder a winner
-// came from. Checking both seats is still exact: the other seat holds the
-// other feeder's winner, who comes from a different part of the bracket and
-// so is never a player in this match.
+// The new winner can be in either seat of the fed match. Seats go by
+// championship seed (readyChampionshipMatches). Checking both seats is still
+// exact: the other seat holds the other feeder's winner, who comes from a
+// different part of the bracket and so is never a player in this match.
 //
 // Every check compares the fed match's seats with the new winner rather than
 // the old winner with the new one, so a fed match left behind by an edit made

@@ -471,8 +471,8 @@ export async function reportChampionshipMatch(
 // An 8-player championship with quarterfinals 1 (seed 1 v 8) and 2 (seed 4 v
 // 5) decided, so semifinal 1 exists and is pending. Quarterfinal 2 is won by
 // slot_a (seed 4). Quarterfinal 1 is won by slot_a (seed 1), or by slot_b
-// (seed 8) when qf1WonBy is "b"; seed 4 then takes semifinal 1's seat A and
-// quarterfinal 1's winner seat B. qf1 and qf2 are the rows as they were
+// (seed 8) when qf1WonBy is "b". Seed 4 then takes semifinal 1's seat A, and
+// quarterfinal 1's winner takes seat B. qf1 and qf2 are the rows as they were
 // before their reports.
 export async function makeChampionshipAtSemifinal1(
 	qf1WonBy: "a" | "b" = "a",
