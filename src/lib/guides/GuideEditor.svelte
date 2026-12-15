@@ -65,7 +65,7 @@
 	} from "./content";
 	import { GUIDE_FRAME_CLASS, GUIDE_PAGE_CLASS } from "./classes";
 	import { guideSchemaExtensions, tableAround } from "./editor-extensions";
-	import { flattenPasted } from "./paste";
+	import { cellSlice, flattenPastedTables, holdsLeafBlock } from "./paste";
 
 	// `guidesHref` is the author's Guides tab. A draft's line links to it, and
 	// a deleted guide leaves them there.
@@ -116,8 +116,8 @@
 
 	let host: HTMLDivElement;
 	let editor: Editor | null = null;
-	// Where a drop of HTML lands, for transformPastedHTML. A drop goes where
-	// the pointer is, not where the cursor is. A paste clears it.
+	// Where a drop lands, for transformPasted. A drop goes where the pointer
+	// is, not where the cursor is. A paste clears it.
 	let dropAt: number | null = null;
 
 	// The document as of the last edit, kept so a save that runs after the
@@ -546,13 +546,28 @@
 				attributes: {
 					class: `guide-prose min-h-[40vh] ${GUIDE_PAGE_CLASS} focus:outline-none`,
 				},
-				// ProseMirror reads dropped HTML through transformPastedHTML
-				// right after these handlers run.
+				// ProseMirror reads a drop through transformPasted right after
+				// these handlers run.
 				handleDOMEvents: {
 					drop: (view, event) => {
 						dropAt =
 							view.posAtCoords({ left: event.clientX, top: event.clientY })
 								?.pos ?? null;
+						// Content moved within the guide into a cell becomes its text
+						// (transformPasted below). An image or a divider in it would
+						// be lost, so that drop is refused, and nothing moves.
+						const dragged = view.dragging?.slice;
+						if (
+							dropAt != null &&
+							dragged != null &&
+							(dragged.openStart > 0 || dragged.openEnd > 0) &&
+							tableAround(view.state.doc.resolve(dropAt)) != null &&
+							holdsLeafBlock(dragged)
+						) {
+							dropAt = null;
+							event.preventDefault();
+							return true;
+						}
 						return false;
 					},
 					paste: () => {
@@ -562,15 +577,23 @@
 				},
 				// Pasted <img> tags point at other hosts, which a save refuses.
 				// Images come in as files instead, through the handler above.
-				// A pasted table becomes a guide's plain grid, and a block pasted
-				// into a cell becomes lines of the cell (./paste.ts).
-				transformPastedHTML: (html, view) => {
-					const at = dropAt ?? view.state.selection.from;
+				// A pasted table becomes a guide's plain grid (./paste.ts).
+				transformPastedHTML: (html) =>
+					flattenPastedTables(html.replace(/<img\b[^>]*>/gi, "")),
+				// A paste or a drop into a cell becomes text that fits the cell
+				// (cellSlice in ./paste.ts). ProseMirror places a closed slice
+				// that is dropped: in the cell when it fits, and beside the table
+				// when it doesn't. Only an open one splits the table, so a closed
+				// drop is left as it is.
+				transformPasted: (slice, view) => {
+					const at = dropAt;
 					dropAt = null;
-					return flattenPasted(
-						html.replace(/<img\b[^>]*>/gi, ""),
-						tableAround(view.state.doc.resolve(at)) != null,
-					);
+					const place = view.state.doc.resolve(at ?? view.state.selection.from);
+					if (tableAround(place) == null) return slice;
+					if (at != null && slice.openStart === 0 && slice.openEnd === 0) {
+						return slice;
+					}
+					return cellSlice(slice, view.state.schema);
 				},
 			},
 			onCreate: ({ editor: ed }) => {

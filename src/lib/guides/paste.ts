@@ -1,7 +1,9 @@
-// Pasted HTML, rewritten before ProseMirror parses it: a pasted table into
-// the grid a guide's table is (content.ts), and a paste into a cell into
-// paragraphs. Browser only: it uses DOMParser, and only the editor imports
-// it.
+// What a paste or a drop puts in a guide, made to fit its tables. Only the
+// editor imports this file.
+//
+// flattenPastedTables rewrites a pasted table into the grid a guide's table
+// is (content.ts) before ProseMirror parses it. It is browser only, since it
+// uses DOMParser.
 //
 // A table copied from a web page or a spreadsheet can merge cells, and can
 // hold lists, quotes, headings or another table in a cell. ProseMirror keeps
@@ -20,19 +22,21 @@
 // A caption needs nothing: ProseMirror already puts it before the table as a
 // paragraph.
 //
-// Pasted into a cell, a list, quote, heading or rule outside a pasted table
-// also becomes paragraphs of the cell. Left as it is, it splits the table in
-// two. A pasted table stays whole, so prosemirror-tables can paste its cells
-// into the grid.
+// cellSlice rewrites a paste or a drop into a cell, after ProseMirror has
+// read it.
 
-// The tags that parse as a guide block a cell cannot hold, other than a
-// table's own.
-const BLOCK_SELECTOR = "ul, ol, li, blockquote, h2, h3, hr";
+import {
+	Fragment,
+	Slice,
+	type Node as PMNode,
+	type Schema,
+} from "@tiptap/pm/model";
 
-// The tags in a pasted cell that parse as a guide node a cell cannot hold.
-// Left as they are, an <hr> would split the table in two, and the rest would
-// move their text out of the table.
-const CELL_BLOCK_SELECTOR = `${BLOCK_SELECTOR}, table, thead, tbody, tfoot, tr, td, th`;
+// The tags in a cell that parse as a guide node a cell cannot hold. Left as
+// they are, an <hr> would split the table in two, and the rest would move
+// their text out of the table.
+const CELL_BLOCK_SELECTOR =
+	"ul, ol, li, blockquote, h2, h3, hr, table, thead, tbody, tfoot, tr, td, th";
 
 function toDiv(el: Element): void {
 	const div = el.ownerDocument.createElement("div");
@@ -94,9 +98,8 @@ function unmerge(table: HTMLTableElement): void {
 	}
 }
 
-// `intoCell` is whether the paste or drop lands in a table cell.
-export function flattenPasted(html: string, intoCell: boolean): string {
-	if (!intoCell && !/<table\b/i.test(html)) return html;
+export function flattenPastedTables(html: string): string {
+	if (!/<table\b/i.test(html)) return html;
 	const doc = new DOMParser().parseFromString(html, "text/html");
 	const tables = Array.from(doc.body.querySelectorAll("table")).filter(
 		(table) => table.parentElement?.closest("table") == null,
@@ -109,8 +112,76 @@ export function flattenPasted(html: string, intoCell: boolean): string {
 			}
 		}
 	}
-	// The blocks inside pasted cells are <div>s by now, so these are the ones
-	// outside a pasted table.
-	if (intoCell) doc.body.querySelectorAll(BLOCK_SELECTOR).forEach(toDiv);
 	return doc.body.innerHTML;
+}
+
+// 1 when the slice's first or last textblock is open, so that it joins the
+// paragraph at the cursor, as a paste of plain text does. Otherwise 0.
+function textblockOpen(
+	edge: PMNode | null,
+	open: number,
+	side: "first" | "last",
+): number {
+	let node = edge;
+	for (let depth = 1; node != null && depth <= open; depth++) {
+		if (node.isTextblock) return 1;
+		node = side === "first" ? node.firstChild : node.lastChild;
+	}
+	return 0;
+}
+
+// Whether the slice holds an image or a divider. Neither has text for
+// cellSlice to keep.
+export function holdsLeafBlock(slice: Slice): boolean {
+	let found = false;
+	slice.content.descendants((node) => {
+		if (node.isBlock && node.isLeaf) found = true;
+		return !found;
+	});
+	return found;
+}
+
+// What a paste or a drop into a cell puts there. A cell holds text only, and
+// anything else splits the table in two.
+//
+// A table and nothing else stays as it is: prosemirror-tables pastes its
+// cells into the grid from the cursor. Empty paragraphs around it don't
+// count, so a table copied from a guide with the line above or below it
+// still fills the grid.
+//
+// Anything else becomes its text. Each paragraph, heading and cell in it
+// becomes a paragraph of the cell. A divider or an image has no text, so
+// nothing goes in for it.
+export function cellSlice(slice: Slice, schema: Schema): Slice {
+	const { paragraph } = schema.nodes;
+	const nodes: PMNode[] = [];
+	slice.content.forEach((node) => nodes.push(node));
+	const blank = (node: PMNode) =>
+		node.type === paragraph && node.content.size === 0;
+	let first = 0;
+	let end = nodes.length;
+	while (first < end && blank(nodes[first])) first++;
+	while (end > first && blank(nodes[end - 1])) end--;
+	if (end - first === 1 && nodes[first].type.name === "table") {
+		return new Slice(
+			Fragment.from(nodes[first]),
+			first === 0 ? slice.openStart : 0,
+			end === nodes.length ? slice.openEnd : 0,
+		);
+	}
+
+	const lines: PMNode[] = [];
+	slice.content.descendants((node) => {
+		if (!node.isTextblock) return true;
+		lines.push(
+			node.type === paragraph ? node : paragraph.create(null, node.content),
+		);
+		return false;
+	});
+	if (lines.length === 0) return Slice.empty;
+	return new Slice(
+		Fragment.from(lines),
+		textblockOpen(slice.content.firstChild, slice.openStart, "first"),
+		textblockOpen(slice.content.lastChild, slice.openEnd, "last"),
+	);
 }

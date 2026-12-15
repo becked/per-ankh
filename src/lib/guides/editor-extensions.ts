@@ -47,7 +47,7 @@ const GuideHorizontalRule = HorizontalRule.extend({
 // from pasted HTML. A guide has no control for either and the save drops
 // both, so a pasted one would show only until the next reload: neither is
 // read. Merged cells are split before a paste is parsed
-// (flattenPasted in ./paste.ts), and no command here merges them.
+// (flattenPastedTables in ./paste.ts), and no command here merges them.
 //
 // There is no header cell node, since the first row is the header. A pasted
 // <th> is read as a cell, by the same rules as a <td>.
