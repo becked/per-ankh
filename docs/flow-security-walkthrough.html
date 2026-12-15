@@ -574,7 +574,7 @@ flowchart LR
 						</tr>
 						<tr>
 							<td><strong>Discord OAuth</strong></td>
-							<td>Authenticate the user, enforce its own <code>redirect_uri</code> allowlist, return signed identity claims, mint single-use authorization codes.</td>
+							<td>Authenticate the user, enforce its own <code>redirect_uri</code> allowlist, return signed identity claims, mint single-use authorization codes, and answer the bot-token member lookup for the Old World server truthfully when the gate is configured.</td>
 							<td>Be the only authorization gate — the Worker re-checks the username allowlist locally on every login and every <code>/v1/auth/me</code>.</td>
 						</tr>
 					</tbody>
@@ -770,7 +770,8 @@ flowchart LR
 					<div class="legend-item">
 						<span class="label">Secrets</span>
 						<span class="desc">
-							<code>DISCORD_CLIENT_SECRET</code> and
+							<code>DISCORD_CLIENT_SECRET</code>,
+							<code>DISCORD_BOT_TOKEN</code> and
 							<code>ALLOWED_DISCORD_USERNAMES</code> set via
 							<code>wrangler secret put</code> only. Never in
 							<code>wrangler.toml</code>, never in
@@ -842,7 +843,8 @@ flowchart LR
 						<div class="v">
 							<code>src/routes/login/+page.svelte</code> &middot;
 							<code>src/routes/auth/callback/+page.svelte</code> &middot;
-							<code>cloud/src/auth.ts:174-515</code>
+							<code>cloud/src/auth.ts:174-515</code> &middot;
+							<code>cloud/src/discord-guild.ts</code>
 						</div>
 						<div class="k">Trigger</div>
 						<div class="v">User clicks "Login with Discord" on <code>/login</code>.</div>
@@ -873,11 +875,12 @@ sequenceDiagram
     D-->>API: 200 {access_token}
     API->>D: GET /users/@me Bearer access_token
     D-->>API: 200 {id, username, email}
-    API->>API: parseAllowedUsernames() fail-closed<br/>lowercase(username) in set?
-    alt rejected
-        API->>D1: INSERT events login_denied<br/>{discord_id, username}
-        API-->>B: 403 NOT_AUTHORIZED
-    else allowed
+    API->>D: GET /guilds/{guild}/members/{id}<br/>Authorization: Bot token<br/>(only when the gate is configured)
+    alt not a member (404 / 10007)
+        API-->>B: 403 NOT_GUILD_MEMBER
+    else any other answer, or none
+        API-->>B: 502 GUILD_CHECK_FAILED
+    else member (200), or gate off
         API->>D1: INSERT users ON CONFLICT(discord_id)<br/>RETURNING user_id
         API->>D1: INSERT OR IGNORE collections (Personal)
         API->>API: token := nanoid(32)
@@ -898,19 +901,19 @@ sequenceDiagram
 						<li><strong>9-11.</strong> Callback reads the KV entry and <strong>deletes it before doing anything else.</strong> A leaked code can't be replayed because the corresponding state has already evaporated.</li>
 						<li><strong>12.</strong> State comparison is timing-safe via <code>crypto.subtle.timingSafeEqual</code>. <code>redirect_uri</code> match is plain equality (not a secret).</li>
 						<li><strong>13-16.</strong> Token exchange uses the stored verifier — PKCE prevents code-interception even if the redirect chain were tampered with. Discord profile fetched with the access token; the token is never stored or returned to the client.</li>
-						<li><strong>17.</strong> Username allowlist re-checked here (and again at every <code>/v1/auth/me</code> — F2 step 5). Empty / unset secret fails closed.</li>
+						<li><strong>17.</strong> Old World Discord membership is checked with the application's bot token (<code>cloud/src/discord-guild.ts</code>). The check runs only when <code>DISCORD_GUILD_ID</code> and the <code>DISCORD_BOT_TOKEN</code> secret are both set; without the token anyone signs in. A non-member (404 / 10007) gets <code>403 NOT_GUILD_MEMBER</code>. Any other answer, or a lookup that does not answer, gets <code>502 GUILD_CHECK_FAILED</code>. Both refuse before the upsert, so a refused visitor leaves no user row.</li>
 						<li><strong>18-22.</strong> User row upserted (<code>ON CONFLICT(discord_id)</code> so the same Discord user always maps to the same <code>user_id</code>). Personal collection seeded once. Session token minted, KV write before the cookie response.</li>
 						<li><strong>23.</strong> Worker returns the server-validated <code>next</code>; client re-runs <code>safeNext()</code> as belt-and-suspenders in case an older <code>OAuthPending</code> shape lacks the field.</li>
 					</ol>
 
 					<div class="boundary-note">
 						<strong>Trust transitions:</strong>
-						(a) Browser → Worker at step 2 — Worker treats <code>redirect_uri</code> and <code>next</code> as untrusted strings, stores them only after <code>safeNext()</code> applies. (b) Worker → Discord at step 13 — Worker presents only public client_id + server-held client_secret + PKCE verifier; access token never round-trips to the client. (c) Discord → Worker at steps 14, 16 — Worker treats the profile as identity claims to be re-checked against the local allowlist before any session is minted.
+						(a) Browser → Worker at step 2 — Worker treats <code>redirect_uri</code> and <code>next</code> as untrusted strings, stores them only after <code>safeNext()</code> applies. (b) Worker → Discord at step 13 — Worker presents only public client_id + server-held client_secret + PKCE verifier; access token never round-trips to the client. (c) Discord → Worker at steps 14, 16 — Worker treats the profile as identity claims. (d) Worker → Discord → Worker at step 17, only when the gate is configured — Worker presents the server-held bot token, and Discord's member answer decides admission before any session is minted.
 					</div>
 
 					<div class="fail-note">
 						<strong>If the state check (step 12) is bypassed:</strong> an attacker can complete the OAuth callback for a victim using a code they obtained out-of-band, hijacking the session that gets minted. The KV delete-on-read makes this a single-shot attack; the timing-safe compare prevents oracle attacks.<br/>
-						<strong>If the allowlist check (step 17) is bypassed:</strong> any Discord user becomes an authenticated app user. The check is the entire beta gate.
+						<strong>If the membership check (step 17) is bypassed:</strong> any Discord user becomes an authenticated app user. The check is the only gate on who can sign in.
 					</div>
 				</article>
 
