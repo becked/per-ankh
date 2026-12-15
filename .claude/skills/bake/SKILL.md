@@ -181,10 +181,13 @@ npm run bake:dynasty-traits    # dynasty-traits.ts (src/ AND cloud/src/; the tra
                                # ties to a historical ruler) + leader-traits.ts (frontend only)
 npm run bake:theology-tiers    # theology-tiers.ts (src/ AND cloud/src/; each theology's tier)
 npm run bake:card-fonts        # cloud/src/generated/card-fonts.ts — the two static Inter
-                               # instances the link-preview card's rasterizer needs, from
-                               # static/fonts/InterVariable-latin-opsz.woff2. The ONE baker
-                               # whose source is neither Reference/XML nor pinacotheca, so
-                               # it runs on any checkout; see "Re-bake when" for its trigger
+                               # instances the link-preview cards' rasterizer needs, from
+                               # static/fonts/InterVariable-latin-opsz.woff2, plus the guide
+                               # card's wordmark: the 𓉑 outline from
+                               # NotoSansEgyptianHieroglyphs-Regular.woff2 and the advances
+                               # of "𓉑 Per Ankh". The ONE baker whose source is neither
+                               # Reference/XML nor pinacotheca, so it runs on any checkout;
+                               # see "Re-bake when" for its trigger
 ```
 
 Not a table baker at all — `bake:challenge-mirror` regenerates the Worker's copy of the challenge scorer from the frontend source, the way `bake:momentum -- --mirror-only` does for momentum. It reads no XML, and it is in `bake:all`, so a full bake leaves no mirror stale; `cloud/src/challenges/mirror.test.ts` fails when an on-disk mirror isn't what the transform produces:
@@ -233,7 +236,7 @@ Hashed paths get `Cache-Control: immutable, max-age=1y` via `_headers` at the re
 
 - Pinacotheca ships refreshed renders.
 - `Reference/XML/` is refreshed against a current Old World install (picks up new DLC `zType`s, nation aliases, and tech display-name changes).
-- `static/fonts/InterVariable-latin-opsz.woff2` changes — `npm run bake:card-fonts` alone, and only then. Neither trigger above touches it, which is why it sits outside `bake:all`: a full bake could never make it produce a different file. What goes stale if it is forgotten is the face the link-preview card renders in, which would then be the old Inter while the site is on the new one.
+- `static/fonts/InterVariable-latin-opsz.woff2` or `static/fonts/NotoSansEgyptianHieroglyphs-Regular.woff2` changes — `npm run bake:card-fonts` alone, and only then. Neither trigger above touches them, which is why it sits outside `bake:all`: a full bake could never make it produce a different file. What goes stale if it is forgotten is the face the link-preview cards render in, which would then be the old Inter while the site is on the new one, and the guide card's wordmark glyph and the width of its orange rule.
 
 `zType`s present in saves but absent from `Reference/XML/` silently won't render until Reference is updated. The bake logs any `zType → zIconName` whose target is missing and falls those `zType`s back to a generic city sprite.
 
