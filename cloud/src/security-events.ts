@@ -199,9 +199,17 @@ export function emitSecurityEvent(
 				? request.headers.get("CF-Connecting-IP")
 				: null;
 
-		const meta = resolved.rawPath
-			? JSON.stringify({ raw_path: resolved.rawPath })
-			: null;
+		// The request's error code rides along for every reason, so a row can
+		// tell a handler's coded 5xx (SAVE_UNREADABLE) from an unhandled throw
+		// on the same route: the safety-net 500 is the one 5xx built without
+		// errorResponse, so it is the one that carries none. Codes are a fixed
+		// vocabulary set in code, never request data. Skiff stores `meta` as
+		// opaque text inside its raw row, so a new key changes nothing there.
+		const metaFields: { raw_path?: string; error_code?: string } = {};
+		if (resolved.rawPath) metaFields.raw_path = resolved.rawPath;
+		if (log.error_code) metaFields.error_code = log.error_code;
+		const meta =
+			Object.keys(metaFields).length > 0 ? JSON.stringify(metaFields) : null;
 
 		ctx.waitUntil(
 			insertSecurityEvent(env.SECURITY_DB, {

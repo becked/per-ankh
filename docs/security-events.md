@@ -71,6 +71,15 @@ no declared pattern, so the tee synthesizes a coarse one (`<METHOD> /v1/admin/*`
 `<METHOD> /v1/auth/dev/login`) and puts the **truncated raw path (≤128 chars) in
 `meta.raw_path`** for triage. The raw path never appears in `route`.
 
+## `meta`
+
+A JSON object with up to two keys, or `NULL` when neither applies:
+
+- `raw_path`: the truncated raw path of an unmatched request (above).
+- `error_code`: the `code` the response carried, for any reason. `errorResponse` (`cloud/src/util.ts`) puts it on the log context, and every call of it passes one. The safety-net 500 in the fetch envelope is the one 5xx built without it, so a 5xx row with no `error_code` is an unhandled throw. Rows written before the key was added (issue #461) have none either. Codes are a fixed vocabulary set in code, never request data.
+
+Skiff does not parse `meta`. Its drain (`normalize_app_events`) builds its event from the other columns and keeps the raw row, `meta` included, as opaque JSON text. A new key needs nothing on its side. This was checked against Skiff's source when `error_code` was added.
+
 ## `actor_ip`
 
 Populated from `CF-Connecting-IP` when the request traversed Cloudflare's edge (`CF-RAY` present) **or** proved it came from our SSR Worker with `SSR_TRUSTED_KEY` — the same trust rule as `getClientIp`. `NULL` otherwise.
@@ -92,7 +101,7 @@ Local-dev rows are null for the browser's own API calls (no edge, nothing forwar
 | `reason` | TEXT NOT NULL | from the vocabulary above |
 | `actor_ip` | TEXT | NULL when off-edge |
 | `request_id` | TEXT NOT NULL | correlates to the access-log line |
-| `meta` | TEXT | small JSON, optional (e.g. `{"raw_path": …}`) |
+| `meta` | TEXT | small JSON, optional (see [`meta`](#meta)) |
 
 There's an index on `ts` for the retention sweep. The cursor drain rides the `id`
 PK.
