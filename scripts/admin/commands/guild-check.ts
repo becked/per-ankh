@@ -11,15 +11,16 @@
 //
 // Inputs, by the split purge.ts documents: the guild id is committed config,
 // read per target out of the environment table; the bot token is a credential,
-// read from the process environment (and from cloud/.dev.vars on --local).
-// Nothing here needs the Worker to hold the token, so the count can be taken
-// before the secret is set and the gate goes live.
+// read from the process environment only. Not from cloud/.dev.vars on --local:
+// `./per-ankh dev` loads that file, and the top-level vars set a guild id, so a
+// token written there would switch the gate on for local sign-in. Nothing here
+// needs the Worker to hold the token, so the count can be taken before the
+// secret is set and the gate goes live.
 
 import { err, info, warn } from "../../lib/format";
 import { type CommandOpts, printJson } from "../../lib/cli";
-import { DEV_VARS_PATH, readDotVars } from "../../lib/dotvars";
 import { getEnv } from "../../lib/environments";
-import { d1Query, getTarget, isLocal } from "../wrangler";
+import { d1Query, getTarget } from "../wrangler";
 // cloud/ is a CJS package while scripts/ runs as ESM, so named exports surface
 // only through the default-interop object (as in ./channels.ts).
 import discordGuild from "../../../cloud/src/discord-guild";
@@ -35,17 +36,6 @@ const BOT_TOKEN_ENV = "DISCORD_BOT_TOKEN";
 // leaves room for a sign-in arriving while this runs.
 const REQUEST_INTERVAL_MS = 250;
 const MAX_RATE_LIMIT_RETRIES = 3;
-
-function resolveBotToken(): string | null {
-	const fromEnv = process.env[BOT_TOKEN_ENV];
-	if (fromEnv) return fromEnv;
-	// Local only, for the reason resolveAdminCliToken (worker-sweep.ts) gives.
-	if (isLocal()) {
-		const fromDotVars = readDotVars(DEV_VARS_PATH)[BOT_TOKEN_ENV];
-		if (fromDotVars) return fromDotVars;
-	}
-	return null;
-}
 
 function sleep(ms: number): Promise<void> {
 	return new Promise((r) => setTimeout(r, ms));
@@ -78,13 +68,12 @@ interface Tally {
 }
 
 export async function run(_args: string[], opts: CommandOpts): Promise<void> {
-	const botToken = resolveBotToken();
+	const botToken = process.env[BOT_TOKEN_ENV];
 	if (!botToken) {
 		err(
 			`${BOT_TOKEN_ENV} is not set. Export the bot token of this ` +
 				`environment's Discord application:\n` +
-				`  export ${BOT_TOKEN_ENV}=…` +
-				(isLocal() ? `\n  or put it in cloud/.dev.vars.` : ""),
+				`  export ${BOT_TOKEN_ENV}=…`,
 		);
 		process.exitCode = 1;
 		return;

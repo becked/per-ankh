@@ -8,11 +8,7 @@ The provisioning, smoke-test, monitoring and staging reference for https://per-a
 
 ## 1. Status
 
-- Sign-up is open to anyone who completes Discord OAuth — there is no
-  invite-code or allowlist gate on account creation. (A shared `INVITE_CODE`
-  passphrase gated sign-up before launch and was removed at release.) Abuse is
-  bounded downstream by the per-user/per-IP/global upload rate limits plus
-  Discord's own anti-abuse.
+- Sign-in is limited to members of the Old World Discord server when `DISCORD_GUILD_ID` and the `DISCORD_BOT_TOKEN` secret are both set (issue #486, `cloud/src/discord-guild.ts`). An environment without the token signs in anyone who completes Discord OAuth. There is no invite-code or allowlist gate on account creation. (A shared `INVITE_CODE` passphrase gated sign-up before launch and was removed at release.) Abuse is bounded downstream by the per-user/per-IP/global upload rate limits plus Discord's own anti-abuse.
 - **The tournament feature is public.** Anonymous visitors can browse
   tournaments and view standings/brackets/matches; any logged-in user can
   sign up, report matches, and act as a granted admin. The
@@ -77,6 +73,12 @@ It is checked, though. Leaving it unset costs nothing at deploy time and everyth
 ```bash
 openssl rand -base64 32
 (cd cloud && npx wrangler secret put ADMIN_CLI_TOKEN)
+```
+
+**`DISCORD_BOT_TOKEN`** switches on the Old World Discord gate (issue #486). It is the bot token of this environment's Discord application. When it and the committed `DISCORD_GUILD_ID` var are both set, the callback signs in only members of that server (`cloud/src/discord-guild.ts`). No preflight requires it, so a Worker without it deploys and signs anyone in. The bot must already be in the server, or every sign-in fails with `GUILD_CHECK_FAILED`. Before setting it, `DISCORD_BOT_TOKEN=… ./per-ankh admin guild-check` counts the existing users who will be refused at their next sign-in.
+
+```bash
+(cd cloud && npx wrangler secret put DISCORD_BOT_TOKEN)
 ```
 
 ### 3.3. Discord OAuth app
@@ -526,6 +528,7 @@ All commands from `cloud/` unless noted. Each authenticates via `wrangler login`
    npx wrangler secret put ADMIN_DISCORD_ID --env staging   # optional: staging site-admin
    npx wrangler secret put ADMIN_CLI_TOKEN --env staging    # optional: reparse-all / reindex-all sweeps (needs ADMIN_DISCORD_ID too)
    npx wrangler secret put SSR_TRUSTED_KEY --env staging    # same value on both staging Workers
+   npx wrangler secret put DISCORD_BOT_TOKEN --env staging  # the staging bot's token; switches on the Discord gate (see §3.2)
    ```
 
    `SSR_TRUSTED_KEY` also goes on the staging *frontend* Worker

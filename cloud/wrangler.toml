@@ -575,6 +575,12 @@ ALLOWED_ORIGINS = "https://per-ankh.app,http://localhost:1420"
 DISCORD_CLIENT_ID = "1500901451034263604"
 # DISCORD_CLIENT_SECRET is set out-of-band:
 #   npx wrangler secret put DISCORD_CLIENT_SECRET
+# CLOUDFLARE_PURGE_TOKEN is the other required secret (`secrets.required`
+# checks both), a Cache Purge token scoped to the per-ankh.app zone. It clears
+# a deleted or hidden screenshot from the edge, which nothing else can do, and
+# must be set in BOTH environments:
+#   npx wrangler secret put CLOUDFLARE_PURGE_TOKEN
+#   npx wrangler secret put CLOUDFLARE_PURGE_TOKEN --env staging
 # Old World Discord server (issue #486). Only its members can sign in: the
 # callback looks the user up with the application's bot token
 # (cloud/src/discord-guild.ts). The gate is on only when this AND the
@@ -588,12 +594,6 @@ DISCORD_GUILD_ID = "703016545953251379"
 # out-of-band per environment (the staging app has its own bot):
 #   npx wrangler secret put DISCORD_BOT_TOKEN
 #   npx wrangler secret put DISCORD_BOT_TOKEN --env staging
-# CLOUDFLARE_PURGE_TOKEN is the other required secret (`secrets.required`
-# checks both), a Cache Purge token scoped to the per-ankh.app zone. It clears
-# a deleted or hidden screenshot from the edge, which nothing else can do, and
-# must be set in BOTH environments:
-#   npx wrangler secret put CLOUDFLARE_PURGE_TOKEN
-#   npx wrangler secret put CLOUDFLARE_PURGE_TOKEN --env staging
 # YOUTUBE_API_KEY (also a secret, set out-of-band) has two uses, both in
 # cloud/src/video/youtube.ts: resolving an @handle / legacy /user/ channel URL
 # to its channel id when a user links a YouTube channel, and correcting the
@@ -658,7 +658,9 @@ SESSION_COOKIE_NAME = "session"
 #
 # Secrets are per-environment: DISCORD_CLIENT_SECRET and CLOUDFLARE_PURGE_TOKEN
 # (and optionally ADMIN_DISCORD_ID) must be set with
-# `wrangler secret put <NAME> --env staging`.
+# `wrangler secret put <NAME> --env staging`. DISCORD_BOT_TOKEN, the staging
+# bot's token, is what switches on the Discord gate for the test server below;
+# without it staging signs anyone in.
 # ─────────────────────────────────────────────────────────────────────────────
 [env.staging]
 routes = [{ pattern = "api-staging.per-ankh.app", custom_domain = true }]

@@ -1163,7 +1163,7 @@ To add Steam, GOG, Epic, or Google OAuth later:
 2. Add corresponding callback endpoints (Steam uses OpenID 2.0; the others use OAuth 2.0)
 3. Account linking: same user can connect multiple providers
 
-The OAuth scope is just `identify email` — the Worker requests no Discord guild/server access, so the consent screen lists only username/avatar/banner + email. Sign-up is open: anyone who completes Discord OAuth gets an account. The callback upserts on `discord_id` (existing users updated, new ones created) with no invite-code or allowlist gate. An `INVITE_CODE` passphrase guarded sign-up before launch and was removed at release; account-creation abuse is now bounded by the per-user/per-IP/global upload rate limits plus Discord's own anti-abuse.
+The OAuth scope is just `identify email`, so the consent screen lists only username/avatar/banner + email. Sign-in is limited to members of the Old World Discord server when `DISCORD_GUILD_ID` and the `DISCORD_BOT_TOKEN` secret are both set (issue #486). The callback looks the user up with the application's bot token, not the user's grant (`cloud/src/discord-guild.ts`), and refuses a non-member before the upsert. An environment without the token gives an account to anyone who completes Discord OAuth. The callback upserts on `discord_id` (existing users updated, new ones created) with no invite-code or allowlist gate. An `INVITE_CODE` passphrase guarded sign-up before launch and was removed at release; account-creation abuse is now bounded by the per-user/per-IP/global upload rate limits plus Discord's own anti-abuse.
 
 ---
 

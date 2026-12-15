@@ -98,7 +98,7 @@ Audited as `set_uploader`. It clears that owner's stats bundles — the Worker d
 
 `./per-ankh admin guild-check` counts the users in `users` who are not members of the Discord server the sign-in gate checks (issue #486): the Old World server for prod, the private test server for `--staging`. It is run once before the gate is switched on, so the number of accounts that will be refused at their next sign-in is known. It asks Discord the same question the Worker's callback asks, through the same lookup (`cloud/src/discord-guild.ts`), one user at a time at four requests a second (the route allows five per guild).
 
-It prints counts only: users, members, not members, and lookups that did not answer, grouped by status and Discord code. `404/10004` on every row means the bot is not in the server. `404/10013` is an id that is not a real Discord user, which is what `dev-login` accounts are. It needs `DISCORD_BOT_TOKEN` exported (on `--local` it also reads `cloud/.dev.vars`). The guild id comes from `scripts/lib/environments.ts`, so the Worker does not need to hold the token yet.
+It prints counts only: users, members, not members, and lookups that did not answer, grouped by status and Discord code. `404/10004` on every row means the bot is not in the server. `404/10013` is an id that is not a real Discord user, which is what `dev-login` accounts are. It needs `DISCORD_BOT_TOKEN` exported, on `--local` too: it does not read `cloud/.dev.vars`, because `./per-ankh dev` loads that file and a token there switches the gate on for local sign-in. The guild id comes from `scripts/lib/environments.ts`, so the Worker does not need to hold the token yet.
 
 ## Tournaments
 

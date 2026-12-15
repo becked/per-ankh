@@ -73,14 +73,23 @@
 	<!--
 		Stripped-down header for the auth flow: just the centered wordmark,
 		no hamburger / search. Matches / so the OAuth round-trip feels
-		visually continuous.
+		visually continuous. The wordmark links home as CloudHeader's does,
+		because the NOT_GUILD_MEMBER view has no other way back into the app.
 	-->
 	<header
 		class="flex w-full shrink-0 items-center justify-center border-b-[3px] border-black bg-blue-gray px-4 pb-2 pt-2"
 	>
-		<div class="border-b-2 border-orange pb-1 text-3xl font-bold text-gray-200">
-			𓉑 Per Ankh
-		</div>
+		<a
+			href={resolve("/")}
+			class="flex-shrink-0 cursor-pointer transition-opacity hover:opacity-80"
+			aria-label="Per Ankh — home"
+		>
+			<div
+				class="border-b-2 border-orange pb-1 text-3xl font-bold text-gray-200"
+			>
+				𓉑 Per Ankh
+			</div>
+		</a>
 	</header>
 
 	<div class="flex flex-1 items-center justify-center p-4">
