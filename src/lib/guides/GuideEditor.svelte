@@ -35,6 +35,7 @@
 	import { resolve } from "$app/paths";
 	import { Editor, type JSONContent } from "@tiptap/core";
 	import { FileHandler } from "@tiptap/extension-file-handler";
+	import { findTable, isInTable, selectedRect } from "@tiptap/pm/tables";
 	import {
 		ApiError,
 		cloudApi,
@@ -64,7 +65,7 @@
 		isGuideLinkHref,
 	} from "./content";
 	import { GUIDE_FRAME_CLASS, GUIDE_PAGE_CLASS } from "./classes";
-	import { guideSchemaExtensions, tableAround } from "./editor-extensions";
+	import { guideSchemaExtensions } from "./editor-extensions";
 	import { cellSlice, holdsLeafBlock } from "./cell-slice";
 	import { flattenPastedTables } from "./paste";
 
@@ -245,7 +246,7 @@
 	// runs when the upload finishes, because the cursor can move into a table
 	// while the upload runs.
 	function afterTable(ed: Editor, pos: number | null): number | null {
-		const table = tableAround(
+		const table = findTable(
 			ed.state.doc.resolve(pos ?? ed.state.selection.from),
 		);
 		return table ? table.pos + table.node.nodeSize : null;
@@ -460,19 +461,34 @@
 		return editor?.isActive(name, attrs) ?? false;
 	}
 
-	// The size of the table the cursor is in, or null outside one. Deleting a
-	// table's last row or column does nothing, so those buttons are off then.
-	const tableSize = $derived.by(() => {
+	// Whether the selection starts in a table, where a paste or an inserted
+	// block goes. A cell holds text only, so the block buttons are off then,
+	// and Table opens or closes the table toolbar.
+	const inTable = $derived.by(() => {
 		void version;
-		const table = editor
-			? tableAround(editor.state.selection.$from)
-			: undefined;
-		return table
-			? {
-					rows: table.node.childCount,
-					columns: table.node.firstChild?.childCount ?? 0,
-				}
-			: null;
+		return editor != null && findTable(editor.state.selection.$from) != null;
+	});
+
+	// Which table commands act on the selection, each by its own test in
+	// prosemirror-tables. Add and delete row and column act when the
+	// selection's head is in a cell (isInTable). They won't delete every row
+	// or every column of a table, and do nothing when asked, so those buttons
+	// are off when the selected cells, or the cell at the cursor, cover every
+	// row or every column. Delete table acts on the table around the
+	// selection's anchor.
+	const tableCommands = $derived.by(() => {
+		void version;
+		const state = editor?.state;
+		if (state == null) return null;
+		const rect = isInTable(state) ? selectedRect(state) : null;
+		return {
+			addRowOrColumn: rect != null,
+			deleteRow:
+				rect != null && !(rect.top === 0 && rect.bottom === rect.map.height),
+			deleteColumn:
+				rect != null && !(rect.left === 0 && rect.right === rect.map.width),
+			deleteTable: findTable(state.selection.$anchor) != null,
+		};
 	});
 
 	// eslint-disable-next-line no-unused-vars -- parameter in callback signature
@@ -486,7 +502,7 @@
 	// pointer.
 	function pressTable(): void {
 		if (!editor) return;
-		if (tableSize != null) {
+		if (inTable) {
 			tableBarOpen = !tableBarOpen;
 			editor.commands.focus();
 			return;
@@ -584,9 +600,7 @@
 						left: event.clientX,
 						top: event.clientY,
 					})?.pos;
-					return (
-						pos != null && tableAround(view.state.doc.resolve(pos)) != null
-					);
+					return pos != null && findTable(view.state.doc.resolve(pos)) != null;
 				},
 				// A paste or a drop into a cell becomes what the cell can hold
 				// (./cell-slice.ts). A closed slice that is dropped can't split
@@ -596,7 +610,7 @@
 					const at = dropAt;
 					dropAt = null;
 					const place = view.state.doc.resolve(at ?? view.state.selection.from);
-					if (tableAround(place) == null) return slice;
+					if (findTable(place) == null) return slice;
 					if (at != null && slice.openStart === 0 && slice.openEnd === 0) {
 						return slice;
 					}
@@ -792,7 +806,7 @@
 					type="button"
 					class={toolbarBtn(active("heading", { level: 2 }))}
 					aria-pressed={active("heading", { level: 2 })}
-					disabled={tableSize != null}
+					disabled={inTable}
 					onclick={() =>
 						run((e) => e.chain().focus().toggleHeading({ level: 2 }).run())}
 					>Heading</button
@@ -801,7 +815,7 @@
 					type="button"
 					class={toolbarBtn(active("heading", { level: 3 }))}
 					aria-pressed={active("heading", { level: 3 })}
-					disabled={tableSize != null}
+					disabled={inTable}
 					onclick={() =>
 						run((e) => e.chain().focus().toggleHeading({ level: 3 }).run())}
 					>Subheading</button
@@ -810,7 +824,7 @@
 					type="button"
 					class={toolbarBtn(active("bulletList"))}
 					aria-pressed={active("bulletList")}
-					disabled={tableSize != null}
+					disabled={inTable}
 					onclick={() => run((e) => e.chain().focus().toggleBulletList().run())}
 					>Bullets</button
 				>
@@ -818,7 +832,7 @@
 					type="button"
 					class={toolbarBtn(active("orderedList"))}
 					aria-pressed={active("orderedList")}
-					disabled={tableSize != null}
+					disabled={inTable}
 					onclick={() =>
 						run((e) => e.chain().focus().toggleOrderedList().run())}
 					>Numbers</button
@@ -827,14 +841,14 @@
 					type="button"
 					class={toolbarBtn(active("blockquote"))}
 					aria-pressed={active("blockquote")}
-					disabled={tableSize != null}
+					disabled={inTable}
 					onclick={() => run((e) => e.chain().focus().toggleBlockquote().run())}
 					>Quote</button
 				>
 				<button
 					type="button"
 					class={COMPACT_BTN}
-					disabled={tableSize != null}
+					disabled={inTable}
 					onclick={() =>
 						run((e) => e.chain().focus().setHorizontalRule().run())}
 					>Divider</button
@@ -867,9 +881,9 @@
 			<p class="ml-auto text-xs text-tan" aria-live="polite">{statusText}</p>
 		</div>
 
-		<!-- The table commands, opened and closed by Table. They are off while
-		     the cursor is outside a table. A row or column is added after the
-		     cursor's. -->
+		<!-- The table commands, opened and closed by Table. Each is off when
+		     its command can't act on the selection, as outside a table. A row
+		     or column is added after the cursor's. -->
 		{#if tableBarOpen}
 			<div
 				class="mt-2 flex flex-wrap items-center gap-1"
@@ -879,35 +893,35 @@
 				<button
 					type="button"
 					class={COMPACT_BTN}
-					disabled={tableSize == null}
+					disabled={!tableCommands?.addRowOrColumn}
 					onclick={() => run((e) => e.chain().focus().addRowAfter().run())}
 					>Add row</button
 				>
 				<button
 					type="button"
 					class={COMPACT_BTN}
-					disabled={tableSize == null}
+					disabled={!tableCommands?.addRowOrColumn}
 					onclick={() => run((e) => e.chain().focus().addColumnAfter().run())}
 					>Add column</button
 				>
 				<button
 					type="button"
 					class={COMPACT_BTN}
-					disabled={tableSize == null || tableSize.rows === 1}
+					disabled={!tableCommands?.deleteRow}
 					onclick={() => run((e) => e.chain().focus().deleteRow().run())}
 					>Delete row</button
 				>
 				<button
 					type="button"
 					class={COMPACT_BTN}
-					disabled={tableSize == null || tableSize.columns === 1}
+					disabled={!tableCommands?.deleteColumn}
 					onclick={() => run((e) => e.chain().focus().deleteColumn().run())}
 					>Delete column</button
 				>
 				<button
 					type="button"
 					class={COMPACT_BTN}
-					disabled={tableSize == null}
+					disabled={!tableCommands?.deleteTable}
 					onclick={() => run((e) => e.chain().focus().deleteTable().run())}
 					>Delete table</button
 				>

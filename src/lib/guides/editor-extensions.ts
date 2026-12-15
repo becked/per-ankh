@@ -10,18 +10,13 @@
 // trailing paragraph) add no node or mark and stay on. The editor adds the
 // file handler, which also adds none.
 
-import { findParentNodeClosestToPos, InputRule } from "@tiptap/core";
-import type { ResolvedPos } from "@tiptap/pm/model";
+import { InputRule } from "@tiptap/core";
+import { findTable } from "@tiptap/pm/tables";
 import { StarterKit } from "@tiptap/starter-kit";
 import { HorizontalRule } from "@tiptap/extension-horizontal-rule";
 import { Image } from "@tiptap/extension-image";
 import { Table, TableCell, TableRow } from "@tiptap/extension-table";
 import { GUIDE_HEADING_LEVELS, isGuideLinkHref } from "./content";
-
-// The table `$pos` is in, with its position, or undefined outside one.
-export function tableAround($pos: ResolvedPos) {
-	return findParentNodeClosestToPos($pos, (node) => node.type.name === "table");
-}
 
 // Typing --- in a cell would add a divider there and split the table in
 // two. A cell holds text only. In a cell this rule does nothing, so the text
@@ -34,7 +29,7 @@ const GuideHorizontalRule = HorizontalRule.extend({
 					find: rule.find,
 					undoable: rule.undoable,
 					handler: (props) =>
-						tableAround(props.state.doc.resolve(props.range.from))
+						findTable(props.state.doc.resolve(props.range.from))
 							? null
 							: rule.handler(props),
 				}),

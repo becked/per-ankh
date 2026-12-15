@@ -2,6 +2,7 @@ import { getSchema } from "@tiptap/core";
 import { Fragment, type Node, Slice } from "@tiptap/pm/model";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { CellSelection, handlePaste } from "@tiptap/pm/tables";
+import { dropPoint } from "@tiptap/pm/transform";
 import type { EditorView } from "@tiptap/pm/view";
 import { describe, expect, it } from "vitest";
 import { guideSchemaExtensions } from "../../../src/lib/guides/editor-extensions";
@@ -69,6 +70,26 @@ function read(doc: Node): { top: string[]; rows: string[][] } {
 // selection with it.
 function insert(state: EditorState, content: Slice): Node {
 	return state.apply(state.tr.replaceSelection(content)).doc;
+}
+
+// What ProseMirror does with a drop (handleDrop in prosemirror-view): it
+// inserts the slice at the drop point nearest the pointer, here the
+// cursor's place. prosemirror-tables has no drop handler.
+function drop(state: EditorState, content: Slice): Node {
+	const pointer = state.selection.from;
+	const at = dropPoint(state.doc, pointer, content) ?? pointer;
+	const tr = state.tr;
+	if (
+		content.openStart === 0 &&
+		content.openEnd === 0 &&
+		content.content.childCount === 1 &&
+		content.content.firstChild != null
+	) {
+		tr.replaceRangeWith(at, at, content.content.firstChild);
+	} else {
+		tr.replaceRange(at, at, content);
+	}
+	return state.apply(tr).doc;
 }
 
 // What prosemirror-tables does with a paste: it fills the grid with a paste
@@ -173,8 +194,7 @@ describe("cellSlice", () => {
 	it("makes a dropped block of cells paragraphs of the cell", () => {
 		const state = cursorAfterC();
 		const dropped = cellSlice(copyCells(state, "a", "b"), schema, false);
-		expect(tablePaste(state, dropped)).toBeNull();
-		const after = read(insert(state, dropped));
+		const after = read(drop(state, dropped));
 		expect(after.top).toEqual(["table"]);
 		expect(after.rows).toEqual([
 			["a", "b"],
