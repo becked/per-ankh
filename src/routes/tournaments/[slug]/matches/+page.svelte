@@ -19,10 +19,7 @@
 		pointerAnchor,
 	} from "$lib/tournament/MatchDetailPopover.svelte";
 	import MatchTable from "$lib/tournament/MatchTable.svelte";
-	import {
-		matchSlotDisplayName,
-		matchupLabel,
-	} from "$lib/tournament/match-occupant";
+	import { matchupDisplayLabel } from "$lib/tournament/match-occupant";
 	import {
 		toMatchRows,
 		pickColumns,
@@ -394,14 +391,6 @@
 		while (cells.length % 7 !== 0) cells.push(null);
 		return cells;
 	});
-
-	// Compact matchup for calendar chips.
-	function shortMatchup(m: TournamentMatch): string {
-		return matchupLabel(
-			m,
-			(side) => matchSlotDisplayName(m, side, slotMaps.labels) ?? "—",
-		);
-	}
 </script>
 
 <!-- Controls card: title + copy tools (left), the Upcoming/Casts/All view
@@ -701,7 +690,7 @@
 													>{/if}</span
 											>
 											<span class="truncate opacity-80"
-												>{shortMatchup(np.match)}</span
+												>{matchupDisplayLabel(np.match, slotMaps.labels)}</span
 											>
 										</button>
 									{/each}
