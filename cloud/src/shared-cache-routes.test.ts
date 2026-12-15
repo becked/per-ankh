@@ -47,6 +47,9 @@ const REVIEWED: Record<string, string> = {
 	// exempt from it anyway.
 	"GET /v1/games/:id/card.png": "no session read",
 	"GET /v1/games/:id/map.png": "no session read",
+	// The guide's link-preview image, the same route on a guide: no session,
+	// and PUBLISHED_WHERE is the whole visibility rule.
+	"GET /v1/guides/:id/card.png": "no session read",
 	// The exception to the rule rather than an instance of it: two bodies on
 	// one URL, separated by `Vary: Cookie, Origin`. The cookie-less key can
 	// only ever hold the stripOnlineIds variant, and the owner's body is
@@ -109,7 +112,7 @@ const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
 	"games.ts": 2,
 	// handleGameBrowse's everyone list.
 	"games-browse.ts": 1,
-	// handleGameCard's card.
+	// CARD_CACHE_CONTROL, shared by handleGameCard and handleGuideCard.
 	"og-card/handler.ts": 1,
 	// handleGameMapPicture's picture.
 	"map-picture/handler.ts": 1,

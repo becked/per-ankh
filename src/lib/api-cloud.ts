@@ -10,7 +10,7 @@ import type {
 	Objective,
 } from "$lib/challenges/types";
 import type { FullGameData } from "$lib/parser/types";
-import { OG_CARD_VERSION } from "$lib/og-card";
+import { cardSearch } from "$lib/og-card";
 import {
 	mapPictureSourceUrl,
 	mapPictureTransformedUrl,
@@ -1186,8 +1186,20 @@ async function downloadResponse(
 // The Worker redirects any other pair to this one, so a URL already pasted
 // into a chat keeps answering — see cloud/src/og-card/handler.ts.
 export function gameCardImageUrl(gameId: string, version: string): string {
-	const v = encodeURIComponent(version);
-	return `${API_BASE}/games/${gameId}/card.png?v=${v}&c=${OG_CARD_VERSION}`;
+	return `${API_BASE}/games/${gameId}/card.png?${cardSearch(version)}`;
+}
+
+// The link-preview image for one published guide — what the guide page's
+// `og:image` points at (src/routes/guides/[slug]/+page.ts). Beside
+// gameCardImageUrl for the same reason, and versioned the same way, with the
+// guide's `published_at` as `v`: every publish moves it, and a publish is the
+// only way the title the card draws can change. The author's display name
+// moves neither, as the uploader's does not for a game.
+export function guideCardImageUrl(
+	guideId: string,
+	publishedAt: string,
+): string {
+	return `${API_BASE}/guides/${guideId}/card.png?${cardSearch(publishedAt)}`;
 }
 
 // A game's map picture, as a page shows it: through the one transformation

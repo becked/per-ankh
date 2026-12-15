@@ -185,9 +185,12 @@ npm run bake:dynasty-traits    # dynasty-traits.ts (src/ AND cloud/src/; the tra
                                # ties to a historical ruler) + leader-traits.ts (frontend only)
 npm run bake:theology-tiers    # theology-tiers.ts (src/ AND cloud/src/; each theology's tier)
 npm run bake:card-fonts        # cloud/src/generated/card-fonts.ts — the two static Inter
-                               # instances the link-preview card's rasterizer needs, from
-                               # static/fonts/InterVariable-latin-opsz.woff2. Its source is
-                               # neither Reference/XML nor pinacotheca, so it runs on any
+                               # instances the link-preview cards' rasterizer needs, from
+                               # static/fonts/InterVariable-latin-opsz.woff2, plus the guide
+                               # card's wordmark: the 𓉑 outline from
+                               # NotoSansEgyptianHieroglyphs-Regular.woff2 and the advances
+                               # of "𓉑 Per Ankh". Its sources are neither
+                               # Reference/XML nor pinacotheca, so it runs on any
                                # checkout; see "Re-bake when" for its trigger
 ```
 
@@ -237,11 +240,11 @@ Hashed paths get `Cache-Control: immutable, max-age=1y` via `_headers` at the re
 
 - Pinacotheca ships refreshed renders.
 - `Reference/XML/` is refreshed against a current Old World install (picks up new DLC `zType`s, nation aliases, and tech display-name changes).
-- `static/fonts/InterVariable-latin-opsz.woff2` changes — `npm run bake:card-fonts` alone, and only then. Neither trigger above touches it, which is why it sits outside `bake:all`: a full bake could never make it produce a different file. What goes stale if it is forgotten is the face the link-preview card renders in, which would then be the old Inter while the site is on the new one.
+- `static/fonts/InterVariable-latin-opsz.woff2` or `static/fonts/NotoSansEgyptianHieroglyphs-Regular.woff2` changes — `npm run bake:card-fonts` alone, and only then. Neither trigger above touches them, which is why it sits outside `bake:all`: a full bake could never make it produce a different file. What goes stale if it is forgotten is the face the link-preview cards render in, which would then be the old Inter while the site is on the new one, and the guide card's wordmark glyph and the width of its orange rule.
 
 A re-bake that changes what the map picture draws reaches no stored map picture by itself. Examples are a change to `cloud/src/generated/map-picture-art.ts` or to the colours in `src/lib/generated/civilization-colors.ts`. Each game's picture is stored once and keyed on the game's `updated_at` and `MAP_PICTURE_VERSION` (`src/lib/map-picture.ts`), so bump that constant in the same change.
 
-The link-preview card works the same way. A stored card is keyed on the game's `updated_at` and `OG_CARD_VERSION` (`src/lib/og-card.ts`). When a re-bake changes what the card draws, bump that constant in the same change. Examples are a change to `cloud/src/generated/card-fonts.ts` or to the nation colours in `src/lib/generated/civilization-colors.ts`.
+The link-preview cards work the same way. A stored card is keyed on the game's `updated_at` or the guide's `published_at`, and on `OG_CARD_VERSION` (`src/lib/og-card.ts`). When a re-bake changes what a card draws, bump that constant in the same change. Examples are a change to `cloud/src/generated/card-fonts.ts` or to the nation colours in `src/lib/generated/civilization-colors.ts`.
 
 `zType`s present in saves but absent from `Reference/XML/` silently won't render until Reference is updated. The bake logs any `zType → zIconName` whose target is missing and falls those `zType`s back to a generic city sprite.
 

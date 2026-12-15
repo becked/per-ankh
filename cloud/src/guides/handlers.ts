@@ -1214,6 +1214,36 @@ export async function handlePublicGuide(
 	);
 }
 
+// What a guide's link-preview card draws (og-card/guide-card-svg.ts).
+export interface PublicGuideCard {
+	title: string;
+	author_name: string;
+	first_published_at: string;
+}
+
+// One guide's card, with the `published_at` its URL is versioned by
+// (GET /v1/guides/:id/card.png). Null for no such guide, a draft or a
+// taken-down one: the card goes to whoever holds its URL, so it follows the
+// public reads' rule. `published_at` is formatted as handlePublicGuide sends
+// it, which is the value the guide page builds the URL from.
+export function readPublicGuideCard(
+	db: QueryableD1,
+	guideId: string,
+): Promise<(PublicGuideCard & { published_at: string }) | null> {
+	return db
+		.prepare(
+			`SELECT g.published_title AS title,
+			        ${displayNameSql("u")} AS author_name,
+			        ${isoInstantSql("g.first_published_at")} AS first_published_at,
+			        ${isoInstantSql("g.published_at")} AS published_at
+			 FROM guides g
+			 JOIN users u ON u.user_id = g.user_id
+			 WHERE g.guide_id = ? AND ${PUBLISHED_WHERE}`,
+		)
+		.bind(guideId)
+		.first<PublicGuideCard & { published_at: string }>();
+}
+
 interface HomeGuideRow extends AuthorColumns {
 	guide_id: string;
 	slug: string;
