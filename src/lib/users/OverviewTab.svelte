@@ -10,7 +10,11 @@
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import Popover from "$lib/ui/Popover.svelte";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
-	import { formatGameTitle, nationName } from "$lib/utils/formatting";
+	import {
+		escapeHtml,
+		formatGameTitle,
+		nationName,
+	} from "$lib/utils/formatting";
 	import {
 		CHART_THEME,
 		getNationChartColor,
@@ -149,7 +153,7 @@
 					const nations = JSON.parse(p.value[1]) as string[];
 					return (
 						tooltipHeading(p.value[0]) +
-						nations.map((n) => nationName(n)).join("<br/>")
+						nations.map((n) => escapeHtml(nationName(n))).join("<br/>")
 					);
 				},
 			},
