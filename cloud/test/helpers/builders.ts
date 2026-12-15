@@ -456,29 +456,36 @@ export async function reportMatch(
 	);
 }
 
-// Reports the championship match at (round, match_index) as won by slot_a.
-// Returns the match as it was before the report.
+// Reports the championship match at (round, match_index) as won by the
+// given seat, slot_a by default. Returns the match as it was before the
+// report.
 export async function reportChampionshipMatch(
 	t: TestTournament,
 	roundNumber: number,
 	matchIndex: number,
+	wonBy: "a" | "b" = "a",
 ): Promise<MatchRow> {
 	const m = (await championshipMatchAt(t, roundNumber, matchIndex))!;
-	await reportMatch(t, m.match_id, m.slot_a_id);
+	await reportMatch(t, m.match_id, wonBy === "a" ? m.slot_a_id : m.slot_b_id!);
 	return m;
 }
 
-// An 8-player championship with quarterfinals 1 and 2 won by slot_a, so
-// semifinal 1 exists and is pending. qf1 and qf2 are the rows as they were
-// before their reports.
-export async function makeChampionshipAtSemifinal1(): Promise<{
+// An 8-player championship with quarterfinals 1 (seed 1 v 8) and 2 (seed 4 v
+// 5) decided, so semifinal 1 exists and is pending. Quarterfinal 2 is won by
+// slot_a (seed 4). By default quarterfinal 1 is won by slot_a (seed 1), who
+// takes semifinal 1's seat A. When qf1WonBy is "b", slot_b (seed 8) wins it,
+// and seed 4 takes seat A with seed 8 in seat B. qf1 and qf2 are the rows as
+// they were before their reports.
+export async function makeChampionshipAtSemifinal1(
+	qf1WonBy: "a" | "b" = "a",
+): Promise<{
 	t: TestTournament;
 	qf1: MatchRow;
 	qf2: MatchRow;
 	sf1: MatchRow;
 }> {
 	const t = await makeChampionship({ qualifiers: 8 });
-	const qf1 = await reportChampionshipMatch(t, 1, 1);
+	const qf1 = await reportChampionshipMatch(t, 1, 1, qf1WonBy);
 	const qf2 = await reportChampionshipMatch(t, 1, 2);
 	const sf1 = (await championshipMatchAt(t, 2, 1))!;
 	return { t, qf1, qf2, sf1 };

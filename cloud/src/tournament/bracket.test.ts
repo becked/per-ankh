@@ -154,17 +154,14 @@ describe("fedChampionshipMatch", () => {
 		expect(fedChampionshipMatch({ round_number: 1, match_index: 1 })).toEqual({
 			round_number: 2,
 			match_index: 1,
-			seat: "a",
 		});
 		expect(fedChampionshipMatch({ round_number: 1, match_index: 2 })).toEqual({
 			round_number: 2,
 			match_index: 1,
-			seat: "b",
 		});
 		expect(fedChampionshipMatch({ round_number: 2, match_index: 3 })).toEqual({
 			round_number: 3,
 			match_index: 2,
-			seat: "a",
 		});
 	});
 });
@@ -187,11 +184,20 @@ describe("readyChampionshipMatches", () => {
 		...decided(roundNumber, matchIndex),
 		winner_slot_id: null,
 	});
+	// Every winner the fixtures name, seeded so that the winner of match 2k-1
+	// is the better seed of each pair.
+	const slots = [1, 2, 3].flatMap((r) =>
+		[1, 2, 3, 4].map((i) => ({
+			slot_id: `w${r}-${i}`,
+			championship_seed: 10 * r + i,
+		})),
+	);
 
 	it("pairs the winners of matches 2k-1 and 2k once both are decided", () => {
 		const ready = readyChampionshipMatches(
 			[decided(1, 1), decided(1, 2), decided(1, 3), pending(1, 4)],
 			4,
+			slots,
 		);
 		expect(ready).toEqual([
 			{
@@ -205,6 +211,34 @@ describe("readyChampionshipMatches", () => {
 		]);
 	});
 
+	it("lists the better seed first, whichever feeder it won", () => {
+		// The winner of match 2 holds seed 3 and the winner of match 1 holds
+		// seed 6, so match 2's winner takes seat A, paired with its own feeder.
+		const ready = readyChampionshipMatches([decided(1, 1), decided(1, 2)], 2, [
+			{ slot_id: "w1-1", championship_seed: 6 },
+			{ slot_id: "w1-2", championship_seed: 3 },
+		]);
+		expect(ready).toEqual([
+			{
+				round_number: 2,
+				match_index: 1,
+				slot_a_id: "w1-2",
+				slot_b_id: "w1-1",
+				feeder_a_match_id: "m1-2",
+				feeder_b_match_id: "m1-1",
+			},
+		]);
+	});
+
+	it("refuses a winner with no championship seed", () => {
+		expect(() =>
+			readyChampionshipMatches([decided(1, 1), decided(1, 2)], 2, [
+				{ slot_id: "w1-1", championship_seed: 1 },
+				{ slot_id: "w1-2", championship_seed: null },
+			]),
+		).toThrow("w1-2");
+	});
+
 	it("finds a pair of adjacent byes with no report at all", () => {
 		// 5 qualifiers in an 8 bracket: (1,8) (4,5) (2,7) (3,6), and seeds
 		// 6, 7 and 8 are phantoms, so matches 1, 3 and 4 are byes. Round 2
@@ -212,6 +246,7 @@ describe("readyChampionshipMatches", () => {
 		const ready = readyChampionshipMatches(
 			[decided(1, 1), pending(1, 2), decided(1, 3), decided(1, 4)],
 			4,
+			slots,
 		);
 		expect(ready.map((m) => [m.round_number, m.match_index])).toEqual([[2, 2]]);
 	});
@@ -220,6 +255,7 @@ describe("readyChampionshipMatches", () => {
 		const ready = readyChampionshipMatches(
 			[decided(1, 1), decided(1, 2), pending(2, 1)],
 			2,
+			slots,
 		);
 		expect(ready).toEqual([]);
 	});
@@ -237,12 +273,13 @@ describe("readyChampionshipMatches", () => {
 				decided(2, 2),
 			],
 			4,
+			slots,
 		);
 		expect(ready.map((m) => [m.round_number, m.match_index])).toEqual([[3, 1]]);
 	});
 
 	it("never goes past the Final", () => {
-		expect(readyChampionshipMatches([decided(1, 1)], 1)).toEqual([]);
+		expect(readyChampionshipMatches([decided(1, 1)], 1, slots)).toEqual([]);
 	});
 });
 

@@ -59,7 +59,7 @@ describe("championshipCells", () => {
 			{ round_id: "r2", round_number: 2, matches: [match("sf1", 1)] },
 		]);
 		// Semifinal 2 waits on quarterfinal 4, and shows quarterfinal 3's
-		// winner in the seat it has earned.
+		// winner on that feeder's side.
 		expect(cellsOf(layout)[1]).toEqual(["sf1", ["c", null]]);
 		expect(cellsOf(layout)[2]).toEqual([[null, null]]);
 	});

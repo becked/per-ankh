@@ -559,6 +559,7 @@ export function planSeededTournament(
 			const ready = readyChampionshipMatches(
 				championshipShape(rounds, matches).matches,
 				round1.matches.length,
+				slots,
 			).filter((m) => m.round_number === roundNumber);
 			if (ready.length === 0) break;
 			const history = withSwissMapHistory(refs, championshipSlotBySwissSlot);
