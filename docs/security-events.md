@@ -71,6 +71,8 @@ Local-dev rows are null for the browser's own API calls (no edge, nothing forwar
 
 There's an index on `ts` for the retention sweep. The cursor drain rides the `id` PK.
 
+The admin Health tab (`GET /v1/admin/health`, `cloud/src/admin-health.ts`) is the one reader in this repo. It counts 5xx rows by route, status and `meta.error_code` over the last 7 days. It selects on `status >= 500` and not on `reason = 'server_error'`, because a route-scoped reason takes precedence over the status reasons, so a 5xx on the dev-login route is recorded as `dev_login_probe`. `retention.test.ts` holds the 30-day retention above that window.
+
 ## Retention
 
 Skiff drains continuously and its credential is **read-only by design** — deletion is ours, never the drain's. `sweepSecurityEvents` (`cloud/src/retention.ts`) is a single age-out `DELETE` (30-day floor) run nightly from the existing `scheduled` handler (`cloud/src/index.ts`), alongside the `events`-table sweep. It's only a safety floor so the table can't grow unbounded if the drain stalls. Staging has its own cron list (`[env.staging.triggers]` in `cloud/wrangler.toml`), and that list leaves out the retention cron (`RETENTION_CRON`), so staging rows don't auto-prune — fine, as staging is low-volume and recloned.
@@ -90,6 +92,7 @@ Skiff doesn't key on specific reason values (the reason rides through as data), 
 - `cloud/src/auth.ts` — the `signup` tag.
 - `cloud/src/terms.ts` — the `terms_gate` tag (`termsGate`).
 - `cloud/src/retention.ts` — `sweepSecurityEvents`.
+- `cloud/src/admin-health.ts` — the admin Health tab's 5xx counts, the one reader.
 - `cloud/src/index.ts` — the chokepoint call + the `scheduled` sweep.
 - `cloud/migrations-security/0001_security_events.sql` — schema.
 - `cloud/wrangler.toml` — the `SECURITY_DB` binding (prod + staging).

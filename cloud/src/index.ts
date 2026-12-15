@@ -240,6 +240,8 @@ import type { TournamentAdminEnv } from "./tournament/admin";
 import { handleMyOpponents, handleRebuildRatings } from "./ratings/handlers";
 import type { OpponentsEnv, RatingsAdminEnv } from "./ratings/handlers";
 import { rebuildLogFields, rebuildRatings } from "./ratings/rebuild";
+import { handleAdminHealth } from "./admin-health";
+import type { AdminHealthEnv } from "./admin-health";
 
 // The per-request env handlers receive. `SHARE_DB` is a `QueryableD1` because
 // `routeEnv` may substitute a Sessions API handle for the raw binding, and
@@ -265,6 +267,7 @@ interface Env
 		OpponentsEnv,
 		PlayerLeaderboardEnv,
 		RatingsAdminEnv,
+		AdminHealthEnv,
 		SecurityEventsEnv,
 		TrustedFrontendEnv {
 	SHARE_BUCKET: R2Bucket;
@@ -939,6 +942,15 @@ const ROUTES: RouteSpec[] = [
 		match: { kind: "path", path: "/v1/admin/ratings/rebuild" },
 		route: "POST /v1/admin/ratings/rebuild",
 		handler: (r, e) => handleRebuildRatings(r, e),
+	},
+
+	// Site-admin: the Health tab's 5xx and refused-download counts
+	// (admin-health.ts). Same 404-to-everyone-else gate.
+	{
+		method: "GET",
+		match: { kind: "path", path: "/v1/admin/health" },
+		route: "GET /v1/admin/health",
+		handler: (r, e) => handleAdminHealth(r, e),
 	},
 
 	// Cloud rewrite: /v1/collections
