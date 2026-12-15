@@ -14,6 +14,7 @@ import { YIELD_COLORS } from "$lib/generated/yield-colors";
 import { setupValueName } from "$lib/map-settings";
 import type { SelectOption } from "$lib/ui/types";
 import {
+	escapeHtml,
 	formatEnum,
 	formatFraction,
 	formatInteger,
@@ -206,7 +207,10 @@ export function turnOrderOption(
 					`${victoryLabel(victory)}: ${formatInteger(row.victories[victory])}`,
 				);
 			}
-			return tooltipHeading(label(row.key)) + lines.join("<br/>");
+			// A victory type is the save's own string, and the upload takes any.
+			return (
+				tooltipHeading(label(row.key)) + lines.map(escapeHtml).join("<br/>")
+			);
 		},
 	});
 }
