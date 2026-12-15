@@ -1,6 +1,6 @@
 // Pure shaping for the Religion tab: a religion's theologies by tier, and the
-// cities that hold it grouped by owner. Relative imports only, so the Worker's
-// test runner can load it (cloud/src/religion.test.ts).
+// cities and families that hold it grouped by owner. Relative imports only, so
+// the Worker's test runner can load it (cloud/src/religion.test.ts).
 
 import { THEOLOGY_TIER } from "../generated/theology-tiers";
 import type { CityInfo } from "../types/CityInfo";
@@ -65,6 +65,15 @@ export function theologyRows(religion: GameReligion): TheologyRow[] {
 	);
 }
 
+// A player's place in `playerOrder`; anyone not in it sorts last.
+function playerRank(
+	playerOrder: readonly number[],
+	playerId: number | null,
+): number {
+	const i = playerId != null ? playerOrder.indexOf(playerId) : -1;
+	return i >= 0 ? i : playerOrder.length;
+}
+
 /** The cities one owner holds that have a religion. */
 export interface ReligionCityGroup {
 	/** The owning player's xml id; null for a city no player holds. */
@@ -104,13 +113,45 @@ export function religionCityGroups(
 		group.cities.push(city);
 		groups.set(key, group);
 	}
-	const rank = (g: ReligionCityGroup): number => {
-		const i = g.playerId != null ? playerOrder.indexOf(g.playerId) : -1;
-		return i >= 0 ? i : playerOrder.length;
-	};
-	const out = [...groups.values()].sort((a, b) => rank(a) - rank(b));
+	const out = [...groups.values()].sort(
+		(a, b) =>
+			playerRank(playerOrder, a.playerId) - playerRank(playerOrder, b.playerId),
+	);
 	for (const g of out) {
 		g.cities.sort((a, b) => a.founded_turn - b.founded_turn);
 	}
 	return out;
+}
+
+/** The families one player holds that follow a religion. */
+export interface ReligionFamilyGroup<F> {
+	playerId: number;
+	families: F[];
+}
+
+/**
+ * The families that follow a religion, grouped by the player that holds them,
+ * in the order given. Families keep the order they come in within a group.
+ */
+export function religionFamilyGroups<
+	F extends { religion?: string | null; player_xml_id: number },
+>(
+	religion: string,
+	families: readonly F[],
+	playerOrder: readonly number[],
+): ReligionFamilyGroup<F>[] {
+	const groups = new Map<number, ReligionFamilyGroup<F>>();
+	for (const family of families) {
+		if (family.religion !== religion) continue;
+		const group = groups.get(family.player_xml_id) ?? {
+			playerId: family.player_xml_id,
+			families: [],
+		};
+		group.families.push(family);
+		groups.set(family.player_xml_id, group);
+	}
+	return [...groups.values()].sort(
+		(a, b) =>
+			playerRank(playerOrder, a.playerId) - playerRank(playerOrder, b.playerId),
+	);
 }

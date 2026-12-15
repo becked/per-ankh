@@ -1,12 +1,12 @@
 <script lang="ts">
-	// Religion tab: one card per founded religion, then one block per nation.
+	// Religion tab: one card per founded religion, then one opinion chart per
+	// nation.
 	//
 	// The cards say where each religion ended up at the save's last turn. The
 	// save keeps no spread history: RELIGION_SPREAD is not a permanent log
 	// (`Player.isPermanentGameLog`, Player.cs:15765), so it survives only in
 	// the last turns' TurnLogList. The opinion history is stored per player, so
-	// its chart sits on the nation block, not on a card.
-	import { SvelteSet } from "svelte/reactivity";
+	// its chart is per nation, not on a card.
 	import type { ChartOption } from "$lib/echarts";
 	import type { CityStatistics } from "$lib/types/CityStatistics";
 	import type { GameReligion } from "$lib/types/GameReligion";
@@ -18,23 +18,22 @@
 	import { RELIGION_WORLD_CLASS } from "$lib/generated/character-opinion";
 	import { getSeriesColor } from "$lib/config";
 	import ChartContainer from "$lib/ChartContainer.svelte";
-	import {
-		cityName,
-		formatEnum,
-		plural,
-		religionName,
-	} from "$lib/utils/formatting";
+	import { cityName, formatEnum, religionName } from "$lib/utils/formatting";
 	import {
 		type DetailPlayer,
 		cityOwner,
+		familyCrestKey,
 		nationCrest,
 		opinionChartOption,
 		opinionSeries,
 		orderPlayersLeadFirst,
 		rulerName,
 	} from "./helpers";
-	import { religionCityGroups, theologyRows } from "./religion";
-	import ChevronMark from "$lib/ui/ChevronMark.svelte";
+	import {
+		religionCityGroups,
+		religionFamilyGroups,
+		theologyRows,
+	} from "./religion";
 	import SpriteIcon from "./SpriteIcon.svelte";
 
 	let {
@@ -65,12 +64,6 @@
 	const theologyName = (theology: string): string =>
 		formatEnum(theology, "THEOLOGY_");
 
-	// `Game.isWorldReligion` / `isPaganReligion` (Game.cs:5770), baked.
-	const KIND_LABEL: Record<string, string> = {
-		world: "World religion",
-		pagan: "Pagan religion",
-	};
-
 	function founder(religion: GameReligion): {
 		label: string;
 		nation: string | null;
@@ -99,25 +92,34 @@
 
 	// The head, in the three states the blob can hold: undefined on a blob from
 	// before the field, null for a religion nobody heads, and an id otherwise.
-	function headLabel(religion: GameReligion): string | null {
+	function headLabel(
+		religion: GameReligion,
+	): { text: string; empty: boolean } | null {
 		const id = religion.head_character_xml_id;
 		if (id === undefined) return null;
-		if (id === null) return "None";
+		if (id === null) return { text: "None", empty: true };
 		const head = characterById.get(id);
-		return (head && rulerName(head)) || "Unknown";
+		const name = head && rulerName(head);
+		return name
+			? { text: name, empty: false }
+			: { text: "Unknown", empty: true };
 	}
 
 	type Card = {
 		religion: GameReligion;
-		kind: string | null;
 		founder: ReturnType<typeof founder>;
 		holyCity: string | null;
-		head: string | null;
+		head: ReturnType<typeof headLabel>;
 		theologies: ReturnType<typeof theologyRows>;
+		showTheologies: boolean;
 		cityGroups: ReturnType<typeof religionCityGroups>;
-		cityCount: number;
 		stateOf: DetailPlayer[];
-		followers: { family: string; player: DetailPlayer | undefined }[];
+		adoptions: { player: DetailPlayer; count: number }[];
+		familyGroups: {
+			playerId: number;
+			player: DetailPlayer | undefined;
+			families: { family: string; crest: string | null }[];
+		}[];
 	};
 
 	const cards = $derived<Card[]>(
@@ -132,32 +134,45 @@
 				cityStatistics.cities,
 				playerOrder,
 			);
+			const worldClass = RELIGION_WORLD_CLASS[name];
+			const theologies = theologyRows(religion);
+			const stateOf = orderedPlayers.filter((p) => p.state_religion === name);
 			return {
 				religion,
-				kind: KIND_LABEL[RELIGION_WORLD_CLASS[name] ?? ""] ?? null,
 				founder: founder(religion),
 				holyCity: holy ? cityName(holy.city_name) : null,
 				head: headLabel(religion),
-				theologies: theologyRows(religion),
+				theologies,
+				// A pagan religion can't establish a theology
+				// (`Game.canEstablishTheology`, Game.cs:13771), and the game's
+				// religion panel leaves the list off for one
+				// (`ClientUI.updateReligionSelection`). One that holds theologies
+				// anyway still lists them.
+				showTheologies: theologies.length > 0 || worldClass !== "pagan",
 				cityGroups,
-				cityCount: cityGroups.reduce((n, g) => n + g.cities.length, 0),
-				stateOf: orderedPlayers.filter((p) => p.state_religion === name),
-				followers: families
-					.filter((f) => f.religion === name)
-					.map((f) => ({
-						family: f.family_name,
-						player: playerById.get(f.player_xml_id),
-					})),
+				stateOf,
+				// The count includes the first adoption
+				// (`Player.makeStateReligion`, Player.cs:7954), so 0 or 1 says
+				// nothing the Nations row doesn't.
+				adoptions: stateOf
+					.map((player) => ({
+						player,
+						count: player.state_religion_change_count ?? 0,
+					}))
+					.filter((a) => a.count >= 2),
+				familyGroups: religionFamilyGroups(name, families, playerOrder).map(
+					(g) => ({
+						playerId: g.playerId,
+						player: playerById.get(g.playerId),
+						families: g.families.map((f) => ({
+							family: f.family_name,
+							crest: familyCrestKey(f.family_name, f.family_class),
+						})),
+					}),
+				),
 			};
 		}),
 	);
-
-	// The cards whose city list is open.
-	const expanded = new SvelteSet<string>();
-	function toggle(religion: string): void {
-		if (expanded.has(religion)) expanded.delete(religion);
-		else expanded.add(religion);
-	}
 
 	// ─── Opinion over time ────────────────────────────────────────────
 	// Some saves hold opinion rows for a religion nobody founded, though
@@ -198,11 +213,13 @@
 		);
 	}
 
-	const nations = $derived(
-		orderedPlayers.map((player) => ({
-			player,
-			option: opinionChartFor(player),
-		})),
+	const opinionCharts = $derived(
+		orderedPlayers
+			.map((player) => ({ player, option: opinionChartFor(player) }))
+			.filter(
+				(c): c is { player: DetailPlayer; option: ChartOption } =>
+					c.option != null,
+			),
 	);
 
 	function hasCrest(nation: string | null): nation is string {
@@ -220,26 +237,21 @@
 		style="color: {color ?? 'rgb(var(--color-tan))'};"
 	>
 		{#if hasCrest(nation)}
-			<span class="flex w-3.5 flex-none">
-				<SpriteIcon category="crests" value={nation} size={14} alt="" />
+			<span class="flex w-3 flex-none">
+				<SpriteIcon category="crests" value={nation} size={12} alt="" />
 			</span>
 		{/if}
 		{label}
 	</span>
 {/snippet}
 
-{#snippet religionLabel(religion: string)}
-	<span class="inline-flex items-center gap-1">
-		<span class="flex w-4 flex-none">
-			<SpriteIcon category="religions" value={religion} size={16} alt="" />
-		</span>
-		{religionName(religion)}
-	</span>
+{#snippet emptyValue(text: string)}
+	<span class="font-normal italic text-gray-400">{text}</span>
 {/snippet}
 
 {#if gameReligions.length === 0}
 	<p class="p-8 text-center italic text-tan">
-		No religion was founded in this game.
+		No religions founded in this game
 	</p>
 {:else}
 	<div class="mb-4 grid items-start gap-4 lg:grid-cols-2">
@@ -247,30 +259,30 @@
 			{@const name = card.religion.religion_name}
 			<section class="rounded-lg bg-surface p-4">
 				<h2 class="mb-3 flex items-center gap-2 text-lg font-bold text-bright">
-					<span class="flex w-7 flex-none">
+					<span class="flex w-6 flex-none">
 						<SpriteIcon
 							category="religions"
 							value={name}
-							size={28}
+							size={24}
 							alt={religionName(name)}
 						/>
 					</span>
 					{religionName(name)}
-					{#if card.kind}
-						<span class="text-xs font-normal text-tan">{card.kind}</span>
-					{/if}
 				</h2>
 
-				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+				<dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
 					<dt class="font-bold text-gray-400">Founded</dt>
-					<dd class="text-white">
+					<dd
+						class="flex flex-wrap items-center gap-x-1 font-medium text-bright"
+					>
 						{#if card.religion.founded_turn != null}
-							Turn {card.religion.founded_turn}
+							<span>Turn {card.religion.founded_turn}</span>
 						{:else}
-							Unknown
+							{@render emptyValue("Unknown")}
 						{/if}
 						{#if card.founder}
-							by {@render playerName(
+							<span>by</span>
+							{@render playerName(
 								card.founder.label,
 								card.founder.nation,
 								card.founder.color,
@@ -280,177 +292,165 @@
 
 					{#if card.holyCity}
 						<dt class="font-bold text-gray-400">Holy city</dt>
-						<dd class="text-white">{card.holyCity}</dd>
+						<dd class="font-medium text-bright">{card.holyCity}</dd>
 					{/if}
 
 					{#if card.head}
 						<dt class="font-bold text-gray-400">Religion head</dt>
-						<dd class="text-white">{card.head}</dd>
+						<dd class="font-medium text-bright">
+							{#if card.head.empty}
+								{@render emptyValue(card.head.text)}
+							{:else}
+								{card.head.text}
+							{/if}
+						</dd>
 					{/if}
 
-					<dt class="font-bold text-gray-400">State religion of</dt>
-					<dd class="flex flex-wrap gap-x-3 text-white">
+					<dt class="font-bold text-gray-400">Nations</dt>
+					<dd
+						class="flex flex-wrap items-center gap-x-3 font-medium text-bright"
+					>
 						{#each card.stateOf as p (p.playerId)}
 							{@render playerName(p.label, p.nation, p.color)}
 						{:else}
-							<span class="text-tan">No nation</span>
+							{@render emptyValue("None")}
 						{/each}
 					</dd>
 
-					{#if card.followers.length > 0}
-						<dt class="font-bold text-gray-400">Families</dt>
-						<dd class="text-white">
-							{#each card.followers as f, i (`${f.player?.playerId}|${f.family}`)}
-								{formatEnum(
-									f.family,
-									"FAMILY_",
-								)}{#if f.player && players.length > 1}
-									<span class="text-tan"> ({f.player.label})</span>
-								{/if}{#if i < card.followers.length - 1},&nbsp;{/if}
+					{#if card.adoptions.length > 0}
+						<dt class="font-bold text-gray-400">State religions adopted</dt>
+						<dd
+							class="flex flex-wrap items-center gap-x-3 font-medium text-bright"
+						>
+							{#each card.adoptions as a (a.player.playerId)}
+								<span class="inline-flex items-center gap-1">
+									{@render playerName(
+										a.player.label,
+										a.player.nation,
+										a.player.color,
+									)}
+									<span>{a.count}</span>
+								</span>
 							{/each}
 						</dd>
 					{/if}
-				</dl>
 
-				<h3 class="mb-1 mt-3 text-sm font-bold text-gray-400">Theologies</h3>
-				{#if card.theologies.length === 0}
-					<p class="text-sm text-tan">None established</p>
-				{:else}
-					<ul class="space-y-1 text-sm">
-						{#each card.theologies as t (`${t.theology}|${t.turn}`)}
-							<li
-								class="flex flex-wrap items-center gap-x-2 {t.replaced
-									? 'text-muted'
-									: 'text-white'}"
-							>
-								<span class="w-12 flex-none text-xs text-tan">
-									{t.tier != null ? `Tier ${t.tier}` : ""}
-								</span>
-								<span class="inline-flex items-center gap-1">
-									<span class="flex w-4 flex-none">
-										<SpriteIcon
-											category="theology"
-											value={t.theology}
-											size={16}
-											alt=""
-										/>
-									</span>
-									<span class:line-through={t.replaced}
-										>{theologyName(t.theology)}</span
-									>
-								</span>
-								{#if t.turn != null}
-									<span class="text-xs text-tan">Turn {t.turn}</span>
-								{/if}
-								{#if t.playerId != null}
-									{@const p = playerById.get(t.playerId)}
-									{#if p}
-										<span class="text-xs">
-											{@render playerName(p.label, p.nation, p.color)}
+					{#if card.familyGroups.length > 0}
+						<dt class="font-bold text-gray-400">Families</dt>
+						<dd class="font-medium text-bright">
+							<ul class="space-y-0.5">
+								{#each card.familyGroups as g (g.playerId)}
+									<li class="flex flex-wrap items-center gap-x-2">
+										{#if g.player && players.length > 1}
+											{@render playerName(
+												g.player.label,
+												g.player.nation,
+												g.player.color,
+											)}
+										{/if}
+										{#each g.families as f (f.family)}
+											<span class="inline-flex items-center gap-1">
+												{#if f.crest}
+													<span class="flex w-3 flex-none">
+														<SpriteIcon
+															category="crests"
+															value={f.crest}
+															size={12}
+															alt=""
+														/>
+													</span>
+												{/if}
+												{formatEnum(f.family, "FAMILY_")}
+											</span>
+										{/each}
+									</li>
+								{/each}
+							</ul>
+						</dd>
+					{/if}
+
+					{#if card.showTheologies}
+						<dt class="font-bold text-gray-400">Theologies</dt>
+						<dd class="font-medium text-bright">
+							{#if card.theologies.length === 0}
+								{@render emptyValue("None")}
+							{:else}
+								<ul class="space-y-0.5">
+									{#each card.theologies as t (`${t.theology}|${t.turn}`)}
+										<li
+											class="flex flex-wrap items-center gap-x-1.5"
+											class:text-muted={t.replaced}
+										>
+											<span class="inline-flex items-center gap-1">
+												<span class="flex w-3 flex-none">
+													<SpriteIcon
+														category="theology"
+														value={t.theology}
+														size={12}
+														alt=""
+													/>
+												</span>
+												{theologyName(t.theology)}
+											</span>
+											{#if t.turn != null}
+												<span class="text-tan">Turn {t.turn}</span>
+											{/if}
+											{#if t.playerId != null}
+												{@const p = playerById.get(t.playerId)}
+												{#if p}
+													{@render playerName(p.label, p.nation, p.color)}
+												{/if}
+											{/if}
+											{#if t.replaced}
+												<span class="italic text-tan">Replaced</span>
+											{/if}
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						</dd>
+					{/if}
+
+					<dt class="font-bold text-gray-400">Cities</dt>
+					<dd class="font-medium text-bright">
+						{#if card.cityGroups.length === 0}
+							{@render emptyValue("None")}
+						{:else}
+							<ul class="space-y-0.5">
+								{#each card.cityGroups as g (`${g.playerId}|${g.tribe}|${g.nation}`)}
+									{@const p =
+										g.playerId != null ? playerById.get(g.playerId) : undefined}
+									{@const owner = cityOwner(g.nation, g.tribe)}
+									<li class="flex flex-wrap items-center gap-x-2">
+										{@render playerName(
+											p?.label ?? owner.label,
+											p?.nation ?? owner.crestKey,
+											p?.color ?? owner.color,
+										)}
+										<span>
+											{g.cities.map((c) => cityName(c.city_name)).join(", ")}
 										</span>
-									{/if}
-								{/if}
-								{#if t.replaced}
-									<span class="text-xs italic text-tan">Replaced</span>
-								{/if}
-							</li>
-						{/each}
-					</ul>
-				{/if}
-
-				<button
-					type="button"
-					class="mt-3 flex w-full items-center gap-2 rounded text-left text-sm transition-colors hover:bg-surface-hover disabled:cursor-default disabled:hover:bg-transparent"
-					onclick={() => toggle(name)}
-					disabled={card.cityCount === 0}
-					aria-expanded={card.cityCount > 0 ? expanded.has(name) : undefined}
-				>
-					{#if card.cityCount > 0}
-						<ChevronMark open={expanded.has(name)} />
-					{:else}
-						<span class="inline-block h-4 w-4 shrink-0" aria-hidden="true"
-						></span>
-					{/if}
-					<span class="font-bold text-gray-400">
-						{plural(card.cityCount, "city", "cities")}
-					</span>
-					<span class="flex flex-wrap gap-x-3">
-						{#each card.cityGroups as g (`${g.playerId}|${g.tribe}|${g.nation}`)}
-							{@const p =
-								g.playerId != null ? playerById.get(g.playerId) : undefined}
-							{@const owner = cityOwner(g.nation, g.tribe)}
-							<span class="inline-flex items-center gap-1">
-								{@render playerName(
-									p?.label ?? owner.label,
-									p?.nation ?? owner.crestKey,
-									p?.color ?? owner.color,
-								)}
-								<span class="text-white">{g.cities.length}</span>
-							</span>
-						{/each}
-					</span>
-				</button>
-				{#if expanded.has(name)}
-					<ul class="ml-6 mt-1 space-y-1 text-sm">
-						{#each card.cityGroups as g (`${g.playerId}|${g.tribe}|${g.nation}`)}
-							{@const p =
-								g.playerId != null ? playerById.get(g.playerId) : undefined}
-							{@const owner = cityOwner(g.nation, g.tribe)}
-							<li>
-								{@render playerName(
-									p?.label ?? owner.label,
-									p?.nation ?? owner.crestKey,
-									p?.color ?? owner.color,
-								)}:
-								<span class="text-white">
-									{g.cities
-										.map((c) =>
-											c.city_id === card.religion.holy_city_xml_id
-												? `${cityName(c.city_name)} (holy city)`
-												: cityName(c.city_name),
-										)
-										.join(", ")}
-								</span>
-							</li>
-						{/each}
-					</ul>
-				{/if}
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</dd>
+				</dl>
 			</section>
 		{/each}
 	</div>
 
-	<div class="grid items-start gap-4 lg:grid-cols-2">
-		{#each nations as { player, option } (player.playerId)}
-			<section class="rounded-lg bg-surface p-4">
-				<h2 class="mb-2 text-lg">
-					{@render playerName(player.label, player.nation, player.color)}
-				</h2>
-				<p class="text-sm text-white">
-					<span class="font-bold text-gray-400">State religion</span>
-					{#if player.state_religion}
-						{@render religionLabel(player.state_religion)}
-					{:else}
-						<span class="text-tan">None</span>
-					{/if}
-				</p>
-				{#if player.state_religion_change_count != null}
-					<p class="text-sm text-tan">
-						Adopted a state religion {plural(
-							player.state_religion_change_count,
-							"time",
-						)}
-					</p>
-				{/if}
-				{#if option}
-					<div class="mt-3">
-						<ChartContainer
-							{option}
-							height="320px"
-							title="{player.label} — religion opinion"
-						/>
-					</div>
-				{/if}
-			</section>
-		{/each}
-	</div>
+	{#if opinionCharts.length > 0}
+		<div class="grid items-start gap-4 lg:grid-cols-2">
+			{#each opinionCharts as { player, option } (player.playerId)}
+				<section class="rounded-lg bg-surface p-4">
+					<ChartContainer
+						{option}
+						height="320px"
+						title="{player.label} — religion opinion"
+					/>
+				</section>
+			{/each}
+		</div>
+	{/if}
 {/if}
