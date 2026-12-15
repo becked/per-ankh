@@ -8,7 +8,7 @@ The provisioning, smoke-test, monitoring and staging reference for https://per-a
 
 ## 1. Status
 
-- Sign-in is limited to members of the Old World Discord server when `DISCORD_GUILD_ID` and the `DISCORD_BOT_TOKEN` secret are both set (issue #486, `cloud/src/discord-guild.ts`). An environment without the token signs in anyone who completes Discord OAuth. There is no invite-code or allowlist gate on account creation. (A shared `INVITE_CODE` passphrase gated sign-up before launch and was removed at release.) Abuse is bounded downstream by the per-user/per-IP/global upload rate limits plus Discord's own anti-abuse.
+- Sign-in is limited to members of the Old World Discord server when `DISCORD_GUILD_ID` and the `DISCORD_BOT_TOKEN` secret are both set (issue #486, `cloud/src/discord-guild.ts`). An environment without the token signs in anyone who completes Discord OAuth, so preflight requires the token. There is no invite-code or allowlist gate on account creation. (A shared `INVITE_CODE` passphrase gated sign-up before launch and was removed at release.) Abuse is bounded downstream by the per-user/per-IP/global upload rate limits plus Discord's own anti-abuse.
 - **The tournament feature is public.** Anonymous visitors can browse
   tournaments and view standings/brackets/matches; any logged-in user can
   sign up, report matches, and act as a granted admin. The
@@ -48,11 +48,14 @@ Archived: §3.1 is in [`archive/cloud-deploy-cutover.md`](./archive/cloud-deploy
 cd cloud
 npx wrangler secret put DISCORD_CLIENT_SECRET   # from Discord developer portal
 npx wrangler secret put CLOUDFLARE_PURGE_TOKEN  # Cache Purge token, per-ankh.app zone
+npx wrangler secret put DISCORD_BOT_TOKEN       # bot token of the same Discord application
 ```
 
-`./per-ankh prod preflight` will fail if either is unset on the production Worker — they are the preflight's required-secrets list (`scripts/prod/checks/secrets.ts`).
+`./per-ankh prod preflight` will fail if any of them is unset on the production Worker — they are the preflight's required-secrets list (`scripts/prod/checks/secrets.ts`).
 
 **`CLOUDFLARE_PURGE_TOKEN`** is a Cloudflare API token scoped to the `per-ankh.app` zone with **Zone → Cache Purge → Purge**. One token covers both image hostnames, because purge permissions are zone-scoped. It is what clears a deleted or hidden screenshot from the edge: those objects are public, served from an R2 custom domain with a 30-day Edge TTL, and no Worker sits in the image path, so there is no per-request gate to re-evaluate and purge-by-URL is the only invalidation there is (issue #289). It pairs with the `CLOUDFLARE_ZONE_ID` var, which is already committed in both `wrangler.toml` blocks — one zone covers both image hostnames, so there is nothing to paste and nothing that differs per environment. With the token missing, a delete still removes the row and the object and logs `screenshot_purge_unconfigured`, and the image keeps being served until the Edge TTL expires.
+
+**`DISCORD_BOT_TOKEN`** switches on the Old World Discord gate (issue #486). It is the bot token of this environment's Discord application. When it and the committed `DISCORD_GUILD_ID` var are both set, the callback signs in only members of that server (`cloud/src/discord-guild.ts`). The guild id is committed, so the token alone decides whether the gate is on, and a Worker without it signs anyone in. That is why preflight requires it. Set it only once the bot is in the server, or every sign-in fails with `GUILD_CHECK_FAILED`. Before setting it, `DISCORD_BOT_TOKEN=… ./per-ankh admin guild-check` counts the existing users who will be refused at their next sign-in.
 
 **`SSR_TRUSTED_KEY` goes on both Workers, with the same value.** It's what lets the API believe the visitor address the frontend forwards on server-rendered requests; without it every SSR visitor is counted into one bucket and a single crawler can spend the whole site's per-IP budget (`adoptTrustedFrontend` in `cloud/src/util.ts`, and the 2026-08-05 outage in `docs/cloudflare-waf.md`).
 
@@ -73,12 +76,6 @@ It is checked, though. Leaving it unset costs nothing at deploy time and everyth
 ```bash
 openssl rand -base64 32
 (cd cloud && npx wrangler secret put ADMIN_CLI_TOKEN)
-```
-
-**`DISCORD_BOT_TOKEN`** switches on the Old World Discord gate (issue #486). It is the bot token of this environment's Discord application. When it and the committed `DISCORD_GUILD_ID` var are both set, the callback signs in only members of that server (`cloud/src/discord-guild.ts`). No preflight requires it, so a Worker without it deploys and signs anyone in. The bot must already be in the server, or every sign-in fails with `GUILD_CHECK_FAILED`. Before setting it, `DISCORD_BOT_TOKEN=… ./per-ankh admin guild-check` counts the existing users who will be refused at their next sign-in.
-
-```bash
-(cd cloud && npx wrangler secret put DISCORD_BOT_TOKEN)
 ```
 
 ### 3.3. Discord OAuth app
@@ -525,10 +522,10 @@ All commands from `cloud/` unless noted. Each authenticates via `wrangler login`
    ```bash
    npx wrangler secret put DISCORD_CLIENT_SECRET --env staging
    npx wrangler secret put CLOUDFLARE_PURGE_TOKEN --env staging  # the same zone token as prod
+   npx wrangler secret put DISCORD_BOT_TOKEN --env staging  # the staging bot's token; switches on the Discord gate (see §3.2)
    npx wrangler secret put ADMIN_DISCORD_ID --env staging   # optional: staging site-admin
    npx wrangler secret put ADMIN_CLI_TOKEN --env staging    # optional: reparse-all / reindex-all sweeps (needs ADMIN_DISCORD_ID too)
    npx wrangler secret put SSR_TRUSTED_KEY --env staging    # same value on both staging Workers
-   npx wrangler secret put DISCORD_BOT_TOKEN --env staging  # the staging bot's token; switches on the Discord gate (see §3.2)
    ```
 
    `SSR_TRUSTED_KEY` also goes on the staging *frontend* Worker
