@@ -502,7 +502,7 @@ Start a draft with an empty working copy.
 The home page's guides panel.
 
 - **Auth:** None, and no session is read.
-- **Response 200:** `{ guides: [{ guide_id, slug, title, excerpt, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }`, at most 6. `excerpt` is the first ~180 characters of the published text, without the title or link URLs, cut at a word. On a D1 failure the response is `200` with an empty list and `Cache-Control: private, no-store`.
+- **Response 200:** `{ guides: [{ guide_id, slug, title, excerpt, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }`, at most 6. `excerpt` is the first ~180 characters of the published text, without the title, top-level headings or link URLs, cut at a word. On a D1 failure the response is `200` with an empty list and `Cache-Control: private, no-store`.
 - **Notes:** Featured guides first, newest star first, then the rest by **first** publish, newest first. Republishing a guide does not change its place. No rate limit applies.
 
 ### `GET /v1/guides/by-slug/:slug`

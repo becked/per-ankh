@@ -17,11 +17,11 @@
 // Images contribute nothing. Their only text is the address, and the screenshot
 // classifier already screened their content at upload.
 //
-// guideExcerpt reads the same text without the title and without link URLs,
-// with ` · ` between a table's rows, since it puts every block on one line.
-// It is what a reader sees of a guide before opening it: the home card and the
-// guide page's link preview. It is not sent to Clef, so it can change without
-// re-running the eval.
+// guideExcerpt reads the same text without the title, the top-level headings
+// and link URLs, with ` · ` between a table's rows, since it puts every block
+// on one line. It is what a reader sees of a guide before opening it: the home
+// card and the guide page's link preview. It is not sent to Clef, so it can
+// change without re-running the eval.
 //
 // The Worker imports this module, so it stays free of browser APIs.
 
@@ -117,8 +117,15 @@ export function flattenGuide(title: string, doc: GuideDoc): string {
 // The guide's opening text on one line, at most `maxChars` and an ellipsis,
 // cut at the last space. When that space falls in the first half of
 // `maxChars`, the cut is mid-word instead.
+//
+// Top-level headings are left out. Joined onto the paragraph after them with a
+// space, a heading reads as the start of that paragraph's first sentence
+// ("Summary Slow, Medium, and Fast are…"). A heading inside a list or a quote
+// is still read: the filter is on this function's input, which keeps
+// blockTexts, and so the text Clef is sent, as it was.
 export function guideExcerpt(doc: GuideDoc, maxChars: number): string {
-	const text = blockTexts(doc.content, false, " · ")
+	const prose = doc.content.filter((node) => node.type !== "heading");
+	const text = blockTexts(prose, false, " · ")
 		.join(" ")
 		.replace(/\s+/g, " ")
 		.trim();

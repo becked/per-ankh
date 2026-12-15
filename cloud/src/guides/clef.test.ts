@@ -134,14 +134,12 @@ describe("guideExcerpt", () => {
 		],
 	};
 
-	it("joins the blocks on one line and leaves out link URLs", () => {
-		expect(guideExcerpt(doc, 200)).toBe(
-			"Opening Read the wiki first. Then scout.",
-		);
+	it("joins the blocks on one line and leaves out headings and link URLs", () => {
+		expect(guideExcerpt(doc, 200)).toBe("Read the wiki first. Then scout.");
 	});
 
 	it("cuts at a word and adds an ellipsis", () => {
-		expect(guideExcerpt(doc, 25)).toBe("Opening Read the wiki…");
+		expect(guideExcerpt(doc, 18)).toBe("Read the wiki…");
 	});
 
 	it("puts a dot between a table's rows", () => {
