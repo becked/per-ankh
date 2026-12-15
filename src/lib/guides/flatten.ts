@@ -10,7 +10,9 @@
 //   - each paragraph, heading or list item on its own, separated by a blank
 //     line;
 //   - a hard break inside a block as a single newline;
-//   - a link as its text followed by its URL in parentheses.
+//   - a link as its text followed by its URL in parentheses;
+//   - a table as one block, one row to a line, with ` | ` between the cells.
+//     A cell's paragraphs and hard breaks are spaces.
 //
 // Images contribute nothing. Their only text is the address, and the screenshot
 // classifier already screened their content at upload.
@@ -27,6 +29,7 @@ import type {
 	GuideDoc,
 	GuideInlineNode,
 	GuideListItemNode,
+	GuideTableNode,
 } from "./content";
 
 function inlineText(
@@ -54,6 +57,21 @@ function inlineText(
 	return out;
 }
 
+// A table's text, or "" when every cell is empty.
+function tableText(table: GuideTableNode, linkUrls: boolean): string {
+	const rows = table.content.map((row) =>
+		row.content.map((cell) =>
+			cell.content
+				.map((p) => inlineText(p.content, linkUrls))
+				.join(" ")
+				.replace(/\s+/g, " ")
+				.trim(),
+		),
+	);
+	if (rows.every((cells) => cells.every((text) => text === ""))) return "";
+	return rows.map((cells) => cells.join(" | ")).join("\n");
+}
+
 function blockTexts(
 	nodes: (GuideBlockNode | GuideListItemNode)[],
 	linkUrls: boolean,
@@ -73,6 +91,11 @@ function blockTexts(
 			case "blockquote":
 				out.push(...blockTexts(node.content, linkUrls));
 				break;
+			case "table": {
+				const text = tableText(node, linkUrls);
+				if (text !== "") out.push(text);
+				break;
+			}
 			case "horizontalRule":
 			case "image":
 				break;

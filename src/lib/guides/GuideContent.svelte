@@ -131,6 +131,29 @@
 			loading="lazy"
 			decoding="async"
 		/>
+	{:else if node.type === "table"}
+		<!-- The wrapper the editor's table node view draws, so the two share
+		     its rules in app.css. The first row is the header. -->
+		<div class="tableWrapper">
+			<table>
+				<tbody>
+					{#each node.content as row, r (r)}
+						<tr>
+							{#each row.content as cell, c (c)}
+								<svelte:element
+									this={r === 0 ? "th" : "td"}
+									scope={r === 0 ? "col" : undefined}
+								>
+									{#each cell.content as child, i (i)}
+										{@render block(child)}
+									{/each}
+								</svelte:element>
+							{/each}
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
 	{/if}
 {/snippet}
 

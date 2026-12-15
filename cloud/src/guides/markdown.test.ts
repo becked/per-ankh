@@ -6,6 +6,9 @@ import {
 	type GuideDoc,
 	type GuideInlineNode,
 	type GuideMark,
+	type GuideParagraphNode,
+	type GuideTableCellNode,
+	type GuideTableRowNode,
 	type GuideTextNode,
 } from "../../../src/lib/guides/content";
 import { guideMarkdown } from "../../../src/lib/guides/markdown";
@@ -32,10 +35,18 @@ function text(value: string, ...marks: GuideMark[]): GuideTextNode {
 		: { type: "text", text: value };
 }
 
-function p(...content: GuideInlineNode[]): GuideBlockNode {
+function p(...content: GuideInlineNode[]): GuideParagraphNode {
 	return content.length > 0
 		? { type: "paragraph", content }
 		: { type: "paragraph" };
+}
+
+function cell(...content: GuideParagraphNode[]): GuideTableCellNode {
+	return { type: "tableCell", content };
+}
+
+function row(...content: GuideTableCellNode[]): GuideTableRowNode {
+	return { type: "tableRow", content };
 }
 
 function markdown(content: GuideBlockNode[], title = ""): string {
@@ -94,6 +105,13 @@ const EVERYTHING: GuideDoc = {
 		{ type: "horizontalRule" },
 		{ type: "image", attrs: { src: SRC("a"), width: null, height: null } },
 		{ type: "image", attrs: { src: SRC("b"), width: 320, height: 180 } },
+		{
+			type: "table",
+			content: [
+				row(cell(p(text("Unit"))), cell(p(text("Cost")))),
+				row(cell(p(text("Warrior"))), cell(p(text("30")))),
+			],
+		},
 	],
 };
 
@@ -149,6 +167,10 @@ describe("guideMarkdown", () => {
 				"![](images/a.webp)",
 				"",
 				'<img src="images/b.webp" alt="" width="320" height="180">',
+				"",
+				"| Unit | Cost |",
+				"| --- | --- |",
+				"| Warrior | 30 |",
 				"",
 			].join("\n"),
 		);
@@ -260,6 +282,34 @@ describe("guideMarkdown", () => {
 				"Wow\\![a link](https://example.org/a_\\(b\\)%20c)",
 				"",
 				"see [the **wiki**](https://a.org) now",
+				"",
+			].join("\n"),
+		);
+	});
+
+	it("writes a table cell on one line, with its pipes escaped", () => {
+		expect(
+			markdown([
+				{
+					type: "table",
+					content: [
+						row(cell(p()), cell(p(text("a|b")))),
+						row(
+							cell(
+								p(text("one")),
+								p(),
+								p(text("two"), BREAK, text("three", ITALIC)),
+							),
+							cell(p(text("x", link("https://example.org/a|b")))),
+						),
+					],
+				},
+			]),
+		).toBe(
+			[
+				"|  | a\\|b |",
+				"| --- | --- |",
+				"| one<br><br>two<br>*three* | [x](https://example.org/a\\|b) |",
 				"",
 			].join("\n"),
 		);

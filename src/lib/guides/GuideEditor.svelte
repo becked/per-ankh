@@ -33,7 +33,7 @@
 	import { onDestroy, onMount } from "svelte";
 	import { beforeNavigate, goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
-	import { Editor, type JSONContent } from "@tiptap/core";
+	import { Editor, findParentNode, type JSONContent } from "@tiptap/core";
 	import { FileHandler } from "@tiptap/extension-file-handler";
 	import {
 		ApiError,
@@ -65,6 +65,7 @@
 	} from "./content";
 	import { GUIDE_FRAME_CLASS, GUIDE_PAGE_CLASS } from "./classes";
 	import { guideSchemaExtensions } from "./editor-extensions";
+	import { flattenPastedTables } from "./paste";
 
 	// `guidesHref` is the author's Guides tab. A draft's line links to it, and
 	// a deleted guide leaves them there.
@@ -440,6 +441,23 @@
 		return editor?.isActive(name, attrs) ?? false;
 	}
 
+	// The size of the table the cursor is in, or null outside one. Deleting a
+	// table's last row or column does nothing, so those buttons are off then.
+	const tableSize = $derived.by(() => {
+		void version;
+		const table = editor
+			? findParentNode((node) => node.type.name === "table")(
+					editor.state.selection,
+				)
+			: undefined;
+		return table
+			? {
+					rows: table.node.childCount,
+					columns: table.node.firstChild?.childCount ?? 0,
+				}
+			: null;
+	});
+
 	// eslint-disable-next-line no-unused-vars -- parameter in callback signature
 	function run(command: (e: Editor) => void): void {
 		if (editor) command(editor);
@@ -495,7 +513,9 @@
 				},
 				// Pasted <img> tags point at other hosts, which a save refuses.
 				// Images come in as files instead, through the handler above.
-				transformPastedHTML: (html) => html.replace(/<img\b[^>]*>/gi, ""),
+				// A pasted table becomes a guide's plain grid (./paste.ts).
+				transformPastedHTML: (html) =>
+					flattenPastedTables(html.replace(/<img\b[^>]*>/gi, "")),
 			},
 			onCreate: ({ editor: ed }) => {
 				textLength = ed.state.doc.textContent.length;
@@ -725,6 +745,21 @@
 						run((e) => e.chain().focus().setHorizontalRule().run())}
 					>Divider</button
 				>
+				<!-- Three rows and three columns, the first row the header. Off
+				     in a table, since a cell holds text only. -->
+				<button
+					type="button"
+					class={COMPACT_BTN}
+					disabled={tableSize != null}
+					onclick={() =>
+						run((e) =>
+							e
+								.chain()
+								.focus()
+								.insertTable({ rows: 3, cols: 3, withHeaderRow: false })
+								.run(),
+						)}>Table</button
+				>
 				<button
 					type="button"
 					class={toolbarBtn(active("link") || linkOpen)}
@@ -744,6 +779,49 @@
 			</div>
 			<p class="ml-auto text-xs text-tan" aria-live="polite">{statusText}</p>
 		</div>
+
+		<!-- The table commands, while the cursor is in a table. A row or
+		     column is added after the cursor's. -->
+		{#if tableSize}
+			<div
+				class="mt-2 flex flex-wrap items-center gap-1"
+				role="toolbar"
+				aria-label="Table"
+			>
+				<button
+					type="button"
+					class={COMPACT_BTN}
+					onclick={() => run((e) => e.chain().focus().addRowAfter().run())}
+					>Add row</button
+				>
+				<button
+					type="button"
+					class={COMPACT_BTN}
+					onclick={() => run((e) => e.chain().focus().addColumnAfter().run())}
+					>Add column</button
+				>
+				<button
+					type="button"
+					class={COMPACT_BTN}
+					disabled={tableSize.rows === 1}
+					onclick={() => run((e) => e.chain().focus().deleteRow().run())}
+					>Delete row</button
+				>
+				<button
+					type="button"
+					class={COMPACT_BTN}
+					disabled={tableSize.columns === 1}
+					onclick={() => run((e) => e.chain().focus().deleteColumn().run())}
+					>Delete column</button
+				>
+				<button
+					type="button"
+					class={COMPACT_BTN}
+					onclick={() => run((e) => e.chain().focus().deleteTable().run())}
+					>Delete table</button
+				>
+			</div>
+		{/if}
 
 		{#if linkOpen}
 			<div class="mt-2 flex flex-wrap items-center gap-2">
