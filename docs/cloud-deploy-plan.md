@@ -557,7 +557,7 @@ All commands from `cloud/` unless noted. Each authenticates via `wrangler login`
 
 - **Custom domains:** wrangler attaches `staging.per-ankh.app` / `api-staging.per-ankh.app` and creates DNS automatically on first deploy, same as prod (§3.8).
 - **Session cookies:** both envs set `Domain=per-ankh.app` (sibling subdomains' only shared ancestor), so the cookie *name* is per-env (`SESSION_COOKIE_NAME` var: `session` / `session_staging`) — a staging login would otherwise clobber the prod session in the same browser.
-- **Frontend builds:** `./per-ankh staging deploy` injects `VITE_API_URL` / `VITE_PUBLIC_ORIGIN`; CSP `connect-src` and the report endpoints follow `VITE_API_URL` via the SSR-time rewrite in `src/hooks.server.ts`. A bare `npm run build` stays a correct prod build.
+- **Frontend builds:** `./per-ankh staging deploy` injects `VITE_API_URL` / `VITE_PUBLIC_ORIGIN` / `VITE_DISCORD_INVITE_URL`; CSP `connect-src` and the report endpoints follow `VITE_API_URL` via the SSR-time rewrite in `src/hooks.server.ts`. A bare `npm run build` stays a correct prod build.
 - **routes inheritance footgun:** wrangler *does* inherit `routes` into named envs — never delete the `routes` line from an `[env.staging]` block, or a staging deploy will attach the prod custom domain (the toml comments call this out).
 
 ### 9.3 Recloning staging from prod (issue #64)
