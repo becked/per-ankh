@@ -1,13 +1,102 @@
-// The destructive "nuke" operation:
+// Account security operations:
+//   sign-out <user_id>   — delete every session the user has
 //   nuke-user <user_id>  — delete every cloud game owned by the user, their R2
 //                          blobs, and the user record itself
 
-import { d1Batch, d1Exec, d1Query, sqlStr } from "../wrangler";
+import {
+	d1Batch,
+	d1Exec,
+	d1Query,
+	getTarget,
+	kvBulkDelete,
+	kvBulkGet,
+	kvList,
+	sqlStr,
+} from "../wrangler";
 import { deleteGames } from "./games";
 import { deleteUserGuides } from "./guides";
-import { confirmNuke } from "../../lib/confirm";
+import { confirmNuke, confirmYesNo } from "../../lib/confirm";
 import { info, ok } from "../../lib/format";
-import { type CommandOpts, parseFlags } from "../../lib/cli";
+import { type CommandOpts, parseFlags, printJson } from "../../lib/cli";
+
+// ─── sign-out ──────────────────────────────────────────────────────────────
+//
+// Old World Discord membership is checked only at sign-in (issue #486), so a
+// user removed from the server stays signed in until their session expires.
+// This ends those sessions, and their next sign-in is checked.
+
+// Matches sessionKey in cloud/src/session.ts.
+const SESSION_PREFIX = "session:";
+
+// The key carries only the token, so finding a user's sessions means reading
+// every session's value.
+async function findSessionKeys(userId: string): Promise<string[]> {
+	const keys = await kvList(SESSION_PREFIX);
+	const values = await kvBulkGet(keys.map((k) => k.name));
+	const found: string[] = [];
+	for (const [key, value] of values) {
+		const session = JSON.parse(value) as { user_id?: unknown };
+		if (session.user_id === userId) found.push(key);
+	}
+	return found;
+}
+
+// Session keys are live tokens, so the output carries a count and never a key.
+export async function runSignOut(
+	argv: string[],
+	opts: CommandOpts,
+): Promise<void> {
+	const { positional } = parseFlags(argv);
+	const userId = positional[0];
+	if (!userId) {
+		throw new Error("Usage: ./per-ankh admin sign-out <user_id>");
+	}
+
+	const userRows = await d1Query<{ display_name: string }>(
+		`SELECT display_name FROM users WHERE user_id = ${sqlStr(userId)}`,
+	);
+	const user = userRows[0];
+	if (!user) {
+		throw new Error(`User not found: ${userId}`);
+	}
+
+	const keys = await findSessionKeys(userId);
+	const sessions = `${keys.length} session${keys.length === 1 ? "" : "s"}`;
+
+	if (keys.length > 0) {
+		if (
+			!opts.yes &&
+			!(await confirmYesNo(
+				`Sign out ${user.display_name} (${userId}) on ${getTarget()}? Deletes ${sessions}.`,
+			))
+		) {
+			info("Cancelled.");
+			return;
+		}
+		await kvBulkDelete(keys);
+		const metadata = JSON.stringify({ sessions_deleted: keys.length });
+		await d1Exec(`
+			INSERT INTO events (event_type, user_id, metadata)
+			VALUES ('sign_out_user', ${sqlStr(userId)}, ${sqlStr(metadata)})
+		`);
+	}
+
+	if (opts.json) {
+		printJson({
+			user_id: userId,
+			display_name: user.display_name,
+			sessions_deleted: keys.length,
+		});
+		return;
+	}
+	if (keys.length === 0) {
+		info(`User ${user.display_name} (${userId}) has no sessions.`);
+		return;
+	}
+	ok(
+		`Signed out ${user.display_name} (${userId}): ${sessions} deleted. Every location within about a minute.`,
+	);
+}
 
 // ─── nuke-user (cloud-rewrite world) ───────────────────────────────────────
 //
