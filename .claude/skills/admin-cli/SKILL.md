@@ -31,6 +31,7 @@ metadata:
 ./per-ankh admin online-ids check            # Flag links that credit seats to the wrong account
 ./per-ankh admin online-ids unlink <user_id> <online_id>   # Remove one link
 ./per-ankh admin set-uploader <game_id> <player_index|observer>  # Change which seat the owner claimed
+./per-ankh admin sign-out <user_id>          # End every session a user has; account and games stay
 ./per-ankh admin nuke-user <user_id>         # Delete cloud user + games + guides + R2 blobs (type "nuke")
 ```
 
@@ -99,6 +100,12 @@ Audited as `set_uploader`. It clears that owner's stats bundles — the Worker d
 `./per-ankh admin guild-check` counts the users in `users` who are not members of the Discord server the sign-in gate checks (issue #486): the Old World server for prod, the private test server for `--staging`. It is run once before the gate is switched on, so the number of accounts that will be refused at their next sign-in is known. It asks Discord the same question the Worker's callback asks, through the same lookup (`cloud/src/discord-guild.ts`), one user at a time at four requests a second (the route allows five per guild).
 
 It prints counts only: users, members, not members, and lookups that did not answer, grouped by status and Discord code. `404/10004` on every row means the bot is not in the server. `404/10013` is an id that is not a real Discord user, such as a `dev-login` account made with an invented id. It needs `DISCORD_BOT_TOKEN` exported, on `--local` too: it does not read `cloud/.dev.vars`, because `./per-ankh dev` loads that file and a token there switches the gate on for local sign-in. The guild id comes from `scripts/lib/environments.ts`, so the Worker does not need to hold the token yet.
+
+## Signing a user out (`sign-out`)
+
+`./per-ankh admin sign-out <user_id>` deletes every session a user has. The Discord gate checks membership only at sign-in, so a user kicked from the server stays signed in for up to 30 days. Kick them first, then run this: their next sign-in is refused. A user who is still a member can sign in again straight away.
+
+Sessions are keyed by token and not by user, so the command lists every `session:` key and reads the values, 100 per `wrangler` call. It asks for confirmation with the number of sessions found (`--yes` skips it), prints that count and never a token, and is audited as `sign_out_user`. KV is eventually consistent, so a deleted session can keep working for about a minute in some locations, and a sign-in from the last minute may not be found yet. `nuke-user` does not delete sessions.
 
 ## Tournaments
 

@@ -107,6 +107,8 @@ function printHelp(): void {
 			"                                   links.",
 			"",
 			"Security:",
+			"  sign-out <user_id>               End every session a user has; their account",
+			"                                   and games stay, and they can sign in again",
 			"  nuke-user <user_id> [reason]     Delete user, their games, guides, and R2 blobs",
 			"",
 			"Tournaments:",
@@ -237,6 +239,8 @@ export async function main(argv: string[]): Promise<void> {
 			return duelEventTitles.run(subArgs, opts);
 		case "saves":
 			return saves.run(subArgs, opts);
+		case "sign-out":
+			return security.runSignOut(subArgs, opts);
 		case "nuke-user":
 			return security.runNukeUser(subArgs, opts);
 		case "tournament":

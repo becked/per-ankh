@@ -231,6 +231,9 @@ export const KEEP_FOREVER: readonly string[] = [
 	// history of its own.
 	"unlink_online_id",
 	"set_uploader",
+	// An operator ending a user's sessions, written by the admin CLI. The
+	// user's own `logout` is a different actor and ages out with general_audit.
+	"sign_out_user",
 	// Screenshot moderation (screenshots/moderation.ts). A report is one
 	// person saying a published image is wrong and a `screenshot_moderate` row
 	// is an admin deciding what to do about it — the two halves of an
