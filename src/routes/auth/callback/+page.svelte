@@ -8,9 +8,11 @@
 	import Wordmark from "$lib/ui/Wordmark.svelte";
 	import { DISCORD_SIGN_IN_BTN } from "$lib/ui/classes";
 
-	// The Old World server's vanity invite, which has no expiry (issue #486).
-	const OLD_WORLD_DISCORD_INVITE =
-		"https://discord.com/invite/old-world-703016545953251379";
+	// Defaults to the Old World server's vanity invite, which has no expiry
+	// (issue #486). Staging builds override it, because staging's gate checks a
+	// test server (scripts/lib/environments.ts).
+	const DISCORD_INVITE_URL = (import.meta.env.VITE_DISCORD_INVITE_URL ??
+		"https://discord.com/invite/old-world-703016545953251379") as string;
 
 	type Status =
 		| { kind: "loading" }
@@ -112,8 +114,9 @@
 							Per-Ankh is open to members of the Old World Discord server. Join
 							the server, then sign in again.
 						</p>
+						<!-- eslint-disable svelte/no-navigation-without-resolve -- external site, not an app route -->
 						<a
-							href={OLD_WORLD_DISCORD_INVITE}
+							href={DISCORD_INVITE_URL}
 							target="_blank"
 							rel="noopener noreferrer"
 							class="mt-3 {DISCORD_SIGN_IN_BTN}"
@@ -121,6 +124,7 @@
 							<DiscordMark class="h-5 w-5" />
 							Join the Old World Discord
 						</a>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					{:else}
 						<p class="text-xs font-bold text-red-400">Sign-in failed</p>
 						<p class="mt-2 break-words text-xs text-gray-400">

@@ -45,9 +45,9 @@ export interface CloudEnv {
 	apiOrigin: string;
 	apiBase: string;
 	// Extra process env exported when building the frontend for this
-	// environment. Empty for prod: the code defaults in src/lib/api-cloud.ts
-	// and src/lib/page-meta.ts already point at production, so a bare
-	// `npm run build` is a correct prod build.
+	// environment. Empty for prod: the code defaults in src/lib/api-cloud.ts,
+	// src/lib/page-meta.ts and src/routes/auth/callback/+page.svelte already
+	// point at production, so a bare `npm run build` is a correct prod build.
 	frontendBuildEnv: Record<string, string>;
 	// Whether deploys write CHANGELOG.md / bump version / tag. Prod-only
 	// release bookkeeping; staging deploys are throwaway.
@@ -95,6 +95,9 @@ export const ENVIRONMENTS: Record<CloudEnvName, CloudEnv> = {
 		frontendBuildEnv: {
 			VITE_API_URL: "https://api-staging.per-ankh.app/v1",
 			VITE_PUBLIC_ORIGIN: "https://staging.per-ankh.app",
+			// Opens the server in discordGuildId above, the one staging's gate
+			// checks.
+			VITE_DISCORD_INVITE_URL: "https://discord.gg/MH8Nsreap",
 		},
 		runsChangelog: false,
 		disposableData: true,
