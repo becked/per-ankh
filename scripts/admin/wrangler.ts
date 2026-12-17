@@ -95,7 +95,13 @@ function runWrangler(args: string[]): Promise<SpawnResult> {
 			cwd: CLOUD_DIR,
 			stdio: ["ignore", "pipe", "pipe"],
 			shell: false,
-			env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+			env: {
+				...process.env,
+				WRANGLER_SEND_METRICS: "false",
+				// Wrangler copies its output to a log file it keeps for 30 days, and
+				// listing `session:` keys outputs live session tokens.
+				WRANGLER_WRITE_LOGS: "false",
+			},
 		});
 		let stdout = "";
 		let stderr = "";

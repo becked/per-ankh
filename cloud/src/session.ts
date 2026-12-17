@@ -35,8 +35,12 @@ export interface SessionData {
 
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
-function sessionKey(token: string): string {
-	return `session:${token}`;
+// Exported, with sessionKey, for the operator scripts that read and write
+// sessions through wrangler (scripts/admin, scripts/ux-review).
+export const SESSION_KEY_PREFIX = "session:";
+
+export function sessionKey(token: string): string {
+	return `${SESSION_KEY_PREFIX}${token}`;
 }
 
 export async function createSession(

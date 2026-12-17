@@ -18,6 +18,7 @@ import { randomBytes } from "node:crypto";
 import type { CommandOpts } from "../../lib/cli";
 import { info } from "../../lib/format";
 import { d1Exec, isLocal, kvPut, sqlStr } from "../wrangler";
+import { sessionKey } from "../../../cloud/src/session";
 
 // nanoid alphabet; matches scripts/admin/commands/tournament.ts.
 const NANOID_ALPHABET =
@@ -109,7 +110,7 @@ export async function run(argv: string[], _opts: CommandOpts): Promise<void> {
 		user_id: userId,
 		discord_username: normalized,
 	});
-	await kvPut(`session:${sessionToken}`, sessionPayload, SESSION_TTL_SECONDS);
+	await kvPut(sessionKey(sessionToken), sessionPayload, SESSION_TTL_SECONDS);
 
 	info(`Created local dev user`);
 	info(`  user_id          ${userId}`);
