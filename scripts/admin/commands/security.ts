@@ -18,6 +18,10 @@ import { deleteUserGuides } from "./guides";
 import { confirmNuke, confirmYesNo } from "../../lib/confirm";
 import { info, ok } from "../../lib/format";
 import { type CommandOpts, parseFlags, printJson } from "../../lib/cli";
+import {
+	SESSION_KEY_PREFIX,
+	type SessionData,
+} from "../../../cloud/src/session";
 
 // ─── sign-out ──────────────────────────────────────────────────────────────
 //
@@ -25,17 +29,14 @@ import { type CommandOpts, parseFlags, printJson } from "../../lib/cli";
 // user removed from the server stays signed in until their session expires.
 // This ends those sessions, and their next sign-in is checked.
 
-// Matches sessionKey in cloud/src/session.ts.
-const SESSION_PREFIX = "session:";
-
 // The key carries only the token, so finding a user's sessions means reading
 // every session's value.
 async function findSessionKeys(userId: string): Promise<string[]> {
-	const keys = await kvList(SESSION_PREFIX);
+	const keys = await kvList(SESSION_KEY_PREFIX);
 	const values = await kvBulkGet(keys.map((k) => k.name));
 	const found: string[] = [];
 	for (const [key, value] of values) {
-		const session = JSON.parse(value) as { user_id?: unknown };
+		const session = JSON.parse(value) as SessionData;
 		if (session.user_id === userId) found.push(key);
 	}
 	return found;

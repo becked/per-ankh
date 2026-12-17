@@ -14,6 +14,7 @@ import { join } from "node:path";
 
 import { PUBLISHED_WHERE } from "../../cloud/src/guides/handlers";
 import { VISIBLE_TO_VIEWER_WHERE } from "../../cloud/src/screenshots/scope";
+import { sessionKey } from "../../cloud/src/session";
 import { DEV_VARS_PATH, readDotVars } from "../lib/dotvars";
 import { info, warn } from "../lib/format";
 import { d1Query, kvBulkDelete, kvPut, r2Get, sqlStr } from "../admin/wrangler";
@@ -318,7 +319,7 @@ export async function mintLocalSession(
 ): Promise<string> {
 	const token = randomBytes(24).toString("base64url");
 	await kvPut(
-		`session:${token}`,
+		sessionKey(token),
 		JSON.stringify({ user_id: userId, discord_username: discordUsername }),
 		SESSION_TTL_SECONDS,
 	);
@@ -327,7 +328,7 @@ export async function mintLocalSession(
 
 export async function deleteLocalSession(token: string): Promise<void> {
 	try {
-		await kvBulkDelete([`session:${token}`]);
+		await kvBulkDelete([sessionKey(token)]);
 	} catch {
 		// Best-effort; the key carries a 30-day TTL and is local-only.
 	}
