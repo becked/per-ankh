@@ -185,8 +185,8 @@ Exchange the OAuth code for a session.
 - **Auth:** Public (this call establishes the session).
 - **Body:** JSON `{ code: string, state: string, redirect_uri: string }` (all required); also requires the `oauth_pending` cookie. `state` and `redirect_uri` are checked against the pending KV entry (timing-safe).
 - **Response 200:** `{ user_id, discord_id, display_name, avatar_url, slug: string|null, next }`; sets the session cookie and clears `oauth_pending`.
-- **Errors:** `400` (`INVALID_BODY`, `MISSING_FIELDS`, `MISSING_PENDING`, `PENDING_NOT_FOUND`, `STATE_MISMATCH`, `REDIRECT_URI_MISMATCH`), `500 CORRUPT_PENDING`, `502` (`TOKEN_EXCHANGE_FAILED`, `NO_ACCESS_TOKEN`, `USER_FETCH_FAILED`, `NO_USER_ID`), `500 UPSERT_FAILED`.
-- **Notes:** Pending entry is single-use (read-then-deleted). On first-ever login, seeds a `Personal` collection, pins beta status, and claims any pre-linked tournament slots. Writes a `login` audit event.
+- **Errors:** `400` (`INVALID_BODY`, `MISSING_FIELDS`, `MISSING_PENDING`, `PENDING_NOT_FOUND`, `STATE_MISMATCH`, `REDIRECT_URI_MISMATCH`), `403 NOT_GUILD_MEMBER`, `500 CORRUPT_PENDING`, `502` (`TOKEN_EXCHANGE_FAILED`, `NO_ACCESS_TOKEN`, `USER_FETCH_FAILED`, `NO_USER_ID`, `GUILD_CHECK_FAILED`), `500 UPSERT_FAILED`.
+- **Notes:** Pending entry is single-use (read-then-deleted). When `DISCORD_GUILD_ID` and `DISCORD_BOT_TOKEN` are both set, the Discord user must be a member of that server (the Old World Discord in prod): a non-member gets `403 NOT_GUILD_MEMBER`, and a lookup that does not answer gets `502 GUILD_CHECK_FAILED`. Both refuse before the user upsert, so a refused visitor leaves no `users` row. On first-ever login, seeds a `Personal` collection, pins beta status, and claims any pre-linked tournament slots. Writes a `login` audit event.
 
 ### `GET /v1/auth/me`
 Current session's user profile.

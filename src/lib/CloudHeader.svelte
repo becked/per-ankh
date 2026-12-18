@@ -14,6 +14,7 @@
 	import AboutModal from "$lib/AboutModal.svelte";
 	import DiscordLoginButton from "$lib/DiscordLoginButton.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
+	import Wordmark from "$lib/ui/Wordmark.svelte";
 	import { cloudApi, type UserMe } from "$lib/api-cloud";
 	import { forgetSignInHint } from "$lib/auth/sign-in-hint.svelte";
 
@@ -99,15 +100,7 @@
 		served to signed-in and signed-out viewers alike. Signed-in users can
 		still jump to their own profile via the hamburger menu.
 	-->
-	<a
-		href={resolve("/")}
-		class="flex-shrink-0 cursor-pointer transition-opacity hover:opacity-80"
-		aria-label="Per Ankh — home"
-	>
-		<div class="border-b-2 border-orange pb-1 text-3xl font-bold text-gray-200">
-			𓉑 Per Ankh
-		</div>
-	</a>
+	<Wordmark />
 
 	<!--
 		Center: the search — players plus the signed-in user's own games,

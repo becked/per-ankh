@@ -566,12 +566,27 @@ ALLOWED_ORIGINS = "https://per-ankh.app,http://localhost:1420"
 DISCORD_CLIENT_ID = "1500901451034263604"
 # DISCORD_CLIENT_SECRET is set out-of-band:
 #   npx wrangler secret put DISCORD_CLIENT_SECRET
-# CLOUDFLARE_PURGE_TOKEN is the other required secret (`secrets.required`
-# checks both), a Cache Purge token scoped to the per-ankh.app zone. It clears
+# CLOUDFLARE_PURGE_TOKEN is another required secret (`secrets.required`
+# checks it), a Cache Purge token scoped to the per-ankh.app zone. It clears
 # a deleted or hidden screenshot from the edge, which nothing else can do, and
 # must be set in BOTH environments:
 #   npx wrangler secret put CLOUDFLARE_PURGE_TOKEN
 #   npx wrangler secret put CLOUDFLARE_PURGE_TOKEN --env staging
+# Old World Discord server (issue #486). Only its members can sign in: the
+# callback looks the user up with the application's bot token
+# (cloud/src/discord-guild.ts). The gate is on only when this AND the
+# DISCORD_BOT_TOKEN secret are both set, so an environment without the token
+# signs anyone in. A var and not a secret for the same id/credential split as
+# CLOUDFLARE_ZONE_ID; scripts/lib/environments.ts mirrors it for
+# `./per-ankh admin guild-check`. The bot must be in this server, or every
+# sign-in fails with GUILD_CHECK_FAILED.
+DISCORD_GUILD_ID = "703016545953251379"
+# DISCORD_BOT_TOKEN is the bot token of the Discord application above, set
+# out-of-band per environment (the staging app has its own bot). It is a
+# required secret (`secrets.required` checks it), because with the guild id
+# committed here a Worker without it would deploy ungated:
+#   npx wrangler secret put DISCORD_BOT_TOKEN
+#   npx wrangler secret put DISCORD_BOT_TOKEN --env staging
 # YOUTUBE_API_KEY (also a secret, set out-of-band) has two uses, both in
 # cloud/src/video/youtube.ts: resolving an @handle / legacy /user/ channel URL
 # to its channel id when a user links a YouTube channel, and correcting the
@@ -634,9 +649,10 @@ SESSION_COOKIE_NAME = "session"
 #   - main / compatibility_date / compatibility_flags are inherited; not
 #     repeated here.
 #
-# Secrets are per-environment: DISCORD_CLIENT_SECRET and CLOUDFLARE_PURGE_TOKEN
-# (and optionally ADMIN_DISCORD_ID) must be set with
-# `wrangler secret put <NAME> --env staging`.
+# Secrets are per-environment: DISCORD_CLIENT_SECRET, CLOUDFLARE_PURGE_TOKEN
+# and DISCORD_BOT_TOKEN (the staging bot's token, which switches on the Discord
+# gate for the test server below), and optionally ADMIN_DISCORD_ID, must be set
+# with `wrangler secret put <NAME> --env staging`.
 # ─────────────────────────────────────────────────────────────────────────────
 [env.staging]
 routes = [{ pattern = "api-staging.per-ankh.app", custom_domain = true }]
@@ -732,6 +748,8 @@ CLOUDFLARE_ZONE_ID = "bc571c481d1346e551d7ab169b325a9f"
 ALLOWED_ORIGINS = "https://staging.per-ankh.app"
 # Separate staging Discord OAuth app — paste its client ID:
 DISCORD_CLIENT_ID = "1512545079493922927"
+# The private test server the staging bot is in, not the Old World server.
+DISCORD_GUILD_ID = "1581858526521729198"
 # Distinct cookie name so staging logins can't clobber the prod session
 # (both envs share Domain=per-ankh.app — see the top-level comment).
 SESSION_COOKIE_NAME = "session_staging"

@@ -4,6 +4,15 @@
 	import { resolve } from "$app/paths";
 	import { cloudApi, ApiError } from "$lib/api-cloud";
 	import { safeNext } from "$lib/utils/safe-next";
+	import DiscordMark from "$lib/ui/DiscordMark.svelte";
+	import Wordmark from "$lib/ui/Wordmark.svelte";
+	import { DISCORD_SIGN_IN_BTN } from "$lib/ui/classes";
+
+	// Defaults to the Old World server's vanity invite, which has no expiry
+	// (issue #486). Staging builds override it, because staging's gate checks a
+	// test server (scripts/lib/environments.ts).
+	const DISCORD_INVITE_URL = (import.meta.env.VITE_DISCORD_INVITE_URL ??
+		"https://discord.com/invite/old-world-703016545953251379") as string;
 
 	type Status =
 		| { kind: "loading" }
@@ -67,14 +76,13 @@
 	<!--
 		Stripped-down header for the auth flow: just the centered wordmark,
 		no hamburger / search. Matches / so the OAuth round-trip feels
-		visually continuous.
+		visually continuous. The wordmark links home as CloudHeader's does,
+		because the NOT_GUILD_MEMBER view has no other way back into the app.
 	-->
 	<header
 		class="flex w-full shrink-0 items-center justify-center border-b-[3px] border-black bg-blue-gray px-4 pb-2 pt-2"
 	>
-		<div class="border-b-2 border-orange pb-1 text-3xl font-bold text-gray-200">
-			𓉑 Per Ankh
-		</div>
+		<Wordmark />
 	</header>
 
 	<div class="flex flex-1 items-center justify-center p-4">
@@ -96,6 +104,27 @@
 							<span class="font-bold">{status.displayName}</span>.
 						</p>
 						<p class="mt-1 text-xs text-gray-400">Redirecting…</p>
+					{:else if status.code === "NOT_GUILD_MEMBER"}
+						<!-- The Worker's Old World Discord gate (cloud/src/discord-guild.ts).
+						     Not a failure to retry: the fix is joining the server. -->
+						<p class="text-xs font-bold text-tan">
+							Old World Discord members only
+						</p>
+						<p class="mt-2 text-xs text-gray-400">
+							Per-Ankh is open to members of the Old World Discord server. Join
+							the server, then sign in again.
+						</p>
+						<!-- eslint-disable svelte/no-navigation-without-resolve -- external site, not an app route -->
+						<a
+							href={DISCORD_INVITE_URL}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="mt-3 {DISCORD_SIGN_IN_BTN}"
+						>
+							<DiscordMark class="h-5 w-5" />
+							Join the Old World Discord
+						</a>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					{:else}
 						<p class="text-xs font-bold text-red-400">Sign-in failed</p>
 						<p class="mt-2 break-words text-xs text-gray-400">

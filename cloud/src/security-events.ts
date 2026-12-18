@@ -26,6 +26,7 @@ export interface SecurityEventsEnv {
 export const SECURITY_REASONS = [
 	"signup", // new account created — handler-set (setSecurityReason), not derivable here
 	"terms_gate", // screenshot upload terms not yet accepted — handler-set, see below
+	"guild_gate", // sign-in by a non-member of the Old World Discord — handler-set, see below
 	"dev_login_probe", // any request to /v1/auth/dev/login
 	"rate_limited", // status 429
 	"server_error", // status 5xx
@@ -44,6 +45,11 @@ export const SECURITY_REASONS = [
 // status rule being bent, because moving the status would change the
 // documented API and exempting the code would put a handler-specific
 // carve-out inside a classifier whose whole rule is that status decides.
+//
+// `guild_gate` is the same case on the sign-in callback: a Discord user who is
+// not in the Old World server gets 403 NOT_GUILD_MEMBER (issue #486). That is
+// the designed answer for a non-member, not a failed authentication, so
+// handleDiscordCallback (cloud/src/auth.ts) tags it.
 export type SecurityReason = (typeof SECURITY_REASONS)[number];
 
 function isSecurityReason(value: string): value is SecurityReason {

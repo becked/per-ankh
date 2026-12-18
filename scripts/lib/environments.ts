@@ -35,13 +35,19 @@ export interface CloudEnv {
 	// CLOUDFLARE_PURGE_TOKEN, which the operator exports and which never
 	// appears in this file.
 	zoneId: string;
+	// The Discord server whose members may sign in (issue #486), mirroring the
+	// DISCORD_GUILD_ID var in the corresponding wrangler.toml block. The CLI
+	// needs it for `admin guild-check`, which counts existing users who are not
+	// members before the gate is switched on. Not a credential: the lookup
+	// needs DISCORD_BOT_TOKEN, which the operator exports.
+	discordGuildId: string;
 	frontendOrigin: string;
 	apiOrigin: string;
 	apiBase: string;
 	// Extra process env exported when building the frontend for this
-	// environment. Empty for prod: the code defaults in src/lib/api-cloud.ts
-	// and src/lib/page-meta.ts already point at production, so a bare
-	// `npm run build` is a correct prod build.
+	// environment. Empty for prod: the code defaults in src/lib/api-cloud.ts,
+	// src/lib/page-meta.ts and src/routes/auth/callback/+page.svelte already
+	// point at production, so a bare `npm run build` is a correct prod build.
 	frontendBuildEnv: Record<string, string>;
 	// Whether deploys write CHANGELOG.md / bump version / tag. Prod-only
 	// release bookkeeping; staging deploys are throwaway.
@@ -62,6 +68,7 @@ export const ENVIRONMENTS: Record<CloudEnvName, CloudEnv> = {
 		screenshotBucket: "per-ankh-screenshots",
 		imageHost: "https://img.per-ankh.app",
 		zoneId: "bc571c481d1346e551d7ab169b325a9f",
+		discordGuildId: "703016545953251379",
 		frontendOrigin: "https://per-ankh.app",
 		apiOrigin: "https://api.per-ankh.app",
 		apiBase: "https://api.per-ankh.app/v1",
@@ -81,12 +88,16 @@ export const ENVIRONMENTS: Record<CloudEnvName, CloudEnv> = {
 		// than a shared constant because every other per-target name is, and a
 		// second zone would otherwise have nowhere to go.
 		zoneId: "bc571c481d1346e551d7ab169b325a9f",
+		discordGuildId: "1581858526521729198",
 		frontendOrigin: "https://staging.per-ankh.app",
 		apiOrigin: "https://api-staging.per-ankh.app",
 		apiBase: "https://api-staging.per-ankh.app/v1",
 		frontendBuildEnv: {
 			VITE_API_URL: "https://api-staging.per-ankh.app/v1",
 			VITE_PUBLIC_ORIGIN: "https://staging.per-ankh.app",
+			// Opens the server in discordGuildId above, the one staging's gate
+			// checks.
+			VITE_DISCORD_INVITE_URL: "https://discord.gg/MH8Nsreap",
 		},
 		runsChangelog: false,
 		disposableData: true,

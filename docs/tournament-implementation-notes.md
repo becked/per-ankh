@@ -378,13 +378,7 @@ app. New surfaces in this branch warrant a fresh pass:
    was audited; the new endpoints inherit it). Discord usernames are
    public-by-design; OK to expose. Verify Discord IDs are NOT exposed
    on any public endpoint (they aren't — only stored internally).
-4. **Upload abuse**: sign-up is open — anyone who completes Discord OAuth
-   gets an account (the `INVITE_CODE` passphrase that once gated sign-up was
-   removed at release). Account creation is bounded only by Discord's own
-   anti-abuse; the real backstop is the per-user/per-IP/global upload rate
-   limits, which apply regardless of how the account was created. Spam vector:
-   confirm the per-IP upload limit holds against many fresh accounts from one
-   source.
+4. **Upload abuse**: sign-in is limited to members of the Old World Discord server when `DISCORD_GUILD_ID` and the `DISCORD_BOT_TOKEN` secret are both set (issue #486). An environment without the token gives an account to anyone who completes Discord OAuth. (The `INVITE_CODE` passphrase that once gated sign-up was removed at release.) The server's invite is public, so account creation is still bounded by Discord's own anti-abuse. The real backstop is the per-user/per-IP/global upload rate limits, which apply regardless of how the account was created. Spam vector: confirm the per-IP upload limit holds against many fresh accounts from one source.
 5. **Admin retro-edit downstream guard**: for championship matches,
    the guard refuses if _any_ later-round championship match has
    non-pending status. This is the coarser-but-safe variant

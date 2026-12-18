@@ -38,6 +38,7 @@ exclusive, so only the route reasons need to precede them):
 |---|--------|-----------|---------------|
 | 1 | `signup` | a new account was created | `POST /v1/auth/discord/callback` |
 | 1 | `terms_gate` | the screenshot upload terms have not been accepted | `POST /v1/games/:id/screenshots` |
+| 1 | `guild_gate` | a Discord user who is not a member of the Old World server tried to sign in | `POST /v1/auth/discord/callback` |
 | 2 | `dev_login_probe` | any request to `/v1/auth/dev/login` | `<METHOD> /v1/auth/dev/login` |
 | 3 | `rate_limited` | status 429 | matched route |
 | 4 | `server_error` | status 5xx | matched route |
@@ -45,17 +46,13 @@ exclusive, so only the route reasons need to precede them):
 | 6 | `auth_fail` | status 401 or 403 | matched route |
 | – | (none) | otherwise | no row |
 
-Both handler-set reasons share slot 1 — they are set by different handlers, so they never compete.
+The handler-set reasons share slot 1. `terms_gate` is set by a different handler from the other two, and `signup` and `guild_gate` are exclusive within the callback (a refused visitor never reaches the upsert), so they never compete.
 
-`signup` can't be inferred from status+route (a new account and a returning login
-are both `POST /v1/auth/discord/callback` → 200). `handleDiscordCallback`
-(`cloud/src/auth.ts`) detects the new account via `upsert.user_id === newUserId`
-and tags it with `setSecurityReason("signup")`; the classifier reads that handler
-override before falling back to the status/route rules. (Sign-up is otherwise
-fully open behind Discord OAuth — there is no invite-code or allowlist gate — so
-new-account volume is the abuse signal.)
+`signup` can't be inferred from status+route (a new account and a returning login are both `POST /v1/auth/discord/callback` → 200). `handleDiscordCallback` (`cloud/src/auth.ts`) detects the new account via `upsert.user_id === newUserId` and tags it with `setSecurityReason("signup")`; the classifier reads that handler override before falling back to the status/route rules. (Sign-up has no invite-code or allowlist gate beyond the Old World Discord membership check, so new-account volume is the abuse signal.)
 
 `terms_gate` is the same "not derivable here" case from the other direction. `POST /v1/games/:id/screenshots`, `POST /v1/guides/:id/images` and `POST /v1/guides/:id/publish` refuse with `403 TERMS_NOT_ACCEPTED` until an account has accepted the current rules, and that refusal is the designed *first step* of the flow — the client collects the agreement off it and retries. It also fires once per account after every rules change, when `TERMS_EFFECTIVE_AT` moves. On the status rule alone it would record as `auth_fail`, once per new uploader, so the drain would carry one authentication failure per account that ever uploads a screenshot. Neither alternative was taken: moving the status off the 401/403 pair would change the documented API and the client's one branch, and exempting the code in the classifier would put a handler-specific carve-out inside a rule whose whole point is that status decides. Instead `termsGate` (`cloud/src/terms.ts`), which all three call, sets `setSecurityReason("terms_gate")` before returning the 403 — the row is still emitted, and it is labelled truthfully.
+
+`guild_gate` is the sign-in counterpart. When the membership check is configured (`DISCORD_GUILD_ID` and `DISCORD_BOT_TOKEN`, issue #486), `handleDiscordCallback` refuses a Discord user who is not in the Old World server with `403 NOT_GUILD_MEMBER`. That is the designed answer for a non-member, so the handler sets `setSecurityReason("guild_gate")` rather than letting the status rule record it as `auth_fail`. A failed check (missing bot, bad token, rate limit, Discord outage) is a `502 GUILD_CHECK_FAILED` and classifies as `server_error`.
 
 The "any status" route deliberately swallows the status-scoped signal: a 403 or
 a 429 on `/v1/auth/dev/login` records as `dev_login_probe`, not `auth_fail` /
@@ -124,7 +121,7 @@ a new value needs nothing on their side — but flag it so it isn't a surprise.
 - `cloud/src/security-events.ts` — `resolveSecurityEvent` (pure classifier),
   `emitSecurityEvent` (the tee), `SECURITY_REASONS`.
 - `cloud/src/log.ts` — `setSecurityReason` / `getLogContext`.
-- `cloud/src/auth.ts` — the `signup` tag.
+- `cloud/src/auth.ts` — the `signup` and `guild_gate` tags.
 - `cloud/src/screenshots/handlers.ts` — the `terms_gate` tag.
 - `cloud/src/retention.ts` — `sweepSecurityEvents`.
 - `cloud/src/index.ts` — the chokepoint call + the `scheduled` sweep.
