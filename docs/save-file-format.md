@@ -505,7 +505,7 @@ Not the save's victory-point total. `Player.updateHistoryRates` (Player.cs:17065
 </YieldRateHistory>
 ```
 
-**YieldTotalHistory** - Each yield's cumulative total per turn, in the same shape as `YieldRateHistory`, except Discontent and Maintenance. `Player.updateHistoryTotals` (`Player.cs`) records `getYieldTotal` against the current turn. It skips a yield whose `SubtractFromYield` is set, and `yield.xml` sets it for `YIELD_DISCONTENT` and `YIELD_MAINTENANCE`. In `test-data/saves/`, no save from build 1.0.81098 or earlier has this element, and every save from 1.0.81366 on does.
+**YieldTotalHistory** - Each yield's cumulative total per turn, in the same shape as `YieldRateHistory`. Discontent and Maintenance have no total. `Player.updateHistoryTotals` (`Player.cs`) records `getYieldTotal` against the current turn. It skips a yield whose `SubtractFromYield` is set, and `yield.xml` sets it for `YIELD_DISCONTENT` and `YIELD_MAINTENANCE`. In `test-data/saves/`, no save from build 1.0.81098 or earlier has this element, and every save from 1.0.81366 on does.
 
 **FamilyOpinionHistory** - Family opinion ratings per turn:
 
@@ -703,9 +703,9 @@ Parsed since `PARSER_VERSION` 2.30.0 (`src/lib/parser/parsers/pings.ts`) as the 
 
 ## LogData (Event Logs)
 
-**Location:** `/Root/Player[@ID]/PermanentLogList/LogData` and `/Root/Player[@ID]/TurnLogList/LogData`
+**Location:** `/Root/Player[@ID]/PermanentLogList/LogData`, `/Root/Player[@ID]/TurnLogList/LogData` and `/Root/Player[@ID]/ChatLogList/LogData`
 **Purpose:** Per-player event history, as surfaced in the game UI's log panel
-**Persistence:** `<PermanentLogList>` keeps the permanent event types for the whole game. `<TurnLogList>` holds every type, but only the recent entries. Read [LogData retention](#logdata-retention-two-lists) before treating the log as a historical source.
+**Persistence:** `<PermanentLogList>` keeps the permanent event types for the whole game. `<TurnLogList>` holds every type, but only the recent entries. `<ChatLogList>` holds `CHAT` entries until the player clears the chat. Read [LogData retention](#logdata-retention) before treating the log as a historical source.
 
 ### LogData Structure
 
@@ -767,14 +767,14 @@ Typical counts in a 69-turn game:
 
 The number of events varies based on gameplay activity.
 
-### LogData retention: two lists
+### LogData retention
 
-A player's event log is kept in two lists, and they keep different things. `Player.pushLogData` (`Player.cs`) writes every entry to the turn list. It also writes the entry to the permanent list when `Player.isPermanentGameLog` returns true for its type.
+`Player.pushLogData` (`Player.cs`) writes each of a player's log entries to up to four lists. It writes every entry to the turn list. It also writes the entry to the permanent list when `Player.isPermanentGameLog` returns true for its type. These two lists keep different things.
 
 - **`<PermanentLogList>`** keeps every entry of a permanent type for the whole game. `Player.pushPermanentLogData` appends with no cap, and nothing removes entries. The permanent types include `TECH_DISCOVERED`, `LAW_ADOPTED`, `CITY_FOUNDED`, `CHARACTER_BIRTH`, `CHARACTER_DEATH`, `GOAL_STARTED`, `RELIGION_FOUNDED`, `TEAM_CONTACT` and `TRIBE_CONTACT`. `isPermanentGameLog` has the full list.
 - **`<TurnLogList>`** holds entries of every type, but only recent ones. `Player.setTurnEnded` calls `Player.clearTurnLogData` when the player ends a turn, and that removes every entry logged up to the current turn. Most turn-list entries in `test-data/saves/` are from the save turn or the turn before. A player that stops ending turns stops clearing its list, so its entries can be many turns old.
 
-The writer has two more lists. `<ChatLogList>` holds chat messages: `pushLogData` also writes each `CHAT` entry there (`Player.pushChatLogData`), and only the player's clear-chat action (`ActionType.CLEAR_CHAT` in `Game.cs`) empties it. 43 of the 100 saves in `test-data/saves/` have one. `<AILogList>` is filled by `Player.pushDebugLogData` only in the game's internal builds, and no save in `test-data/saves/` has one.
+The other two lists are for chat and for the AI. `<ChatLogList>` holds chat messages. `pushLogData` writes each `CHAT` entry there (`Player.pushChatLogData`). Only the player's clear-chat action (`ActionType.CLEAR_CHAT` in `Game.cs`) empties it. 43 of the 100 saves in `test-data/saves/` have one. `<AILogList>` is filled by `Player.pushDebugLogData` only in the game's internal builds, and no save in `test-data/saves/` has one.
 
 The parser reads only `<PermanentLogList>` (`parseEventLogs`, `src/lib/parser/parsers/events.ts`).
 
@@ -1296,9 +1296,9 @@ The Game element has **no attributes** (empty in samples).
 
 **LogData Events** (event logs):
 
-- The permanent list keeps the permanent types for the whole game. The turn list holds recent entries of every type. See [LogData retention](#logdata-retention-two-lists).
+- The permanent list keeps the permanent types for the whole game. The turn list holds recent entries of every type. See [LogData retention](#logdata-retention).
 - Event types: `LAW_ADOPTED`, `TECH_DISCOVERED`, `GOAL_STARTED`, etc.
-- Location: `Player/PermanentLogList/LogData` and `Player/TurnLogList/LogData`
+- Location: `Player/PermanentLogList/LogData`, `Player/TurnLogList/LogData` and `Player/ChatLogList/LogData`
 
 **No overlap:** Different event type namespaces, different purposes.
 
@@ -1433,7 +1433,7 @@ Feature requests of the form *"show me this table/chart/map for any past turn, n
 | 3 | Turn-list events (`<TurnLogList>` only) | `IMPROVEMENT_FINISHED`, `CITY_PRODUCTION`, `RESOURCE_SHORTFALL` | **No** |
 | 4 | Current state only, no turn axis | `<Improvement>`, `<Specialist>`, `<ActiveLaw>`, `TeamCulture`, citizens, units | **No** |
 
-Tiers 2 and 3 are both event-log types. [LogData retention](#logdata-retention-two-lists) says which list keeps which type.
+Tiers 2 and 3 are both event-log types. [LogData retention](#logdata-retention) says which list keeps which type.
 
 The tier-1 vs tier-4 split is why the map turn-slider works and other replays don't: tile *ownership* is tier 1, so `reconstruct-map-tiles.ts` can project the final snapshot backwards. Improvements and specialists are tier 4 — a tile carries `<Improvement>IMPROVEMENT_PASTURE</Improvement>` and `<Specialist>SPECIALIST_RANCHER</Specialist>` as bare current values, with no build turn and no history. The save records when a tile changed *hands*, never when it was improved or staffed.
 
@@ -1472,7 +1472,7 @@ for k,v in sorted(per.items(), key=lambda kv: min(kv[1])):
 "
 ```
 
-A type the script lists is tier 2. A type that appears in the save only under `<TurnLogList>` is tier 3. Older builds kept a different set of permanent types, so check the save's build against [LogData retention](#logdata-retention-two-lists).
+A type the script lists is tier 2. A type that appears in the save only under `<TurnLogList>` is tier 3. Older builds kept a different set of permanent types, so check the save's build against [LogData retention](#logdata-retention).
 
 ### Greek Diadochi as separate nations
 
@@ -1826,7 +1826,7 @@ Unit IDs follow the pattern `UNIT_{NAME}`, e.g.:
 
 ### Game Modes
 
-`GameMode` holds a `GameModeType` value (`Enums.cs`). `gameModeLabel` (`src/lib/map-settings.ts`) gives the in-game name of every value except `NONE`.
+`GameMode` holds a `GameModeType` value (`Enums.cs`). `gameModeLabel` (`src/lib/map-settings.ts`) has a hand-written label for every value except `NONE`.
 
 - `SINGLE_PLAYER`
 - `SINGLE_PLAYER_SIMPLE`

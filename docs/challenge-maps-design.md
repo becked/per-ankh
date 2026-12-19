@@ -97,6 +97,8 @@ The starting leader is the map's first leader — the player's character with th
 The scorer reads the blob, so what the blob does not carry has to be added first. Each is additive (`PARSER_VERSION` minor bump, `KNOWN_PARSER_VERSIONS` entry, schema field):
 
 - `improvement_data.improvements[].build_turns_left` — for `build … started`. The tile parser already has an `improvementTurnsLeft` field for this, but reads the tag `ImprovementTurnsLeft`, which no save in the fixtures writes; the game writes `ImprovementBuildTurnsLeft`. It has been `null` on every parse and nothing consumes it, which is why it never showed. Read both names.
+
+  **Built:** `parseTiles` reads only `ImprovementBuildTurnsLeft` (`src/lib/parser/parsers/tiles.ts`). Parser 2.17.0 replaced the old tag name, and 2.20.0 added `build_turns_left` to `improvement_data.improvements`.
 - `units[].original_tribe` — from `<OriginalTribe>`; a mercenary hired from a tribe carries it, which is what `army.trained_only` needs ("tribal or barbarian mercs do not count").
 - `UNIT_STATS[].nation` — `<NationPrereq>` from `unit.xml`, for `unique_only`. A bake-script change, no parser bump.
 - `THEOLOGY_TIERS` — `<iTier>` from `theology.xml`, new generated table, for `religion.min_theology_tier`.

@@ -56,9 +56,10 @@ function earliestTurn(rows: { turn: number }[]): number | null {
 /**
  * Whether the save's yield totals cover the whole game.
  *
- * The game only began recording `YieldTotalHistory` in 1.0.81366 (January
- * 2026), and a game started before that build and continued on a later one
- * starts its totals at the upgrade turn, from zero — everything earned
+ * The game began recording `YieldTotalHistory` in a build after 1.0.81098
+ * and no later than 1.0.81366. A game started before that build and
+ * continued on a later one starts its totals at the upgrade turn, from
+ * zero — everything earned
  * before it is missing. No save names the build a game started on, but the
  * rows do: after an upgrade every series of every player starts together, at
  * a turn well past the first. A game that recorded totals from the start has
