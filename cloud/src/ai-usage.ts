@@ -101,8 +101,15 @@ const UNKNOWN_FEATURE_PRICES: AiPrices = {
 	output: Math.max(...KNOWN_PRICES.map((p) => p.output)),
 };
 
-// The daily ceilings. Every feature counts against exactly one.
-export type DailyCeiling = "ask" | "classifier" | "momentum_summary";
+// The daily ceilings. Every feature counts against exactly one. An array so
+// rate-limits-doc.test.ts can check that the rate-limit table in
+// docs/api-reference.md names each ceiling's var.
+export const DAILY_CEILINGS = [
+	"ask",
+	"classifier",
+	"momentum_summary",
+] as const;
+export type DailyCeiling = (typeof DAILY_CEILINGS)[number];
 
 const DAILY_CEILING: Record<AiFeature, DailyCeiling> = {
 	ask: "ask",

@@ -6,7 +6,7 @@ This doc tracks `main`. When the code and this doc disagree, **the code wins**. 
 
 Each endpoint entry says who may call it, what it accepts, what it returns, and its errors and limits. Why an endpoint behaves the way it does is in the comment at the top of its handler.
 
-`cloud/src/routes-doc.test.ts` checks that the `### METHOD /path` headings match the `ROUTES` table in `cloud/src/index.ts`: one heading per route, no more and no fewer. Nothing checks the rest of the text.
+Two tests check this doc against the code. `cloud/src/routes-doc.test.ts` checks that the `### METHOD /path` headings match the `ROUTES` table in `cloud/src/index.ts`: one heading per route, no more and no fewer. `cloud/src/rate-limits-doc.test.ts` checks that the [rate-limit table](#rate-limiting) has a row for every limit. Nothing checks the rest of the text.
 
 ## Contents
 

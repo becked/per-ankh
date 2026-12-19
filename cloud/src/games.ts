@@ -244,39 +244,44 @@ const MERCENARY_EVENT_ROWS_PER_INSERT = Math.floor(
 // safely parameterized (event_type can't be a bind parameter — it's part
 // of the WHERE clause structure — but the allowlist closes the injection
 // path while still letting all callers share one query shape).
-export type RateLimitedEventType =
-	| "upload"
-	| "reimport"
-	| "visibility_change"
-	| "uploader_change"
-	| "download"
-	| "anon_read"
-	| "tournament_admin"
-	| "tournament_view"
-	| "tournament_list_view"
-	| "tournament_link_view"
-	| "tournament_create"
-	| "tournament_export"
-	| "tournament_schedule"
-	| "tournament_prediction"
-	| "global_stats_view"
-	| "ad_hoc_query_view"
-	| "season_view"
-	| "home_summary_view"
-	| "user_search"
-	| "user_search_public"
-	| "slug_claim_attempt"
-	| "challenge_view"
-	| "challenge_link_view"
-	| "challenge_create"
-	| "screenshot_upload_attempt"
-	| "screenshot_view"
-	| "screenshot_report"
-	| "guide_image_upload_attempt"
-	| "guide_export"
-	| "guide_report"
-	| "og_card_view"
-	| "momentum_summary_view";
+//
+// An array, with the type derived from it, so rate-limits-doc.test.ts can
+// check that the rate-limit table in docs/api-reference.md has a row for each.
+export const RATE_LIMITED_EVENT_TYPES = [
+	"upload",
+	"reimport",
+	"visibility_change",
+	"uploader_change",
+	"download",
+	"anon_read",
+	"tournament_admin",
+	"tournament_view",
+	"tournament_list_view",
+	"tournament_link_view",
+	"tournament_create",
+	"tournament_export",
+	"tournament_schedule",
+	"tournament_prediction",
+	"global_stats_view",
+	"ad_hoc_query_view",
+	"season_view",
+	"home_summary_view",
+	"user_search",
+	"user_search_public",
+	"slug_claim_attempt",
+	"challenge_view",
+	"challenge_link_view",
+	"challenge_create",
+	"screenshot_upload_attempt",
+	"screenshot_view",
+	"screenshot_report",
+	"guide_image_upload_attempt",
+	"guide_export",
+	"guide_report",
+	"og_card_view",
+	"momentum_summary_view",
+] as const;
+export type RateLimitedEventType = (typeof RATE_LIMITED_EVENT_TYPES)[number];
 
 // Upload rate limits cover both first-time uploads and re-imports — both
 // hit the same R2 puts + D1 batch, so they cost the same.
