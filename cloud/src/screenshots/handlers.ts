@@ -204,9 +204,9 @@ const MAX_PIXELS = Math.floor(CLEF_MAX_DECODED_BYTES / 4);
 // ---------- Screening ----------
 
 // One upload's image, read once, measured from its own container, and
-// classified. Shared by the screenshot upload and the guide image upload
-// (guides/handlers.ts), which store the same variant behind the same request
-// and the same bands.
+// classified. Shared by every image upload that stores the same variant
+// behind the same request and the same bands, such as the guide image upload
+// (guides/handlers.ts).
 //
 // `charge` is the caller's too: which feature the call is charged to in the AI
 // ledger, and whose account made it.
@@ -888,19 +888,19 @@ function serializeFeaturedScreenshot(
 // re-star keeps its original timestamp (COALESCE in moderation.ts), so
 // pressing the button twice doesn't move a screenshot to the front.
 //
-// VIEWER-INDEPENDENT, unlike both gallery reads, and the cache header rests on
+// VIEWER-INDEPENDENT, unlike the gallery reads, and the cache header rests on
 // that: a shared edge cache cannot hold a response whose contents depend on
 // who asked. So there is no session read here, and the queued-row leg the
 // galleries carry has nothing to do anyway — `star` refuses a hidden row, and
 // a takedown clears the star.
 //
 // `hidden_at IS NULL` is in the WHERE regardless, because without it this
-// reader would be correct only while those two writers stay coordinated. It is
-// the one screenshot surface a visitor meets without asking for it, so it
-// filters on the column itself rather than on the invariant.
+// reader would be correct only while those writers stay coordinated. A
+// visitor meets this surface without asking for it, so it filters on the
+// column itself rather than on the invariant.
 //
-// Outside the `screenshot_view` budget, like the three video feeds the home
-// load fires beside it. That budget exists because a gallery read is
+// Outside the `screenshot_view` budget, like the video feeds the home load
+// fires beside it. That budget exists because a gallery read is
 // session-dependent and therefore uncacheable at the edge; this one answers
 // every visitor the same bytes for 60s, so the second request in a crawl never
 // reaches the Worker. Best-effort for featured.ts's reason: a D1 hiccup drops
@@ -1046,8 +1046,8 @@ export async function handleScreenshotDelete(
 // event-type union so a typo is a compile error, and a failure logged rather
 // than thrown — an audit row is not worth losing a stored screenshot for.
 //
-// Exported because moderation.ts is the second writer (one feature, two
-// audiences) and a second copy of this would be two places to get the
+// Exported because moderation.ts writes these events too (one feature, two
+// audiences), and a second copy of this would be a second place to get the
 // swallowed-failure stance wrong. It takes EventsEnv rather than
 // ScreenshotsEnv because EVENTS_DB is all it touches, so the moderation
 // handlers don't have to carry an AI binding to write an audit row.

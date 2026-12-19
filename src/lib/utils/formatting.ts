@@ -87,15 +87,13 @@ export function civilizationName(
  * How a human seat is labelled in a player picker: the in-game leader name,
  * falling back to the nation for a save that recorded none.
  *
- * Shared by the picker that asks the question at upload (BulkUploadModal), the
- * one that corrects the answer afterwards (GameActions), and the profile Games
- * table's opponent cell — they label the same seats of the same save, so they
- * can't drift. The table's AI seats land on the nation branch by the same rule
- * rather than a separate one: 121 of the 122 AI seats across the 116 saves in
+ * Shared by every surface that labels a seat, such as the upload picker
+ * (BulkUploadModal), since they label the same seats of the same save and
+ * must not drift. AI seats land on the nation branch by the same rule rather
+ * than a separate one: 121 of the 122 AI seats across the 116 saves in
  * test-data/saves/ carry no name, and all 122 carry a nation. Takes the roster
- * shape structurally (`PlayerRosterEntry`, the picker's `PlayerChoice` superset
- * of it, and the list row's `GameListPlayer`) rather than importing it, since
- * this module is the display layer.
+ * shape structurally, such as `PlayerRosterEntry`, rather than importing it,
+ * since this module is the display layer.
  *
  * No further fallback: `nationName` already resolves a null nation to
  * "Unknown", so a seat with neither name nor nation gets that rather than a
@@ -245,10 +243,8 @@ export function cityName(city: string): string {
  * baked reference snapshot, where it drops the Elite tier the way
  * `specialistName`'s fallback drops a specialist's.
  *
- * Here rather than beside either set of callers because both reach it: the
- * game-detail cards name a unit on the map, in a city's territory and across
- * the Military tab, and the challenge rules name one in an objective and in
- * the rules editor's options.
+ * Here rather than beside its callers because they are spread across the
+ * app, such as the game-detail cards and the challenge rules editor.
  */
 export function unitName(unit: string): string {
 	return UNIT_STATS[unit]?.name ?? formatEnum(unit, "UNIT_");
@@ -592,9 +588,9 @@ function isDifferentYear(d: Date, timeZone: string | undefined): boolean {
  * `timeZone` asked for, so a number read anywhere but the parts belongs to a
  * different calendar than the one that was asked for.
  *
- * Numbers rather than a formatted day, because both callers want them: the key
- * below assembles its own "YYYY-MM-DD" instead of trusting a locale to emit ISO
- * order, and the day count subtracts them directly.
+ * Numbers rather than a formatted day, because callers want numbers: the key
+ * below, for example, assembles its own "YYYY-MM-DD" instead of trusting a
+ * locale to emit ISO order.
  */
 function zonedDayParts(
 	d: Date,
@@ -671,9 +667,8 @@ export function shortTimeZoneName(
 /**
  * Writes an IANA zone id for a human, e.g. "America/New_York (EDT, GMT-4)" —
  * the id, its abbreviation for the instant, and its offset. Used verbatim by
- * both surfaces that show a zone: the timezone dropdowns, where the offset is
- * what tells two same-city entries apart, and the tournament scheduling DM,
- * where it replaces a typed label that was only right half the year.
+ * every surface that shows a zone. In the timezone dropdowns, for example, the
+ * offset is what tells two same-city entries apart.
  *
  * The abbreviation is dropped when the runtime has none to give and answers
  * with the offset instead ("Asia/Kolkata (GMT+5:30, GMT+5:30)" reads as a bug),

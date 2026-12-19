@@ -778,8 +778,8 @@ function scoreCognomen(
 /**
  * A per-turn series for the player, as (turn, value) pairs in turn order.
  * The blob's history arrays are turn-ordered as parsed, but nothing pins
- * that, and both callers lean on it (the first hit, the last value) — so
- * the sort lives here rather than in each of them.
+ * that, and callers lean on it (the first hit, the last value) — so the
+ * sort lives here rather than in each of them.
  */
 function metricSeries(
 	ctx: Ctx,

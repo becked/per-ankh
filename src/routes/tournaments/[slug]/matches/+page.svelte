@@ -291,7 +291,7 @@
 		);
 	});
 
-	// The columns the matches page shows, in order (shared by both list tabs).
+	// The columns the matches page shows, in order (shared by the list tabs).
 	const matchColumns = pickColumns(["time", "matchup", "broadcast", "actions"]);
 
 	// --- Match card, anchored at the click point (see MatchDetailPopover).

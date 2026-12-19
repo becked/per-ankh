@@ -43,7 +43,7 @@ const myKeys = new SvelteSet<string>();
 // Featured tables, which filter on it) responds immediately, and reverts on
 // failure. The set is the only thing a caller has to revert — every surface
 // derives what it renders from it — so a failure is reported by the toast here
-// rather than handed back. Shared by both scopes; only the write differs.
+// rather than handed back. Shared by every scope; only the write differs.
 async function toggleKey(
 	keys: SvelteSet<string>,
 	key: string,

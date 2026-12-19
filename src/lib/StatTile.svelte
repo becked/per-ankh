@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Small labelled stat box: a rounded surface tile with an icon + label
-	// caption above a bold value. Shared by the recent-save card and the
-	// tournament row card, which previously each inlined this markup per stat.
+	// caption above a bold value. Shared by the cards that show stats, such as
+	// the recent-save card, so none of them inlines this markup per stat.
 	import type { Snippet } from "svelte";
 
 	interface Props {

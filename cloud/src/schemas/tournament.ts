@@ -62,16 +62,15 @@ const MapPoolEntrySchema = v.object({
 	options: v.optional(PerScriptOptionsSchema),
 });
 
-// Constraint shared by Create + Patch: 0–64 entries. Empty is intentionally
-// allowed — the public create modal asks for name + description only, and the
-// maps panel must be able to clear the pool back to empty while still in
-// setup. Non-emptiness is enforced at the gate that actually needs it: the
-// setup → swiss FSM transition (handleStartTournament) rejects an empty pool
-// with MAP_CONFIG_EMPTY before any match generation. In 'setup' the handler
-// accepts arbitrary patch edits to this field; once the tournament has started
-// it enforces append-only (existing instances frozen, new ones may be added).
-// (The admin CLI does its own equivalent local validation; it doesn't use this
-// schema.)
+// Shared constraint: 0–64 entries. Empty is intentionally allowed — the public
+// create modal asks for name + description only, and the maps panel must be
+// able to clear the pool back to empty while still in setup. Non-emptiness is
+// enforced at the gate that actually needs it: the setup → swiss FSM transition
+// (handleStartTournament) rejects an empty pool with MAP_CONFIG_EMPTY before
+// any match generation. In 'setup' the handler accepts arbitrary patch edits to
+// this field; once the tournament has started it enforces append-only (existing
+// instances frozen, new ones may be added). (The admin CLI does its own
+// equivalent local validation; it doesn't use this schema.)
 const MapPoolSchema = v.pipe(v.array(MapPoolEntrySchema), v.maxLength(64));
 
 // A single external link in a tournament's "Links" menu: a display label and

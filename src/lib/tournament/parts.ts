@@ -259,10 +259,10 @@ export function partPlayed(part: TournamentMatchPart, now = nowMs()): boolean {
 // graceMs keeps a just-started sitting visible (e.g. the cast surfaces pass
 // CAST_GRACE_MS so a match that began 20 minutes ago is still claimable); 0
 // means strictly future. The one definition of "upcoming" shared by every
-// surface that lists it (sesh export, caster sign-up), so they can't drift.
-// Reads the shared reactive clock (nowMs), like its sibling helpers here, so a
-// $derived that lists these (the Cast view, the popover's caster post) drops a
-// sitting as its time passes instead of waiting for the next data refetch.
+// surface that lists it, such as the sesh export, so they can't drift. Reads
+// the shared reactive clock (nowMs), like its sibling helpers here, so a
+// $derived that lists these, such as the Cast view, drops a sitting as its time
+// passes instead of waiting for the next data refetch.
 export function upcomingScheduledParts(
 	matches: TournamentMatch[],
 	graceMs = 0,

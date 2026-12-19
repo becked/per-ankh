@@ -305,14 +305,14 @@ describe("PATCH /v1/games/:id uploader_player_index", () => {
 	});
 });
 
-// The one rule both writers of user_online_ids answer to: an empty `OnlineID`
+// The rule every writer of user_online_ids answers to: an empty `OnlineID`
 // links nothing. `Player.writeGameXML` writes the attribute unconditionally
 // (Player.cs:2446), so a seat with no id carries `""` rather than omitting
 // it, and UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL (cloud/src/online-ids.ts) resolves
 // an id exactly one account linked to that account — so one `('')` row would
 // credit its owner with every public game holding an empty-id human seat.
-// Both callers of captureOnlineIds are asserted, because the guard is in the
-// callee: a third caller that reproduced the old inline test would pass this
+// Each caller of captureOnlineIds is asserted, because the guard is in the
+// callee: a new caller that reproduced the old inline test would pass this
 // file while re-breaking the rule.
 describe("an empty OnlineID links nothing", () => {
 	it("captures nothing when the upload claims an empty-id seat", async () => {

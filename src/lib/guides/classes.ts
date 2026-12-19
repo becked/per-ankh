@@ -6,7 +6,7 @@
 //
 // The match popover's shape: a `surface` frame around a `surface-raised` card.
 
-// The column both routes centre the guide in, breadcrumb included.
+// The column every guide route centres the guide in, breadcrumb included.
 export const GUIDE_COLUMN_CLASS = "mx-auto max-w-4xl";
 
 export const GUIDE_FRAME_CLASS = "rounded-lg bg-surface p-3";

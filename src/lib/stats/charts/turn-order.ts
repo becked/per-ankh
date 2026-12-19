@@ -163,8 +163,7 @@ function victoryColor(victory: string): string {
 }
 
 // The chart's own title. It titles itself, as the Game length histogram does,
-// because both surfaces render it bare: the stats catalog and the tournament
-// stats page.
+// because every surface that shows it renders it bare.
 export const TURN_ORDER_TITLE = "Turn order";
 
 // A row's label. A duel's last turn is its second, and "Last turn" there

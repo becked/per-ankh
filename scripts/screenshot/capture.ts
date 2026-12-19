@@ -62,7 +62,7 @@ const PAGES: PageSpec[] = [
 	{
 		id: "game",
 		// "Analysis" is what the view switcher calls this one of a game's
-		// three views (GameHeader.svelte).
+		// views (GameHeader.svelte).
 		title: "Game analysis",
 		route: "/games/nT1yYQ-hhg7pN2BgCYU-z",
 	},

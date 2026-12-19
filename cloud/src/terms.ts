@@ -1,14 +1,13 @@
-// The rules acceptance that screenshot uploads and guide publishing require
-// (issues #289 and #401).
+// The rules acceptance that uploading screenshots and guides requires (issues
+// #289 and #401).
 //
 // `users.terms_accepted_at` is when the account last accepted the rules text.
 // TERMS_EFFECTIVE_AT (src/lib/terms/effective.ts) is when the current text took
 // effect. An acceptance older than that instant is an agreement to an earlier
 // text, so the gate refuses it and the client shows the rules again.
 //
-// Three writers gate on it: the screenshot upload, the guide image upload, and
-// the guide publish. Each calls termsGate first, before anything that costs a
-// classifier call.
+// Every writer that requires it calls termsGate first, before anything that
+// costs a classifier call. `git grep -n 'termsGate('` finds them.
 
 import { setSecurityReason } from "./log";
 import { AcceptTermsSchema } from "./schemas/terms";

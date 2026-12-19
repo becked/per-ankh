@@ -64,9 +64,9 @@ const ROUTE_SKELETONS: Record<RouteId, SkeletonKey> = {
 	"/stats": "stats",
 	"/stats/explore": "explore",
 
-	// All three views share games/[id]/+layout.ts, keyed on params.id, and none
-	// has a load of its own. A switch between them reruns no load, so there is
-	// nothing to wait for.
+	// Every view under games/[id] shares its +layout.ts, keyed on params.id,
+	// and none has a load of its own. A switch between them reruns no load, so
+	// there is nothing to wait for.
 	"/games/[id]": "game",
 	"/games/[id]/map": "game",
 	"/games/[id]/screenshots": "game",

@@ -1,9 +1,10 @@
 <script lang="ts">
-	// The tournament's top-right action cluster, shared by the overview header and
-	// the matches page so Links / Settings / the clock toggles read identically on
-	// both. It owns its own flex row (gap-2) and is dropped into a wider header
-	// row. SignedUp deliberately stays out of here — it's a membership action, not
-	// page chrome — so the overview header renders it alongside this cluster.
+	// The tournament's top-right action cluster, shared by the tournament page
+	// headers, such as the overview's, so Links / Settings / the clock toggles
+	// read identically on each. It owns its own flex row (gap-2) and is dropped
+	// into a wider header row. SignedUp deliberately stays out of here — it's a
+	// membership action, not page chrome — so the overview header renders it
+	// alongside this cluster.
 	import type { TournamentDetail } from "$lib/api-cloud";
 	import type { ScheduleZone } from "./schedule";
 	import {

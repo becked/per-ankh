@@ -68,7 +68,7 @@
 		headerStatusMeta(tournament.status, tournament.signups_open),
 	);
 
-	// The active clock, owned once here and provided down so all three tabs read
+	// The active clock, owned once here and provided down so every tab reads
 	// one value with no re-init flicker on navigation. Carries this visit's
 	// ?zone= override and falls through to the app-wide preference without it;
 	// the toggle persists changes (see zone-context).

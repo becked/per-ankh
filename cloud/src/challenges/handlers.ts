@@ -748,8 +748,8 @@ function isNumberRace(e: unknown): boolean {
 	);
 }
 
-// Creator (or site admin) check shared by PATCH and DELETE. 404 rather than
-// 403 for non-creators, matching how games hide existence.
+// Creator (or site admin) check for the endpoints that change a challenge. 404
+// rather than 403 for non-creators, matching how games hide existence.
 async function loadOwnedChallenge(
 	numberRaw: string,
 	request: Request,

@@ -366,10 +366,10 @@ export interface AdminGameIdListResponse {
 	games: AdminGameIdListItem[];
 }
 
-// Section filter shared by both admin list endpoints, so the reparse and
-// reindex sweeps can be run over one slice of the corpus at a time. All
-// optional; the server ANDs whatever is present. `from`/`to` are inclusive
-// 'YYYY-MM-DD' bounds on the upload date (games.created_at, UTC).
+// Section filter shared by the admin list endpoints, so a sweep can be run over
+// one slice of the corpus at a time. All optional; the server ANDs whatever is
+// present. `from`/`to` are inclusive 'YYYY-MM-DD' bounds on the upload date
+// (games.created_at, UTC).
 export interface AdminGameFilterParams {
 	user_id?: string;
 	tournament_id?: string;
@@ -1003,13 +1003,13 @@ export interface EarnedAchievement {
 	};
 }
 
-// How a stats selection is spelled, for the two endpoints each corpus serves:
-// the chart bundle and its record boards. One spelling rather than two,
-// because the Worker answers both from one cache key — a divergence here would
-// be a second spelling of one entry, and the kind that only shows up as a
-// doubled aggregation. The profile's achievements read is a third caller of
-// userStatsQuery. It takes the same scope selection as the bundle, and the
-// Worker does not cache it.
+// How a stats selection is spelled, for the endpoints each corpus serves,
+// such as the chart bundle and its record boards. One spelling rather than one
+// per endpoint, because the Worker answers the bundle and the records from one
+// cache key — a divergence here would be a second spelling of one entry, and
+// the kind that only shows up as a doubled aggregation. A caller the Worker
+// does not cache, such as the profile's achievements read, still takes the
+// same scope selection as the bundle.
 //
 // Each component is omitted at its default, so the default view has one
 // canonical URL and therefore one edge-cache entry rather than several
@@ -1038,8 +1038,7 @@ function globalStatsQuery(
 // A ZIP download as `{ blob, filename }`, the filename taken from
 // Content-Disposition. RFC 6266: prefer filename*=UTF-8'' over plain
 // filename when both are present so non-ASCII game names land correctly.
-// Shared by the game, admin, and challenge-map downloads and the guide
-// export.
+// Shared by the ZIP downloads, such as the guide export.
 async function downloadResponse(
 	res: Response,
 	fallbackFilename: string,
@@ -1280,11 +1279,12 @@ export const cloudApi = {
 		}
 	},
 
-	// The same profile, addressed by the user's slug — what /u/<slug> loads. One
-	// builder serves both routes on the Worker, so the payload is identical to
-	// getUserProfile's; only the key differs. Unknown slugs 404, returned as
-	// null for the same reason as above — including a slug that was released
-	// since the link was made, which is a normal outcome and not an error.
+	// The same profile, addressed by the user's slug — what /u/<slug> loads.
+	// One builder serves every profile route on the Worker, so the payload is
+	// identical to getUserProfile's; only the key differs. Unknown slugs 404,
+	// returned as null for the same reason as above — including a slug that was
+	// released since the link was made, which is a normal outcome and not an
+	// error.
 	getUserProfileBySlug: async (
 		slug: string,
 		opts?: CallOpts,

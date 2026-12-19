@@ -13,9 +13,9 @@
 // The walkthrough runs across six viewports (mobile / tablet / tablet
 // landscape / laptop / desktop / wide) and two auth states:
 //
-//   Anonymous  — the signed-out surface, walked on six routes: / ,
-//                /games/[id] (14 tabs), /games/[id]/map,
-//                /games/[id]/screenshots, /users/[user_id] (3 tabs, plus
+//   Anonymous  — the signed-out surface, walked on these routes: / ,
+//                /games/[id] (every tab), /games/[id]/map,
+//                /games/[id]/screenshots, /users/[user_id] (its tabs, plus
 //                Screenshots and Guides on a profile that has them),
 //                /guides/[slug]. A gated route answers 401 with the
 //                sign-in card in place of the page. /challenges,
@@ -34,13 +34,13 @@
 //                challenge), /stats, /stats/explore, /tournaments,
 //                /tournaments/[slug] (Overview, Matches, Stats, and Videos
 //                when the tournament has a playlist), /tournaments/guide,
-//                /admin (5 tabs, when the auth user is the local
+//                /admin (every tab, when the auth user is the local
 //                ADMIN_DISCORD_ID), plus a redirect-verification note for
 //                /dashboard, /games, /auth/callback.
 //
 // `--page KEY` scopes a run to one page's screens, in each pass that walks
 // that page. KEY is the `page` manifest.json records for a screen and the
-// middle of its shot filenames: `game-detail` is the game's 14 tabs,
+// middle of its shot filenames: `game-detail` is the game's tabs,
 // `tournament-detail` the tournament's views. Only the capture is scoped:
 // discovery still runs in full, so a scoped run has the same requirements as a
 // full one. It replaces the bundle like any run, so the bundle then holds that

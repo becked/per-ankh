@@ -386,10 +386,10 @@ export const MATCH_COLUMNS_M = MATCH_COLUMN_NAMES.map((c) => `m.${c}`).join(
 );
 
 // Every match attributable to one player, as a match_id sub-select taking FOUR
-// binds of the same user_id. Two readers must agree on this rule or the profile
-// contradicts itself: the Tournaments tab payload (handleUserTournaments) and
-// the `tournament_participant` flag that decides whether that tab renders at
-// all (handleUserProfile) — hence one fragment rather than two predicates.
+// binds of the same user_id. Every reader must agree on this rule or the
+// profile contradicts itself: the `tournament_participant` flag, for example,
+// decides whether the Tournaments tab renders at all (handleUserProfile) —
+// hence one fragment rather than a predicate per reader.
 //
 // The rule mirrors what the render layer applies in
 // src/lib/tournament/match-occupant.ts: prefer the report-time occupant
@@ -423,7 +423,7 @@ export const MATCH_COLUMNS_M = MATCH_COLUMN_NAMES.map((c) => `m.${c}`).join(
 // ALL) de-duplicates, which covers a player owning both sides of one match —
 // the case the old live-only OR-join needed a DISTINCT for.
 //
-// Byes are NOT filtered here: both callers exclude them on the outer query (see
+// Byes are NOT filtered here: each caller excludes them on the outer query (see
 // USER_MATCHES_WHERE) so the filter isn't repeated in all four legs.
 export const USER_MATCH_IDS_SQL = `
 	SELECT match_id FROM tournament_matches
@@ -446,7 +446,7 @@ export const USER_MATCH_IDS_SQL = `
 // attributable to the player AND not a bye. Byes auto-resolve, were never
 // played or scheduled, and the shared match table filters them out anyway
 // (matchStatusGroup → null) — so a player whose only match in a tournament was
-// a bye has nothing to render, and both readers must agree on that too.
+// a bye has nothing to render, and every reader must agree on that too.
 export const USER_MATCHES_WHERE = `m.status != 'bye'
 	   AND m.match_id IN (${USER_MATCH_IDS_SQL})`;
 
@@ -521,15 +521,16 @@ export async function loadSlot(
 }
 
 // Whether a user occupies either side of a match — the participation test
-// shared by the two rules that turn on it: the schedule endpoint's
-// admin-OR-participant gate, and the caster endpoints' refusal to let a player
-// touch the caster list on their own match (403 PARTICIPANT_CANNOT_CAST). One
-// definition, so the two can't drift into disagreeing about who is playing.
+// shared by every rule that turns on it, such as the caster endpoints' refusal
+// to let a player touch the caster list on their own match (403
+// PARTICIPANT_CANNOT_CAST). One definition, so the rules can't drift into
+// disagreeing about who is playing.
 //
 // Reads the LIVE slots rather than the match's report-time snapshot: the live
 // occupant is whoever can act on the match now, which is what lets a substitute
-// schedule the game they inherited. On a pending match — every caller but
-// uncast, which also allows decided ones — the two readings agree anyway.
+// schedule the game they inherited. On a pending match the two readings agree
+// anyway. They can differ only for a caller that also allows a decided match,
+// such as uncast.
 export async function isMatchParticipant(
 	env: TournamentEnv,
 	match: Pick<MatchRow, "slot_a_id" | "slot_b_id">,

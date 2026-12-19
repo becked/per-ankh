@@ -12,9 +12,9 @@
 
 <script lang="ts">
 	// The match card as a pointer-anchored popover — the shell shared by the
-	// overview page's match panels (Your Next Match, Live & Upcoming). The parent
-	// owns which match is open and where it was clicked; this owns the overlay,
-	// the framing, and the remount-per-match key.
+	// overview page's match panels, such as Your Next Match. The parent owns
+	// which match is open and where it was clicked; this owns the overlay, the
+	// framing, and the remount-per-match key.
 	//
 	// Deliberately independent of the page-level popover, which anchors by a
 	// `[data-match-id]` selector: document.querySelector returns first-in-DOM

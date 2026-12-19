@@ -29,9 +29,8 @@ export interface OnlineIdsEnv extends SessionEnv, EventsEnv {
 // likelier one. So an id claimed twice resolves to nobody until the claim path
 // sorts it out.
 //
-// One definition, because both readers must answer it the same way: the
-// played-games leaderboard credits seats with it (stats/handlers.ts) and the
-// rating model resolves duel rosters with it (ratings/duels.ts).
+// One definition, because every reader must answer it the same way;
+// `git grep -n 'UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL'` finds them.
 export const UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL = `SELECT uo.online_id, uo.user_id
 	   FROM user_online_ids uo
 	  WHERE NOT EXISTS (
@@ -64,7 +63,7 @@ export async function getUserOnlineIds(
 // every public game holding an empty-id human seat.
 //
 // Filtered here, not at the call sites: this is the field's one write path,
-// and its two callers disagreed before — the upload path tested the id and
+// and its callers disagreed before. The upload path tested the id and
 // handleGamePatch's correction did not.
 export async function captureOnlineIds(
 	env: Pick<OnlineIdsEnv, "SHARE_DB">,

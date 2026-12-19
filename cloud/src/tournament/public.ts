@@ -178,8 +178,8 @@ function enforceTournamentLinkRateLimit(
 // Public-read leniency for the map_pool column: render the tournament even when
 // its JSON is corrupted rather than failing a public page (admins see the
 // breakage via round generation; the admin write paths still reject it with
-// MAP_CONFIG_INVALID). Shared by the tournament detail read and the per-user
-// tournaments read so the two can't drift on the fallback.
+// MAP_CONFIG_INVALID). Shared by every public read of the column so the reads
+// can't drift on the fallback.
 function parseMapPoolLenient(
 	t: TournamentRow,
 ): ReturnType<typeof parseMapPool> {
@@ -960,7 +960,7 @@ type AttributedVideo =
 // user_video_channels) renders with that user's Discord identity — the same
 // shape as the home creator feed; unmatched uploaders fall back to the raw
 // YouTube channel name + URL (no avatar, no profile link); a feed entry with no
-// author at all carries no attribution. Shared by both playlist reads so the
+// author at all carries no attribution. Shared by every playlist read so the
 // three-way discrimination has one definition.
 function attributePlaylistVideos(
 	videos: PlaylistVideo[],
@@ -1065,8 +1065,8 @@ async function loadPlaylistUploaders(
 // The home page's video strip is one merged list: the creator feed
 // (GET /v1/creator-videos — the newest uploads across every user's linked
 // channels) interleaved with this one, the newest uploads across every
-// tournament's admin-set playlist. Each endpoint owns its own half; the page,
-// the only consumer of both, does the interleave.
+// tournament's admin-set playlist. Each endpoint owns its own half; the page
+// does the interleave.
 //
 // Which tournaments contribute is read from D1 on every request (mirroring
 // buildCreatorFeed's channel read), so a newly-set playlist shows up without an
@@ -2718,13 +2718,12 @@ function splitMatchWithRound(row: MatchWithRoundRow): MatchWithRound {
 	};
 }
 
-// game_id -> end turn, for every match that reported a save. Shared by the
-// bracket header and the video archive so the two can't disagree about a
-// match's length. Chunked under D1's 100-param cap like the sibling reads —
-// the list grows with reported matches, so binding it whole fails the read
-// once a tournament passes 100 distinct linked games, and that takes down the
-// whole tournament page: the page read (handleTournamentPage) builds the
-// bracket.
+// game_id -> end turn, for every match that reported a save. Shared by every
+// surface that shows a match's length, so no two of them can disagree about it.
+// Chunked under D1's 100-param cap like the sibling reads — the list grows with
+// reported matches, so binding it whole fails the read once a tournament passes
+// 100 distinct linked games, and that takes down the whole tournament page: the
+// page read (handleTournamentPage) builds the bracket.
 async function loadTurnsForMatches(
 	env: TournamentPublicEnv,
 	matches: MatchRow[],

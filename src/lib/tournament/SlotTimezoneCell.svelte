@@ -2,11 +2,11 @@
 	// The Zone cell of an admin slot roster: what the scheduling DM will print
 	// as this seat's timezone, and the control that sets the seat's own column.
 	//
-	// Shared by both admin rosters — the setup-phase Slots panel and the
-	// live Swiss standings — because both render SlotStanding rows and the
-	// organiser's job is the same on each: see which seats still have no zone,
-	// and fill them in. Two copies of a 400-option picker would be two
-	// spellings of one interaction.
+	// Shared by the admin rosters, such as the setup-phase Slots panel,
+	// because each renders SlotStanding rows and the organiser's job is the
+	// same on each: see which seats still have no zone, and fill them in. A
+	// copy of a 400-option picker per roster would be a second spelling of one
+	// interaction.
 	import Select from "$lib/ui/Select.svelte";
 	import { formatTimeZone, shortTimeZoneName } from "$lib/utils/formatting";
 	import { timeZoneOptions } from "$lib/utils/timezones";

@@ -62,14 +62,12 @@ const DimensionSchema = v.nullable(
 
 // An image's `src`, given the address prefix this guide's images are served
 // under (guideImageSrcPrefix in cloud/src/guides/storage.ts). The image id is
-// the capture group, which validateDoc in cloud/src/guides/handlers.ts reads
-// back out.
+// capture group 1, so a caller that needs the id reads it from there.
 export function guideImageSrcPattern(prefix: string): RegExp {
 	return new RegExp(`^${escapeRegExp(prefix)}([A-Za-z0-9_-]{21})\\.webp$`);
 }
 
-// One schema per allowed node. `doc` is built by guideDocSchema, which is the
-// only caller of this record.
+// One schema per allowed node. guideDocSchema builds `doc` from this record.
 function nodeSchemas(imagePrefix: string) {
 	const srcPattern = guideImageSrcPattern(imagePrefix);
 

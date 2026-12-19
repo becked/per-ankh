@@ -61,10 +61,9 @@ export interface CompiledQuery {
 
 // What one counted thing is, as SQL. Every one of these keys on
 // `g.xml_game_id` rather than on `g.game_id`, which is the point: both players
-// uploading one match makes two rows in `games`, and three surfaces already
-// collapse them on the save's own id (dedupeSeatRecords and the played-games
-// board in stats/, the rating model in ratings/duels.ts). A measure that counts
-// matches has to agree with them.
+// uploading one match makes two rows in `games`, and other surfaces already
+// collapse them on the save's own id, such as the rating model in
+// ratings/duels.ts. A measure that counts matches has to agree with them.
 //
 // No count is denominated in uploads. `save` is still a unit — `max_turns`
 // carries it, because it reads every upload and the longest game is the longest

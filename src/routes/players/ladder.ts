@@ -1,8 +1,8 @@
 // The /players cognomen ladder: the rungs, and the cognomen a game count earns.
 //
 // Beside the route for the reason `./seasons` is: the ladder is /players'
-// definition, and its second reader — the home page's "Your season" panel,
-// through `src/routes/+page.ts` — reads the same rungs rather than restating
+// definition, and another reader, such as the home page's "Your season" panel
+// (through `src/routes/+page.ts`), reads the same rungs rather than restating
 // them. A plain module rather than part of `+page.ts` because the board and its
 // guide both need the rungs, and SvelteKit rejects any runtime export from a
 // `+page.ts` but its own.

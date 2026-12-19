@@ -432,10 +432,10 @@ interface ModerationTargetRow {
 	hidden_by: string | null;
 }
 
-// Mark every open report on one screenshot as looked at. Shared by `takedown`
-// and `resolve_reports` because they are the same bookkeeping under two
-// decisions: either way a human has read the report and acted on it, and
-// either way the row must stop appearing in the queue.
+// Mark every open report on one screenshot as looked at. Shared by every
+// decision that closes reports, such as `takedown`, because it is the same
+// bookkeeping under each: a human has read the report and acted on it, and
+// the row must stop appearing in the queue.
 async function resolveOpenReports(
 	env: ScreenshotModerationEnv,
 	screenshotId: string,
@@ -453,11 +453,11 @@ async function resolveOpenReports(
 // POST /v1/admin/screenshots/:screenshot_id/moderate — one decision, named in
 // the body (ModerateScreenshotSchema lists them).
 //
-// One route for the five rather than five routes, because they are one
-// decision about one row and two of them are not independent: a takedown
-// clears the star and resolves the reports, so the combinations that would
-// need refusing on separate endpoints don't exist here. The audit row carries
-// which action it was.
+// One route for every action rather than a route per action, because they are
+// one decision about one row and some of them are not independent: a takedown
+// clears the star and resolves the reports, so the combinations that would need
+// refusing on separate endpoints don't exist here. The audit row carries which
+// action it was.
 //
 // Not nested under the game, unlike the owner's delete: an admin reaches a
 // screenshot from the queue, which spans every game, and `screenshot_id` is a

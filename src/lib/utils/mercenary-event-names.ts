@@ -8,8 +8,7 @@
 import { MERCENARY_EVENTS } from "../generated/mercenary-events";
 import { formatEnum } from "./formatting";
 
-// The baked title, else the generic formatter. Shared by the Military rail's
-// tooltip and the Explore mercenary_event vocabulary.
+// The baked title, else the generic formatter.
 export const mercenaryEventTitle = (event: string): string =>
 	Object.hasOwn(MERCENARY_EVENTS, event)
 		? MERCENARY_EVENTS[event].title

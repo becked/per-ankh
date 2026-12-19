@@ -31,19 +31,9 @@ export const DESTRUCTIVE_FILLED_BTN =
 	"rounded bg-brown px-4 py-2 text-sm font-bold text-tan transition-colors hover:bg-brown/80 disabled:cursor-not-allowed disabled:opacity-50";
 
 // A link or button in a dense row, at least 24px tall under a touch pointer
-// (#454). A mouse keeps the row's density. Used by:
-// - the match rows' profile, map and stream links, and the sort bar over
-//   the phone's match cards
-// - the stats records and Explore's result rows
-// - the profile's games table and the /players ladder
-// - the Swiss and championship standings and the tournament Slots list,
-//   admin rows included (SlotUsernameCell)
-// - the Swiss flow's advanced and eliminated chips, and the phone round
-//   list's (SwissRoundList)
-// - the tournament admins list
-// - the home season boards and the featured videos' uploader
-// - the challenge page's creator and leaderboard
-// - the screenshot and guide moderation queues
+// (#454). A mouse keeps the row's density. Used by dense rows across the
+// app, such as the match rows' profile, map and stream links;
+// `git grep -n 'COARSE_TAP_TARGET'` finds the others.
 export const COARSE_TAP_TARGET =
 	"pointer-coarse:inline-flex pointer-coarse:min-h-6 pointer-coarse:items-center";
 
@@ -156,10 +146,8 @@ export const SAFE_AREA_PADDING_CLASS =
 
 // The raised frame a tournament bracket's match cards sit on. A card
 // (BracketMatchCard) fills with the bracket panel's own surface, so it only
-// shows against this frame. Used by the Swiss record buckets
-// (SwissFlowBracket) and their phone sections (SwissRoundList), and by each
-// championship match (ChampionshipBracketTree) and each feeding pair on a
-// phone (ChampionshipRoundList). The placeholder frame has a dashed border.
+// shows against this frame. Used by every bracket view, such as the Swiss
+// record buckets (SwissFlowBracket). The placeholder frame has a dashed border.
 // It marks a championship match the backend hasn't created yet.
 const BRACKET_FRAME_BASE =
 	"rounded-md border bg-surface-raised px-2 py-[0.4rem]";

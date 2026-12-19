@@ -211,8 +211,8 @@
 	// unreported shot — most of what is worth featuring — could not be reached
 	// from it at all.
 	//
-	// Read off `page` rather than threaded down as a prop: both surfaces render
-	// this grid from a list and neither has another reason to know who is
+	// Read off `page` rather than threaded down as a prop: every surface
+	// renders this grid from a list and none has another reason to know who is
 	// looking, which is why FeaturedStar (the same control for videos) reads it
 	// directly too.
 	const canStar = $derived(page.data.user?.is_admin === true);

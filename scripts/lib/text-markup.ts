@@ -4,8 +4,7 @@
 // $lib/utils/formatting leaves tier digits and never pluralizes, so it cannot
 // produce "Control Four Libraries" or "Mercenary Chariots" on its own.
 //
-// Read by bake-goal-names (goal names) and bake-mercenary-events (event
-// titles).
+// For a baker whose text carries this markup, such as bake-goal-names.
 
 import { formatEnum } from "../../src/lib/utils/formatting.js";
 

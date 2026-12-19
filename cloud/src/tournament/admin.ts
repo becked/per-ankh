@@ -394,7 +394,7 @@ function parseMapPoolOrError(
 	}
 }
 
-// The write of a match's map, shared by the map PATCH and the redraw. The WHERE
+// The write of a match's map, shared by every handler that sets one. The WHERE
 // re-checks the statuses the caller read: between the read and the write an
 // upload can report the match, and a reported match's map is locked. Returns
 // false when the match has left those statuses; the caller answers 409.
@@ -3266,9 +3266,8 @@ export async function handleTransitionChampionship(
 // ----------------------------------------------------------------------
 
 // Auto-close a round on advance: if status='in_progress' and every match
-// is non-pending, flip to status='complete'. Used by generateRound,
-// transition-championship, and complete-tournament to remove the explicit
-// "Close round" step from the admin workflow. Pending matches still
+// is non-pending, flip to status='complete'. Called on each advance, so the
+// admin workflow has no explicit "Close round" step. Pending matches still
 // block the advance.
 async function autoCloseRoundIfReady(
 	env: TournamentEnv,
@@ -3799,8 +3798,9 @@ const championshipMatchAtSql = (
 // An edit to the winner of a championship match, and the match it feeds.
 // The fed match was derived from this match's old winner. An edit that
 // leaves the new winner out of the fed match has to deal with that match.
-// Two writers follow this: handleRetroEditMatch, and linkTournamentMatch
-// (games.ts) when an admin uploads a save to a match already reported.
+// Every writer of a decided match's winner follows this, such as
+// linkTournamentMatch (games.ts) when an admin uploads a save to a match
+// already reported.
 //   - The fed match is reported: the edit is refused.
 //   - It is pending: it is deleted in the same batch as the edit, and
 //     advanceChampionship creates it again once both its feeders are

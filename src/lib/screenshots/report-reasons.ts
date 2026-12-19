@@ -1,8 +1,8 @@
 // Why a viewer reported a screenshot (issue #289, step 6) — the vocabulary
 // both sides of the wire need, for the reason limits.ts and stored-variant.ts
-// exist: the Worker's valibot schema validates against this list, the
-// reporter's radio group renders its labels, and the admin queue renders the
-// same labels beside the classifier's own numbers. Three readers of one list.
+// exist: the Worker's valibot schema validates against this list, and every
+// surface that shows a reason renders its label from it, such as the admin
+// queue beside the classifier's own numbers.
 //
 // The ids mirror the classifier's questions (cloud/src/screenshots/clef.ts)
 // wherever a question exists for them, because a report is a claim that the
@@ -12,7 +12,7 @@
 // a report directly comparable to the probabilities stored on the row, which
 // is what the queue puts side by side.
 //
-// Two of them have no question behind them and are here anyway:
+// Some of them have no question behind them and are here anyway:
 // `personal_information` is a real-world harm the gate cannot see (a stream
 // overlay with an email in it is still an Old World screenshot), and `other`
 // is the route for a viewer who cannot classify what is wrong. Neither is

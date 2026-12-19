@@ -1,8 +1,7 @@
-// The recursive walk over this directory's own source, shared by the two
-// invariant guards that scan for an inline literal: `EVENTS_WRITE_RE` in
-// stale-tolerant-routes.test.ts and `PUBLIC_DIRECTIVE_RE` in
-// shared-cache-routes.test.ts. Both need the same list — every `.ts` under
-// cloud/src except the tests themselves — and had the same walker.
+// The recursive walk over this directory's own source, shared by the
+// invariant guards that scan for an inline literal, such as `EVENTS_WRITE_RE`
+// in stale-tolerant-routes.test.ts. Each needs the same list: every `.ts`
+// under cloud/src except the tests themselves.
 //
 // **Not worker code.** Nothing in the dispatch graph imports this and nothing
 // should: `node:fs` does not exist in workerd, and the only reason the import

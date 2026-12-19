@@ -6,7 +6,7 @@
 // Anything more user-table-shaped that grows beyond a few hundred lines
 // can split into its own subdir.
 //
-// Auth model, shared by both searches:
+// Auth model, shared by the searches:
 //   1. session required (anonymous → 401) — a search returns user
 //      identity fields, so it's logged-in only.
 //   2. per-user rate limit on the user_id, audited via the shared
@@ -722,7 +722,7 @@ function cooldownMessage(changedAt: string): string {
 	return `You changed your profile URL recently — you can change it again in ${when}`;
 }
 
-// The attempts budget, shared by both writers of this column. Returns the 429
+// The attempts budget, shared by every writer of this column. Returns the 429
 // response when the caller is over it, or null to proceed — and spends one
 // attempt as it goes, since a rejected write is exactly the case the budget
 // exists for and spending it must not depend on the outcome.

@@ -445,8 +445,8 @@ export const MAX_MERCENARY_EVENTS = MERCENARY_OPTION_COUNT * MAX_PLAYERS;
 //         which water neighbour a road connects to
 //         (Tile.shouldDrawRoadConnection, Tile.cs:9517). A decimal string,
 //         because the game declares it ulong and 186,808 of the 365,567
-//         seeds in test-data/saves/ exceed 2^63. Only on road tiles: the
-//         map's road layer is its one reader. Builds up to 1.0.62837 write
+//         seeds in test-data/saves/ exceed 2^63. Only on road tiles,
+//         because the map's road layer reads it. Builds up to 1.0.62837 write
 //         no InitSeed (7 of the 100 saves), so their road tiles get null.
 //         Additive and OPTIONAL: below 2.34.0 the field is absent and the
 //         road layer connects no road to water, so a stored game needs a

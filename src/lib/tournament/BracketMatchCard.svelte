@@ -1,7 +1,7 @@
 <script lang="ts">
-	// One match card, shared by SwissFlowBracket and ChampionshipBracketTree so
-	// the two brackets draw the same card. The card links to the match popover;
-	// the caller places it (a Swiss record bucket, a championship frame).
+	// One match card, shared by the bracket views so every bracket draws the
+	// same card. The card links to the match popover; the caller places it (a
+	// Swiss record bucket, a championship frame).
 	import { resolve } from "$app/paths";
 	import type { MapPoolEntry } from "$lib/api-cloud";
 	import { SPRITE_MANIFEST } from "$lib/generated/sprite-manifest";

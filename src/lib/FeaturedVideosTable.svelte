@@ -1,13 +1,12 @@
 <script lang="ts">
 	// A featured set as an inventory — a table rather than the VideoCard grid the
 	// public surfaces use, because this is the view for auditing what is in a set
-	// and taking things out of it, not for discovering videos. It is also the only
-	// surface that reaches a set on a touch device: the star and the pin on a card
-	// are both hover-only.
+	// and taking things out of it, not for discovering videos. It also reaches a
+	// set on a touch device, where the star and the pin on a card are hover-only.
 	//
-	// Shared by the two Featured tabs, /admin's site-wide set and /account's own,
-	// which differ in their copy, in which rows they hand over, and in whether an
-	// uploader column says anything — on your own set it is you, once per row.
+	// Shared by the Featured tabs, such as /account's own, which differ in their
+	// copy, in which rows they hand over, and in whether an uploader column says
+	// anything — on your own set it is you, once per row.
 	//
 	// Rows arrive from the page load (newest video first, as the Worker ordered
 	// them), narrowed by the caller to what is still featured in the shared set,

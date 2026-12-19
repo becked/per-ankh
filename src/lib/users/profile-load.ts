@@ -1,9 +1,8 @@
-// The player-profile page's load, shared by the two routes that serve it:
-// /users/[user_id] (the permanent permalink) and /u/[slug] (the pretty URL).
-// They render the same page from the same payload and differ only in how
-// they resolve the profile — and in the fetch ordering that difference allows,
-// which is why the orchestration stays in each +page.ts and everything that
-// follows from a resolved profile lives here.
+// The player-profile page's load, shared by the routes that serve it, such as
+// /u/[slug] (the pretty URL). They render the same page from the same payload
+// and differ only in how they resolve the profile — and in the fetch ordering
+// that difference allows, which is why the orchestration stays in each +page.ts
+// and everything that follows from a resolved profile lives here.
 
 import { error } from "@sveltejs/kit";
 import {
@@ -44,8 +43,8 @@ export function profileScope(url: URL): UserScope {
 }
 
 // Everything downstream of a resolved profile: tab selection, the tab-lazy
-// payloads, and the page's data object. Both routes return this verbatim, so
-// the page — and its OG meta — can't drift between the two URLs.
+// payloads, and the page's data object. Every profile route returns this
+// verbatim, so the page — and its OG meta — can't drift between URLs.
 export async function buildProfilePage(args: {
 	fetch: typeof globalThis.fetch;
 	url: URL;
@@ -230,19 +229,18 @@ export async function buildProfilePage(args: {
 	};
 }
 
-// What ProfilePage.svelte renders — both routes' PageData.
+// What ProfilePage.svelte renders — every profile route's PageData.
 export type ProfilePageData = Awaited<ReturnType<typeof buildProfilePage>>;
 
-// Shared failure mapping for both routes: an anonymous visitor hitting a
-// session-required sub-fetch gets the sign-in card, a spent read budget is a
-// 429, a missing user is a 404, and everything else — including SvelteKit's
-// own redirect()/error() throws, which is what carries the id route's 307 out
-// — propagates untouched.
+// Shared failure mapping for every profile route: an anonymous visitor hitting
+// a session-required sub-fetch gets the sign-in card, a spent read budget is a
+// 429, a missing user is a 404, and everything else — including SvelteKit's own
+// redirect()/error() throws, which is what carries the id route's 307 out —
+// propagates untouched.
 //
-// The 429 reaches here through two tabs: getUserTournaments draws on the per-IP
-// tournament_view budget, the same one the /tournaments pages spend, and
-// getUserScreenshots draws on screenshot_view, shared with the game-detail
-// strip.
+// The 429 reaches here through the tabs whose fetch spends a per-IP budget.
+// getUserTournaments, for example, draws on tournament_view, the same budget
+// the /tournaments pages spend.
 export function rethrowProfileLoadError(err: unknown): never {
 	if (err instanceof UnauthorizedError) {
 		signInRequired("Sign in to see this page.");

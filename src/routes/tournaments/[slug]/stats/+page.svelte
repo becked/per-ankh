@@ -208,7 +208,7 @@
 		await goto(next, { replaceState: true, keepFocus: true, noScroll: true });
 	}
 
-	// The Records tab's own fetch, built the way the other two surfaces build
+	// The Records tab's own fetch, built the way the other surfaces build
 	// theirs: $derived.by reading the corpus *eagerly*, so the panel is handed a
 	// new closure whenever this page is handed a different tournament. A plain
 	// arrow would be a closure the page never rebuilds, and the panel keeps the

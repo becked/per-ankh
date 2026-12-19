@@ -30,10 +30,9 @@
 	let reindexOpen = $state(false);
 	let rebuildingRatings = $state(false);
 
-	// Client-side, like /account's — the two tabs are different jobs, not
-	// different views of one thing, and neither is worth linking to. (The
-	// reparse filters keep their own URL sync; they belong to the section
-	// picker, not the tab.)
+	// Client-side, like /account's — the tabs are different jobs, not different
+	// views of one thing, and none is worth linking to. (The reparse filters
+	// keep their own URL sync; they belong to the section picker, not the tab.)
 	let activeTab = $state("reparse");
 
 	// This page's own fetch of the featured set is fresher than the layout's

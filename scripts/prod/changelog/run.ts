@@ -1,6 +1,6 @@
-// Orchestrator for changelog generation. Shared by the standalone
-// `./per-ankh prod changelog` command and the deploy pipeline so they
-// produce identical output.
+// Orchestrator for changelog generation. Shared by every command that
+// generates a changelog, such as the standalone `./per-ankh prod changelog`,
+// so they produce identical output.
 
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";

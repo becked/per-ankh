@@ -1,5 +1,5 @@
 // Moderation layer 2 (issue #289, step 6): the viewer's report, the admin
-// queue, and the five decisions.
+// queue, and the decisions.
 //
 // What is worth pinning here is almost all about the TWO HIDDEN STATES, which
 // is what migration 0050's `hidden_by` exists to tell apart: a classifier-

@@ -247,7 +247,8 @@ export async function runDetail(
 // need purging from the edge. The D1 cascade handles player_summaries,
 // game_player_turn, tech_events, law_events, and game_screenshots. Callers own
 // the confirmation prompt, the audit-event row, and the final summary line.
-// Shared by `delete-game`, `purge-games`, and `nuke-user`.
+// Shared by every command that deletes games, so each deletes the same rows
+// and objects.
 //
 // The screenshot keys are read from D1 rather than listed from the bucket —
 // the Worker's own path lists by prefix, which also catches an object whose

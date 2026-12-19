@@ -1,15 +1,14 @@
-// `./per-ankh admin online-ids check` — three health checks over
+// `./per-ankh admin online-ids check` — health checks over
 //   user_online_ids, the table that decides which account a seat belongs to.
 // `./per-ankh admin online-ids unlink <user_id> <online_id>` — drop one link.
 //
 // Why this surface exists at all: `captureOnlineIds` (cloud/src/online-ids.ts)
-// is the table's only writer and it writes one row per claimed seat, so a user
-// who picks the wrong human in the upload picker links themselves to that
-// player's id. Nothing removes the row again — handleGamePatch keeps ids
-// "learned from other games" when the uploader seat moves (cloud/src/games.ts)
-// — and `PLAYER_USER_ID_SQL` (cloud/src/query/catalog.ts) then credits that
-// player's seats to the wrong account on every identity surface: the
-// played-games board, the duel rating model and Explore.
+// writes one row per claimed seat, so a user who picks the wrong human in the
+// upload picker links themselves to that player's id. Nothing removes the row
+// again — handleGamePatch keeps ids "learned from other games" when the
+// uploader seat moves (cloud/src/games.ts) — and `PLAYER_USER_ID_SQL`
+// (cloud/src/query/catalog.ts) then credits that player's seats to the wrong
+// account on every identity surface, such as the played-games board.
 //
 // The user-facing escape hatch is DELETE /v1/users/me/online-ids/:online_id,
 // which only the account holder can call and which no screen calls today. An

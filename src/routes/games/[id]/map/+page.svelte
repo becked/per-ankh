@@ -131,8 +131,7 @@
 	}
 
 	// Whether the map is showing the final turn, which is the only turn the
-	// save records unit positions at. Read by the units layer and by the unit
-	// card's own close.
+	// save records unit positions at.
 	const isFinalTurn = $derived(
 		selectedMapTurn >= game.game_details.total_turns,
 	);

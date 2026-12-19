@@ -14,8 +14,7 @@ import { SHRINE_TYPE } from "../generated/science-yields";
 import { TECH_NAMES } from "../generated/tech-names";
 import { formatEnum } from "./formatting";
 
-// Tech display name — the baked override, else the generic formatter. Shared by
-// the Military rail and the Techs tab (comparison table + science rail).
+// Tech display name — the baked override, else the generic formatter.
 export const techName = (tech: string): string =>
 	TECH_NAMES[tech] ?? formatEnum(tech, "TECH_");
 

@@ -14,11 +14,11 @@
 // The frontend Worker would have to ask for the payload over HTTP, and
 // pinning *it* would drag static-asset serving to ENAM.
 //
-// This is the one route a link-preview crawler fetches directly. Everywhere
-// else Discord arrives as an SSR subrequest whose User-Agent is deliberately
-// not forwarded (see the trusted-frontend note in util.ts), so `isScraperUA`
-// has never fired in production; here it will, and the exemption it grants is
-// the point — refusing a crawler is refusing the unfurl.
+// A link-preview crawler fetches this route directly. On an SSR route,
+// Discord arrives as a subrequest whose User-Agent is deliberately not
+// forwarded (see the trusted-frontend note in util.ts), so `isScraperUA` does
+// not fire there. Here it will, and the exemption it grants is the point:
+// refusing a crawler is refusing the unfurl.
 
 import { OG_CARD_VERSION } from "../../../src/lib/og-card";
 import {

@@ -84,8 +84,8 @@
 		// Each slot occupant's timezone for the "Copy DM" scheduling template,
 		// resolved by schedulingZone ($lib/tournament/slot-identity). Admin-only,
 		// and null per slot when nothing is known. Required rather than optional:
-		// the DM is reachable from four surfaces, and the three that didn't pass
-		// the optional predecessor printed "(timezone TBD)" for everyone.
+		// the DM is reachable from more than one surface, and the ones that didn't
+		// pass the optional predecessor printed "(timezone TBD)" for everyone.
 		slotSchedulingZones: Record<string, string | null>;
 		user: UserMe | null;
 		// Admin substitute: rename the named slot's occupant, optionally pre-

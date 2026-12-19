@@ -2,11 +2,11 @@
 	// Every leader's archetype, counted, with the switch that cuts the count by
 	// when each took the throne.
 	//
-	// Its own component because two surfaces render it — the stats catalog's
-	// Leaders tab (LeadersStatsPanel) and the tournament stats page's Leaders
-	// tab — and each keeps its own heading convention around it, so sharing the
-	// panel instead of the trio (switch, count label, chart) would mean
-	// rewriting one page's layout to match the other's.
+	// Its own component because more than one surface renders it, such as the
+	// stats catalog's Leaders tab (LeadersStatsPanel), and each keeps its own
+	// heading convention around it. Sharing the panel instead of the trio
+	// (switch, count label, chart) would mean rewriting one page's layout to
+	// match another's.
 	//
 	// The segment is local state, not a URL param: it is a reading of one chart
 	// rather than a scope on the page, and ?category already owns the part of

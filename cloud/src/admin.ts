@@ -31,17 +31,15 @@ export async function isSiteAdmin(
 // The admin surface is otherwise session-only, which makes every admin sweep a
 // browser tab. The corpus sweeps in `./per-ankh admin` run headless and need
 // the Worker to do the writes, and the CLI has no session: it authenticates to
-// Cloudflare, not to the app. So one bearer token, scoped to the two endpoints
-// those sweeps post to:
+// Cloudflare, not to the app. So one bearer token, scoped to the endpoints
+// those sweeps post to, such as POST /v1/admin/games/:id/reindex
+// (`reindex-all`). `git grep -n 'siteAdminActor('` finds them.
 //
-//   - POST /v1/admin/games/:user_id/reparse-upload (`reparse-all`)
-//   - POST /v1/admin/games/:id/reindex (`reindex-all`)
-//
-// Both are writes the CLI cannot do for itself: each one runs the Worker's
-// own D1 pivot, and reimplementing that against D1 through wrangler would be
-// a second, diverging copy. Every other /v1/admin/* handler stays
-// session-only; a token that opens the whole admin surface would be a
-// standing credential for reads and deletes nothing asks for.
+// Each is a write the CLI cannot do for itself: each one runs the Worker's own
+// D1 pivot, and reimplementing that against D1 through wrangler would be a
+// second, diverging copy. Every other /v1/admin/* handler stays session-only; a
+// token that opens the whole admin surface would be a standing credential for
+// reads and deletes nothing asks for.
 //
 // Unset means off, exactly as ADMIN_DISCORD_ID does: those endpoints are then
 // reachable only by a logged-in admin, which is the state before this existed.

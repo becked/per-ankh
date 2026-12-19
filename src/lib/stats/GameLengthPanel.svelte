@@ -27,7 +27,8 @@
 	// sample is, which follows the bundle's focal mode ("Players" on /stats,
 	// "Games" on a profile); a game's length belongs to the game however many
 	// seats it had, so the denominator here is games on every surface and
-	// threading the caller's label would mislabel two of the three.
+	// threading the caller's label would mislabel it wherever a sample is not a
+	// game.
 	let { bundle }: { bundle: ChartBundleCore } = $props();
 
 	// `== null`, not `=== null`: the field is declared non-optional, so a

@@ -5,9 +5,8 @@
 // into what a surface renders — a grid position, the seat's colour, and the
 // one line the game itself would show.
 //
-// Three surfaces read it and must agree: the tile panel's rows, the map's
-// marker layer, and the Events tab's Map Pins view. So the copy rule lives
-// here once.
+// Every surface that shows a pin reads it and must agree, such as the Events
+// tab's Map Pins view. So the copy rule lives here once.
 
 import {
 	PING_IMPROVEMENT_SENTINEL_NAMES,

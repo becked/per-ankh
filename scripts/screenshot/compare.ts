@@ -1,7 +1,7 @@
 // The `compare` half: read every artifact directory a finished run left
-// behind and write one page holding them side by side. Shared by
-// `./per-ankh screenshot compare`, which is handed a directory, and by `run`,
-// which has just downloaded one.
+// behind and write one page holding them side by side. Shared by every
+// command that compares a run's artifacts, whether it is handed a directory
+// or has just downloaded one.
 
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";

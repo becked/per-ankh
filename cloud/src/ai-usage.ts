@@ -144,7 +144,7 @@ export function costUsd(feature: string, usage: AiUsage): number {
 // ---------- Budgets ----------
 
 export interface AiLedgerEnv extends EventsEnv {
-	// Workers AI. Read by runMetered and by nothing else.
+	// Workers AI. Read only through runMetered, so every call is metered.
 	AI: Ai;
 	// Optional: unset falls back to the constants below.
 	AI_MONTHLY_BUDGET_USD?: string;

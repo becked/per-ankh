@@ -1,6 +1,6 @@
-// The turn-order columns migration 0061 adds, written by both writers: the
-// upload (buildGameRow + buildSummaryStatements) and the admin reindex, which
-// is the backfill for every game stored before the columns existed.
+// The turn-order columns migration 0061 adds, as the upload (buildGameRow +
+// buildSummaryStatements) and the admin reindex write them. The reindex is the
+// backfill for every game stored before the columns existed.
 //
 // The rule itself is cloud/src/turn-order.test.ts's. These cases pin that it
 // reaches D1 on each path, under the two shapes that differ — a team game

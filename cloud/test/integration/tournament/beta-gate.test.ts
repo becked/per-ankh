@@ -9,8 +9,8 @@
 //   * Create is the one surviving allowlist gate — 401 anon, 403
 //     TOURNAMENT_CREATE_FORBIDDEN for a signed-in non-allowlisted caller.
 //
-// The login-time pin on tournament_beta_users (still used by create and
-// /v1/auth/me) is covered at the bottom.
+// The login-time pin on tournament_beta_users, which create still reads, is
+// covered at the bottom.
 
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { nanoid } from "nanoid";

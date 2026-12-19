@@ -1,7 +1,7 @@
 // Tiny deterministic RNG (mulberry32) seeded from a string. Used by the
-// pairing and map-assignment algorithms so a "regenerate" produces the same
-// result for the same inputs — useful for debugging and for unit tests that
-// don't want to special-case randomness.
+// algorithms that draw at random, such as pairing, so a "regenerate" produces
+// the same result for the same inputs — useful for debugging and for unit tests
+// that don't want to special-case randomness.
 
 function hashStringToUint32(s: string): number {
 	// FNV-1a 32-bit. Good enough for seeding a PRNG.

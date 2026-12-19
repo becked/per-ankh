@@ -1,7 +1,6 @@
-// In-memory shapes used by the pure-function algorithms (pairing, standings,
-// maps, bracket). These are intentionally narrower than the D1 row shapes —
-// only the fields the algorithms read. Handlers map from D1 rows to these
-// types at the boundary.
+// In-memory shapes used by the pure-function algorithms, such as pairing. These
+// are intentionally narrower than the D1 row shapes — only the fields the
+// algorithms read. Handlers map from D1 rows to these types at the boundary.
 
 export type Phase = "swiss" | "championship";
 export type Division = "A" | "B";

@@ -555,7 +555,7 @@ export interface PlayerNationEntry {
 }
 
 /**
- * Cloud-side per-player roster, in XML order. Two consumers:
+ * Cloud-side per-player roster, in XML order. Its consumers include:
  *
  *   1. Upload modal picker (spec §8) — filters where `is_human === true`,
  *      pre-checks the row whose `online_id` matches one of the uploader's

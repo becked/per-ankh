@@ -6,8 +6,8 @@
 	// A card per screenshot rather than the row-per-item table the Featured
 	// tab uses, for one reason: the thing being judged is an image, so the
 	// image has to be on screen at a size you can actually read. The panel
-	// chrome around it is the Featured tab's, so the four tabs still look like
-	// four tabs.
+	// chrome around it is the Featured tab's, so the tabs on /admin still look
+	// alike.
 	//
 	// Both lists come from the page load, in the order the Worker put them —
 	// the queue oldest first, because a queue is served in the order it

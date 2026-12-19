@@ -1,7 +1,7 @@
 // Write a generated TypeScript module, formatted with the repo's Prettier
 // config, only when its content changed.
 //
-// Read by bake-achievements and bake-mercenary-events.
+// For a self-contained baker, such as bake-achievements.
 
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";

@@ -1,9 +1,8 @@
 <script lang="ts">
-	// Spans all three views of a game (analysis, map and screenshots) so the
-	// state they share survives a switch between them: the owner's visibility
-	// toggle (see visibility-context) and the game's screenshots (see
-	// screenshots-context). Each page renders its own header; this layout
-	// renders only its children.
+	// Spans every view of a game, such as the map view, so the state they share
+	// survives a switch between them: the owner's visibility toggle (see
+	// visibility-context) and the game's screenshots (see screenshots-context).
+	// Each page renders its own header; this layout renders only its children.
 	import { untrack, type Snippet } from "svelte";
 	import {
 		GameScreenshots,

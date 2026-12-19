@@ -34,8 +34,8 @@ export interface LiveAndUpcoming {
 }
 
 // Split a tournament's scheduled sittings into the ones live right now and the
-// ones still ahead. One definition shared by the overview's Live & Upcoming
-// panel and the matches page's Live & Upcoming tab, so the two can't drift.
+// ones still ahead. One definition shared by every Live & Upcoming list, such
+// as the overview's panel, so they can't drift.
 // `now` is passed in (callers thread the reactive nowMs()) so the result
 // recomputes as the clock advances. A sitting is:
 //   • upcoming — its start is still in the future.

@@ -34,7 +34,7 @@ export interface ScreenshotStorageEnv extends ScreenshotPurgeEnv {
 // what lets the game-delete path list and delete by prefix instead of naming
 // keys it would have to read from D1 first.
 //
-// The root is named because a third reader wants it as a root rather than as
+// The root is named because another reader wants it as a root rather than as
 // part of a key: the dev image route confines itself to this feature's own
 // objects (dev-images.ts).
 export const SCREENSHOT_KEY_ROOT = "screenshots/";
@@ -57,9 +57,9 @@ export type ScreenshotUrlEnv = Pick<
 >;
 
 // The URL shapes themselves live in $lib/screenshots/public-urls, read by the
-// admin CLI as well — see that module's header. What these three add is the
-// binding of the base URL to this environment's var, which is the only part
-// the Worker owns.
+// admin CLI as well — see that module's header. What the functions below add
+// is the binding of the base URL to this environment's var, which is the only
+// part the Worker owns.
 export function screenshotUrl(env: ScreenshotUrlEnv, r2Key: string): string {
 	return screenshotObjectUrl(env.SCREENSHOT_BASE_URL, r2Key);
 }
@@ -72,9 +72,8 @@ export function screenshotThumbUrl(
 }
 
 // Every cached address of one screenshot. The readers serve both and the purge
-// clears both, from one list, so neither can be forgotten at one of the three
-// call sites that remove a screenshot (the owner's delete, the game delete,
-// and the admin takedown).
+// clears both, from one list, so neither can be forgotten at a call site that
+// removes a screenshot.
 export function screenshotPublicUrls(
 	env: ScreenshotStorageEnv,
 	r2Key: string,
@@ -154,9 +153,9 @@ export async function deleteGameScreenshots(
 }
 
 // Every object under one prefix of SCREENSHOT_BUCKET, out of the bucket and
-// out of the edge. `urlsFor` names an object's cached addresses. Shared by the
-// game delete above and the guide delete and takedown (guides/storage.ts),
-// whose images live under their own root in the same bucket.
+// out of the edge. `urlsFor` names an object's cached addresses. Shared by
+// every delete under a root in this bucket, such as the guide images
+// (guides/storage.ts), which live under their own root.
 export async function deleteObjectsUnderPrefix(
 	env: ScreenshotStorageEnv,
 	prefix: string,

@@ -74,11 +74,11 @@ export function apiBase(): string {
 	return getEnv(target === "staging" ? "staging" : "prod").apiBase;
 }
 
-// The screenshots bucket (issue #289) — a second bucket, so every R2 call
-// below takes which one it means. Exported because the one caller that wants
-// it, the game delete, reads the keys out of D1 and so names the bucket
-// itself; the public host those keys are served from lives in purge.ts, with
-// the URL building that needs it.
+// The screenshots bucket (issue #289) — a second bucket, so every R2 call below
+// takes which one it means. Exported for a caller that reads the keys out of D1
+// and so names the bucket itself, such as the game delete; the public host
+// those keys are served from lives in purge.ts, with the URL building that
+// needs it.
 export function screenshotBucketName(): string {
 	return getEnv(target === "staging" ? "staging" : "prod").screenshotBucket;
 }
@@ -217,11 +217,10 @@ function kvFlags(): string[] {
 	];
 }
 
-// Write a single key/value to the SESSIONS_KV namespace. Used by the
-// dev-login command to mint a local session without going through Discord
-// OAuth, where the ttl matches SESSIONS_KV's app-level 30d (cloud/src/session.ts
-// SESSION_TTL_SECONDS), and by `admin ask off`, whose key has no ttl. ttl is in
-// seconds.
+// Write a single key/value to the SESSIONS_KV namespace. ttl is in seconds;
+// omit it for a key that must not expire, such as the one `admin ask off`
+// writes. A local session minted by the dev-login command passes
+// SESSIONS_KV's app-level 30d (cloud/src/session.ts SESSION_TTL_SECONDS).
 export async function kvPut(
 	key: string,
 	value: string,

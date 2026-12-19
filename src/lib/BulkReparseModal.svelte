@@ -124,9 +124,9 @@
 		// rather than posted — falling back to uploadGame would create a
 		// second game under the admin's own account, since the dedup that
 		// makes an upload a re-import is keyed on (user_id, file_hash) and
-		// would miss. Unreachable from both callers today (AdminGameListItem
-		// carries user_id, GameHeader's admin branch requires it), so this is
-		// a wrong answer that can't be reached rather than one that happens.
+		// would miss. Unreachable from the current callers, since each one passes
+		// an owner id in admin mode, so this is a wrong answer that can't be
+		// reached rather than one that happens.
 		const ownerId = adminMode ? row.userId : null;
 		if (ownerId === undefined) {
 			setStatus(row.gameId, {

@@ -18,7 +18,7 @@
 	}: {
 		key: SkeletonKey;
 		// The destination's route id, for the skeletons that draw one of several
-		// views (stats and Explore, a game's three views).
+		// views, such as a game's.
 		routeId: RouteId | null;
 		// The destination's ?tab=, for the profile's tab bar.
 		tab: string | null;

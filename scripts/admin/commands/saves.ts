@@ -207,8 +207,8 @@ interface Pool {
 	collapsed: number;
 }
 
-// A PoolRow's columns, read off `games g`. Shared by the pool and the
-// tournament games, which become picks of the same shape.
+// A PoolRow's columns, read off `games g`. Shared by every source of picks,
+// since they all become picks of the same shape.
 const POOL_ROW_COLUMNS = `g.game_id, g.xml_game_id, g.game_mode, g.map_size,
         g.map_class, g.victory_type, g.total_turns, g.parser_version,
         ${uploaderPlayerIndexSql("g")} AS uploader_player_index`;

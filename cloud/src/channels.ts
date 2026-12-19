@@ -267,13 +267,12 @@ function attributedChannelVideos(
 }
 
 // One profile's uploads across every channel its owner has linked, each tagged
-// with that owner. Two callers: the public read below, and the feature write
-// further down, which snapshots out of this feed — so what a user can feature
-// for the first time is what their channels are currently publishing (each
-// channel's MAX_VIDEOS most recent uploads, cloud/src/video/youtube.ts), not
-// everything they have ever uploaded. A video they have featured before needs
-// no entry here, because its snapshot is already stored. Unsorted and
-// uncapped; both callers impose their own.
+// with that owner. The feature write further down snapshots out of this feed,
+// so what a user can feature for the first time is what their channels are
+// currently publishing (each channel's MAX_VIDEOS most recent uploads,
+// cloud/src/video/youtube.ts), not everything they have ever uploaded. A video
+// they have featured before needs no entry here, because its snapshot is
+// already stored. Unsorted and uncapped; each caller imposes its own.
 async function userChannelVideos(
 	env: ChannelsEnv,
 	ctx: ExecutionContext,

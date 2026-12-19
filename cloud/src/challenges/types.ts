@@ -3,10 +3,10 @@
 // src/lib/challenges/types.ts; edit that file and run
 // `npm run bake:challenge-mirror`.
 
-// Challenge maps — the shapes shared by the create form, the scorer, the
-// Worker and the leaderboard. Dependency-free (no `$lib` aliases): the
-// Worker's copy at cloud/src/challenges/types.ts is GENERATED from this file
-// (`npm run bake:challenge-mirror`), the momentum-mirror pattern.
+// Challenge maps — the shapes the frontend and the Worker share.
+// Dependency-free (no `$lib` aliases): the Worker's copy at
+// cloud/src/challenges/types.ts is GENERATED from this file (`npm run
+// bake:challenge-mirror`), the momentum-mirror pattern.
 //
 // Design: docs/challenge-maps-design.md (§3 objectives/criteria, §4 identity,
 // §5 the scorer).

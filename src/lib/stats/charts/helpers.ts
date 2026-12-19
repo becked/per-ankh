@@ -59,11 +59,10 @@ export function fmtLaw(value: string): string {
 // the losers' line in split mode — never both at once, since color names the
 // yield only when there is no cohort to name.
 //
-// Shared by every chart that splits a series by outcome (the nation win-rate
-// bar, the leader and family bars, the yields winner/loser split) so the two
-// cohorts mean the same thing everywhere. The nation average-points bar colors
-// per nation and the tournament standings bar per player, so neither uses
-// these — in both, a row is only ever itself.
+// Shared by every chart that splits a series by outcome, such as the nation
+// win-rate bar, so the two cohorts mean the same thing everywhere. A chart
+// that colors per nation or per player, such as the tournament standings bar,
+// does not use these: there a row is only ever itself.
 export const WIN_COLOR = YIELD_COLORS.YIELD_GROWTH;
 export const LOSS_COLOR = MILITARY_POWER_COLOR;
 
@@ -88,8 +87,8 @@ export const OUTCOME_MIXED = YIELD_COLORS.YIELD_CULTURE;
 export const TEXT_TAN = "#D2B48C";
 
 // Sentinel selector value for the cross-nation aggregate ("All nations")
-// option shared by the nation-selector panels (Families, Opening laws). Not a
-// real NATION_* enum, so it never collides with one.
+// option shared by the nation-selector panels, such as Families. Not a real
+// NATION_* enum, so it never collides with one.
 export const ALL_NATIONS = "__all__";
 export function nationLabel(value: string): string {
 	return value === ALL_NATIONS ? "All nations" : fmtNation(value);
@@ -102,8 +101,8 @@ export const COMMON_GRID = { left: 60, right: 30, top: 40, bottom: 60 };
 
 // Container height for a horizontal bar chart: ~34px per row so the
 // icon-bearing axis labels (crests, avatars) have breathing room, plus
-// padding for the grid margins. Shared by the registry specs and the
-// tournament stats charts so the same chart sizes identically everywhere.
+// padding for the grid margins. Shared so the same chart sizes identically
+// on every surface that draws it.
 export function barChartHeight(rowCount: number): string {
 	return `${Math.max(rowCount, 1) * 34 + 90}px`;
 }
@@ -127,7 +126,6 @@ export const AXIS_NAME_Y = { nameLocation: "middle", nameGap: 40 } as const;
 // into a category axis's `axisLabel`; the axis `data` must be the raw values
 // (not pre-formatted). `crestUrl` maps a raw value to its sprite URL;
 // `margin` left-aligns the labels at the grid's left edge (set ≈ grid.left).
-// Shared by the nations and families charts.
 export function crestAxisLabel(
 	values: string[],
 	crestUrl: (value: string) => string | undefined,

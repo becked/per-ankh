@@ -1,12 +1,12 @@
 <script lang="ts">
-	// The one match table, shared by every tournament match surface (the matches
-	// page, the Cast view, the overview's Up Next and Next Match panels). The
-	// caller builds + filters + sorts the rows and picks which columns to show;
-	// this owns all the cell markup, so a match row and a part row render
-	// identically. It reports header clicks (when sortable) and row clicks (when
-	// clickable), and composes the trailing actions column: the schedule editor
-	// (SchedulePopover) on a match still awaiting a time, the cast buttons
-	// (CastControls) on a scheduled sitting the viewer isn't playing in.
+	// The one match table, shared by every tournament match surface, such as
+	// the matches page. The caller builds + filters + sorts the rows and picks
+	// which columns to show; this owns all the cell markup, so a match row and
+	// a part row render identically. It reports header clicks (when sortable)
+	// and row clicks (when clickable), and composes the trailing actions
+	// column: the schedule editor (SchedulePopover) on a match still awaiting a
+	// time, the cast buttons (CastControls) on a scheduled sitting the viewer
+	// isn't playing in.
 	//
 	// Columns are keyed off the shared registry (matches-table.ts).
 	//
