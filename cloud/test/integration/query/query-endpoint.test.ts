@@ -328,6 +328,179 @@ describe("identity", () => {
 	});
 });
 
+describe("a seat's owner", () => {
+	// SEAT_OWNERS_SQL: one owner per seat of a match, from every public upload
+	// of it, the uploader's claim ranked above an online id and an online id
+	// above a tournament seat mapping. Each case uploads its own match and
+	// narrows to it by game length, because this file's corpus grows across its
+	// cases. Every seat's online id is empty unless a case sets one, so no
+	// upload here links an id that another case's seats would resolve through.
+	async function uploadSeats(
+		user: TestUser,
+		xmlGameId: string,
+		totalTurns: number,
+		uploaderIndex: 0 | 1 | null,
+	): Promise<string> {
+		const res = await postMultipart({
+			path: "/v1/games",
+			form: await buildUploadFormData({
+				winnerIndex: 0,
+				uploaderIndex,
+				emptyOnlineIdSeats: [0, 1],
+				match: { xmlGameId, totalTurns },
+			}),
+			as: user,
+		});
+		expect(res.status).toBe(201);
+		return (await res.json<{ game_id: string }>()).game_id;
+	}
+
+	async function giveSeatOnlineId(
+		gameId: string,
+		playerIndex: number,
+		onlineId: string,
+	): Promise<void> {
+		await env.SHARE_DB.prepare(
+			`UPDATE player_summaries SET online_id = ? WHERE game_id = ? AND player_index = ?`,
+		)
+			.bind(onlineId, gameId, playerIndex)
+			.run();
+	}
+
+	async function link(user: TestUser, onlineId: string): Promise<void> {
+		await env.SHARE_DB.prepare(
+			`INSERT INTO user_online_ids (user_id, online_id) VALUES (?, ?)`,
+		)
+			.bind(user.userId, onlineId)
+			.run();
+	}
+
+	const seatsByPlayer = (
+		from: number,
+		to: number,
+	): Promise<QueryBody["rows"]> =>
+		rowsOf(
+			"source=player_summaries&dim=player&measure=seats&sort=dimension_asc" +
+				`&f=total_turns:gte:${from}&f=total_turns:lte:${to}`,
+		);
+
+	it("resolves a seat from another upload of its match", async () => {
+		// Carol claimed seat 0 in her upload and Dave seat 1 in his. Neither
+		// seat carries an online id, so in Dave's upload nothing reaches seat 0
+		// but Carol's claim in the other one. Dave's upload saw more turns, so
+		// it is the one an average keeps (ONE_UPLOAD_PER_MATCH_SQL), and a
+		// per-upload owner would leave Carol out of the average.
+		const carol = await makeUser({ displayName: "Carol" });
+		const dave = await makeUser({ displayName: "Dave" });
+		await uploadSeats(carol, "MATCH-OWNER-ACROSS", 200, 0);
+		await uploadSeats(dave, "MATCH-OWNER-ACROSS", 210, 1);
+
+		const rows = await rowsOf(
+			"source=player_summaries&dim=player&measure=avg_turns&sort=dimension_asc" +
+				"&f=total_turns:gte:200&f=total_turns:lte:210",
+		);
+		expect(rows).toEqual([
+			{
+				player: "Carol",
+				player_id: carol.userId,
+				player_slug: null,
+				value: 210,
+			},
+			{ player: "Dave", player_id: dave.userId, player_slug: null, value: 210 },
+		]);
+	});
+
+	it("resolves a seat two accounts claim to nobody", async () => {
+		// Two uploads of one match, each claiming seat 0 for its own uploader:
+		// one of them picked the wrong seat, and nothing says which.
+		const erin = await makeUser({ displayName: "Erin" });
+		const frank = await makeUser({ displayName: "Frank" });
+		await uploadSeats(erin, "MATCH-OWNER-CONTESTED", 230, 0);
+		await uploadSeats(frank, "MATCH-OWNER-CONTESTED", 230, 0);
+
+		expect(await seatsByPlayer(225, 235)).toEqual([]);
+	});
+
+	it("ranks the uploader's claim above an online id", async () => {
+		// Hana claimed seat 1. In both uploads that seat carries an id linked to
+		// Ivan alone. Per upload, Hana's own upload credits her and Jo's credits
+		// Ivan, which counts one seat for two people. Across uploads the claim
+		// decides it.
+		const hana = await makeUser({ displayName: "Hana" });
+		const ivan = await makeUser({ displayName: "Ivan" });
+		const jo = await makeUser({ displayName: "Jo" });
+		const games = [
+			await uploadSeats(hana, "MATCH-OWNER-CLAIM", 250, 1),
+			await uploadSeats(jo, "MATCH-OWNER-CLAIM", 250, 0),
+		];
+		for (const gameId of games) {
+			await giveSeatOnlineId(gameId, 1, "steam:owner-claim-seat1");
+		}
+		await link(ivan, "steam:owner-claim-seat1");
+
+		expect(await seatsByPlayer(245, 255)).toEqual([
+			{ player: "Hana", player_id: hana.userId, player_slug: null, value: 1 },
+			{ player: "Jo", player_id: jo.userId, player_slug: null, value: 1 },
+		]);
+	});
+
+	it("resolves no seat through an id that two seats of one upload carry", async () => {
+		// Issue #377: the same id on both human seats of a save, which four of
+		// the seven hotseat duels in test-data/saves/ carry. It names two
+		// seats, so it cannot say which of them the account sat in.
+		const kim = await makeUser({ displayName: "Kim" });
+		const lee = await makeUser({ displayName: "Lee" });
+		const gameId = await uploadSeats(kim, "MATCH-OWNER-SHARED-ID", 270, null);
+		await giveSeatOnlineId(gameId, 0, "steam:owner-shared");
+		await giveSeatOnlineId(gameId, 1, "steam:owner-shared");
+		await link(lee, "steam:owner-shared");
+
+		expect(await seatsByPlayer(265, 275)).toEqual([]);
+	});
+
+	it("fills a seat nothing else reaches from the tournament mapping", async () => {
+		// An observer upload of a completed match, between two players with no
+		// linked id: the seat mapping the match was reported with is the only
+		// evidence for either seat.
+		const t = await makeTournament({ name: "Owner Mapping Open" });
+		const [slotA, slotB] = t.slotsByDivision.A;
+		const mo = await makeUser({ displayName: "Mo" });
+		const ned = await makeUser({ displayName: "Ned" });
+		const gameId = await uploadSeats(alice, "MATCH-OWNER-MAPPING", 290, null);
+		await env.SHARE_DB.prepare(
+			`INSERT INTO tournament_rounds
+			   (round_id, tournament_id, phase, round_number, status)
+			 VALUES ('owner-r1', ?, 'swiss', 1, 'complete')`,
+		)
+			.bind(t.tournamentId)
+			.run();
+		await env.SHARE_DB.prepare(
+			`INSERT INTO tournament_matches
+			   (match_id, round_id, slot_a_id, slot_b_id, status, game_id,
+			    slot_a_player_index, slot_b_player_index,
+			    slot_a_user_id, slot_b_user_id)
+			 VALUES ('owner-m1', 'owner-r1', ?, ?, 'complete', ?, 1, 0, ?, ?)`,
+		)
+			.bind(slotA.slotId, slotB.slotId, gameId, mo.userId, ned.userId)
+			.run();
+
+		expect(await seatsByPlayer(285, 295)).toEqual([
+			{ player: "Mo", player_id: mo.userId, player_slug: null, value: 1 },
+			{ player: "Ned", player_id: ned.userId, player_slug: null, value: 1 },
+		]);
+		// Slot A sat in seat 1, which won nothing; seat 0 won.
+		expect(
+			await rowsOf(
+				"source=player_summaries&dim=player&measure=wins&sort=dimension_asc" +
+					"&f=total_turns:gte:285&f=total_turns:lte:295",
+			),
+		).toEqual([
+			{ player: "Mo", player_id: mo.userId, player_slug: null, value: 0 },
+			{ player: "Ned", player_id: ned.userId, player_slug: null, value: 1 },
+		]);
+	});
+});
+
 describe("the issue's acceptance questions", () => {
 	it("Q1 — which players built the Pyramids", async () => {
 		const rows = await rowsOf(

@@ -281,8 +281,9 @@ export function compileQuery(
 	// Dropped rather than labelled, which is the opposite of what a value
 	// dimension's NULL gets, because the row is not an answer. Every
 	// unresolved seat shares the one NULL key, so SQL collects all of them
-	// into a single group: over the 2026-11-10 snapshot that is one row
-	// holding 702 of the 2,051 seats the `seats` measure counts, 116 distinct
+	// into a single group: over the 2026-11-10 snapshot, under the per-upload
+	// rule SEAT_OWNERS_SQL replaced, that is one row holding 702 of the 2,051
+	// seats the `seats` measure counts, 116 distinct
 	// in-save names, 346 AI seats and 356 human ones together. Under the
 	// default `value DESC` it leads a player ranking at 702 against 227 for
 	// the top account, and it names nobody. It is also the only player-facing
@@ -336,8 +337,9 @@ export function compileQuery(
 			   AND ps.player_index = ${source.alias}.player_index`,
 		);
 	}
-	// Added only when something in the selection asks who a seat belongs to —
-	// two left joins and a correlated NOT EXISTS are not worth paying for on a
+	// Added only when something in the selection asks who a seat belongs to.
+	// The seat-owner fragment reads every public seat and the online-id links
+	// to resolve one owner per seat, which is not worth paying for on a
 	// question that never mentions a player.
 	if (needsIdentity) joins.push(IDENTITY_JOIN_SQL);
 
