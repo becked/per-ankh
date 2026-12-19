@@ -14,6 +14,7 @@
 	import { afterNavigate } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
+	import type { RouteId } from "$app/types";
 	import HeaderGameSearch from "$lib/users/HeaderGameSearch.svelte";
 	import AboutModal from "$lib/AboutModal.svelte";
 	import DiscordLoginButton from "$lib/DiscordLoginButton.svelte";
@@ -58,59 +59,65 @@
 	const playersHref = resolve("/players");
 	const statsHref = resolve("/stats");
 
-	// The viewer's own profile, on its default tab. A slug-holder's id URL
-	// redirects to the slug URL, so this is the one pathname the profile is
-	// ever shown at.
-	const ownProfileHref = $derived(user ? profileHref(user) : null);
-
-	// The page itself or anything under it.
-	function isWithin(pathname: string, href: string): boolean {
-		return pathname === href || pathname.startsWith(`${href}/`);
+	// The route or any route under it.
+	function isWithin(routeId: RouteId | null, id: RouteId): boolean {
+		return routeId === id || (routeId?.startsWith(`${id}/`) ?? false);
 	}
 
 	// The navigation bar, in its order. The hamburger menu lists the same
 	// items in the same order. `current` marks the item for the page on
 	// screen. Games is the viewer's own profile on its Games tab, and is
-	// current on that profile whatever tab is open.
+	// current on that profile, at either of its URLs, whatever tab is open.
+	//
+	// `current` is matched on `page.route.id`, not on `page.url.pathname`:
+	// during SSR `resolve()` returns a path relative to the page being
+	// rendered, so a pathname comparison reads false on the server and the
+	// current item would only show after hydration. $lib/tournament/views.ts
+	// has the long version.
 	const navItems = $derived.by(() => {
-		const pathname = page.url.pathname;
+		const routeId = page.route.id;
+		const params = page.params;
 		const items: { label: string; href: string; current: boolean }[] = [];
 		if (user) {
 			items.push({
 				label: "Games",
 				href: profileHref(user, { tab: "games" }),
-				current: pathname === ownProfileHref,
+				current:
+					(routeId === "/u/[slug]" && params.slug === user.slug) ||
+					(routeId === "/users/[user_id]" && params.user_id === user.user_id),
 			});
 		}
 		items.push(
 			{
 				label: FEATURED_TOURNAMENT_LABEL,
 				href: tournamentHref,
-				current: isWithin(pathname, tournamentHref),
+				current:
+					isWithin(routeId, "/tournaments/[slug]") &&
+					params.slug === FEATURED_TOURNAMENT_SLUG,
 			},
 			{
 				label: "Challenges",
 				href: challengesHref,
-				current: isWithin(pathname, challengesHref),
+				current: isWithin(routeId, "/challenges"),
 			},
 			{
 				label: "Players",
 				href: playersHref,
-				current: pathname === playersHref,
+				current: routeId === "/players",
 			},
 			{
 				label: "Stats",
 				href: statsHref,
-				current: isWithin(pathname, statsHref),
+				current: isWithin(routeId, "/stats"),
 			},
 		);
 		return items;
 	});
 
-	// The frame of either dropdown menu.
+	// The frame of a header dropdown menu.
 	const MENU_CLASS =
 		"absolute right-0 z-50 mt-2 rounded border-2 border-black bg-blue-gray shadow-lg";
-	// An entry in either dropdown menu.
+	// An entry in a header dropdown menu.
 	const MENU_ITEM_CLASS =
 		"block w-full whitespace-nowrap px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised";
 
@@ -386,6 +393,7 @@
 				class="py-2 pl-2 text-orange transition-colors hover:text-tan"
 				type="button"
 				onclick={() => toggleMenu("nav")}
+				aria-expanded={openMenu === "nav"}
 				aria-label="Menu"
 			>
 				<svg
