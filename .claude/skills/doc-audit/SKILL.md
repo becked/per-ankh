@@ -1,28 +1,28 @@
 ---
 name: doc-audit
 description: >-
-  Audit the project's documentation for staleness and accuracy, then propose a
-  cleanup. Use when docs have drifted from the code, when someone asks "which
-  docs can we trust?", before a release, or on a periodic cadence. Produces a
-  dated, validated verdict report (keep/caveat/archive/extract/delete per doc)
-  grounded in the current code — it proposes actions and never deletes, moves,
-  or rewrites a doc without an explicit instruction. Not for writing or editing
-  a single doc (that's normal work); this is the whole-corpus triage-and-verify
-  pass. The worked example is docs/doc-audit-2026-06-30.md.
+  Audit docs/ for staleness and accuracy, then propose a cleanup. Use when docs
+  have drifted from the code, when someone asks "which docs can we trust?",
+  before a release, or on a periodic cadence. Produces a validated verdict
+  report (keep/caveat/archive/extract/delete per doc) grounded in the current
+  code. The report goes to chat as a proposal, and approved actions ship as a
+  PR whose body is the report. It never deletes, moves, or rewrites a doc
+  without an explicit instruction. Covers docs/ only, not CLAUDE.md files or
+  skills. Not for writing or editing a single doc (that's normal work); this is
+  the whole-corpus triage-and-verify pass.
 metadata:
   type: project
-  worked-example: docs/doc-audit-2026-06-30.md
 ---
 
 # Auditing docs/ for staleness
 
-Stale docs are worse than missing docs: they read like current guidance and quietly steer decisions wrong. The goal of this skill is a **trustworthy `docs/`** — every doc either provably matches the code (authoritative), is clearly marked as a historical record, or is gone. The output is a dated verdict report like `docs/doc-audit-2026-06-30.md`; this skill **proposes**, it does not mutate docs without an explicit instruction.
+Stale docs are worse than missing docs: they read like current guidance and quietly steer decisions wrong. The goal of this skill is a **trustworthy `docs/`** — every doc either provably matches the code (authoritative), is clearly marked as a historical record, or is gone. The output is a verdict report. It goes to chat first, and then it becomes the body of the cleanup PR. This skill **proposes**. It does not change docs without an explicit instruction. It covers `docs/` only. `CLAUDE.md` files and skills are out of scope.
 
 ## The three-state model
 
 Drive every verdict toward exactly one of these. There is no governed "just sitting in `docs/`" middle — that ungoverned middle is where staleness hides.
 
-- **Authoritative** — linked from `CLAUDE.md`, claims verified against code; may be used as guidance.
+- **Authoritative** — linked from a `CLAUDE.md` (root or nested) or a skill, claims verified against code; may be used as guidance.
 - **Historical** — carries a banner *and* lives in `docs/archive/`; a record, never instruction.
 - **Deleted** — adds nothing a git archaeologist couldn't reconstruct.
 
@@ -38,37 +38,45 @@ Drive every verdict toward exactly one of these. There is no governed "just sitt
 
 ## Protocol
 
-The process is **two-phase on purpose**: a triage fan-out that assigns verdicts, then an independent validation pass that re-checks every load-bearing claim against code. Phase 2 is not optional — triage agents are good at classifying but reliably over-confident on specifics (file:line citations, "X doesn't exist" claims). In the worked example, validation caught three confidently-stated sub-claims that didn't survive contact with the code, and a raw grep that *looked* like a contradiction but was the schema's own comment.
+The process is **two-phase on purpose**: a triage fan-out that assigns verdicts, then an independent validation pass that re-checks every load-bearing claim against code. Phase 2 is not optional — triage agents are good at classifying but reliably over-confident on specifics (file:line citations, "X doesn't exist" claims).
 
-1. **Inventory (mechanical).** Enumerate every prose/spec doc under `docs/` (`.md`, `.html`). For each, capture: last-git-touch date (`git log -1 --format=%ai -- <f>`), inbound-reference count (how many files in the repo mention its basename), and whether `CLAUDE.md` links it (the **blessed/authoritative set**). Cluster the docs by subsystem or era so each can be handed to one triage agent.
+1. **Inventory (mechanical).** Enumerate every prose/spec doc under `docs/` (`.md`, `.html`). For each, capture: last-git-touch date (`git log -1 --format=%ai -- <f>`), inbound-reference count (how many files in the repo mention its basename), and which files link it among the root `CLAUDE.md`, the nested `CLAUDE.md` files, and `.claude/skills/*/SKILL.md`. Those links define the **blessed/authoritative set**. Cluster the docs by subsystem or era so each can be handed to one triage agent.
 
-2. **Triage fan-out.** Dispatch one agent per cluster (parallel). Give each the rubric, the three-state model, and the current-state facts an agent won't infer (see "Project context" below). Require a verdict per doc with: rationale, the specific stale/contradicted claims with code `file:line` evidence, and a concrete recommended action. Scrutinize the **blessed set hardest** — a stale authoritative doc is the most dangerous kind, and the allowlist is *not* self-verifying (in the worked example, a Key-docs entry had rotted).
+2. **Triage fan-out.** Dispatch one agent per cluster (parallel). Give each the rubric, the three-state model, the doc kinds, and the current-state facts an agent won't infer (see "Project context" below). Require a verdict per doc with: its doc kind, rationale, the specific stale/contradicted claims with code `file:line` evidence, and a concrete recommended action. Scrutinize the **blessed set hardest** — a stale authoritative doc is the most dangerous kind, and the allowlist is *not* self-verifying.
 
 3. **Validate every load-bearing claim (do this yourself, not via more agents).** For each verdict, re-check the claims that would *flip it* if wrong — re-grep/re-read against the actual code and quote the real line. Apply a sliding bar:
    - **delete** and **authoritative-doc changes** get the strictest bar — confirm the content is truly reconstructible-from-git-only and the cited replacements exist.
    - **archive** is non-destructive but still verify the doc is genuinely dead (heavy dead-stack references) and that any "surviving remnant" it points at still exists.
    - A claim that survives is **CONFIRMED**; one you can't fully trace is **plausible** (say so, don't assert); a refuted claim corrects the verdict.
-   - **Check the live value, not a nearby comment, stamp, or doc sentence** — comments and version stamps drift independently of what they describe. (In the worked example a stale `# … placeholder` comment sat directly above a real, provisioned `database_id` and briefly fooled the validation pass itself.)
+   - **Check the live value, not a nearby comment, stamp, or doc sentence** — comments and version stamps drift independently of what they describe.
    - Track this with a task list (one task per verdict-risk bucket: deletes, blessed-doc demotions, the open-finding extractions, caveats, archives, keeps).
 
 4. **Extract before archiving reviews — and mind disclosure.** Security/code-review artifacts mix *still-open* findings with since-fixed ones; verify each against code first, then route by sensitivity **and repo visibility**:
-   - **Security findings on a public repo** must not live in a committed doc *or* a public issue — both disclose. Move them to **private** GitHub security advisories (repo → Security → Advisories; or `gh api --method POST /repos/<owner>/<repo>/security-advisories` with a `summary`/`description`/`severity`/`vulnerabilities` payload) and **remove the review docs from HEAD** — archiving in-tree still discloses. Git history retains them, so the durable fix is closing the findings, not rewriting history.
+   - **Security findings on a public repo** must not live in a committed doc, a public issue, or the audit PR body. All three disclose. Move them to **private** GitHub security advisories (repo → Security → Advisories; or `gh api --method POST /repos/<owner>/<repo>/security-advisories` with a `summary`/`description`/`severity`/`vulnerabilities` payload) and **remove the review docs from HEAD** — archiving in-tree still discloses. Git history retains them, so the durable fix is closing the findings, not rewriting history.
    - **Quality/a11y findings** → public issues.
    - On a **private** repo, a tracked issue is fine for everything.
-   (Worked example: 8 confirmed-open security findings became private advisories and the source reviews were pulled from HEAD; one a11y item became a public issue.)
 
-5. **Write the report, don't mutate docs.** Emit `docs/doc-audit-<YYYY-MM-DD>.md`: the verdict summary table, per-bucket verdict lists with validation status, the validation outcome (what got corrected), cross-cutting findings, and a recommended cleanup sequence. **On a public repo, do not write a `file:line` security-findings roadmap into this committed report** — route those to private advisories per step 4 and reference them only abstractly. Stop there: moving, deleting, rewriting docs, and editing `CLAUDE.md`'s Key-docs list are separate actions that need their own explicit go-ahead.
+5. **Report in chat, then stop.** Give the report in chat. It holds the verdict summary table, per-bucket verdict lists with validation status, the validation outcome (what got corrected), cross-cutting findings, and a recommended cleanup sequence. Do not write it to a file. Moving, deleting and rewriting docs, and editing a link in a `CLAUDE.md` or skill, are separate actions. Each needs its own explicit go-ahead.
+
+6. **Ship the approved actions as a PR.** Apply the actions the user approves on a branch. Open a PR whose body is the report, with each verdict marked as applied or left out. Creating the branch, committing, pushing and opening the PR each need their own explicit go-ahead. The PR body is public, so **do not put a `file:line` security-findings roadmap in it**. Route those findings to private advisories per step 4, and mention them only in general terms.
 
 ## Project context to hand triage agents
 
-These are the facts an agent won't infer from a doc alone, and the most common staleness sources here:
+These are the facts an agent won't infer from a doc alone.
 
-- The repo was **rewritten from a Tauri desktop app (Rust + DuckDB) into a SvelteKit + Cloudflare-Worker web app.** There is no Tauri/Rust/DuckDB/desktop runtime. Any doc referencing `src-tauri/`, `*.rs`, DuckDB, SQL entity tables, or `match_id` composite keys is describing the **dead pre-rewrite world** — this is the single dominant staleness cause.
-- **`CLAUDE.md` is the current authoritative description** and its "Key docs" list is the blessed authoritative set. Re-verify it every audit.
+- **The pre-rewrite stack is gone.** The app was a Tauri desktop app (Rust + DuckDB) and is now a SvelteKit + Cloudflare Worker web app. Outside `docs/archive/`, any mention of `src-tauri/`, `*.rs`, DuckDB, SQL entity tables, or `match_id` composite keys is stale.
+- **The blessed set is every doc linked from a `CLAUDE.md` or a skill.** That means the root `CLAUDE.md` "Key docs" list, the nested `CLAUDE.md` files, and `.claude/skills/*/SKILL.md`. Re-verify each of those links every audit.
 - **Save-file *format* knowledge is durable** even when its surrounding implementation is dead — the XML format didn't change because the parser was rewritten to TypeScript (`src/lib/parser/`). Lean `caveat`/`keep` on the format catalog, `archive` on the DuckDB/Rust framing around it.
 - **`docs/ux-review/` is generated output, not prose.** `./per-ankh ux-review` (`scripts/ux-review/`) writes it, and git ignores it. A local copy is regenerable, so it is never "stale".
-- **The banner convention already works.** Docs that self-banner as historical are the easiest to adjudicate; the cheap win is applying it consistently and pairing it with a move to `docs/archive/`.
+- **The banner convention already works.** Docs that self-banner as historical are the easiest to adjudicate. A doc with a historical banner that sits outside `docs/archive/` is only half archived. Its verdict is `archive`, which moves it.
 
-## Going forward: make the next audit a diff
+### Doc kinds
 
-This audit had to be reconstructed by reading ~30k lines because nothing carries machine-readable provenance. Add lightweight frontmatter to each doc — `status: authoritative | historical`, `last-verified: <date>` — so a future run validates only what changed instead of re-reading everything. The three-state rule plus that frontmatter is what turns this from a heroic one-off into a cheap recurring check.
+Most docs outside `docs/archive/` are one of these kinds. Classify each doc, then apply its kind's test.
+
+- **Unbuilt design.** A spec for a feature that isn't built yet, marked by a status line such as "design, not built." Keep it while the feature is still planned. Check whether any part has been built since. If so, the status line is stale, and the verdict is `caveat`. If the feature was dropped, the verdict is `archive` or `delete`.
+- **Design record for a shipped feature.** Keep it when it holds reasoning nothing else records: rejected alternatives, measured baselines, sizing queries. `docs/global-stats-design.md` is the reference example. Its plan text stays intact, and a **Built:** note marks each place the build differed from the plan. A design record that follows this convention is `keep`, even though its feature shipped. If the build differed and no **Built:** note says so, the verdict is `caveat`, naming the divergence. A design doc that holds no such reasoning is `extract`: move its as-built facts into the authoritative doc for that area, then archive the rest.
+- **Work order or checklist.** A sequenced plan or a deploy checklist. It is finished when its work is done. Then the verdict is `delete` or `archive`, and any open items become issues.
+- **Point-in-time package or review.** A design brief, a screenshot package, or a review. Archive it once the work it fed is done.
+
+A doc that fits none of these kinds is judged on the rubric alone.
