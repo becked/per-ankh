@@ -9,7 +9,8 @@ description: >-
   PR whose body is the report. It never deletes, moves, or rewrites a doc
   without an explicit instruction. Covers docs/ only, not CLAUDE.md files or
   skills. Not for writing or editing a single doc (that's normal work); this is
-  the whole-corpus triage-and-verify pass.
+  the whole-corpus triage-and-verify pass. Also reviews the cleanup PR before
+  it merges, in rounds (step 7).
 metadata:
   type: project
 ---
@@ -59,6 +60,18 @@ The process is **two-phase on purpose**: a triage fan-out that assigns verdicts,
 5. **Report in chat, then stop.** Give the report in chat. It holds the verdict summary table, per-bucket verdict lists with validation status, the validation outcome (what got corrected), cross-cutting findings, and a recommended cleanup sequence. Do not write it to a file. Moving, deleting and rewriting docs, and editing a link in a `CLAUDE.md` or skill, are separate actions. Each needs its own explicit go-ahead.
 
 6. **Ship the approved actions as a PR.** Apply the actions the user approves on a branch. Open a PR whose body is the report, with each verdict marked as applied or left out. Creating the branch, committing, pushing and opening the PR each need their own explicit go-ahead. The PR body is public, so **do not put a `file:line` security-findings roadmap in it**. Route those findings to private advisories per step 4, and mention them only in general terms.
+
+7. **Review the cleanup PR before it merges.** The `pr-review` skill is built for code diffs. A cleanup PR's risk is elsewhere: new sentences that don't match the code, moved text that changed in transit, removed text that held the only record of a fact, and links that broke. Review in rounds until a round finds nothing. Each round reports findings and fixes nothing.
+   - **Re-review rounds start with the fix commits.** Find the earlier rounds' findings, usually in PR comments. Read the commits made since the last round as a diff of their own. Confirm each fix holds, and grep `docs/` and code comments for siblings of each corrected claim. Don't report an earlier finding again unless its fix failed.
+   - **Mechanical checks.** Script these and run them every round:
+     - A split's archive file holds the removed text unchanged. Every line removed from the live doc, except the pointer that replaces it, appears in the archive file. A renamed doc changes only its banner and its links (`git diff -M --word-diff origin/main...HEAD -- <file>`).
+     - Every relative link and anchor resolves in `docs/`, the `CLAUDE.md` files and `.claude/skills/`. Every section number that code, tests, skills or other docs cite (`cloud-deploy-plan.md` §3.2, and the like) still exists in the doc it names. Every doc path in a code comment exists.
+     - The diff and the PR body carry no real-format ids: 17–19-digit Discord ids, `7656119…` SteamIDs, emails, real usernames.
+     - `cloud/src/routes-doc.test.ts` and `cloud/src/shared-cache-routes.test.ts` pass.
+   - **Claim verification of added text.** Use fresh agents that wrote none of the text, one per doc cluster. Give each the added lines of its docs (`git diff --word-diff`), the evidence standard from step 3, and the PR body's "Left out" list as exclusions. Don't give it the audit's conclusions. It checks every new factual sentence against the live code, a save in `test-data/saves/`, or `Reference/Source`. Validate what it returns yourself, as in step 3, before you report it. Blessed docs and the save-format reference come first.
+   - **Removed text.** Soft-wrap reflow and moves inflate the diff, so read removals with `--word-diff`. For each passage removed for good, confirm it was false or now lives somewhere else, and name where.
+   - **Prose.** New text follows the writing rules in the user's `CLAUDE.md` and is soft-wrapped.
+   - **Report.** Give findings as a worklist the user fixes. Each finding is a full sentence that states the problem, then the evidence (`file:line`, quoted), then what to do. Label each one as found this round, or as an earlier finding whose fix failed. List the blessed-doc changes separately for the user to read themselves. Those docs steer future work. If the user asks, post the round's findings as one PR comment, so the next round can read them.
 
 ## Project context to hand triage agents
 
