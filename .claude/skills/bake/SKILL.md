@@ -149,8 +149,8 @@ npm run bake:cognomens         # cognomens.ts (cognomen → legitimacy + display
 npm run bake:trait-names       # trait-names.ts (TRAIT_NAMES override table — 105 of the 306
                                # traits, self-contained rather than sidecar+finalize, so a
                                # checkout that hasn't run it keeps the committed table
-                               # instead of getting an empty one; the only name baker that
-                               # resolves a link() against another info table, since
+                               # instead of getting an empty one; it resolves a link()
+                               # against another info table, since
                                # TRAIT_ENVOY_TO_THE_HUNS names a tribe)
 npm run bake:city-names        # city-names.ts (CITY_NAMES override table — 61 of the 611
                                # city names, read through cityName(); self-contained like
@@ -182,9 +182,9 @@ npm run bake:dynasty-traits    # dynasty-traits.ts (src/ AND cloud/src/; the tra
 npm run bake:theology-tiers    # theology-tiers.ts (src/ AND cloud/src/; each theology's tier)
 npm run bake:card-fonts        # cloud/src/generated/card-fonts.ts — the two static Inter
                                # instances the link-preview card's rasterizer needs, from
-                               # static/fonts/InterVariable-latin-opsz.woff2. The ONE baker
-                               # whose source is neither Reference/XML nor pinacotheca, so
-                               # it runs on any checkout; see "Re-bake when" for its trigger
+                               # static/fonts/InterVariable-latin-opsz.woff2. Its source is
+                               # neither Reference/XML nor pinacotheca, so it runs on any
+                               # checkout; see "Re-bake when" for its trigger
 ```
 
 Not a table baker at all — `bake:challenge-mirror` regenerates the Worker's copy of the challenge scorer from the frontend source, the way `bake:momentum -- --mirror-only` does for momentum. It reads no XML, and it is in `bake:all`, so a full bake leaves no mirror stale; `cloud/src/challenges/mirror.test.ts` fails when an on-disk mirror isn't what the transform produces:
@@ -197,16 +197,16 @@ Then:
 
 ```bash
 npm run bake:finalize          # Emits committed manifest TS modules + reconciles orphans
-npm run bake:all               # Every baker above except owtt + momentum, then finalize
+npm run bake:all               # Every baker above except the ones named below, then finalize
 ```
 
-`bake:all` runs 46 of the 49 bakers above, then `finalize`. The fences above group them by route, not by run order — which lives only in the `bake:all` chain in `package.json`, where a new baker goes at the position it needs to run. It deliberately omits `bake:owtt`, `bake:momentum` and `bake:card-fonts` — rerun those by hand when their sources change. Membership doesn't follow from what a baker reads: `bake:atlas-pool` needs an owtournamentatlas checkout and is in `bake:all`, while `bake:owtt` needs one of its own and isn't — so a new baker records its choice here either way. Separately, `bake:favicon` / `bake:og` generate site icons and OG images, and the UX-review bundle under `docs/ux-review/` is captured by `./per-ankh ux-review` (a CLI command, not an npm script).
+`bake:all` runs the bakers above, then `finalize`. The fences above group them by route, not by run order — which lives only in the `bake:all` chain in `package.json`, where a new baker goes at the position it needs to run. It deliberately omits `bake:owtt`, `bake:momentum` and `bake:card-fonts` — rerun those by hand when their sources change. Membership doesn't follow from what a baker reads: `bake:atlas-pool` needs an owtournamentatlas checkout and is in `bake:all`, while `bake:owtt` needs one of its own and isn't — so a new baker records its choice here either way. Separately, `bake:favicon` / `bake:og` generate site icons and OG images, and the UX-review bundle under `docs/ux-review/` is captured by `./per-ankh ux-review` (a CLI command, not an npm script).
 
 ## Adding a name-override table
 
-The eight `*-names` bakers are the same script with the nouns swapped, and `bake-name-text.ts` is the copy to crib from. The shape: read the info XML's `<zType>` + name key, resolve that key with `loadEnglishText()` (`scripts/lib/reference-xml.ts`, which merges every `text-*.xml` as the game does, change files last; `loadTextEntries()` keeps every language), run it through `stripMarkup` (which already resolves OW's `link(...)` markup and plural forms), and **emit only entries whose resolved name differs from `formatEnum`** so the table holds real overrides and everything else falls through at runtime.
+The `*-names` bakers are the same script with the nouns swapped, and `bake-name-text.ts` is the copy to crib from. The shape: read the info XML's `<zType>` + name key, resolve that key with `loadEnglishText()` (`scripts/lib/reference-xml.ts`, which merges every `text-*.xml` as the game does, change files last; `loadTextEntries()` keeps every language), run it through `stripMarkup` (which already resolves OW's `link(...)` markup and plural forms), and **emit only entries whose resolved name differs from `formatEnum`** so the table holds real overrides and everything else falls through at runtime.
 
-Two ways to land the output, and the choice is the one decision worth making. The sidecar route — five of the eight — means four edits to `scripts/build-manifests.ts` (sidecar path const, `read*Sidecar`, `emit*Ts`, and the read/format/write/log quartet in `main`) plus a `package.json` entry in both `bake:*` and `bake:all`. The self-contained route — `bake-trait-names.ts`, `bake-city-names.ts` and `bake-religion-names.ts`, joined by `bake-game-setup.ts` from outside the eight — cribbing their emit from `bake-character-opinion.ts`, writes `src/lib/generated/` directly and needs no `build-manifests.ts` edit at all, which also means `bake:finalize` can't empty the table in a checkout where that baker hasn't run. Prefer it for a new table; the five predate it. It is also the only route a checkout without a pinacotheca tree can land at all, since `bake:finalize` throws on an empty atlas or sprite sidecar. One baker can emit more than one module, and should when its consumers sit in different chunks: rollup places a whole module in a chunk, so `bake-game-setup.ts` splits the setup vocabulary the home page's save cards reach from the Settings tab's row model, which only the lazy tab chunk reads.
+Two ways to land the output, and the choice is the one decision worth making. The sidecar route means four edits to `scripts/build-manifests.ts` (sidecar path const, `read*Sidecar`, `emit*Ts`, and the read/format/write/log quartet in `main`) plus a `package.json` entry in both `bake:*` and `bake:all`. The self-contained route, such as `bake-trait-names.ts`, cribs its emit from `bake-character-opinion.ts` and writes `src/lib/generated/` directly and needs no `build-manifests.ts` edit at all, which also means `bake:finalize` can't empty the table in a checkout where that baker hasn't run. Prefer it for a new table; the sidecar ones predate it. `git grep -l '\.bake/' -- 'scripts/bake-*-names.ts'` lists the name bakers that still take the sidecar route. It is also the only route a checkout without a pinacotheca tree can land at all, since `bake:finalize` throws on an empty atlas or sprite sidecar. One baker can emit more than one module, and should when its consumers sit in different chunks: rollup places a whole module in a chunk, so `bake-game-setup.ts` splits the setup vocabulary the home page's save cards reach from the Settings tab's row model, which only the lazy tab chunk reads.
 
 Two wrinkles the newer bakers handle. OW packs a string's grammatical variants into one `~`-separated field — `TEXT_NATION_HITTITE` is `Hatti~Hittite~a Hittite~Hittites` (noun ~ adjective ~ member ~ plural) — so take field 0 for the display form. And some infos reach their text through a second hop: `nation.xml` names a `<GenderedName>` that `genderedText*.xml` maps per grammatical gender to the `TEXT_*` key. Take the masculine row, the one the game reads when no gender is given: `loadMasculineTextKeys()` in `scripts/lib/reference-xml.ts` returns it for every entry.
 
@@ -220,10 +220,10 @@ Resolve URLs at runtime via the generated manifests:
 
 - `ATLAS_MANIFEST` and `NATION_ALIASES_URL` from `$lib/generated/atlas-manifest`
 - `SPRITE_MANIFEST` from `$lib/generated/sprite-manifest`
-- `TECH_NAMES` from `$lib/generated/tech-names` (tech display-name overrides from `Reference/XML/Infos/text-infos.xml`; use as `TECH_NAMES[t] ?? formatEnum(t, "TECH_")` so non-overridden techs fall through to the generic formatter)
-- `SETUP_VALUE_NAMES` from `$lib/generated/game-setup`, and `GAME_OPTIONS` / `SETUP_PARAMETERS` from `$lib/generated/game-setup-sections` — but reach for them through the helpers that already do the lookup and the `formatEnum` fallback: `setupValueName` / `prosperityName` in `$lib/map-settings`, and `gameSetupSections` in `$lib/game-detail/setup-sections`, which is where the Settings tab's whole row model lives
+- `TECH_NAMES` from `$lib/generated/tech-names` (tech display-name overrides from `Reference/XML/Infos/text-infos.xml`). Read it through the wrapper that already does the lookup and the `formatEnum` fallback, so non-overridden techs fall through to the generic formatter. `git grep -n 'TECH_NAMES\['` finds the wrapper.
+- `SETUP_VALUE_NAMES` from `$lib/generated/game-setup`, and `GAME_OPTIONS` / `SETUP_PARAMETERS` from `$lib/generated/game-setup-sections`. Reach for them through the helpers that already do the lookup and the `formatEnum` fallback. `git grep -n 'SETUP_VALUE_NAMES\['` finds the one for setup values. The Settings tab's whole row model lives in `gameSetupSections` (`$lib/game-detail/setup-sections`).
 
-The XML bakers above also emit committed data tables (not URL manifests) under `src/lib/generated/`: `goal-names.ts`, `improvement-names.ts`, `name-text.ts`, `nation-names.ts`, `project-icons.ts`, `victory-ordering.ts`, `map-option-defs.ts`, `map-script-options.ts`, `law-classes.ts`, `specialists.ts`, `tech-tree.ts`, `family-classes.ts`, `setup-value-order.ts`. `law-classes.ts` and `nation-names.ts` are each emitted twice — to `src/lib/generated/` and `cloud/src/generated/` — from the one sidecar, so never hand-mirror them.
+The sidecar bakers above also emit committed data tables (not URL manifests) under `src/lib/generated/`, through `bake:finalize`. The `*_SIDECAR` constants in `scripts/build-manifests.ts` name each sidecar it reads. A table emitted to both `src/lib/generated/` and `cloud/src/generated/` comes from the one sidecar, so never hand-mirror it.
 
 These manifest/data modules are committed to git and regenerated by `npm run bake:finalize` (which also runs reconcile and asserts every referenced atlas/sprite file exists). The intermediate JSON sidecars are gitignored under `.bake/` (one per data baker, plus `{atlas,sprite}-manifest.json`). An empty/missing `{atlas,sprite}-manifest.json` throws, but a **missing data sidecar reads as an empty map and finalize happily emits an empty table** — so run the data baker before finalize, or you'll silently blank a table that was fine a minute ago. Hand-editing the generated TS modules will fail the existence check on the next bake; add a new asset by re-running the appropriate baker.
 

@@ -82,6 +82,8 @@ Ordered by how often they actually fire here, not by the priority order in `CLAU
 
 - **Dead or speculative code.** Tests rule 7. Grep each new export, prop and parameter for a reader. For each new `eslint-disable`, remove it and run the linter on that file.
 
+- **Lists and counts.** Tests the "Lists and counts" paragraph at the end of root `CLAUDE.md` § "Contributing — making PRs that merge cleanly". Read each comment and doc line the diff adds or changes for a list or count of things the code can add more of.
+
 - **Markdown soft-wrap.** Tests Coding Standards § Documentation & Markdown. Read the diff of each `*.md` file for a paragraph broken across lines.
 
 - **PR hygiene.** Tests rule 11. To check that the branch is rebased on current `main`, run `git fetch origin main:refs/remotes/origin/main`, then `git merge-base --is-ancestor origin/main <head>`. The fetch names the destination because a single-branch clone does not update `origin/main` otherwise. Exit status 0 means it is rebased. `<head>` is `HEAD` when you review the branch you have checked out, as `fit-loop` does. For a PR, run `git fetch origin pull/<N>/head:refs/remotes/pr/<N>` and use `pr/<N>`. In a fork clone, the remote is `upstream`, as step 4 says. In a shallow clone, add `--unshallow` to the first fetch, because the test reads the history back to the merge base. The `@claude` Action's checkout is shallow (`fetch-depth: 1`). Run the check block in `CONTRIBUTING.md`. When the diff touches them, also check these:

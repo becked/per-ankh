@@ -173,6 +173,9 @@
 				? '-ml-4'
 				: ''}"
 		>
+			<!-- Not SegmentedChips: these groups share one toolbar rather than
+			     each being a control of its own, so they read TOGGLE_ITEM_CLASS
+			     directly. -->
 			<Toolbar.Group
 				type="single"
 				value={measure}

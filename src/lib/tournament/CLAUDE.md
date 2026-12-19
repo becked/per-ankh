@@ -1,10 +1,10 @@
 # Tournament UI (`src/lib/tournament/`)
 
-Bracket / standings / match components for the tournament subsystem, consumed mainly by routes under `src/routes/tournaments/` (`/[slug]`, `/guide`) — plus `UserTournamentsTab.svelte`, which the player profile (`/users/[user_id]`) mounts as its Tournaments tab. This is the most actively developed — and historically the highest-friction — area of the app. Most past contributions worked and had tests but needed cleanup for *fit*. Before adding a component, read root `CLAUDE.md` § "Contributing — making PRs that merge cleanly" and the section below.
+Bracket / standings / match components for the tournament subsystem, consumed mainly by routes under `src/routes/tournaments/`. To find what mounts a component, search for its name, such as `git grep -n 'UserTournamentsTab'`. This is the most actively developed — and historically the highest-friction — area of the app. Most past contributions worked and had tests but needed cleanup for *fit*. Before adding a component, read root `CLAUDE.md` § "Contributing — making PRs that merge cleanly" and the section below.
 
 ## Fit before you write
 
-- **Matchup / label formatting** ("A v B", `phaseLabel`, `bracketLabel`): these have been duplicated across `CastView`, the matches page, and `MatchPopover` with *different* missing-side fallbacks (`?` / `—` / `Bye`). Use the shared helper; if one doesn't exist yet for your case, add one and point all sites at it — don't paste a fourth copy.
+- **Matchup / label formatting** ("A v B", `phaseLabel`, `bracketLabel`): these have been duplicated with *different* missing-side fallbacks (`?` / `—` / `Bye`). Use the shared helper. If one doesn't exist yet for your case, add one and point all sites at it. Don't paste another copy.
 - **Match numbers** fall under root rule 8, because an admin pastes them into Discord. A match number is assigned when the match is created and stays fixed for as long as its row exists. A deleted championship match frees its number, and the next match created can take it.
 
 ## Investigating tournament data locally

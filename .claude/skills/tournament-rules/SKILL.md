@@ -21,7 +21,7 @@ Per-Ankh's tournament rules diverge from textbook Swiss in ways that reliably ca
 
 ## Protocol
 
-1. **Read the source of truth first.** `docs/tournament-rules.md` is the authoritative, code-grounded reference. Start there; it has a FAQ for the questions that actually come up. If the doc doesn't cover it, trace the engine in `cloud/src/tournament/` (`pairing.ts`, `standings.ts`, `bracket.ts`, `seed.ts`, `admin.ts`, `public.ts`, `player.ts`, `maps.ts`, `authz.ts`) and then **add the finding back to the doc** so the next answer is one-shot.
+1. **Read the source of truth first.** `docs/tournament-rules.md` is the authoritative, code-grounded reference. Start there; it has a FAQ for the questions that actually come up. If the doc doesn't cover it, trace the engine in `cloud/src/tournament/`, starting from the module named for the mechanic, such as `pairing.ts` or `standings.ts`, and then **add the finding back to the doc** so the next answer is one-shot.
 
 2. **Lead with OUR behavior, not generic Swiss.** When someone says "but in Swiss it works like X," assume they mean textbook Swiss and explicitly contrast it with ours. The three differences that cause the most confusion:
    - **Early-exit, not fixed-round:** players stop playing once they clinch advance/elimination; they don't all play every round.

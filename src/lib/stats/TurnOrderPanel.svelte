@@ -113,6 +113,8 @@
 		</span>
 
 		{#if compositions.length > 1}
+			<!-- Not SegmentedChips: a group in a toolbar rather than a control of
+			     its own, so it reads TOGGLE_ITEM_CLASS directly. -->
 			<Toolbar.Group
 				type="single"
 				value={composition}
