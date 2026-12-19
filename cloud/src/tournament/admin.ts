@@ -2663,7 +2663,8 @@ export async function handlePatchMatchSchedule(
 //
 // Refuses with 409 DOWNSTREAM_BLOCKED when the edit would rewrite a result
 // something later was built on. Swiss: any later round of the division has a
-// non-pending match, or the championship has started (downstreamBlocked).
+// non-pending match, or the tournament's status is championship
+// (downstreamBlocked).
 // Championship: the match this one feeds has been reported and neither of its
 // seats would hold this match's winner (fedMatchBlockReason). Later rounds alone
 // do not block a championship edit, so an admin can record a forfeit or a
@@ -2886,9 +2887,9 @@ export async function handleRetroEditMatch(
 	return jsonResponse({ match: updated }, 200, cors);
 }
 
-// The Swiss half of the retro-edit guard: an edit is refused once the
-// championship has started, or once a later round of the same division has a
-// reported match.
+// The Swiss half of the retro-edit guard: an edit is refused while the
+// tournament's status is championship, or once a later round of the same
+// division has a reported match.
 async function downstreamBlocked(
 	env: TournamentEnv,
 	tournament: TournamentRow,

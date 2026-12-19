@@ -297,7 +297,7 @@ GLOBAL_UPLOADS_PER_HOUR = "5000"
 #
 # Three budgets, by the surface that spends them, not by feature:
 #   _VIEW_ — the tournament pages (the page read, stats, the sub-resources)
-#   _LIST_ — GET /v1/tournaments, which the *home page* fetches every render
+#   _LIST_ — GET /v1/tournaments, which /tournaments and the admin dashboard fetch
 #   _LINK_ — GET /v1/games/:id/tournament-link, every game-page render
 # Separate so the busiest surface can't decide when the others start refusing
 # — that coupling is what took the tournament pages down on 2026-08-05, with
@@ -519,7 +519,8 @@ NEW_GUIDES_PER_DAY = "1"
 NEW_GUIDES_PER_30_DAYS = "5"
 GUIDE_UPDATES_PER_DAY = "10"
 GUIDE_PUBLISH_ATTEMPTS_PER_HOUR = "20"
-# Guide image uploads that reach the classifier, per account per hour. Its own
+# Guide image upload attempts that pass the terms, ownership and cap checks,
+# per account per hour. Its own
 # counter rather than a share of PER_USER_SCREENSHOTS_PER_HOUR, because one
 # guide holds up to 20 images.
 PER_USER_GUIDE_IMAGES_PER_HOUR = "40"

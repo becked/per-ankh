@@ -140,9 +140,9 @@ function enforceTournamentViewRateLimit(
 	);
 }
 
-// The tournament list read's own budget, separate from the pages' one so that
-// traffic on the /tournaments index cannot decide when /tournaments/[slug]
-// starts refusing. See TOURNAMENT_LIST_VIEW_PER_HOUR.
+// The tournament list read's own budget, separate from the pages' one. With a
+// shared budget, heavy use of the /tournaments index would make
+// /tournaments/[slug] start refusing. See TOURNAMENT_LIST_VIEW_PER_HOUR.
 function enforceTournamentListRateLimit(
 	env: TournamentPublicEnv,
 	request: Request,

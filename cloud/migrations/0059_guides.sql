@@ -111,7 +111,7 @@ CREATE INDEX idx_guide_reports_open
 
 -- ============================================================
 -- GUIDE_PUBLISHES
--- One row per publish attempt that reaches the text gate. The publish caps
+-- One row per publish attempt that passes the caps. The publish caps
 -- read it: new guides per day and per 30 days, publishes of changes per day,
 -- and attempts per hour, which is what bounds classifier spend on refused
 -- publishes.

@@ -3,8 +3,9 @@
 //
 // The Worker parses all three params forgivingly (games-scope.ts —
 // parseSliceParam, parseNationParam, parsePeriodParam): a stale bookmark, a
-// hand-edited URL, or a slice this version no longer has degrades to a
-// neighbouring view rather than 400ing.
+// hand-edited URL, or a slice this version no longer has gets an answer rather
+// than a 400. A well-formed nation token that names no nation selects no
+// games, so that answer can be empty.
 // The page has to land on the same answer the Worker did, or the facet
 // controls would light a selection the payload isn't for — so the parse is
 // mirrored here, the way profileScope mirrors parseScopeParam.

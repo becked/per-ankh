@@ -117,7 +117,9 @@ export interface Recommendation {
 	opponentUserId: string;
 	meetings: number;
 	badges: OpponentBadge[];
-	// A map from the atlas pool neither has played lately, by its atlas anchor.
+	// A map from the atlas pool, by its atlas anchor: the least-played script in
+	// the pair's recent rated duels, skipping scripts suggested earlier on the
+	// list (pickMap).
 	// Null when the pool is empty.
 	mapAnchor: string | null;
 }

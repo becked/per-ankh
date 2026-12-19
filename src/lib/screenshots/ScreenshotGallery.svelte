@@ -204,7 +204,7 @@
 
 	// --- Admin star --------------------------------------------------
 	//
-	// Puts a screenshot on the home strip, or takes it off: the `star` /
+	// Stars a screenshot, or removes the star: the `star` /
 	// `unstar` decision the moderation queue on /admin also makes, offered
 	// where an admin actually comes across a screenshot. The queue lists only
 	// what needs a decision and what is already starred, so a published,
@@ -455,7 +455,7 @@
 	     to be where a screenshot is come across cannot be one that touch never
 	     offers. Published rows only: `star` answers 409 on a hidden one, and
 	     the only in_review shots an admin is ever sent are their own.
-	     Filled = on the home strip. -->
+	     Filled = starred. -->
 	<button
 		type="button"
 		onclick={() => toggleStar(shot)}

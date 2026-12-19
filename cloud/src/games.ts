@@ -170,7 +170,8 @@ export const isBlobLike = (v: unknown): v is Blob =>
 	typeof v === "object" &&
 	typeof (v as { arrayBuffer?: unknown }).arrayBuffer === "function";
 
-// Anonymous public-game read limit (per-IP, global via D1 `events` table).
+// Non-owner public-game read limit, signed in or not (per-IP, global via D1
+// `events` table).
 // Exported so the integration test pins the gate against the real cap rather
 // than a copy of the number — same reason tournament/limits.ts exports its own.
 export const ANON_READS_PER_HOUR = 200;

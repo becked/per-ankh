@@ -106,12 +106,14 @@ const NEW_GUIDES_PER_DAY = 1;
 const NEW_GUIDES_PER_30_DAYS = 5;
 // Publishes of changes to an already-published guide, per account.
 const GUIDE_UPDATES_PER_DAY = 10;
-// Publish attempts that reach the classifier, refused ones included, per
-// account. The two caps above count publishes that landed; this is what bounds
-// one author's classifier spend on retrying refused text. The total across
-// authors is bounded by the AI ledger's budgets (cloud/src/ai-usage.ts).
+// Publish attempts that pass the caps, per account, including the ones the AI
+// budget, a classifier error or the gate then refuses. The two caps above count
+// publishes that landed; this is what bounds one author's classifier spend on
+// retrying refused text. The total across authors is bounded by the AI
+// ledger's budgets (cloud/src/ai-usage.ts).
 const GUIDE_PUBLISH_ATTEMPTS_PER_HOUR = 20;
-// Image uploads that reach the classifier, per account. Its own counter rather
+// Image upload attempts that pass the terms, ownership and cap checks, per
+// account. Its own counter rather
 // than the screenshot upload's, because one guide can hold 20 images and a
 // shared budget would let a guide lock its author out of game screenshots.
 const PER_USER_GUIDE_IMAGES_PER_HOUR = 40;
@@ -1279,7 +1281,7 @@ interface UserGuideRow {
 // Guides tab a visitor sees on their profile. The author's own tab reads
 // GET /v1/users/me/guides instead, which carries the drafts. Newest first
 // publish first, the home panel's order and for its reason. No LIMIT: the
-// publish caps bound one author's list.
+// publish caps bound how fast one author's list grows.
 //
 // Viewer-independent and shared-cacheable, like the other two public reads.
 // An id that names no user is an empty list rather than a 404: the profile

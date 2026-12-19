@@ -687,7 +687,7 @@ function serializeScreenshot(env: ScreenshotUrlEnv, row: ScreenshotRow) {
 		// `in_review` means "waiting on an admin, and you are the only viewer
 		// who is sent it".
 		status: row.hidden_at == null ? "published" : "in_review",
-		// Whether this screenshot is on the home strip, for the admin star the
+		// Whether an admin starred this screenshot, for the admin star the
 		// gallery tile carries (ScreenshotGallery.svelte). Derived from
 		// `featured_at` the way `status` is derived from `hidden_at`, and a
 		// boolean rather than the timestamp because the control reads

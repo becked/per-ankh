@@ -258,9 +258,9 @@ function globalStatsResponse(
 // previews the selection.
 //
 // The selection is a composition slice plus an optional nation, both parsed
-// forgivingly: an unknown ?slice= falls back to the duel default and an
-// unknown ?nation= to no facet, so a stale bookmark or a hand-edited URL
-// degrades to a neighbouring view instead of 400ing.
+// without a 400: an unknown ?slice= falls back to the duel default, and a
+// ?nation= of the wrong shape reads as no facet. A well-formed nation token
+// that names no nation selects no games.
 //
 // Three ways to answer, in order:
 //

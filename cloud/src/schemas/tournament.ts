@@ -112,9 +112,10 @@ const LinksSchema = v.pipe(v.array(LinkSchema), v.maxLength(16));
 // A YouTube playlist reference (full URL or bare list id) whose uploads feed a
 // tournament's Videos tab. Validated with the same parser the fetch path uses,
 // so what we accept here is always fetchable there. Trimmed + length-capped like
-// the other URL fields; the parser pins it to a youtube.com host + list id, so —
-// as with StreamUrlSchema — the host allowlist is the load-bearing guard even
-// though this value isn't itself rendered as an href.
+// the other URL fields; the parser pins a URL to a youtube.com host + list id,
+// and a bare id to the list-id pattern. Those checks are the load-bearing
+// guard, as the host allowlist is for StreamUrlSchema, even though this value
+// isn't itself rendered as an href.
 const YouTubePlaylistUrlSchema = v.pipe(
 	v.string(),
 	v.trim(),

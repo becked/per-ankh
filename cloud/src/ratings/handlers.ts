@@ -121,7 +121,7 @@ export async function handleMyOpponents(
 				discord_url: `https://discord.com/users/${r.discord_id}`,
 				meetings: r.meetings,
 				badges: JSON.parse(r.badges) as OpponentBadge[],
-				// A map neither of them has played lately, ready to link and to
+				// The suggested map (pickMap), ready to link and to
 				// paste into a message. Resolved here rather than shipping the
 				// anchor for the page to look up: the page has no copy of the
 				// pool, and this keeps the one it renders and the one the

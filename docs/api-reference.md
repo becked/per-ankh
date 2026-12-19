@@ -6,7 +6,7 @@ This doc tracks `main`. When the code and this doc disagree, **the code wins**. 
 
 Each endpoint entry says who may call it, what it accepts, what it returns, and its errors and limits. Why an endpoint behaves the way it does is in the comment at the top of its handler.
 
-Two tests check this doc against the code. `cloud/src/routes-doc.test.ts` checks that the `### METHOD /path` headings match the `ROUTES` table in `cloud/src/index.ts`: one heading per route, no more and no fewer. `cloud/src/rate-limits-doc.test.ts` checks that the [rate-limit table](#rate-limiting) has a row for every limit. Nothing checks the rest of the text.
+Two tests check this doc against the code. `cloud/src/routes-doc.test.ts` checks that the `### METHOD /path` headings match the `ROUTES` table in `cloud/src/index.ts`: one heading per route, no more and no fewer. `cloud/src/rate-limits-doc.test.ts` checks that the [rate-limit table](#rate-limiting) has a row for every `events` bucket and names every AI budget. Nothing checks the rest of the text.
 
 ## Contents
 
@@ -57,14 +57,14 @@ Every endpoint below is tagged with one of:
 - **Public (owner extras)** — works anonymously, but a valid session widens the response: the owner sees their private games, tournament admins see admin-only fields. Anonymous callers see the public-only shape.
 - **Session** — any logged-in user. Anonymous → `401 UNAUTHORIZED`.
 - **Site admin** — the `ADMIN_DISCORD_ID` secret. Non-admins get `404` unless noted otherwise.
-- **Tournament admin** — the tournament's creator or a granted co-admin. Non-admins → `403 NOT_TOURNAMENT_ADMIN`.
+- **Tournament admin** — the tournament's creator or a granted co-admin. Non-admins → `403 NOT_TOURNAMENT_ADMIN`. A tournament id that does not exist gets the same `403`.
 - **Tournament creator** — creator or site admin only (co-admins excluded).
 - **Match participant** — either match slot's claiming user (a fallback tier on the schedule endpoint).
 - **Beta** — the tournament-create allowlist. Gates tournament creation only.
 
 ### Authentication model
 
-Auth is a session cookie (name `session`; `session_staging` on staging), `Domain=per-ankh.app`, `HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS, 30-day TTL. Obtain it via the Discord OAuth flow (`POST /v1/auth/discord/start` → Discord → `POST /v1/auth/discord/callback`), or locally via `GET /v1/auth/dev/login` (disabled on HTTPS). `is_admin` / `is_beta` on `GET /v1/auth/me` are for frontend display only: the Worker checks both again on every call that needs them.
+Auth is a session cookie (name `session`; `session_staging` on staging), `Domain=per-ankh.app`, `HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS, 30-day TTL. Obtain it via the Discord OAuth flow (`POST /v1/auth/discord/start` → Discord → `POST /v1/auth/discord/callback`), or locally via `GET /v1/auth/dev/login` (disabled on HTTPS). `is_admin` / `is_beta` on `GET /v1/auth/me` are for the frontend only. The Worker checks both again on every call that needs them.
 
 ### Request format
 
@@ -75,7 +75,7 @@ Auth is a session cookie (name `session`; `session_staging` on staging), `Domain
 
 Success bodies are endpoint-specific JSON (or a binary stream for downloads/exports). Errors are `{ "error": string, "code"?: string }`, with optional extra fields (e.g. `qualifier_count`). Unhandled `500`s also include `request_id` in the body.
 
-Every response that belongs to a single caller carries an `X-Request-Id` header. A response a shared cache may store does not: the endpoints listed under [Caching](#caching), and for `GET /v1/games/:id` its non-owner body only. To report a problem, quote the id from a `private` response; on a shared one, quote the URL and the time.
+Every response that belongs to a single caller carries an `X-Request-Id` header. A response with a `public` directive does not, because a shared cache may store it. [Caching](#caching) lists those directives. On the same endpoints, an error response and a `private` response carry the header. To report a problem, quote the id from a `private` response; on a shared one, quote the URL and the time.
 
 ### Identifiers
 
@@ -87,15 +87,15 @@ Every response that belongs to a single caller carries an `X-Request-Id` header.
 
 A user's `slug` is the `<slug>` in `per-ankh.app/u/<slug>`. It is a separate namespace from tournament slugs, matches `^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$` (3–30 chars), is unique across users, and is public on every payload that names a person. It may be `null` on any payload that carries one.
 
-At first login the Worker derives one from the effective display name. A user whose name does not produce a valid, unreserved, unclaimed slug gets none. The user can then set one with [`POST /v1/users/me/slug`](#post-v1usersmeslug) (7-day cooldown between changes) and release it with [`DELETE /v1/users/me/slug`](#delete-v1usersmeslug). A released name can be claimed by anyone at once, so `/u/<name>` may later name someone else. `/users/<user_id>` never moves, and [`GET /v1/users/:user_id`](#get-v1usersuser_id) serves every profile.
+At first login the Worker derives one from the effective display name. A user whose name does not produce a valid, unreserved, unclaimed slug gets none. Any user can set or change their slug with [`POST /v1/users/me/slug`](#post-v1usersmeslug) (7-day cooldown between changes) and release it with [`DELETE /v1/users/me/slug`](#delete-v1usersmeslug). A released name can be claimed by anyone at once, so `/u/<name>` may later name someone else. `/users/<user_id>` never moves, and [`GET /v1/users/:user_id`](#get-v1usersuser_id) serves every profile.
 
 ### Rate limiting
 
-Limits count recent requests per user, per IP or globally. Most count rows of the `events` table over the last 60 minutes. The `ai_usage` limits count the `ai_usage` table: the question limits over the last 24 hours or 60 minutes, and the spend budgets over the UTC calendar day or month. Over a limit → `429` with an endpoint-specific `code`, listed on each endpoint's Errors line.
+Limits count recent requests per user, per IP or globally. Most count rows of the `events` table over the last 60 minutes. The `ai_usage` limits count the `ai_usage` table: the question limits over the last 24 hours or 60 minutes, and the spend budgets over the UTC calendar day or month. The guide publish caps count the `guide_publishes` table, and the slug rename cooldown reads the time of the user's last change. These two are not in the table. The Errors lines of [`POST /v1/guides/:id/publish`](#post-v1guidesidpublish) and [`POST /v1/users/me/slug`](#post-v1usersmeslug) give them. Over a limit → `429` with an endpoint-specific `code`, listed on each endpoint's Errors line.
 
-Per IP means the visitor's address, also for requests that `per-ankh.app` makes while server-rendering a page: the frontend Worker forwards the visitor's address, authenticated with the `SSR_TRUSTED_KEY` shared secret. Without the secret on both Workers, nothing is forwarded.
+Per IP means the visitor's address. When `per-ankh.app` server-renders a page, its requests count against the visitor's address as well. The frontend Worker forwards that address, authenticated with the `SSR_TRUSTED_KEY` shared secret. Unless both Workers have the secret, nothing is forwarded.
 
-Known link-preview User-Agents (`isScraperUA`, `cloud/src/games.ts`) are exempt from the limits counted in reads, and their requests write no `events` row. The frontend Worker does not forward the visitor's User-Agent, so the exemption applies only to a caller that reaches the API directly.
+Known link-preview User-Agents (`isScraperUA`, `cloud/src/games.ts`) are exempt from the limits counted in reads, and those reads write no `events` row. The frontend Worker does not forward the visitor's User-Agent, so the exemption applies only to a caller that reaches the API directly.
 
 A var can be overridden with `wrangler secret put` without a redeploy, until the next deploy restores the `cloud/wrangler.toml` value. A constant changes only with a deploy. The reason for each limit and its value is in the comment beside it.
 
@@ -121,14 +121,14 @@ A var can be overridden with `wrangler secret put` without a redeploy, until the
 | `home_summary_view` | 600 reads / hr per IP | var `HOME_SUMMARY_VIEW_PER_HOUR` | `GET /v1/home-summary` |
 | `ad_hoc_query_view` | 300 reads / hr per IP | var `AD_HOC_QUERY_PER_HOUR` | `GET /v1/query`, `GET /v1/query/catalog` |
 | `ai_usage` (questions) | 10 / 24 hr per user, 60 / hr per IP, 300 / hr global, counting questions that reach the model | vars `PER_USER_QUERY_ASKS_PER_DAY`, `PER_IP_QUERY_ASKS_PER_HOUR`, `GLOBAL_QUERY_ASKS_PER_HOUR` | `POST /v1/query/ask` |
-| `ai_usage` (spend) | $10 / UTC month over every AI feature; $0.50 / UTC day each over Explore ask, over the three classifier features, and over the momentum summary | vars `AI_MONTHLY_BUDGET_USD` (whole USD), `ASK_DAILY_BUDGET_CENTS`, `CLASSIFIER_DAILY_BUDGET_CENTS`, `MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS` (whole cents) | `POST /v1/query/ask`; the classifier features `POST /v1/games/:id/screenshots`, `POST /v1/guides/:id/images`, `POST /v1/guides/:id/publish`; and the momentum summary attempt a signed-in `GET /v1/games/:id` starts |
+| `ai_usage` (spend) | $10 / UTC month over every AI feature; $0.50 / UTC day each over Explore ask, over the three classifier features, and over the momentum summary; when the momentum summary budget is spent, the attempt is skipped and the game read is unaffected | vars `AI_MONTHLY_BUDGET_USD` (whole USD), `ASK_DAILY_BUDGET_CENTS`, `CLASSIFIER_DAILY_BUDGET_CENTS`, `MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS` (whole cents) | `POST /v1/query/ask`; the classifier features `POST /v1/games/:id/screenshots`, `POST /v1/guides/:id/images`, `POST /v1/guides/:id/publish`; and the momentum summary attempt a signed-in `GET /v1/games/:id` starts |
 | `user_search` | 60 / hr per user | constant `USER_SEARCH_PER_USER_PER_HOUR` | `GET /v1/users/search` |
 | `user_search_public` | 300 / hr per user | constant `PUBLIC_USER_SEARCH_PER_USER_PER_HOUR` | `GET /v1/users/public-search` |
 | `slug_claim_attempt` | 15 / hr per user, counting attempts | constant `SLUG_CLAIM_ATTEMPTS_PER_USER_PER_HOUR` | `POST /v1/users/me/slug`, `DELETE /v1/users/me/slug` |
 | `tournament_list_view` | 600 reads / hr per IP | var `TOURNAMENT_LIST_VIEW_PER_HOUR` | `GET /v1/tournaments` |
 | `tournament_view` | 2400 reads / hr per IP | var `TOURNAMENT_VIEW_PER_HOUR` | `GET /v1/tournaments/:id/page`, `GET /v1/tournaments/:slug`, `GET /v1/tournaments/:id/standings`, `GET /v1/tournaments/:id/bracket`, `GET /v1/tournaments/:id/rounds`, `GET /v1/tournaments/:id/matches`, `GET /v1/tournaments/:id/matches/:match_id`, `GET /v1/tournaments/:id/stats`, `GET /v1/tournaments/:id/stats/games`, `GET /v1/tournaments/:id/stats/records`, `GET /v1/tournaments/:id/video-archive`, `GET /v1/tournaments/:id/predictions`, `GET /v1/users/:user_id/tournaments` |
 | `tournament_create` | 5 / hr per user | constant `TOURNAMENT_CREATE_PER_USER_PER_HOUR` | `POST /v1/tournaments` |
-| `tournament_admin` | 30 / hr per user | constant `TOURNAMENT_ADMIN_ACTIONS_PER_HOUR` | `PATCH /v1/tournaments/:id`, `POST /v1/tournaments/:id/start`, `POST /v1/tournaments/:id/transition-championship`, `POST /v1/tournaments/:id/slots`, `POST /v1/tournaments/:id/slots/reorder`, `POST /v1/tournaments/:id/slots/swap`, `PATCH /v1/tournaments/:id/slots/:slot_id`, `DELETE /v1/tournaments/:id/slots/:slot_id`, `POST /v1/tournaments/:id/slots/:slot_id/withdraw`, `DELETE /v1/tournaments/:id/slots/:slot_id/withdraw`, `POST /v1/tournaments/:id/rounds/:round_id/matches`, `PATCH /v1/tournaments/:id/matches/:match_id`, `PATCH /v1/tournaments/:id/matches/:match_id/map`, `POST /v1/tournaments/:id/matches/:match_id/map/redraw`, `GET /v1/tournaments/:id/admins`, `POST /v1/tournaments/:id/admins`, `DELETE /v1/tournaments/:id/admins/:user_id` |
+| `tournament_admin` | 30 / hr per user | constant `TOURNAMENT_ADMIN_ACTIONS_PER_HOUR` | `PATCH /v1/tournaments/:id`, `POST /v1/tournaments/:id/start`, `POST /v1/tournaments/:id/transition-championship`, `POST /v1/tournaments/:id/slots`, `POST /v1/tournaments/:id/slots/reorder`, `POST /v1/tournaments/:id/slots/swap`, `PATCH /v1/tournaments/:id/slots/:slot_id`, `DELETE /v1/tournaments/:id/slots/:slot_id`, `POST /v1/tournaments/:id/slots/:slot_id/withdraw`, `DELETE /v1/tournaments/:id/slots/:slot_id/withdraw`, `POST /v1/tournaments/:id/rounds/:round_id/matches`, `PATCH /v1/tournaments/:id/matches/:match_id`, `PATCH /v1/tournaments/:id/matches/:match_id/map`, `POST /v1/tournaments/:id/matches/:match_id/map/redraw`, `GET /v1/tournaments/:id/admins`, `POST /v1/tournaments/:id/admins`, `DELETE /v1/tournaments/:id/admins/:user_id`; counted but never refused: `DELETE /v1/tournaments/:id`, `PATCH /v1/tournaments/:id/matches/:match_id/schedule` |
 | `tournament_schedule` | 60 / hr per user | constant `TOURNAMENT_SCHEDULE_ACTIONS_PER_HOUR` | `PATCH /v1/tournaments/:id/matches/:match_id/schedule`, `POST /v1/tournaments/:id/matches/:match_id/parts/:part_id/casters/me`, `DELETE /v1/tournaments/:id/matches/:match_id/parts/:part_id/casters/me` |
 | `tournament_prediction` | 120 / hr per user, counting writes that commit | constant `TOURNAMENT_PREDICTION_ACTIONS_PER_HOUR` | `POST /v1/tournaments/:id/matches/:match_id/prediction`, `DELETE /v1/tournaments/:id/matches/:match_id/prediction`, `POST /v1/tournaments/:id/predictions/champion`, `DELETE /v1/tournaments/:id/predictions/champion` |
 | `tournament_export` | 30 / hr per user | constant `TOURNAMENT_EXPORT_PER_HOUR` | `GET /v1/tournaments/:id/export` |
@@ -137,11 +137,11 @@ A var can be overridden with `wrangler secret put` without a redeploy, until the
 
 ### CORS
 
-All paths use credentialed CORS that echoes the request `Origin` when it is in `ALLOWED_ORIGINS` (production: `https://per-ankh.app`, `http://localhost:1420`), so the session cookie is sent from `per-ankh.app` to `api.per-ankh.app`. Browsers enforce CORS; a non-browser client is unaffected.
+All paths use credentialed CORS. The Worker echoes the request `Origin` when it is in `ALLOWED_ORIGINS` (production: `https://per-ankh.app`, `http://localhost:1420`). This lets the browser send the session cookie from `per-ankh.app` to `api.per-ankh.app`. Browsers enforce CORS; a non-browser client is unaffected.
 
 ### Caching
 
-A shared cache runs in front of the Worker (`[cache]` in `cloud/wrangler.toml`). Its key is the path and query string; `Cookie` and `Authorization` are not in it, and `Vary` is honored. On a hit the Worker does not run, so a cached response spends no rate limit.
+A shared cache runs in front of the Worker (`[cache]` in `cloud/wrangler.toml`). Its key is the path, the query string and the Worker version, so each deploy starts with an empty cache. `Cookie` and `Authorization` are not in it, and `Vary` is honored. On a hit the Worker does not run, so a cached response spends no rate limit.
 
 Every response is `Cache-Control: private, no-store` except the ones below. The route table marks these as shareable (`sharedCache`, `cloud/src/index.ts`), and `cloud/src/shared-cache-routes.test.ts` checks the list.
 
@@ -191,7 +191,7 @@ Exchange the OAuth code for a session.
 - **Body:** JSON `{ code: string, state: string, redirect_uri: string }` (all required); also requires the `oauth_pending` cookie. `state` and `redirect_uri` must match the values from the `start` call.
 - **Response 200:** `{ user_id, discord_id, display_name, avatar_url, slug: string|null, next }`; sets the session cookie and clears `oauth_pending`. `next` is the post-login path from `start`.
 - **Errors:** `400` (`INVALID_BODY`, `MISSING_FIELDS`, `MISSING_PENDING`, `PENDING_NOT_FOUND`, `STATE_MISMATCH`, `REDIRECT_URI_MISMATCH`), `500 CORRUPT_PENDING`, `502` (`TOKEN_EXCHANGE_FAILED`, `NO_ACCESS_TOKEN`, `USER_FETCH_FAILED`, `NO_USER_ID`), `500 UPSERT_FAILED`.
-- **Notes:** A callback that reaches the pending entry consumes it, whether or not `state` and `redirect_uri` match, so a retry needs a new `start`. Every login creates the `Personal` collection if it is missing, links an operator's tournament beta grant for the caller's Discord id, and claims unclaimed slots pre-linked to the caller in tournaments that are not complete. The first login also derives `slug` from the display name (see [Profile slugs](#profile-slugs)).
+- **Notes:** The callback consumes the pending entry, even when `state` or `redirect_uri` does not match. A retry needs a new `start`. Every login creates the `Personal` collection if it is missing, links an operator's tournament beta grant for the caller's Discord id, and claims unclaimed slots pre-linked to the caller in tournaments that are not complete. The first login also derives `slug` from the display name (see [Profile slugs](#profile-slugs)).
 
 ### `GET /v1/auth/me`
 Current session's user profile.
@@ -199,7 +199,7 @@ Current session's user profile.
 - **Auth:** Session.
 - **Response 200:** `{ user_id, discord_id, display_name, discord_username, avatar_url, slug: string|null, is_beta: boolean, is_admin: boolean, default_game_public: boolean, stream_url: string|null, open_to_matches: boolean, timezone: string|null, terms_accepted_at: string|null }`. `discord_username` is the lowercased Discord handle. `slug` is the caller's profile URL, null when they have none. `terms_accepted_at` is when the account last accepted the rules text, an ISO instant, or null.
 - **Errors:** `401 UNAUTHORIZED` (also if the session points at a deleted user, which deletes that session).
-- **Notes:** Claims unclaimed tournament slots pre-linked to the caller on every call.
+- **Notes:** On every call, claims unclaimed slots pre-linked to the caller in tournaments that are not complete.
 
 ### `GET /v1/auth/dev/login`
 Local-only login bypass (no Discord).
@@ -231,7 +231,7 @@ Add or replace the user's channel for the platform the pasted URL belongs to. On
 - **Auth:** Session.
 - **Body:** `AddChannelSchema` — `{ url: string }` (required, ≤500 chars). YouTube takes a bare `@handle` or a `youtube.com` URL of the form `/@handle`, `/user/NAME` or `/channel/UC…`. A handle or `/user/` URL needs the Worker's YouTube API key to resolve; a `/channel/UC…` URL does not.
 - **Response 200:** `{ channel: { platform, channel_url, channel_id } }`. `channel_url` is `https://www.youtube.com/@handle` for a handle and `https://www.youtube.com/channel/UC…` otherwise.
-- **Errors:** `401 UNAUTHORIZED`, `400 INVALID_JSON`, `400 INVALID_BODY`, `422 UNSUPPORTED_PLATFORM`, `400 INVALID_URL`, `422 UNRESOLVABLE_CUSTOM_URL` (a `/c/NAME` URL), `422 CHANNEL_NOT_FOUND`, `503 RESOLVE_UNAVAILABLE` (a handle or `/user/` URL with no API key configured), `502 RESOLVE_FAILED` / `RESOLVE_ERROR`.
+- **Errors:** `401 UNAUTHORIZED`, `400 INVALID_JSON`, `400 INVALID_BODY`, `422 UNSUPPORTED_PLATFORM` (any URL that is not a recognized channel link, YouTube URLs included), `422 UNRESOLVABLE_CUSTOM_URL` (a `/c/NAME` URL), `422 CHANNEL_NOT_FOUND`, `503 RESOLVE_UNAVAILABLE` (a handle or `/user/` URL with no API key configured), `502 RESOLVE_FAILED` / `RESOLVE_ERROR`.
 
 ### `DELETE /v1/auth/channels/:platform`
 Remove the user's channel for a platform. Idempotent.
@@ -255,7 +255,7 @@ Feature one of the signed-in user's own videos, named by platform + id.
 - **Body:** `FeatureMyVideoSchema` — `{ platform, video_id }`. `platform` must have a registered provider (`youtube`); `video_id` is ≤64 chars.
 - **Response 200:** `{ ok: true }`.
 - **Errors:** `401 UNAUTHORIZED`, `400 VIDEO_NOT_IN_CHANNELS`, `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
-- **Notes:** The stored title, URL, thumbnail and date come from the caller's channel feeds. A video is accepted when it is among the 12 most recent uploads of one of the caller's linked channels, or when the caller has featured it before, which restores the snapshot stored then. Anything else gets `VIDEO_NOT_IN_CHANNELS`. Featuring a video that is still in the feed again refreshes its snapshot, so a repeat call succeeds.
+- **Notes:** The stored title, URL, thumbnail and date come from the caller's channel feeds. A video is accepted in two cases. It is among the 12 most recent uploads of one of the caller's linked channels. Or the caller has featured it before, and the call restores the snapshot stored then. Anything else gets `VIDEO_NOT_IN_CHANNELS`. The check reads each channel's cached feed, the same one [`GET /v1/users/:user_id/videos`](#get-v1usersuser_idvideos) serves. A cached feed is refreshed in the background once it is an hour old. So a new upload can get `VIDEO_NOT_IN_CHANNELS` for an hour or more after it is published. Featuring a video again while it is still in the feed refreshes its snapshot. A repeat call succeeds.
 
 ### `DELETE /v1/auth/featured-videos/:platform/:video_id`
 Unfeature one of the user's own.
@@ -282,7 +282,7 @@ Upload (or re-import) a parsed save.
 - **Auth:** Session.
 - **Body:** `multipart/form-data` — `data` (gzipped `FullGameData` JSON, ≤10 MB compressed / ≤50 MB decompressed, validated against `FullGameDataSchema`: `version` literal `2`, `parser_version` in `KNOWN_PARSER_VERSIONS`), `save` (raw ZIP, ≤50 MB), `uploader_player_index` (JSON `number | null`; `null` = observer mode). Optional: `tournament_match_id` (21-char), `tournament_slot_a_player_index` / `tournament_slot_b_player_index` (required for observer/admin tournament uploads); or `challenge_id` (21-char, exclusive with `tournament_match_id`) to submit the save as a run of a [challenge map](#challenge-maps--v1challenges).
 - **Response:** `201 { game_id, url }` on first upload, plus `challenge_submitted: true` when the upload carried `challenge_id`. `200 { game_id, url, reimported: true, from_version, to_version }` on re-import. A dedup hit that links the existing game answers `200 { game_id, url, tournament_match_reported: true }` for a tournament match and `200 { game_id, url, challenge_submitted: true }` for a challenge run.
-- **Errors:** `400` (`INVALID_FORM`, `MISSING_DATA`, `MISSING_SAVE`, `MISSING_INDEX`, `EMPTY_PAYLOAD`, `INVALID_TOURNAMENT_MATCH_ID`, `INVALID_CHALLENGE_ID`, `INVALID_JSON`, `INVALID_BLOB`, `NOT_COMPLETED`, `INVALID_INDEX_JSON`, `INVALID_INDEX`, `UNKNOWN_PLAYER_INDEX`, the observer and slot-mapping codes `MISSING_PARTICIPANT_INDEX`, `INVALID_OBSERVER_UPLOAD`, `MISSING_SLOT_MAPPING`, `INVALID_SLOT_MAPPING`, and `STALE_PARSER`, `CHALLENGE_WRONG_SEAT`, `CHALLENGE_NOT_MET`, which carries `{ verdict }`), `401 UNAUTHORIZED`, `403 NOT_MATCH_PARTICIPANT`, `404` (`MATCH_NOT_FOUND`, `CHALLENGE_NOT_FOUND`), `409` (`DUPLICATE`, which carries `existing_game_id`; `TOURNAMENT_COMPLETE`, `CHALLENGE_CLOSED`, `WRONG_HUMAN_COUNT`, `OTHER_PLAYER_MISSING`, `NO_WINNER`, `WINNER_NOT_IN_MATCH`; `DOWNSTREAM_BLOCKED`, a result for a championship match whose new winner would unseat the winner already reported in the match it feeds; `UPLOADER_LOCKED_TOURNAMENT`, a re-import of a tournament-linked save that claims a different nation; `UPLOADER_CLAIM_DROPPED`, a re-import that posted `uploader_player_index: null` for a game that records a claimed seat, where the remedy is to make the game an observer upload with `PATCH /v1/games/:id` first), `413` (`BLOB_TOO_LARGE`, `ZIP_TOO_LARGE`, `DECOMPRESSED_TOO_LARGE`), `429` (`RATE_LIMIT_USER` / `RATE_LIMIT_IP` / `RATE_LIMIT_GLOBAL`; `upload` + `reimport` events, 100 / hr per user, 200 / hr per IP and 5000 / hr global; counts uploads, re-imports and dedup relinks that succeeded), `500` (`R2_FAILED`, `D1_FAILED`).
+- **Errors:** `400` (`INVALID_FORM`, `MISSING_DATA`, `MISSING_SAVE`, `MISSING_INDEX`, `EMPTY_PAYLOAD`, `INVALID_TOURNAMENT_MATCH_ID`, `INVALID_CHALLENGE_ID`, `INVALID_JSON`, `INVALID_BLOB`, `NOT_COMPLETED`, `INVALID_INDEX_JSON`, `INVALID_INDEX`, `UNKNOWN_PLAYER_INDEX`, the observer and slot-mapping codes `MISSING_PARTICIPANT_INDEX`, `INVALID_OBSERVER_UPLOAD`, `MISSING_SLOT_MAPPING`, `INVALID_SLOT_MAPPING`, and `STALE_PARSER`, `CHALLENGE_WRONG_SEAT`, `CHALLENGE_NOT_MET`, which carries `{ verdict }`), `401 UNAUTHORIZED`, `403 NOT_MATCH_PARTICIPANT`, `404` (`MATCH_NOT_FOUND`, `CHALLENGE_NOT_FOUND`), `409` (`DUPLICATE`, which carries `existing_game_id`; `TOURNAMENT_COMPLETE`, `CHALLENGE_CLOSED`, `WRONG_HUMAN_COUNT`, `OTHER_PLAYER_MISSING`, `NO_WINNER`, `WINNER_NOT_IN_MATCH`; `DOWNSTREAM_BLOCKED`, a result for a championship match whose new winner would unseat the winner already reported in the match it feeds; `UPLOADER_LOCKED_TOURNAMENT`, a re-import of a tournament-linked save that claims a different nation; `UPLOADER_CLAIM_DROPPED`, a re-import that posted `uploader_player_index: null` for a game that records a claimed seat, where the remedy is to make the game an observer upload with `PATCH /v1/games/:id` first), `413` (`BLOB_TOO_LARGE`, `ZIP_TOO_LARGE`, `DECOMPRESSED_TOO_LARGE`, also returned when `data` is not valid gzip), `429` (`RATE_LIMIT_USER` / `RATE_LIMIT_IP` / `RATE_LIMIT_GLOBAL`; `upload` + `reimport` events, 100 / hr per user, 200 / hr per IP and 5000 / hr global; counts uploads, re-imports and dedup relinks that succeeded), `500` (`R2_FAILED`, `D1_FAILED`).
 - **Notes:** An unknown `parser_version` is `400 INVALID_BLOB`. Only completed games (`game_over`) are accepted, except challenge runs. Dedup is keyed on the SHA-256 of the raw ZIP per `(user_id, file_hash)`: a same or older parser version is `409 DUPLICATE`, and a newer one re-imports into the same `game_id`. A re-import keeps the game's visibility, collection, display name, `created_at`, tournament match links, challenge submission (and its `created_at`), screenshots with the reports filed against them, and momentum summary. Observer mode records `user_nation`/`user_won` NULL and captures no `online_id`. Tournament-linked uploads are forced `is_public=1` and moved to a `Tournament: {name}` collection. A `challenge_id` upload may be an unfinished game. It must be parsed by `CHALLENGE_MIN_PARSER_VERSION` or newer (`400 STALE_PARSER`) and uploaded from the challenge's seat (`uploader_player_index` = `setup.player_index`). It is scored server-side, and an unmet run is refused with `400 CHALLENGE_NOT_MET` and the full verdict. An accepted run is forced `is_public=1`, moved to a `Challenge #N` collection, and recorded as a submission with its verdict. A dedup hit on an already-uploaded save links that game instead.
 
 ### `GET /v1/games`
@@ -307,7 +307,7 @@ Public site-wide leaderboard of games **played** per user, by category.
 - **Query:** `since` / `until` (optional, `YYYY-MM-DD`, `until` exclusive): count only games uploaded in the window. A value in any other format is `400 INVALID_QUERY`. `v` (optional) is ignored.
 - **Response 200:** `{ players: [{ user_id, display_name, slug, avatar_url, duels_network, duels_cloud, ffas, total, duels_network_at, duels_network_won, duels_cloud_at, duels_cloud_won, ffas_at, ffas_won }] }`. `avatar_url` is the player's Discord avatar, or Discord's default avatar when they have none. `slug` is the profile slug, `null` for a user without one. A match's time is its earliest upload in the window. `<format>_at` is the time of the player's newest match in that format, `null` when the count is 0, and `<format>_won` is whether they won that match. Rows are ordered by `total` descending, then by the time of the player's newest match ascending, then with the winner of that match first, then by `display_name`.
 - **Errors:** `400 INVALID_QUERY`, `429 RATE_LIMIT_SEASON` (`season_view`, 600 reads / hr per IP).
-- **Notes:** A user is credited for a match through the seat they claimed in their own upload, or through a human seat in anyone's upload whose online id is linked to their account and to no other account. A match uploaded by both players counts once per player (deduped on `xml_game_id`). Only public games count: a private upload counts for nobody, and a match counts once any one of its uploads is public. Challenge runs are not counted. `duels_network` and `duels_cloud` count matches of exactly two humans played over `NETWORK` or `PLAY_BY_CLOUD`; when uploads of one match disagree on the mode, the match is `NETWORK` if any upload says so, else `PLAY_BY_CLOUD` if any upload says so. `ffas` counts matches of three or more humans. `total` counts every match, so it includes matches in none of the three (single-player, and two humans at one machine). A past window's counts can still change, for example when a game's visibility changes or an online id is linked.
+- **Notes:** A user is credited for a match in two ways: through the seat they claimed in their own upload, or through a human seat in anyone's upload. In the second case, the seat's online id must be linked to their account and to no other account. A match uploaded by both players counts once per player (deduped on `xml_game_id`). Only public games count: a private upload counts for nobody, and a match counts once any one of its uploads is public. Challenge runs are not counted. `duels_network` and `duels_cloud` count matches of exactly two humans played over `NETWORK` or `PLAY_BY_CLOUD`. Uploads of one match can disagree on the mode. The match is then `NETWORK` if any upload says so, and otherwise `PLAY_BY_CLOUD` if any upload says so. `ffas` counts matches of three or more humans. `total` counts every match, so it includes matches in none of the three: single-player matches, and two-human matches in any other mode, such as hotseat or LAN. A past window's counts can still change, for example when a game's visibility changes or an online id is linked.
 
 ### `GET /v1/games/out-of-date`
 The caller's games whose `parser_version` differs from a target.
@@ -341,7 +341,7 @@ The game's link-preview image — a PNG render of the home feed's save card.
 
 - **Auth:** Public. Serves `is_public=1` games only; anything else is `404`.
 - **Path:** `id` (21-char).
-- **Query:** `v` — the game's `updated_at`, which `GET /v1/games/:id` returns — and `c`, the renderer version (`OG_CARD_VERSION` in `src/lib/og-card.ts`). `updated_at` moves on every write to the game row, an admin reindex included. It does not move when the uploader's display name changes, so a stored card can show an older name until the game is next written.
+- **Query:** `v` — the game's `updated_at`, which `GET /v1/games/:id` returns — and `c`, the renderer version (`OG_CARD_VERSION` in `src/lib/og-card.ts`). `updated_at` moves on every write to the game row, an admin reindex included. It does not move when the uploader's display name changes. A stored card can show an older name until the game is next written.
 - **Response 200:** `image/png`, 1200×630. The same tiles, the same momentum-or-VP chart and the same colours as `RecentSaveCard` on the home page, without sprite icons or the uploader's avatar.
 - **Response 302:** any other query string (a stale `v`, a missing `c`, a made-up value, or the canonical pair with a third parameter added) redirects to the canonical query string for that game. A URL with a stale `v` keeps answering this way.
 - **Errors:** `404 NOT_FOUND`, `429 RATE_LIMIT` (`og_card_view`, 600 reads / hr per IP; charged before the lookup, so a `404` costs one too).
@@ -360,7 +360,7 @@ Whether a game is a submitted run of a challenge map.
 
 - **Auth:** Public.
 - **Path:** `id` (21-char).
-- **Response 200:** `{ link: { number, title, score_turn, rank } | null }`. `rank` is the run's place among every run submitted to the challenge, ordered by `score_turn` and then submission time. A runner's other runs count, so it can differ from the challenge leaderboard, which ranks each runner's best run only.
+- **Response 200:** `{ link: { number, title, score_turn, rank } | null }`. `rank` is the run's place among every run submitted to the challenge, ordered by `score_turn` and then submission time. A runner's other runs count. The challenge leaderboard ranks each runner's best run only, so the two can differ.
 - **Errors:** `429 RATE_LIMIT_CHALLENGE_LINK` (`challenge_link_view`, 600 reads / hr per IP).
 - **Notes:** Every call is charged, including one for a game that is not a run.
 
@@ -397,7 +397,7 @@ One game's screenshots, newest first.
 
 - **Auth:** Public. A session is optional; with one, the uploader also gets their own `in_review` screenshots.
 - **Path:** `id` (21-char).
-- **Response 200:** `{ screenshots: [{ screenshot_id, game_id, url, thumb_url, width, height, caption, status, featured, created_at }] }`. `url` is the stored WebP on the public image host, and `thumb_url` the one Cloudflare Images transformation of it (`/cdn-cgi/image/width=640,height=400,fit=cover/…`). Use both as given: a delete purges these two URLs and no others. `status` is `published` or `in_review`. `featured` says the screenshot is on the home strip (the `star` decision on [`POST /v1/admin/screenshots/:screenshot_id/moderate`](#post-v1adminscreenshotsscreenshot_idmoderate)). `created_at` is the upload time as an ISO 8601 instant.
+- **Response 200:** `{ screenshots: [{ screenshot_id, game_id, url, thumb_url, width, height, caption, status, featured, created_at }] }`. `url` is the stored WebP on the public image host, and `thumb_url` the one Cloudflare Images transformation of it (`/cdn-cgi/image/width=640,height=400,fit=cover/…`). Use both as given: a delete purges these two URLs and no others. `status` is `published` or `in_review`. `featured` says an admin starred the screenshot (the `star` decision on [`POST /v1/admin/screenshots/:screenshot_id/moderate`](#post-v1adminscreenshotsscreenshot_idmoderate)). The home strip shows the six most recently starred. `created_at` is the upload time as an ISO 8601 instant.
 - **Errors:** `429 RATE_LIMIT_SCREENSHOT_VIEW` (`screenshot_view`, 600 reads / hr per IP, shared with `GET /v1/users/:user_id/screenshots`).
 - **Notes:** A published screenshot goes to everyone, an `in_review` one to its uploader alone, and a taken-down one to nobody. Not paginated: a game holds at most 5. An unknown game id answers an empty list.
 
@@ -424,7 +424,7 @@ Attach a screenshot to a public game, screened by a classifier before anything i
 - **Path:** `id` (21-char).
 - **Body:** `multipart/form-data` — `image` (the WebP the browser re-encoded: ≤ 4 MiB, ≤ 2,097,152 px, ≥ 400 px on the long edge), optional `caption` (trimmed, ≤ 200 chars; empty is stored as null).
 - **Response 201:** `{ screenshot: { screenshot_id, game_id, url, thumb_url, width, height, size_bytes, caption, status, created_at } }`, with `url`, `thumb_url` and `created_at` in the form the reads return them. `status` is `published`, or `in_review` when the classifier queued it for an admin. The reads return an `in_review` screenshot to its uploader only.
-- **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED` (accept the current rules with [`POST /v1/users/me/terms`](#post-v1usersmeterms)), `404 NOT_FOUND`, `409` (`GAME_NOT_PUBLIC`, `GAME_SCREENSHOT_LIMIT` 5 per game, `ACCOUNT_SCREENSHOT_LIMIT` 100 per account; `in_review` screenshots count toward both, taken-down ones do not), `429 RATE_LIMIT_SCREENSHOT_UPLOAD` (`screenshot_upload_attempt`, 20 / hr per user; counts every request that passes the terms, ownership, visibility and cap checks, including those the image checks or the classifier then refuse), `400` (`INVALID_FORM`, `MISSING_IMAGE`, `EMPTY_IMAGE`, `INVALID_IMAGE`, `IMAGE_TOO_SMALL`, `INVALID_CAPTION`), `413 IMAGE_TOO_LARGE`, `422 SCREENSHOT_REJECTED` (carries `{ questions: string[] }`, the classifier questions that refused it), `429 RATE_LIMIT_AI_BUDGET` or `RATE_LIMIT_CLASSIFIER_DAILY` (the `ai_usage` spend limits, see [Rate limiting](#rate-limiting)), `503 CLASSIFIER_UNAVAILABLE` (the classifier failed or gave an unreadable answer; nothing is stored), `500` (`R2_FAILED`, `D1_FAILED`).
+- **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED` (accept the current rules with [`POST /v1/users/me/terms`](#post-v1usersmeterms)), `404 NOT_FOUND`, `409` (`GAME_NOT_PUBLIC`, `GAME_SCREENSHOT_LIMIT` 5 per game, `ACCOUNT_SCREENSHOT_LIMIT` 100 per account; `in_review` screenshots count toward both, taken-down ones do not), `429 RATE_LIMIT_SCREENSHOT_UPLOAD` (`screenshot_upload_attempt`, 20 / hr per user; counts every request that passes the terms, ownership, visibility and cap checks, including those the image checks or the classifier then refuse), `400` (`INVALID_FORM`, `MISSING_IMAGE`, `EMPTY_IMAGE`, `INVALID_IMAGE`, `IMAGE_TOO_SMALL`, `INVALID_CAPTION`), `413 IMAGE_TOO_LARGE`, `422 SCREENSHOT_REJECTED` (carries `{ questions: string[] }`, the classifier questions that refused it), `429 RATE_LIMIT_AI_BUDGET` or `RATE_LIMIT_CLASSIFIER_DAILY` (the `ai_usage` spend limits, see [Rate limiting](#rate-limiting)), `503 CLASSIFIER_UNAVAILABLE` (the classifier or the AI ledger failed, or the answer was unreadable; nothing is stored), `500` (`R2_FAILED`, `D1_FAILED`).
 
 ### `GET /v1/dev/images/:key`
 Local-only image server for screenshots and guide images.
@@ -525,8 +525,8 @@ Run the text gate over the working copy and, if it passes, publish it.
 - **Auth:** Session + author.
 - **Body:** JSON `{ rev }` — the working revision the author is looking at.
 - **Response 200:** `{ guide: OwnGuide }`, with `slug` set and `published` filled.
-- **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED`, `404 NOT_FOUND`, `409 STALE_DRAFT`, `400` (`TITLE_REQUIRED`, `EMPTY_GUIDE`, `INVALID_BODY`, `INVALID_JSON`), `415 UNSUPPORTED_MEDIA_TYPE`, `429 RATE_LIMIT_GUIDE_PUBLISH` (`GUIDE_PUBLISH_ATTEMPTS_PER_HOUR`, 20 / hr per user; counts every attempt that reaches the classifier, refused ones included), `429 GUIDE_DAILY_LIMIT` (`NEW_GUIDES_PER_DAY`, 1 per 24 hours per user; counts first publishes that landed), `429 GUIDE_MONTHLY_LIMIT` (`NEW_GUIDES_PER_30_DAYS`, 5 per 30 days per user; counts first publishes that landed), `429 GUIDE_UPDATE_LIMIT` (`GUIDE_UPDATES_PER_DAY`, 10 per 24 hours per user; counts publishes of changes that landed), `422 GUIDE_REJECTED` — carries `{ questions: string[] }`, the questions that tripped, and a message naming them for the author, `429 RATE_LIMIT_AI_BUDGET` or `RATE_LIMIT_CLASSIFIER_DAILY` (the `ai_usage` spend limits, see [Rate limiting](#rate-limiting)), `503 CLASSIFIER_UNAVAILABLE`.
-- **Notes:** Checks run in this order: terms, body, the guide and its `rev`, title and text, the caps, then the classifier. The gate reads the title, the text and every link URL. Any one failing question refuses the publish. There is no review band. A classifier error answers `503` and changes nothing. The published copy is the working copy at `rev`. An autosave that lands during the call is not published. A first publish sets `slug` from the title (`-2`…`-5`, then a random suffix, on collision; a slug of `mine`, `edit` or `new` gets `-guide` appended) and it never changes after.
+- **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED`, `404 NOT_FOUND`, `409 STALE_DRAFT`, `400` (`TITLE_REQUIRED`, `EMPTY_GUIDE`, `INVALID_BODY`, `INVALID_JSON`), `415 UNSUPPORTED_MEDIA_TYPE`, `429 RATE_LIMIT_GUIDE_PUBLISH` (`GUIDE_PUBLISH_ATTEMPTS_PER_HOUR`, 20 / hr per user; counts every attempt that passes the caps, including ones the AI budget, a classifier error or the gate then refuses), `429 GUIDE_DAILY_LIMIT` (`NEW_GUIDES_PER_DAY`, 1 per 24 hours per user; counts first publishes that landed), `429 GUIDE_MONTHLY_LIMIT` (`NEW_GUIDES_PER_30_DAYS`, 5 per 30 days per user; counts first publishes that landed), `429 GUIDE_UPDATE_LIMIT` (`GUIDE_UPDATES_PER_DAY`, 10 per 24 hours per user; counts publishes of changes that landed), `422 GUIDE_REJECTED` — carries `{ questions: string[] }`, the questions that tripped, and a message naming them for the author, `429 RATE_LIMIT_AI_BUDGET` or `RATE_LIMIT_CLASSIFIER_DAILY` (the `ai_usage` spend limits, see [Rate limiting](#rate-limiting)), `503 CLASSIFIER_UNAVAILABLE`.
+- **Notes:** Checks run in this order: terms, body, the guide and its `rev`, title and text, the caps, then the classifier. The gate reads the title, the text and every link URL. Any one failing question refuses the publish. There is no review band. A classifier error answers `503` and publishes nothing. The published copy is the working copy at `rev`. An autosave that lands during the call is not published. A first publish sets `slug` from the title (`-2`…`-5`, then a random suffix, on collision; a slug of `mine`, `edit` or `new` gets `-guide` appended) and it never changes after.
 
 ### `POST /v1/guides/:id/images`
 Upload an image into a guide.
@@ -607,7 +607,7 @@ Public profile + all-time summary.
   - `tournament_participant` is true when the user has a match attributable to them (the rule `GET /v1/users/:user_id/tournaments` uses: report-time snapshot for a decided match, live slot per side otherwise, byes excluded) **or** has cast a match.
   - `has_screenshots` is true when **this viewer** can see at least one of the user's screenshots, by the rule [`GET /v1/users/:user_id/screenshots`](#get-v1usersuser_idscreenshots) applies. An upload held for review counts for its uploader only.
   - `has_guides` is true when the user has a published guide, by the rule [`GET /v1/users/:user_id/guides`](#get-v1usersuser_idguides) applies. It does not vary by viewer.
-  - `has_achievements` is true when the uploader's seat earned an achievement in a game **this viewer** can see, by the rule [`GET /v1/users/:user_id/achievements`](#get-v1usersuser_idachievements) applies under the `all` scope.
+  - `has_achievements` is true when the uploader's seat earned an achievement in a game **this viewer** can see. Which games the viewer can see follows the rule [`GET /v1/users/:user_id/achievements`](#get-v1usersuser_idachievements) applies under the `all` scope.
 - **Errors:** `404 NOT_FOUND`.
 
 ### `GET /v1/users/by-slug/:slug`
@@ -660,7 +660,7 @@ One player's tournament record: played and upcoming matches, and cast appearance
 - **Path:** `user_id` (21-char).
 - **Response 200:** `{ user_id, tournaments: [{ tournament_id, slug, name, status, signups_open, division_a_name, division_b_name, map_pool }], matches: TournamentMatch[], casts: (TournamentMatch & { part_id })[], slot_labels, slot_user_ids, slot_slugs, slot_avatars }`. `slot_labels`, `slot_user_ids`, `slot_slugs` and `slot_avatars` map each slot in `matches` and `casts` to its current occupant's name, account, profile slug and avatar. A pending match has null names, slugs and avatars on both sides, and these maps are what name it.
 - **Errors:** `429 RATE_LIMIT_TOURNAMENT_VIEW` (`tournament_view`, 2400 reads / hr per IP).
-- **Notes:** A decided match counts for the player who held the seat when it was reported, so a substitute does not inherit it. A pending match, and a decided match whose side had no claimed occupant at report time, count for whoever holds that seat now. `tournaments` lists only the tournaments a returned match or cast belongs to. A setup-phase tournament never appears. Byes are excluded. The four admin-only `slot_a/b_discord_*` fields are **absent** from every match here, not null.
+- **Notes:** A decided match counts for the player who held the seat when it was reported. A substitute does not inherit it. A pending match, and a decided match whose side had no claimed occupant at report time, count for whoever holds that seat now. `tournaments` lists only the tournaments a returned match or cast belongs to. A setup-phase tournament never appears. Byes are excluded. The four admin-only `slot_a/b_discord_*` fields are **absent** from every match here, not null.
 
 ### `GET /v1/creator-videos`
 Cross-creator home feed — the newest uploads across all users' linked channels, merged newest-first.
@@ -686,7 +686,7 @@ It is null in four cases:
 - **No `YOUTUBE_API_KEY`.** The free RSS feeds state no length, so every keyless path returns null for every video.
 - **A broadcast still running.** The value is null, not 0.
 - **A failed `videos.list` call.** The videos in that batch keep their feed dates and null runtimes. Such a response is served but not cached, so the null does not persist past that one request.
-- **Featured videos.** `GET /v1/featured-videos`, `GET /v1/admin/featured-videos` and `GET /v1/auth/featured-videos` serve snapshots taken when a video was starred, which store no runtime, so the value is null for every featured video. The same holds for the owner-featured entries at the front of `GET /v1/users/:user_id/videos`.
+- **Featured videos.** `GET /v1/featured-videos`, `GET /v1/admin/featured-videos` and `GET /v1/auth/featured-videos` serve snapshots taken when a video was featured. A snapshot stores no runtime, so the value is null for every featured video. The same holds for the owner-featured entries at the front of `GET /v1/users/:user_id/videos`.
 
 ### `GET /v1/featured-videos`
 
@@ -730,7 +730,7 @@ The bundle fields the home page's stats panels draw, over the unfaceted `duel` s
 
 ## Ad-hoc queries — `/v1/query`
 
-A query builder over a fixed catalog. The client composes a typed selection from the catalog's sources, dimensions, measures and filters, and the Worker compiles it to one parameterized statement on D1. A selection can name only catalog entries: `player_name` is in the catalog, and `online_id`, `discord_id` and `email` are not. Every value the caller supplies is a bound parameter. The `mercenary_events` source has rows only for games parsed at `PARSER_VERSION` 2.35.0 or later.
+A query builder over a fixed catalog. The client composes a typed selection from the catalog's sources, dimensions, measures and filters, and the Worker compiles it to one parameterized statement on D1. A selection can name only catalog entries: `player_name` is in the catalog, and `online_id`, `discord_id` and `email` are not. No value the caller supplies is written into the SQL text. A `game_mode` value picks one of three subqueries the catalog defines, and every other value is a bound parameter. The `mercenary_events` source has rows only for games parsed at `PARSER_VERSION` 2.35.0 or later.
 
 ### `GET /v1/query/catalog`
 
@@ -767,8 +767,8 @@ Translate a question in plain language into a selection. A Workers AI model answ
 - **Auth:** Session.
 - **Body:** `{ "question": string }`, trimmed, 1 to 300 characters (`ASK_QUESTION_MAX`, `src/lib/query/limits.ts`).
 - **Response 200:** `{ selection }`, the canonical query string.
-- **Errors:** `401 UNAUTHORIZED`; `400` for the body; `503 ASK_DISABLED` while the off switch is set; `503 ASK_UNAVAILABLE` when the switch or the budget cannot be read, the question's reservation cannot be written, or the model call fails; `429 RATE_LIMIT_ASK_USER`, `RATE_LIMIT_ASK_IP` or `RATE_LIMIT_ASK_GLOBAL` (the `ai_usage` question limits: 10 / 24 hr per user, 60 / hr per IP, 300 / hr global); `429 RATE_LIMIT_ASK_BUDGET` once the month's AI budget is spent, or `RATE_LIMIT_ASK_DAILY` once Explore ask's daily ceiling is spent (the `ai_usage` spend limits, see [Rate limiting](#rate-limiting)); `422 ASK_UNSUPPORTED` with the model's reason when the catalog cannot express the question; `422 ASK_UNMATCHED` when both attempts failed a check, with the second failure's message. Every refusal other than the two `422`s and a failed model call comes before the model is called.
-- **Checks on the model's answer.** `parseSelection`, then two checks the hand-built path does not make. Every enum value must be in its vocabulary's list (`src/lib/query/vocabulary-rosters.ts`). Player and tournament names are matched against the served rosters: an exact display name first, ignoring case and spacing, then a part of exactly one name. A name that matches two entries is refused. A failed check is retried once with its message; the second failure is the `422`.
+- **Errors:** `401 UNAUTHORIZED`; `400` (`INVALID_JSON`, `INVALID_BODY`) and `415 UNSUPPORTED_MEDIA_TYPE` for the body; `503 ASK_DISABLED` while the off switch is set; `503 ASK_UNAVAILABLE` when the switch or the budget cannot be read, the question's reservation cannot be written, or the model call fails; `429 RATE_LIMIT_ASK_USER`, `RATE_LIMIT_ASK_IP` or `RATE_LIMIT_ASK_GLOBAL` (the `ai_usage` question limits: 10 / 24 hr per user, 60 / hr per IP, 300 / hr global); `429 RATE_LIMIT_ASK_BUDGET` once the month's AI budget is spent, or `RATE_LIMIT_ASK_DAILY` once Explore ask's daily ceiling is spent (the `ai_usage` spend limits, see [Rate limiting](#rate-limiting)); `422 ASK_UNSUPPORTED` with the model's reason when the catalog cannot express the question; `422 ASK_UNMATCHED` when both attempts failed a check, with the second failure's message. Every refusal other than the two `422`s and a failed model call comes before the model is called.
+- **Checks on the model's answer.** `parseSelection`, then two checks the hand-built path does not make. Every enum value must be in its vocabulary's list (`src/lib/query/vocabulary-rosters.ts`). Player and tournament names are matched against the served rosters: an exact display name first, ignoring case and extra whitespace, then a part of exactly one name. A name that matches two entries is refused. A failed check is retried once with its message; the second failure is the `422`.
 - **Cache.** A question asked again on the same UTC day, with case and whitespace folded, is answered from a cache with no model call. A deploy that changes the model, the prompt, the tool or the call's settings starts new entries. A selection is stored, and so is an `unsupported` reply to the first call. A failure and an `unsupported` reply after a retry are not. The off switch refuses a cached answer too. A cached answer is not charged, and a spent limit does not refuse it.
 - **Limits.** The three question limits count questions that reached the model, one per question: a retry is part of its question, an `unsupported` reply counts, and a cached answer does not.
 
@@ -912,8 +912,8 @@ Single match detail.
 ### `GET /v1/tournaments/:id/video-archive`
 The tournament's recorded games, grouped **match → part → angle**. A match is one game, played across one or more **parts** (its `parts[]` sittings), each of which may have been filmed from several **angles**: a caster's broadcast, or a player's own point of view. The videos come from the tournament's `youtube_playlist_url`.
 
-- **Response 200:** `{ source: "api" | "feed" | "none", matches: ArchiveMatch[], unattributed: Video[] }`. `source` says where the videos came from. `api` is the YouTube Data API: the whole playlist up to 500 videos, with runtimes, and broadcasts dated by when they aired. `feed` is the playlist's RSS feed: its recent entries only, with no runtimes and dated by publish time, so every part's `seconds` is 0. `none` means no playlist is configured.
-  - `ArchiveMatch` — `{ match_id, match_number, round_number, phase, division, status, slot_a_id, slot_b_id, slot_a_display_name, slot_b_display_name, slot_a_nation, slot_b_nation, winner_slot_id, map_script, total_turns, parts, gaps }`. The display names are the players at report time for a decided match, and the current seat-holders for a pending one. The nations are the ones `GET /v1/tournaments/:id/matches` returns. `gaps` counts scheduled sittings that no footage was matched to. When it is non-zero, the parts' `seconds` add up to less than the time played.
+- **Response 200:** `{ source: "api" | "feed" | "none", matches: ArchiveMatch[], unattributed: Video[] }`. `source` says where the videos came from. `api` is the YouTube Data API: the whole playlist up to 500 videos, with runtimes, and broadcasts dated by when they aired. When the call that adds runtimes and air dates fails, `source` is still `api`, but the videos have no runtimes and carry publish dates. `feed` is the playlist's RSS feed: its recent entries only, with no runtimes and dated by publish time, so every part's `seconds` is 0. `none` means no playlist is configured.
+  - `ArchiveMatch` — `{ match_id, match_number, round_number, phase, division, status, slot_a_id, slot_b_id, slot_a_display_name, slot_b_display_name, slot_a_nation, slot_b_nation, winner_slot_id, map_script, total_turns, parts, gaps }`. The display names are the players at report time for a decided match, and the current seat-holders for a pending one. The nations are the ones `GET /v1/tournaments/:id/matches` returns. `gaps` counts scheduled sittings that no footage was matched to. When it is non-zero, the parts' `seconds` add up to at most the time played.
   - `parts[]` — `{ n, aired, seconds, angles }`, in the order they aired. `seconds` is the **union** of every angle's broadcast window: overlapping angles count once, and angles that follow one another add up.
   - `angles[]` — `{ video, channel, angle: "cast"|"pov", seconds: number|null, aired }`. `video` carries the same three-way uploader attribution as the cross-tournament feed. An uploader who is one of the two players is a `pov`, and one on record in `parts[].casters[]` is a `cast`. Only an uploader who is neither is classified from the title and channel name. `seconds` is null for a broadcast still running and on the `feed` path; such an angle is listed but adds nothing to its part's time.
   - `unattributed` — playlist videos no match claimed.
@@ -930,7 +930,7 @@ Create a tournament.
 - **Auth:** Session + **Beta**. Non-beta → `403 TOURNAMENT_CREATE_FORBIDDEN`.
 - **Body:** `CreateTournamentSchema` — `name` (required, 1–120); optional `slug` (slug regex; derived from `name` when omitted), `description` (≤2000), `division_a_name`/`division_b_name` (1–64; default `Division A`/`Division B`), `swiss_wins_to_advance`/`swiss_losses_to_eliminate`/`swiss_max_rounds` (int 1–20; default 3/3/5; wins + losses must be ≤ max rounds + 1), `map_pool` (`MapPoolSchema`: ≤64 entries of `{ id?, script, options? }`).
 - **Response 201:** `{ tournament: { tournament_id, slug, name, description, status: "setup", division_a_name, division_b_name, swiss_wins_to_advance, swiss_losses_to_eliminate, swiss_max_rounds, map_pool, slot_counts: { swiss: 0, championship: 0 }, is_viewer_admin: true, created_at, updated_at } }`.
-- **Errors:** `403 TOURNAMENT_CREATE_FORBIDDEN`, `429 RATE_LIMIT_TOURNAMENT_CREATE` (`tournament_create`, 5 / hr per user), `400 SLUG_RESERVED`, `409 SLUG_TAKEN`, `400 MAP_OPTIONS_INVALID`, `400 INVALID_THRESHOLDS`, `500` (`SLUG_DERIVATION_FAILED`, `TOURNAMENT_LOAD_FAILED`).
+- **Errors:** `403 TOURNAMENT_CREATE_FORBIDDEN`, `429 RATE_LIMIT_TOURNAMENT_CREATE` (`tournament_create`, 5 / hr per user), `400 SLUG_RESERVED`, `409 SLUG_TAKEN`, `400 MAP_OPTIONS_INVALID`, `400 INVALID_THRESHOLDS`, `500` (`SLUG_DERIVATION_FAILED`, `TOURNAMENT_LOAD_FAILED`), `400` (`INVALID_JSON`, `INVALID_BODY`), `415 UNSUPPORTED_MEDIA_TYPE`.
 - **Notes:** The caller becomes the tournament's creator and its first admin.
 
 ### `PATCH /v1/tournaments/:id`
@@ -940,7 +940,7 @@ Edit tournament configuration.
 - **Path:** `id` (21-char).
 - **Body:** `PatchTournamentSchema` (all optional) — `name`, `description`, `division_a_name`/`division_b_name`, `swiss_wins_to_advance`/`swiss_losses_to_eliminate`/`swiss_max_rounds`, `map_pool`, `links` (`LinksSchema`: ≤16 of `{ label, url }`), `signups_open` (boolean), `starts_at` (nullable ISO-8601), `signup_question` (nullable, ≤2000), `collect_timezone` (boolean — whether the signup form asks for an IANA zone), `youtube_playlist_url` (nullable, ≤500: a YouTube playlist or watch URL with a `list` id, or a bare playlist id). `map_pool` and `links` replace the whole stored list.
 - **Response 200:** `{ tournament }` (the full row).
-- **Errors:** `409 TOURNAMENT_LOCKED` (a Swiss threshold field when status ≠ setup), `409 INVALID_PHASE` (`signups_open: true` when status ≠ setup), `400 INVALID_THRESHOLDS` (the create rule, checked on the values after the patch), `400 MAP_OPTIONS_INVALID`, `409 TOURNAMENT_COMPLETE` (`map_pool` when status is complete), `409 MAP_POOL_LOCKED` (`map_pool` that removes or changes an existing entry when status ≠ setup), `500 MAP_CONFIG_INVALID`, `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user), plus auth/body codes.
+- **Errors:** `409 TOURNAMENT_LOCKED` (a Swiss threshold field when status ≠ setup), `409 INVALID_PHASE` (`signups_open: true` when status ≠ setup), `400 INVALID_THRESHOLDS` (the create rule, checked on the values after the patch), `400 MAP_OPTIONS_INVALID`, `409 TOURNAMENT_COMPLETE` (`map_pool` when status is complete), `409 MAP_POOL_LOCKED` (`map_pool` that removes or changes an existing entry when status ≠ setup), `500 MAP_CONFIG_INVALID`, `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user), `400` (`INVALID_JSON`, `INVALID_BODY`), `415 UNSUPPORTED_MEDIA_TYPE`, plus auth codes.
 - **Notes:** After setup, `map_pool` may add entries, and every existing entry must come back unchanged. Every field not named in the errors above can be edited in every status.
 
 ### `DELETE /v1/tournaments/:id`
@@ -950,7 +950,7 @@ Cancel (delete) a tournament.
 - **Path:** `id` (21-char).
 - **Response 200:** `{ deleted: true }`.
 - **Errors:** `401 UNAUTHORIZED`, `404 TOURNAMENT_NOT_FOUND`, `403 FORBIDDEN_DELETE`, `409 CANNOT_DELETE_COMPLETED`.
-- **Notes:** The tournament's slots, rounds, matches and admin grants are deleted with it. Uploaded games are kept.
+- **Notes:** The tournament's slots, rounds, matches and admin grants are deleted with it. Uploaded games are kept. A successful delete also counts toward the caller's `tournament_admin` budget.
 
 ### `POST /v1/tournaments/:id/start`
 Start the tournament (setup → swiss).
@@ -968,7 +968,7 @@ Advance swiss → championship.
 - **Path:** `id` (21-char).
 - **Body:** `TransitionChampionshipSchema` — `{ override_ranks?: string[] }`: Swiss slot ids in bracket seed order, at least 2, no repeats. When present, the list is the seed order and the automatic qualification and ranking are skipped.
 - **Response 201:** `{ status: "championship", round_id, matches, qualifier_count, bracket_size, byes, seed_order: string[] }`. `matches` and `byes` are round 1's counts. `seed_order` is the Swiss slot ids of the qualifiers, seed 1 first.
-- **Errors:** `409 INVALID_PHASE` (status ≠ swiss), `409 PRIOR_ROUND_PENDING_MATCHES` (a Swiss round has an unreported match), `400 INVALID_OVERRIDE` / `OVERRIDE_SLOT_NOT_IN_TOURNAMENT` / `OVERRIDE_SLOT_WRONG_PHASE`, `409 INSUFFICIENT_QUALIFIERS` (fewer than 2 qualifiers without `override_ranks`; body includes `qualifier_count` and `ranked[]`, every Swiss slot as `{ slot_id, rank, wins, losses, status, buchholz_cut1, cumulative }`), `500` (`SOURCE_SLOT_MISSING`, `MAP_CONFIG_INVALID`), `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user), plus auth/body codes.
+- **Errors:** `409 INVALID_PHASE` (status ≠ swiss), `409 PRIOR_ROUND_PENDING_MATCHES` (a Swiss round has an unreported match), `400 INVALID_OVERRIDE` / `OVERRIDE_SLOT_NOT_IN_TOURNAMENT` / `OVERRIDE_SLOT_WRONG_PHASE`, `409 INSUFFICIENT_QUALIFIERS` (fewer than 2 qualifiers without `override_ranks`; body includes `qualifier_count` and `ranked[]`, every Swiss slot as `{ slot_id, rank, wins, losses, status, buchholz_cut1, cumulative }`), `500` (`SOURCE_SLOT_MISSING`, `MAP_CONFIG_INVALID`), `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user), `400` (`INVALID_JSON`, `INVALID_BODY`), `415 UNSUPPORTED_MEDIA_TYPE`, plus auth codes.
 - **Notes:** Without `override_ranks`, the qualifiers are the advanced, non-withdrawn Swiss slots, and the seed order is the standings response's `auto_seed` order (see [Swiss → championship transition](tournament-rules.md#swiss--championship-transition)). Creates championship round 1, with byes when the field is not a power of 2, and the round-2 match of any two adjacent byes.
 
 ---
@@ -982,7 +982,7 @@ Bulk-create slots.
 
 - **Body:** `BulkCreateSlotsSchema` — array (1–200) of `{ division: "A"|"B", discord_username (1–64, lowercased), swiss_seed?: int (1–1000), user_id?: 21-char }`.
 - **Response 201:** `{ created: [{ slot_id, division, swiss_seed }] }`.
-- **Errors:** `409 INVALID_PHASE` (status ≠ setup), `400 INVALID_USER_ID` (no such user, or the user has no Discord username on record), `409 DUPLICATE_USERNAME` (collision with an existing swiss slot), `400 DUPLICATE_USERNAME` (dup within the batch), `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user).
+- **Errors:** `409 INVALID_PHASE` (status ≠ setup), `400 INVALID_USER_ID` (no such user, or the user has no Discord username on record), `409 DUPLICATE_USERNAME` (collision with an existing swiss slot), `400 DUPLICATE_USERNAME` (dup within the batch), `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user), `400` (`INVALID_JSON`, `INVALID_BODY`), `415 UNSUPPORTED_MEDIA_TYPE`.
 - **Notes:** A slot with `user_id` is linked to that account at once and takes the account's Discord username in place of the body's. A slot without one is claimed by the account with that Discord username the next time that user signs in or loads the app. An omitted `swiss_seed` gets the next seed after the highest in its division.
 
 ### `POST /v1/tournaments/:id/slots/reorder`
@@ -990,14 +990,14 @@ Renumber swiss seeds / reassign divisions.
 
 - **Body:** `ReorderSlotsSchema` — `{ divisions: { A: string[], B: string[] } }` (slot ids, ≤200 each). Each array is that division's seed order, seed 1 first. A slot listed under the other division moves to it.
 - **Response 200:** `{ slots: SlotRef[] }` (every swiss slot).
-- **Errors:** `409 INVALID_PHASE` (status ≠ setup), `400 DUPLICATE_SLOT`, `400 INCOMPLETE_REORDER` (must list every swiss slot exactly once), `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user).
+- **Errors:** `409 INVALID_PHASE` (status ≠ setup), `400 DUPLICATE_SLOT`, `400 INCOMPLETE_REORDER` (must list every swiss slot exactly once), `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user), `400` (`INVALID_JSON`, `INVALID_BODY`), `415 UNSUPPORTED_MEDIA_TYPE`.
 
 ### `POST /v1/tournaments/:id/slots/swap`
 Swap the occupants of two same-phase slots (identity moves; the seat — seed, division, match history — stays). Re-pairs the people in every pending match the seats are in.
 
 - **Body:** `SwapSlotsSchema` — `{ slot_a_id, slot_b_id }`.
 - **Response 200:** `{ slots: [SlotRow, SlotRow] }` (the two updated slots).
-- **Errors:** `400 SAME_SLOT`, `404 SLOT_NOT_FOUND`, `409 PHASE_MISMATCH`, `409 SLOT_WITHDRAWN`, `409 TOURNAMENT_LOCKED` (cross-division after start), `409 SLOT_HAS_RESULTS` (either seat has a decided match, a bye included), `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user).
+- **Errors:** `400 SAME_SLOT`, `404 SLOT_NOT_FOUND`, `409 PHASE_MISMATCH`, `409 SLOT_WITHDRAWN`, `409 TOURNAMENT_LOCKED` (cross-division after start), `409 SLOT_HAS_RESULTS` (either seat has a decided match, a bye included), `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user), `400` (`INVALID_JSON`, `INVALID_BODY`), `415 UNSUPPORTED_MEDIA_TYPE`.
 - **Notes:** The fields that move are `discord_username`, `discord_id`, `user_id`, `signup_answer`, `timezone` and `claim_banner_dismissed_at`.
 
 ### `PATCH /v1/tournaments/:id/slots/:slot_id`
@@ -1005,8 +1005,8 @@ Edit a slot.
 
 - **Body:** `PatchSlotSchema` (all optional) — `discord_username` (1–64, lowercased), `division` (`A`|`B`), `swiss_seed` (int 1–1000), `user_id` (21-char), `signup_answer` (nullable, ≤2000), `timezone` (nullable IANA zone id, validated against `Intl` and stored canonicalized).
 - **Response 200:** `{ slot }` (the full row).
-- **Errors:** `404 SLOT_NOT_FOUND`, `409 TOURNAMENT_LOCKED` (division change when status ≠ setup), `400 INVALID_USER_ID`, `409 DUPLICATE_USERNAME` (the `user_id` account's username is on another slot of the same phase), `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user).
-- **Notes:** With `user_id`, the slot is linked to that account at once and takes its Discord username, and the body's `discord_username` is ignored. Without `user_id`, a `discord_username` that changes the occupant clears the slot's `user_id` and `discord_id`, and the new occupant claims the slot the next time they sign in or load the app. A `division` change is the only edit that depends on status. Where the occupant's account has a time zone, reads of the seat's zone return the account's zone (`slotTimezone`).
+- **Errors:** `404 SLOT_NOT_FOUND`, `409 TOURNAMENT_LOCKED` (division change when status ≠ setup), `400 INVALID_USER_ID`, `409 DUPLICATE_USERNAME` (the `user_id` account's username is on another slot of the same phase), `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user), `400` (`INVALID_JSON`, `INVALID_BODY`), `415 UNSUPPORTED_MEDIA_TYPE`.
+- **Notes:** With `user_id`, the slot is linked to that account at once and takes its Discord username, and the body's `discord_username` is ignored. Without `user_id`, a `discord_username` that changes the occupant clears the slot's `user_id` and `discord_id`. The new occupant then claims the slot the next time they sign in or load the app, unless the tournament is complete. A `division` change is the only edit that depends on status. Where the occupant's account has a time zone, reads of the seat's zone return the account's zone (`slotTimezone`).
 
 ### `DELETE /v1/tournaments/:id/slots/:slot_id`
 Remove a slot (setup only).
@@ -1039,7 +1039,7 @@ Add a match to an open Swiss round (late pairing).
 - **Path:** `id`, `round_id` (21-char).
 - **Body:** `AddRoundMatchSchema`: `{ slot_a_id, slot_b_id }` (21-char).
 - **Response 201:** `{ match }`: the new pending match, with a map drawn by the round-generation rules (see [Maps](tournament-rules.md#maps)), the round's next `match_index`, the tournament's next `match_number`, and pick order to `slot_b`.
-- **Errors:** `404 ROUND_NOT_FOUND`/`SLOT_NOT_FOUND`, `400 SAME_SLOT`, `409 TOURNAMENT_LOCKED` (not swiss) / `ROUND_CLOSED` / `WRONG_DIVISION` / `SLOT_WITHDRAWN` / `SLOT_INACTIVE` (already advanced or eliminated) / `ALREADY_PAIRED`, `500 MAP_CONFIG_INVALID`, `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user), plus auth/body codes.
+- **Errors:** `404 ROUND_NOT_FOUND`/`SLOT_NOT_FOUND`, `400 SAME_SLOT`, `409 TOURNAMENT_LOCKED` (not swiss) / `ROUND_CLOSED` / `WRONG_DIVISION` / `SLOT_WITHDRAWN` / `SLOT_INACTIVE` (already advanced or eliminated) / `ALREADY_PAIRED`, `500 MAP_CONFIG_INVALID`, `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user), `400` (`INVALID_JSON`, `INVALID_BODY`), `415 UNSUPPORTED_MEDIA_TYPE`, plus auth codes.
 - **Notes:** The round does not close until this match is reported. No endpoint deletes an added match.
 
 ### `PATCH /v1/tournaments/:id/matches/:match_id`
@@ -1049,7 +1049,7 @@ Retroactively edit a match result.
 - **Path:** `id`, `match_id` (21-char).
 - **Body:** `PatchMatchSchema` (all optional) — `winner_slot_id` (nullable 21-char), `status` (`pending`|`complete`|`forfeit`|`bye`), `game_id` (nullable 21-char), `notes` (≤2000).
 - **Response 200:** `{ match }` (the full row).
-- **Errors:** `404 MATCH_NOT_FOUND`, `409 DOWNSTREAM_BLOCKED` (swiss: a later round of the division already has reported matches, or the tournament's status is `championship`; championship: the edit would change who sits in the match this one feeds, and that match is reported), `400` (`WINNER_NOT_IN_MATCH`, `SLOT_NOT_IN_TOURNAMENT`, `WINNER_REQUIRES_NON_PENDING_STATUS`, `WINNER_REQUIRED_FOR_STATUS`), `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user), plus auth/body codes.
+- **Errors:** `404 MATCH_NOT_FOUND`, `409 DOWNSTREAM_BLOCKED` (swiss: a later round of the division already has reported matches, or the tournament's status is `championship`; championship: the edit would change who sits in the match this one feeds, and that match is reported), `400` (`WINNER_NOT_IN_MATCH`, `SLOT_NOT_IN_TOURNAMENT`, `WINNER_REQUIRES_NON_PENDING_STATUS`, `WINNER_REQUIRED_FOR_STATUS`), `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user), `400` (`INVALID_JSON`, `INVALID_BODY`), `415 UNSUPPORTED_MEDIA_TYPE`, plus auth codes.
 - **Notes:** `status: "pending"` takes no winner and clears the stored one. `complete` and `forfeit` need a winner once the patch is applied. In Swiss, an edit that takes the match out of `pending` can close the round and generate the next one. In the championship, an edit that would change who sits in the pending match this one feeds deletes that match, and every edit may create the matches whose feeders are now decided, close a round, or complete the tournament (see [Match reporting & scoring](tournament-rules.md#match-reporting--scoring)).
 
 ### `PATCH /v1/tournaments/:id/matches/:match_id/map`
@@ -1059,7 +1059,7 @@ Reassign the map of a pending or bye match.
 - **Path:** `id`, `match_id` (21-char).
 - **Body:** `PatchMatchMapSchema` — `{ map_pool_id?: string }` (must be in the tournament's pool; when omitted, the match is returned unchanged).
 - **Response 200:** `{ match }`, with `map_pool_id` and `map_script` taken from the pool entry.
-- **Errors:** `404 MATCH_NOT_FOUND`, `409 MATCH_NOT_PENDING` (status is not `pending` or `bye`, also when the match is reported while the edit runs), `500 MAP_CONFIG_INVALID`, `400 MAP_NOT_IN_POOL`, `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user).
+- **Errors:** `404 MATCH_NOT_FOUND`, `409 MATCH_NOT_PENDING` (status is not `pending` or `bye`, also when the match is reported while the edit runs), `500 MAP_CONFIG_INVALID`, `400 MAP_NOT_IN_POOL`, `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user), `400` (`INVALID_JSON`, `INVALID_BODY`), `415 UNSUPPORTED_MEDIA_TYPE`.
 
 ### `POST /v1/tournaments/:id/matches/:match_id/map/redraw`
 Draw another map for a pending match, by the same rules as round generation.
@@ -1069,7 +1069,7 @@ Draw another map for a pending match, by the same rules as round generation.
 - **Body:** none.
 - **Response 200:** `{ match }`.
 - **Errors:** `404 MATCH_NOT_FOUND`, `409 MATCH_NOT_PENDING` (also for a bye, for a pending match with no opponent, and when the match is reported while the redraw runs), `409 NO_ALTERNATIVE_MAP` (the pool has no script other than the current one), `500 MAP_CONFIG_INVALID`, `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user).
-- **Notes:** The new map always has a different script. While a script neither player has played remains, the pick among those scripts is random, so a second redraw can return a different map (see [Maps](tournament-rules.md#maps)).
+- **Notes:** The new map always has a different script. When some scripts are new to both players, the pick is random among them. A second redraw can therefore return a different map (see [Maps](tournament-rules.md#maps)).
 
 ### `PATCH /v1/tournaments/:id/matches/:match_id/schedule`
 Set a match's scheduled sittings (times, casters, streams).
@@ -1078,8 +1078,8 @@ Set a match's scheduled sittings (times, casters, streams).
 - **Path:** `id`, `match_id` (21-char).
 - **Body:** `PatchMatchPartsSchema` — `parts` (≤30) of `{ id?, scheduled_at (ISO-8601 or null), casters (≤10) of { user_id, name } (each required, nullable; name ≤80), streams (≤20) of { url (YouTube/Twitch allowlist), label? (≤80) } }`; `expected_rev?` (int ≥ 0, the `parts_rev` the client read).
 - **Response 200:** `{ match: { ...row, parts } }` (`parts` parsed, as written).
-- **Errors:** `401 UNAUTHORIZED`, `404 MATCH_NOT_FOUND`, `403 NOT_MATCH_PARTICIPANT`, `429 RATE_LIMIT_TOURNAMENT_SCHEDULE` (`tournament_schedule`, 60 / hr per user, shared with the `casters/me` endpoints), `409 MATCH_NOT_PENDING` (bye), `403 NOT_TOURNAMENT_ADMIN` (participant editing a decided match), `400 INVALID_USER_ID`, `409 CONFLICT` (`parts_rev` CAS mismatch, or the match's prediction lock changed since the read), plus body codes.
-- **Notes:** `parts` replaces the whole list. Without `expected_rev`, the write is checked against the `parts_rev` this request read. A part without `id` gets a new one. A caster with `user_id` gets that account's Discord username as `name`, and a caster with neither field set is dropped. The edit sets `prediction_lock_at` to the earliest `scheduled_at` (null when no part has one), unless the current lock has already passed. Each successful edit also counts toward the caller's `tournament_admin` budget.
+- **Errors:** `401 UNAUTHORIZED`, `404 MATCH_NOT_FOUND`, `403 NOT_MATCH_PARTICIPANT`, `429 RATE_LIMIT_TOURNAMENT_SCHEDULE` (`tournament_schedule`, 60 / hr per user, shared with the `casters/me` endpoints), `409 MATCH_NOT_PENDING` (bye), `403 NOT_TOURNAMENT_ADMIN` (participant editing a decided match), `400 INVALID_USER_ID`, `409 CONFLICT` (`parts_rev` CAS mismatch, or the match's prediction lock changed since the read), `400` (`INVALID_JSON`, `INVALID_BODY`), `415 UNSUPPORTED_MEDIA_TYPE`.
+- **Notes:** `parts` replaces the whole list. Without `expected_rev`, the write is checked against the `parts_rev` this request read. A part without `id` gets a new one. A caster with `user_id` gets that account's Discord username as `name`, and a caster with neither field set is dropped. The edit sets `prediction_lock_at` to the earliest `scheduled_at`, or to null when no part has one. It leaves a lock that has already passed unchanged. Each successful edit also counts toward the caller's `tournament_admin` budget.
 
 ### `POST /v1/tournaments/:id/matches/:match_id/parts/:part_id/casters/me`
 Add yourself as a caster on a match part.
@@ -1110,7 +1110,7 @@ List a tournament's admins.
 - **Auth:** Tournament admin.
 - **Path:** `id` (21-char).
 - **Response 200:** `{ admins: [{ user_id, display_name, slug: string|null, avatar_url, is_creator: boolean }] }` (ordered by grant time).
-- **Errors:** `401 UNAUTHORIZED`, `403 NOT_TOURNAMENT_ADMIN`, `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user; this read is refused once the budget is spent and is not counted), `404 TOURNAMENT_NOT_FOUND`.
+- **Errors:** `401 UNAUTHORIZED`, `403 NOT_TOURNAMENT_ADMIN` (also for a tournament id that does not exist), `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user; this read is refused once the budget is spent and is not counted), `404 TOURNAMENT_NOT_FOUND`.
 
 ### `POST /v1/tournaments/:id/admins`
 Grant co-admin.
@@ -1119,7 +1119,7 @@ Grant co-admin.
 - **Path:** `id` (21-char).
 - **Body:** `GrantAdminSchema` — `{ user_id: string }` (21-char).
 - **Response 201:** `{ admin: { user_id, display_name, slug, avatar_url, is_creator } }` — the same shape the list endpoint returns.
-- **Errors:** `404 USER_NOT_FOUND`, `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user), plus auth/body codes.
+- **Errors:** `404 USER_NOT_FOUND`, `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user), `400` (`INVALID_JSON`, `INVALID_BODY`), `415 UNSUPPORTED_MEDIA_TYPE`, plus auth codes.
 - **Notes:** Idempotent: granting an existing admin returns `201` with the same body.
 
 ### `DELETE /v1/tournaments/:id/admins/:user_id`
@@ -1142,7 +1142,7 @@ Sign yourself up.
 - **Path:** `id` (21-char).
 - **Body:** `TournamentSignupSchema` — `{ division: "A"|"B", signup_answer?: string (≤2000), timezone?: string (IANA zone id) }`. `timezone` is stored only when the tournament has `collect_timezone` set, and is dropped otherwise.
 - **Response 201:** `{ slot: { slot_id, division, swiss_seed } }`.
-- **Errors:** `409 SIGNUPS_CLOSED` (status ≠ setup or signups closed), `409 ALREADY_SIGNED_UP`, `404 TOURNAMENT_NOT_FOUND`, `404 USER_NOT_FOUND` (the session's account has no `users` row), plus body codes.
+- **Errors:** `409 SIGNUPS_CLOSED` (status ≠ setup or signups closed), `409 ALREADY_SIGNED_UP`, `404 TOURNAMENT_NOT_FOUND`, `404 USER_NOT_FOUND` (the session's account has no `users` row), `400` (`INVALID_JSON`, `INVALID_BODY`), `415 UNSUPPORTED_MEDIA_TYPE`.
 - **Notes:** One Swiss slot per user. A second signup answers `409 ALREADY_SIGNED_UP`, also when the two arrive concurrently.
 
 ### `DELETE /v1/tournaments/:id/signup`
@@ -1169,7 +1169,7 @@ Tournaments you administer.
 Your twelve suggested opponents — players you should get a close game against.
 
 - **Auth:** Session.
-- **Response 200:** `{ opponents: [{ user_id, display_name, slug, avatar_url, discord_url, meetings, badges, map }], rated }`. `map` is `{ name, setting, url }`: the map from the community atlas' published pool whose script the pair has played least in rated duels over the last 180 days, preferring a script not already suggested earlier on the list. It is `null` when the pool was empty, or when the atlas has since dropped that map. `name` carries the variant where the pool holds several of one script ("DOTA Jungle"), and `setting` is the size and aspect ratio ("Duel · wide"); together they identify the map. `url` links the map's atlas entry. `discord_url` is their Discord profile. `meetings` is how many rated games the pair has already played; `badges` is a subset of `active_this_week` / `new_here`; `rated` is whether the viewer has any rated multiplayer game at all.
+- **Response 200:** `{ opponents: [{ user_id, display_name, slug, avatar_url, discord_url, meetings, badges, map }], rated }`. `map` is `{ name, setting, url }`, a map from the community atlas' published pool. The pick skips scripts already suggested earlier on the list, unless every script has been suggested. From the rest, it takes the script with the fewest rated duels in the last 180 days. That count adds up each player's duels against anyone. It is `null` when the pool was empty, or when the atlas has since dropped that map. `name` carries the variant where the pool holds several of one script ("DOTA Jungle"), and `setting` is the size and aspect ratio ("Duel · wide"); together they identify the map. `url` links the map's atlas entry. `discord_url` is their Discord profile. `meetings` is how many rated games the pair has already played; `badges` is a subset of `active_this_week` / `new_here`; `rated` is whether the viewer has any rated multiplayer game at all.
 - **Errors:** `401 UNAUTHORIZED`.
 - **Notes:** The list is always the caller's own; no route returns another user's. The response carries no rating, win probability or score. The list is rebuilt nightly and ordered by when each opponent was last active, most recent first, so its order is not a ranking. An empty list is a normal answer.
 
@@ -1204,7 +1204,7 @@ Pick the winner of a championship match, or change the pick.
 - **Path:** `id`, `match_id` (both 21-char).
 - **Body:** `PredictionPickSchema` — `{ slot_id }`, one of the match's two slots.
 - **Response:** `204 No Content`.
-- **Errors:** `400 INVALID_BODY` / `SLOT_NOT_IN_MATCH`, `401 UNAUTHORIZED`, `403 PARTICIPANT_CANNOT_PREDICT`, `404 MATCH_NOT_FOUND`, `409 NOT_PREDICTABLE` (a Swiss match or a bye) / `PREDICTION_LOCKED`, `429 RATE_LIMIT_TOURNAMENT_PREDICTION` (`tournament_prediction`, 120 writes / hr per user; only writes that commit count).
+- **Errors:** `400 INVALID_BODY` / `INVALID_JSON` / `SLOT_NOT_IN_MATCH`, `415 UNSUPPORTED_MEDIA_TYPE`, `401 UNAUTHORIZED`, `403 PARTICIPANT_CANNOT_PREDICT`, `404 MATCH_NOT_FOUND`, `409 NOT_PREDICTABLE` (a Swiss match or a bye) / `PREDICTION_LOCKED`, `429 RATE_LIMIT_TOURNAMENT_PREDICTION` (`tournament_prediction`, 120 writes / hr per user; only writes that commit count).
 - **Notes:** A match locks at its earliest scheduled part's start, or when it is reported if it has none. A result or reschedule that lands during the request answers `409 PREDICTION_LOCKED`.
 
 ### `DELETE /v1/tournaments/:id/matches/:match_id/prediction`
@@ -1222,8 +1222,8 @@ Pick the tournament champion, or change the pick.
 - **Auth:** Session (anyone, players included; a player may pick themselves).
 - **Body:** `PredictionPickSchema` — `{ slot_id }`, a championship slot that is neither withdrawn nor knocked out.
 - **Response:** `204 No Content`.
-- **Errors:** `400 INVALID_BODY` / `SLOT_NOT_ELIGIBLE`, `401 UNAUTHORIZED`, `404 TOURNAMENT_NOT_FOUND`, `409 PREDICTION_LOCKED`, `429 RATE_LIMIT_TOURNAMENT_PREDICTION` (`tournament_prediction`, 120 writes / hr per user; only writes that commit count).
-- **Notes:** Open while the tournament is in `championship` and any first-round match is still unlocked; fixed after that. A result or reschedule of the first-round match that locks last, landing during the request, answers `409 PREDICTION_LOCKED`.
+- **Errors:** `400 INVALID_BODY` / `INVALID_JSON` / `SLOT_NOT_ELIGIBLE`, `415 UNSUPPORTED_MEDIA_TYPE`, `401 UNAUTHORIZED`, `404 TOURNAMENT_NOT_FOUND`, `409 PREDICTION_LOCKED`, `429 RATE_LIMIT_TOURNAMENT_PREDICTION` (`tournament_prediction`, 120 writes / hr per user; only writes that commit count).
+- **Notes:** Open while the tournament is in `championship` and any first-round match is still unlocked; fixed after that. The first-round match that locks last can get a result or a reschedule while the request runs. The request then answers `409 PREDICTION_LOCKED`.
 
 ### `DELETE /v1/tournaments/:id/predictions/champion`
 Clear your champion pick while it is still open.
@@ -1249,7 +1249,7 @@ Download standings + matches as CSVs.
 
 ## Challenge maps — `/v1/challenges/*`
 
-A **challenge map** is a turn-1 single-player save (one human, at most one AI) uploaded by its creator with a set of objectives; anyone downloads it, plays, and uploads the run through [`POST /v1/games`](#post-v1games) with `challenge_id`. The run is scored server-side against the stored rules; the score is the turn every objective is met, lower is better. The endpoints address a challenge by its public `number`, which is one more than the highest existing number, starting at 27. The 21-char `challenge_id` is the field the run upload takes. Design: `docs/challenge-maps-design.md`.
+A **challenge map** is a turn-1 single-player save (one human, at most one AI) uploaded by its creator with a set of objectives; anyone downloads it, plays, and uploads the run through [`POST /v1/games`](#post-v1games) with `challenge_id`. The run is scored server-side against the stored rules; the score is the turn every objective is met, lower is better. The endpoints address a challenge by its public `number`. Create assigns it as one more than the highest number in use, or 27 when there is none. The 21-char `challenge_id` is the field the run upload takes. Design: `docs/challenge-maps-design.md`.
 
 Challenge shape — `{ challenge_id, number, title, description, status: "open" | "closed", closes_at, created_at, updated_at, creator: { user_id, display_name, avatar_url, slug }, setup, objectives, criteria, map_size_bytes, submission_count, runner_count }`, where `setup` is the `ChallengeSetup` extracted from the map (seat, nation, leader, starting traits, AI count, enabled wonders, map metadata) and `objectives` / `criteria` are the rule arrays validated by `CreateChallengeSchema`. `status` is `closed` once `closes_at` has passed. Timestamps are ISO 8601 UTC.
 
@@ -1267,7 +1267,7 @@ Create a challenge from a turn-1 save.
 - **Auth:** Session.
 - **Body:** `multipart/form-data` — `meta` (JSON, `CreateChallengeSchema`: `title` 1–120 after trimming, `description` ≤4000, `duration_days` 1–365 (default 30), `objectives` 1–20, `criteria` ≤10 with each kind at most once), `data` (gzipped `FullGameData` JSON, ≤10 MB compressed and ≤50 MB decompressed), `save` (the map ZIP, ≤50 MB).
 - **Response 201:** `{ challenge }`.
-- **Errors:** `400` (`INVALID_FORM`, `MISSING_META`, `MISSING_DATA`, `MISSING_SAVE`, `INVALID_JSON`, `INVALID_META`, `EMPTY_PAYLOAD`, `INVALID_BLOB`, `STALE_PARSER`, `INVALID_MAP` — carries `{ problems: string[] }`), `401 UNAUTHORIZED`, `413` (`BLOB_TOO_LARGE`, `ZIP_TOO_LARGE`, `DECOMPRESSED_TOO_LARGE`), `429 RATE_LIMIT_CHALLENGE_CREATE` (`challenge_create`, 5 / hr per user, counted per challenge created), `500` (`R2_FAILED`, `D1_FAILED`).
+- **Errors:** `400` (`INVALID_FORM`, `MISSING_META`, `MISSING_DATA`, `MISSING_SAVE`, `INVALID_JSON`, `INVALID_META`, `EMPTY_PAYLOAD`, `INVALID_BLOB`, `STALE_PARSER`, `INVALID_MAP` — carries `{ problems: string[] }`), `401 UNAUTHORIZED`, `413` (`BLOB_TOO_LARGE`, `ZIP_TOO_LARGE`, `DECOMPRESSED_TOO_LARGE`, also returned when `data` is not valid gzip), `429 RATE_LIMIT_CHALLENGE_CREATE` (`challenge_create`, 5 / hr per user, counted per challenge created), `500` (`R2_FAILED`, `D1_FAILED`).
 - **Notes:** A blob parsed before `CHALLENGE_MIN_PARSER_VERSION` is refused (`STALE_PARSER`), the same floor as a run upload. `INVALID_MAP` lists every problem with the save: not on turn 1, not exactly one human seat, more than one AI, or already over. `setup` is extracted from `data`.
 
 ### `GET /v1/challenges/:number`
@@ -1284,7 +1284,7 @@ Edit a challenge.
 - **Auth:** Session + creator (or site admin). Non-creator or missing challenge → `404` (does not distinguish).
 - **Body:** `PatchChallengeSchema` — any subset of the create `meta` fields, ≥1 required. `duration_days` sets `closes_at` to `created_at` plus that many days, and is refused on a closed challenge (`409 CHALLENGE_CLOSED`).
 - **Response 200:** `{ challenge }`.
-- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `400` (`INVALID_JSON`, `INVALID_BODY`), `409` (`CHALLENGE_RULES_LOCKED`, `CHALLENGE_CLOSED`).
+- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `400` (`INVALID_JSON`, `INVALID_BODY`), `415 UNSUPPORTED_MEDIA_TYPE`, `409` (`CHALLENGE_RULES_LOCKED`, `CHALLENGE_CLOSED`).
 - **Notes:** `objectives` and `criteria` are refused once a run has been submitted (`409 CHALLENGE_RULES_LOCKED`). Title and description stay editable.
 
 ### `DELETE /v1/challenges/:number`
@@ -1338,7 +1338,7 @@ All game ids and names.
 Rebuild a game's D1 pivot tables from its stored blob.
 
 - **Path:** `id` (21-char).
-- **Auth:** a logged-in site admin, or `Authorization: Bearer <ADMIN_CLI_TOKEN>` with no session. The token works the same way it does on [`reparse-upload`](#post-v1admingamesuser_idreparse-upload).
+- **Auth:** a logged-in site admin, or `Authorization: Bearer <ADMIN_CLI_TOKEN>` when the session is missing or is not a site admin's. The token works the same way it does on [`reparse-upload`](#post-v1admingamesuser_idreparse-upload).
 - **Response 200:** `{ reindexed: true }`.
 - **Errors:** `404 NOT_FOUND` (neither credential satisfied, or no such game) / `BLOB_MISSING`, `500 REINDEX_FAILED`.
 - **Notes:** Nothing is re-parsed, and the stored blob and ZIP are untouched. On the `games` row it writes only `updated_at` and `turn_style`.
@@ -1355,10 +1355,10 @@ Download any game's raw ZIP (admin).
 Re-import a save into a target user's library (admin).
 
 - **Path:** `user_id` (21-char), the library owner the upload runs as.
-- **Auth:** a logged-in site admin, or `Authorization: Bearer <ADMIN_CLI_TOKEN>` with no session. The token is accepted only here and on [`reindex`](#post-v1admingamesidreindex); any other `/v1/admin/*` route answers it with `404`. With `ADMIN_CLI_TOKEN` unset, only the session works. The session is tried first.
+- **Auth:** a logged-in site admin, or `Authorization: Bearer <ADMIN_CLI_TOKEN>` when the session is missing or is not a site admin's. The token is accepted only here and on [`reindex`](#post-v1admingamesidreindex); any other `/v1/admin/*` route answers it with `404`. With `ADMIN_CLI_TOKEN` unset, only the session works. The session is tried first.
 - **Body:** same `multipart/form-data` as [`POST /v1/games`](#post-v1games); `tournament_match_id` and `challenge_id` are refused.
 - **Response:** `UploadGameResponse`, the same shapes as `POST /v1/games`.
-- **Errors:** `404 NOT_FOUND` (neither credential satisfied), `400 INVALID_FORM` (`tournament_match_id` or `challenge_id` supplied), plus the `POST /v1/games` errors other than its `429`s.
+- **Errors:** `404 NOT_FOUND` (neither credential satisfied), `400 INVALID_FORM` (`tournament_match_id` or `challenge_id` supplied), plus the other `POST /v1/games` errors, except its `401`, its `429`s, and the codes for `tournament_match_id` and `challenge_id` uploads.
 - **Notes:** Runs as the target user. It skips the upload rate limits and does not count toward the user's. A save that is not a completed game cannot be reparsed here: `challenge_id` is refused, and without it the `game_over` check refuses the save (`400 NOT_COMPLETED`).
 
 ---
@@ -1408,7 +1408,7 @@ A screenshot's `status` is `published`, `in_review` or `hidden`:
 The screenshots that need a moderation decision, and the starred set on the home page.
 
 - **Auth:** Session + **site admin**.
-- **Response 200:** `{ queue: ModerationScreenshot[], featured: ModerationScreenshot[] }`, each row `{ screenshot_id, game_id, url, thumb_url, width, height, caption, created_at, status: "published"|"in_review"|"hidden", featured_at, uploader: { user_id, display_name, slug }, game: { game_name, display_name, user_nation, total_turns }, clef: { is_old_world, contains_nsfw, contains_gore, is_a_photograph, game_screenshot_confidence, tripped: string[] }, reports: [{ reason, created_at, reporter: { user_id, display_name, slug } }] }`. `queue` holds the `in_review` screenshots and every screenshot with an open report, oldest first. `featured` holds the starred screenshots, most recently starred first. A published screenshot with an open report is in both, and a taken-down one is in neither. `reports` lists the row's open reports. `clef` holds the classifier's answers stored at upload. `tripped` names the questions that fail the current bands, so it is empty on an `in_review` row whose band has since moved.
+- **Response 200:** `{ queue: ModerationScreenshot[], featured: ModerationScreenshot[] }`, each row `{ screenshot_id, game_id, url, thumb_url, width, height, caption, created_at, status: "published"|"in_review"|"hidden", featured_at, uploader: { user_id, display_name, slug }, game: { game_name, display_name, user_nation, total_turns }, clef: { is_old_world, contains_nsfw, contains_gore, is_a_photograph, game_screenshot_confidence, tripped: string[] }, reports: [{ reason, created_at, reporter: { user_id, display_name, slug } }] }`. `queue` holds the `in_review` screenshots and every screenshot with an open report, oldest first. `featured` holds the starred screenshots, most recently starred first. A starred published screenshot with an open report is in both lists, and a taken-down one is in neither. `reports` lists the row's open reports. `clef` holds the classifier's answers stored at upload. `tripped` names the questions that fail the current bands. On an `in_review` row whose band has since moved, it is empty.
 - **Errors:** `404 NOT_FOUND`.
 - **Notes:** Not paginated and not rate-limited.
 
@@ -1423,7 +1423,7 @@ One decision on one screenshot.
 - **Notes:**
   - **`takedown`** hides the screenshot for good. It deletes the image, purges both public URLs, clears the star, and resolves every open report. Repeating it runs the delete and the purge again.
   - **`approve`** publishes what the classifier queued, and is refused on a taken-down row.
-  - **`star`/`unstar`** put the screenshot on the home strip or take it off. A re-star keeps the original star time.
+  - **`star`/`unstar`** add or remove the screenshot's star. The home strip shows the six most recently starred screenshots. A re-star keeps the original star time.
   - **`resolve_reports`** means the reports were read and the image stays up.
 
 ## Site admin: guide moderation — `/v1/admin/guides*`
