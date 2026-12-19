@@ -17,6 +17,7 @@
 	import HeaderGameSearch from "$lib/users/HeaderGameSearch.svelte";
 	import AboutModal from "$lib/AboutModal.svelte";
 	import DiscordLoginButton from "$lib/DiscordLoginButton.svelte";
+	import ProfileLink from "$lib/ProfileLink.svelte";
 	import { cloudApi, type UserMe } from "$lib/api-cloud";
 	import { forgetSignInHint } from "$lib/auth/sign-in-hint.svelte";
 	import {
@@ -106,6 +107,9 @@
 		return items;
 	});
 
+	// The frame of either dropdown menu.
+	const MENU_CLASS =
+		"absolute right-0 z-50 mt-2 rounded border-2 border-black bg-blue-gray shadow-lg";
 	// An entry in either dropdown menu.
 	const MENU_ITEM_CLASS =
 		"block w-full whitespace-nowrap px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised";
@@ -166,8 +170,8 @@
 	<!--
 		Left: hieroglyph wordmark. Always routes to / — the home page is the
 		public discovery surface (tournament + video hero, recent saves, videos)
-		served to signed-in and signed-out viewers alike. Signed-in users reach
-		their own profile from the bar's Games item and the avatar's menu.
+		served to signed-in and signed-out viewers alike. Other links in the
+		header take a signed-in user to their own profile.
 	-->
 	<a
 		href={resolve("/")}
@@ -298,6 +302,7 @@
 					type="button"
 					class="flex rounded-full transition-opacity hover:opacity-80"
 					onclick={() => toggleMenu("account")}
+					aria-expanded={openMenu === "account"}
 					aria-label="Account menu, signed in as {user.display_name}"
 					title={user.display_name}
 				>
@@ -311,19 +316,15 @@
 				</button>
 
 				{#if openMenu === "account"}
-					<div
-						class="absolute right-0 z-50 mt-2 w-40 rounded border-2 border-black bg-blue-gray shadow-lg"
-					>
-						<!-- ownProfileHref is a profileHref() result, built from resolve(). -->
-						<!-- eslint-disable svelte/no-navigation-without-resolve -->
-						<a
-							href={ownProfileHref}
+					<div class="{MENU_CLASS} w-40">
+						<ProfileLink
+							userId={user.user_id}
+							slug={user.slug}
 							class={MENU_ITEM_CLASS}
 							onclick={closeMenu}
 						>
 							Your profile
-						</a>
-						<!-- eslint-enable svelte/no-navigation-without-resolve -->
+						</ProfileLink>
 						<a
 							href={resolve("/account")}
 							class={MENU_ITEM_CLASS}
@@ -404,9 +405,7 @@
 			</button>
 
 			{#if openMenu === "nav"}
-				<div
-					class="absolute right-0 z-50 mt-2 rounded border-2 border-black bg-blue-gray shadow-lg"
-				>
+				<div class={MENU_CLASS}>
 					<nav aria-label="Main">
 						<!-- eslint-disable svelte/no-navigation-without-resolve -- item.href is a resolve() result; not traceable through the array -->
 						{#each navItems as item (item.label)}
