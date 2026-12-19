@@ -1,6 +1,6 @@
 # Feature Design: Share Game
 
-> **⚠️ Historical — archived 2026-06-30.** Design spec for the removed desktop Share Game feature. Superseded by `cloud/src/share-legacy.ts` + CLAUDE.md “Legacy share viewer”. Audit: [`doc-audit-2026-06-30`](../doc-audit-2026-06-30.md).
+> **⚠️ Historical — archived 2026-06-30.** Design spec for the removed desktop Share Game feature. Migration 0042 removed the legacy share endpoints and viewer. Old share links land on the `src/routes/share/[id]` tombstone page. Audit: [`doc-audit-2026-06-30`](./doc-audit-2026-06-30.md).
 
 ## 1. Problem Statement
 

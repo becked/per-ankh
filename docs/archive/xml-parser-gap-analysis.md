@@ -1,6 +1,6 @@
 # XML Parser Gap Analysis
 
-> **⚠️ Partially stale (as of 2026-06-30).** The element/attribute/version **catalog** is accurate. The “Currently Parsed / Not Parsed / Coverage %” columns describe the retired DuckDB schema and do not reflect the current TypeScript parser under `src/lib/parser/`. See `docs/doc-audit-2026-06-30.md`.
+> **⚠️ Historical — archived 2026-12-19.** A 2025 gap analysis of what the DuckDB pipeline did not parse. Its parsed and not-parsed columns describe the retired schema. Its version table is unreliable: several attributes it marks as added in 2025 appear in much older saves. Superseded by `docs/save-file-format.md` and the parser under `src/lib/parser/`.
 
 **Generated:** 2025-12-06
 **Save Files Analyzed:** 2022-01 (v1.0.56632) through 2025-08 (v1.0.79004)

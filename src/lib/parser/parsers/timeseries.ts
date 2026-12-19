@@ -165,8 +165,8 @@ export function parseYieldRateHistory(
 }
 
 // ---------- Player-level: yield totals ----------
-// Available in game version 1.0.81366+ (January 2026). Older saves silently
-// produce zero rows — absence is not an error.
+// Written from a build after 1.0.81098 and no later than 1.0.81366. Older
+// saves silently produce zero rows — absence is not an error.
 
 export function parseYieldTotalHistory(
 	root: Record<string, unknown>,

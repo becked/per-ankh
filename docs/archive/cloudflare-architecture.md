@@ -1,6 +1,6 @@
 # Cloudflare Infrastructure Architecture
 
-> **⚠️ Historical — archived 2026-06-30.** Describes the pre-rewrite Tauri/desktop architecture. Superseded by `CLAUDE.md` + `docs/c4-model.html` (current architecture); `cloud/src/share-legacy.ts` (surviving legacy-share endpoints). Audit: [`doc-audit-2026-06-30`](../doc-audit-2026-06-30.md).
+> **⚠️ Historical — archived 2026-06-30.** Describes the pre-rewrite Tauri/desktop architecture. Superseded by `CLAUDE.md` and `docs/api-reference.md`. Migration 0042 removed the legacy share endpoints. Audit: [`doc-audit-2026-06-30`](./doc-audit-2026-06-30.md).
 
 ## System Overview
 

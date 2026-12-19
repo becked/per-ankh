@@ -1,5 +1,7 @@
 # Building Per-Ankh for Speed
 
+> **⚠️ Historical — archived 2026-12-19.** A June 2026 write-up of the app's performance choices. Several specifics no longer match the code, including how R2 objects are encoded and how ECharts loads. Its rejected architectures moved to `docs/cloud-deploy-plan.md` §7.
+
 *How we made a save-file analyzer feel instant — June 2026*
 
 [Per-Ankh](https://per-ankh.app) parses Old World save files and turns them into

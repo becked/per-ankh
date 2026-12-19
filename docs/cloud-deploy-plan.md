@@ -1,18 +1,13 @@
 # Per-Ankh Cloud Deploy Plan
 
-> **Status (2026-05-16):** Cloud rewrite is shipped and live at https://per-ankh.app. §3 (Cloudflare provisioning) and §4 (Deploy steps) are historical — kept for reference and for future re-deploy runbook use. §6 (First-week monitoring), §7 (Explicitly NOT doing), §8 (Parked follow-ups) are still applicable.
+> **Status:** The cloud rewrite is live at https://per-ankh.app. Day-to-day deploy is `./per-ankh prod deploy` (preflight → changelog → migrate → worker → frontend → smoke), and the `deploy` skill is its runbook. Preflight (`./per-ankh prod preflight`) covers lint, typecheck, format, npm audit, secret-leak scanning, `[vars]` vs `secrets` hygiene, and required-secret presence.
 >
-> Day-to-day deploy is now `./per-ankh prod deploy` (preflight → migrate → worker → frontend → smoke). Preflight (`./per-ankh prod preflight`) covers lint, typecheck, format, npm audit, secret-leak scanning, `[vars]` vs `secrets` hygiene, and required-secret presence. Most §3 setup steps are one-time and won't need redoing; §4 step ordering still applies if cutover ever needs to be repeated.
+> The May 2026 cutover record is in [`archive/cloud-deploy-cutover.md`](./archive/cloud-deploy-cutover.md): §1's cutover notes, §2, §3.1, §3.4, §3.5, §3.8, §4 and the cutover-era items of §7. Those sections keep their numbers here as one-line pointers.
 
-Forward-only checklist for getting the cloud rewrite deployed to https://per-ankh.app. Replaces the active
-parts of [`cloud-productionization-plan.md`](./cloud-productionization-plan.md);
-the old doc stays as historical context.
+The provisioning, smoke-test, monitoring and staging reference for https://per-ankh.app.
 
 ## 1. Status
 
-- Tauri is gone. v0.2.0 GitHub Release is the desktop-final artifact.
-- Cloud Worker is feature-complete (auth, upload, games, dashboard, sharing,
-  reparse, downloads, observability, audit log, CSP reporting).
 - Sign-up is open to anyone who completes Discord OAuth — there is no
   invite-code or allowlist gate on account creation. (A shared `INVITE_CODE`
   passphrase gated sign-up before launch and was removed at release.) Abuse is
@@ -34,24 +29,12 @@ the old doc stays as historical context.
   signed in yet get pinned on their first OAuth callback. (The feature
   originally 404-gated every endpoint behind this allowlist; it was opened
   to the public in `5e19cb4`.)
-- Legacy `/v1/share/*` endpoints stayed live on the API Worker through
-  the cutover (desktop v0.2.0 minted share URLs against it). At cutover,
-  deploy moved `per-ankh.app` from the Pages project to the new SSR
-  Worker, reattached the legacy SPA to `legacy.per-ankh.app`, and added a
-  `/share/*` 302 from `per-ankh.app` to `legacy.per-ankh.app` (see §3.8 +
-  §4 step 5). **All of this has since been retired** — the endpoints, the
-  `web/` SPA, and the redirect are gone; `per-ankh.app/share/[id]` now
-  serves a static "link retired" page. §3.8 and §4 below are kept as the
-  historical cutover record.
 
-Real test users arrived with the next feature, providing live feedback;
-that's why this plan deliberately skipped formal bake stages.
+Archived: the cutover-era status notes are in [`archive/cloud-deploy-cutover.md`](./archive/cloud-deploy-cutover.md), the May 2026 cutover record.
 
 ## 2. UI polish backlog (deploy-blocking)
 
-Fill in as items surface. Empty this list before running §4.
-
-- [ ] _(add items here)_
+Archived: §2 is in [`archive/cloud-deploy-cutover.md`](./archive/cloud-deploy-cutover.md), the May 2026 cutover record.
 
 ## 3. Cloudflare provisioning checklist
 
@@ -61,15 +44,7 @@ One-time setup. Everything below blocked the original deploy.
 
 ### 3.1. Sessions KV namespace
 
-`cloud/wrangler.toml` now has real `SESSIONS_KV` namespace IDs — this one-time step is done (it originally shipped `REPLACE_WITH_PROD_KV_ID` placeholders).
-
-```bash
-cd cloud
-npx wrangler kv namespace create SESSIONS_KV
-npx wrangler kv namespace create SESSIONS_KV --preview
-```
-
-Paste the returned `id` and `preview_id` into `cloud/wrangler.toml`.
+Archived: §3.1 is in [`archive/cloud-deploy-cutover.md`](./archive/cloud-deploy-cutover.md), the May 2026 cutover record.
 
 ### 3.2. Worker secrets
 
@@ -83,12 +58,7 @@ npx wrangler secret put CLOUDFLARE_PURGE_TOKEN  # Cache Purge token, per-ankh.ap
 
 **`CLOUDFLARE_PURGE_TOKEN`** is a Cloudflare API token scoped to the `per-ankh.app` zone with **Zone → Cache Purge → Purge**. One token covers both image hostnames, because purge permissions are zone-scoped. It is what clears a deleted or hidden screenshot from the edge: those objects are public, served from an R2 custom domain with a 30-day Edge TTL, and no Worker sits in the image path, so there is no per-request gate to re-evaluate and purge-by-URL is the only invalidation there is (issue #289). It pairs with the `CLOUDFLARE_ZONE_ID` var, which is already committed in both `wrangler.toml` blocks — one zone covers both image hostnames, so there is nothing to paste and nothing that differs per environment. With the token missing, a delete still removes the row and the object and logs `screenshot_purge_unconfigured`, and the image keeps being served until the Edge TTL expires.
 
-**`SSR_TRUSTED_KEY` goes on both Workers, with the same value.** It's what lets
-the API believe the visitor address the frontend forwards on
-server-rendered requests; without it every SSR visitor is counted into one
-bucket and a single crawler can spend the whole site's per-IP budget
-(`adoptTrustedFrontend` in `cloud/src/util.ts`, and the 2026-08-05 outage in
-`docs/cloudflare-waf.md`).
+**`SSR_TRUSTED_KEY` goes on both Workers, with the same value.** It's what lets the API believe the visitor address the frontend forwards on server-rendered requests; without it every SSR visitor is counted into one bucket and a single crawler can spend the whole site's per-IP budget (`adoptTrustedFrontend` in `cloud/src/util.ts`, and the 2026-08-05 outage in `docs/cloudflare-waf.md`).
 
 ```bash
 # Generate one value and give it to both:
@@ -98,27 +68,16 @@ openssl rand -base64 32
 npx wrangler secret put SSR_TRUSTED_KEY                 # frontend Worker (repo root)
 ```
 
+Not in the preflight's **required** list, because unset is a working state — both sides check it, so forwarding stays off until both have it and the two Workers can be deployed in either order.
+
+It is checked, though. Leaving it unset costs nothing at deploy time and everything at runtime, silently: `ssr_forward_rejected` means a key was presented and didn't match (a half-finished rotation), and a Worker with no key at all has nothing to reject, so it says nothing. The `secrets.ssr_trust` preflight check stands in for that missing signal — it lists the secrets on both Workers and **warns** when neither has the key, **fails non-blockingly** when only one does. Neither state stops a deploy; both are printed, so the deploy window can't quietly become permanent. The runtime confirmation is still the counters — a Cloudflare egress address at the top of the per-IP bucket query in `docs/cloudflare-waf.md` means SSR traffic is pooling again.
+
 **`ADMIN_CLI_TOKEN`** is optional, and only the headless corpus sweeps want it: `./per-ankh admin reparse-all` and `./per-ankh admin reindex-all`. The first parses each save locally and posts the result to `POST /v1/admin/games/:user_id/reparse-upload`; the second posts each game id to `POST /v1/admin/games/:id/reindex`. Neither has a session to present, so those two endpoints also accept this as a bearer token (`siteAdminActor`, `cloud/src/admin.ts`). It opens nothing else: every other `/v1/admin/*` route stays session-only and answers `404` to the token. No preflight requires it, because unset is a working state — the two endpoints are then reachable only by a logged-in admin, which is how they worked before the sweeps existed, and the symptom of a missing secret is the CLI refusing with a message rather than anything silent. It needs `ADMIN_DISCORD_ID` set in the same environment, and that Discord account to have signed in at least once: the admin's `user_id` is resolved from it for the `admin_reimport` and `admin_reindex` audit rows, and the request is refused if there is no such user.
 
 ```bash
 openssl rand -base64 32
 (cd cloud && npx wrangler secret put ADMIN_CLI_TOKEN)
 ```
-
-Not in the preflight's **required** list, because unset is a working state —
-both sides check it, so forwarding stays off until both have it and the two
-Workers can be deployed in either order.
-
-It is checked, though. Leaving it unset costs nothing at deploy time and
-everything at runtime, silently: `ssr_forward_rejected` means a key was
-presented and didn't match (a half-finished rotation), and a Worker with no key
-at all has nothing to reject, so it says nothing. The `secrets.ssr_trust`
-preflight check stands in for that missing signal — it lists the secrets on
-both Workers and **warns** when neither has the key, **fails non-blockingly**
-when only one does. Neither state stops a deploy; both are printed, so the
-deploy window can't quietly become permanent. The runtime confirmation is still
-the counters — a Cloudflare egress address at the top of the per-IP bucket
-query in `docs/cloudflare-waf.md` means SSR traffic is pooling again.
 
 ### 3.3. Discord OAuth app
 
@@ -127,141 +86,15 @@ developer portal for client `1500901451034263604`
 (`https://per-ankh.app/auth/callback` + `http://localhost:1420/auth/callback`).
 Nothing to do — just spot-check the portal still lists both before deploy.
 
-Background, in case it ever needs revisiting: the redirect URI is supplied
-by the frontend at request time (`cloud/src/auth.ts:164`), and Discord
-rejects URIs not on its allowlist.
+Background, in case it ever needs revisiting: the redirect URI is supplied by the frontend at request time (`handleDiscordStart` in `cloud/src/auth.ts`), and Discord rejects URIs not on its allowlist.
 
 ### 3.4. Content-hashed atlas + sprite paths
 
-> **Status: implemented in `373ce65`.** Manifests live at `src/lib/generated/{atlas-manifest,sprite-manifest,tech-names}.ts`; `_headers` at repo root sets `Cache-Control: immutable, max-age=1y` on `/atlases/*` and `/sprites/*`. See `CLAUDE.md` § "Content-hashed paths" for the live pipeline.
-
-The 26 MB of atlases (~6 MB hit on every first paint of `/games/[id]`) need
-aggressive caching, but Pinacotheca iteration means re-bakes happen
-routinely and atlas content does change. In-place updates with
-`Cache-Control: immutable` would leave returning browsers serving stale
-images for up to a year — `immutable` tells the browser to never even
-revalidate. The fix is content-addressable URLs: hash each baked file by
-its content, embed the hash in the filename, and serve those paths with
-`immutable, max-age=1y`. Re-bakes that change content produce new URLs;
-re-bakes that produce identical bytes reuse old URLs (cache hit).
-
-This is the standard pattern Vite/SvelteKit already uses for `_app/immutable/*`
-— we're extending it to `static/atlases/*` and `static/sprites/*`, which
-Vite leaves alone today.
-
-**Bake-script change.** Each `scripts/bake-*.ts` writes its outputs as
-`<name>.<sha256-prefix>.webp` (e.g. `terrain-3d.a1b2c3d4.webp`), where the
-hash prefix is the first 8 chars of the sha256 of the file contents. After
-all bakes complete, emit a single manifest at
-`src/lib/generated/atlas-manifest.ts` exporting a typed map of logical
-name → hashed path. Pattern is the same as `scripts/bake-crests.ts`
-generating `src/lib/generated/crests.ts` (per `CLAUDE.md`'s asset-bake
-section). Wire the manifest write into `npm run bake:all` so it always
-runs after every individual bake step — no separate command to remember.
-
-Sketch of the manifest shape:
-
-```typescript
-// src/lib/generated/atlas-manifest.ts (generated; do not edit)
-export const ATLAS_MANIFEST = {
-	"terrain-3d.webp": "/atlases/terrain-3d.a1b2c3d4.webp",
-	"improvements-base.webp": "/atlases/improvements-base.e5f6g7h8.webp",
-	"improvements-urban-AKSUM.webp":
-		"/atlases/improvements-urban-AKSUM.i9j0k1l2.webp",
-	// ...
-} as const;
-```
-
-**Frontend change.** Three sites reference these paths today, all need to
-move to manifest lookups:
-
-1. `src/lib/SpriteMap.svelte:33-38` — atlas `.webp` URLs built from
-   `ATLAS_BASE` + hardcoded names:
-
-   ```typescript
-   import { ATLAS_MANIFEST } from "$lib/generated/atlas-manifest";
-
-   const TERRAIN_3D_ATLAS_URL = ATLAS_MANIFEST["terrain-3d.webp"];
-   const IMPROVEMENTS_BASE_ATLAS_URL = ATLAS_MANIFEST["improvements-base.webp"];
-   // ...
-   const urbanAtlasUrl = (family: string) =>
-   	ATLAS_MANIFEST[`improvements-urban-${family}.webp`];
-   ```
-
-2. `src/lib/SpriteMap.svelte:534` — `fetch(\`/atlases/${name}.json\`)`for
-per-atlas cell-coordinate sidecars. The`.json`and`.webp` for the same
-   atlas must share a hash so the pair stays in sync; the bake script
-   should derive one hash per logical atlas (e.g. from the source PNG) and
-   apply it to both files.
-3. `src/lib/game-detail/helpers.ts:394,399,401` — constructs `/sprites/...`
-   URLs by convention (`/sprites/crests/CREST_${enumValue}.png`,
-   `/sprites/${category}/${filename}.png`). For hashed sprite filenames,
-   helpers.ts needs to read from a sprite manifest (same generated-file
-   pattern as atlases) instead of building URLs by convention.
-
-Also: `src/lib/SpriteMap.svelte:30-32` has a stale comment about a planned
-R2 migration — drop or update it as part of this change.
-
-A grep for `/atlases/` and `/sprites/` across `src/` confirms these are the
-only sites; rerun before merging in case anything new lands.
-
-**Cache headers.** With content-hashed paths in place, create `_headers` at
-the **repo root** (not in `static/`):
-
-```
-/atlases/*
-  Cache-Control: public, max-age=31536000, immutable
-
-/sprites/*
-  Cache-Control: public, max-age=31536000, immutable
-```
-
-`immutable` is now correct because the URL itself is the version key.
-
-`_headers` is natively supported by Workers Static Assets (which is what
-adapter-cloudflare 7.x deploys to). Per the SvelteKit adapter docs, the
-file goes at the project root; the adapter copies it into the deployed
-asset bundle. The rules apply only to static asset responses (not SSR
-output), which is exactly what we want — atlases and sprites bypass the
-Worker entirely. Verify after first deploy with
-`curl -I https://per-ankh.app/atlases/<some-hashed-name>.webp` to confirm
-the `Cache-Control` header round-trips.
+Archived: §3.4 is in [`archive/cloud-deploy-cutover.md`](./archive/cloud-deploy-cutover.md), the May 2026 cutover record.
 
 ### 3.5. Root `wrangler.toml` for the SvelteKit Worker
 
-`@sveltejs/adapter-cloudflare` 7.x outputs to `.svelte-kit/cloudflare/`
-and is deployed via `wrangler deploy` from the repo root. There's no
-root-level `wrangler.toml` today — add one with:
-
-- `name = "per-ankh-frontend"` — distinct from the API Worker
-  (`per-ankh-share-api`) and from the existing Pages project (`per-ankh`,
-  see §3.8).
-- `main = ".svelte-kit/cloudflare/_worker.js"` — verified against a
-  current `npm run build` output.
-- `compatibility_date = "2024-12-01"` to match the API Worker.
-- **No** `compatibility_flags = ["nodejs_als"]`. That flag is
-  API-Worker-specific (it backs `cloud/src/log.ts`'s AsyncLocalStorage).
-  The SSR Worker uses only Web APIs — verified by grep, no `node:`
-  imports in `src/`.
-- `routes = [{ pattern = "per-ankh.app", custom_domain = true }]`.
-- `[assets]` block with BOTH keys — the adapter's
-  `validate_worker_settings`
-  (`node_modules/@sveltejs/adapter-cloudflare/utils.js:22`) hard-requires
-  `binding` whenever `main` is set, and `directory` whenever either is set:
-
-  ```toml
-  [assets]
-  directory = ".svelte-kit/cloudflare"
-  binding = "ASSETS"
-  ```
-
-- Do **not** set `assets.not_found_handling`. The default (fall through
-  to the SSR Worker) is what we want; `404-page` /
-  `single-page-application` would short-circuit dynamic routes.
-
-The adapter auto-emits `.svelte-kit/cloudflare/.assetsignore` listing
-`_worker.js`, `_routes.json`, `_headers`, `_redirects` so they're not
-uploaded as static assets — nothing to configure for that.
+Archived: §3.5 is in [`archive/cloud-deploy-cutover.md`](./archive/cloud-deploy-cutover.md), the May 2026 cutover record.
 
 ### 3.6. Build-time env vars
 
@@ -321,65 +154,7 @@ The dashboard values are not recorded here yet. Record them when they are set, s
 
 ### 3.8. Pages → SSR Worker domain swap + `/share/*` redirect
 
-Today, `per-ankh.app` is the custom domain on the Pages project named
-`per-ankh` (which serves the legacy `web/` static SPA, including
-`/share/[id]` via SPA routing). The Pages project also has its own
-auto-assigned hostname `per-ankh-web.pages.dev`, which keeps working
-regardless of the custom domain.
-
-A single Cloudflare hostname can be either a Pages custom domain or a
-Worker custom domain — not both. Cutover swaps `per-ankh.app` from Pages
-to the new SSR Worker. The legacy SPA stays alive on a dedicated
-subdomain `legacy.per-ankh.app`, and the SSR Worker 302-redirects
-`/share/*` there so old share URLs keep resolving.
-
-302 (not 301) because the plan is to eventually fold `/share/*` back into
-the new app. Browsers cache 301s aggressively — sometimes indefinitely —
-so a 301 would force users to clear cache once the new in-app handler
-lands. A 302 keeps that path open at no cost (these URLs aren't crawled,
-so there's no SEO upside to 301 either way).
-
-**Attach `legacy.per-ankh.app` to the Pages project.** Cloudflare
-dashboard → Workers & Pages → Pages project `per-ankh` → Custom domains
-→ add `legacy.per-ankh.app`. The `per-ankh.app` zone is already on
-Cloudflare, so DNS is provisioned automatically. Do this well before
-cutover (gives DNS time to propagate) and verify with
-`curl -I https://legacy.per-ankh.app/` that it serves the legacy SPA.
-
-**Code change (lands in the SSR Worker before deploy).** Add a `/share/*`
-handler high in `src/hooks.server.ts` so it short-circuits before any
-SvelteKit routing:
-
-```typescript
-// In src/hooks.server.ts handle()
-if (event.url.pathname.startsWith("/share/")) {
-	const id = event.url.pathname.slice("/share/".length);
-	return Response.redirect(`https://legacy.per-ankh.app/share/${id}`, 302);
-}
-```
-
-Verify with `curl -I https://per-ankh.app/share/test` after deploy: expect
-`HTTP/2 302` with `location: https://legacy.per-ankh.app/share/test`.
-
-The actual `per-ankh.app` domain detach + reattach is a §4 step (it has
-to happen at cutover, between Pages serving the old SPA and the new
-Worker serving the new app).
-
-**Why redirect instead of bundling web/ into the new Worker.** web/'s
-adapter-static SPA assumes it's mounted at the root (`_app/immutable/...`
-paths are absolute). Path-prefixing the SPA into a subdirectory would
-need either a base-path config in `web/svelte.config.js` and a re-deploy,
-or asset-tree restructuring at copy time. Both are more work than a
-302 redirect, and we want to fold `/share/*` into the new app properly
-anyway — the redirect is a temporary bridge, not a permanent home.
-
-**Legacy share creation stays enabled.** Desktop users on v0.2.0 still
-POST to `/v1/share/*` on the API Worker to mint new share IDs. The
-desktop app writes those URLs as `https://per-ankh.app/share/[id]`, so
-post-cutover they hit the new SSR Worker, get 302'd to
-`legacy.per-ankh.app`, and resolve normally. No changes to `/v1/share/*`
-on the API Worker — endpoints stay live until the desktop installed base
-has migrated.
+Archived: §3.8 is in [`archive/cloud-deploy-cutover.md`](./archive/cloud-deploy-cutover.md), the May 2026 cutover record.
 
 ### 3.9. Security-events drain database (issue #71)
 
@@ -421,10 +196,7 @@ step rather than a change to the safety-critical deploy pipeline (which targets
 - `./per-ankh backup` and `staging reclone` ignore `SECURITY_DB` (they hardcode
   the share DB). Fine: the table is Skiff-drained and age-pruned, not a
   source of truth.
-- Retention is a nightly age-out sweep (`sweepSecurityEvents`, 30-day floor) on
-  the existing cron. Staging is opted out of the cron (`crons = []`), so staging
-  rows don't auto-prune — fine (low volume, disposable, recloned). Skiff's
-  credential stays read-only; deletion is ours, never the drain's.
+- Retention is a nightly age-out sweep (`sweepSecurityEvents`, 30-day floor) on the existing cron. Staging has its own cron list (`[env.staging.triggers]` in `cloud/wrangler.toml`), and that list leaves out the retention cron (`RETENTION_CRON`), so staging rows don't auto-prune — fine (low volume, disposable, recloned). Skiff's credential stays read-only; deletion is ours, never the drain's.
 
 ### 3.10. D1 read replication on `SHARE_DB` (issue #149)
 
@@ -449,73 +221,7 @@ Verify on a deployed environment: `D1Result.meta` carries `served_by_region` and
 
 ## 4. Deploy
 
-> **Status: completed; now automated.** The first deploy ran via these manual steps at cutover. Day-to-day deploys now run through `./per-ankh prod deploy` (see top-of-file status banner). Steps below are kept for re-deploy runbook reference.
-
-In order:
-
-1. **Merge `cloud-rewrite` to `main`.** Use merge-commit or rebase-and-merge,
-   not squash — the per-feature commit history is useful for future bisects
-   especially around the TS parser port.
-2. **Rehearse D1 migrations on a throwaway DB.** Forward-only migrations +
-   prod data is a one-shot. From a clean checkout of `main`:
-   ```bash
-   npx wrangler d1 create per-ankh-rehearsal
-   # paste the returned id into a temporary wrangler.toml override, then:
-   cd cloud && npx wrangler d1 migrations apply per-ankh-rehearsal --remote
-   # confirm 0001..0005 land cleanly, then:
-   npx wrangler d1 delete per-ankh-rehearsal
-   ```
-3. **Apply migrations to prod D1.**
-   ```bash
-   cd cloud && npm run migrate:remote
-   ```
-   After this lands, **if migration `0012_tournament_beta_users.sql` was
-   in the batch**, grant yourself the tournament create-allowlist so you
-   can create tournaments (it gates creation only — browsing, signup, and
-   admin actions are public):
-   ```bash
-   ./per-ankh admin tournament beta-grant <your-discord-id> --note "self"
-   ./per-ankh admin tournament beta-list
-   ```
-4. **Deploy the API Worker.**
-   ```bash
-   cd cloud && npx wrangler deploy
-   ```
-5. **Detach `per-ankh.app` from the Pages project.** Cloudflare dashboard
-   → Workers & Pages → Pages project `per-ankh` → Custom domains → remove
-   `per-ankh.app`. Leave `legacy.per-ankh.app` (attached in §3.8) and the
-   auto-assigned `per-ankh-web.pages.dev` in place — both keep the legacy
-   SPA reachable, and `legacy.per-ankh.app` is what the §3.8 redirect
-   targets. Do not delete the Pages project itself. Brief window between
-   this step and step 6 where `per-ankh.app` returns a Cloudflare error;
-   acceptable for a pre-announce cutover.
-6. **Deploy the frontend Worker.** From the repo root:
-   ```bash
-   npm run build
-   npx wrangler deploy
-   ```
-   The `routes` block in the new wrangler.toml attaches `per-ankh.app` as
-   a custom domain on this Worker as part of the deploy. If the attach
-   fails because the Pages detach hasn't fully propagated, wait 30s and
-   retry the deploy.
-7. **Verify custom domains resolve.** `curl -I https://per-ankh.app/`
-   should return the new SSR Worker's response (look for SvelteKit-style
-   `link: </_app/...>` modulepreload headers from the new build, distinct
-   from the current Pages headers). `curl -I https://per-ankh.app/share/test`
-   should return `302` with `location: https://legacy.per-ankh.app/share/test`.
-   `curl -I https://legacy.per-ankh.app/` should still serve the legacy
-   SPA. `curl -s -o /dev/null -w '%{http_code}\n'
-   https://api.per-ankh.app/v1/stats` should print `401`.
-
-   Two things about that last one. **Not `-I`:** that sends HEAD, and
-   `dispatch` (`cloud/src/index.ts`) matches methods exactly against a
-   GET-only route, so a HEAD 404s no matter how healthy the Worker is.
-   **Not `200`:** `/v1/stats` requires a session, so an unauthenticated
-   probe is *supposed* to be refused. What this step checks is that
-   `api.per-ankh.app` reaches the Worker at all, and a `401` from the
-   handler proves that exactly as well as a `200` would — where a DNS,
-   cert, or route-attach failure gives neither.
-8. **Run §5 smoke test against prod.** Do not announce until it passes.
+Archived: §4 is in [`archive/cloud-deploy-cutover.md`](./archive/cloud-deploy-cutover.md), the May 2026 cutover record.
 
 ## 5. Smoke test
 
@@ -524,9 +230,7 @@ In order:
 Against the live `https://per-ankh.app`. Run in this order:
 
 1. Anonymous load of `/` — 200, no console errors.
-2. `/login` → Discord OAuth → callback → `/dashboard`. Verifies the
-   allowlisted Discord ID logs in (and that any other ID is rejected with
-   a clean error, not a 500).
+2. Sign in with the header's Discord button → Discord OAuth → `/auth/callback` → back on the page sign-in started from. Verifies that a Discord account can sign in.
 3. Upload one save via `/upload` — appears in `/games`.
 4. Toggle public on that game, then load `/games/[id]` in a logged-out
    browser. Confirms anonymous read path works and PII is stripped.
@@ -568,9 +272,7 @@ feature surfaces real query patterns.
   the check stays honest about "is the site reachable" instead of flapping
   on a storage blip. Anything else chosen later needs those same four
   properties.
-- **Audit-log spot check** at the end of week one. Grep `audit_events`
-  for unexpected patterns (mass deletes, high-frequency reimports,
-  PATCHes from unfamiliar IPs).
+- **Audit-log spot check** at the end of week one. Query the `events` table for unexpected patterns (mass deletes, high-frequency reimports, PATCHes from unfamiliar IPs).
 
 SLOs and dashboards explicitly deferred until usage patterns emerge with
 the next feature.
@@ -778,20 +480,12 @@ Neither block can be confirmed from this repo — both are platform behavior on 
 
 So future-Claude doesn't try to reintroduce these.
 
-- **Bake stages.** No solo bake, no cohort bake, no ≥50 uploads / ≥5 users
-  / ≥7 days criteria, no parser-version freeze. Real test users arrive
-  with the next feature, which is the right time to find and fix issues.
-- **Atlas migration to R2.** Old plan §6. Content-hashed paths under
-  `static/` (§3.4) give us the same versioning + cache-bust win that R2
-  versioning would have, without new infra. R2 was also hedging against
-  an SSR Worker CPU cost that doesn't apply to static assets served via
-  the adapter-cloudflare static asset handler.
-- **Conservative-then-tuned rate limits.** Spec values stay; we don't have
-  the abuse-rate signal to justify halving them. Tighten reactively if
-  needed.
-- **Desktop preservation work.** Done — v0.2.0 GitHub Release is the
-  desktop-final artifact. No new tag, no new binaries.
-- **Tauri sweep PRs (F1/F2).** Done — see commits 27427db, f97c09a, b4f279b.
+- **Atlas migration to R2.** Content-hashed paths under `static/` ("Content-hashed paths" in `.claude/skills/bake/SKILL.md`) give us the same versioning + cache-bust win that R2 versioning would have, without new infra. R2 was also hedging against an SSR Worker CPU cost that doesn't apply to static assets served via the adapter-cloudflare static asset handler.
+- **A local-first client database.** The game corpus is unbounded, so the browser cannot mirror it.
+- **A service worker or offline mode.** Per-Ankh is a read-mostly analysis tool. Offline editing has no use case, and a precache manifest would be maintenance with no felt benefit.
+- **Real-time sync (WebSockets or SSE).** Nothing in the model needs sub-second collaborative updates.
+
+Archived: the cutover-era items (bake stages, conservative-then-tuned rate limits, desktop preservation, the Tauri sweep) are in [`archive/cloud-deploy-cutover.md`](./archive/cloud-deploy-cutover.md), the May 2026 cutover record.
 
 ## 8. Parked follow-ups
 
@@ -806,22 +500,25 @@ Ship after deploy when there's a reason to. None block launch.
 
 ## 9. Staging environment (issue #41)
 
-A parallel deployment — `staging.per-ankh.app` (frontend) + `api-staging.per-ankh.app` (API) — defined by the `[env.staging]` blocks in both wrangler.tomls, with fully separate D1/KV/R2 and a separate Discord OAuth app. Deploys run through `./per-ankh staging <preflight|deploy|migrate|smoke|status>` (same pipeline as `prod`, minus the changelog/version/tag step). The `secrets.parity` preflight check enforces that `[env.staging.vars]` and the staging binding names stay in lockstep with the top level, because wrangler does not inherit either into named envs.
+A parallel deployment — `staging.per-ankh.app` (frontend) + `api-staging.per-ankh.app` (API) — defined by the `[env.staging]` blocks in both wrangler.tomls, with fully separate D1/KV/R2 and a separate Discord OAuth app. Deploys run through `./per-ankh staging <preflight|deploy|migrate|smoke|status|reclone>` (same pipeline as `prod`, minus the changelog/version/tag step). The `secrets.parity` preflight check enforces that `[env.staging.vars]` and the staging binding names stay in lockstep with the top level, because wrangler does not inherit either into named envs.
 
 ### 9.1 One-time provisioning (operator)
 
 All commands from `cloud/` unless noted. Each authenticates via `wrangler login` (1Password-gated on the dev machine).
 
-1. **Create the staging resources**, then paste the returned IDs over the `__STAGING_*__` placeholders in `cloud/wrangler.toml`:
+1. **Create the staging resources**, then put the returned IDs into the `[env.staging]` bindings in `cloud/wrangler.toml`:
 
    ```bash
    npx wrangler d1 create per-ankh-share-index-staging
    npx wrangler kv namespace create SESSIONS_KV --env staging
    npx wrangler kv namespace create SESSIONS_KV --env staging --preview
    npx wrangler r2 bucket create per-ankh-shares-staging
+   npx wrangler r2 bucket create per-ankh-screenshots-staging
    ```
 
-2. **Register the staging Discord application** at <https://discord.com/developers/applications> with OAuth2 redirect `https://staging.per-ankh.app/auth/callback`. Paste its client ID over `__STAGING_DISCORD_CLIENT_ID__` in `[env.staging.vars]`, then:
+   Attach `img.staging.per-ankh.app`, the staging `SCREENSHOT_BASE_URL`, to the screenshots bucket as an R2 custom domain. The security-events database is §3.9. Workers AI needs no resource, because it is account-level. The `[env.staging.ai]` binding must still be declared, because wrangler does not inherit bindings into named envs.
+
+2. **Register the staging Discord application** at <https://discord.com/developers/applications> with OAuth2 redirect `https://staging.per-ankh.app/auth/callback`. Put its client ID in `DISCORD_CLIENT_ID` in `[env.staging.vars]`, then:
 
    ```bash
    npx wrangler secret put DISCORD_CLIENT_SECRET --env staging
@@ -861,12 +558,11 @@ All commands from `cloud/` unless noted. Each authenticates via `wrangler login`
 - **Custom domains:** wrangler attaches `staging.per-ankh.app` / `api-staging.per-ankh.app` and creates DNS automatically on first deploy, same as prod (§3.8).
 - **Session cookies:** both envs set `Domain=per-ankh.app` (sibling subdomains' only shared ancestor), so the cookie *name* is per-env (`SESSION_COOKIE_NAME` var: `session` / `session_staging`) — a staging login would otherwise clobber the prod session in the same browser.
 - **Frontend builds:** `./per-ankh staging deploy` injects `VITE_API_URL` / `VITE_PUBLIC_ORIGIN`; CSP `connect-src` and the report endpoints follow `VITE_API_URL` via the SSR-time rewrite in `src/hooks.server.ts`. A bare `npm run build` stays a correct prod build.
-- **No staging legacy viewer:** `web/` is frozen and prod-only; staging smoke has no legacy probe.
 - **routes inheritance footgun:** wrangler *does* inherit `routes` into named envs — never delete the `routes` line from an `[env.staging]` block, or a staging deploy will attach the prod custom domain (the toml comments call this out).
 
 ### 9.3 Recloning staging from prod (issue #64)
 
-`./per-ankh staging reclone` destroys all staging data and replaces it with production's: D1 via a fresh `./per-ankh backup` export imported over a dropped schema, R2 via `rclone sync` (staging-only objects are deleted). The import file is re-emitted in FK dependency order first — wrangler's raw dump orders tables by creation, and the schema's forward FK reference (`games` → `collections`) makes it unreplayable under D1's FK enforcement. Staging data is **disposable by design** — never curate it, re-clone it. KV is never synced: sessions and OAuth state are per-environment, and a stale staging session 401s and clears itself on the next request (log in again).
+`./per-ankh staging reclone` destroys all staging data and replaces it with production's: D1 via a fresh `./per-ankh backup` export imported over a dropped schema, R2 via `rclone sync` of the shares bucket (staging-only objects are deleted). The import file is re-emitted in FK dependency order first — wrangler's raw dump orders tables by creation, and the schema's forward FK reference (`games` → `collections`) makes it unreplayable under D1's FK enforcement. Staging data is **disposable by design** — never curate it, re-clone it. KV is never synced: sessions and OAuth state are per-environment, and a stale staging session 401s and clears itself on the next request (log in again). The screenshots bucket is never synced either. Recloned screenshot and guide image rows therefore name objects that `per-ankh-screenshots-staging` does not have.
 
 The migration-rehearsal ordering is the point. The dump carries prod's `d1_migrations` bookkeeping, so right after a reclone, staging reports exactly the migrations prod hasn't applied yet — `./per-ankh staging migrate` (or `staging deploy`) then rehearses them against real-shaped data. When a rehearsal fails, fix the migration and re-run cheaply against the same artifact instead of re-exporting:
 
@@ -893,4 +589,4 @@ R2_STAGING_RW_SECRET_ACCESS_KEY=<staging read-write token secret>
 
 The command synthesizes both rclone remotes from env vars — no rclone config file. Missing credentials fail the reclone preflight (listing the keys) before anything is touched.
 
-**PII / lifecycle.** A reclone copies production user data (Discord ids, usernames, game blobs) into staging — a copy that `nuke-user` and any future account-deletion path don't know about. The policy that makes this acceptable: staging is disposable and periodically re-cloned, never curated, so prod deletions propagate at the next reclone. The legacy share viewer is prod-only and unaffected.
+**PII / lifecycle.** A reclone copies production user data (Discord ids, usernames, game blobs) into staging — a copy that `nuke-user` and any future account-deletion path don't know about. The policy that makes this acceptable: staging is disposable and periodically re-cloned, never curated, so prod deletions propagate at the next reclone.

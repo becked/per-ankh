@@ -3,7 +3,7 @@
 -- legacy share events and the new cloud audit log (single source of truth,
 -- since the share feature is being decommissioned with Tauri).
 --
--- Spec reference: docs/cloud-rewrite-spec.md §3 (D1 Schema), §5 (auth users).
+-- Spec reference: docs/archive/cloud-rewrite-spec.md §3 (D1 Schema), §5 (auth users).
 
 -- ============================================================
 -- USERS

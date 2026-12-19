@@ -10,7 +10,7 @@
 //   3. MatchMetadata + WinnerInfo (the envelope-level metadata).
 //   4. The FullGameData envelope itself (spec §3).
 //
-// References: docs/cloud-rewrite-spec.md §3 ("Data Model" / "R2 Blob Schema").
+// References: docs/archive/cloud-rewrite-spec.md §3 ("Data Model" / "R2 Blob Schema").
 
 // ---------- Re-exported wire types (existing SharedGameData fields) ----------
 

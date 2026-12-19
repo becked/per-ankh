@@ -1,5 +1,7 @@
 # owreference — data extraction pipeline
 
+> **⚠️ Historical — archived 2026-12-19.** Describes the alcaras/owreference Python and Astro pipeline as of 2026-05-30. Per-Ankh does not use it. Per-Ankh bakes `Reference/XML` through `scripts/bake-*.ts`, which the bake skill documents.
+
 How the [owreference](https://github.com/alcaras/owreference) site turns Old
 World's shipped game files into the structured JSON it renders. Written as a
 reference for consuming or replicating that data from a sibling project.

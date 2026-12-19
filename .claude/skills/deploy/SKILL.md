@@ -15,7 +15,7 @@ metadata:
 
 **Red line — read first.** Never run any `prod`, `staging`, or `--remote` command — or any direct `wrangler`/`npx wrangler` call against a live Worker/D1/R2/KV, including read-only ones like `preflight`, `status`, and `smoke` — unless the user's current message explicitly names that exact command. Anything touching `prod`, `staging`, or `--remote` is off-limits by default; ask first. These commands authenticate against the user's Cloudflare account (a 1Password prompt on this machine) and can hit live resources even when nominally read-only. Local (`--local`, `.wrangler` state) is fine.
 
-`./per-ankh prod` automates the deploy runbook (`docs/cloud-deploy-plan.md` §4). Implementation under `scripts/prod/`. Subcommands:
+`./per-ankh prod` automates the deploy runbook. Implementation under `scripts/prod/`. Subcommands:
 
 ```bash
 ./per-ankh prod preflight   # All safety checks (git, lint, check, format, audit, secret leak scan,

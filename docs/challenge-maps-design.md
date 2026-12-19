@@ -2,7 +2,7 @@
 
 A **challenge** is a turn-1 save that one user posts with a set of objectives; anyone signed in downloads it, plays it, and uploads the save from the turn they met every objective. The app scores the upload itself, from the parsed save, and ranks everyone on a per-challenge leaderboard. Challenges are numbered; the community ran #1–#26 by hand on Discord before Per-Ankh, so the first one here is **#27**.
 
-Status: **design, not built.** Written 2026-09-02. Nothing in `src/` or `cloud/` exists yet; §12 is the build order.
+Status: **shipped.** Written 2026-09-02. Built 2026-09-03 on `feat/challenge-maps`, with migration `0049_challenges`. Merged as PR #242 and released 2026-10-05 (`CHANGELOG.md`). The plan below is kept as written, and a **Built:** note marks each place the build differed from it.
 
 ## 1. The rules, as posted
 
@@ -32,7 +32,7 @@ So an upload is accepted only if, *at that save*, every objective is met and eve
 
 ### 3.1 The map
 
-The creator uploads a **turn-1 save** — the `.zip` Old World writes, exactly as game uploads work today. It is parsed in the browser by the existing parser (§7.1) to extract the **setup**: nation, starting leader and their turn-1 traits, map size / class / aspect, difficulty, opponent level, game options, disabled wonders, game version, DLC, and the save's `GameId`. The ZIP goes to R2; the setup is persisted as JSON on the challenge (the same shape of thing as `map_pool` JSON on a tournament).
+The creator uploads a **turn-1 save** — the `.zip` Old World writes, exactly as game uploads work today. It is parsed in the browser by the existing parser (§9) to extract the **setup**: nation, starting leader and their turn-1 traits, map size / class / aspect, difficulty, opponent level, game options, disabled wonders, game version, DLC, and the save's `GameId`. The ZIP goes to R2; the setup is persisted as JSON on the challenge (the same shape of thing as `map_pool` JSON on a tournament).
 
 A challenge map is **not** a `games` row. A game is a played match; a turn-1 save has nothing to chart, would sit in the creator's library as a one-turn game, and would need excluding from every corpus predicate. It is a file plus a dozen facts, and that is how it is stored.
 
@@ -97,6 +97,8 @@ The starting leader is the map's first leader — the player's character with th
 The scorer reads the blob, so what the blob does not carry has to be added first. Each is additive (`PARSER_VERSION` minor bump, `KNOWN_PARSER_VERSIONS` entry, schema field):
 
 - `improvement_data.improvements[].build_turns_left` — for `build … started`. The tile parser already has an `improvementTurnsLeft` field for this, but reads the tag `ImprovementTurnsLeft`, which no save in the fixtures writes; the game writes `ImprovementBuildTurnsLeft`. It has been `null` on every parse and nothing consumes it, which is why it never showed. Read both names.
+
+  **Built:** `parseTiles` reads only `ImprovementBuildTurnsLeft` (`src/lib/parser/parsers/tiles.ts`). Parser 2.17.0 replaced the old tag name, and 2.20.0 added `build_turns_left` to `improvement_data.improvements`.
 - `units[].original_tribe` — from `<OriginalTribe>`; a mercenary hired from a tribe carries it, which is what `army.trained_only` needs ("tribal or barbarian mercs do not count").
 - `UNIT_STATS[].nation` — `<NationPrereq>` from `unit.xml`, for `unique_only`. A bake-script change, no parser bump.
 - `THEOLOGY_TIERS` — `<iTier>` from `theology.xml`, new generated table, for `religion.min_theology_tier`.
@@ -235,7 +237,7 @@ CREATE INDEX idx_challenge_submissions_user ON challenge_submissions(user_id);
 
 **A submission is a `games` row plus a link**, the way a tournament match is. The run gets the full game page — the whole point of a save-analysis site scoring a challenge is that you can open a winning run's Economy tab — and the whole upload pipeline (dedupe by file hash, R2, D1 pivot, reindex) for free. `ON DELETE CASCADE` on `game_id`: deleting the game withdraws the run. That differs from `tournament_matches.game_id`'s `SET NULL` (migration 0013) deliberately — a match must survive its save, a leaderboard row must not.
 
-**Numbering.** `number = MAX(number) + 1` with a floor of `27`, allocated in the insert by the same correlated-subquery idiom `admin.ts` uses for dense `match_number`s (`cloud/src/tournament/admin.ts:2717`), with the `UNIQUE` constraint as the race guard and one retry. The floor is a named constant with the Discord history in its comment — `FIRST_CHALLENGE_NUMBER = 27` — because there is no other record of #1–#26 to seed.
+**Numbering.** `number = MAX(number) + 1` with a floor of `27`, allocated in the insert by the same correlated-subquery idiom `admin.ts` uses for dense `match_number`s (`nextMatchNumberSql` in `cloud/src/tournament/admin.ts`), with the `UNIQUE` constraint as the race guard and one retry. The floor is a named constant with the Discord history in its comment — `FIRST_CHALLENGE_NUMBER = 27` — because there is no other record of #1–#26 to seed.
 
 **Locking.** Objectives (and the map) are immutable once the first submission exists — people played against the posted rules. Title and description stay editable. This is the tournament `setup → swiss` config lock, without a status enum: the lock is `EXISTS (submission)`, which cannot drift from the truth.
 
@@ -245,7 +247,7 @@ CREATE INDEX idx_challenge_submissions_user ON challenge_submissions(user_id);
 
 A challenge run is by definition **not a completed game** — you stop at the turn you met the objectives — and Per-Ankh refuses incomplete uploads in two places: `validateCompletedGame` in the parser worker (`src/lib/parser/worker.ts`) and the `game_over` gate in `handleGameUpload` (`400 NOT_COMPLETED`, `cloud/src/games.ts`). Both are bypassed **only** when the upload names a `challenge_id`, and the bypass is replaced, not removed: the identity check and the scorer stand where the completed-game gate stood, so an incomplete save still cannot enter the library on its own.
 
-Nothing structural. A challenge upload is an ordinary game with: `user_won` NULL and `winner_*` NULL (the game is not over, as observer uploads already record), `is_public = 1` forced, and a `Challenge #27` collection created on first use — the `Tournament: {name}` collection code path (`games.ts:1080`) with a different label, extracted so there is one "force public and file under a collection" helper rather than two.
+Nothing structural. A challenge upload is an ordinary game with: `user_won` NULL and `winner_*` NULL (the game is not over, as observer uploads already record), `is_public = 1` forced, and a `Challenge #27` collection created on first use — the `Tournament: {name}` collection code path (`assignToNamedCollection` in `cloud/src/games.ts`) with a different label, extracted so there is one "force public and file under a collection" helper rather than two.
 
 ### 6.3 Corpus predicates — the parallel surfaces
 
@@ -253,15 +255,19 @@ Challenge runs are single-human, incomplete, and all on the same map with the **
 
 - `cloud/src/games-scope.ts` gains `CHALLENGE_GAME_IDS_SQL = "SELECT game_id FROM challenge_submissions"` and a `challenge` `UserScope` beside `tournament`.
 - `vs_ai` and `mp` add `game_id NOT IN (…)` for it, exactly as they already do for tournament games.
-- `globalSliceGamesSql` (`cloud/src/stats/resolve.ts:102`) appends the exclusion — it is the single base every global corpus and nation list narrows from, which is why the exclusion goes there and nowhere else.
+- `globalSliceGamesSql` (`cloud/src/stats/resolve.ts`) appends the exclusion — it is the single base every global corpus and nation list narrows from, which is why the exclusion goes there and nowhere else.
 - The user's `all` scope keeps them (it keeps tournament games); the Games tab's scope dropdown gains "Challenges".
 - The home page's recent-public-games list keeps them: they are public games.
+
+**Built:** the exclusion lives in `buildGlobalSliceWhere` (`cloud/src/games-scope.ts`). It adds a `noChallengeRunsSql` clause to every slice, `all` included. `globalSliceGamesSql` calls it, so every global corpus and nation list still gets the exclusion from one place.
 
 `UserScope` is typed in both `cloud/src/stats/types.ts` and `src/lib/stats/types.ts`; both change.
 
 ## 7. Worker
 
 `cloud/src/challenges/` — `public.ts` (reads), `admin.ts` (writes), `map.ts` (the ZIP), `scoring.ts` (re-export of the shared module plus the D1 glue). Valibot schemas in `cloud/src/schemas/challenge.ts`. Hand-rolled routes in `index.ts` like everything else.
+
+**Built:** the module is `handlers.ts` (the routes) and `link.ts` (what `handleGameUpload` needs to accept a run). `scoring.ts` and `types.ts` are generated mirrors of `src/lib/challenges/`, written by `scripts/bake-challenge-mirror.ts` (§5.1).
 
 | route | auth | does |
 |---|---|---|
@@ -272,6 +278,8 @@ Challenge runs are single-human, incomplete, and all on the same map with the **
 | `DELETE /v1/challenges/:number` | creator while unlocked; admin always | deletes the row (submissions cascade, their games stay) and the R2 object |
 | `GET /v1/challenges/:number/map` | session | serves the ZIP with every `<Player>` `Email` blanked; `download` rate bucket; `Content-Disposition: attachment; filename="Challenge 27 <title>.zip"` via `buildSaveFilename`. Shares `readZipDownload` and `zipResponse` with the game download. |
 | `GET /v1/games/:id/challenge-link` | public | the sibling of `tournament-link`: `{ number, title, score_turn, rank } \| null`, for the game page banner |
+
+**Built:** `PATCH` takes `duration_days` (1–365) in place of `closes_at`. The handler measures it from the challenge's creation and writes `closes_at` from that. A closed challenge refuses it (`409 CHALLENGE_CLOSED`).
 
 **Submitting is `POST /v1/games` with a `challenge_id` form field**, the sibling of `tournament_match_id`. In the handler: when present, refuse if the challenge is closed, skip the `game_over` gate, run §4 identity and §5 scoring against the validated blob, refuse with the verdict if unmet, and — after the D1 batch succeeds — insert the submission and file the game under the challenge collection. A re-import (same file, newer parser) re-scores and updates the submission in place.
 
@@ -288,15 +296,21 @@ The creator may play their own challenge. They built it, so they know the map; t
 Routes, mirroring `tournaments/`:
 
 - `/challenges` — browse. Open challenges, then closed. Cards: `#27 · Title · by creator · Egypt, custom leader · Small Arid Plateau · The Great · closes in 9 days · 12 runs · best T38`. Public.
-- `/challenges/new` — create. Session-gated like `/upload`. Drop the turn-1 save → parse in the browser (§7.1: the parser worker takes a `mode` that skips `validateCompletedGame` and instead requires `total_turns === 1` and one human) → the setup renders as a fact card (a map with seats after the creator's gets a one-click strip, §3.1; anything else it refuses, saying why) → title, description, duration (default 30 days) → objective rows → Create → `/challenges/27`.
+- `/challenges/new` — create. Session-gated like `/upload`. Drop the turn-1 save → parse in the browser (the parser worker takes a `mode` that skips `validateCompletedGame` and instead requires `total_turns === 1` and one human) → the setup renders as a fact card (a map with seats after the creator's gets a one-click strip, §3.1; anything else it refuses, saying why) → title, description, duration (default 30 days) → objective rows → Create → `/challenges/27`.
 - `/challenges/[number]` — the challenge: header (`Challenge #27 — Title`), the fact card, **Download map** (session-gated; anonymous sees a sign-in prompt), objectives with their deadlines, the three criteria, the leaderboard, **Submit a run** (replaced by "Closed on {date}" once closed), and the creator's edit controls (an inline `Panel` titled "Edit challenge", not a popover: it holds prose-length fields — title, description and the whole `RulesEditor` — that a popover can't. `SettingsPopover`'s pattern is followed by the map download's export button instead. Once a run is scored the editor is replaced by a sentence saying the rules are locked, title and description staying editable beside it).
 - Submit → `/upload?challenge_id=X&return_number=27`, the exact shape of `?tournament_match_id=X&return_slug=Y`. `BulkUploadModal` gains a challenge mode beside its tournament mode: single file, no completed-game gate, and after the parse the verdict preview (§5.1) — each objective and criterion as a ✓/✗ line with what was observed. The Upload button is disabled while unmet. On success it returns to the challenge with the new row highlighted, as a tournament upload returns to its match.
 
+**Built:** the parser worker takes `requireCompleted` (`src/lib/parser/worker.ts`), and the create page passes `false`. The turn-1, one-human and at-most-one-AI checks are `validateChallengeMap` (`src/lib/challenges/scoring.ts`). The create page and `handleCreateChallenge` both run it.
+
 Components in `src/lib/challenges/`: `ChallengeCard`, `SetupFacts`, `ObjectiveEditor` (kind select; target picker from the baked name tables — `tech-names`, `improvement-names` + `wonders`, `unit-stats`, `YIELD_SERIES`, religion/cognomen/culture enums; the per-kind fields of §3.2; deadline where allowed), `CriteriaEditor` (the §3.3 rows, standard set pre-filled), `ObjectiveList`, `CriteriaList`, `VerdictList` (shared by the modal preview and the result), `Leaderboard`.
 
-**Game page.** `preTabs` banner "Challenge #27 · Title — scored turn 41, rank 3", and the breadcrumb parent becomes the challenge, both exactly as `tournamentLink` does it (`src/routes/games/[id]/+page.svelte:104`).
+**Built:** three components in `src/lib/challenges/`. `ChallengeRowCard` is the browse card. `RulesEditor` edits objectives and criteria together, on `/challenges/new` and in the creator's edit panel. `RulesList` lists objectives and criteria, and with a verdict it adds each line's ✓/✗ and what was observed; the challenge page and the upload preview both render it. The setup is one line built by `describeSetup` (`src/lib/challenges/describe.ts`). The leaderboard is a table in the challenge page's own markup (`src/routes/challenges/[number]/+page.svelte`).
+
+**Game page.** `preTabs` banner "Challenge #27 · Title — scored turn 41, rank 3", and the breadcrumb parent becomes the challenge, both exactly as `tournamentLink` does it (`GameHeader` in `src/lib/game-detail/GameHeader.svelte`).
 
 **Navigation.** "Challenges" in the header menu beside Global Stats and a home-page panel beside Featured Tournament, so the two competition surfaces sit together.
+
+**Built:** "Challenges" is in the header menu (`CloudHeader`), between Players and Tournaments. The home-page challenge panel was not built.
 
 Everything new displays enums through `formatEnum`, names through the baked tables, colours through the helpers — no literals.
 
@@ -334,3 +348,5 @@ Four PRs, split by risk, each mergeable alone:
 4. **Frontend.** Routes, components, the modal mode, the game-page banner, navigation.
 
 Then: fold this document into a `docs/challenges.md` reference in the style of `tournament-rules.md`, with the rule text of §1 as its opening — the paste-ready version for Discord.
+
+**Built:** all four steps landed on 2026-09-03 as commits on one branch, `feat/challenge-maps`, merged as PR #242. The parser worker's `mode` shipped as `requireCompleted` (§9). The fold into `docs/challenges.md` has not happened.

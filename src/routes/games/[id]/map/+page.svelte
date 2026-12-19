@@ -143,7 +143,7 @@
 	// selected turn: `UnitInfo` is a snapshot of `<Tile>/<Unit>`, the save
 	// carries no position history, and `<LastSeenUnits>` records no turn, so it
 	// is remembered end-of-game state rather than a second source
-	// (`docs/save-file-format.md:625`). SpriteMap hides the layer away from the
+	// (`docs/save-file-format.md`, "LastSeenUnits"). SpriteMap hides the layer away from the
 	// final turn.
 	//
 	// Military only, this pass: `classifyUnit` resolves each unit from the

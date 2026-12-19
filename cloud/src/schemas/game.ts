@@ -196,8 +196,8 @@ export const MAX_MERCENARY_EVENTS = MERCENARY_OPTION_COUNT * MAX_PLAYERS;
 //         the yield, not of the series' rows — the game totals every yield
 //         but Discontent and Maintenance, which subtract from another yield
 //         and are credited to it instead, and a save's totals are complete
-//         only when it recorded them from the start. A game begun before
-//         Old World 1.0.81366 and continued on a later build starts its
+//         only when it recorded them from the start. A game begun on a
+//         build without totals and continued on a later one starts its
 //         totals at the upgrade turn, from zero, and every one of its series
 //         falls back to the running sum. Series that do hold the game's
 //         total now read 0 before their first row, as the game does, where

@@ -1,6 +1,6 @@
 # Per-Ankh Cloud Rewrite: Technical Specification
 
-> **Historical context:** This document captured the design for moving Per-Ankh from a Tauri desktop app (Rust + DuckDB) to a Cloudflare-hosted web app (TypeScript + D1/R2). The desktop runtime has since been removed (see [`tauri-removal-plan.md`](./archive/tauri-removal-plan.md)). Sections describing how the cloud build works are still accurate. Sections about parity with the Rust parser and the dual-build switch are historical — see §2's parity-harness note. Two further drift points (found 2026-06-30): **§11 (Map Assets)** describes an R2 `per-ankh-assets` bucket + `assets.per-ankh.app` versioned-prefix scheme that **never shipped** — atlases are content-hashed and served from the app at `/atlases/*` (see CLAUDE.md "Content-hashed paths"); and **§3 (D1 Schema)** is the v1 snapshot — the live schema has since grown via numbered migrations `0001`–`0028`.
+> **⚠️ Historical — archived 2026-12-19.** The design spec for moving Per-Ankh from the Tauri desktop app to Cloudflare. Its rate limits, cookie scope, OAuth scope, upload fields and D1 schema no longer match the code. Superseded by `docs/api-reference.md`, `docs/save-file-format.md` and the migrations in `cloud/migrations/`.
 
 ## Table of Contents
 
@@ -480,7 +480,7 @@ Error codes: `FILE_TOO_LARGE`, `EMPTY_FILE`, `INVALID_ARCHIVE`, `NO_XML`, `ZIP_B
 
 Three sources of save files for parser development and parity testing:
 
-- `test-data/saves/` — a hand-populated local corpus, empty in fresh clones. No test suite reads it; it is for checking a parser or derivation change against real saves. See [`test-data/saves/README.md`](../test-data/saves/README.md).
+- `test-data/saves/` — a hand-populated local corpus, empty in fresh clones. No test suite reads it; it is for checking a parser or derivation change against real saves. See [`test-data/saves/README.md`](../../test-data/saves/README.md).
 - `~/Library/Application Support/OldWorld/Saves/Completed/` — the developer's personal completed-saves library on macOS, containing hundreds of real games across all nations and many game versions. Realistic single-player corpus. Path differs on Windows / Linux; macOS path is the relevant one for the primary developer.
 - `~/Projects/Old World/prospector/saves/` — the multiplayer save files from the last tournament (~60 saves, two-human-player matches). The realistic two-player tournament corpus, which exercises code paths that single-player saves don't (e.g., multiple human players, online IDs, distinct shapes of `is_human` distribution).
 
