@@ -366,6 +366,42 @@ export interface AdminGameIdListResponse {
 	games: AdminGameIdListItem[];
 }
 
+// Returned by GET /v1/admin/health, the admin Health tab. Both lists are
+// ordered by the 7-day count, highest first.
+export interface AdminHealth {
+	server_errors: AdminHealthServerError[];
+	refused_downloads: AdminHealthRefusedDownload[];
+}
+
+// 5xx responses for one route, status and error code.
+export interface AdminHealthServerError {
+	route: string;
+	status: number;
+	// Null for an unhandled throw (the one 5xx built without a code), and for
+	// rows written before the security-events tee recorded codes.
+	error_code: string | null;
+	last_24h: number;
+	last_7d: number;
+}
+
+// Refused downloads of one game's save or one challenge's map. A save download
+// sets game_id and a map download challenge_id. `game` and `challenge` are the
+// row as it stands now, and null once it has been deleted.
+export interface AdminHealthRefusedDownload {
+	game_id: string | null;
+	challenge_id: string | null;
+	game: {
+		display_name: string | null;
+		game_name: string | null;
+		user_nation: string | null;
+		total_turns: number | null;
+	} | null;
+	challenge: { number: number; title: string } | null;
+	refused: string;
+	last_24h: number;
+	last_7d: number;
+}
+
 // Section filter shared by both admin list endpoints, so the reparse and
 // reindex sweeps can be run over one slice of the corpus at a time. All
 // optional; the server ANDs whatever is present. `from`/`to` are inclusive
@@ -1995,6 +2031,15 @@ export const cloudApi = {
 			{ action },
 			opts,
 		);
+	},
+
+	// --- Health (site admin) ---
+
+	// The Health tab's whole payload: 5xx responses by route and refused
+	// downloads by game or challenge, each counted over 24 hours and 7 days.
+	adminHealth: async (opts?: CallOpts): Promise<AdminHealth> => {
+		const res = await request("/admin/health", opts);
+		return res.json() as Promise<AdminHealth>;
 	},
 
 	getMyOnlineIds: async (opts?: CallOpts): Promise<string[]> => {
