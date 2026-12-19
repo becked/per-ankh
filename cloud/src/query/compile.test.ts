@@ -433,6 +433,97 @@ describe("identity", () => {
 	});
 });
 
+describe("duel opponent", () => {
+	const ID = "O-1ONgvfrVql0yVJiATyh";
+
+	it("joins the opponent only when a selection names it", () => {
+		const player = flat(
+			compile("source=player_summaries&measure=matches&dim=player").sql,
+		);
+		expect(player).not.toContain("seat_owners opp");
+
+		const opponent = flat(
+			compile("source=player_summaries&measure=matches&dim=duel_opponent").sql,
+		);
+		expect(opponent).toContain("LEFT JOIN seat_owners own");
+		expect(opponent).toContain("LEFT JOIN seat_owners opp");
+		expect(opponent).toContain("LEFT JOIN users od");
+	});
+
+	it("brings both joins in for a filter, not only a grouping", () => {
+		const sql = flat(
+			compile(
+				`source=wonder_events&measure=matches&dim=wonder&f=duel_opponent:in:${ID}`,
+			).sql,
+		);
+		expect(sql).toContain("JOIN player_summaries ps");
+		expect(sql).toContain("LEFT JOIN seat_owners own");
+		expect(sql).toContain("LEFT JOIN seat_owners opp");
+		expect(sql).toContain("opp.user_id IN (?)");
+	});
+
+	it("reads the seat-owner fragment once, however many joins read it", () => {
+		// A WITH clause rather than a derived table per join: two derived
+		// tables are two materializations, which timed half again as slow
+		// (SEAT_OWNERS_CTE_SQL, catalog.ts).
+		const sql = flat(
+			compile(
+				"source=player_summaries&measure=matches&dim=player,duel_opponent",
+			).sql,
+		);
+		expect(sql.startsWith("WITH seat_owners AS (")).toBe(true);
+		expect(sql.match(/MIN\(source_rank\) OVER/g)).toHaveLength(1);
+	});
+
+	it("takes the other seat of a two-human match played apart", () => {
+		const sql = flat(
+			compile("source=player_summaries&measure=seats&dim=duel_opponent").sql,
+		);
+		expect(sql).toContain("opp.player_index <> ps.player_index");
+		expect(sql).toContain("HAVING COUNT(*) = 2 AND SUM(is_human) = 2");
+		expect(sql).toContain("game_mode IN ('NETWORK', 'PLAY_BY_CLOUD')");
+	});
+
+	it("never pairs a seat's owner with themselves", () => {
+		// `IS NOT` rather than `<>`, so a seat with no owner of its own keeps
+		// its opponent: `<>` against NULL is NULL, which would drop it.
+		expect(
+			flat(
+				compile("source=player_summaries&measure=seats&dim=duel_opponent").sql,
+			),
+		).toContain("opp.user_id IS NOT own.user_id");
+	});
+
+	it("drops the seats with no opponent from a grouping on one", () => {
+		expect(
+			flat(
+				compile("source=player_summaries&measure=seats&dim=duel_opponent").sql,
+			),
+		).toContain("opp.user_id IS NOT NULL");
+	});
+
+	it("excludes the listed opponents by plain NOT IN", () => {
+		const { sql, binds } = compile(
+			`source=player_summaries&measure=seats&f=duel_opponent:not_in:${ID}`,
+		);
+		expect(flat(sql)).toContain("opp.user_id NOT IN (?)");
+		expect(flat(sql)).not.toContain("opp.user_id IS NOT NULL");
+		expect(binds).toEqual([ID, 50]);
+	});
+
+	it("groups on the account and displays the name", () => {
+		const { columns } = compile(
+			"source=player_summaries&measure=wins&dim=duel_opponent",
+		);
+		expect(columns.map((c) => c.key)).toEqual([
+			"duel_opponent",
+			"duel_opponent_id",
+			"duel_opponent_slug",
+			"value",
+		]);
+	});
+});
+
 describe("grouping and ordering", () => {
 	it("always groups, so no selection returns raw rows", () => {
 		const sql = flat(

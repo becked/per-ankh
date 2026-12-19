@@ -292,6 +292,53 @@ export const QUESTIONS: EvalQuestion[] = [
 		},
 	},
 
+	// ── Head-to-head (#463) ──
+	{
+		id: "duel-pair-played",
+		question: "Have Nefertari and Ostrakon ever played each other?",
+		expected: {
+			selections: [
+				`source=player_summaries&measure=matches&f=duel_opponent:in:${OSTRAKON}&f=player:in:${NEFERTARI}`,
+				`source=player_summaries&measure=matches&f=duel_opponent:in:${NEFERTARI}&f=player:in:${OSTRAKON}`,
+				`source=player_summaries&measure=seats&f=duel_opponent:in:${OSTRAKON}&f=player:in:${NEFERTARI}`,
+				`source=player_summaries&measure=seats&f=duel_opponent:in:${NEFERTARI}&f=player:in:${OSTRAKON}`,
+			],
+		},
+	},
+	{
+		// Wins and losses as two rows. A win count alone is half a record.
+		id: "duel-pair-record",
+		question: "What is Nefertari's win-loss record against Ostrakon?",
+		expected: {
+			selections: [
+				`source=player_summaries&dim=is_winner&measure=seats&f=duel_opponent:in:${OSTRAKON}&f=player:in:${NEFERTARI}`,
+				`source=player_summaries&dim=is_winner&measure=matches&f=duel_opponent:in:${OSTRAKON}&f=player:in:${NEFERTARI}`,
+			],
+		},
+	},
+	{
+		id: "duel-win-rate-by-opponent",
+		question: "What is Zenobia42's win rate against each opponent?",
+		expected: {
+			selections: [
+				`source=player_summaries&dim=duel_opponent&measure=win_rate&f=player:in:${ZENOBIA}`,
+			],
+		},
+	},
+	{
+		// One named player, on the opponent's side, and the other side as a
+		// list: the shape the comment on #463 adds.
+		id: "duel-beaten-by",
+		question: "Who has beaten Ostrakon in a duel?",
+		expected: {
+			selections: [
+				`source=player_summaries&dim=player&measure=wins&f=duel_opponent:in:${OSTRAKON}&f=is_winner:in:1`,
+				`source=player_summaries&dim=player&measure=seats&f=duel_opponent:in:${OSTRAKON}&f=is_winner:in:1`,
+				`source=player_summaries&dim=player&measure=matches&f=duel_opponent:in:${OSTRAKON}&f=is_winner:in:1`,
+			],
+		},
+	},
+
 	// ── Not expressible ──
 	{
 		id: "religion-founded",

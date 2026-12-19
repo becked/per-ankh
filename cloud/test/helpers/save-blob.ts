@@ -261,6 +261,11 @@ export interface UploadFixtureOpts {
 	// default `OpponentLevel` — `TurnStyle` for the turn-order columns. The
 	// default bag carries no style, which models a save that recorded none.
 	readonly setupParameters?: Readonly<Record<string, string>>;
+	// The save's `@_GameMode`, which becomes `games.game_mode`: how the
+	// players connected (`NETWORK`, `PLAY_BY_CLOUD`, `HOTSEAT`, `LAN`), and so
+	// whether a duel was played apart (remoteGameModeSql). Defaults to a value
+	// that is none of those.
+	readonly gameMode?: string;
 	// The save's identity and progress, for challenge-map tests: a map is a
 	// turn-1 save that isn't over, and a run of it carries the map's
 	// xml_game_id at a later turn. Defaults model a finished 100-turn match
@@ -456,7 +461,7 @@ function buildMinimalGameBlob(
 			map_height: 52,
 			map_size: "MAPSIZE_DUEL",
 			map_class: "MAPCLASS_OPEN",
-			game_mode: "GAMEMODE_NORMAL",
+			game_mode: opts.gameMode ?? "GAMEMODE_NORMAL",
 			difficulty: "LEVEL_THE_GREAT",
 			setup_parameters: {
 				OpponentLevel: "LEVEL_THE_GREAT",
@@ -485,7 +490,7 @@ function buildMinimalGameBlob(
 			total_turns: totalTurns,
 			map_size: "MAPSIZE_DUEL",
 			map_class: "MAPCLASS_OPEN",
-			game_mode: "GAMEMODE_NORMAL",
+			game_mode: opts.gameMode ?? "GAMEMODE_NORMAL",
 			difficulty: "LEVEL_THE_GREAT",
 			setup_parameters: {
 				OpponentLevel: "LEVEL_THE_GREAT",
