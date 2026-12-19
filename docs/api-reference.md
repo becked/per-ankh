@@ -101,9 +101,9 @@ A var can be overridden with `wrangler secret put` without a redeploy, until the
 
 | Bucket | Limit | Set by | Endpoints |
 | --- | --- | --- | --- |
-| `upload`, `reimport` | 100 / hr per user, 200 / hr per IP, 5000 / hr global | vars `PER_USER_UPLOADS_PER_HOUR`, `PER_IP_UPLOADS_PER_HOUR`, `GLOBAL_UPLOADS_PER_HOUR` | `POST /v1/games` |
-| `visibility_change` | 60 / hr per user | constant `PER_USER_PATCH_PER_HOUR` | `PATCH /v1/games/:id` with `is_public` |
-| `uploader_change` | 20 / hr per user | constant `PER_USER_UPLOADER_CHANGE_PER_HOUR` | `PATCH /v1/games/:id` with `uploader_player_index` |
+| `upload`, `reimport` | 100 / hr per user, 200 / hr per IP, 5000 / hr global, counting uploads, re-imports and dedup relinks that succeed | vars `PER_USER_UPLOADS_PER_HOUR`, `PER_IP_UPLOADS_PER_HOUR`, `GLOBAL_UPLOADS_PER_HOUR` | `POST /v1/games` |
+| `visibility_change` | 60 / hr per user, counting changes that are applied | constant `PER_USER_PATCH_PER_HOUR` | `PATCH /v1/games/:id` with `is_public` |
+| `uploader_change` | 20 / hr per user, counting changes that are applied | constant `PER_USER_UPLOADER_CHANGE_PER_HOUR` | `PATCH /v1/games/:id` with `uploader_player_index` |
 | `download` | 50 / hr per user, 100 / hr per IP | constants `PER_USER_DOWNLOADS_PER_HOUR`, `PER_IP_DOWNLOADS_PER_HOUR` | `GET /v1/games/:id/download`, `GET /v1/challenges/:number/map` |
 | `anon_read` | 200 reads / hr per IP | constant `ANON_READS_PER_HOUR` | `GET /v1/games/:id` (non-owner), `GET /v1/games/public-recent` |
 | `og_card_view` | 600 reads / hr per IP | var `OG_CARD_VIEW_PER_HOUR` | `GET /v1/games/:id/card.png` |
@@ -122,8 +122,8 @@ A var can be overridden with `wrangler secret put` without a redeploy, until the
 | `ad_hoc_query_view` | 300 reads / hr per IP | var `AD_HOC_QUERY_PER_HOUR` | `GET /v1/query`, `GET /v1/query/catalog` |
 | `ai_usage` (questions) | 10 / 24 hr per user, 60 / hr per IP, 300 / hr global, counting questions that reach the model | vars `PER_USER_QUERY_ASKS_PER_DAY`, `PER_IP_QUERY_ASKS_PER_HOUR`, `GLOBAL_QUERY_ASKS_PER_HOUR` | `POST /v1/query/ask` |
 | `ai_usage` (spend) | $10 / UTC month over every AI feature; $0.50 / UTC day each over Explore ask, over the three classifier features, and over the momentum summary; when either budget refuses the momentum summary, the attempt is skipped and the game read is unaffected | vars `AI_MONTHLY_BUDGET_USD` (whole USD), `ASK_DAILY_BUDGET_CENTS`, `CLASSIFIER_DAILY_BUDGET_CENTS`, `MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS` (whole cents) | `POST /v1/query/ask`; the classifier features `POST /v1/games/:id/screenshots`, `POST /v1/guides/:id/images`, `POST /v1/guides/:id/publish`; and the momentum summary attempt a signed-in `GET /v1/games/:id` starts |
-| `user_search` | 60 / hr per user | constant `USER_SEARCH_PER_USER_PER_HOUR` | `GET /v1/users/search` |
-| `user_search_public` | 300 / hr per user | constant `PUBLIC_USER_SEARCH_PER_USER_PER_HOUR` | `GET /v1/users/public-search` |
+| `user_search` | 60 / hr per user, counting searches whose `q` has 2+ characters | constant `USER_SEARCH_PER_USER_PER_HOUR` | `GET /v1/users/search` |
+| `user_search_public` | 300 / hr per user, counting searches whose `q` has 2+ characters | constant `PUBLIC_USER_SEARCH_PER_USER_PER_HOUR` | `GET /v1/users/public-search` |
 | `slug_claim_attempt` | 15 / hr per user, counting attempts | constant `SLUG_CLAIM_ATTEMPTS_PER_USER_PER_HOUR` | `POST /v1/users/me/slug`, `DELETE /v1/users/me/slug` |
 | `tournament_list_view` | 600 reads / hr per IP | var `TOURNAMENT_LIST_VIEW_PER_HOUR` | `GET /v1/tournaments` |
 | `tournament_view` | 2400 reads / hr per IP | var `TOURNAMENT_VIEW_PER_HOUR` | `GET /v1/tournaments/:id/page`, `GET /v1/tournaments/:slug`, `GET /v1/tournaments/:id/standings`, `GET /v1/tournaments/:id/bracket`, `GET /v1/tournaments/:id/rounds`, `GET /v1/tournaments/:id/matches`, `GET /v1/tournaments/:id/matches/:match_id`, `GET /v1/tournaments/:id/stats`, `GET /v1/tournaments/:id/stats/games`, `GET /v1/tournaments/:id/stats/records`, `GET /v1/tournaments/:id/video-archive`, `GET /v1/tournaments/:id/predictions`, `GET /v1/users/:user_id/tournaments` |
@@ -289,7 +289,7 @@ Upload (or re-import) a parsed save.
 List a user's games (search + filters + scope).
 
 - **Auth:** Public (owner extras). With `?user_id`, a session is optional and a non-owner or anonymous caller sees `is_public=1` games only. Without `?user_id`, a session is required and the caller's own library is listed.
-- **Query:** `user_id` (21-char), `limit` (default 50, max 500), `offset` (default 0), `scope` (`all`|`public`|`vs_ai`|`mp`|`tournament`|`challenge`|`<collection_id>`; any other value reads as `all`), `q` (free-text, matched against the game's name, display name and nation), `nation`, `date` (`YYYY-MM-DD`), `result` (`win`|`loss`), `sort` (`date_desc` (default), `date_asc`, `turns_desc`, `turns_asc`, `nation_asc`, `nation_desc`, `name_asc`, `name_desc`, `result_desc`, `result_asc`; any other value is `date_desc`), `players` (`1` adds each row's roster).
+- **Query:** `user_id` (21-char), `limit` (default 50, max 500), `offset` (default 0), `scope` (`all`|`public`|`vs_ai`|`mp`|`tournament`|`challenge`|`<collection_id>`; a collection id narrows only for the owner, and any other value reads as `all`), `q` (free-text, matched against the game's name, display name and nation), `nation`, `date` (`YYYY-MM-DD`), `result` (`win`|`loss`), `sort` (`date_desc` (default), `date_asc`, `turns_desc`, `turns_asc`, `nation_asc`, `nation_desc`, `name_asc`, `name_desc`, `result_desc`, `result_asc`; any other value is `date_desc`), `players` (`1` adds each row's roster).
 - **Response 200:** `GameListResponse`: `{ games: GameListItem[], total: number }`. `uploader_player_index` is the seat the uploader claimed, null for an observer upload. `map_class` is the map script the save recorded. Under `?players=1` a row also carries `players: GameListPlayer[]`, the save's whole roster in `player_index` order, humans and AI, each `{ player_index, player_name, nation, is_human, is_winner, user_id, slug, avatar_url }`. `user_id`, `slug` and `avatar_url` name the account a human seat's `online_id` resolves to when exactly one account has linked that id. All three are null otherwise, and for every AI seat. A custom avatar's `avatar_url` is a `cdn.discordapp.com/avatars/<discord_id>/<hash>` URL, so it carries that account's `discord_id`. Absent and empty differ: no `players` key means the caller did not ask, and `[]` means the game has no `player_summaries` rows.
 - **Errors:** `400 INVALID_USER_ID`, `401 UNAUTHORIZED`.
 
@@ -1069,7 +1069,7 @@ Draw another map for a pending match, by the same rules as round generation.
 - **Body:** none.
 - **Response 200:** `{ match }`.
 - **Errors:** `404 MATCH_NOT_FOUND`, `409 MATCH_NOT_PENDING` (also for a bye, for a pending match with no opponent, and when the match is reported while the redraw runs), `409 NO_ALTERNATIVE_MAP` (the pool has no script other than the current one), `500 MAP_CONFIG_INVALID`, `429 RATE_LIMIT_TOURNAMENT_ADMIN` (`tournament_admin`, 30 / hr per user).
-- **Notes:** The new map always has a different script. When some scripts are new to both players, the pick is random among them. Among those, it prefers a script that the round's other matches don't use. A second redraw can therefore return a different map (see [Maps](tournament-rules.md#maps)).
+- **Notes:** The new map always has a different script. When some scripts are new to both players, it keeps the ones the round's other matches don't use, if there are any, and picks one at random. A second redraw can therefore return a different map (see [Maps](tournament-rules.md#maps)).
 
 ### `PATCH /v1/tournaments/:id/matches/:match_id/schedule`
 Set a match's scheduled sittings (times, casters, streams).
