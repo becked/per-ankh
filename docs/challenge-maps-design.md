@@ -310,7 +310,7 @@ Components in `src/lib/challenges/`: `ChallengeCard`, `SetupFacts`, `ObjectiveEd
 
 **Navigation.** "Challenges" in the header menu beside Global Stats and a home-page panel beside Featured Tournament, so the two competition surfaces sit together.
 
-**Built:** "Challenges" is in the header menu (`CloudHeader`), between Players and Tournaments. The home-page challenge panel was not built.
+**Built:** "Challenges" is in the header's navigation bar (`CloudHeader`), between the featured tournament and Players. The home-page challenge panel was not built.
 
 Everything new displays enums through `formatEnum`, names through the baked tables, colours through the helpers — no literals.
 

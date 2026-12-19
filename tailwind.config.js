@@ -6,6 +6,13 @@ export default {
 	content: ["./src/**/*.{html,js,svelte,ts}"],
 	theme: {
 		extend: {
+			// The narrowest window whose header row holds the navigation bar
+			// (CloudHeader): signed in as a site admin, with the featured
+			// tournament's full name. Below it the bar's items move into the
+			// hamburger menu.
+			screens: {
+				nav: "1104px",
+			},
 			// Container sizes for @tailwindcss/container-queries. `wide` is just past
 			// the 96rem wide track (PageLayout), so nothing on that track reaches
 			// it: only a component on the full track of a wide display does. A

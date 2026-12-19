@@ -1,8 +1,12 @@
 <script lang="ts">
-	// Persistent app chrome for cloud routes. Three tracks: the hieroglyph
-	// wordmark on the left, the always-open search centered between them,
-	// and a right-aligned cluster of upload, avatar, and the hamburger menu
-	// (far right). Auth-aware via the `user` prop.
+	// Persistent app chrome for cloud routes. Left to right: the hieroglyph
+	// wordmark, the navigation bar, the always-open search, and a right-aligned
+	// cluster of upload and the avatar's account menu. Auth-aware via the
+	// `user` prop.
+	//
+	// Below the `nav` breakpoint (tailwind.config.js) the bar's items no longer
+	// fit the row: they leave it for the hamburger menu, which appears on the
+	// far right.
 	//
 	// On a phone (under `sm`) the row has to fit 375px: the search folds to an
 	// icon that opens it over the whole header, and Upload is hidden.
@@ -13,13 +17,19 @@
 	import HeaderGameSearch from "$lib/users/HeaderGameSearch.svelte";
 	import AboutModal from "$lib/AboutModal.svelte";
 	import DiscordLoginButton from "$lib/DiscordLoginButton.svelte";
-	import ProfileLink from "$lib/ProfileLink.svelte";
 	import { cloudApi, type UserMe } from "$lib/api-cloud";
 	import { forgetSignInHint } from "$lib/auth/sign-in-hint.svelte";
+	import {
+		FEATURED_TOURNAMENT_LABEL,
+		FEATURED_TOURNAMENT_SLUG,
+	} from "$lib/tournament/featured";
+	import { profileHref } from "$lib/utils/profile-href";
 
 	let { user }: { user: UserMe | null } = $props();
 
-	let isMenuOpen = $state(false);
+	// The one menu that is open, if any: the hamburger's or the avatar's.
+	// Opening one closes the other.
+	let openMenu = $state<"nav" | "account" | null>(null);
 	let isAboutModalOpen = $state(false);
 	let signingOut = $state(false);
 	// The phone search, open over the header row.
@@ -40,12 +50,72 @@
 		return `${base}?from=${from}`;
 	});
 
-	function toggleMenu() {
-		isMenuOpen = !isMenuOpen;
+	const tournamentHref = resolve("/tournaments/[slug]", {
+		slug: FEATURED_TOURNAMENT_SLUG,
+	});
+	const challengesHref = resolve("/challenges");
+	const playersHref = resolve("/players");
+	const statsHref = resolve("/stats");
+
+	// The viewer's own profile, on its default tab. A slug-holder's id URL
+	// redirects to the slug URL, so this is the one pathname the profile is
+	// ever shown at.
+	const ownProfileHref = $derived(user ? profileHref(user) : null);
+
+	// The page itself or anything under it.
+	function isWithin(pathname: string, href: string): boolean {
+		return pathname === href || pathname.startsWith(`${href}/`);
+	}
+
+	// The navigation bar, in its order. The hamburger menu lists the same
+	// items in the same order. `current` marks the item for the page on
+	// screen. Games is the viewer's own profile on its Games tab, and is
+	// current on that profile whatever tab is open.
+	const navItems = $derived.by(() => {
+		const pathname = page.url.pathname;
+		const items: { label: string; href: string; current: boolean }[] = [];
+		if (user) {
+			items.push({
+				label: "Games",
+				href: profileHref(user, { tab: "games" }),
+				current: pathname === ownProfileHref,
+			});
+		}
+		items.push(
+			{
+				label: FEATURED_TOURNAMENT_LABEL,
+				href: tournamentHref,
+				current: isWithin(pathname, tournamentHref),
+			},
+			{
+				label: "Challenges",
+				href: challengesHref,
+				current: isWithin(pathname, challengesHref),
+			},
+			{
+				label: "Players",
+				href: playersHref,
+				current: pathname === playersHref,
+			},
+			{
+				label: "Stats",
+				href: statsHref,
+				current: isWithin(pathname, statsHref),
+			},
+		);
+		return items;
+	});
+
+	// An entry in either dropdown menu.
+	const MENU_ITEM_CLASS =
+		"block w-full whitespace-nowrap px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised";
+
+	function toggleMenu(menu: "nav" | "account") {
+		openMenu = openMenu === menu ? null : menu;
 	}
 
 	function closeMenu() {
-		isMenuOpen = false;
+		openMenu = null;
 	}
 
 	function openAbout() {
@@ -76,14 +146,14 @@
 	}
 
 	function handleClickOutside(event: MouseEvent) {
-		if (!isMenuOpen) return;
+		if (openMenu === null) return;
 		const target = event.target as HTMLElement;
 		if (!target.closest(".menu-container")) closeMenu();
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key !== "Escape") return;
-		if (isMenuOpen) closeMenu();
+		if (openMenu !== null) closeMenu();
 		else if (isSearchOpen) isSearchOpen = false;
 	}
 </script>
@@ -96,8 +166,8 @@
 	<!--
 		Left: hieroglyph wordmark. Always routes to / — the home page is the
 		public discovery surface (tournament + video hero, recent saves, videos)
-		served to signed-in and signed-out viewers alike. Signed-in users can
-		still jump to their own profile via the hamburger menu.
+		served to signed-in and signed-out viewers alike. Signed-in users reach
+		their own profile from the bar's Games item and the avatar's menu.
 	-->
 	<a
 		href={resolve("/")}
@@ -110,16 +180,39 @@
 	</a>
 
 	<!--
-		Center: the search — players plus the signed-in user's own games,
-		always open. It sits in a flex-1 track between the two fixed-width
-		clusters rather than absolutely positioned, so a narrow window shrinks
-		the gap instead of letting the box overlap the wordmark or the buttons.
-		The track renders even when signed out (the search inside it does not),
-		which is what keeps the right cluster pinned right for both states.
+		The navigation bar: the main pages, one click from every page. Below the
+		`nav` breakpoint its items move into the hamburger menu. Every item is a
+		page anyone can open: /stats is a page gate, so a signed-out visitor who
+		opens it meets the sign-in card there.
 	-->
-	<div class="flex flex-1 justify-center">
+	<nav
+		aria-label="Main"
+		class="flex flex-shrink-0 items-center gap-1 max-nav:hidden"
+	>
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- item.href is a resolve() result; not traceable through the array -->
+		{#each navItems as item (item.label)}
+			<a
+				href={item.href}
+				aria-current={item.current ? "page" : undefined}
+				class="whitespace-nowrap border-b-2 border-transparent px-2 py-1 text-sm font-semibold text-tan transition-colors hover:text-orange aria-[current=page]:border-orange aria-[current=page]:text-orange"
+			>
+				{item.label}
+			</a>
+		{/each}
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+	</nav>
+
+	<!--
+		The search — players plus the signed-in user's own games, always open. It
+		sits at the end of a flex-1 track between the bar and the right cluster
+		rather than absolutely positioned, so a narrow window shrinks the gap
+		instead of letting the box overlap the bar or the buttons. The track
+		renders even when signed out (the search inside it does not), which is
+		what keeps the right cluster pinned right for both states.
+	-->
+	<div class="flex flex-1 justify-end">
 		{#if user}
-			<HeaderGameSearch {user} class="w-72 max-sm:hidden" />
+			<HeaderGameSearch {user} class="w-56 max-sm:hidden" />
 		{/if}
 	</div>
 
@@ -141,9 +234,10 @@
 	{/if}
 
 	<!--
-		Right: upload shortcut, avatar/sign-in, then the hamburger menu on the
-		far right. Upload shows to everyone: /upload is a page gate, so a
-		signed-out visitor meets the sign-in card there.
+		Right: upload shortcut, the avatar's menu or sign-in, then the hamburger
+		menu on the far right below the `nav` breakpoint. Upload shows to
+		everyone: /upload is a page gate, so a signed-out visitor meets the
+		sign-in card there.
 	-->
 	<div class="flex flex-shrink-0 items-center gap-2">
 		{#if user}
@@ -198,25 +292,81 @@
 		</a>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{#if user}
-			<!-- Avatar (profile link) — the only way into your own profile from
-			     the header. -->
-			<ProfileLink
-				userId={user.user_id}
-				slug={user.slug}
-				class="flex-shrink-0"
-				ariaLabel="Your profile"
-				title="Your profile"
-			>
-				<img
-					src={user.avatar_url}
-					alt=""
-					class="h-7 w-7 rounded-full border border-black transition-opacity hover:opacity-80"
-					width="28"
-					height="28"
-				/>
-			</ProfileLink>
+			<!-- The avatar opens the account menu, the same at every width. -->
+			<div class="menu-container relative flex-shrink-0">
+				<button
+					type="button"
+					class="flex rounded-full transition-opacity hover:opacity-80"
+					onclick={() => toggleMenu("account")}
+					aria-label="Account menu, signed in as {user.display_name}"
+					title={user.display_name}
+				>
+					<img
+						src={user.avatar_url}
+						alt=""
+						class="h-7 w-7 rounded-full border border-black"
+						width="28"
+						height="28"
+					/>
+				</button>
+
+				{#if openMenu === "account"}
+					<div
+						class="absolute right-0 z-50 mt-2 w-40 rounded border-2 border-black bg-blue-gray shadow-lg"
+					>
+						<!-- ownProfileHref is a profileHref() result, built from resolve(). -->
+						<!-- eslint-disable svelte/no-navigation-without-resolve -->
+						<a
+							href={ownProfileHref}
+							class={MENU_ITEM_CLASS}
+							onclick={closeMenu}
+						>
+							Your profile
+						</a>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
+						<a
+							href={resolve("/account")}
+							class={MENU_ITEM_CLASS}
+							onclick={closeMenu}
+						>
+							Settings
+						</a>
+						{#if user.is_admin}
+							<div class="border-t border-black"></div>
+							<a
+								href={resolve("/admin")}
+								class={MENU_ITEM_CLASS}
+								onclick={closeMenu}
+							>
+								Admin
+							</a>
+						{/if}
+						<div class="border-t border-black"></div>
+						<button type="button" class={MENU_ITEM_CLASS} onclick={openAbout}>
+							About
+						</button>
+						<button
+							type="button"
+							class="{MENU_ITEM_CLASS} disabled:opacity-50"
+							onclick={handleSignOut}
+							disabled={signingOut}
+						>
+							Sign out
+						</button>
+					</div>
+				{/if}
+			</div>
 		{:else}
-			<!-- Signed out: a plain sign-in button stands in for the avatar. With a
+			<!-- Signed out: About sits beside the sign-in button while the bar is
+			     up, and moves into the hamburger menu with the bar's items. -->
+			<button
+				type="button"
+				class="px-1 text-xs font-semibold text-tan transition-colors hover:text-orange max-nav:hidden"
+				onclick={openAbout}
+			>
+				About
+			</button>
+			<!-- A plain sign-in button stands in for the avatar. With a
 			     returning-user hint it carries the hinted avatar but keeps its
 			     label: the chip has no room for a name. -->
 			<DiscordLoginButton
@@ -227,13 +377,15 @@
 			/>
 		{/if}
 
-		<!-- Hamburger menu + dropdown, anchored on the far right. -->
-		<div class="menu-container relative flex-shrink-0">
+		<!-- Hamburger menu + dropdown, anchored on the far right, below the
+		     `nav` breakpoint only: it holds the bar's items, and signed out,
+		     About. -->
+		<div class="menu-container relative flex-shrink-0 nav:hidden">
 			<button
 				class="py-2 pl-2 text-orange transition-colors hover:text-tan"
 				type="button"
-				onclick={toggleMenu}
-				aria-label={user ? `Menu — signed in as ${user.display_name}` : "Menu"}
+				onclick={() => toggleMenu("nav")}
+				aria-label="Menu"
 			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -251,84 +403,28 @@
 				</svg>
 			</button>
 
-			{#if isMenuOpen}
+			{#if openMenu === "nav"}
 				<div
-					class="absolute right-0 z-50 mt-2 w-40 rounded border-2 border-black bg-blue-gray shadow-lg"
+					class="absolute right-0 z-50 mt-2 rounded border-2 border-black bg-blue-gray shadow-lg"
 				>
-					<!--
-						The destinations lead the menu, the same in both states: /players,
-						/challenges and /tournaments are public, and /stats is a page gate,
-						so a signed-out visitor who opens it meets the sign-in card there. The roster gives a
-						signed-out viewer reading a shared game or a profile a way to it that
-						is not a trip back to the home page for its button. The dividers keep
-						the destinations reading as destinations rather than account actions,
-						and the first two are ordered as the home page's action cluster orders
-						them: the roster of players, then the corpus they played.
-					-->
-					<a
-						href={resolve("/players")}
-						class="block w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
-						onclick={closeMenu}
-					>
-						Players
-					</a>
-					<a
-						href={resolve("/challenges")}
-						class="block w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
-						onclick={closeMenu}
-					>
-						Challenges
-					</a>
-					<a
-						href={resolve("/tournaments")}
-						class="block w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
-						onclick={closeMenu}
-					>
-						Tournaments
-					</a>
-					<div class="border-t border-black"></div>
-					<a
-						href={resolve("/stats")}
-						class="block w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
-						onclick={closeMenu}
-					>
-						Global Stats
-					</a>
-					<div class="border-t border-black"></div>
-					{#if user}
-						<a
-							href={resolve("/account")}
-							class="block w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
-							onclick={closeMenu}
-						>
-							Settings
-						</a>
-						{#if user.is_admin}
-							<div class="border-t border-black"></div>
+					<nav aria-label="Main">
+						<!-- eslint-disable svelte/no-navigation-without-resolve -- item.href is a resolve() result; not traceable through the array -->
+						{#each navItems as item (item.label)}
 							<a
-								href={resolve("/admin")}
-								class="block w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
+								href={item.href}
+								aria-current={item.current ? "page" : undefined}
+								class="{MENU_ITEM_CLASS} aria-[current=page]:font-semibold aria-[current=page]:text-orange"
 								onclick={closeMenu}
 							>
-								Admin
+								{item.label}
 							</a>
-						{/if}
-					{/if}
-					<button
-						class="w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised"
-						type="button"
-						onclick={openAbout}
-					>
-						About
-					</button>
-					{#if user}
-						<button
-							class="w-full px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised disabled:opacity-50"
-							type="button"
-							onclick={handleSignOut}
-							disabled={signingOut}
-						>
-							Sign out
+						{/each}
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
+					</nav>
+					{#if !user}
+						<div class="border-t border-black"></div>
+						<button type="button" class={MENU_ITEM_CLASS} onclick={openAbout}>
+							About
 						</button>
 					{/if}
 				</div>

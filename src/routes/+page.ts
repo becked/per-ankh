@@ -16,6 +16,7 @@ import type {
 	UserMe,
 } from "$lib/api-cloud";
 import { videoKey } from "$lib/featured-videos.svelte";
+import { FEATURED_TOURNAMENT_SLUG } from "$lib/tournament/featured";
 import { cognomenName } from "$lib/utils/formatting";
 import { rethrowRateLimit } from "$lib/utils/load-errors";
 import { safeNext } from "$lib/utils/safe-next";
@@ -28,11 +29,6 @@ import { safeNext } from "$lib/utils/safe-next";
 import { RUNGS } from "./players/ladder";
 import { allSeasons } from "./players/seasons";
 import type { PageLoad } from "./$types";
-
-// The tournament the home hero features. Hardcoded, as it has been since the
-// panel was a still image — the site runs one major event at a time, and
-// picking "the current one" from the list is a guess the list can't make.
-const FEATURED_TOURNAMENT_SLUG = "2026-community-tournament";
 
 // Players shown in the season standings panel. Enough to see the shape of the
 // board without turning a home panel into /players.
