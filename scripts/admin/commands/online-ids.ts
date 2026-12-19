@@ -6,9 +6,10 @@
 // writes one row per claimed seat, so a user who picks the wrong human in the
 // upload picker links themselves to that player's id. Nothing removes the row
 // again — handleGamePatch keeps ids "learned from other games" when the
-// uploader seat moves (cloud/src/games.ts) — and `PLAYER_USER_ID_SQL`
-// (cloud/src/query/catalog.ts) then credits that player's seats to the wrong
-// account on every identity surface, such as the played-games board.
+// uploader seat moves (cloud/src/games.ts) — and
+// `UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL` (cloud/src/online-ids.ts) then credits that
+// player's seats to the wrong account on every identity surface, such as the
+// played-games board.
 //
 // The user-facing escape hatch is DELETE /v1/users/me/online-ids/:online_id,
 // which only the account holder can call and which no screen calls today. An
@@ -42,10 +43,13 @@ import {
 // Every check selects the same two pieces of evidence over a `uo` row, so they
 // are written once here rather than three times with room to drift.
 
-// Seats this id credits through the online-id arm of PLAYER_USER_ID_SQL. The
-// uploader's own claimed seat is excluded because the other arm credits it
-// whatever the link says, so removing the link does not touch it — this is the
-// count that changes when an operator unlinks.
+// Seats this id credits through an online-id arm: the board's, and the
+// second-ranked source of SEAT_OWNERS_SQL. The uploader's own claimed seat is
+// excluded because the claim credits it whatever the link says, so removing
+// the link does not touch it — this is the count that changes when an operator
+// unlinks. Explore reads a claim across every upload of a match, so a seat
+// claimed in another upload of the same match stays credited there, and the
+// count can overstate what changes in Explore.
 const CREDITED_SEATS_SQL = `(SELECT COUNT(*) FROM player_summaries ps
 		  JOIN games g ON g.game_id = ps.game_id
 		 WHERE ps.online_id = uo.online_id AND ps.is_uploader = 0 AND g.is_public = 1)`;

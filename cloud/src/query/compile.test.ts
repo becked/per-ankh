@@ -344,7 +344,7 @@ describe("identity", () => {
 		);
 		// Grouping on the display name instead would merge two accounts that
 		// happen to share one.
-		expect(flat(sql)).toContain("GROUP BY COALESCE(CASE WHEN ps.is_uploader");
+		expect(flat(sql)).toContain("GROUP BY own.user_id");
 		expect(columns.map((c) => c.key)).toEqual([
 			"player",
 			"player_id",
@@ -361,6 +361,18 @@ describe("identity", () => {
 		).toContain("WHERE NOT EXISTS");
 	});
 
+	it("reads one owner per seat of the match, not per upload", () => {
+		// SEAT_OWNERS_SQL resolves a seat across every upload of its match, so
+		// the join keys on the save's own id and the seat rather than on the
+		// upload. Keyed on game_id, the second upload of a match would read no
+		// owner for a seat only the first upload's claim reaches.
+		expect(
+			flat(compile("source=player_summaries&measure=matches&dim=player").sql),
+		).toContain(
+			"own ON own.xml_game_id = g.xml_game_id AND own.player_index = ps.player_index",
+		);
+	});
+
 	it("drops the seats that resolve to no account", () => {
 		// All of them share the one NULL key, so they group into a single row
 		// that names nobody and leads the default sort. 702 of the 2,051 seats
@@ -368,9 +380,7 @@ describe("identity", () => {
 		// one row, against 227 for the top account.
 		expect(
 			flat(compile("source=player_summaries&measure=seats&dim=player").sql),
-		).toContain(
-			"COALESCE(CASE WHEN ps.is_uploader = 1 THEN g.user_id END, uo.user_id) IS NOT NULL",
-		);
+		).toContain("own.user_id IS NOT NULL");
 	});
 
 	it("drops them for the grouping only, not for a filter on the same column", () => {
@@ -383,7 +393,7 @@ describe("identity", () => {
 						"&f=player:in:O-1ONgvfrVql0yVJiATyh",
 				).sql,
 			),
-		).not.toContain("uo.user_id) IS NOT NULL");
+		).not.toContain("own.user_id IS NOT NULL");
 	});
 
 	it("leaves a value dimension's unrecorded rows in", () => {
@@ -403,15 +413,13 @@ describe("identity", () => {
 			"source=player_summaries&measure=matches" +
 				"&f=player:in:O-1ONgvfrVql0yVJiATyh",
 		);
-		expect(flat(sql)).toContain(
-			"COALESCE(CASE WHEN ps.is_uploader = 1 THEN g.user_id END, uo.user_id) IN (?)",
-		);
+		expect(flat(sql)).toContain("own.user_id IN (?)");
 		expect(binds).toContain("O-1ONgvfrVql0yVJiATyh");
 	});
 
 	it("brings the identity joins in for a filter, not only a grouping", () => {
 		// `reach` carries from the dimension to the filter derived from it, so
-		// a question that only narrows by player still gets `uo` and `ud` in
+		// a question that only narrows by player still gets `own` and `ud` in
 		// scope. Without them the WHERE names an alias that is not there.
 		const sql = flat(
 			compile(

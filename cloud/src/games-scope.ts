@@ -413,8 +413,10 @@ export function periodCutoff(
 // same set of saves.
 // What makes a match one of them, interpolated into the three statements below
 // so the roster and the two predicates cannot disagree about which matches
-// count.
-const PLAYED_MATCH_SQL = `m.game_id IS NOT NULL AND m.status = 'complete'`;
+// count. Exported for the fourth reader, the tournament arm of SEAT_OWNERS_SQL
+// (online-ids.ts), so the seat mapping it reads comes from the same matches a
+// tournament filter selects.
+export const PLAYED_MATCH_SQL = `m.game_id IS NOT NULL AND m.status = 'complete'`;
 
 export const TOURNAMENT_GAME_IDS_SQL = `SELECT DISTINCT m.game_id FROM tournament_matches m
 	 JOIN tournament_rounds r ON r.round_id = m.round_id

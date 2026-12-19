@@ -39,7 +39,7 @@ import {
 	TOURNAMENT_ROSTER_SQL,
 	turnOrderPositionSql,
 } from "../games-scope";
-import { UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL } from "../online-ids";
+import { SEAT_OWNERS_SQL } from "../online-ids";
 import { displayNameSql } from "../identity";
 
 // ---------- Bounds ----------
@@ -62,24 +62,18 @@ export const MAX_FILTER_VALUES = 20;
 /**
  * The account a seat belongs to, or NULL when nothing resolves it.
  *
- * Two credit paths, the same two the played-games board unions
- * (stats/handlers.ts): the uploader's own claimed seat is their account, and
- * any seat whose `online_id` resolves to exactly one user is that user's.
- * The board can UNION them because its unit is a (user, match) pair; a
- * GROUP BY query has one row per seat and needs one expression, so the arms
- * collapse into a COALESCE here.
+ * Read off SEAT_OWNERS_SQL (online-ids.ts), which resolves each seat of a
+ * match once, across every public upload of it: the uploader's claimed seat
+ * first, then an online id that names exactly one account and one human seat,
+ * then a completed tournament match's seat mapping. The order and both
+ * ambiguity rules are argued there and not restated.
  *
- * The uploader's claim is tried first. It is an explicit act by a signed-in
- * user — they picked that seat in the upload modal — where the online-id link
- * is captured implicitly from whichever seat they picked. The two agree by
- * construction in the ordinary case (captureOnlineIds links the claimed seat's
- * id to the claimer); the order only decides a seat whose id was later linked
- * to somebody else, and there the person who said "this is me" wins.
- *
- * The ambiguity rule comes from UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL (online-ids.ts)
- * and is not restated: an id two accounts claim resolves to nobody, because
- * crediting both hands one player the other's history. One definition, read
- * here, by the played-games board and by the rating model.
+ * One owner per match rather than per upload is what lets `duel_opponent`
+ * read the same rule for the other seat of a duel. With `player` resolved per
+ * upload and the opponent per match, "player A, opponent B" and "player B,
+ * opponent A" could count different matches. It also keeps a seat's owner the
+ * same whichever upload of its match an average keeps
+ * (ONE_UPLOAD_PER_MATCH_SQL below).
  *
  * NULL is a real outcome — an AI seat has no account, and neither does a human
  * seat nobody has linked. A question grouped on this expression drops those
@@ -88,26 +82,24 @@ export const MAX_FILTER_VALUES = 20;
  * filter on this expression excludes them too, by plain IN/NOT IN semantics
  * rather than by a rule of its own.
  */
-export const PLAYER_USER_ID_SQL =
-	"COALESCE(CASE WHEN ps.is_uploader = 1 THEN g.user_id END, uo.user_id)";
+export const PLAYER_USER_ID_SQL = "own.user_id";
 
-// The two joins PLAYER_USER_ID_SQL needs, added only when a selection names an
-// identity entry. `ps.online_id IS NOT NULL` is the same guard the board's
-// online-id arm carries; the empty string needs none, because captureOnlineIds
-// refuses to write a link row for it.
-export const IDENTITY_JOIN_SQL = `LEFT JOIN (${UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL}) uo
-	   ON uo.online_id = ps.online_id AND ps.online_id IS NOT NULL
+// The joins PLAYER_USER_ID_SQL needs, added only when a selection names an
+// identity entry. Keyed on the match and the seat rather than on the upload,
+// so both uploads of one match read one owner for each seat.
+export const IDENTITY_JOIN_SQL = `LEFT JOIN (${SEAT_OWNERS_SQL}) own
+	   ON own.xml_game_id = g.xml_game_id AND own.player_index = ps.player_index
 	 LEFT JOIN users ud ON ud.user_id = ${PLAYER_USER_ID_SQL}`;
 
-// The accounts a question can be asked about: the ones PLAYER_USER_ID_SQL
-// resolves a seat to somewhere in the corpus a question runs over, by name.
+// The accounts a question can be asked about: the ones SEAT_OWNERS_SQL
+// resolves a seat to, by name.
 //
 // Scoped to that corpus for the reason TOURNAMENT_ROSTER_SQL is scoped to
 // played matches — every other account is a filter value that selects nothing,
-// and offering one is offering an empty answer. So the predicate is the same
-// pair compileQuery puts in every WHERE (`is_public = 1`, no challenge runs),
-// written here against the same expression rather than restated: a roster that
-// drifted from the filter would offer a player whose own row is empty.
+// and offering one is offering an empty answer. The fragment reads only the
+// corpus compileQuery puts in every WHERE (`is_public = 1`, no challenge runs),
+// so the roster is its accounts and nothing else: a roster that drifted from
+// the filter would offer a player whose own row is empty.
 //
 // Viewer-independent, which is what lets the catalog carry it, and no PII it
 // does not already publish: `GET /v1/stats/players` is anonymous and serves
@@ -125,14 +117,7 @@ export const IDENTITY_JOIN_SQL = `LEFT JOIN (${UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL}
 export const PLAYER_ROSTER_SQL = `SELECT ud.user_id, ${displayNameSql("ud")} AS display_name,
 	          ud.discord_id, ud.avatar_hash
 	   FROM users ud
-	  WHERE EXISTS (
-	          SELECT 1 FROM player_summaries ps
-	            JOIN games g ON g.game_id = ps.game_id
-	            LEFT JOIN (${UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL}) uo
-	              ON uo.online_id = ps.online_id AND ps.online_id IS NOT NULL
-	           WHERE g.is_public = 1
-	             AND ${noChallengeRunsSql("g")}
-	             AND ${PLAYER_USER_ID_SQL} = ud.user_id)
+	  WHERE ud.user_id IN (SELECT user_id FROM (${SEAT_OWNERS_SQL}))
 	  ORDER BY ${displayNameSql("ud")} COLLATE NOCASE`;
 
 // One upload per match, as a predicate over `g`.
@@ -159,7 +144,7 @@ export const PLAYER_ROSTER_SQL = `SELECT ud.user_id, ${displayNameSql("ud")} AS 
 //
 // The pick runs over the corpus the question runs over, which is the pair
 // compileQuery puts in every WHERE, rather than over all of `games`. That is
-// the reason PLAYER_ROSTER_SQL carries the pair too. Picking first and
+// the reason SEAT_OWNERS_SQL carries the pair too. Picking first and
 // filtering after would let a private upload win the pick and then be filtered
 // out, which drops the match from the answer entirely.
 //

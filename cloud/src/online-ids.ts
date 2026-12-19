@@ -1,6 +1,13 @@
 // OnlineID-to-user linking. Populated implicitly from upload-modal picker
 // selections (see games.ts handleGameUpload step "Auto-link OnlineIDs").
 // Read by the picker before each upload to pre-check matching humans.
+//
+// The two read-side rules built on the links live here too: which account an
+// id resolves to (UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL) and which account a seat
+// of a match resolves to (SEAT_OWNERS_SQL), which ranks a link against the
+// other evidence for a seat. Here rather than in games-scope.ts beside the
+// other shared fragments, because that module's imports are types so that
+// `scripts/` can import it, and the seat rule reads the link rule.
 
 import {
 	cloudCorsHeaders,
@@ -12,6 +19,7 @@ import { sessionFromRequest } from "./session";
 import type { SessionEnv } from "./session";
 import { logError } from "./log";
 import type { QueryableD1, EventsEnv } from "./d1";
+import { noChallengeRunsSql, PLAYED_MATCH_SQL } from "./games-scope";
 
 export interface OnlineIdsEnv extends SessionEnv, EventsEnv {
 	SHARE_DB: QueryableD1;
@@ -37,6 +45,104 @@ export const UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL = `SELECT uo.online_id, uo.user_id
 	          SELECT 1 FROM user_online_ids amb
 	           WHERE amb.online_id = uo.online_id
 	             AND amb.user_id <> uo.user_id)`;
+
+// The evidence that a human seat of a public upload belongs to an account, as
+// rows of (xml_game_id, player_index, user_id, source_rank). One arm per
+// source, ranked by how directly the evidence speaks about this seat.
+//
+//   1. The uploader's claimed seat. An explicit act: a signed-in user picked
+//      that seat in the upload modal and said "this is me".
+//   2. An online id that resolves to exactly one account. The link behind it
+//      was itself made by a claim, of some seat in some upload (captureOnlineIds
+//      above), and carried over to this one. An id carried by two human seats
+//      of one upload resolves neither of them (#377): it names two seats, so
+//      it cannot say which of them the account sat in.
+//   3. A completed tournament match's seat mapping. One admin selection that
+//      nothing checks against the save (#263) and Edit result cannot repair
+//      (#264), so it fills only seats that no player-made evidence reaches,
+//      which is mostly an observer upload of players who have never uploaded.
+//
+// The tournament arm is spelled once per slot rather than by a CASE over the
+// seat index, so a mapping that names one index for both slots is two accounts
+// on one seat, which resolves it to nobody below, rather than the first slot's
+// account by the order of the CASE.
+//
+// Public uploads only, which is the visibility rule the played-games board
+// states (stats/handlers.ts): a claim in a private upload would otherwise
+// publish that its uploader sat in the match. Challenge runs are out because
+// no reader counts them as games played (noChallengeRunsSql, games-scope.ts).
+function tournamentSeatEvidenceSql(slot: "a" | "b"): string {
+	return `SELECT g.xml_game_id, ps.player_index, m.slot_${slot}_user_id AS user_id, 3 AS source_rank
+	     FROM tournament_matches m
+	     JOIN games g ON g.game_id = m.game_id
+	     JOIN player_summaries ps
+	       ON ps.game_id = m.game_id AND ps.player_index = m.slot_${slot}_player_index
+	    WHERE ${PLAYED_MATCH_SQL}
+	      AND m.slot_${slot}_user_id IS NOT NULL
+	      AND ps.is_human = 1
+	      AND g.is_public = 1
+	      AND ${noChallengeRunsSql("g")}`;
+}
+
+const SEAT_OWNER_EVIDENCE_SQL = `SELECT g.xml_game_id, ps.player_index, g.user_id, 1 AS source_rank
+	     FROM games g
+	     JOIN player_summaries ps ON ps.game_id = g.game_id
+	    WHERE ps.is_uploader = 1
+	      AND ps.is_human = 1
+	      AND g.is_public = 1
+	      AND ${noChallengeRunsSql("g")}
+	   UNION ALL
+	   SELECT g.xml_game_id, ps.player_index, uo.user_id, 2 AS source_rank
+	     FROM games g
+	     JOIN player_summaries ps ON ps.game_id = g.game_id
+	     JOIN (${UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL}) uo ON uo.online_id = ps.online_id
+	    WHERE ps.is_human = 1
+	      AND g.is_public = 1
+	      AND ${noChallengeRunsSql("g")}
+	      AND NOT EXISTS (
+	            SELECT 1 FROM player_summaries twin
+	             WHERE twin.game_id = ps.game_id
+	               AND twin.player_index <> ps.player_index
+	               AND twin.is_human = 1
+	               AND twin.online_id = ps.online_id)
+	   UNION ALL
+	   ${tournamentSeatEvidenceSql("a")}
+	   UNION ALL
+	   ${tournamentSeatEvidenceSql("b")}`;
+
+/**
+ * The account each seat of a match belongs to, as a subquery yielding
+ * (xml_game_id, player_index, user_id): one row per resolved seat.
+ *
+ * Read across every public upload of the match rather than per upload, so
+ * every copy of one seat has one owner. Per upload, a seat resolves only in an
+ * upload whose own evidence reaches it, which is an upload where its player
+ * claimed it when the seat's id is unlinked or claimed twice. An average runs
+ * over one upload per match (ONE_UPLOAD_PER_MATCH_SQL, query/catalog.ts), so a
+ * per-upload owner would decide whether a seat counts by which upload won the
+ * pick.
+ *
+ * The highest-ranked source that reaches a seat decides it, from any upload.
+ * Two different accounts at that rank resolve the seat to nobody, which is the
+ * rule UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL applies to an id two accounts claim:
+ * crediting both hands one player the other's history. Two uploads claiming
+ * one seat for two accounts is the ordinary way to get there, when one of the
+ * two picked the wrong seat in the upload modal.
+ *
+ * Explore reads it for the `player` entry and, for the other seat of a duel,
+ * for `duel_opponent` (query/catalog.ts). It is the seat-owner column of the
+ * per-match resolution #375 asks for. The played-games board and the rating
+ * model keep their own rules until that issue moves them.
+ */
+export const SEAT_OWNERS_SQL = `SELECT xml_game_id, player_index, MIN(user_id) AS user_id
+	   FROM (
+	     SELECT xml_game_id, player_index, user_id, source_rank,
+	            MIN(source_rank) OVER (PARTITION BY xml_game_id, player_index) AS top_rank
+	       FROM (${SEAT_OWNER_EVIDENCE_SQL}) evidence
+	   ) ranked
+	  WHERE source_rank = top_rank
+	  GROUP BY xml_game_id, player_index
+	 HAVING COUNT(DISTINCT user_id) = 1`;
 
 export async function getUserOnlineIds(
 	env: Pick<OnlineIdsEnv, "SHARE_DB">,
