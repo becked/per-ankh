@@ -111,11 +111,11 @@ A var can be overridden with `wrangler secret put` without a redeploy, until the
 | `tournament_link_view` | 600 reads / hr per IP | var `TOURNAMENT_LINK_VIEW_PER_HOUR` | `GET /v1/games/:id/tournament-link` |
 | `challenge_link_view` | 600 reads / hr per IP | var `CHALLENGE_LINK_VIEW_PER_HOUR` | `GET /v1/games/:id/challenge-link` |
 | `screenshot_view` | 600 reads / hr per IP | var `SCREENSHOT_VIEW_PER_HOUR` | `GET /v1/games/:id/screenshots`, `GET /v1/users/:user_id/screenshots` |
-| `screenshot_upload_attempt` | 20 / hr per user, counting every request that reaches the classifier | var `PER_USER_SCREENSHOTS_PER_HOUR` | `POST /v1/games/:id/screenshots` |
-| `screenshot_report` | 20 / hr per user, counting reports that were stored | var `PER_USER_SCREENSHOT_REPORTS_PER_HOUR` | `POST /v1/games/:id/screenshots/:screenshot_id/report` |
-| `guide_image_upload_attempt` | 40 / hr per user, counting every request that reaches the classifier | var `PER_USER_GUIDE_IMAGES_PER_HOUR` | `POST /v1/guides/:id/images` |
+| `screenshot_upload_attempt` | 20 / hr per user, counting every request that passes the terms, ownership, visibility and cap checks | var `PER_USER_SCREENSHOTS_PER_HOUR` | `POST /v1/games/:id/screenshots` |
+| `screenshot_report` | 20 / hr per user, counting reports that were filed or corrected | var `PER_USER_SCREENSHOT_REPORTS_PER_HOUR` | `POST /v1/games/:id/screenshots/:screenshot_id/report` |
+| `guide_image_upload_attempt` | 40 / hr per user, counting every request that passes the terms, ownership and cap checks | var `PER_USER_GUIDE_IMAGES_PER_HOUR` | `POST /v1/guides/:id/images` |
 | `guide_export` | 30 / hr per user | var `GUIDE_EXPORTS_PER_HOUR` | `GET /v1/guides/:id/export` |
-| `guide_report` | 20 / hr per user, counting reports that were stored | var `PER_USER_GUIDE_REPORTS_PER_HOUR` | `POST /v1/guides/:id/report` |
+| `guide_report` | 20 / hr per user, counting reports that were filed or corrected | var `PER_USER_GUIDE_REPORTS_PER_HOUR` | `POST /v1/guides/:id/report` |
 | `global_stats_view` | 600 reads / hr per IP | var `GLOBAL_STATS_VIEW_PER_HOUR` | `GET /v1/stats`, `GET /v1/stats/records` |
 | `season_view` | 600 reads / hr per IP | var `SEASON_VIEW_PER_HOUR` | `GET /v1/stats/players` |
 | `home_summary_view` | 600 reads / hr per IP | var `HOME_SUMMARY_VIEW_PER_HOUR` | `GET /v1/home-summary` |
@@ -534,7 +534,7 @@ Upload an image into a guide.
 - **Auth:** Session + author.
 - **Body:** `multipart/form-data` — `image`, the stored WebP variant game screenshots use (≤ 4 MiB, ≤ 2,097,152 px). There is no minimum size.
 - **Response 201:** `{ image: { image_id, url, width, height } }`. `url` is the value an image node's `src` takes.
-- **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED`, `404 NOT_FOUND`, `409 GUIDE_IMAGE_LIMIT` (20 per guide), `429 RATE_LIMIT_GUIDE_IMAGE_UPLOAD` (`guide_image_upload_attempt`, 40 / hr per user; counts attempts, refused ones included), `400` (`INVALID_FORM`, `MISSING_IMAGE`, `EMPTY_IMAGE`, `INVALID_IMAGE`), `413 IMAGE_TOO_LARGE`, `422 GUIDE_IMAGE_REJECTED` — carries `{ questions }`, `429 RATE_LIMIT_AI_BUDGET` or `RATE_LIMIT_CLASSIFIER_DAILY` (the `ai_usage` spend limits, see [Rate limiting](#rate-limiting)), `503 CLASSIFIER_UNAVAILABLE`, `500` (`R2_FAILED`, `D1_FAILED`).
+- **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED`, `404 NOT_FOUND`, `409 GUIDE_IMAGE_LIMIT` (20 per guide), `429 RATE_LIMIT_GUIDE_IMAGE_UPLOAD` (`guide_image_upload_attempt`, 40 / hr per user; counts every request that passes the terms, ownership and cap checks, including those the image checks or the classifier then refuse), `400` (`INVALID_FORM`, `MISSING_IMAGE`, `EMPTY_IMAGE`, `INVALID_IMAGE`), `413 IMAGE_TOO_LARGE`, `422 GUIDE_IMAGE_REJECTED` — carries `{ questions }`, `429 RATE_LIMIT_AI_BUDGET` or `RATE_LIMIT_CLASSIFIER_DAILY` (the `ai_usage` spend limits, see [Rate limiting](#rate-limiting)), `503 CLASSIFIER_UNAVAILABLE`, `500` (`R2_FAILED`, `D1_FAILED`).
 - **Notes:** The image is screened by the screenshot classifier. Only an accepted image is stored. An image in the classifier's review band is refused with `422`. The 20-image cap counts stored images, including one the author has removed from the text. A nightly sweep deletes an image that is over a day old and that neither the working nor the published copy references, which frees its slot.
 
 ### `GET /v1/guides/:id/export`
@@ -551,7 +551,7 @@ A signed-in viewer reports a published guide.
 - **Auth:** Session.
 - **Body:** JSON `{ reason }`, one of `not_old_world`, `profanity`, `abuse`, `sexual_content`, `advertising`, `personal_information`, `other` (`src/lib/guides/report-reasons.ts`).
 - **Response 200:** `{ ok: true }`.
-- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND` (no such guide, a draft, or taken down), `409 OWN_GUIDE`, `429 RATE_LIMIT_GUIDE_REPORT` (`guide_report`, 20 / hr per user; counts only reports that were written, a corrected reason included), `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
+- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND` (no such guide, a draft, or taken down), `409 OWN_GUIDE`, `429 RATE_LIMIT_GUIDE_REPORT` (`guide_report`, 20 / hr per user; counts reports that were filed or corrected), `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
 - **Notes:** One open report per reporter per guide. A repeat while it is open corrects the reason. A repeat after an admin resolved it does nothing. The response is the same in every case.
 
 ---
