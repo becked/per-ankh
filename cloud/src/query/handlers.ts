@@ -85,8 +85,8 @@ export interface QueryEnv extends SessionEnv, EventsEnv {
 // `global_stats_view` — it is the same surface and the same visitor asking, so
 // a separate ceiling would only let one of the page's two reads starve the
 // other. It is also a D1 reader, not the constant-data route it started as:
-// it runs TOURNAMENT_ROSTER_SQL and PLAYER_ROSTER_SQL, and the second is a
-// scan of `users` with a correlated scan of `player_summaries` per row.
+// it runs TOURNAMENT_ROSTER_SQL and PLAYER_ROSTER_SQL, and the second reads
+// the seat-owner fragment, which scans every public seat.
 //
 // 300, not the 600 the other read budgets share, because the fan-out is
 // different in both directions: an Explore load is one catalog read and each
@@ -194,8 +194,8 @@ function logSelectionShape(selection: QuerySelection): void {
 // aggregation to gate and no session required.
 //
 // On the ad-hoc budget even so, because it is two D1 reads rather than the
-// constant-data route it started as: a scan of `tournaments` and one of
-// `users` with a correlated scan of `player_summaries` per row. The edge TTL is
+// constant-data route it started as: a scan of `tournaments`, and the
+// seat-owner fragment's scan of every public seat. The edge TTL is
 // not a substitute — matchRoute keys on the pathname alone, so
 // `/v1/query/catalog?x=1` reaches this handler and is its own cache entry —
 // which is what the per-IP gate bounds. Charged before the reads, as a question

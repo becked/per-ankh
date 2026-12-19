@@ -33,7 +33,8 @@
 //
 // A seat's turn-order position (turnOrderPositionSql) is here for that same
 // reason. The stats bundle and the Explore `turn_order` dimension both group a
-// seat by it.
+// seat by it. So is the set of matches played apart (REMOTE_XML_GAME_IDS_SQL),
+// remoteGameModeSql settled per match rather than per upload.
 //
 // The uploader's seat, at the foot of the file, is here for that same reason,
 // and is a projection rather than a predicate: seven readers across two trees
@@ -227,6 +228,23 @@ export function noChallengeRunsSql(alias?: string): string {
 	return `${column} NOT IN (${CHALLENGE_GAME_IDS_SQL})`;
 }
 
+// The matches played apart, by xml_game_id: those where any public upload
+// records a remote mode (remoteGameModeSql).
+//
+// A match and not an upload, because each upload records the mode its own
+// client ran in, and two uploads of one match can disagree. The played-games
+// board met seven such matches, every one a local mode against a remote one,
+// and settles them the same way: a match somebody played over the network is a
+// network match however the other seat sat down at it (stats/handlers.ts). The
+// board computes it inside its own window, so it does not read this yet.
+//
+// Public, non-challenge uploads only, which is the corpus Explore runs over,
+// and the one reader today is Explore's `duel_opponent` (query/catalog.ts).
+export const REMOTE_XML_GAME_IDS_SQL = `SELECT DISTINCT rg.xml_game_id FROM games rg
+	 WHERE rg.is_public = 1
+	   AND ${noChallengeRunsSql("rg")}
+	   AND ${remoteGameModeSql("rg")}`;
+
 // Returns the SQL fragment to append after the global corpus's base clause
 // (begins with " AND " when non-empty, else ""). No binds — every fragment is
 // constant SQL.
@@ -329,8 +347,10 @@ export function periodCutoff(
 // same set of saves.
 // What makes a match one of them, interpolated into the three statements below
 // so the roster and the two predicates cannot disagree about which matches
-// count.
-const PLAYED_MATCH_SQL = `m.game_id IS NOT NULL AND m.status = 'complete'`;
+// count. Exported for the fourth reader, the tournament arm of SEAT_OWNERS_SQL
+// (online-ids.ts), so the seat mapping it reads comes from the same matches a
+// tournament filter selects.
+export const PLAYED_MATCH_SQL = `m.game_id IS NOT NULL AND m.status = 'complete'`;
 
 export const TOURNAMENT_GAME_IDS_SQL = `SELECT DISTINCT m.game_id FROM tournament_matches m
 	 JOIN tournament_rounds r ON r.round_id = m.round_id
