@@ -32,8 +32,10 @@
 // actually ask, and adding to it is a one-line change with a label attached.
 
 import {
+	COMPOSITION_GAME_IDS_SQL,
 	compositionGameIdsSql,
 	noChallengeRunsSql,
+	REMOTE_XML_GAME_IDS_SQL,
 	TOURNAMENT_GAME_IDS_SQL,
 	TOURNAMENT_PHASE_GAME_IDS_SQL,
 	TOURNAMENT_ROSTER_SQL,
@@ -84,12 +86,58 @@ export const MAX_FILTER_VALUES = 20;
  */
 export const PLAYER_USER_ID_SQL = "own.user_id";
 
+// The seat-owner fragment as the one WITH clause compileQuery emits, named so
+// both identity joins below read it. A selection naming `player` and
+// `duel_opponent` reads the fragment twice, once per seat, and two derived
+// tables are two materializations, where SQLite materializes a CTE read twice
+// once. Timed on a synthetic corpus at production scale (1,380 uploads, 3,463
+// seats), median of 25 runs on SQLite 3.51: win rate grouped by duel opponent
+// took 34.9ms with the fragment as two derived tables and 21.8ms with it here,
+// and the selection with the widest gap, wins by player against one opponent,
+// took 58.7ms against 17.2ms. Seats grouped by player, which reads the fragment
+// once, took 16.2ms against 16.9ms, so every selection that asks who sat in a
+// seat takes the WITH.
+export const SEAT_OWNERS_CTE_SQL = `seat_owners AS (${SEAT_OWNERS_SQL})`;
+
 // The joins PLAYER_USER_ID_SQL needs, added only when a selection names an
 // identity entry. Keyed on the match and the seat rather than on the upload,
 // so both uploads of one match read one owner for each seat.
-export const IDENTITY_JOIN_SQL = `LEFT JOIN (${SEAT_OWNERS_SQL}) own
+export const IDENTITY_JOIN_SQL = `LEFT JOIN seat_owners own
 	   ON own.xml_game_id = g.xml_game_id AND own.player_index = ps.player_index
 	 LEFT JOIN users ud ON ud.user_id = ${PLAYER_USER_ID_SQL}`;
+
+/**
+ * The account behind the other seat of a duel played apart, or NULL.
+ *
+ * The same owner rule `player` reads (SEAT_OWNERS_SQL), read for the other
+ * seat of the match, so "player A, opponent B" and "player B, opponent A"
+ * count the same matches. A duel is the composition the /stats slice and the
+ * rating model mean by one (COMPOSITION_GAME_IDS_SQL.duel: two seats, both
+ * human), played apart: a match any public upload records in a remote mode
+ * (REMOTE_XML_GAME_IDS_SQL). Two people at one machine, hotseat or LAN, are
+ * not a meeting the rating model rates either, and four of the seven hotseat
+ * duels in test-data/saves/ carry one online id on both seats.
+ *
+ * NULL for a seat outside such a duel and for one whose other seat has no
+ * owner. NULL too where both seats resolve to one account: a player is never
+ * their own opponent, the pair the rating model drops (ratings/duels.ts). The
+ * test is `IS NOT`, so a seat with no owner of its own keeps its opponent.
+ *
+ * A duel seat has one other seat, so the join adds no rows, and every count
+ * and average reads what it read without it.
+ */
+export const DUEL_OPPONENT_USER_ID_SQL = "opp.user_id";
+
+// The join DUEL_OPPONENT_USER_ID_SQL needs, added after IDENTITY_JOIN_SQL,
+// whose owner it compares against, and only when a selection names
+// `duel_opponent`.
+export const DUEL_OPPONENT_JOIN_SQL = `LEFT JOIN seat_owners opp
+	   ON opp.xml_game_id = g.xml_game_id
+	  AND opp.player_index <> ps.player_index
+	  AND opp.user_id IS NOT ${PLAYER_USER_ID_SQL}
+	  AND g.game_id IN (${COMPOSITION_GAME_IDS_SQL.duel})
+	  AND g.xml_game_id IN (${REMOTE_XML_GAME_IDS_SQL})
+	 LEFT JOIN users od ON od.user_id = ${DUEL_OPPONENT_USER_ID_SQL}`;
 
 // The accounts a question can be asked about: the ones SEAT_OWNERS_SQL
 // resolves a seat to, by name.
@@ -190,9 +238,10 @@ export const ONE_UPLOAD_PER_MATCH_SQL = `g.game_id IN (
 
 // Which aliases an entry's expression needs in scope. `games` is always in
 // scope; `player` pulls in `player_summaries ps`; `identity` pulls in ps plus
-// the two joins above. A source declares which of these it can reach, and an
+// the seat owner's joins above; `opponent` pulls in all of that and the duel
+// opponent's joins. A source declares which of these it can reach, and an
 // entry a source cannot reach is not in its catalog.
-export type Reach = "games" | "player" | "identity" | "source";
+export type Reach = "games" | "player" | "identity" | "opponent" | "source";
 
 // How the builder offers a filter on this entry, how it renders a value, and
 // how the compiler binds one.
@@ -542,6 +591,24 @@ const PLAYER_DIMENSIONS: CatalogDimension[] = [
 		// type, so the picker needs the roster PLAYER_ROSTER_SQL serves. The
 		// grouping has no use for it — `labelSql` already selects the name, and
 		// `valueLabel` passes an identity value through unchanged.
+		vocabulary: "player",
+		filterable: true,
+	},
+	{
+		// The other side of a duel played apart. Reads the `player` roster
+		// rather than a roster of duel players only: with a narrower one, an
+		// account that has never played a duel would get "no player matches
+		// that name" instead of the answer that the two have not played.
+		key: "duel_opponent",
+		label: "Duel opponent",
+		reach: "opponent",
+		type: "identity",
+		sql: DUEL_OPPONENT_USER_ID_SQL,
+		labelSql: displayNameSql("od"),
+		keyColumns: [
+			{ suffix: "id", sql: DUEL_OPPONENT_USER_ID_SQL },
+			{ suffix: "slug", sql: "od.slug" },
+		],
 		vocabulary: "player",
 		filterable: true,
 	},
@@ -1333,7 +1400,8 @@ function resolveSource(def: QuerySource): QuerySource {
 	const reachable = (r: Reach): boolean =>
 		r === "games" ||
 		r === "source" ||
-		(def.joinsPlayer && (r === "player" || r === "identity"));
+		(def.joinsPlayer &&
+			(r === "player" || r === "identity" || r === "opponent"));
 
 	const dimensions = [
 		...def.dimensions,

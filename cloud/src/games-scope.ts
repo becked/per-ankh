@@ -33,7 +33,8 @@
 //
 // A seat's turn-order position (turnOrderPositionSql) is here for that same
 // reason. The stats bundle and the Explore `turn_order` dimension both group a
-// seat by it.
+// seat by it. So is the set of matches played apart (REMOTE_XML_GAME_IDS_SQL),
+// remoteGameModeSql settled per match rather than per upload.
 //
 // The uploader's seat, at the foot of the file, is here for that same reason,
 // and is a projection rather than a predicate: seven readers across two trees
@@ -226,6 +227,23 @@ export function noChallengeRunsSql(alias?: string): string {
 	const column = alias === undefined ? "game_id" : `${alias}.game_id`;
 	return `${column} NOT IN (${CHALLENGE_GAME_IDS_SQL})`;
 }
+
+// The matches played apart, by xml_game_id: those where any public upload
+// records a remote mode (remoteGameModeSql).
+//
+// A match and not an upload, because each upload records the mode its own
+// client ran in, and two uploads of one match can disagree. The played-games
+// board met seven such matches, every one a local mode against a remote one,
+// and settles them the same way: a match somebody played over the network is a
+// network match however the other seat sat down at it (stats/handlers.ts). The
+// board computes it inside its own window, so it does not read this yet.
+//
+// Public, non-challenge uploads only, which is the corpus Explore runs over,
+// and the one reader today is Explore's `duel_opponent` (query/catalog.ts).
+export const REMOTE_XML_GAME_IDS_SQL = `SELECT DISTINCT rg.xml_game_id FROM games rg
+	 WHERE rg.is_public = 1
+	   AND ${noChallengeRunsSql("rg")}
+	   AND ${remoteGameModeSql("rg")}`;
 
 // Returns the SQL fragment to append after the global corpus's base clause
 // (begins with " AND " when non-empty, else ""). No binds — every fragment is
