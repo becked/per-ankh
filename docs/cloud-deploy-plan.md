@@ -481,7 +481,7 @@ Neither block can be confirmed from this repo — both are platform behavior on 
 So future-Claude doesn't try to reintroduce these.
 
 - **Atlas migration to R2.** Content-hashed paths under `static/` ("Content-hashed paths" in `.claude/skills/bake/SKILL.md`) give us the same versioning + cache-bust win that R2 versioning would have, without new infra. R2 was also hedging against an SSR Worker CPU cost that doesn't apply to static assets served via the adapter-cloudflare static asset handler.
-- **A local-first client database.** The game corpus is unbounded, so the browser cannot mirror it, and an uploaded save never changes, so there is nothing to sync.
+- **A local-first client database.** The game corpus is unbounded, so the browser cannot mirror it.
 - **A service worker or offline mode.** Per-Ankh is a read-mostly analysis tool. Offline editing has no use case, and a precache manifest would be maintenance with no felt benefit.
 - **Real-time sync (WebSockets or SSE).** Nothing in the model needs sub-second collaborative updates.
 

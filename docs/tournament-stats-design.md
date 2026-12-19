@@ -1,6 +1,6 @@
 # Tournament stats — design & build plan
 
-> **Status:** partially built. The §7 three-chart MVP was built on 2026-07-06, and the stats page has grown since. The Build status notes at the top of §7 say what shipped. Everything under "Explicitly out of the MVP" in §7 is unbuilt. The design was grounded in a code read of the stats layer (`cloud/src/stats/`, `src/lib/stats/`), the tournament tables (`cloud/migrations/0006`–`0030`, `cloud/src/tournament/`), and the save-derivation layer (`cloud/src/derive-player-summary.ts`, `cloud/migrations/0002`). Companion to `docs/aggregate-statistics.md` (the user-stats as-built record), which this extends.
+> **Status:** partially built. The §7 three-chart MVP was built on 2026-07-06, and the stats page has grown since. The Build status notes at the top of §7 say what shipped. Everything under "Explicitly out of the MVP" in §7 is unbuilt except part of Plane D. Two Plane D extractions have since reached D1 on their own: wonder events (migration 0036) and units produced (migration 0057). The stats page has a Wonders tab. The design was grounded in a code read of the stats layer (`cloud/src/stats/`, `src/lib/stats/`), the tournament tables (`cloud/migrations/0006`–`0030`, `cloud/src/tournament/`), and the save-derivation layer (`cloud/src/derive-player-summary.ts`, `cloud/migrations/0002`). Companion to `docs/aggregate-statistics.md` (the user-stats as-built record), which this extends.
 
 > **Update (2026-08-30) — three points superseded by the global-stats build** (`docs/global-stats-design.md`, `docs/aggregate-statistics.md`). The rest of the doc still stands; these three are stated as current fact and are no longer true.
 >
@@ -10,9 +10,11 @@
 
 ## 1. Why this doc exists
 
-User-facing **user stats** shipped (`/users/[user_id]` → Stats tab, ~22 charts over one user's save library). Tournament stats was deliberately deferred. v1 actually *did* ship a tournament corpus first, behind a `CorpusContext` discriminated union, then removed it — the union "forced tournament data into a nation-shaped mold and bought nothing a real tournament-stats redesign would reuse" (`docs/aggregate-statistics.md`).
+User-facing **user stats** shipped (`/users/[user_id]` → Stats tab, ~22 charts over one user's save library). Tournament stats was deliberately deferred. v1 actually *did* ship a tournament corpus first, behind a `CorpusContext` discriminated union, then removed it — the union "forced tournament data into a nation-shaped mold and bought nothing a real tournament-stats redesign would reuse" (a History note in `docs/aggregate-statistics.md`, since removed).
 
-The guidance left for the redo (`docs/aggregate-statistics.md`, Future work): **generalize the chart layer over a group-by dimension (nation | participant), not the corpus type.** Do not resurrect the union. Decide whether tournament-only charts (standings, head-to-head, round progression) belong in the shared chart layer or a separate set.
+The guidance `docs/aggregate-statistics.md` left for the redo, in its Future work section: **generalize the chart layer over a group-by dimension (nation | participant), not the corpus type.** Do not resurrect the union. Decide whether tournament-only charts (standings, head-to-head, round progression) belong in the shared chart layer or a separate set.
+
+**Built:** the standings are served apart from the chart layer, with the caster leaderboard and player picks, by `GET /v1/tournaments/:id/stats`. Head-to-head and round progression are not built (§7). The Future work section now records the first part.
 
 This doc answers three questions the future build needs settled: **what data we have**, **what charts that data supports**, and **which existing user-stats UI to reuse vs. generalize vs. build new**.
 
@@ -238,7 +240,7 @@ Wiring: the tournament views are a tab group, `TournamentViewTabs` (`src/lib/tou
 
 ### After the MVP
 
-The original phase ordering still applies to the remainder: Plane A remainder → B1 remainder (option-builders only) → UI dimension generalization + Plane B2 → Plane C → Plane D → ship-sync (update `docs/aggregate-statistics.md` — its Future-work bullet and History section point at this redo — record the as-built in `docs/tournament-implementation-notes.md`, and retire this doc's forward-looking status by folding it into the notes or archiving).
+The original phase ordering still applies to the remainder: Plane A remainder → B1 remainder (option-builders only) → UI dimension generalization + Plane B2 → Plane C → Plane D → ship-sync (update `docs/aggregate-statistics.md` — its Future-work bullet points at this redo — record the as-built in `docs/tournament-implementation-notes.md`, and retire this doc's forward-looking status by folding it into the notes or archiving).
 
 ## 8. Decisions (settled)
 

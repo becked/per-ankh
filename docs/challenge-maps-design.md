@@ -345,4 +345,6 @@ Four PRs, split by risk, each mergeable alone:
 3. **Worker.** Migration, `cloud/src/challenges/`, the `challenge_id` branch in `handleGameUpload`, the corpus exclusions (§6.3), `challenge-link`, retention entries, integration tests, `docs/api-reference.md`. Deploys dark: nothing in the UI reaches it yet. Worker-before-frontend ordering as always.
 4. **Frontend.** Routes, components, the modal mode, the game-page banner, navigation.
 
-**Built:** done. All four steps landed on 2026-09-03 as commits on one branch, `feat/challenge-maps`, merged as PR #242. The parser worker's `mode` shipped as `requireCompleted` (§9).
+Then: fold this document into a `docs/challenges.md` reference in the style of `tournament-rules.md`, with the rule text of §1 as its opening — the paste-ready version for Discord.
+
+**Built:** all four steps landed on 2026-09-03 as commits on one branch, `feat/challenge-maps`, merged as PR #242. The parser worker's `mode` shipped as `requireCompleted` (§9). The fold into `docs/challenges.md` has not happened.

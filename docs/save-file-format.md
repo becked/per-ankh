@@ -322,7 +322,7 @@ Elements that are present (true) or absent (false):
 
 #### Goals and Missions
 
-**GoalList** - The player's goals, one `<GoalData>` each. Every `<GoalData>` in `test-data/saves/` carries `Type`, `ID`, `LeaderID` and `Turn`. The other children vary by goal:
+**GoalList** - The player's goals, one `<GoalData>` each. Every `<GoalData>` in `test-data/saves/` carries `Type`, `ID`, `LeaderID`, `Turn`, `TribesKilled`, `YieldsProduced` and `Stats`. `MissionsCompleted` and `YieldsSold` are on every `<GoalData>` from build 1.0.75065 on, and on none from 1.0.74722 or earlier. The other children vary by goal:
 
 ```xml
 <GoalList>
@@ -505,7 +505,7 @@ Not the save's victory-point total. `Player.updateHistoryRates` (Player.cs:17065
 </YieldRateHistory>
 ```
 
-**YieldTotalHistory** - Each yield's cumulative total per turn, in the same shape as `YieldRateHistory`. `Player.updateHistoryTotals` (`Player.cs`) records `getYieldTotal` against the current turn. The game first writes this element in build 1.0.81366. No save in `test-data/saves/` from an earlier build has it, and every save from that build on does.
+**YieldTotalHistory** - Each yield's cumulative total per turn, in the same shape as `YieldRateHistory`, except Discontent and Maintenance. `Player.updateHistoryTotals` (`Player.cs`) records `getYieldTotal` against the current turn. It skips a yield whose `SubtractFromYield` is set, and `yield.xml` sets it for `YIELD_DISCONTENT` and `YIELD_MAINTENANCE`. In `test-data/saves/`, no save from build 1.0.81098 or earlier has this element, and every save from 1.0.81366 on does.
 
 **FamilyOpinionHistory** - Family opinion ratings per turn:
 
@@ -769,16 +769,18 @@ The number of events varies based on gameplay activity.
 
 ### LogData retention: two lists
 
-Each player has two log lists, and they keep different things. `Player.pushLogData` (`Player.cs`) writes every entry to the turn list. It also writes the entry to the permanent list when `Player.isPermanentGameLog` returns true for its type.
+A player's event log is kept in two lists, and they keep different things. `Player.pushLogData` (`Player.cs`) writes every entry to the turn list. It also writes the entry to the permanent list when `Player.isPermanentGameLog` returns true for its type.
 
 - **`<PermanentLogList>`** keeps every entry of a permanent type for the whole game. `Player.pushPermanentLogData` appends with no cap, and nothing removes entries. The permanent types include `TECH_DISCOVERED`, `LAW_ADOPTED`, `CITY_FOUNDED`, `CHARACTER_BIRTH`, `CHARACTER_DEATH`, `GOAL_STARTED`, `RELIGION_FOUNDED`, `TEAM_CONTACT` and `TRIBE_CONTACT`. `isPermanentGameLog` has the full list.
 - **`<TurnLogList>`** holds entries of every type, but only recent ones. `Player.setTurnEnded` calls `Player.clearTurnLogData` when the player ends a turn, and that removes every entry logged up to the current turn. Most turn-list entries in `test-data/saves/` are from the save turn or the turn before. A player that stops ending turns stops clearing its list, so its entries can be many turns old.
+
+The writer has two more lists. `<ChatLogList>` holds chat messages: `pushLogData` also writes each `CHAT` entry there (`Player.pushChatLogData`), and only the player's clear-chat action (`ActionType.CLEAR_CHAT` in `Game.cs`) empties it. 43 of the 100 saves in `test-data/saves/` have one. `<AILogList>` is filled by `Player.pushDebugLogData` only in the game's internal builds, and no save in `test-data/saves/` has one.
 
 The parser reads only `<PermanentLogList>` (`parseEventLogs`, `src/lib/parser/parsers/events.ts`).
 
 **Permanent types are complete.** The permanent list holds every entry of its types, so the history of a permanent type can be rebuilt turn by turn.
 
-**Other types cannot be dated.** A type that `isPermanentGameLog` does not list reaches the save only through the turn list. `IMPROVEMENT_FINISHED` is one: no save in `test-data/saves/` has it in `<PermanentLogList>`, so there is no way to date when an improvement was built. `CITY_PRODUCTION`, `EVENT_TRIGGER`, `RESOURCE_SHORTFALL`, `UNIT_KILLED` and `CHARACTER_MARRIAGE` are others.
+**Other types cannot be dated.** A type that `isPermanentGameLog` does not list reaches the save only through the turn list. `IMPROVEMENT_FINISHED` is one: no save in `test-data/saves/` has it in `<PermanentLogList>`, so there is no way to date when an improvement was built. `CITY_PRODUCTION`, `EVENT_TRIGGER`, `RESOURCE_SHORTFALL`, `UNIT_KILLED` and `CHARACTER_MARRIAGE` are others. `CHAT` is the exception, because `<ChatLogList>` keeps it.
 
 **`LAW_ADOPTED` agrees with `<ActiveLaw>`.** On every save in `test-data/saves/` that logs the type, each law held in `<ActiveLaw>` has a `LAW_ADOPTED` entry, with two exceptions. `LAWCLASS_ORDER`, the succession law, usually has none: it is a realm default rather than an adoption, and `deriveLawAdoptionHistory` skips it. Two campaign saves hold some laws with no entry. So law history is reconstructable per turn on modern saves.
 
@@ -1195,7 +1197,7 @@ Each `<Tile>` carries an `ID` attribute. `parseTiles` (`src/lib/parser/parsers/t
 - **`<Unit>`** — zero or more unit instances actually on this tile. Full
   schema in _Format Quirks → Individual units live inside `<Tile>`_ below
   and in the canonical parser at `src/lib/parser/parsers/units.ts`.
-- **Improvements / specialists** — when present, attached directly to the Tile element (one tile holds at most one improvement and one specialist). Per `Tile.writeGameXML` and `parseTiles`, the improvement elements are `<Improvement>` (its zType), `<Pillaged />` (only while pillaged), `<ImprovementBuildTurnsLeft>` (only while construction is unfinished) and `<ImprovementDevelopTurns>` (only when non-zero). Which improvement types are disabled is game-wide, in `<Game><ImprovementDisabled>`.
+- **Improvements / specialists** — when present, attached directly to the Tile element (one tile holds at most one improvement and one specialist). `Tile.writeGameXML` writes the improvement as `<Improvement>` (its zType). Beside it, it writes `<Pillaged />` only while the improvement is pillaged, and `<ImprovementCost>` with one child per yield whose cost is non-zero. It writes `<ImprovementBuildTurnsLeft>`, `<ImprovementBuildTurnsOriginal>`, `<ImprovementDevelopTurns>`, `<ImprovementUnitTurns>` and `<ImprovementPillageTurns>` only when non-zero. `<ImprovementBuildTurnsLeft>` is non-zero only while construction is unfinished. `parseTiles` reads `<Improvement>`, `<Pillaged />` and `<ImprovementBuildTurnsLeft>`. Which improvement types are disabled is game-wide, in `<Game><ImprovementDisabled>`.
 
 ---
 
@@ -1581,7 +1583,7 @@ Four tiers, and `culture.xml` names no others. The rank is their order there, wh
 
 The element is `<TeamCulture>`, per team, documented with `<TeamCultureStep>` above — `City.writeGameXML` writes it at City.cs:1454. There is no `<CultureLevel>`: no writer in the game's source emits that name, and 0 of the 116 saves in `test-data/saves/` carry it.
 
-Read it as a string. Integer parsing throws on it.
+Read it as a string. `requireInt` (`src/lib/parser/parse-xml.ts`) throws on it, and `optInt` returns null.
 
 ### Unit production: version-specific element shape
 
@@ -1638,7 +1640,7 @@ Every save in `test-data/saves/` has `<Unit>` elements inside `<Tile>`, and none
     <Promotions>            <!-- acquired -->
       <PROMOTION_STRIKE1 />
     </Promotions>
-    <PromotionsAvailable>   <!-- not yet acquired -->
+    <PromotionsAvailable>   <!-- offered at the next promotion -->
       <PROMOTION_TRACKER />
       <PROMOTION_SEABORN />
     </PromotionsAvailable>
@@ -1652,11 +1654,11 @@ In `test-data/saves/`, every unit carries `<CreateTurn>`, `<PlayerFamily>`, `<Ra
 
 Notes on the ones readers most often need:
 
-- `<NameType>` is written when the unit has a name, and `<Name>` when its player gave it a custom one. Few units carry either.
+- A unit carries at most one of `<NameType>` and `<Name>`. `<NameType>` holds a name from the game's text table, and `<Name>` holds a custom name its player typed. `Unit.setName` clears the name type, and `Unit.setNameType` clears the custom name (`Unit.cs`). Few units carry either.
 - `<Damage>` is written only when it is above 0. The save has no HP element. `Unit.getHP` (`Unit.cs`) returns `getHPMax() - getDamage()`, floored at 0, so a unit's HP comes from `<Damage>`.
 - `<XP>` is written only when above 0, and `<Level>` only when above 1.
 - `<GeneralID>` is written only when a general leads the unit.
-- `<Promotions>` lists the promotions the unit has acquired. `<PromotionsAvailable>` lists the ones not yet acquired.
+- `<Promotions>` lists the promotions the unit has acquired. `<PromotionsAvailable>` lists the choices offered at the unit's next promotion. `Unit.updatePromotionsAvailable` (`Unit.cs`) rolls them at random, up to `PROMOTIONS_AVAILABLE` (4) of them.
 
 The `<Unit>` elements inside `<LastSeenUnits>` are tile-id/unit-id references in AI state. They share the tag name and nothing else. See [AI Data](#ai-data).
 
@@ -1824,7 +1826,7 @@ Unit IDs follow the pattern `UNIT_{NAME}`, e.g.:
 
 ### Game Modes
 
-`GameMode` holds a `GameModeType` value (`Enums.cs`). `gameModeLabel` (`src/lib/map-settings.ts`) gives each one's in-game name.
+`GameMode` holds a `GameModeType` value (`Enums.cs`). `gameModeLabel` (`src/lib/map-settings.ts`) gives the in-game name of every value except `NONE`.
 
 - `SINGLE_PLAYER`
 - `SINGLE_PLAYER_SIMPLE`

@@ -9,13 +9,13 @@ This doc tracks `main`. When the code and this doc disagree, **the code wins**. 
 ## Contents
 
 - [Conventions](#conventions) — base URL, auth tiers, error envelope, identifiers, rate limits, CORS, caching, PII
-- [Authentication](#authentication----v1auth) — `/v1/auth/*`
-- [Games](#games----v1games) — `/v1/games/*`
-- [Guides](#guides----v1guides) — `/v1/guides/*`
-- [Collections](#collections----v1collections) — `/v1/collections`
+- [Authentication](#authentication--v1auth) — `/v1/auth/*`
+- [Games](#games--v1games) — `/v1/games/*`
+- [Guides](#guides--v1guides) — `/v1/guides/*`
+- [Collections](#collections--v1collections) — `/v1/collections`
 - [Users & profiles](#users--profiles) — `/v1/users/*` (public)
-- [Global stats](#global-stats----v1stats) — `/v1/stats`
-- [Ad-hoc queries](#ad-hoc-queries----v1query) — `/v1/query`
+- [Global stats](#global-stats--v1stats) — `/v1/stats`
+- [Ad-hoc queries](#ad-hoc-queries--v1query) — `/v1/query`
 - [Account](#account) — `/v1/users/me/online-ids`, profile URL, rules acceptance, your guides, settings
 - [Tournaments — reads](#tournaments--reads)
 - [Tournaments — lifecycle & configuration](#tournaments--lifecycle--configuration)
@@ -25,12 +25,12 @@ This doc tracks `main`. When the code and this doc disagree, **the code wins**. 
 - [Tournaments — player self-service](#tournaments--player-self-service)
 - [Tournaments — predictions](#tournaments--predictions)
 - [Tournament export](#tournament-export)
-- [Challenge maps](#challenge-maps----v1challenges) — `/v1/challenges/*`
-- [Site admin: games](#site-admin-games) — `/v1/admin/games/*`
-- [Site admin: featured videos](#site-admin-featured-videos) — `/v1/admin/featured-videos*`
-- [Site admin: screenshot moderation](#site-admin-screenshot-moderation----v1adminscreenshots) — `/v1/admin/screenshots*`
-- [Site admin: guide moderation](#site-admin-guide-moderation----v1adminguides) — `/v1/admin/guides*`
-- [Site admin: ratings](#site-admin-ratings----v1adminratingsrebuild) — `/v1/admin/ratings/rebuild`
+- [Challenge maps](#challenge-maps--v1challenges) — `/v1/challenges/*`
+- [Site admin: games](#site-admin-games--v1admingames) — `/v1/admin/games/*`
+- [Site admin: featured videos](#site-admin-featured-videos--v1adminfeatured-videos) — `/v1/admin/featured-videos*`
+- [Site admin: screenshot moderation](#site-admin-screenshot-moderation--v1adminscreenshots) — `/v1/admin/screenshots*`
+- [Site admin: guide moderation](#site-admin-guide-moderation--v1adminguides) — `/v1/admin/guides*`
+- [Site admin: ratings](#site-admin-ratings--v1adminratingsrebuild) — `/v1/admin/ratings/rebuild`
 - [Diagnostics](#diagnostics) — `/v1/csp-report`
 
 ---
@@ -168,7 +168,7 @@ Downloads and exports are not JSON and carry their own directive: `private, max-
 
 ### PII
 
-`online_id` (Steam/GOG/Epic) is stripped from game blobs for non-owner viewers via a deep walk (`stripOnlineIds`). The raw save ZIP retains it, which is why `GET /v1/games/:id/download` requires a session while the JSON `GET /v1/games/:id` serves public games anonymously. The address the game writes into each `<Player>`'s `Email` attribute is blanked whenever a ZIP is served to someone other than its owner. Map pins (`pings`) are not stripped. A public game serves every seat's note text — player-authored, and another player's words wherever the seat is not the uploader's — to anonymous and signed-in viewers alike. `discord_id` / `discord_username` appear as fields only in admin-tier tournament responses and in the caller's own account reads: `GET /v1/auth/me` returns both, and `POST /v1/auth/discord/callback` returns `discord_id`. A custom Discord avatar's `avatar_url` carries the `discord_id` inside the URL (see [`GET /v1/games`](#get-v1games)). A user's `slug` is public by design. It is derived from the effective display name (see [Profile slugs](#profile-slugs)) — never from `discord_username` or any other identity field the user hasn't already published — so the URL restates a name every public payload already renders. Since it is issued rather than chosen, `/u/<slug>` is an account-existence oracle keyed on display names; that is accepted, and users who don't want the URL can release it via [`DELETE /v1/users/me/slug`](#delete-v1usersmeslug). Log lines go through the `PII_KEYS` scrub in `cloud/src/log.ts`, which redacts every field it names. Traces are a second path that the scrub does not cover: each request's span carries its query string. `docs/cloud-deploy-plan.md` §6.1.4 names the routes whose query strings carry PII.
+`online_id` (Steam/GOG/Epic) is stripped from game blobs for non-owner viewers via a deep walk (`stripOnlineIds`). The raw save ZIP retains it, which is why `GET /v1/games/:id/download` requires a session while the JSON `GET /v1/games/:id` serves public games anonymously. The address the game writes into each `<Player>`'s `Email` attribute is blanked whenever a ZIP is served to someone other than its owner. Map pins (`pings`) are not stripped. A public game serves every seat's note text — player-authored, and another player's words wherever the seat is not the uploader's — to anonymous and signed-in viewers alike. `discord_id` / `discord_username` appear as fields in three places. Admin-tier tournament responses carry them. The caller's own account reads carry them: `GET /v1/auth/me` returns both, and `POST /v1/auth/discord/callback` returns `discord_id`. [`GET /v1/users/search`](#get-v1userssearch) returns both for every matching user, to any signed-in caller. Two URLs carry the `discord_id`: a custom Discord avatar's `avatar_url` (see [`GET /v1/games`](#get-v1games)), and each opponent's `discord_url` on [`GET /v1/users/me/opponents`](#get-v1usersmeopponents). Two public tournament fields can hold a `discord_username` as their value: a self-cast caster's `name` in match payloads, and the `display_name` of a slot no account has claimed, which falls back to the slot's stored `discord_username`. A user's `slug` is public by design. It is derived from the effective display name (see [Profile slugs](#profile-slugs)) — never from `discord_username` or any other identity field the user hasn't already published — so the URL restates a name every public payload already renders. Since it is issued rather than chosen, `/u/<slug>` is an account-existence oracle keyed on display names; that is accepted, and users who don't want the URL can release it via [`DELETE /v1/users/me/slug`](#delete-v1usersmeslug). Log lines go through the `PII_KEYS` scrub in `cloud/src/log.ts`, which redacts every field it names. Traces are a second path that the scrub does not cover: each request's span carries its query string. `docs/cloud-deploy-plan.md` §6.1.4 names the routes whose query strings carry PII.
 
 ---
 
@@ -242,7 +242,7 @@ Remove the user's channel for a platform. Idempotent.
 ### `GET /v1/auth/featured-videos`
 The signed-in user's own featured videos, newest video first (`published_at DESC`) — their pick of their uploads, which [`GET /v1/users/:user_id/videos`](#get-v1usersuser_idvideos) leads with for every visitor. Uncapped: how many of their own videos a creator promotes is their call.
 
-The user-scoped twin of the site-admin set ([Site admin: featured videos](#site-admin-featured-videos)), and stored the same way — a **snapshot** of the fields the platform owns (`user_featured_videos`), because the video a creator wants at the top of their tab is the first one to age out of their channel's ~15-entry feed. Identity is not snapshotted: `user_id` is both curator and uploader here, and the read joins `users` for the name and avatar, so a rename follows.
+The user-scoped twin of the site-admin set ([Site admin: featured videos](#site-admin-featured-videos--v1adminfeatured-videos)), and stored the same way — a **snapshot** of the fields the platform owns (`user_featured_videos`), because the video a creator wants at the top of their tab is the first one to age out of their channel's ~15-entry feed. Identity is not snapshotted: `user_id` is both curator and uploader here, and the read joins `users` for the name and avatar, so a rename follows.
 
 Unfeaturing keeps the row and dates it (`unfeatured_at`, migration 0052) rather than deleting it, because that row holds the only copy of a snapshot the feed may no longer be able to supply — so this read and the profile tab's both filter `unfeatured_at IS NULL`, and a video taken down leaves both at once.
 
@@ -283,7 +283,7 @@ End the current session.
 Upload (or re-import) a parsed save.
 
 - **Auth:** Session.
-- **Body:** `multipart/form-data` — `data` (gzipped `FullGameData` JSON, ≤10 MB compressed / ≤50 MB decompressed, validated against `FullGameDataSchema`: `version` literal `2`, `parser_version` in `KNOWN_PARSER_VERSIONS`), `save` (raw ZIP, ≤50 MB), `uploader_player_index` (JSON `number | null`; `null` = observer mode). Optional: `tournament_match_id` (21-char), `tournament_slot_a_player_index` / `tournament_slot_b_player_index` (required for observer/admin tournament uploads); or `challenge_id` (21-char, exclusive with `tournament_match_id`) to submit the save as a run of a [challenge map](#challenge-maps----v1challenges).
+- **Body:** `multipart/form-data` — `data` (gzipped `FullGameData` JSON, ≤10 MB compressed / ≤50 MB decompressed, validated against `FullGameDataSchema`: `version` literal `2`, `parser_version` in `KNOWN_PARSER_VERSIONS`), `save` (raw ZIP, ≤50 MB), `uploader_player_index` (JSON `number | null`; `null` = observer mode). Optional: `tournament_match_id` (21-char), `tournament_slot_a_player_index` / `tournament_slot_b_player_index` (required for observer/admin tournament uploads); or `challenge_id` (21-char, exclusive with `tournament_match_id`) to submit the save as a run of a [challenge map](#challenge-maps--v1challenges).
 - **Response:** `201 { game_id, url }` on first upload; `200 { game_id, url, reimported: true, from_version, to_version }` on re-import; `200 { game_id, url, tournament_match_reported: true }` when a dedup-hit relinks a match; `201`/`200 { …, challenge_submitted: true }` when the upload carried `challenge_id`.
 - **Errors:** `400` (many: `INVALID_FORM`, `MISSING_DATA`, `MISSING_SAVE`, `MISSING_INDEX`, `INVALID_BLOB`, `NOT_COMPLETED`, `UNKNOWN_PLAYER_INDEX`, observer/slot-mapping codes, `INVALID_CHALLENGE_ID`, `STALE_PARSER`, `CHALLENGE_WRONG_SEAT`, `CHALLENGE_NOT_MET` — carries `{ verdict }`), `401 UNAUTHORIZED`, `403 NOT_MATCH_PARTICIPANT`, `404` (`MATCH_NOT_FOUND`, `CHALLENGE_NOT_FOUND`), `409` (`DUPLICATE`, `TOURNAMENT_COMPLETE`, `CHALLENGE_CLOSED`, `WRONG_HUMAN_COUNT`, `NO_WINNER`, `WINNER_NOT_IN_MATCH`, `DOWNSTREAM_BLOCKED` — a result for a championship match whose new winner would unseat the winner already reported in the match it feeds, `UPLOADER_LOCKED_TOURNAMENT`, `UPLOADER_CLAIM_DROPPED` — a re-import posted `uploader_player_index: null` for a game that records a claimed seat; the reparse surfaces serve that seat so it can be posted back, and dropping it would take the game out of its owner's stats corpus and duel record. Becoming an observer is `PATCH /v1/games/:id`'s job), `413` (`BLOB_TOO_LARGE`, `ZIP_TOO_LARGE`, `DECOMPRESSED_TOO_LARGE`), `429` (`RATE_LIMIT_USER` / `_IP` / `_GLOBAL`), `500` (`R2_FAILED`, `D1_FAILED`).
 - **Notes:** Unknown `parser_version` → `400 INVALID_BLOB` (deploy Worker before frontend). Only completed games (`game_over`) accepted. Dedup keyed on SHA-256 of the raw ZIP per `(user_id, file_hash)`: same/older parser version → `409 DUPLICATE`, newer → re-import. A re-import keeps the game's screenshots and the reports filed against them — the games row's `INSERT OR REPLACE` cascades both tables away, so they are captured and restored inside the same batch; a newer parse of the save says nothing about a classifier's verdict on a picture of it, a star, or a takedown. Observer mode records `user_nation`/`user_won` NULL and captures no `online_id`. Tournament-linked uploads are forced `is_public=1` and moved to a `Tournament: {name}` collection. A `challenge_id` upload skips the `game_over` gate (a run ends when its objectives are met, not when the game does), must be parsed by `CHALLENGE_MIN_PARSER_VERSION` or newer (`400 STALE_PARSER` — the scorer reads fields older parses lack, and the verdict is persisted), must be uploaded from the challenge's seat (`uploader_player_index` = `setup.player_index`), and is scored server-side with the shared `scoreChallenge` — an unmet run is refused with `400 CHALLENGE_NOT_MET` and the full verdict so the client can show why. An accepted run is forced `is_public=1`, moved to a `Challenge #N` collection, and written to `challenge_submissions` with its verdict; a dedup hit on an already-uploaded save links that game instead (`200 { game_id, url, challenge_submitted: true }`), and a re-import keeps the submission row (and its `created_at`, the first-to-finish tiebreak). Not allowed on an admin reparse.
@@ -697,7 +697,7 @@ The value costs no extra quota: it rides on the `videos.list` call that already 
 
 ### `GET /v1/featured-videos`
 
-The site-admin featured set (see [Site admin: featured videos](#site-admin-featured-videos)), newest video first. The home page puts these at the front of its Recent Videos strip, ahead of the merged creator and tournament feeds — starring a video promotes it rather than giving it a tile of its own; the writes that curate it stay admin-only.
+The site-admin featured set (see [Site admin: featured videos](#site-admin-featured-videos--v1adminfeatured-videos)), newest video first. The home page puts these at the front of its Recent Videos strip, ahead of the merged creator and tournament feeds — starring a video promotes it rather than giving it a tile of its own; the writes that curate it stay admin-only.
 
 - **Auth:** Public — the same videos, and the same uploader identity, the creator strip and tournament playlists already serve to anyone. Outside the `anon_read` budget (no `429` here), like both sibling video feeds.
 - **Response 200:** `{ videos: FeaturedVideo[] }` — the same three-way uploader attribution as [`GET /v1/admin/featured-videos`](#get-v1adminfeatured-videos). Empty when nothing is featured.
