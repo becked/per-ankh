@@ -28,11 +28,12 @@ import {
 	type SummaryColumns,
 } from "./store";
 
-// Its own budget rather than a share of `anon_read`, which this route never
-// meets: it is signed-in only, and the game read charges `anon_read` to
-// signed-out viewers alone. A view that starts an attempt polls at most 14
-// times and usually once, and only until the summary is stored, so 600 is at
-// least 40 such views an hour.
+// Its own budget rather than a share of `anon_read`, which meters non-owner
+// reads of the game itself. This route is signed-in only and is polled after
+// a game view, so on `anon_read` the polling would spend the budget of the
+// game pages. A view that starts an attempt polls at most 14 times and usually
+// once, and only until the summary is stored, so 600 is at least 40 such views
+// an hour.
 //
 // The default only. Read the effective ceiling with
 // momentumSummaryViewPerHour().

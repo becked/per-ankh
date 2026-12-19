@@ -121,7 +121,7 @@ export async function handleMyOpponents(
 				discord_url: `https://discord.com/users/${r.discord_id}`,
 				meetings: r.meetings,
 				badges: JSON.parse(r.badges) as OpponentBadge[],
-				// A map neither of them has played lately, ready to link and to
+				// The suggested map (pickMap), ready to link and to
 				// paste into a message. Resolved here rather than shipping the
 				// anchor for the page to look up: the page has no copy of the
 				// pool, and this keeps the one it renders and the one the
@@ -171,7 +171,9 @@ export async function handleRebuildRatings(
 	// rewrites what every player sees on their Suggested tab, so who ran it and
 	// when is worth keeping. Through EVENTS_DB, never SHARE_DB — see cloud/src/d1.ts.
 	// Best-effort, for the same reason the reindex audit is: a failed audit
-	// insert must not turn a completed rebuild into a 500.
+	// insert must not turn a completed rebuild into a 500. The nightly cron runs
+	// the same job and writes no row, because the trail records which person ran
+	// a rebuild.
 	try {
 		await env.EVENTS_DB.prepare(
 			`INSERT INTO events (event_type, user_id, ip_address, metadata)

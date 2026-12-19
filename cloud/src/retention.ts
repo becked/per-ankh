@@ -33,8 +33,8 @@ export const RETENTION_BUCKETS: readonly RetentionBucket[] = [
 			"anon_read",
 			"tournament_view",
 			// Tournament list reads (tournament/public.ts): its own budget rather
-			// than tournament_view's, so the home page's tournament strip can't
-			// drain the tournament pages' allowance. Same 1h counter role,
+			// than tournament_view's, so the /tournaments index can't drain the
+			// tournament pages' allowance. Same 1h counter role,
 			// metadata-free.
 			"tournament_list_view",
 			// Game→tournament link reads (tournament/public.ts): its own budget
@@ -91,15 +91,16 @@ export const RETENTION_BUCKETS: readonly RetentionBucket[] = [
 			// /challenges down with it. Same 1h counter role, metadata-free.
 			"challenge_link_view",
 			// Screenshot upload attempts (screenshots/handlers.ts): inserted per
-			// request that reaches the classifier, not per stored screenshot,
+			// request that passes the terms, ownership, visibility and cap
+			// checks, not per stored screenshot,
 			// for the slug_claim_attempt reason — it's the refused uploads that
 			// need bounding, since a refusal spends a Clef call and no quota.
 			// The screenshots that landed are recorded by screenshot_upload in
 			// the bucket below. Metadata-free.
 			"screenshot_upload_attempt",
 			// Guide image upload attempts (guides/handlers.ts), the screenshot
-			// attempt counter's twin: one per request that reaches the
-			// classifier. Metadata-free.
+			// attempt counter's twin: one per request that passes the terms,
+			// ownership and cap checks. Metadata-free.
 			"guide_image_upload_attempt",
 			// Guide exports (guides/handlers.ts): one per ZIP an author
 			// downloads, read only by the hourly export ceiling. The author
@@ -121,7 +122,7 @@ export const RETENTION_BUCKETS: readonly RetentionBucket[] = [
 			// Momentum summary status reads (momentum-summary/handler.ts): game
 			// detail's momentum chart (GameMomentum.svelte) polls while an attempt
 			// may be running. Its own budget because the route is signed-in only
-			// and polls, where anon_read meters signed-out page reads.
+			// and polls, where anon_read meters non-owner game reads.
 			// Metadata-free.
 			"momentum_summary_view",
 		],
@@ -319,7 +320,7 @@ export async function sweepAiUsage(db: D1Database): Promise<number> {
 }
 
 // The `guide_publishes` table (migration 0059): one row per publish attempt
-// that reached the text gate. Its longest reader is the 30-day new-guide cap
+// that passes the caps. Its longest reader is the 30-day new-guide cap
 // (guides/handlers.ts). 35 days keeps a few days of margin.
 export const GUIDE_PUBLISHES_RETENTION = "-35 days";
 

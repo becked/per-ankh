@@ -8,8 +8,7 @@
 // different populations. A shared budget means the busiest surface decides
 // when the others start refusing, and the surface with the most traffic is
 // never the one you meant to protect: /games/* crawling took the tournament
-// pages down on 2026-08-05, and the home page's tournament strip is a larger
-// caller than /tournaments itself. When adding a public read, give it the
+// pages down on 2026-08-05. When adding a public read, give it the
 // budget of the page it is fetched by, not of the feature it belongs to.
 
 import { ceilingFrom } from "../read-budget";
@@ -104,10 +103,9 @@ export function tournamentViewPerHour(env: {
 // The default only — read the effective ceiling with tournamentListViewPerHour().
 export const TOURNAMENT_LIST_VIEW_PER_HOUR = 600;
 
-// Effective per-IP list ceiling, on the same lever as the other two. This is
-// the one whose exhaustion is most visible to an ordinary visitor — it empties
-// the home page's tournament strip — so it is also the one most likely to want
-// moving mid-event.
+// Effective per-IP list ceiling, on the same lever as the other two. When it
+// is spent, the /tournaments index shows a 429 page and the admin dashboard's
+// tournament list is empty, so it may need moving mid-event.
 export function tournamentListViewPerHour(env: {
 	TOURNAMENT_LIST_VIEW_PER_HOUR?: string;
 }): number {
@@ -159,7 +157,7 @@ export const TOURNAMENT_CREATE_PER_USER_PER_HOUR = 5;
 
 // Per-user budget for the TO-only CSV export. The work is cheap (bounded D1
 // reads, no R2), so this is a runaway-client backstop rather than a real
-// constraint — and every call writes a 'tournament_export' audit event, so
-// the counter doubles as an export log. 30/hour is generous for an organizer
+// constraint — and every export that succeeds writes a 'tournament_export'
+// audit event, so the counter doubles as an export log. 30/hour is generous for an organizer
 // pulling results.
 export const TOURNAMENT_EXPORT_PER_HOUR = 30;

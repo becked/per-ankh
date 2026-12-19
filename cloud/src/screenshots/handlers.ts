@@ -687,7 +687,7 @@ function serializeScreenshot(env: ScreenshotUrlEnv, row: ScreenshotRow) {
 		// `in_review` means "waiting on an admin, and you are the only viewer
 		// who is sent it".
 		status: row.hidden_at == null ? "published" : "in_review",
-		// Whether this screenshot is on the home strip, for the admin star the
+		// Whether an admin starred this screenshot, for the admin star the
 		// gallery tile carries (ScreenshotGallery.svelte). Derived from
 		// `featured_at` the way `status` is derived from `hidden_at`, and a
 		// boolean rather than the timestamp because the control reads
@@ -720,6 +720,9 @@ function serializeScreenshot(env: ScreenshotUrlEnv, row: ScreenshotRow) {
 //
 // No LIMIT: the 5-per-game cap bounds this to five rows, and a second number
 // here would be a display cap that could disagree with the storage one.
+//
+// An unknown game id answers 200 with an empty list. The read never touches
+// `games`, so a missing game looks the same as a game with no screenshots.
 export async function handleGameScreenshots(
 	gameId: string,
 	request: Request,

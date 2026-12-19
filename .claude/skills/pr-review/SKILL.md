@@ -27,7 +27,7 @@ This skill contains no rules of its own. The rules are in root `CLAUDE.md` § "C
 1. **Read the whole diff first, then the surrounding code.** Correctness you can mostly judge from the diff; fit you cannot — it only shows up against what already exists. So once the correctness read is done, spend the rest of the pass in the files the diff *doesn't* touch.
 
 2. **On a re-review, review the fix commits first.** When the branch has commits from after an earlier review, read those commits as a diff of their own and run the parallel-surface check on them. A fix is new code. On #400, two of the four findings in the third review came from earlier fix commits. Two shapes recur:
-   - A commit corrects a claim in a comment. Grep `docs/` and the other comments for the same claim. `docs/api-reference.md` restates each endpoint's behavior in its Notes. `cloud/src/routes-doc.test.ts` checks only that every route has a heading, so stale Notes fail nothing.
+   - A commit corrects a claim in a comment. Grep `docs/` and the other comments for the same claim. A handler's header comment explains its endpoint. `docs/api-reference.md` states each endpoint's inputs, response, errors and limits, and its Notes keep only behavior a caller can observe. `cloud/src/routes-doc.test.ts` and `cloud/src/rate-limits-doc.test.ts` check only the headings and the rate-limit rows, so a stale entry fails nothing.
    - A commit adds a helper. Grep for the existing copies it replaces, as the reuse check below describes.
 
    The same grep is cheaper at fix time. When the findings are then fixed, run it for each fix before committing that fix.

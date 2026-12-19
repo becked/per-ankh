@@ -155,8 +155,8 @@ export interface UserProfile {
 	// directly: that helper is where the slug-vs-permalink choice lands (issue
 	// #186 B6).
 	slug: string | null;
-	// All-time stats for the profile-header card — over ALL the user's
-	// saves (visibility-scoped to the viewer), independent of the scope
+	// All-time stats for the profile-header card — over every save except
+	// challenge runs (visibility-scoped to the viewer), independent of the scope
 	// selector on the page.
 	summary: {
 		total_games: number;
@@ -560,7 +560,7 @@ export interface GameScreenshot {
 	// against the caps and pins its game public. A taken-down row reaches no
 	// payload at all, which is why `hidden` is not in this union.
 	status: "published" | "in_review";
-	// On the home strip, which is a site admin's decision — the `star` action
+	// Starred, which is a site admin's decision — the `star` action
 	// on POST /v1/admin/screenshots/:id/moderate. Sent to every viewer, because
 	// it is a fact about the row rather than about who asked; what `is_admin`
 	// decides is whether a tile renders the star that toggles it.
@@ -1381,7 +1381,8 @@ export const cloudApi = {
 	},
 
 	// The site-admin featured set, newest video first. Public read — the curation
-	// is admin-only, the result isn't; the home hero leads with the first entry.
+	// is admin-only, the result isn't; the home page puts the set at the front of
+	// its video strip.
 	getFeaturedVideos: async (opts?: CallOpts): Promise<FeaturedVideo[]> => {
 		const res = await request("/featured-videos", opts);
 		return (await (res.json() as Promise<{ videos: FeaturedVideo[] }>)).videos;
@@ -3183,8 +3184,9 @@ export interface PatchTournamentBody {
 	signup_question?: string | null;
 	// Whether the signup form asks the registrant for their timezone.
 	collect_timezone?: boolean;
-	// Admin-set YouTube playlist URL (or null to clear). Server validates it's a
-	// youtube.com playlist link; its uploads feed the Videos tab. Editable in
+	// Admin-set YouTube playlist URL (or null to clear). Server validates it as a
+	// youtube.com playlist link or a bare playlist id; its uploads feed the
+	// Videos tab. Editable in
 	// every phase.
 	youtube_playlist_url?: string | null;
 }
@@ -3669,8 +3671,10 @@ export interface RecommendedOpponent {
 	// Rated games the pair has already played against each other.
 	meetings: number;
 	badges: OpponentBadge[];
-	// A map from the community atlas' pool that neither has played in the last
-	// six months, resolved by the Worker to a name, its setup and a deep link.
+	// A map from the community atlas' pool. Scripts suggested earlier on the
+	// list are skipped. Of the rest, it is the script with the fewest rated
+	// duels in the last 180 days, adding up each player's duels against anyone.
+	// Resolved by the Worker to a name, its setup and a deep link.
 	// Null when the recommender had no pool to pick from.
 	map: SuggestedMap | null;
 }

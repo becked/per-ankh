@@ -42,13 +42,13 @@ It self-healed an hour later when the burst aged out of the window.
 
 Steps 2, 3 and 4 have since been fixed in code:
 
-- **2** — the link read has its own budget (`tournament_link_view`, `TOURNAMENT_LINK_VIEW_PER_HOUR`), so game-page traffic no longer spends the tournament pages' allowance. The tournament *list* read was split out the same way (`tournament_list_view`), because the home page fetches it on every render and had the identical relationship to the pages.
+- **2** — the link read has its own budget (`tournament_link_view`, `TOURNAMENT_LINK_VIEW_PER_HOUR`), so game-page traffic no longer spends the tournament pages' allowance. The tournament *list* read was split out the same way (`tournament_list_view`). Its callers are the `/tournaments` index and the admin dashboard.
 - **3** — the frontend forwards each visitor's address on its SSR subrequests, so the burst would now land in the crawler's own bucket instead of pooling with every other visitor on the egress address.
 - **4** — every rate-limited loader answers a spent budget with a 429 page (`rethrowRateLimit` in `src/lib/utils/load-errors.ts`) rather than a 500.
 
 Step 1 is the part no code fix reaches: a crawler with its own bucket can still drain that bucket, and 270 page renders a minute is load we are simply serving. **A WAF rate limit on `/games/*` at `per-ankh.app` stops it there**, keyed on the crawler's real IP, with no deploy.
 
-Confirm the application-layer symptom with a read-only query before reaching for a rule. All the read budgets at once, because which one is draining tells you which surface is degraded — `tournament_view` means the tournament pages are 429ing, `tournament_list_view` means the home page's tournament strip is emptying, `tournament_link_view` means game pages are quietly losing their tournament banner:
+Confirm the application-layer symptom with a read-only query before reaching for a rule. All the read budgets at once, because which one is draining tells you which surface is degraded — `tournament_view` means the tournament pages are 429ing, `tournament_list_view` means the `/tournaments` index is 429ing and the admin dashboard's tournament list is empty, `tournament_link_view` means game pages are quietly losing their tournament banner:
 
 ```bash
 cd cloud && npx wrangler d1 execute per-ankh-share-index --remote --command \

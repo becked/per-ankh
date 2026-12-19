@@ -124,8 +124,8 @@ const LINK_BUDGET: ReadBudget = {
 	code: "RATE_LIMIT_TOURNAMENT_LINK",
 };
 
-// The tournament pages' budget: detail/standings/bracket/rounds/matches/
-// match-detail and both stats reads. Retunable mid-event via the env var.
+// The tournament pages' budget (TOURNAMENT_VIEW_PER_HOUR). Retunable mid-event
+// via the env var.
 function enforceTournamentViewRateLimit(
 	env: TournamentPublicEnv,
 	request: Request,
@@ -140,10 +140,9 @@ function enforceTournamentViewRateLimit(
 	);
 }
 
-// The tournament list read's own budget. Separate from the pages' one because
-// the home page fetches the list on every render — see
-// TOURNAMENT_LIST_VIEW_PER_HOUR — so on a shared budget the landing page
-// decides when /tournaments/[slug] starts refusing.
+// The tournament list read's own budget, separate from the pages' one. With a
+// shared budget, heavy use of the /tournaments index would make
+// /tournaments/[slug] start refusing. See TOURNAMENT_LIST_VIEW_PER_HOUR.
 function enforceTournamentListRateLimit(
 	env: TournamentPublicEnv,
 	request: Request,

@@ -295,6 +295,10 @@ export function compileQuery(
 	//
 	// The grouping is what needs the predicate. A `player` filter is IN/NOT IN
 	// over user_ids, and NULL satisfies neither.
+	//
+	// A value dimension keeps its NULL row because there the row is an answer:
+	// an unrecorded `difficulty` is one bucket of that column, and leaving it out
+	// would overstate the share of every recorded value.
 	for (const sql of new Set(identityGroupings)) {
 		whereParts.push(`${sql} IS NOT NULL`);
 	}

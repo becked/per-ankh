@@ -37,7 +37,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - `GET /v1/query` requires sign-in.
 - It checks the URL strictly. An unknown name, a repeated filter, or two values on an "at least" filter gets a 400 that names the problem. The page shows that message, and the builder keeps working.
 - A row count over 200 is lowered to 200 instead of being refused.
-- It builds one SQL statement. All the SQL text comes from the server's own list of allowed names. Every value from the user is passed as a bound `?`, so user input never becomes SQL.
+- It builds one SQL statement. All the SQL text comes from the server's own list of allowed names. A `game_mode` value picks one of three subqueries from that list. Every other value from the user is passed as a bound `?`, so user input never becomes SQL.
 - Every query is a grouped total with a row limit. It can't return raw rows.
 - Only public games are included, and challenge runs are left out.
 - A match uploaded by both players is counted once. Averages and sums read only one upload per match.

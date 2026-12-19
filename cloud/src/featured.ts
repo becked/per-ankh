@@ -9,8 +9,8 @@
 // module joins `users` at read time (displayNameSql + buildAvatarUrl), the way
 // every other read builds identity, so a rename is reflected here too.
 //
-// Writes are admin-only. The set itself is public — the signed-out home page
-// leads with the newest featured video (GET /v1/featured-videos, below).
+// Writes are admin-only. The set itself is public (GET /v1/featured-videos,
+// below).
 
 import { isSiteAdmin, type AdminAuthEnv } from "./admin";
 import { buildAvatarUrl } from "./auth";
@@ -177,7 +177,14 @@ export async function handleListFeaturedVideos(
 }
 
 // GET /v1/featured-videos — the public feed, newest video first and capped.
-// The signed-out home page leads with its first entry.
+// The home page puts it at the front of its video strip, ahead of the creator
+// and tournament feeds, so a star promotes a video within that strip.
+//
+// Public because it serves nothing new: the profile Videos tabs, the creator
+// strip and the tournament playlists already serve the same videos and the
+// same uploader identity to anyone. Read straight from D1 with no KV layer,
+// because the set is a small curated table and there is no platform fan-out to
+// cache.
 //
 // Response shaping mirrors the sibling public video feeds (handleCreatorVideos,
 // handleTournamentVideosFeed): best-effort, so a D1 hiccup answers an empty

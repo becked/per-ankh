@@ -351,9 +351,9 @@ function videoKey(video: Video): string {
 // rather than only an integration one.
 //
 // Server-side, unlike the home strip's own featuredFirst (src/routes/+page.ts),
-// which runs in the page load against a set the layout fetches for admins
-// only. This order is part of what the public read answers, so an anonymous
-// visitor sees the owner's picks at the top of the tab.
+// which runs in the page load against the public featured set
+// (GET /v1/featured-videos). This order is part of what the public read
+// answers, so an anonymous visitor sees the owner's picks at the top of the tab.
 //
 // The snapshots are what render, not the feed's own copies of them: a featured
 // video outlives the ~15-entry feed it came from, so the snapshot is the entry

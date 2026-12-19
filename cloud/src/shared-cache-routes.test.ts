@@ -65,7 +65,7 @@ const REVIEWED: Record<string, string> = {
 	// Pre-assembled feeds, identical for every caller.
 	"GET /v1/creator-videos": "no session read",
 	// Viewer-independent by construction — which visibility rule it uses was
-	// chosen *because* this response is shared (docs/api-reference.md).
+	// chosen *because* this response is shared (buildTournamentFeed).
 	"GET /v1/tournament-videos": "no session read",
 	"GET /v1/featured-videos": "no session read",
 	// The home page's starred screenshot strip. Sessionless like the feeds

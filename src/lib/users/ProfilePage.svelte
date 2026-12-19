@@ -73,7 +73,7 @@
 		{ label: profile.display_name },
 	]);
 
-	// Profile-card stats — always over ALL the user's saves (from the
+	// Profile-card stats — always over every save except challenge runs (from the
 	// profile endpoint), independent of the page's scope selector.
 	const summary = $derived(profile.summary);
 	const DAY_NAMES = [
