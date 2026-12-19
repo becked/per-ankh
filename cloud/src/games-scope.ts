@@ -310,7 +310,7 @@ export function periodCutoff(
 //
 // The admin reparse/reindex page runs its sweeps in sections rather than over
 // the whole corpus in one sitting. A section is one owner, one tournament, or a
-// range of upload dates. Both list endpoints take the same filters, so the
+// range of upload dates. The list endpoints take the same filters, so the
 // parse and the predicate live here once.
 //
 // Columns are `g.`-qualified: handleAdminListOutOfDate joins `users u`, where a
@@ -378,7 +378,7 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 // (the page drops a filter by clearing its param). Present-but-malformed is an
 // error rather than a silent no-op: a sweep that quietly widens to the whole
 // corpus is the wrong failure mode. Callers turn `message` into a 400
-// INVALID_QUERY, the same code both handlers already use for `version`.
+// INVALID_QUERY, the same code the handlers already use for `version`.
 export function parseAdminGameFilter(url: URL): AdminGameFilterResult {
 	const filter: AdminGameFilter = {
 		userId: null,

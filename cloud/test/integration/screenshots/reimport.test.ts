@@ -50,7 +50,7 @@ async function upload(
 // within a game. Both tables default `created_at` to `datetime('now')` and the
 // restore binds it (reimport.ts), so a fixture that let the column default
 // would compare equal whether or not the restore carried it — the re-import's
-// own stamp lands inside the same second. Distinct because both galleries order
+// own stamp lands inside the same second. Distinct because the galleries order
 // on the column, which would otherwise leave the payload's order to the
 // tie-break.
 const uploadedAt = (minute: number): string =>

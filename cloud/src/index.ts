@@ -1741,7 +1741,7 @@ const ROUTES: RouteSpec[] = [
 	// The home page's curated screenshot strip — the admin-starred set, newest
 	// star first (cloud/src/screenshots/handlers.ts). Public, and the one
 	// screenshot read with no per-IP budget: it is viewer-independent, so unlike
-	// the two galleries it is shared-cacheable at the edge. Non-starred
+	// the galleries it is shared-cacheable at the edge. Non-starred
 	// screenshots never reach the home page; the star itself is one of the
 	// decisions under /v1/admin/screenshots.
 	{

@@ -1,10 +1,10 @@
 <script lang="ts">
-	// Both screenshot surfaces (issue #289, step 5): a game's Screenshots view
-	// and the profile Screenshots tab. One component, because the two differ
-	// only in how much room a shot gets and in what it has to say — the
-	// profile shows shots from across all a user's games, so it names and
-	// links the game, while a game's own view is already under that game's
-	// header.
+	// The screenshot surfaces a visitor arrives at (issue #289, step 5), such
+	// as a game's Screenshots view and the profile Screenshots tab. One
+	// component, because they differ only in how much room a shot gets and in
+	// what it has to say — the profile shows shots from across all a user's
+	// games, so it names and links the game, while a game's own view is
+	// already under that game's header.
 	//
 	// Two layouts over one set of behaviour, chosen by `layout`. `panels`
 	// gives each screenshot a `surface` card with the picture on the left and

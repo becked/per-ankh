@@ -94,6 +94,9 @@
 			? "match needs"
 			: "matches need"} a caster
 	</p>
+	<!-- Not SegmentedChips: this filter has SegmentedSwitch's border and label
+	     type, and lights an item by fill with no thumb. Neither shared
+	     component draws that. -->
 	<ToggleGroup.Root
 		type="single"
 		value={needsOnly ? "needs" : "all"}

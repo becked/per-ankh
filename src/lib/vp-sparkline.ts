@@ -1,6 +1,6 @@
-// The victory-points sparkline drawn by the home page's recent-save card and
-// the tournament match popover: one line per seat, no axes, and a tooltip
-// that names the chart because the card has no title. The two cards read
+// The victory-points sparkline drawn by cards such as the home page's
+// recent-save card: one line per seat, no axes, and a tooltip
+// that names the chart because the card has no title. The cards read
 // different shapes (`vp_series` off the public feed, `player_history` off the
 // blob), so each maps its rows to `VpSparklineSeat` and the option is built
 // here once. Two inline copies are how #210 was one defect in two files.

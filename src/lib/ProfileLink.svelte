@@ -4,7 +4,7 @@
 	//
 	// Nullability is the normal case, not the exception — unclaimed slots, byes,
 	// TBD feeder cells and free-text casters all carry a null user_id, and the
-	// ~10 tournament surfaces that name a player would otherwise each hand-roll
+	// tournament surfaces that name a player would otherwise each hand-roll
 	// the same conditional. Rendering children unwrapped (rather than in a dead
 	// anchor or a substitute span) is what keeps an unlinked surface pixel-
 	// identical to what it rendered before there were any links: `class` styles

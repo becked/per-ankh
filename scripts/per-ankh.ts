@@ -97,7 +97,7 @@ function cmdDev(): never {
 			// the R2 custom domain and the zone's transformation layer do — so
 			// the committed [vars] value is img.per-ankh.app, and a local upload
 			// would otherwise produce a correct production URL for an object
-			// only this machine has (404 placeholders in both galleries). See
+			// only this machine has (404 placeholders in the galleries). See
 			// cloud/src/screenshots/dev-images.ts.
 			//
 			// Passed here rather than added to .dev.vars.example because that

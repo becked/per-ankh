@@ -12,7 +12,7 @@
 	// 85vh — the viewport's height, not the room below the trigger — so a
 	// panel taller than the space under the crowns card runs off the bottom of
 	// the window with no scrollbar to reach it (becked/per-ankh#247). Fixing
-	// the cap is a change to a component all 18 popovers route through;
+	// the cap is a change to a component every popover routes through;
 	// reflowing to fit inside it is not.
 	import Popover from "$lib/ui/Popover.svelte";
 	import { cognomenName } from "$lib/utils/formatting";

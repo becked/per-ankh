@@ -24,7 +24,7 @@
  *
  * The italic is a second file because Inter draws italic as its own face
  * rather than as an axis — both files carry `opsz` and `wght` and nothing
- * else, so one face would have left the 63 italic sites to synthetic oblique,
+ * else, so one face would have left every italic site to synthetic oblique,
  * a sheared upright, where the platform faces being replaced supplied a drawn
  * italic. Only the upright is preloaded (src/app.html): the italic is matched
  * only where italic text renders, so `swap` shows the platform italic there

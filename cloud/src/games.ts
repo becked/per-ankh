@@ -3790,7 +3790,7 @@ export async function handleGamePatch(
 		// the same question here: a taken-down row's object was deleted, so it
 		// has nothing left to keep public and nothing to pin, while a
 		// classifier-queued row DOES pin the game, because its object is
-		// public — unlinked but ungated. Which is why both galleries send such
+		// public — unlinked but ungated. Which is why the galleries send such
 		// a row to its uploader: this refusal has to name a remedy they can
 		// reach.
 		const screenshots = await env.SHARE_DB.prepare(
@@ -4328,8 +4328,9 @@ interface ZipBody {
 // `blank` is set for anyone the stored bytes are not for. The archive is then
 // read whole and returned with every Player Email blanked (player-email.ts).
 // An archive the blanking cannot read is a 500 and never the stored bytes, so
-// a failure cannot hand another user an address. Every path that serves a
-// save ZIP to someone other than its owner goes through this.
+// a failure cannot hand another user an address. The owner's download and the
+// admin download serve the stored bytes. Every other path that serves a save
+// ZIP goes through this with `blank` set.
 export async function readZipDownload(
 	env: GamesEnv,
 	key: string,
@@ -4595,7 +4596,7 @@ export async function handleAdminDownload(
 	return zipResponse(obj, filename, cors, "private, max-age=0");
 }
 
-// One of the two admin endpoints reachable without a session: `./per-ankh
+// One of the admin endpoints reachable without a session: `./per-ankh
 // admin reparse-all` parses saves headless and posts the result here, so it
 // authenticates with ADMIN_CLI_TOKEN (siteAdminActor, cloud/src/admin.ts).
 // Both credentials converge on the same override, so everything downstream
@@ -4667,7 +4668,7 @@ export async function handleAdminListAllGames(
 // backfill needs (turn_style). Used to backfill columns added after a game
 // was uploaded (e.g. game_player_turn.points). Audited as 'admin_reindex'.
 //
-// The other admin endpoint reachable without a session: `./per-ankh admin
+// Also reachable without a session: `./per-ankh admin
 // reindex-all` posts here with ADMIN_CLI_TOKEN (siteAdminActor,
 // cloud/src/admin.ts), the same credential the reparse sweep uses.
 export async function handleAdminReindex(

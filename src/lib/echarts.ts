@@ -60,7 +60,7 @@ import type {
 } from "echarts/components";
 
 // AxisPointerComponent is auto-installed by both the tooltip and grid installs,
-// but `tooltip.axisPointer` is configured directly at ~13 sites — registered
+// but chart options configure `tooltip.axisPointer` directly — registered
 // explicitly so it doesn't silently depend on another component staying.
 use([
 	BarChart,

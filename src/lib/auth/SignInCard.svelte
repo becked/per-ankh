@@ -1,9 +1,8 @@
 <script lang="ts">
-	// The sign-in card (#428). One component for the two places a signed-out
-	// visitor is asked to sign in: a page gate (the root +error.svelte on a 401,
-	// at the URL that was asked for) and the sign-in dialog (SignInDialogHost,
-	// opened by a control or by a 401 handler). The heading and the reason line
-	// are the caller's; the rest is the same everywhere.
+	// The sign-in card (#428). One component for every place that shows one,
+	// such as a page gate (the root +error.svelte on a 401, at the URL that was
+	// asked for). The heading and the reason line are the caller's; the rest is
+	// the same everywhere.
 	//
 	// The provider buttons are one row, so Steam (#386) adds a second button
 	// beside Discord's. With a returning-user hint the Discord button names the

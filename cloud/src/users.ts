@@ -1,5 +1,5 @@
-// User-table-shaped endpoints: two searches — the tournament admin's
-// autocomplete and the header's people search — plus the public profile
+// User-table-shaped endpoints: the searches, such as the tournament admin's
+// autocomplete, plus the public profile
 // (the /users/[user_id] page chrome), served by user_id or by slug, and the
 // slug set/release pair behind it.
 //
@@ -12,7 +12,7 @@
 //   2. per-user rate limit on the user_id, audited via the shared
 //      `events` table — same engine as the tournament_view limit.
 //
-// The two searches are deliberately separate handlers rather than one
+// The searches are deliberately separate handlers rather than one
 // parameterized by audience: they differ in which columns match, which
 // columns serialize, which rows are eligible, and how big the budget is.
 // Folding them together would put an `isPublic` flag in front of the PII
@@ -62,7 +62,7 @@ export const PUBLIC_USER_SEARCH_PER_USER_PER_HOUR = 300;
 
 const DEFAULT_LIMIT = 10;
 
-// Both searches want the same three things: a session, SHARE_DB for the
+// Every search wants the same three things: a session, SHARE_DB for the
 // lookup, and EVENTS_DB for the budget.
 export interface UserSearchEnv extends SessionEnv, TournamentEnv, EventsEnv {
 	ALLOWED_ORIGINS: string;
@@ -795,7 +795,7 @@ export async function handleSetSlug(
 		return errorResponse("Authentication required", 401, cors, "UNAUTHORIZED");
 	}
 
-	// Budget first, same ordering as the two searches: a hammered account fails
+	// Budget first, same ordering as the searches: a hammered account fails
 	// before any body parse, DB write, or counter insert.
 	const overBudget = await spendSlugAttempt(env, session.data.user_id, cors);
 	if (overBudget) return overBudget;

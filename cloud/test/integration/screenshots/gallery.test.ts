@@ -1,7 +1,7 @@
-// The two gallery reads and the owner's delete (issue #289, step 5).
+// The gallery reads and the owner's delete (issue #289, step 5).
 //
 // These are the first readers of game_screenshots, so what they pin is mostly
-// about visibility, and both reads apply one rule: a published row to
+// about visibility, and the reads apply one rule: a published row to
 // everyone, a classifier-queued row to its uploader alone, a taken-down one to
 // nobody. The invariant that makes a public host safe (a screenshot requires a
 // public game) is enforced by the upload gate and by handleGamePatch, not

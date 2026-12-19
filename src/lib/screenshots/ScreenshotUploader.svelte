@@ -47,7 +47,7 @@
 		// header's lock changes this without a reload.
 		isPublic: boolean;
 		// Called for every stored upload, a classifier-queued one included:
-		// both gallery reads send such a row to its uploader and to nobody
+		// the gallery reads send such a row to its uploader and to nobody
 		// else, and the uploader is who is looking. The caller prepends it to
 		// the game's shared list, which is what makes the header's Screenshots
 		// segment appear — and lead to the new tile — without a reload.

@@ -1847,9 +1847,9 @@ export function createYieldChartOption(
 /**
  * Legitimacy over time, one line per player — the counterpart to
  * {@link createYieldChartOption} for the series that isn't a yield.
- * Rendered by the Families tab (where the dynasty explains its shape) and by
- * the Orders tab (where it drives orders through ORDERS_PER_LEGITIMACY), so
- * both draw the same plot from one definition.
+ * Rendered by more than one tab, such as the Orders tab (where it drives
+ * orders through ORDERS_PER_LEGITIMACY), so each draws the same plot from one
+ * definition.
  *
  * `players` supplies the resolved label/color; a row without a match falls
  * back to its nation, as the yield builder does.

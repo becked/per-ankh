@@ -7,13 +7,13 @@
 // of a disagreement here is a tile rendered to the wrong viewer or a quota
 // slot charged twice.
 //
-//   * VISIBLE_TO_VIEWER_WHERE — which rows one viewer is sent. The two gallery
+//   * VISIBLE_TO_VIEWER_WHERE — which rows one viewer is sent. The gallery
 //     reads and the profile's has_screenshots flag all apply it, which is what
 //     makes the flag unable to disagree with the payload in either direction.
 //   * OBJECT_STORED_WHERE — which rows still have bytes in R2, and so still
-//     cost a quota slot and still pin their game public. Both caps' pre-checks,
-//     both of the INSERT's own guards, and handleGamePatch's HAS_SCREENSHOTS
-//     refusal ask exactly this.
+//     cost a quota slot and still pin their game public. A check on whether
+//     a row is still stored asks exactly this, such as handleGamePatch's
+//     HAS_SCREENSHOTS refusal.
 //
 // Separate module from handlers.ts because games.ts asks the second question
 // and handlers.ts imports games.ts — a fragment exported from there would be a

@@ -3,7 +3,7 @@
 // What this read is, and what is therefore worth pinning: the admin-starred
 // set and nothing else, newest star first, the same bytes for every viewer.
 // That last property is not cosmetic — the response is shared-cacheable for a
-// minute, so a viewer-dependent leg of the kind both galleries carry would be
+// minute, so a viewer-dependent leg of the kind the galleries carry would be
 // served to the wrong person. There is no session read here at all, and the
 // tests below call the endpoint anonymously for that reason.
 //
@@ -162,7 +162,7 @@ describe("GET /v1/featured-screenshots", () => {
 		expect(
 			shot.thumb_url.endsWith(`/screenshots/${gameId}/${starred}.webp`),
 		).toBe(true);
-		// Both galleries would have served `plain` as well; only the star reaches
+		// The galleries would have served `plain` as well; only the star reaches
 		// the home page.
 		expect(body.screenshots.map((s) => s.screenshot_id)).not.toContain(plain);
 	});

@@ -5,8 +5,8 @@
 	// the only screenshot surface a visitor meets without navigating to a game
 	// or a profile, which is why it is the one where a miss shows.
 	//
-	// Deliberately NOT ScreenshotGallery, which is the grid the game-detail
-	// strip and the profile tab share. Those two are surfaces you arrive at,
+	// Deliberately NOT ScreenshotGallery, which is the grid that surfaces such
+	// as the profile tab render. Those are surfaces you arrive at,
 	// where a tile's job is to open the image and to carry the owner's delete or
 	// a viewer's report. Here a tile's job is to send someone into the game it
 	// came from, so it is a discovery card — the stance RecentSaveCard and

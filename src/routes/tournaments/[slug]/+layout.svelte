@@ -1,6 +1,6 @@
 <script lang="ts">
-	// Shared chrome for a tournament's three view tabs (Overview / Matches /
-	// Stats). Owning the scaffold + header row here — rather than per page — keeps
+	// Shared chrome for a tournament's view tabs, such as Overview. Owning the
+	// scaffold + header row here — rather than per page — keeps
 	// the view toggle a single persistent instance, so its active-tab pill slides
 	// across on navigation instead of remounting, and the scroll container stays
 	// put. Each page renders only its own content into {@render children()}.

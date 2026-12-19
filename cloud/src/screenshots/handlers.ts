@@ -105,7 +105,7 @@ export interface ScreenshotsEnv
 //
 // WHICH ROWS COUNT is OBJECT_STORED_WHERE (scope.ts), shared with the INSERT's
 // own guards below and with handleGamePatch's HAS_SCREENSHOTS refusal — the
-// same question in all three places, which is why it is written once.
+// same question in every place, which is why it is written once.
 export const MAX_SCREENSHOTS_PER_GAME = 5;
 export const MAX_SCREENSHOTS_PER_ACCOUNT = 100;
 
@@ -135,7 +135,7 @@ export function screenshotsPerHour(env: ScreenshotsEnv): number {
 
 // ---------- The read budget ----------
 
-// Per-IP hourly ceiling on the two gallery reads, and its own budget rather
+// Per-IP hourly ceiling on the gallery reads, and its own budget rather
 // than a share of anon_read: a game's gallery is one read per game render —
 // the client reads it in the game's shared layout, so once for whichever of
 // its views is entered — so on the shared budget a crawl of game pages would
@@ -143,8 +143,8 @@ export function screenshotsPerHour(env: ScreenshotsEnv): number {
 // tightest ceiling the pages that spend it meet (the tournament_link_view
 // argument, for the same incident).
 //
-// ONE budget for both reads, where the challenge and tournament link reads
-// each took their own. The split there was between surfaces with different
+// ONE budget for the gallery reads, where the challenge and tournament link
+// reads each took their own. The split there was between surfaces with different
 // fan-out — a link read on every game render against the pages it would have
 // drained. These two have the same shape as each other: one read per view of
 // one gallery, by the same visitor, so a crawl of either spends at the same
@@ -618,12 +618,12 @@ export async function handleScreenshotUpload(
 
 // ---------- Reads ----------
 
-// One stored screenshot, as both galleries render it.
+// One stored screenshot, as the galleries render it.
 //
-// Both reads apply ONE rule — VISIBLE_TO_VIEWER_WHERE (scope.ts), which is
+// The reads apply ONE rule — VISIBLE_TO_VIEWER_WHERE (scope.ts), which is
 // also what the profile's has_screenshots flag is derived from, so the flag
 // cannot disagree with the payload in either direction. It is the only
-// viewer-dependent thing on either path. The tile badges itself from `status`
+// viewer-dependent thing on those paths. The tile badges itself from `status`
 // below.
 //
 // Visibility still needs no leg of its own: a screenshot requires a public
@@ -698,7 +698,7 @@ function serializeScreenshot(env: ScreenshotUrlEnv, row: ScreenshotRow) {
 		//
 		// Sent to every viewer rather than to an admin alone: the value is a
 		// fact about the row, not about who asked, and gating it would put an
-		// isSiteAdmin read (a `users` lookup) on both gallery paths for every
+		// isSiteAdmin read (a `users` lookup) on each gallery path for every
 		// signed-in viewer to withhold what the home page already shows for the
 		// six tiles it has room for. What the client decides from `is_admin` is
 		// whether to render a control, not what is true.

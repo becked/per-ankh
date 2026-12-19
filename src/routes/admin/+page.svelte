@@ -83,7 +83,7 @@
 
 	// --- Section ------------------------------------------------------
 	//
-	// Both sweeps act on one section of the corpus at a time. The axis is a
+	// Each sweep acts on one section of the corpus at a time. The axis is a
 	// single mutually-exclusive choice; the URL carries the value so a section
 	// survives the reload a long sweep invites.
 

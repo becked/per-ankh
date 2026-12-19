@@ -9,10 +9,9 @@
 // contradicts the total the same page's Victory Points metric bar shows for
 // the same seat (#340).
 //
-// Four charts draw such a series — the game page's Victory Points chart, the
-// tournament match popover's sparkline, the home card's sparkline, the
-// link-preview card's sparkline — and they have to answer a missing total the
-// same way, which is why the rule is here and not four times over. Where there
+// Every chart that draws such a series, such as the game page's Victory
+// Points chart, has to answer a missing total the same way, which is why the
+// rule is here and not once per chart. Where there
 // is no total the series stands exactly as recorded: a blob too old to
 // recompute from, a game that cannot be won on points, a mod that grants points
 // of its own, or a `final_points` column written before the recomputation

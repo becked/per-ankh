@@ -22,7 +22,7 @@ import type { Breakpoint, OsManifest, OsShot, PageSpec } from "./types";
 
 export const DEFAULT_BASE_URL = getEnv("staging").frontendOrigin;
 
-// The four surfaces this matrix exists to compare.
+// The surfaces this matrix exists to compare.
 //
 // The profile is `/users/<user_id>`, not `/u/becked`: a released slug is
 // immediately claimable by anyone, so `/u/<name>` can come to point at a

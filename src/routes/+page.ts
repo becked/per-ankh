@@ -239,7 +239,7 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 	// each handler swallows its own upstream failures to an empty list — so
 	// there is no 429 for them to re-throw. The strip's read is the one screenshot read with no
 	// budget, because it is viewer-independent and therefore edge-cacheable,
-	// where the two galleries are neither.
+	// where the galleries are neither.
 	//
 	// The season board is the asymmetry worth naming: /players re-throws its own
 	// 429 because a spent budget there means the archive walk that spent it, and

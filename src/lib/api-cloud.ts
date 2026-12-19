@@ -535,8 +535,8 @@ export interface UploadGameResponse {
 	challenge_submitted?: boolean;
 }
 
-// One stored screenshot as either gallery reads it: a game's Screenshots view and
-// the profile Screenshots tab render the same tile from this.
+// One stored screenshot as a gallery reads it: every gallery, such as a game's
+// Screenshots view, renders the same tile from this.
 //
 // Both URLs come from the Worker rather than being assembled here. `url` is
 // the stored WebP on the public image host; `thumb_url` is the one Cloudflare
@@ -600,7 +600,7 @@ export interface ScreenshotGameFields {
 // `game` is required where GameScreenshot leaves it optional — a tile on the
 // landing page has no surrounding header to say which game it is from, so the
 // strip always names one. `uploader` is here and on no other gallery payload
-// for the same reason: the two galleries are already under the name of the
+// for the same reason: the galleries are already under the name of the
 // person whose shots they are, and this one spans everybody. Identity is
 // joined live rather than snapshotted, so a rename follows.
 //

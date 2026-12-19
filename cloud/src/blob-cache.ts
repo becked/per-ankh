@@ -87,13 +87,14 @@ type BlobCacheTag = "miss" | "bypass";
 // function every cached-tier blob read goes through is what makes it
 // uncompilable to forget — the same move routeEnv makes for the D1 handles.
 //
-// The scope in that sentence is load-bearing. A streamed ZIP download, such
-// as the `saves/*` download, reads R2 without a tag and without a measurable
-// duration, so on the access line it would otherwise be indistinguishable
-// from a route that touched no object at all — `blob_cache IS NULL AND
-// r2_ms = 0` reads as "no R2 work" and would match the routes moving the
-// largest objects in the app. Every streamed read sets r2_op "streamed"
-// instead, which is what makes the difference expressible in a query.
+// The scope in that sentence is load-bearing. A streamed ZIP download that
+// reads R2, such as the `saves/*` download, does so without a tag and
+// without a measurable duration, so on the access line it would otherwise be
+// indistinguishable from a route that touched no object at all —
+// `blob_cache IS NULL AND r2_ms = 0` reads as "no R2 work" and would match
+// the routes moving the largest objects in the app. Such a download sets
+// r2_op "streamed" instead, which is what makes the difference expressible
+// in a query.
 //
 // r2_ms is accumulated here rather than by wrapping the binding, because
 // bucket.get() resolves as soon as the object's metadata is known — the bytes

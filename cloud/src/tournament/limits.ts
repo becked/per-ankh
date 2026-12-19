@@ -81,8 +81,8 @@ export function tournamentViewPerHour(env: {
 // that took the tournament pages down on 2026-08-05 with /games/* as the busy
 // surface instead.
 //
-// Its callers are /tournaments and the admin dashboard. Home is NOT one of
-// them, and never was in the shape this comment used to claim: src/routes/
+// A page that lists tournaments spends it, such as /tournaments. Home does
+// NOT, and never did in the shape this comment used to claim: src/routes/
 // +page.ts spends anon_read on the discovery feed, one tournament_view slot on
 // the Featured Tournament panel (the page read), one season_view on the
 // leaderboard and one home_summary_view on the stats panels — and the video

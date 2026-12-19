@@ -413,7 +413,7 @@ type PullStatus =
 	// Already in the out directory from an earlier run — read off disk, no
 	// remote read spent.
 	| "present"
-	// R2 holds no object for this game. Both other sweeps report the same miss.
+	// R2 holds no object for this game. The other sweeps report the same miss.
 	| "missing";
 
 interface PullResult {
