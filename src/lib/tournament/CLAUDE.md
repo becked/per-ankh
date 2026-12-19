@@ -1,18 +1,12 @@
 # Tournament UI (`src/lib/tournament/`)
 
-Bracket / standings / match components for the tournament subsystem, consumed mainly by routes under `src/routes/tournaments/` (`/[slug]`, `/guide`) — plus `UserTournamentsTab.svelte`, which the player profile (`/users/[user_id]`) mounts as its Tournaments tab. This is the most actively developed — and historically the highest-friction — area of the app. Most past contributions worked and had tests but needed cleanup for *fit*. Read the rules below before adding a component.
+Bracket / standings / match components for the tournament subsystem, consumed mainly by routes under `src/routes/tournaments/` (`/[slug]`, `/guide`) — plus `UserTournamentsTab.svelte`, which the player profile (`/users/[user_id]`) mounts as its Tournaments tab. This is the most actively developed — and historically the highest-friction — area of the app. Most past contributions worked and had tests but needed cleanup for *fit*. Before adding a component, read root `CLAUDE.md` § "Contributing — making PRs that merge cleanly" and the section below.
 
 ## Fit before you write
 
-- **Reuse the existing helper — grep first, don't re-inline.** This directory already has one way to do most things:
-  - Copy-to-clipboard: `copyToClipboard` from `$lib/utils/clipboard` (don't hand-roll a `$state` flag + `setTimeout` + "Copied!" swap per button).
-  - Series colors: `getSeriesColor(i)` from `$lib/config` — one per row on a chart whose categories have to be told apart. Nation colors: `getNationChartColor(nation, i)`, which falls back to the `getChartColor(i)` ramp. Never a `?? '#888888'` gray literal.
-  - Color + alpha: `toRgba(color, alpha)` from `$lib/utils/color` — don't add a third alpha mechanism.
-  - Enum display: `formatEnum()` from `$lib/utils/formatting` — except where a baked display name exists, which is what `nationName` / `characterName` / `cognomenName` (same module) and `techName` / `improvementDisplayName` / `projectDisplayName` (`$lib/game-detail/helpers`) are for. A fresh inline `TABLE[x] ?? formatEnum(x, ...)` is the fourth copy.
-  - URL sync: `goto(resolve(...))` — the app navigates this way everywhere; don't introduce shallow `replaceState`.
-  - Matchup / label formatting ("A v B", `phaseLabel`, `bracketLabel`): these have been duplicated across `CastView`, the matches page, and `MatchPopover` with *different* missing-side fallbacks (`?` / `—` / `Bye`). Use the shared helper; if one doesn't exist yet for your case, add one and point all sites at it — don't paste a fourth copy.
-- **Wire all N parallel surfaces.** The most-repeated defect here was uneven coverage: a prop passed by only 1 of 3 `MatchPopover` call sites; a "Match N" badge on Swiss cards but not championship cards; a gate on one block but not its sibling. When a prop/badge/gate/value lives on multiple sibling surfaces, update **every** one.
-- **Authoritative, user-visible handles are persisted server-side, not computed client-side per render.** A value an admin pastes into Discord (e.g. a match number) must come from the DB and stay fixed for as long as its row exists — not recomputed per render where "it must never change" is only a comment. A match number is assigned when the match is created. A deleted championship match frees its number, and the next match created can take it.
+- **Matchup / label formatting** ("A v B", `phaseLabel`, `bracketLabel`): these have been duplicated across `CastView`, the matches page, and `MatchPopover` with *different* missing-side fallbacks (`?` / `—` / `Bye`). Use the shared helper; if one doesn't exist yet for your case, add one and point all sites at it — don't paste a fourth copy.
+- **Match numbers** fall under root rule 8, because an admin pastes them into Discord. A match number is assigned when the match is created and stays fixed for as long as its row exists. A deleted championship match frees its number, and the next match created can take it.
+
 ## Investigating tournament data locally
 
 Prefer the project CLI over raw wrangler: `./per-ankh admin --local tournament show <slug>` (and `list`, plus `seed` to build a fixture). For ad-hoc queries the CLI doesn't cover, the local D1 is fine to read directly (**local only** — `--remote` is prod and gated). A tournament URL is `/tournaments/<slug>` — the path segment is the `slug`, not `tournament_id`:
