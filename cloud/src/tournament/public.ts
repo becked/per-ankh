@@ -178,8 +178,8 @@ function enforceTournamentLinkRateLimit(
 // Public-read leniency for the map_pool column: render the tournament even when
 // its JSON is corrupted rather than failing a public page (admins see the
 // breakage via round generation; the admin write paths still reject it with
-// MAP_CONFIG_INVALID). Shared by every public read of the column so the reads
-// can't drift on the fallback.
+// MAP_CONFIG_INVALID). Shared so that public reads returning the pool's
+// entries, such as the tournament detail read, can't drift on the fallback.
 function parseMapPoolLenient(
 	t: TournamentRow,
 ): ReturnType<typeof parseMapPool> {

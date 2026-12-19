@@ -20,8 +20,8 @@
 	// Screenshots view, where it sits under the game it belongs to, so only
 	// `panels` draws one.
 	//
-	// A tile can be `in_review`: the classifier queued it, and both reads send
-	// such a row to its uploader alone. It badges itself, because it holds a
+	// A tile can be `in_review`: the classifier queued it, and the gallery reads
+	// send such a row to its uploader alone. It badges itself, because it holds a
 	// quota slot and pins its game public until it is either published by an
 	// admin or deleted — which is done on its own game's view, the surface that
 	// offers the delete.

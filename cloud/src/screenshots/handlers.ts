@@ -144,11 +144,12 @@ export function screenshotsPerHour(env: ScreenshotsEnv): number {
 // argument, for the same incident).
 //
 // ONE budget for the gallery reads, where the challenge and tournament link
-// reads each took their own. The split there was between surfaces with different
-// fan-out — a link read on every game render against the pages it would have
-// drained. These two have the same shape as each other: one read per view of
-// one gallery, by the same visitor, so a crawl of either spends at the same
-// rate and there is nothing for the second budget to protect.
+// reads each took their own. The split there was between surfaces with
+// different fan-out — a link read on every game render against the pages it
+// would have drained. The gallery reads have the same shape as each other:
+// one read per view of one gallery, by the same visitor, so a crawl of any of
+// them spends at the same rate and there is nothing for a second budget to
+// protect.
 //
 // Above ANON_READS_PER_HOUR, so it is never the limit a real visitor meets
 // first; when it does fire, the gallery renders empty rather than failing the
@@ -683,7 +684,7 @@ function serializeScreenshot(env: ScreenshotUrlEnv, row: ScreenshotRow) {
 		height: row.height,
 		caption: row.caption,
 		// The upload 201's own vocabulary, and only two of its three values
-		// can arrive here: a taken-down row is filtered out by both reads, so
+		// can arrive here: a taken-down row is filtered out by the reads, so
 		// `in_review` means "waiting on an admin, and you are the only viewer
 		// who is sent it".
 		status: row.hidden_at == null ? "published" : "in_review",
@@ -973,7 +974,7 @@ interface OwnedScreenshotRow {
 // DELETE /v1/games/:id/screenshots/:screenshot_id — the uploader removes their
 // own screenshot. Permanent: there is no hidden-but-kept state for an owner,
 // only for the classifier's uncertain band and the admin takedown. A queued
-// row is deletable, and since both reads send it to its uploader there is a
+// row is deletable, and since the reads send it to its uploader there is a
 // tile to press — which is what makes the HAS_SCREENSHOTS remedy reachable.
 //
 // This endpoint is what makes the HAS_SCREENSHOTS refusal honest. Without it a

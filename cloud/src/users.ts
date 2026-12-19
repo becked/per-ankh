@@ -722,10 +722,11 @@ function cooldownMessage(changedAt: string): string {
 	return `You changed your profile URL recently — you can change it again in ${when}`;
 }
 
-// The attempts budget, shared by every writer of this column. Returns the 429
-// response when the caller is over it, or null to proceed — and spends one
-// attempt as it goes, since a rejected write is exactly the case the budget
-// exists for and spending it must not depend on the outcome.
+// The attempts budget, shared by every endpoint through which a user changes
+// their own slug. Returns the 429 response when the caller is over it, or
+// null to proceed — and spends one attempt as it goes, since a rejected write
+// is exactly the case the budget exists for and spending it must not depend
+// on the outcome.
 //
 // The counter row is metadata-free and fire-and-forget: which names a user
 // tried is not worth retaining, and the ones that landed are recorded by
@@ -923,9 +924,9 @@ export async function handleReleaseSlug(
 		return errorResponse("Authentication required", 401, cors, "UNAUTHORIZED");
 	}
 
-	// Same budget as the setter, and for the same reason: this is the column's
-	// other writer, and a hammered account shouldn't get unbounded writes here
-	// either.
+	// Same budget as the setter, and for the same reason: this endpoint writes
+	// the column too, and a hammered account shouldn't get unbounded writes
+	// here either.
 	const overBudget = await spendSlugAttempt(env, session.data.user_id, cors);
 	if (overBudget) return overBudget;
 

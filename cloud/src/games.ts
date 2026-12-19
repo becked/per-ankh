@@ -501,9 +501,10 @@ interface GameRowInputs {
 // no claim on the game's outcome — and user_won stays NULL on a save that
 // records no winner at all, which is distinct from "played and lost".
 //
-// Every writer of the two columns calls this, so a pick means the same thing
-// however it arrives. Its callers live in this file, so it stays
-// module-private.
+// Every Worker writer of the two columns calls this, so a pick means the same
+// thing however it arrives. The CLI's set-uploader mirrors it by hand
+// (scripts/admin/commands/games.ts). This function's callers live in this
+// file, so it stays module-private.
 function deriveUploaderColumns(
 	roster: PlayerRosterEntry[],
 	winner: WinnerRecord | null | undefined,

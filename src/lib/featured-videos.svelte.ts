@@ -64,10 +64,9 @@ async function toggleKey(
 	}
 }
 
-// Replace the admin set with what the server says is featured. Called from the
-// root layout (app-wide) and from the admin page, whose own load is fresher; a
-// re-run of either is server truth, so it wins over any optimistic flip still
-// standing.
+// Replace the admin set with what the server says is featured. Called wherever
+// a load fetches the set, such as the root layout (app-wide); a re-run of such
+// a load is server truth, so it wins over any optimistic flip still standing.
 export function syncFeatured(videos: FeaturedVideo[]): void {
 	adminKeys.clear();
 	for (const video of videos) adminKeys.add(videoKey(video));

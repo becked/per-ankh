@@ -3265,10 +3265,10 @@ export async function handleTransitionChampionship(
 // Helpers
 // ----------------------------------------------------------------------
 
-// Auto-close a round on advance: if status='in_progress' and every match
-// is non-pending, flip to status='complete'. Called on each advance, so the
-// admin workflow has no explicit "Close round" step. Pending matches still
-// block the advance.
+// Auto-close a Swiss round on the championship transition: if
+// status='in_progress' and every match is non-pending, flip to
+// status='complete', so the transition needs no explicit "Close round" step.
+// A pending round or a pending match still blocks it.
 async function autoCloseRoundIfReady(
 	env: TournamentEnv,
 	round: RoundRow,

@@ -297,7 +297,7 @@ describe("GET /v1/users/:user_id/screenshots", () => {
 // it: the gallery tile's admin star renders from it. What it pins is that the
 // star is NOT one of the things these reads vary by viewer — whether a
 // screenshot is on the home strip is a fact about the row, so gating it would
-// have cost an isSiteAdmin read on both paths to withhold what the home page
+// have cost an isSiteAdmin read on each path to withhold what the home page
 // already shows.
 describe("the star both gallery reads carry", () => {
 	it("answers every viewer the same, on both reads", async () => {
@@ -306,7 +306,7 @@ describe("the star both gallery reads carry", () => {
 		const starred = await upload(user, gameId);
 		// The column a star writes, set here rather than through the admin
 		// endpoint this file has no admin for — moderation.test.ts drives the
-		// decision, and what these two reads carry is the column.
+		// decision, and what these reads carry is the column.
 		await env.SHARE_DB.prepare(
 			`UPDATE game_screenshots
 			    SET featured_at = datetime('now'), featured_by = ?
@@ -403,8 +403,8 @@ describe("the gallery read budget", () => {
 		const ip = "203.0.113.91";
 		const { user, gameId } = await readyUser();
 		await seedViews(ip, SCREENSHOT_VIEW_PER_HOUR);
-		// Both endpoints, one bucket: they are each one read per gallery viewed,
-		// so there is nothing a second budget would protect.
+		// The gallery endpoints, one bucket: they are each one read per gallery
+		// viewed, so there is nothing a second budget would protect.
 		await expectErrorCode(
 			await getFromIp(`/v1/games/${gameId}/screenshots`, ip),
 			{ status: 429, code: "RATE_LIMIT_SCREENSHOT_VIEW" },
