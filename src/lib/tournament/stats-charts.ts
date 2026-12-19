@@ -18,7 +18,7 @@ import {
 	crestAxisLabel,
 	fmtNation,
 } from "$lib/stats/charts/helpers";
-import { formatInteger, formatRecord } from "$lib/utils/formatting";
+import { escapeHtml, formatInteger, formatRecord } from "$lib/utils/formatting";
 import type { CasterLeaderboardEntry, PlayerPicksEntry } from "$lib/api-cloud";
 
 // Fields the standings chart reads — the common subset of CombinedQualifier
@@ -253,7 +253,9 @@ export function playerPicksOption(
 					[
 						`Record: ${formatRecord(row.total_wins, row.total_games - row.total_wins)}`,
 						...lines,
-					].join("<br/>")
+					]
+						.map(escapeHtml)
+						.join("<br/>")
 				);
 			},
 		},
