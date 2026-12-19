@@ -1493,6 +1493,7 @@ async function computeCompetitionStats(
 	const caster_leaderboard = computeCasterLeaderboard(
 		matches,
 		identityByUserId,
+		Date.now(),
 		partsByMatchId,
 	);
 

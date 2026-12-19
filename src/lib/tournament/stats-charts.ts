@@ -1,8 +1,9 @@
 // Tournament-native (Plane A) chart option builders. These consume the
 // competition response shape (standings + caster leaderboard), not a
 // ChartBundle — no save-content, so they live with the tournament UI code
-// rather than in $lib/stats. Both are simple bar charts; they render through
-// the shared ChartContainer, reusing the chart theme + grid helpers.
+// rather than in $lib/stats. All but the casts-by-date scatter are horizontal
+// bar charts; they render through the shared ChartContainer, reusing the chart
+// theme + grid helpers.
 
 import type { ChartOption } from "$lib/echarts";
 import {
@@ -18,8 +19,20 @@ import {
 	crestAxisLabel,
 	fmtNation,
 } from "$lib/stats/charts/helpers";
-import { formatInteger, formatRecord } from "$lib/utils/formatting";
-import type { CasterLeaderboardEntry, PlayerPicksEntry } from "$lib/api-cloud";
+import {
+	escapeHtml,
+	formatInteger,
+	formatRecord,
+	formatShortDate,
+	zonedDayKey,
+} from "$lib/utils/formatting";
+import type {
+	CasterLeaderboardEntry,
+	PlayerPicksEntry,
+	TournamentMatch,
+} from "$lib/api-cloud";
+import { matchupDisplayLabel } from "./match-occupant";
+import { scheduledDayKey, type ScheduleZone } from "./schedule";
 
 // Fields the standings chart reads — the common subset of CombinedQualifier
 // (the cross-division ranking) and SlotStanding (per-division), so either
@@ -163,10 +176,11 @@ export function standingsOption(
 	};
 }
 
-// Caster leaderboard — horizontal bar of part-appearances per caster, most
-// active at top. The list arrives pre-sorted descending from the server; each
-// caster gets a distinct SERIES_COLORS entry, the same row-per-person palette
-// the standings bars use. The caller preloads `avatarImages`
+// Caster leaderboard — horizontal bar of part-appearances per caster (sittings
+// that have started; the server leaves bookings out), most active at top. The
+// list arrives pre-sorted descending from the server; each caster gets a
+// distinct SERIES_COLORS entry, the same row-per-person palette the standings
+// bars use. The caller preloads `avatarImages`
 // (loadCircularAvatars, aligned to the leaderboard).
 export function casterLeaderboardOption(
 	leaderboard: CasterLeaderboardEntry[],
@@ -202,6 +216,114 @@ export function casterLeaderboardOption(
 				data: leaderboard.map((c, i) => ({
 					value: c.appearances,
 					itemStyle: { color: getSeriesColor(i) },
+				})),
+			},
+		],
+	};
+}
+
+// Every calendar day from `first` to `last`, both included, as "YYYY-MM-DD".
+// The keys are already days on the chosen zone's calendar, so stepping them is
+// plain UTC date arithmetic with no offset or DST shift left to apply.
+function dayKeysBetween(first: string, last: string): string[] {
+	const keys: string[] = [];
+	for (let t = Date.parse(`${first}T00:00:00Z`); ; t += 86_400_000) {
+		const key = new Date(t).toISOString().slice(0, 10);
+		keys.push(key);
+		if (key >= last) return keys;
+	}
+}
+
+// A day key as the short "Sep 4" label. The key is already the day on the
+// page's clock, so it is formatted on UTC to print that same date back.
+function dayLabel(key: string): string {
+	return formatShortDate(`${key}T00:00:00Z`, "UTC") ?? key;
+}
+
+// Casts by date — one row per caster and one marker on each day they cast,
+// from the first day anyone shown cast through today. The rows are the
+// leaderboard's, in its order, with its avatar labels and colors, so the two
+// charts read row for row. Days are read on the page's UTC/local clock (a
+// 23:00 UTC cast is the next day for a viewer east of UTC), and `now` decides
+// which day is today. A day with several casts is still one marker; the
+// tooltip lists its matches, each named from `matches` (the layout's full
+// match list) by the same "A v B" the matches calendar shows.
+export function casterCastsByDayOption(
+	casters: CasterLeaderboardEntry[],
+	avatarImages: (string | undefined)[] | undefined,
+	matches: TournamentMatch[],
+	slotLabels: Record<string, string | null | undefined>,
+	zone: ScheduleZone,
+	now: number,
+): ChartOption {
+	const labels = casters.map((c) => c.display_name ?? c.name ?? "Unknown");
+	const keys = casters.map((_, i) => rowKey(i));
+	const matchById = new Map(matches.map((m) => [m.match_id, m]));
+	const castLabel = (matchId: string): string => {
+		const m = matchById.get(matchId);
+		if (!m) return "Unknown match";
+		const versus = matchupDisplayLabel(m, slotLabels);
+		return m.match_number != null
+			? `Match ${m.match_number}: ${versus}`
+			: versus;
+	};
+
+	// One point per caster per day, its matches in cast order (casts arrive
+	// oldest first).
+	const points: { row: number; day: string; matchIds: string[] }[] = [];
+	casters.forEach((c, row) => {
+		const byDay = new Map<string, string[]>();
+		for (const cast of c.casts) {
+			const day = scheduledDayKey(cast.scheduled_at, zone);
+			if (day == null) continue;
+			byDay.set(day, [...(byDay.get(day) ?? []), cast.match_id]);
+		}
+		for (const [day, matchIds] of byDay) points.push({ row, day, matchIds });
+	});
+	const pointDays = points.map((p) => p.day).sort();
+	const today = zonedDayKey(new Date(now), zone);
+	// The server counts casts up to its own clock, so when the viewer's clock
+	// runs behind it a cast can fall on a day past this one's today. The axis
+	// runs to that day rather than drop the marker.
+	const lastDay = pointDays[pointDays.length - 1] ?? today;
+	const days = dayKeysBetween(
+		pointDays[0] ?? today,
+		lastDay > today ? lastDay : today,
+	);
+
+	return {
+		...CHART_THEME,
+		tooltip: {
+			...CHART_THEME.tooltip,
+			trigger: "item",
+			formatter: (params: unknown) => {
+				const p = points[(params as { dataIndex: number }).dataIndex];
+				if (!p) return "";
+				const lines = [dayLabel(p.day), ...p.matchIds.map(castLabel)];
+				return (
+					tooltipHeading(labels[p.row]) + lines.map(escapeHtml).join("<br/>")
+				);
+			},
+		},
+		grid: { ...COMMON_GRID, left: LABEL_GUTTER },
+		xAxis: {
+			type: "category",
+			data: days,
+			axisLabel: { formatter: dayLabel },
+		},
+		yAxis: {
+			type: "category",
+			inverse: true,
+			data: keys,
+			axisLabel: avatarAxisLabel(keys, labels, avatarImages),
+		},
+		series: [
+			{
+				type: "scatter",
+				symbolSize: 10,
+				data: points.map((p) => ({
+					value: [p.day, keys[p.row]],
+					itemStyle: { color: getSeriesColor(p.row) },
 				})),
 			},
 		],

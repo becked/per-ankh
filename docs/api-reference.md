@@ -890,7 +890,7 @@ Competition stats (standings + caster leaderboard + player picks).
 
 - **Response 200:** `{ standings: <public standings shape>, caster_leaderboard: [...], player_picks: [...] }`.
 - **Errors:** `404 TOURNAMENT_NOT_FOUND`, `429 RATE_LIMIT_TOURNAMENT_VIEW`.
-- **Notes:** Always the public standings shape (admin-only fields null) regardless of viewer. Uncached.
+- **Notes:** Always the public standings shape (admin-only fields null) regardless of viewer. Uncached. A `caster_leaderboard` row is `{ user_id, name, display_name, avatar_url, appearances, casts: [{ match_id, scheduled_at }] }`: one appearance per sitting the caster is on whose `scheduled_at` is at or before the time of the request, so a sitting still ahead or with no time is not counted. `casts` lists those sittings oldest first, and `appearances` is its length.
 
 ### `GET /v1/tournaments/:id/stats/games`
 Aggregate game/chart stats over the tournament's completed matches.

@@ -25,7 +25,13 @@
  * Adding a chart type means adding it in both lists below, together.
  */
 import { registerTheme, use } from "echarts/core";
-import { BarChart, CustomChart, LineChart, PieChart } from "echarts/charts";
+import {
+	BarChart,
+	CustomChart,
+	LineChart,
+	PieChart,
+	ScatterChart,
+} from "echarts/charts";
 import {
 	AxisPointerComponent,
 	CalendarComponent,
@@ -47,6 +53,7 @@ import type {
 	CustomSeriesOption,
 	LineSeriesOption,
 	PieSeriesOption,
+	ScatterSeriesOption,
 } from "echarts/charts";
 import type {
 	AxisPointerComponentOption,
@@ -67,6 +74,7 @@ use([
 	CustomChart,
 	LineChart,
 	PieChart,
+	ScatterChart,
 	AxisPointerComponent,
 	CalendarComponent,
 	GridComponent,
@@ -158,6 +166,7 @@ export type ChartOption = ComposeOption<
 	| CustomSeriesOption
 	| LineSeriesOption
 	| PieSeriesOption
+	| ScatterSeriesOption
 	| AxisPointerComponentOption
 	| CalendarComponentOption
 	| GridComponentOption
