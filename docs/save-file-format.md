@@ -1,10 +1,5 @@
 # Old World Save File Format Reference
 
-> **⚠️ Partially stale (as of 2026-06-30).** This is the durable save-**format** reference and most of it is verified accurate against the current TypeScript parser. Three known-stale spots: the "Player ID Mapping" `database_player_id = xml_id + 1` rule is a dead DuckDB convention — the current parser stores the XML id as-is (`src/lib/parser/parsers/players.ts`); the "Questions to Ask User" section is a leftover drafting artifact; and the version/date stamps just below are from 2025. See `docs/doc-audit-2026-06-30.md`.
-
-**Version:** 1.0.79513 (as of October 2025)
-**Last Updated:** October 8, 2025
-
 ## Overview
 
 Old World save files are **ZIP archives** containing a single XML file. The XML file contains the complete game state including map data, player information, cities, characters, events, and game history.
@@ -23,15 +18,17 @@ match_*.zip
 
 ### Accessing Save File Content
 
+The local corpus of real saves is `test-data/saves/`. A fresh clone starts with it empty, and `test-data/saves/README.md` says how to fill it.
+
 ```bash
 # List contents
-unzip -l saves/match_*.zip
+unzip -l test-data/saves/<save>.zip
 
 # Extract to examine
-unzip saves/match_*.zip
+unzip test-data/saves/<save>.zip
 
 # Quick peek at XML content
-unzip -p saves/match_*.zip | head -n 100
+unzip -p test-data/saves/<save>.zip '*.xml' | head -n 100
 ```
 
 ---
@@ -49,7 +46,7 @@ The `ActivePlayer` processing instruction indicates which player is currently ac
 
 ### Root Element: `<Root>`
 
-The root element contains all game data. It has **31 attributes** defining game settings and metadata.
+The root element contains all game data. Its attributes hold game settings and metadata. Which attributes appear varies from save to save.
 
 #### Root Attributes
 
@@ -180,7 +177,7 @@ The root element contains multiple types of child elements, organized by functio
 ## Player Element
 
 **Location:** `/Root/Player[@ID]`
-**Count:** Typically 2 (1v1 tournament games)
+**Count:** One per player, AI players included
 
 ### Player Attributes
 
@@ -193,7 +190,7 @@ Players are identified by a 0-based `ID` attribute and contain comprehensive pla
   ID="0"
   Name="anarkos"
   Email=""
-  OnlineID="76561198101749655"
+  OnlineID="00000000000000000"
   CustomReminder=""
   Language="LANGUAGE_ENGLISH"
   Nation="NATION_PERSIA"
@@ -302,15 +299,13 @@ Elements that are present (true) or absent (false):
 
 #### Laws and Government
 
-**ActiveLaw** - Currently active laws by category:
+**ActiveLaw** - The law in force in each law class. Each child is named for the class (`LAWCLASS_*`) and holds the law (`LAW_*`):
 
 ```xml
 <ActiveLaw>
-  <LAW_SLAVERY>LAW_SLAVERY</LAW_SLAVERY>
-  <LAW_ORDERS>LAW_ORDERS_LABOR_FORCE</LAW_ORDERS>
-  <LAW_TRAINING>LAW_TRAINING_CONSCRIPTION</LAW_TRAINING>
-  <LAW_DISCIPLINE>LAW_DISCIPLINE_PROMOTION</LAW_DISCIPLINE>
-  <LAW_SUCCESSION>LAW_SUCCESSION_PRIMOGENITURE</LAW_SUCCESSION>
+  <LAWCLASS_ORDER>LAW_PRIMOGENITURE</LAWCLASS_ORDER>
+  <LAWCLASS_SLAVERY_FREEDOM>LAW_SLAVERY</LAWCLASS_SLAVERY_FREEDOM>
+  <LAWCLASS_COLONIES_SERFDOM>LAW_SERFDOM</LAWCLASS_COLONIES_SERFDOM>
 </ActiveLaw>
 ```
 
@@ -327,18 +322,19 @@ Elements that are present (true) or absent (false):
 
 #### Goals and Missions
 
-**GoalList** - Active goals:
+**GoalList** - The player's goals, one `<GoalData>` each. Every `<GoalData>` in `test-data/saves/` carries `Type`, `ID`, `LeaderID` and `Turn`. The other children vary by goal:
 
 ```xml
 <GoalList>
-  <Goal>
-    <Type>GOAL_THE_IRON_THRONE</Type>
-    <Started>67</Started>
-  </Goal>
-  <Goal>
-    <Type>GOAL_KINGDOM</Type>
-    <Started>38</Started>
-  </Goal>
+  <GoalData>
+    <Type>GOAL_THREE_CONNECTED_CITIES</Type>
+    <ID>0</ID>
+    <LeaderID>3</LeaderID>
+    <Turn>36</Turn>
+    <MaxTurns>20</MaxTurns>
+    <Finished />
+    ...
+  </GoalData>
   ...
 </GoalList>
 ```
@@ -398,13 +394,13 @@ Elements that are present (true) or absent (false):
 
 #### Families
 
-**Families** - List of family IDs in the nation:
+**Families** - The nation's families, one self-closing child named for each family:
 
 ```xml
 <Families>
-  <Family>FAMILY_ACHAEMENID</Family>
-  <Family>FAMILY_ARSACID</Family>
-  <Family>FAMILY_SASANID</Family>
+  <FAMILY_ACHAEMENID />
+  <FAMILY_ARSACID />
+  <FAMILY_SASANID />
 </Families>
 ```
 
@@ -434,9 +430,9 @@ Elements that are present (true) or absent (false):
 
 ```xml
 <Leaders>
-  <Leader>9</Leader>
-  <Leader>20</Leader>
-  <Leader>64</Leader>
+  <ID>9</ID>
+  <ID>20</ID>
+  <ID>64</ID>
 </Leaders>
 ```
 
@@ -508,6 +504,8 @@ Not the save's victory-point total. `Player.updateHistoryRates` (Player.cs:17065
   ...
 </YieldRateHistory>
 ```
+
+**YieldTotalHistory** - Each yield's cumulative total per turn, in the same shape as `YieldRateHistory`. `Player.updateHistoryTotals` (`Player.cs`) records `getYieldTotal` against the current turn. The game first writes this element in build 1.0.81366. No save in `test-data/saves/` from an earlier build has it, and every save from that build on does.
 
 **FamilyOpinionHistory** - Family opinion ratings per turn:
 
@@ -590,13 +588,13 @@ Not the save's victory-point total. `Player.updateHistoryRates` (Player.cs:17065
 </UnitsProduced>
 ```
 
-**UnitsProducedTurn** - Turn when each unit type was last produced:
+**UnitsProducedTurn** - A per-turn copy of the `UnitsProduced` counts. `Player.processTurn` (`Player.cs`) sets each unit type's entry to `getUnitsProduced` at the end of the player's turn processing. The values are counts. For every player in `test-data/saves/`, it equals `<UnitsProduced>`.
 
 ```xml
 <UnitsProducedTurn>
-  <UNIT_SETTLER>55</UNIT_SETTLER>
+  <UNIT_SETTLER>3</UNIT_SETTLER>
   <UNIT_SCOUT>1</UNIT_SCOUT>
-  <UNIT_WARRIOR>66</UNIT_WARRIOR>
+  <UNIT_WARRIOR>6</UNIT_WARRIOR>
   ...
 </UnitsProducedTurn>
 ```
@@ -705,9 +703,9 @@ Parsed since `PARSER_VERSION` 2.30.0 (`src/lib/parser/parsers/pings.ts`) as the 
 
 ## LogData (Event Logs)
 
-**Location:** `/Root/Player[@ID]/PermanentLogList/LogData`
+**Location:** `/Root/Player[@ID]/PermanentLogList/LogData` and `/Root/Player[@ID]/TurnLogList/LogData`
 **Purpose:** Per-player event history, as surfaced in the game UI's log panel
-**Persistence:** **Varies by event type, despite the `PermanentLogList` name.** Some types are retained for the whole game; others are evicted and survive only for the last turn or two. Read [LogData retention](#logdata-retention-not-every-type-persists) before treating the log as a historical source — this is not a comprehensive turn-by-turn record.
+**Persistence:** `<PermanentLogList>` keeps the permanent event types for the whole game. `<TurnLogList>` holds every type, but only the recent entries. Read [LogData retention](#logdata-retention-two-lists) before treating the log as a historical source.
 
 ### LogData Structure
 
@@ -734,6 +732,7 @@ Each `LogData` element represents a single historical event:
 | `Data1`    | String/Int | Primary event data (varies by Type)               |
 | `Data2`    | String/Int | Secondary event data (often "None")               |
 | `Data3`    | String/Int | Tertiary event data (often "None")                |
+| `Data4`    | String/Int | Fourth event data field. No save in `test-data/saves/` from a build before 1.0.83788 writes it. |
 | `Turn`     | Integer    | Game turn when event occurred                     |
 | `TeamTurn` | Integer    | Team turn index (usually 0)                       |
 
@@ -768,46 +767,26 @@ Typical counts in a 69-turn game:
 
 The number of events varies based on gameplay activity.
 
-### LogData retention: not every type persists
+### LogData retention: two lists
 
-`PermanentLogList` is a misnomer. Retention is **per event type**, and several types are a rolling buffer holding only the current turn. Measured 2026-07-19 across all 12 saves in `test-data/saves` (versions 1.0.62443 → 1.0.83591, save turns 43–127) by tabulating, for each `<Type>`, the earliest turn it appears at relative to the save turn.
+Each player has two log lists, and they keep different things. `Player.pushLogData` (`Player.cs`) writes every entry to the turn list. It also writes the entry to the permanent list when `Player.isPermanentGameLog` returns true for its type.
 
-**Retained for the whole game.** Earliest entry reaches turn 1 (or near it) in every save containing the type:
+- **`<PermanentLogList>`** keeps every entry of a permanent type for the whole game. `Player.pushPermanentLogData` appends with no cap, and nothing removes entries. The permanent types include `TECH_DISCOVERED`, `LAW_ADOPTED`, `CITY_FOUNDED`, `CHARACTER_BIRTH`, `CHARACTER_DEATH`, `GOAL_STARTED`, `RELIGION_FOUNDED`, `TEAM_CONTACT` and `TRIBE_CONTACT`. `isPermanentGameLog` has the full list.
+- **`<TurnLogList>`** holds entries of every type, but only recent ones. `Player.setTurnEnded` calls `Player.clearTurnLogData` when the player ends a turn, and that removes every entry logged up to the current turn. Most turn-list entries in `test-data/saves/` are from the save turn or the turn before. A player that stops ending turns stops clearing its list, so its entries can be many turns old.
 
-| Type | Saves | Earliest entry reaches |
-| --- | --- | --- |
-| `TECH_DISCOVERED` | 12/12 | turn 1, always |
-| `CITY_FOUNDED` | 12/12 | turn 1, always |
-| `TRIBE_CONTACT` | 12/12 | ≥83% of the game |
-| `CHARACTER_BIRTH` | 12/12 | ≥81% |
-| `GOAL_STARTED` | 12/12 | ≥74% |
-| `TRIBE_DIPLOMACY` | 12/12 | ≥73% |
-| `RELIGION_FOUNDED` | 12/12 | ≥67% |
-| `TEAM_CONTACT` | 12/12 | ≥63% |
+The parser reads only `<PermanentLogList>` (`parseEventLogs`, `src/lib/parser/parsers/events.ts`).
 
-**Rolling — current turn only.** These never reach further back than 2 turns in *any* of the 12 saves: `IMPROVEMENT_FINISHED`, `CITY_PRODUCTION`, `EVENT_TRIGGER`, `RESOURCE_SHORTFALL`, `CITY_WARNING`, `DO_BONUS`, `MAX_ORDERS`, `MAX_CIVICS`, `MAX_TRAINING`, `RELIGION_SPREAD`, `UNIT_DAMAGED`, `UNIT_CAPTURED`, `CITY_EVENT`, `CHARACTER_MARRIAGE`.
+**Permanent types are complete.** The permanent list holds every entry of its types, so the history of a permanent type can be rebuilt turn by turn.
 
-`IMPROVEMENT_FINISHED` is the load-bearing example, and the eviction is provable rather than inferred: the Maurya save holds 627 improvements on its tiles but logs only 5 `IMPROVEMENT_FINISHED` events, all at turn 111 (the save turn). Hundreds of completions demonstrably occurred and were dropped. **There is therefore no way to date when an improvement was built.**
+**Other types cannot be dated.** A type that `isPermanentGameLog` does not list reaches the save only through the turn list. `IMPROVEMENT_FINISHED` is one: no save in `test-data/saves/` has it in `<PermanentLogList>`, so there is no way to date when an improvement was built. `CITY_PRODUCTION`, `EVENT_TRIGGER`, `RESOURCE_SHORTFALL`, `UNIT_KILLED` and `CHARACTER_MARRIAGE` are others.
 
-**Indeterminate — do not assume either way.** Every other type sits in between, and turn spans alone cannot distinguish *eviction* from *the event genuinely not having happened yet*. A type whose earliest entry is turn 31 may have been truncated, or the player may simply not have done that thing until turn 31. Resolving one requires cross-checking against end-state ground truth.
+**`LAW_ADOPTED` agrees with `<ActiveLaw>`.** On every save in `test-data/saves/` that logs the type, each law held in `<ActiveLaw>` has a `LAW_ADOPTED` entry, with two exceptions. `LAWCLASS_ORDER`, the succession law, usually has none: it is a realm default rather than an adoption, and `deriveLawAdoptionHistory` skips it. Two campaign saves hold some laws with no entry. So law history is reconstructable per turn on modern saves.
 
-`LAW_ADOPTED` is the one such type that has been resolved, and it came out **complete**: across the 11 saves that have the type, every law class held in `<ActiveLaw>` at save time also has a corresponding `LAW_ADOPTED` event — with the sole exception of `LAWCLASS_ORDER` (10/10 saves), the succession law, which is a realm default rather than an adoption and which `deriveLawAdoptionHistory` deliberately skips. So law history is reliably reconstructable per turn on modern saves.
+**Older builds kept a different set.** No save in `test-data/saves/` from a build before 1.0.70024 has a `LAW_ADOPTED` entry. `CITY_CAPTURED`, `OFFENSIVE_LAUNCHED` and `TILE_CHANGED` are in `<PermanentLogList>` in some saves from builds up to 1.0.79004, and in none from later builds.
 
-**Version caveat:** the 2022 Rome save (1.0.62443) has **zero** `LAW_ADOPTED` entries while holding 14 law classes — the type did not exist in that build. Any log-derived series degrades to empty on old saves rather than failing loudly.
+### Ownership
 
-**Spelling quirk:** both `OCCURRENCE` and the single-R `OCCURENCE` appear as distinct `<Type>` values across the corpus. Match both.
-
-### Ownership and Player ID Mapping
-
-**CRITICAL:** LogData elements are stored in the Player's `PermanentLogList`, meaning they belong to that player's perspective.
-
-**Player ID Conversion:**
-
-- XML: `<Player ID="0">` → Database: `player_id = 1`
-- XML: `<Player ID="1">` → Database: `player_id = 2`
-- **Formula:** `database_player_id = xml_player_id + 1`
-
-**Player ID="0" is VALID and should NOT be skipped!**
+LogData elements are stored under a `<Player>`, so each list is that player's log. See [Player IDs](#player-ids) for how players are numbered.
 
 ---
 
@@ -928,13 +907,6 @@ From a sample 53-entry MemoryList:
 - `Religion` field: 4/53 (7%)
 - `CharacterID` field: Varies
 - `City` field: Rare
-
-### Database Mapping
-
-**Consistent with LogData mapping:**
-
-- XML `Player[@ID="0"]` → Database `player_id=1`
-- XML `Player[@ID="1"]` → Database `player_id=2`
 
 ---
 
@@ -1083,11 +1055,9 @@ Two distinct city↔tile relationships:
 | Relationship       | Source                          | Description                         |
 | ------------------ | ------------------------------- | ----------------------------------- |
 | **City location**  | `City@TileID`                   | The tile where the city center sits |
-| **City territory** | `<CityTerritory>` (inside City) | All tiles controlled by this city   |
+| **City territory** | `<Tile><CityTerritory>`         | The ID of the city the tile belongs to |
 
-Improvements and specialists live on **tiles**, not cities. To enumerate
-a city's improvements/specialists, walk all tiles whose `owner_city_id`
-(derived from `<CityTerritory>`) matches the city.
+Improvements and specialists live on **tiles**, not cities. To enumerate a city's improvements and specialists, walk the tiles whose `<CityTerritory>` holds that city's ID.
 
 ### Extended city sub-elements
 
@@ -1216,7 +1186,7 @@ A city has no general — its leadership field is `GovernorID`, in the table abo
 
 ### Tile Structure
 
-Tile elements have **no attributes** and variable children based on tile contents — empty terrain, improvements, units, resources, ownership history, etc.
+Each `<Tile>` carries an `ID` attribute. `parseTiles` (`src/lib/parser/parsers/tiles.ts`) derives the tile's x and y from it and the root `MapWidth`. The children vary with the tile's contents: terrain, improvements, units, resources, ownership history and more.
 
 ### Notable children
 
@@ -1225,11 +1195,7 @@ Tile elements have **no attributes** and variable children based on tile content
 - **`<Unit>`** — zero or more unit instances actually on this tile. Full
   schema in _Format Quirks → Individual units live inside `<Tile>`_ below
   and in the canonical parser at `src/lib/parser/parsers/units.ts`.
-- **Improvements / specialists** — when present, attached directly to the
-  Tile element (one tile holds at most one improvement and one
-  specialist). Improvement metadata: `improvement`, `improvement_pillaged`,
-  `improvement_disabled`, `improvement_turns_left`,
-  `improvement_develop_turns`.
+- **Improvements / specialists** — when present, attached directly to the Tile element (one tile holds at most one improvement and one specialist). Per `Tile.writeGameXML` and `parseTiles`, the improvement elements are `<Improvement>` (its zType), `<Pillaged />` (only while pillaged), `<ImprovementBuildTurnsLeft>` (only while construction is unfinished) and `<ImprovementDevelopTurns>` (only when non-zero). Which improvement types are disabled is game-wide, in `<Game><ImprovementDisabled>`.
 
 ---
 
@@ -1240,7 +1206,7 @@ Tile elements have **no attributes** and variable children based on tile content
 
 ### Tribe Structure
 
-Tribe elements represent barbarian tribes. Like Tile elements, they have **no attributes** in the sample data examined.
+Tribe elements represent barbarian tribes. Each carries an `ID` attribute holding the tribe's zType, such as `ID="TRIBE_GAULS"`.
 
 **Note:** Detailed tribe structure requires further investigation if needed.
 
@@ -1314,17 +1280,9 @@ The Game element has **no attributes** (empty in samples).
 
 ## Key Concepts and Gotchas
 
-### Player ID Mapping (CRITICAL!)
+### Player IDs
 
-**XML uses 0-based IDs, database uses 1-based:**
-
-```python
-# XML: <Player ID="0">
-# Database: player_id = 1
-database_player_id = int(xml_id) + 1
-```
-
-**Important:** Player ID="0" is **VALID** and should NOT be skipped!
+`Player@ID` is 0-based, and `ID="0"` is a valid player. `parsePlayers` (`src/lib/parser/parsers/players.ts`) stores the value as is, in `xmlId`. Player references elsewhere in the save, such as `City@Player`, `<OwnerHistory>` values and `<MemoryData><Player>`, use the same index. `-1` means no player, as [Sentinel values](#sentinel-values) describes.
 
 ### Data Sources - No Overlap
 
@@ -1334,11 +1292,11 @@ database_player_id = int(xml_id) + 1
 - Event types: `MEMORYPLAYER_*`, `MEMORYFAMILY_*`, etc.
 - Location: `Player/MemoryList/MemoryData`
 
-**LogData Events** (comprehensive turn-by-turn logs):
+**LogData Events** (event logs):
 
-- Complete gameplay history
+- The permanent list keeps the permanent types for the whole game. The turn list holds recent entries of every type. See [LogData retention](#logdata-retention-two-lists).
 - Event types: `LAW_ADOPTED`, `TECH_DISCOVERED`, `GOAL_STARTED`, etc.
-- Location: `Player/PermanentLogList/LogData`
+- Location: `Player/PermanentLogList/LogData` and `Player/TurnLogList/LogData`
 
 **No overlap:** Different event type namespaces, different purposes.
 
@@ -1358,7 +1316,7 @@ database_player_id = int(xml_id) + 1
 ### XML Structure Notes
 
 - Save files are `.zip` archives containing a single `.xml` file
-- Extract for inspection: `unzip -p saves/match_*.zip | head -n 1000`
+- Extract for inspection: `unzip -p test-data/saves/<save>.zip '*.xml' | head -n 1000`
 - Root element contains match metadata as attributes
 - Player elements contain turn-by-turn data
 
@@ -1373,11 +1331,7 @@ will when the unparsed XML it points at is wired up.
 
 ### Sentinel values
 
-- **`-1`** = "no player / unowned / anarchy / tribal / non-allied". Used across
-  characters, tiles, tribes, and cities (cities being captured serialize with
-  `Player="-1"`). Schema columns that reference players must allow NULL.
-  Filtering pattern at parse time: drop or null-coerce any reference equal to
-  `-1` before persisting.
+- **`-1`** = "no player / unowned / anarchy / tribal / non-allied". Used across characters, tiles, tribes, and cities (cities being captured serialize with `Player="-1"`). Treat any player reference equal to `-1` as no player.
 - **`2147483647`** = AI player (in `AIControlledToTurn`). The active human has
   `0`. **But** in multiplayer, non-active humans have
   `AIControlledToTurn > 0` and are identified by a non-empty `OnlineID`. The
@@ -1387,15 +1341,15 @@ will when the unparsed XML it points at is wired up.
   isHuman = (OnlineID present and non-empty) OR (AIControlledToTurn === 0)
   ```
 
-  Canonical implementation: `src/lib/parser/parsers/players.ts:54–59`. The
-  `AIControlledToTurn === 0` shortcut alone misflags every non-active human
-  in a multiplayer save.
+  Canonical implementation: `parsePlayers` in `src/lib/parser/parsers/players.ts`. The `AIControlledToTurn === 0` shortcut alone misflags every non-active human in a multiplayer save.
 
 ### Yields are fixed-point ×10
 
-All yield integers are stored ×10 of the display value. Always divide by 10
-at the display layer. See `docs/reference/yields.md` for the design rationale
-(precision, multiplayer desync, fixed-point arithmetic).
+The game keeps yield quantities as integers in tenths, and the save writes those integers. `Constants.YIELDS_MULTIPLIER` (`Constants.cs`) is 10, so `<YIELD_SCIENCE>215</YIELD_SCIENCE>` is 21.5 science. Per-Ankh divides by 10 here:
+
+- Yield history: `deriveYieldHistory` (`src/lib/parser/derive/yield-history.ts`) divides each `YieldRateHistory` and `YieldTotalHistory` value at the derive step. The blob's yield series hold display values.
+- Stockpiles: the frontend divides stockpile amounts by `STOCKPILE_SCALE` (`src/lib/game-detail/economy.ts`).
+- Rule code: `src/lib/game-detail/science-techs.ts` reproduces the game's integer arithmetic in tenths and divides only at the end.
 
 ### Time-series: sparse turn-keyed elements
 
@@ -1424,7 +1378,7 @@ A `T`-prefixed child key means **turn** in the history elements above, but the s
 | `<T{n}>` (no dot) | turn index | `OwnerHistory`, `TerrainHistory`, `VegetationHistory`, `HeightHistory`, `CognomenHistory`, and every `*History` yield/opinion series |
 | `<T{n}>` (no dot) | **team index**, values are turns | `RevealedTurn` |
 
-So the dot is a reliable signal for team, but its **absence is not a reliable signal for turn** — `RevealedTurn` is the counterexample. The robust discriminator is the key range: turn-keyed elements have keys running up to the save turn, team-keyed elements top out at the team count (0–3 in every save examined).
+So the dot is a reliable signal for team, but its **absence is not a reliable signal for turn** — `RevealedTurn` is the counterexample. The robust discriminator is the key range: turn-keyed elements have keys running up to the save turn, team-keyed elements stay below the game's team count (0–9 across `test-data/saves/`).
 
 ```xml
 <TeamCulture><T.1>CULTURE_STRONG</T.1></TeamCulture>   <!-- team 1's culture, NOT turn 1 -->
@@ -1464,10 +1418,7 @@ Tile ownership is sparse, turn-keyed, with `-1` for unowned:
 </Tile>
 ```
 
-Current owner = value at max turn. The owner's _city_ is found via the
-City element's `CityTerritory` child, **not** on the Tile — this is why
-tile-city linkage requires either a two-pass parse or a pre-resolved
-tile→city map.
+Current owner = value at max turn. The tile's _city_ is its own `<CityTerritory>` child, which holds the city's ID.
 
 ### Temporal fidelity: what is recoverable at turn N
 
@@ -1476,11 +1427,11 @@ Feature requests of the form *"show me this table/chart/map for any past turn, n
 | Tier | Shape | Examples | State at turn N? |
 | --- | --- | --- | --- |
 | 1 | Dense per-turn scalar (`*History`) | yield rate/total, points, military power, legitimacy, family & religion opinion, yield price, tile owner/terrain/vegetation/height, cognomen | **Yes, exact** |
-| 2 | Retained milestone events | `TECH_DISCOVERED`, `CITY_FOUNDED`, `LAW_ADOPTED`, `CHARACTER_BIRTH`, `RELIGION_FOUNDED` | **Yes, reconstructable** |
-| 3 | Rolling event buffer (current turn only) | `IMPROVEMENT_FINISHED`, `CITY_PRODUCTION`, `RESOURCE_SHORTFALL` | **No** |
+| 2 | Permanent-list events (`<PermanentLogList>`) | `TECH_DISCOVERED`, `CITY_FOUNDED`, `LAW_ADOPTED`, `CHARACTER_BIRTH`, `RELIGION_FOUNDED` | **Yes, reconstructable** |
+| 3 | Turn-list events (`<TurnLogList>` only) | `IMPROVEMENT_FINISHED`, `CITY_PRODUCTION`, `RESOURCE_SHORTFALL` | **No** |
 | 4 | Current state only, no turn axis | `<Improvement>`, `<Specialist>`, `<ActiveLaw>`, `TeamCulture`, citizens, units | **No** |
 
-Tiers 2 and 3 are both event-log types — see [LogData retention](#logdata-retention-not-every-type-persists) for which is which, and for the large middle group that is genuinely indeterminate.
+Tiers 2 and 3 are both event-log types. [LogData retention](#logdata-retention-two-lists) says which list keeps which type.
 
 The tier-1 vs tier-4 split is why the map turn-slider works and other replays don't: tile *ownership* is tier 1, so `reconstruct-map-tiles.ts` can project the final snapshot backwards. Improvements and specialists are tier 4 — a tile carries `<Improvement>IMPROVEMENT_PASTURE</Improvement>` and `<Specialist>SPECIALIST_RANCHER</Specialist>` as bare current values, with no build turn and no history. The save records when a tile changed *hands*, never when it was improved or staffed.
 
@@ -1490,10 +1441,10 @@ The tier-1 vs tier-4 split is why the map turn-slider works and other replays do
 
 #### Verifying a tier claim
 
-Do not answer tier questions from this doc, from `src/lib/parser/`, or from what the parser happens to read — all three describe our *reading* of the save. Open a save. The corpus lives in `test-data/saves/` (12 saves spanning 1.0.62443 → 1.0.83591).
+Do not answer tier questions from this doc, from `src/lib/parser/`, or from what the parser happens to read — all three describe our *reading* of the save. Open a save. The corpus lives in `test-data/saves/`, and its README says how to fill it.
 
 ```bash
-unzip -p test-data/saves/OW-Maurya-Year111-*.zip '*.xml' > /tmp/save.xml
+unzip -p test-data/saves/<save>.zip '*.xml' > /tmp/save.xml
 
 # Tier 1: which dense per-turn histories exist?
 grep -o '<[A-Za-z_]*History>' /tmp/save.xml | sort | uniq -c | sort -rn
@@ -1502,24 +1453,24 @@ grep -o '<[A-Za-z_]*History>' /tmp/save.xml | sort | uniq -c | sort -rn
 # Counts STORED specialists only — a free one writes no element (see above).
 grep -c '<Specialist>' /tmp/save.xml
 
-# Tier 2 vs 3: turn SPAN per event type, not mere presence.
-# Presence proves nothing — IMPROVEMENT_FINISHED exists and looks usable
-# until you see every entry sits at the save turn.
+# Tier 2 vs 3: which types does <PermanentLogList> keep, and over what span?
+# Only that list counts. <TurnLogList> holds every type.
 python3 -c "
 import re
 from collections import defaultdict
 d=open('/tmp/save.xml',encoding='utf-8',errors='replace').read()
 save_turn=int(re.search(r'<Game>.*?<Turn>(\d+)</Turn>',d,re.S).group(1))
 per=defaultdict(list)
-for b in re.finditer(r'<LogData>(.*?)</LogData>',d,re.S):
-    t=re.search(r'<Type>([^<]*)</Type>',b.group(1)); n=re.search(r'<Turn>(\d+)</Turn>',b.group(1))
-    if t and n: per[t.group(1)].append(int(n.group(1)))
+for pl in re.finditer(r'<PermanentLogList>(.*?)</PermanentLogList>',d,re.S):
+    for b in re.finditer(r'<LogData>(.*?)</LogData>',pl.group(1),re.S):
+        t=re.search(r'<Type>([^<]*)</Type>',b.group(1)); n=re.search(r'<Turn>(\d+)</Turn>',b.group(1))
+        if t and n: per[t.group(1)].append(int(n.group(1)))
 for k,v in sorted(per.items(), key=lambda kv: min(kv[1])):
     print(f'{k:<28} n={len(v):<5} turns {min(v)}-{max(v)}  (save turn {save_turn})')
 "
 ```
 
-A type whose `min` equals the save turn is tier 3. A type reaching back toward turn 1 is tier 2. Anything in between is indeterminate on turn spans alone — settle it by cross-checking the log against end-state ground truth, the way `LAW_ADOPTED` was checked against `<ActiveLaw>`.
+A type the script lists is tier 2. A type that appears in the save only under `<TurnLogList>` is tier 3. Older builds kept a different set of permanent types, so check the save's build against [LogData retention](#logdata-retention-two-lists).
 
 ### Greek Diadochi as separate nations
 
@@ -1630,7 +1581,7 @@ Four tiers, and `culture.xml` names no others. The rank is their order there, wh
 
 The element is `<TeamCulture>`, per team, documented with `<TeamCultureStep>` above — `City.writeGameXML` writes it at City.cs:1454. There is no `<CultureLevel>`: no writer in the game's source emits that name, and 0 of the 116 saves in `test-data/saves/` carry it.
 
-Schema columns must be VARCHAR; integer parsing throws.
+Read it as a string. Integer parsing throws on it.
 
 ### Unit production: version-specific element shape
 
@@ -1672,8 +1623,7 @@ Known archetype values: `FAMILYCLASS_CHAMPIONS`, `_HUNTERS`, `_PATRONS`,
 
 ### Individual units live inside `<Tile>`, not at Root
 
-Verified across saves from 2022 through 2026 (17–419 unit instances per
-save). The `<Unit>` element carries:
+Every save in `test-data/saves/` has `<Unit>` elements inside `<Tile>`, and none directly under `<Root>`. `Unit.writeGameXML` (`Unit.cs`) writes each one:
 
 ```xml
 <Tile ID="100">
@@ -1696,11 +1646,19 @@ save). The `<Unit>` element carries:
 </Tile>
 ```
 
-Optional fields are version- and unit-type-conditional (`Level` / `XP` for
-combat units, `Gender` for workers, etc.). The `<Unit>` elements inside
-`<LastSeenUnits>` share only the tag name — they are tile-id/unit-id
-references in AI state, not instances of this schema. See
-[AI Data](#ai-data).
+The attributes are `ID`, `Type` (`UNIT_*`), `Player`, `Tribe` (`NONE` or `TRIBE_*`) and `Seed`. A tribe's unit has `Player="-1"`.
+
+In `test-data/saves/`, every unit carries `<CreateTurn>`, `<PlayerFamily>`, `<RaidTurn>`, `<QueueList>` and `<AI>`. The writer adds most other children only when they apply, so which ones a unit has depends on its type and state. The children seen across the corpus are `AI`, `Anchored`, `AnchoredTurns`, `Automated`, `BonusEffectUnits`, `CaravanMissionTarget`, `Cooldown`, `CooldownTurns`, `CreateTurn`, `CriticalHit`, `CurrentFormation`, `Damage`, `EffectUnitTurn`, `EventStoryOption`, `EventStoryTurn`, `Facing`, `FormationTurns`, `FortifyTurns`, `Gender`, `GeneralID`, `Level`, `LevelPromotion`, `March`, `Name`, `NameType`, `OriginalPlayer`, `OriginalTribe`, `Pass`, `PlayerFamily`, `Promotions`, `PromotionsAvailable`, `QueueList`, `RaidTurn`, `RebelPlayer`, `Religion`, `ReplacedUnitID`, `RoutChain`, `Sentry`, `Sleep`, `TempHidden`, `TempHiddenTurns`, `TestudoTurns`, `TurnSteps`, `TurnsSinceLastMove`, `Unlimbered`, `UnlimberedTurns` and `XP`.
+
+Notes on the ones readers most often need:
+
+- `<NameType>` is written when the unit has a name, and `<Name>` when its player gave it a custom one. Few units carry either.
+- `<Damage>` is written only when it is above 0. The save has no HP element. `Unit.getHP` (`Unit.cs`) returns `getHPMax() - getDamage()`, floored at 0, so a unit's HP comes from `<Damage>`.
+- `<XP>` is written only when above 0, and `<Level>` only when above 1.
+- `<GeneralID>` is written only when a general leads the unit.
+- `<Promotions>` lists the promotions the unit has acquired. `<PromotionsAvailable>` lists the ones not yet acquired.
+
+The `<Unit>` elements inside `<LastSeenUnits>` are tile-id/unit-id references in AI state. They share the tag name and nothing else. See [AI Data](#ai-data).
 
 Aggregate counts (`<UnitsProduced>` at the Player level,
 `<UnitProductionCounts>` at the City level) are **also** present — they're
@@ -1708,41 +1666,24 @@ for production analytics, not a substitute for the real unit list.
 
 Canonical TS implementation: `src/lib/parser/parsers/units.ts`.
 
-### Optional `<ID>` in `RelationshipData`
+### Character relationships: `RelationshipData`
 
-Some character relationships omit the target ID:
+Each entry in a character's `<RelationshipList>` names the relationship type and the other character:
 
 ```xml
-<!-- Case 1: standard, has target -->
-<RelationshipData>
-  <Type>RELATIONSHIP_PLOTTING_AGAINST</Type>
-  <ID>10</ID>
-  <Turn>15</Turn>
-</RelationshipData>
-
-<!-- Case 2: self/incomplete, no target -->
-<RelationshipData>
-  <Type>RELATIONSHIP_SOME_TYPE</Type>
-  <Turn>20</Turn>
-</RelationshipData>
+<RelationshipList>
+  <RelationshipData>
+    <Type>RELATIONSHIP_PLOTTING_AGAINST</Type>
+    <CharacterID>10</CharacterID>
+  </RelationshipData>
+</RelationshipList>
 ```
 
-Parser must treat `<ID>` as optional and either skip the row or null-coerce
-the target.
-
-### Duplicate character rows exist
-
-Marriages, stats, traits, and relationships can appear duplicated for the
-same character within a single save. Apply a last-wins dedup pass before
-insertion. (The within-import uniqueness invariant below holds for
-top-level entities; this is the character-row exception.)
+`RelationshipData.WriteGameXML` (`Structs.cs`) writes these two children, and every entry in `test-data/saves/` has both. `parseCharacterRelationships` (`src/lib/parser/parsers/character-data.ts`) reads the other character from `<CharacterID>`.
 
 ### Within-import uniqueness invariant
 
-Apart from the character-row case above, each entity appears exactly once
-per save file. No upstream dedup is required for cities, tiles, units,
-players, families, religions, etc. — duplicate-detection at upload time
-runs at the file level, not per-entity.
+Each entity appears exactly once per save file. No upstream dedup is required for cities, tiles, units, players, families, religions, etc. — duplicate-detection at upload time runs at the file level, not per-entity.
 
 ### Parsing-order constraints (multi-pass)
 
@@ -1750,20 +1691,15 @@ Several relationships require two-pass parsing or pre-resolution:
 
 - **Character parents** — parents may appear later in the XML than children
   that reference them.
-- **Tile → city ownership** — ownership lives in `<City><CityTerritory>`,
-  not on the Tile; build a tile→city map before assigning Tile.owner_city_id.
 - **`birth_city` on characters** — references a city by XML ID.
 - **Ownership history** — interlocks with current Tile.owner derivation.
 
 ### Enum cleanup conventions
 
-Backend enum strings are prefix-stripped and title-cased for display via
-`formatEnum()` in `src/lib/utils/formatting.ts`. Watch for the surprises:
+`formatEnum()` (`src/lib/utils/formatting.ts`) strips a prefix, then title-cases the underscore-separated words. Map class and map size have their own helpers:
 
-- `MAPCLASS_CoastalRainBasin` → "Coastal Rain Basin" (camel-cased token, not
-  underscore-separated).
-- `MAPSIZE_SMALLEST` → "Duel" (not "Smallest" — it's a named map size).
-- `NATION_*` / `RELIGION_*` / `LEVEL_*` prefixes are stripped before display.
+- `formatMapClass` (`src/lib/utils/formatting.ts`) strips `MAPCLASS_MapScript` or `MAPCLASS_` and splits the PascalCase rest, so `MAPCLASS_CoastalRainBasin` reads "Coastal Rain Basin".
+- `mapSizeLabel` (`src/lib/map-settings.ts`) reads the in-game name from the baked map-size choices, so `MAPSIZE_SMALLEST` reads "Duel".
 
 ### Typical save scale
 
@@ -1772,8 +1708,7 @@ Useful as a budget when sizing memory and choosing batch granularity:
 - 5 players, ~449 characters, ~5,476 tiles, ~43 cities per save.
 - ~2,700 tiles need city ownership resolution.
 - 17–419 unit instances inside `<Tile>` (varies by year / war state).
-- File size 5–50 MB. DOM parse is fine up to ~20 MB.
-- XML parsing is ~6% of upload time; the rest is data shaping + I/O.
+- Uncompressed XML runs from about 1.5 MB to 29 MB across `test-data/saves/`. DOM parse is fine up to ~20 MB.
 
 ### Schema evolution archaeology
 
@@ -1889,28 +1824,31 @@ Unit IDs follow the pattern `UNIT_{NAME}`, e.g.:
 
 ### Game Modes
 
+`GameMode` holds a `GameModeType` value (`Enums.cs`). `gameModeLabel` (`src/lib/map-settings.ts`) gives each one's in-game name.
+
+- `SINGLE_PLAYER`
+- `SINGLE_PLAYER_SIMPLE`
 - `NETWORK` (multiplayer)
-- (others not observed in sample)
+- `LAN`
+- `PLAY_BY_CLOUD`
+- `HOTSEAT`
+- `SERVER`
+- `NONE`
+
+`test-data/saves/` has every value except `SERVER`.
 
 ### Victory Types
+
+`victory.xml` defines these:
 
 - `VICTORY_POINTS`
 - `VICTORY_TIME`
 - `VICTORY_CONQUEST`
+- `VICTORY_DOUBLE`
+- `VICTORY_AMBITION`
+- `VICTORY_ALLIANCE`
 
----
-
-## Questions to Ask User
-
-Before finalizing this reference document, please clarify:
-
-1. **Tile structure:** Should I investigate detailed tile structure (terrain, improvements, units)?
-2. **Tribe structure:** Should I document barbarian tribe internal structure?
-3. **Character details:** Should I document all character fields comprehensively?
-4. **Unit data:** Are there Unit elements in the XML? Should they be documented?
-5. **Event exhaustiveness:** Should I catalog ALL possible LogData and MemoryData event types?
-6. **Families detail:** Should I document Family element structure beyond what's shown?
-7. **AI data:** Should I document the internal AI decision-making data structure?
+The Carthage mods in `Reference/XML/Mods/` add `VICTORY_CAMPAIGN_BRONZE`, `VICTORY_CAMPAIGN_SILVER`, `VICTORY_CAMPAIGN_GOLD` and `VICTORY_CAMPAIGN_EPIC` in their own `victory-add.xml`. Saves in `test-data/saves/` enable all ten.
 
 ---
 
@@ -1922,5 +1860,3 @@ This document should be updated when:
 - New DLC adds new data structures
 - New event types are discovered
 - Database schema changes require new XML field mappings
-
-**Current Version:** Based on Old World v1.0.79513 (September 2025). The `test-data/saves/` corpus that the retention and temporal-fidelity sections were measured against spans v1.0.62443 (2022) → v1.0.83591 (2026); those two sections were verified 2026-07-19.

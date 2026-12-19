@@ -53,10 +53,14 @@ Confirm the application-layer symptom with a read-only query before reaching for
 ```bash
 cd cloud && npx wrangler d1 execute per-ankh-share-index --remote --command \
 "SELECT event_type, ip_address, COUNT(*) AS n FROM events \
- WHERE event_type IN ('tournament_view','tournament_list_view','tournament_link_view','anon_read') \
+ WHERE event_type IN ('anon_read','tournament_view','tournament_list_view','tournament_link_view', \
+   'global_stats_view','ad_hoc_query_view','season_view','home_summary_view','challenge_view', \
+   'challenge_link_view','screenshot_view','og_card_view','momentum_summary_view') \
    AND created_at > datetime('now','-1 hour') \
  GROUP BY event_type, ip_address ORDER BY n DESC LIMIT 10;"
 ```
+
+The `IN` list is every member of `ReadEventType` in `cloud/src/read-budget.ts`, plus `anon_read`. The game reads in `cloud/src/games.ts` count `anon_read` directly rather than through `read-budget.ts`. A budget added to `ReadEventType` belongs in this list too.
 
 A bucket at its ceiling is currently rejecting: 2400 for `tournament_view`, 600 for the list and link budgets (`cloud/src/tournament/limits.ts`, or whatever the matching var is set to), 200 for `anon_read` — which is the tightest and gates the game reads themselves, so a `/games/*` crawl hits it first. These count reads, not page loads. A tournament page is one `tournament_view` read (the page read; 3 on the stats page). Its ceiling was set when a page was ~4 reads, which is why its number is the larger one; its per-page figure is open in issue #364.
 
@@ -64,7 +68,7 @@ Read a *quiet* result with suspicion. A scraper-UA caller is exempt from the aud
 
 The top bucket is the address to write a rule for: since forwarding shipped, a server-rendered page load is counted against the visitor, so a single abuser shows up as itself rather than pooling into the egress address. Two readings worth knowing:
 
-- **A Cloudflare egress address at the top** now means forwarding is *not* working — the shared secret is missing or mismatched on one of the two Workers. This query is the diagnostic: an egress address topping it is the symptom, and the logs may say nothing at all, since `ssr_forward_rejected` fires on a *mismatched* key and there is nothing to reject when one side simply has no key. The `secrets.ssr_trust` preflight check (`./per-ankh prod preflight`) answers the same question without waiting for an incident; §3.2 of `docs/cloud-deploy-plan.md` covers setting the key on both Workers. Meanwhile every SSR visitor is sharing one bucket, so treat the number as site-wide load rather than as one abuser.
+- **A Cloudflare egress address at the top** now means forwarding is *not* working — the shared secret is missing or mismatched on one of the two Workers. This query is the diagnostic: an egress address topping it is the symptom, and the logs may say nothing at all, since `ssr_forward_rejected` fires on a *mismatched* key and there is nothing to reject when one side simply has no key. A third cause does log: when the frontend presents the right key with no usable visitor address, the API logs `ssr_forward_no_client_ip` and counts the request against the egress address (`adoptTrustedFrontend` in `cloud/src/util.ts`). Both warnings are logged once per isolate. The `secrets.ssr_trust` preflight check (`./per-ankh prod preflight`) answers the same question without waiting for an incident; §3.2 of `docs/cloud-deploy-plan.md` covers setting the key on both Workers. Meanwhile every SSR visitor is sharing one bucket, so treat the number as site-wide load rather than as one abuser.
 - **A real address at the top** is the crawler, and `per-ankh.app` is still where the rule goes — the API hostname sees the egress as `ip.src` no matter what the counters say.
 
 ## Where the controls live
@@ -142,7 +146,7 @@ Every rule has an enable/disable toggle. Disable rather than delete during an in
 
 - **Anything IP-keyed on `api.per-ankh.app`.** Explained above. This is the one that causes a full outage.
 - **An IP Access Rule blocking a Cloudflare egress address.** Same failure, arrived at from the other direction. If a Cloudflare-owned address shows up as your top talker, that is SSR, not an attacker.
-- **A zone-wide rule with no `http.host` clause**, when you meant to target the frontend. It will apply to the API hostname too and inherit the problem above.
+- **A zone-wide rule with no `http.host` clause**, when you meant to target the frontend. It will apply to the API hostname too and inherit the problem above. It also applies to the staging hostnames, `staging.per-ankh.app` and `api-staging.per-ankh.app`, which are in the same zone.
 - **A permanent rule standing in for a code fix.** Edge rules are invisible to the repository. If a limit is part of how the app is supposed to behave, it belongs in `cloud/src/tournament/limits.ts` or alongside the other per-IP budgets, where it is reviewable and testable.
 
 ## See also

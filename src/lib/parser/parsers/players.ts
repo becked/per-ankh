@@ -79,7 +79,7 @@ export function parsePlayers(
 		// the active player has AIControlledToTurn=0; every other human player
 		// has AIControlledToTurn>0 because they're not the active player.
 		// Without the OnlineID branch they'd be misflagged as AI. (See
-		// cloud-rewrite-spec §328.)
+		// "Sentinel values" in docs/save-file-format.md.)
 		const hasOnlineId = onlineId !== null && onlineId !== "";
 		const isHuman = hasOnlineId || aiControlledToTurn === 0;
 

@@ -30,7 +30,7 @@ A tournament runs a **double-threshold early-exit Swiss** qualifier, split into 
 | `setup` | Tournament created | Everything: slots (add/delete/reorder), divisions, Swiss config, map pool freely |
 | `swiss` | Admin clicks **Start** (`handleStartTournament`) | Slots can only be **withdrawn**, not deleted; map pool is **append-only**; Swiss config (`swiss_wins_to_advance`/`losses_to_eliminate`/`max_rounds`) is **frozen** |
 | `championship` | Admin runs **transition to championship** (`handleTransitionChampionship`) | Same locks as swiss; Swiss config fully immutable |
-| `complete` | Final championship match is reported (auto, `maybeAdvanceAfterMatchReport`) | Immutable; can't be deleted |
+| `complete` | Final championship match is reported (auto, `maybeAdvanceAfterMatchReport`) | Swiss config and each slot's division stay frozen. The map pool is frozen entirely (`TOURNAMENT_COMPLETE`). Slots can't be withdrawn. Name, description, division names, links and match schedules stay editable. Results stay editable under the [retro-edit rules](#match-reporting--scoring): the Final feeds no match, so its result can change, and so can a Swiss match with no reported later round in its division. Can't be deleted in the app (`CANNOT_DELETE_COMPLETED`); only the operator CLI (`./per-ankh admin tournament delete`) deletes it |
 
 **Transition preconditions:**
 
@@ -52,7 +52,7 @@ These fields govern the rules. All are set in `setup` and frozen at Start.
 | `swiss_losses_to_eliminate` | 3 | integer 1–20 | Losses that **eliminate** a player from Swiss |
 | `swiss_max_rounds` | 5 | integer 1–20 | Hard cap on Swiss rounds generated |
 | `division_a_name` / `division_b_name` | "Division A" / "Division B" | 1–64 chars | Display labels only |
-| `map_pool` | — | 0–64 entries; append-only after setup | Maps auto-assigned to matches |
+| `map_pool` | — | 0–64 entries; append-only in `swiss` and `championship`; frozen in `complete` | Maps auto-assigned to matches |
 | `signups_open` | — | boolean | When true (and status=setup), the public can self-sign-up |
 
 **Cross-field invariant (enforced):**
@@ -85,7 +85,7 @@ The rationale: a player who alternates win-loss-win-loss… is the slowest to re
 
 - **What matters is parity (even/odd) _within_ each division, not balance _between_ them.** An odd division hands out a bye every round; an even division pairs everyone with no bye. Division sizes do **not** need to be equal.
 - So **30/26 is fine as-is** (both even → no byes). **29/27 is the case that warrants a roster swap** (both odd → a bye each round in each division); one swap makes it 28/28 or 30/26 (both even).
-- The engine **does not require or enforce** equal or even divisions — there is no validation on it. Odd divisions are handled gracefully via byes, not rejected. The only floor is `playersPerDivision ≥ 2`.
+- The engine **does not require or enforce** equal or even divisions — there is no validation on it. Odd divisions are handled gracefully via byes, not rejected. The only floor is one slot per division: Start refuses a division with no slots (`DIVISION_EMPTY`, `handleStartTournament`).
 - Size still has _soft_ effects on the championship — see [How division size affects championship seeding](#how-division-size-affects-championship-seeding).
 
 > **vs. textbook Swiss:** Standard Swiss is one pool. Splitting into two parallel pools is a Per-Ankh choice; the cross-division comparison only happens once, at bracket seeding.
@@ -205,7 +205,7 @@ This is the subtle follow-on to division sizing. Because advancement is a **thre
 - **Match statuses:** `pending`, `complete`, `forfeit`, `bye`. **There is no draw** — every decided match has a `winner_slot_id`.
 - **Who can report by upload:** the owner of slot A, the owner of slot B, or a tournament admin (observer upload on a player's behalf).
 - **Admin direct edit:** can set `winner_slot_id` / `status` / `game_id`, except where a later result was already built on the current one. The winner must be one of the match's two slots.
-  - **Swiss:** a match can't be edited once a later round of its division has reported results, or once the championship has started.
+  - **Swiss:** a match can't be edited once a later round of its division has reported results, or while the tournament is in `championship` (`downstreamBlocked`). Once the tournament is `complete`, the status check no longer applies, so a match with no reported later round in its division can be edited again.
   - **Championship:** an edit is checked against the one match it feeds. If the edit would change who sits in that match (a different winner, or a revert to `pending`) and that match has been reported, the edit is refused (`DOWNSTREAM_BLOCKED`). If that match is still pending, it is deleted with the edit, along with its schedule, casters and predictions, and created again with a new map draw once both of its feeders are decided. The new row takes the next free match number, which can differ from the old one. The old number is not reserved: if the deleted match held the tournament's highest number, the next match created takes it, and that can be a different match. An edit that keeps the winner, such as `complete` → `forfeit`, is always allowed. Later rounds alone never block an edit, so an admin can record a result for a pending match while other pairs play on.
   - The same championship rule applies to an admin observer upload that changes the winner of a reported match.
 - **Auto-advance:** in Swiss, reporting the last match of a round auto-closes the round and generates the next one. In the championship, every report creates each match whose two feeders are now decided, closes each round whose matches all exist and are decided, and completes the tournament once the final is reported.

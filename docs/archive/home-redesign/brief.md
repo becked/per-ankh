@@ -1,5 +1,7 @@
 # Home page design brief
 
+> **⚠️ Historical — archived 2026-12-19.** The brief package for the September 2026 home redesign, which shipped. Superseded by `src/routes/+page.svelte` and `src/lib/home/`.
+
 Input material for a redesign of `/` — the page every visitor lands on, signed in or out. Written from the source rather than from screenshots, because `src/routes/+page.svelte` and `src/routes/+page.ts` carry their design reasoning in comments.
 
 Written against `main` as of 2026-08-30. (The `ux-review-home-cold-states` branch is 41 commits behind and predates global stats; `+page.ts` is identical on both, `+page.svelte` differs only in the CTA action.)
@@ -109,7 +111,7 @@ Dark and warm-brown. Tokens live in `src/app.css` `:root` as space-separated RGB
 - **Semantic**: `success` / `success-surface` and `danger` / `danger-surface` — advance/win and eliminate/loss.
 - **Charts**: `CHART_THEME` and `getSeriesColor(i)` from `$lib/config` — that is the categorical rotation; `getChartColor(i)` is the civilization fallback ramp, not a rotation, so nation color goes `getNationChartColor(nation, i)`. Never a hardcoded hex, never a gray fallback where a helper exists.
 
-`docs/design-audit.html` is a live-rendered inventory of every visual pattern in the app with `file:line` citations — useful as a catalogue. **Its "divergences to consolidate" list is stale**: it predates the June tokenization (`26b6c1b`) that fixed its top-impact rows. The inline `#35302B`, `#2a2622` and `#DBDEE3` counts it reports as 15+, 7+ and 20+ are now 3, 2 and 1. Two findings do survive: `--color-tan-hover` is defined identical to `--color-tan`, so every `hover:bg-tan-hover` is a no-op, and `--color-yellow` is defined and never used. Treat the token ramp in `src/app.css` as the authority.
+`docs/archive/design-audit.html` is a live-rendered inventory of every visual pattern in the app with `file:line` citations — useful as a catalogue. **Its "divergences to consolidate" list is stale**: it predates the June tokenization (`26b6c1b`) that fixed its top-impact rows. The inline `#35302B`, `#2a2622` and `#DBDEE3` counts it reports as 15+, 7+ and 20+ are now 3, 2 and 1. Two findings do survive: `--color-tan-hover` is defined identical to `--color-tan`, so every `hover:bg-tan-hover` is a no-op, and `--color-yellow` is defined and never used. Treat the token ramp in `src/app.css` as the authority.
 
 ## Open questions the design should answer
 

@@ -1,5 +1,7 @@
 # Home redesign package
 
+> **⚠️ Historical — archived 2026-12-19.** The brief package for the September 2026 home redesign, which shipped. Superseded by `src/routes/+page.svelte` and `src/lib/home/`.
+
 Everything needed to brief a redesign of `/` in one place.
 
 - **`brief.md`** — the design brief. Written from source rather than screenshots, against `main`. It carries the data contract, the render states, the design intent already encoded in the component, and the token ramp, so it stands on its own.

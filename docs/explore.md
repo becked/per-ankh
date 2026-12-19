@@ -16,7 +16,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - **Measure:** the number to compute, such as Matches, Matches won, Average final points or Earliest turn researched.
 - **Groupings:** up to 3 ways to split the rows, such as Nation, Map size or Player.
 - **Filters:** up to 8 rows, each with up to 20 values. The operators are "is", "is not", "at least" and "at most".
-  - When the app has a list of values (nations, techs, laws, wonders, players, tournaments), you search a picker that shows icons. Otherwise you type the value.
+  - When the app has a list of values, you search a picker. Nations, techs, laws, wonders, players and tournaments are some of these lists. A value with art shows its icon, such as a nation's crest or a player's avatar. Otherwise you type the value.
   - The date filter is a dropdown: All time, Last 12 months or Last 6 months.
 - **Sort and rows:** Highest first, Lowest first, or By name (only offered when there's a grouping). Row counts are 10, 25, 50, 100 or 200, with 50 as the default.
 - A new query starts with two filters already set: Human is Yes, and Played in the last 6 months. You can remove either one.
@@ -99,7 +99,7 @@ These are checked in this order, before any model call.
 ### Admin controls
 
 - `./per-ankh admin ask off|on` turns the feature off or on. When it's off, cached answers are refused too.
-- `./per-ankh admin ask status` shows whether it's on, this month's Workers AI spend and call count by feature, and today's spend for Explore ask and for the classifier.
+- `./per-ankh admin ask status` shows whether it's on, this month's Workers AI spend and call count by feature, and today's spend for Explore ask, the classifier and the momentum summary.
 - `./per-ankh admin cache clear ask` clears the cached answers.
 
 ### Other notes

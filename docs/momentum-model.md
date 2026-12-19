@@ -1,18 +1,18 @@
 # Momentum — the duel win-probability model
 
-> **Status:** as-built record, verified 2026-09-07 against a code read of the scorer (`src/lib/game-detail/momentum.ts`), its generated Worker mirror (`cloud/src/momentum.ts`), the fit (`scripts/bake-momentum.ts`), the baked weights (`src/lib/generated/momentum.ts`), the derive path (`cloud/src/games.ts`), and the two surfaces that render it (`src/lib/game-detail/MomentumPanel.svelte`, `src/lib/RecentSaveCard.svelte`). The model was rebuilt for per-ankh's blobs from the spec in owglick's `docs/momentum-model.md` — that spec lives in another repo and is not vendored here; this doc is the per-ankh implementation's own record. Landed 2026-07-27 (v1), model v2 2026-08-30.
+> **Status:** as-built record. A code read on 2026-09-07 covered the scorer (`src/lib/game-detail/momentum.ts`), its generated Worker mirror (`cloud/src/momentum.ts`), the fit (`scripts/bake-momentum.ts`), the baked weights (`src/lib/generated/momentum.ts`), the derive path (`cloud/src/games.ts`), and the two surfaces that render it (`src/lib/game-detail/MomentumPanel.svelte`, `src/lib/RecentSaveCard.svelte`). The baked numbers in §3 are from the 2026-12-04 refit (commit `d61f3d21`) and match `src/lib/generated/momentum.ts` as of 2026-12-19. The model was rebuilt for per-ankh's blobs from the spec in owglick's `docs/momentum-model.md` — that spec lives in another repo and is not vendored here; this doc is the per-ankh implementation's own record. Landed 2026-07-27 (v1), model v2 2026-08-30.
 
 ## 1. What momentum is
 
 Momentum is a **per-turn win probability for a finished duel**: one number per turn saying how likely the model thinks it was that a given player would win, given only the two sides' per-turn statistics at that turn. Rendered as a curve, it answers "who was winning, and when did that change" — the shape a duel's story has that a victory-points line does not, because VP is a scoring rule rather than a position evaluation.
 
-It is defined **only for duels**. The scorer itself requires two named sides, a final turn of at least 10, and at least five scoreable turns; the callers add the rest. Game detail asks only for exactly two humans (`duelists`, `src/lib/game-detail/GameMomentum.svelte:142`), since it is reading a game the viewer already has open. The persisted path additionally requires a **known winner** (`buildGamePlayerTurnStatements`, `cloud/src/games.ts:857`), because a stored `p` that no outcome ever confirmed is a number nobody can check. Everything else — FFA, unknown winners, games whose series are too sparse — has no momentum, and the surfaces fall back (§7).
+It is defined **only for duels**. The scorer itself requires two named sides, a final turn of at least 10, and at least five scoreable turns; the callers add the rest. Game detail asks only for exactly two humans (`duelists`, `src/lib/game-detail/GameMomentum.svelte:142`), since it is reading a game the viewer already has open. The persisted path additionally requires a **known winner** (`buildGamePlayerTurnStatements` in `cloud/src/games.ts`), because a stored `p` that no outcome ever confirmed is a number nobody can check. Everything else — FFA, unknown winners, games whose series are too sparse — has no momentum, and the surfaces fall back (§7).
 
 It is **retrospective, not a forecast**, and the code says so in three places. The weights are fitted over a corpus of finished games, and — the harder constraint — a turn's weight depends on how far through the match it falls, which requires the final turn to be known. Present it as "who was winning", never "who would have won".
 
 ## 2. What is scored
 
-Five dimensions, each stored as an **A−B difference** rather than two absolute values (`featsAt`, `src/lib/game-detail/momentum.ts:108`). The difference form is what kills the "bigger empire has more of everything" collinearity that would otherwise make every dimension a proxy for every other.
+Five dimensions, each stored as an **A−B difference** rather than two absolute values (`featsAt` in `src/lib/game-detail/momentum.ts`). The difference form is what kills the "bigger empire has more of everything" collinearity that would otherwise make every dimension a proxy for every other.
 
 | dim | definition at turn T | missing data |
 | --- | --- | --- |
@@ -36,11 +36,11 @@ v1 had a sixth dimension, cities. v2 dropped it for two independent reasons reco
 
 ## 3. From features to a probability
 
-**Standardise.** Each raw difference is divided by the corpus standard deviation of that dimension *at that turn* (`zOf` / `sdAt`, `momentum.ts:151`). A 20-food growth lead means something very different at T15 and at T90, and the per-turn SD is what makes those comparable. The table (`MOMENTUM_SD`) is sparse over turns and consumers **snap to the nearest present turn**; it currently covers turns 2–143.
+**Standardise.** Each raw difference is divided by the corpus standard deviation of that dimension *at that turn* (`zOf` / `sdAt` in `momentum.ts`). A 20-food growth lead means something very different at T15 and at T90, and the per-turn SD is what makes those comparable. The table (`MOMENTUM_SD` in `src/lib/generated/momentum.ts`) is sparse over turns and consumers **snap to the nearest present turn**. The turns it covers are the keys of that table.
 
 **Weight.** The weight vector is fitted **per progress bucket** over `T / finalTurn`, half-open, currently `[0, .3) [.3, .5) [.5, .7) [.7, .85) [.85, 1.01)`. This is the model's single most important structural decision: growth front-loads and military back-loads, so one fixed weighting misreads both ends of every match.
 
-**Interpolate.** The scorer does *not* use the bucket's weights directly. It interpolates the weight vector piecewise-linearly between **bucket centres**, clamped flat outside the outermost centres (`weightsAt`, `momentum.ts:172`). A hard switch at bucket edges puts four structural jumps into every curve, and those jumps read as battles that never happened — with every raw lead held perfectly constant, the old hard switch leapt ~13 percentage points at exactly 70% of the game. A regression test pins that shut (§8).
+**Interpolate.** The scorer does *not* use the bucket's weights directly. It interpolates the weight vector piecewise-linearly between **bucket centres**, clamped flat outside the outermost centres (`weightsAt` in `momentum.ts`). A hard switch at bucket edges puts four structural jumps into every curve, and those jumps read as battles that never happened — with every raw lead held perfectly constant, the old hard switch leapt ~13 percentage points at exactly 70% of the game. A regression test pins that shut (§8).
 
 **Score.** A no-intercept logistic over the weighted z-scores:
 
@@ -79,12 +79,12 @@ The bake is a standalone refit against a **local corpus of game blobs** — the 
 
 ## 5. The validation suite — four ways the bake refuses to ship
 
-The bake **throws** rather than emit, on any of:
+The bake **throws** rather than emit, on any of the four checks below. All four are in `main` in `scripts/bake-momentum.ts`.
 
-1. **Thin corpus** — fewer than 100 usable duels (`bake-momentum.ts:340`).
-2. **Coverage** — median first scored turn > 8 (`:347`). This is the Gotcha-1 signature: if absent eco yields were treated as missing data rather than zero income, every chart starts late, and this is what catches it.
-3. **Shape** — growth's peak bucket must come before military's (`:547`). A corpus that fails this is mis-parsed, not differently balanced.
-4. **Calibration** — held-out Brier < 0.25 and 10-bin ECE ≤ 0.08 (`:616`). The UI renders `p` as a percentage, so **calibration, not discrimination, is the property the product claims**. Brier ≥ 0.25 means the scores beat nothing (always saying 50%). The ECE bound is ~4× the binning noise floor at this corpus size, so tripping it means genuine systematic miscalibration rather than sampling jitter.
+1. **Thin corpus** — fewer than 100 usable duels.
+2. **Coverage** — median first scored turn > 8. This is the Gotcha-1 signature: if absent eco yields were treated as missing data rather than zero income, every chart starts late, and this is what catches it.
+3. **Shape** — growth's peak bucket must come before military's. A corpus that fails this is mis-parsed, not differently balanced.
+4. **Calibration** — held-out Brier < 0.25 and 10-bin ECE ≤ 0.08. The UI renders `p` as a percentage, so **calibration, not discrimination, is the property the product claims**. Brier ≥ 0.25 means the scores beat nothing (always saying 50%). The ECE bound is ~4× the binning noise floor at this corpus size, so tripping it means genuine systematic miscalibration rather than sampling jitter.
 
 ## 6. Where the code lives, and what generates what
 
@@ -105,7 +105,7 @@ The mirror transform is a pure function whose only intentional deltas are import
 
 *Game detail* computes the curve **client-side, per render**, from the blob the page already has (`momentum`, `src/lib/game-detail/GameMomentum.svelte:154`). It needs the full `MomentumPoint` — the level and change decompositions, the raw leads, each side's own stats — which is far more than D1 stores. The two duellists are ordered uploader-first, so the plotted line is "my side" when there is one.
 
-*The public feed* reads a **persisted** series. At derive time — on upload and on every reindex, both through `buildGamePlayerTurnStatements` (`cloud/src/games.ts:742`) — the Worker scores the curve and writes `p` to `game_player_turn.momentum` for player A and `1 − p` for player B, rounded to 3dp, alongside `momentum_version` (migration `0043_momentum.sql`). `GET /v1/games/public-recent` serves those as `momentum_series` per player, and `RecentSaveCard` renders the momentum look when both players have one (`hasMomentum`, `src/lib/RecentSaveCard.svelte:82`), falling back to the VP sparkline when they do not.
+*The public feed* reads a **persisted** series. At derive time — on upload and on every reindex, both through `buildGamePlayerTurnStatements` (`cloud/src/games.ts`) — the Worker scores the curve and writes `p` to `game_player_turn.momentum` for player A and `1 − p` for player B, rounded to 3dp, alongside `momentum_version` (migration `0043_momentum.sql`). `GET /v1/games/public-recent` serves those as `momentum_series` per player, and `RecentSaveCard` renders the momentum look when both players have one (`hasMomentum`, `src/lib/RecentSaveCard.svelte:82`), falling back to the VP sparkline when they do not.
 
 Storing the version **per row** is deliberate: the reindex sweep rewrites rows over time, so without it the column silently mixes vintages after the first refit and the provenance can't be reconstructed. `NULL` momentum is the normal state for FFA games, unknown winners, and rows written before the model landed — the feed's fallback keys on it, and the reindex sweep backfills from the blob.
 
