@@ -70,6 +70,9 @@ interface TermsRow {
 // of an earlier text is replaced with now. What the column records is when the
 // account agreed to the text in force, and a re-POST is not a second
 // agreement.
+//
+// No endpoint revokes an acceptance, because removing the uploaded screenshots
+// or guides is the reversible act.
 export async function handleAcceptTerms(
 	request: Request,
 	env: TermsEnv,

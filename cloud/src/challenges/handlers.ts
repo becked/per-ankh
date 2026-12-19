@@ -462,6 +462,9 @@ export async function handleGameChallengeLink(
 // as a `download` like a save. Every downloader, the creator included, gets
 // every <Player> Email blanked (player-email.ts): nothing posts a map back,
 // so no one needs the stored bytes.
+//
+// Not anonymous, for the reason handleGameDownload gives: the ZIP keeps the
+// creator's OnlineIDs, which the Email blanking leaves alone.
 export async function handleChallengeMap(
 	numberRaw: string,
 	request: Request,

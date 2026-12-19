@@ -171,7 +171,9 @@ export async function handleRebuildRatings(
 	// rewrites what every player sees on their Suggested tab, so who ran it and
 	// when is worth keeping. Through EVENTS_DB, never SHARE_DB — see cloud/src/d1.ts.
 	// Best-effort, for the same reason the reindex audit is: a failed audit
-	// insert must not turn a completed rebuild into a 500.
+	// insert must not turn a completed rebuild into a 500. The nightly cron runs
+	// the same job and writes no row, because the trail records which person ran
+	// a rebuild.
 	try {
 		await env.EVENTS_DB.prepare(
 			`INSERT INTO events (event_type, user_id, ip_address, metadata)

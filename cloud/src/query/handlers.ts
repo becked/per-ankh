@@ -210,6 +210,10 @@ function logSelectionShape(selection: QuerySelection): void {
 // and the two fail independently: the builder's other fifteen pickers and every
 // typed filter still work, and a filter whose roster is missing falls back to
 // the typed token every one of them took before it had a roster at all.
+//
+// It carries no flag for the ask off switch (POST /v1/query/ask). The edge
+// holds this response for five minutes, so a flag here would trail the switch;
+// the page learns the state from a refused question instead.
 export async function handleQueryCatalog(
 	request: Request,
 	env: Pick<
@@ -257,6 +261,10 @@ export async function handleQueryCatalog(
 // catalog is the whole column allowlist), so what the session gates is who may
 // spend an ad-hoc aggregation. Checked ahead of the budget, as handleGlobalStats
 // does it, so a request that reads nothing spends none of an address's slots.
+//
+// Nothing is kept in KV, unlike the stats bundles. A selection is any
+// combination of catalog keys, so there is no bounded set of answers to warm,
+// and the shared edge entry is the only cache an answer has.
 export async function handleQuery(
 	request: Request,
 	env: QueryEnv,

@@ -720,6 +720,9 @@ function serializeScreenshot(env: ScreenshotUrlEnv, row: ScreenshotRow) {
 //
 // No LIMIT: the 5-per-game cap bounds this to five rows, and a second number
 // here would be a display cap that could disagree with the storage one.
+//
+// An unknown game id answers 200 with an empty list. The read never touches
+// `games`, so a missing game looks the same as a game with no screenshots.
 export async function handleGameScreenshots(
 	gameId: string,
 	request: Request,

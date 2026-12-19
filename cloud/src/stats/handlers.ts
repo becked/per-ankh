@@ -154,6 +154,9 @@ export function handleUserRecords(
 
 // Per-IP budget for the public /stats read, spent one slot per bundle fetched.
 //
+// Per IP even though the route requires a session, as the other read budgets
+// are: the session decides who may read, and this ceiling decides how fast.
+//
 // Its own budget, deliberately not a share of anon_read: /stats and /games/*
 // are different populations, and a shared budget lets whichever is busier
 // decide when the other starts refusing — the coupling that took the

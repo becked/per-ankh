@@ -78,7 +78,7 @@ The output ends with the page keys ux-review ran and the surfaces each run captu
 Fix each finding that is not soft and does not have origin `main`. That includes comment-only findings, since the round goes ahead for another finding. It excludes PR-body findings. Before moving to the next finding, check the fix:
 
 - Grep for siblings of the changed pattern: other call sites, other writers and readers of the same field, other copies of the idiom. This is `pr-review` step 2, run at fix time.
-- If the fix changes a behavior or a claim, grep for the old claim in `docs/api-reference.md` Notes, `docs/tournament-rules.md`, the design docs under `docs/`, and code comments.
+- If the fix changes a behavior or a claim, grep for the old claim in code comments (the handler's header comment first), in `docs/api-reference.md` (the endpoint's entry and the rate-limit table), in `docs/tournament-rules.md`, and in the design docs under `docs/`.
 - Check every case the changed rule covers, beyond the one the finding names. On #457, the sixth round hid a cancelled pick by treating every void pick as no pick. A forfeit is void too, so the fix also hid picks on forfeited matches.
 
 ### 4. Fix check

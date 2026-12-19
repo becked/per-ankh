@@ -1723,8 +1723,8 @@ const ROUTES: RouteSpec[] = [
 		handler: (r, e, _m, c) => handleTournamentVideosFeed(r, e, c),
 		// Which tournaments contribute is viewer-independent *by construction*
 		// — anything past `setup`, plus `setup` with signups open — a choice
-		// docs/api-reference.md already records as made because this response
-		// is shared-cacheable.
+		// made because this response is shared-cacheable (buildTournamentFeed
+		// in tournament/public.ts).
 		sharedCache: true,
 	},
 	// The third home video feed — the site-admin featured set (see

@@ -1278,7 +1278,8 @@ interface UserGuideRow {
 // GET /v1/users/:user_id/guides — one author's published guides, for the
 // Guides tab a visitor sees on their profile. The author's own tab reads
 // GET /v1/users/me/guides instead, which carries the drafts. Newest first
-// publish first, the home panel's order and for its reason.
+// publish first, the home panel's order and for its reason. No LIMIT: the
+// publish caps bound one author's list.
 //
 // Viewer-independent and shared-cacheable, like the other two public reads.
 // An id that names no user is an empty list rather than a 404: the profile
