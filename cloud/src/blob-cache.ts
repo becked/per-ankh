@@ -18,13 +18,12 @@
 // what keeps the invalidation surface to a single path:
 //
 //   - Authorization is a fresh D1 read on every request, ahead of the R2 read
-//     (handleGameDetail, handleGameDownload, and both admin readers all check
-//     the games row first). The cache holds bytes, never a decision — so an
-//     is_public flip, linkTournamentMatch() forcing a game public, or a delete
-//     needs no invalidation at all: the gate re-evaluates and 404s/403s before
-//     the cache is ever consulted. That covers the admin CLI's out-of-band
-//     `wrangler r2 object delete` too, which drops the games row alongside the
-//     object (scripts/admin/commands/games.ts deleteGames).
+//     (every reader checks the games row first). The cache holds bytes, never a
+//     decision — so an is_public flip, linkTournamentMatch() forcing a game
+//     public, or a delete needs no invalidation at all: the gate re-evaluates
+//     and 404s/403s before the cache is ever consulted. That covers the admin
+//     CLI's out-of-band `wrangler r2 object delete` too, which drops the games
+//     row alongside the object (scripts/admin/commands/games.ts deleteGames).
 //   - The response body is the blob merged with D1 metadata (display_name,
 //     collection_id, user_nation, user_won, …) *after* the read, and
 //     stripOnlineIds runs per request. So metadata edits never stale an entry,
@@ -84,19 +83,18 @@ type BlobCacheTag = "miss" | "bypass";
 // The tag is a required parameter, not something call sites remember to set
 // alongside the read. blob_cache is only meaningful if its *absence* means
 // "this route read no `games/*` blob", and that invariant held by convention
-// until a third caller was added without it. Threading it through the one
+// until a new caller was added without it. Threading it through the one
 // function every cached-tier blob read goes through is what makes it
 // uncompilable to forget — the same move routeEnv makes for the D1 handles.
 //
-// The scope in that sentence is load-bearing. The streamed `saves/*` ZIP
-// downloads (an owner's and the admin's) read R2 without a tag and without a
-// measurable duration, so on the access line they would otherwise be
+// The scope in that sentence is load-bearing. A streamed ZIP download that
+// reads R2, such as the `saves/*` download, does so without a tag and
+// without a measurable duration, so on the access line it would otherwise be
 // indistinguishable from a route that touched no object at all —
 // `blob_cache IS NULL AND r2_ms = 0` reads as "no R2 work" and would match
-// the routes moving the largest objects in the app. Both of them set r2_op
-// "streamed" instead, which is what makes the difference expressible in a
-// query. So does the guide export, which reads its images from R2 as its
-// ZIP streams.
+// the routes moving the largest objects in the app. Such a download sets
+// r2_op "streamed" instead, which is what makes the difference expressible
+// in a query.
 //
 // r2_ms is accumulated here rather than by wrapping the binding, because
 // bucket.get() resolves as soon as the object's metadata is known — the bytes

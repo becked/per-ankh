@@ -6,9 +6,8 @@
 </script>
 
 <script lang="ts">
-	// One guide as a discovery card, shared by the home Guides panel
-	// (GuidesPanel) and a profile Guides tab (GuidesTab), the way VideoCard
-	// serves the home feed and the profile Videos tab.
+	// One guide as a discovery card, shared by the guide lists, such as the home
+	// Guides panel (GuidesPanel), the way VideoCard serves the video feeds.
 	//
 	// A raised card like RecentSaveCard and VideoCard: a guide is an item to
 	// open, like a game or a video. A stretched link opens the guide from

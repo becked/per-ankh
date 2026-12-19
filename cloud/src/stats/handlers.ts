@@ -844,7 +844,7 @@ export async function handlePlayerLeaderboard(
 // ─── GET /v1/home-summary — the home page's stats panels ─────────────
 //
 // A small public projection of the precomputed global `duel` bundle: the three
-// fields the home page's three stats panels draw.
+// fields the home page's stats panels draw.
 //
 // Its own endpoint rather than an anonymous door onto /v1/stats. The session
 // gate above is not about what the bytes contain — it is about who may spend a

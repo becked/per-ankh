@@ -316,11 +316,11 @@ export function atlasMapUrl(entry: MapPoolEntry): string {
 	return `${ATLAS_BASE_URL}#${atlasAnchor(entry)}`;
 }
 
-// A map can spawn few city sites when its observed minimum is at or below
-// this. A policy number, not an atlas fact — the atlas reports the minimum it
-// saw, and where to draw the line between "worth warning a player about" and
-// "normal" is ours. It lives beside its one reader rather than in the baked
-// pool so changing it doesn't mean re-running a baker.
+// A map can spawn few city sites when its observed minimum is at or below this.
+// A policy number, not an atlas fact — the atlas reports the minimum it saw,
+// and where to draw the line between "worth warning a player about" and
+// "normal" is ours. It lives beside its reader rather than in the baked pool so
+// changing it doesn't mean re-running a baker.
 export const LOW_CITY_SITES_THRESHOLD = 10;
 
 // The pool by anchor. The baked module is an ordered array — the Worker picks

@@ -1096,9 +1096,9 @@ export interface PublicGuidesEnv {
 export interface GuidePageEnv extends PublicGuidesEnv, SessionEnv {}
 
 // A published guide that no takedown has closed. For a query that aliased
-// guides as `g`. Shared by the public reads, the profile's has_guides flag
-// (users.ts) and the report target (moderation.ts), so a reader and the
-// report endpoint agree on which guides a viewer can see.
+// guides as `g`. Shared by every reader of public guides, the report target
+// included, so a reader and the report endpoint agree on which guides a
+// viewer can see.
 export const PUBLISHED_WHERE =
 	"g.published_doc IS NOT NULL AND g.taken_down_at IS NULL";
 
@@ -1319,8 +1319,8 @@ export async function handleUserGuides(
 // ---------- Audit ----------
 
 // The feature's own insert, the recordScreenshotEvent shape: a closed
-// event-type union, and a failure logged rather than thrown. Exported for
-// moderation.ts, the second writer.
+// event-type union, and a failure logged rather than thrown. Exported because
+// moderation.ts writes these events too.
 export async function recordGuideEvent(
 	env: EventsEnv,
 	eventType:

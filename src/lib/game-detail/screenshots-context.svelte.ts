@@ -1,9 +1,8 @@
-// A game's screenshots, shared by all three of its views (the analyst view at
-// /games/[id], the map view at /games/[id]/map and the screenshots view at
-// /games/[id]/screenshots). The [id] layout constructs one instance from its
-// load and provides it via context; the header reads it to decide whether to
-// offer the Screenshots segment at all, the camera in GameActions prepends an
-// accepted upload to it, and the screenshots view renders it.
+// A game's screenshots, shared by every view under /games/[id]. The [id] layout
+// constructs one instance from its load and provides it via context; the header
+// reads it to decide whether to offer the Screenshots segment at all, the
+// camera in GameActions prepends an accepted upload to it, and the screenshots
+// view renders it.
 //
 // It lives above the views for the same reason GameVisibility does, and then
 // for one more: both ends of it are optimistic. An upload prepends a tile and a

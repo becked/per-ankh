@@ -12,11 +12,11 @@
 //
 // So this module recomputes `Player.countVP` (Player.cs:19230) over the blob's
 // end state, and holds the predicate for whether a game's points mean anything
-// at all. Two surfaces read it — the game page's Victory Points metric bar and
-// the Worker's `derivePlayerSummary`, which persists the answer as
-// `player_summaries.final_points` for the stats corpus — so the definition
-// lives here rather than once in each. What that does NOT buy is agreement
-// about an already-stored game: the bar recomputes on every render, while
+// at all. The frontend and the Worker both read it, and the Worker's
+// `derivePlayerSummary` persists the answer as `player_summaries.final_points`
+// for the stats corpus, so the definition lives here rather than once in each
+// package. What that does NOT buy is agreement about an already-stored game:
+// the game page's Victory Points metric bar recomputes on every render, while
 // `final_points` was written at upload and nothing rewrites it, so a game
 // uploaded before this shipped keeps its old number in the corpus (and in
 // `RecentSaveCard` and the per-nation average, which read the stored row)

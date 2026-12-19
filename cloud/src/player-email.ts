@@ -1,8 +1,7 @@
 // Blanks the `Email` attribute of every `<Player>` in a save ZIP served to
-// someone other than its owner: GET /v1/games/:id/download for a public game
-// read by another user, and GET /v1/challenges/:number/map (readZipDownload in
-// games.ts). R2 keeps the archive as uploaded. The game writes each player's
-// address into the save:
+// someone other than its owner, such as GET /v1/games/:id/download for a public
+// game read by another user. readZipDownload in games.ts applies it. R2 keeps
+// the archive as uploaded. The game writes each player's address into the save:
 // `pWriter.WriteAttributeString("Email", getPlayerEmail())` in
 // `Player.writeGameXML` (Player.cs:2461), the only Email writer in the game
 // source.

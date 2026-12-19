@@ -318,8 +318,7 @@ export function parseNameKeyedStrMap(node: unknown): Map<string, string> {
  * unparseable integers throw a ParseError — mirrors `?` propagation in
  * Rust parsers that use `text().ok_or_else(...)?` followed by `.parse::<i32>()?`.
  *
- * Used by character_data (Rating, Stat, TraitTurn) and player_data
- * (YieldStockpile, TechProgress, TechCount, CouncilCharacter).
+ * Used by parsers such as character_data (Rating, Stat, TraitTurn).
  *
  * Returns an array of {name, value} pairs in document order. Callers map
  * these into entity rows.

@@ -39,8 +39,8 @@ export function parseCookies(
 // requests work. Returns null Access-Control-Allow-Origin if the origin
 // isn't allowed (the browser will then block the response).
 // Parse the comma-separated ALLOWED_ORIGINS into a trimmed, non-empty list.
-// Shared by cloudCorsHeaders and the OAuth redirect_uri allowlist so both read
-// the same source of truth.
+// Every reader of ALLOWED_ORIGINS parses it here, so they all read the same
+// source of truth.
 export function parseAllowedOrigins(allowed: string): string[] {
 	return allowed
 		.split(",")
@@ -164,8 +164,8 @@ export function errorResponse(
 }
 
 // Parse + validate a JSON request body against a Valibot schema, returning a
-// discriminated union the caller can branch on. Shared by the tournament
-// admin/player handlers (and available to any JSON endpoint).
+// discriminated union the caller can branch on. Available to any JSON
+// endpoint.
 //
 // Defense-in-depth against CSRF: SameSite=Lax already blocks cross-origin POST
 // in modern browsers, but an explicit Content-Type check rejects form-encoded

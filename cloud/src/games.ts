@@ -238,8 +238,8 @@ const MERCENARY_EVENT_ROWS_PER_INSERT = Math.floor(
 // ---------- Rate limit checks (D1 events table) ----------
 
 // Count `events` rows with the given event_type in the last hour, optionally
-// filtered by user_id or ip_address. Used for per-user / per-IP / global
-// rate limits across upload, visibility_change, download, and anon_read.
+// filtered by user_id or ip_address. Used for per-user / per-IP / global rate
+// limits over the event types in the allowlist below.
 //
 // `event_type` is a fixed allowlist rather than free-form to keep the SQL
 // safely parameterized (event_type can't be a bind parameter — it's part
@@ -446,7 +446,7 @@ async function auditDedupRelink(
 	}
 }
 
-// The 409 both game writers return for a run on an open challenge.
+// The 409 a game writer returns for a run on an open challenge.
 function openChallengeRunResponse(cors: Record<string, string>): Response {
 	return errorResponse(
 		"Game is a run on an open challenge",
@@ -501,9 +501,10 @@ interface GameRowInputs {
 // no claim on the game's outcome — and user_won stays NULL on a save that
 // records no winner at all, which is distinct from "played and lost".
 //
-// Shared by the upload path (buildGameRow) and the owner's later correction
-// (handleGamePatch), so a pick means the same thing however it arrives. Both
-// callers live here, so it stays module-private.
+// Every Worker writer of the two columns calls this, so a pick means the same
+// thing however it arrives. The CLI's set-uploader mirrors it by hand
+// (scripts/admin/commands/games.ts). This function's callers live in this
+// file, so it stays module-private.
 function deriveUploaderColumns(
 	roster: PlayerRosterEntry[],
 	winner: WinnerRecord | null | undefined,
@@ -1474,9 +1475,9 @@ export async function assignToNamedCollection(
 
 // Tournament-linked uploads: move the game into the user's
 // `Tournament: {name}` collection (find-or-create), force is_public=TRUE,
-// and stamp the match row with the result. Used by both fresh uploads and
-// the dedup-link path (admin uploads a save that's already in their
-// library — we still want the match reported).
+// and stamp the match row with the result. Runs on the dedup-link path too
+// (admin uploads a save that's already in their library — we still want the
+// match reported).
 //
 // Each side-effect is wrapped in its own try/catch and logged. The upload
 // is never rejected by failures here — the game row was already inserted
@@ -3096,12 +3097,11 @@ export interface PublicGameCardRow {
 	uploader_avatar_hash: string | null;
 }
 
-// The SELECT list and joins behind every PublicGameCardRow, shared by the two
-// queries that produce one: the home feed (handlePublicRecentGames) and the
-// per-game link-preview card (og-card/handler.ts). They differ in their
-// WHERE/ORDER BY/LIMIT and in nothing else, which is exactly the shape that
-// drifts when it is written twice — a column added for one card surface has to
-// reach the other, since both feed the same assembly.
+// The SELECT list and joins behind every PublicGameCardRow, shared by every
+// query that produces one. Those queries differ in their WHERE/ORDER BY/LIMIT
+// and in nothing else, which is exactly the shape that drifts when it is
+// written twice: a column added for one card surface has to reach the others,
+// since they all feed the same assembly.
 //
 // COALESCE(g.user_nation, …) supplies a usable nation for observer-mode
 // uploads, so a card's player crest matches the game-detail header — see
@@ -3161,17 +3161,15 @@ export type PublicGameCard = Omit<
 // Everything the home feed's card shape needs beyond the game row itself: the
 // player roster and the two per-turn series, indexed and attached.
 //
-// Shared by the feed (handlePublicRecentGames) and the per-game OG card
-// (og-card/handler.ts), which render the same card from the same fields. Only
-// the game-row query differs between them, and it differs in ways that can't
-// be folded into one: the feed drops challenge runs and takes the newest
-// twenty, while the card is one game by id and must serve a challenge run's
-// own page. Everything downstream of the rows is identical for N=20 and N=1,
-// so it lives here once.
+// Shared by every surface that renders the card, since they all render it
+// from the same fields. Only the game-row query differs between them, and it
+// differs in ways that can't be folded into one: the feed, for example, drops
+// challenge runs and takes the newest twenty, while the OG card is one game by
+// id and must serve a challenge run's own page. Everything downstream of the
+// rows is the same for any number of rows, so it lives here once.
 //
-// `games` must be non-empty — the fan-outs build an `IN (…)` from it. Both
-// callers already know: the feed returns an empty list before reaching here,
-// and the card has exactly one row or a 404.
+// `games` must be non-empty — the fan-outs build an `IN (…)` from it. Each
+// caller checks before it gets here.
 export async function assemblePublicGameCards(
 	db: QueryableD1,
 	games: readonly PublicGameCardRow[],
@@ -3793,7 +3791,7 @@ export async function handleGamePatch(
 		// the same question here: a taken-down row's object was deleted, so it
 		// has nothing left to keep public and nothing to pin, while a
 		// classifier-queued row DOES pin the game, because its object is
-		// public — unlinked but ungated. Which is why both galleries send such
+		// public — unlinked but ungated. Which is why the galleries send such
 		// a row to its uploader: this refusal has to name a remedy they can
 		// reach.
 		const screenshots = await env.SHARE_DB.prepare(
@@ -4286,8 +4284,8 @@ export async function handleGameDownload(
 }
 
 // The download budget: per-user limit (meaningful — auth-bound) + per-IP
-// backstop. Shared by the save download and the challenge-map download
-// (challenges/handlers.ts), which both record a `download` event.
+// backstop. Shared by every download that records a `download` event, so
+// they draw on one budget.
 export async function enforceDownloadRateLimit(
 	env: GamesEnv,
 	userId: string,
@@ -4331,8 +4329,9 @@ interface ZipBody {
 // `blank` is set for anyone the stored bytes are not for. The archive is then
 // read whole and returned with every Player Email blanked (player-email.ts).
 // An archive the blanking cannot read is a 500 and never the stored bytes, so
-// a failure cannot hand another user an address. Shared by the save download
-// and the challenge-map download (challenges/handlers.ts).
+// a failure cannot hand another user an address. The owner's download and the
+// admin download serve the stored bytes. Every other path that serves a save
+// ZIP goes through this with `blank` set.
 export async function readZipDownload(
 	env: GamesEnv,
 	key: string,
@@ -4360,8 +4359,8 @@ export async function readZipDownload(
 }
 
 // The size and outcome a download event records for readZipDownload's
-// result: the bytes served, or 0 and the refusal's code. Shared by the
-// save download and the challenge-map download (challenges/handlers.ts).
+// result: the bytes served, or 0 and the refusal's code. Shared so every
+// caller of readZipDownload records the same fields.
 export function downloadEventMetadata(zip: ZipBody | Response): {
 	size: number;
 	refused?: "SAVE_UNREADABLE";
@@ -4376,8 +4375,7 @@ export function downloadEventMetadata(zip: ZipBody | Response): {
 // 50MB R2 ceiling. Which also means no blob_cache tag and an unmeasurable
 // duration: the body crosses to the client after emitAccessLog has fired, so
 // the route logs r2_ms 0 while moving the largest objects in the app. r2_op
-// says which of the two "no R2 work" shapes the line actually is. Shared by
-// an owner's download (readZipDownload) and the admin download.
+// says which of the two "no R2 work" shapes the line actually is.
 async function streamZipFromR2(
 	env: GamesEnv,
 	key: string,
@@ -4388,11 +4386,9 @@ async function streamZipFromR2(
 
 // A ZIP as an attachment. Access-Control-Expose-Headers is set per-response
 // (not in the global CORS helper) so cross-origin JS in the browser can read
-// Content-Disposition to pick the filename. Shared by the save download, the
-// challenge-map download (challenges/handlers.ts), the admin download and the
-// guide export (guides/handlers.ts). The last two pass their own
-// `cacheControl`. The guide export writes its archive as the response
-// streams, so it has no size to send as Content-Length.
+// Content-Disposition to pick the filename. A caller can pass its own
+// `cacheControl`. A caller that writes its archive as the response streams,
+// such as the guide export, has no size to send as Content-Length.
 export function zipResponse(
 	zip: { body: ReadableStream | Uint8Array; size?: number },
 	filename: string,
@@ -4601,7 +4597,7 @@ export async function handleAdminDownload(
 	return zipResponse(obj, filename, cors, "private, max-age=0");
 }
 
-// One of the two admin endpoints reachable without a session: `./per-ankh
+// One of the admin endpoints reachable without a session: `./per-ankh
 // admin reparse-all` parses saves headless and posts the result here, so it
 // authenticates with ADMIN_CLI_TOKEN (siteAdminActor, cloud/src/admin.ts).
 // Both credentials converge on the same override, so everything downstream
@@ -4673,7 +4669,7 @@ export async function handleAdminListAllGames(
 // backfill needs (turn_style). Used to backfill columns added after a game
 // was uploaded (e.g. game_player_turn.points). Audited as 'admin_reindex'.
 //
-// The other admin endpoint reachable without a session: `./per-ankh admin
+// Also reachable without a session: `./per-ankh admin
 // reindex-all` posts here with ADMIN_CLI_TOKEN (siteAdminActor,
 // cloud/src/admin.ts), the same credential the reparse sweep uses.
 export async function handleAdminReindex(

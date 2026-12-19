@@ -1,10 +1,10 @@
 <script lang="ts">
-	// Both screenshot surfaces (issue #289, step 5): a game's Screenshots view
-	// and the profile Screenshots tab. One component, because the two differ
-	// only in how much room a shot gets and in what it has to say — the
-	// profile shows shots from across all a user's games, so it names and
-	// links the game, while a game's own view is already under that game's
-	// header.
+	// The screenshot surfaces a visitor arrives at (issue #289, step 5), such
+	// as a game's Screenshots view and the profile Screenshots tab. One
+	// component, because they differ only in how much room a shot gets and in
+	// what it has to say — the profile shows shots from across all a user's
+	// games, so it names and links the game, while a game's own view is
+	// already under that game's header.
 	//
 	// Two layouts over one set of behaviour, chosen by `layout`. `panels`
 	// gives each screenshot a `surface` card with the picture on the left and
@@ -20,8 +20,8 @@
 	// Screenshots view, where it sits under the game it belongs to, so only
 	// `panels` draws one.
 	//
-	// A tile can be `in_review`: the classifier queued it, and both reads send
-	// such a row to its uploader alone. It badges itself, because it holds a
+	// A tile can be `in_review`: the classifier queued it, and the gallery reads
+	// send such a row to its uploader alone. It badges itself, because it holds a
 	// quota slot and pins its game public until it is either published by an
 	// admin or deleted — which is done on its own game's view, the surface that
 	// offers the delete.
@@ -211,8 +211,8 @@
 	// unreported shot — most of what is worth featuring — could not be reached
 	// from it at all.
 	//
-	// Read off `page` rather than threaded down as a prop: both surfaces render
-	// this grid from a list and neither has another reason to know who is
+	// Read off `page` rather than threaded down as a prop: every surface
+	// renders this grid from a list and none has another reason to know who is
 	// looking, which is why FeaturedStar (the same control for videos) reads it
 	// directly too.
 	const canStar = $derived(page.data.user?.is_admin === true);

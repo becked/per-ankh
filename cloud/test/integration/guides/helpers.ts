@@ -1,4 +1,4 @@
-// Fixtures shared by the guide integration tests.
+// Fixtures for an integration test that creates guides through the API.
 //
 // env.AI is replaced per test with a stub that answers both requests a guide
 // makes: the text gate on publish (state carries the guide) and the screenshot

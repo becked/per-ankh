@@ -2,7 +2,7 @@
 // POST /v1/admin/games/:user_id/reparse-upload and POST
 // /v1/admin/games/:id/reindex (siteAdminActor in cloud/src/admin.ts).
 //
-// These are the two admin endpoints reachable without a session, so the tests
+// These are the admin endpoints reachable without a session, so the tests
 // that matter are about the edges of that sentence: the token works with no
 // cookie and no Origin (the shape `./per-ankh admin reparse-all` and
 // `reindex-all` send), a

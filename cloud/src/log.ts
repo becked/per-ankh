@@ -142,9 +142,9 @@ export interface LogContext {
 	user_id: string | null;
 	error_code: string | null;
 	// Security-event reason set by a handler when it can't be derived from
-	// status+route at the emit chokepoint (currently only "signup"). Read by
-	// emitSecurityEvent in security-events.ts; takes precedence over the
-	// status/route-derived reasons. See issue #71.
+	// status+route at the emit chokepoint. Read by emitSecurityEvent in
+	// security-events.ts; takes precedence over the status/route-derived
+	// reasons. See issue #71.
 	security_reason: string | null;
 	started_at: number;
 	// Its own slot rather than a `fields` entry: `fields` is spread verbatim

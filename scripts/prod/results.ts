@@ -1,5 +1,4 @@
-// Pretty-print a CheckResult[] list. Used by both `preflight` and the
-// preflight phase of `deploy`.
+// Pretty-print a CheckResult[] list.
 
 import { bold, dim, green, red, yellow } from "../lib/format";
 import type { CheckResult } from "./types";

@@ -19,11 +19,9 @@ import {
 import type { LayoutLoad } from "./$types";
 
 // The game's effective title, and the only place it is derived. Hoisted out
-// of buildMeta below because three of this layout's consumers read the same
-// string: the <head>/OG title, GameHeader's breadcrumb leaf (off `page.data`,
-// as the root layout reads this load's `meta`), and the screenshots view's
-// lightbox heading (a game's own screenshot rows carry no game fields — the
-// list is one game's).
+// of buildMeta below because more than one of this layout's consumers reads
+// the same string, such as GameHeader's breadcrumb leaf (off `page.data`, as
+// the root layout reads this load's `meta`).
 //
 // It handles the owner rename, the empty / auto-generated "GameN" save name
 // (falling through to "{Nation} - {Turns} turns"), and the bare-fallback cases
@@ -148,11 +146,10 @@ function mapApiErrorToPage(err: unknown): never {
 	throw err;
 }
 
-// Game detail load, shared by all three views of a game: the analyst view
-// (/games/[id]), the map view (/games/[id]/map) and the screenshots view
-// (/games/[id]/screenshots). As a layout load it runs once for the set, so
-// switching views makes no second request — but only while it never reads
-// `url`. SvelteKit reruns a load that has read `url` on every URL change.
+// Game detail load, shared by every view under /games/[id]. As a layout load
+// it runs once for the set, so switching views makes no second request — but
+// only while it never reads `url`. SvelteKit reruns a load that has read `url`
+// on every URL change.
 //
 // The API's `GET /v1/games/:id` is unified — it serves owners (full
 // payload, with `is_public` injected) and anonymous viewers of public
@@ -181,7 +178,7 @@ export const load: LayoutLoad = async ({ params, fetch }) => {
 		.getGameChallengeLink(params.id, { fetch })
 		.then((res) => res.link)
 		.catch(() => null);
-	// The screenshots, for all three views rather than for the one that renders
+	// The screenshots, for every view rather than for the one that renders
 	// them: the header's view toggle offers the Screenshots segment only when
 	// there is something in it, so every view has to know whether there is.
 	// One read here serves the set — this load takes only params.id, so a
@@ -254,7 +251,7 @@ export const load: LayoutLoad = async ({ params, fetch }) => {
 		// What this game is called — the screenshots view passes it to the
 		// gallery, whose lightbox is headed by the game and whose rows carry no
 		// game fields of their own, and GameHeader reads it off `page.data` for
-		// the breadcrumb on all three views.
+		// the breadcrumb on every view.
 		gameName: gameTitle(game),
 		meta: buildMeta(params.id, game),
 	};

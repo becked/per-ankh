@@ -35,10 +35,9 @@ export function stripMarkup(s: string): string {
 
 /**
  * Extract a `LAW_*` token from a description matching `HELP_LAW,LAW_X`.
- * Used by current-laws + law-adoption-history to recover the law name from
- * `LAW_ADOPTED` event log descriptions. Returns null if no match (matches
- * Rust's `regexp_extract` which yields empty string on no-match — we promote
- * that to null for simpler null-checks).
+ * Recovers the law name from `LAW_ADOPTED` event log descriptions. Returns null
+ * if no match (matches Rust's `regexp_extract` which yields empty string on
+ * no-match — we promote that to null for simpler null-checks).
  */
 const HELP_LAW_RE = /HELP_LAW,([A-Z_]+)/;
 export function extractLawName(description: string): string | null {

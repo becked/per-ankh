@@ -1,9 +1,8 @@
 <script lang="ts">
 	// What a host renders in place of a chunk that hasn't arrived: the wait,
-	// and the dead end a failed fetch lands on. Two surfaces render it — a
-	// game's tabs (game-detail/GameTab.svelte) and a chart (Chart.svelte) —
-	// and each owns the box it sits in, because a tab pane and a chart's
-	// reserved height are different shapes.
+	// and the dead end a failed fetch lands on. Each host that renders it, such
+	// as Chart.svelte, owns the box it sits in, because a tab pane and a
+	// chart's reserved height are different shapes.
 	//
 	// A reload is the only offer, not a retry: see $lib/deferred.svelte for
 	// why a retry against the same manifest fails the same way.

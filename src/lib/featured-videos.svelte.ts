@@ -1,8 +1,8 @@
 // Which videos are featured, as client state — in two scopes.
 //
 // The site-admin set is one app-wide fact, and the star that toggles it rides
-// on VideoCard — a component three unrelated surfaces render (the home strip, a
-// profile's Videos tab, a tournament's Videos page). Holding the set per-card
+// on VideoCard — a component unrelated surfaces render, such as the home strip
+// and a profile's Videos tab. Holding the set per-card
 // would leave the same video starred on one surface and not another after a
 // toggle, and `page.data` can't hold it because an optimistic flip has to be
 // writable and survive until the next load. So it lives here: one reactive set
@@ -15,10 +15,10 @@
 // featured set: the public order is what the profile read answers (it leads
 // with the owner's picks), so a visitor needs no client state to see it.
 //
-// Seeded from the loads that fetch each set — the root layout for the admin set
-// (see +layout.ts), the profile and account pages for the owner's — via
-// syncFeatured/syncMyFeatured, which run in an effect so the server never
-// populates module state; that would be shared across requests.
+// Seeded from the loads that fetch each set, such as the root layout for the
+// admin set (see +layout.ts), via syncFeatured/syncMyFeatured, which run in an
+// effect so the server never populates module state; that would be shared
+// across requests.
 
 import { SvelteSet } from "svelte/reactivity";
 import {
@@ -43,7 +43,7 @@ const myKeys = new SvelteSet<string>();
 // Featured tables, which filter on it) responds immediately, and reverts on
 // failure. The set is the only thing a caller has to revert — every surface
 // derives what it renders from it — so a failure is reported by the toast here
-// rather than handed back. Shared by both scopes; only the write differs.
+// rather than handed back. Shared by every scope; only the write differs.
 async function toggleKey(
 	keys: SvelteSet<string>,
 	key: string,
@@ -64,10 +64,9 @@ async function toggleKey(
 	}
 }
 
-// Replace the admin set with what the server says is featured. Called from the
-// root layout (app-wide) and from the admin page, whose own load is fresher; a
-// re-run of either is server truth, so it wins over any optimistic flip still
-// standing.
+// Replace the admin set with what the server says is featured. Called wherever
+// a load fetches the set, such as the root layout (app-wide); a re-run of such
+// a load is server truth, so it wins over any optimistic flip still standing.
 export function syncFeatured(videos: FeaturedVideo[]): void {
 	adminKeys.clear();
 	for (const video of videos) adminKeys.add(videoKey(video));
@@ -114,8 +113,8 @@ export async function setFeatured(
 }
 
 // Replace the viewer's own featured set with what the server says it is.
-// Called from the profile page (the owner's Videos tab) and the account page's
-// Featured tab — the two loads that fetch it.
+// Called from each page whose load fetches it, such as the profile page (the
+// owner's Videos tab).
 export function syncMyFeatured(videos: CreatorVideo[]): void {
 	myKeys.clear();
 	for (const video of videos) myKeys.add(videoKey(video));

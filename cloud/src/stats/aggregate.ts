@@ -1729,7 +1729,7 @@ export async function buildChartBundle(
 		(e) => !SUCCESSION_LAWS.has(e.law) && e.turn > 1,
 	);
 
-	// (game, player) → nation, shared by the per-nation law and tech charts.
+	// (game, player) → nation, for the per-nation charts below.
 	const nationByPlayer = new Map<string, string | null>();
 	for (const r of baseRows) {
 		nationByPlayer.set(`${r.game_id}|${r.player_index}`, r.nation);

@@ -125,7 +125,7 @@
 	// signed-in viewers.
 	const needsReparse = $derived(isNewer(PARSER_VERSION, game.parser_version));
 	const isAdmin = $derived(page.data.user?.is_admin ?? false);
-	// One target for both callers, built here and gated null so the banner
+	// One target for every caller, built here and gated null so the banner
 	// only shows when a reparse is actually actionable. The seat is the stored
 	// `uploader_player_index` (null = observer), posted back verbatim — not a
 	// nation, which names two seats in a mirror matchup. The label is the same

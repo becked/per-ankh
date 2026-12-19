@@ -1,7 +1,7 @@
 // Old World's hex grid, shared by everything that has to ask "what is next to
-// this tile?" — the map's border tracing and the Techs tab's adjacency
-// science. The offset convention is parity-dependent, so a second
-// hand-rolled copy would be silently wrong on half the rows.
+// this tile?", such as the map's border tracing. The offset convention is
+// parity-dependent, so a second hand-rolled copy would be silently wrong on
+// half the rows.
 
 /**
  * The six tiles adjacent to (x, y), pointy-top even-r — the same offsets the

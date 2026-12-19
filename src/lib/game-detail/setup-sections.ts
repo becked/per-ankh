@@ -73,10 +73,10 @@ function setGameOptions(
  * ($lib/tournament/map-script-options), which answers a different question —
  * what an organiser deliberately changed. The two differ on the multi options:
  * a map's resource density is part of what the game was, so the setup panel
- * names it even at the default, where a pool summary would be noise. (A third
- * helper, `nonDefaultMapOptions`, asked the pool's question of a save and was
- * this panel's only caller; filtering to non-defaults is why the game-menu
- * hover had seven map rows where this tab had one.)
+ * names it even at the default, where a pool summary would be noise. (An
+ * earlier helper, `nonDefaultMapOptions`, asked the pool's question of a save;
+ * filtering to non-defaults is why the game-menu hover had seven map rows
+ * where this tab had one.)
  *
  * Map size + aspect ratio are rows of their own (and root attributes in a
  * save), so they're skipped here. An option absent from the current bake keeps

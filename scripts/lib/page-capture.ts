@@ -1,9 +1,7 @@
 // Playwright capture primitives shared by the commands that drive the app in
-// a browser: `./per-ankh ux-review` (local, discovery-driven),
-// `./per-ankh screenshot` (one runner per OS, fixed page list) and
-// `./per-ankh walkthrough` (the walkthrough video). Each settles the page
-// after a navigation, and the first two then encode it, so the waits and the
-// JPEG quality live here rather than drifting apart in each command.
+// a browser. Each settles the page after a navigation, and some then encode
+// it, so the waits and the JPEG quality live here rather than drifting apart
+// in each command.
 
 import sharp from "sharp";
 import type { Page } from "playwright";

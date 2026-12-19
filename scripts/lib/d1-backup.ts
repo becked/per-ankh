@@ -1,10 +1,10 @@
 // Shared D1 backup engine: export a database to a portable .sql dump and
 // materialize it into a queryable .sqlite file, verifying integrity.
 //
-// Two callers:
-//   - `./per-ankh backup` (scripts/backup.ts) — the operator backup command.
-//   - `./per-ankh staging reclone` (scripts/prod/commands/reclone.ts) — uses
-//     the fresh prod export as the import artifact for the staging clone.
+// The operator backup command, `./per-ankh backup` (scripts/backup.ts), runs
+// on it. So does any command that needs a fresh export, such as `./per-ankh
+// staging reclone` (scripts/prod/commands/reclone.ts), which uses the prod
+// export as the import artifact for the staging clone.
 //
 // Cloudflare Time Travel covers in-platform point-in-time restore (~30 days).
 // This is the complement: it pulls a full, self-contained copy of the D1

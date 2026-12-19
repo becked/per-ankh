@@ -8,9 +8,9 @@ import { padMatchNumber } from "./match-numbers";
 // "in X hours/days". The "(Part Y)" tag shows only for split matches; the
 // timestamp is omitted when the sitting has no time yet (a "to be scheduled"
 // line). `versus` is the caller's already-built "A v B" (matchupLabel) — a
-// mention in the admin posts, a plain name otherwise. Shared by the
-// matches-page sesh export and the match popover's caster post so the line
-// format lives in exactly one place.
+// mention in the admin posts, a plain name otherwise. Shared by every sesh
+// post, such as the matches-page sesh export, so the line format lives in
+// exactly one place.
 export function seshMatchLine(opts: {
 	matchNumber: number | null;
 	versus: string;
@@ -32,8 +32,8 @@ export function seshMatchLine(opts: {
 // mention (pings the player) when we have the id — an admin-only field, so posts
 // carry mentions for admins and plain display names for everyone else — and
 // falls back to the slot's display name (then "?") when there's no id. The bye
-// rule lives in `matchupLabel`. Shared by the matches-page sesh export and the
-// popover's caster post so this mention/fallback logic isn't a second copy.
+// rule lives in `matchupLabel`. Shared by every sesh post so this
+// mention/fallback logic isn't copied.
 export function seshVersus(
 	match: TournamentMatch,
 	slotLabels: Record<string, string>,

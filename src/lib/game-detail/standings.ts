@@ -7,9 +7,8 @@
 //
 // From a rail row's vantage the row's player is theirValue and the opponent
 // is ourValue — the tier is how the opponent classifies this player, which
-// is what the chips and their tooltips say. Two consumers share this: the
-// Techs rail's knowledge standing (cumulative science, knowledge.xml) and
-// the Military rail's power standing (military power, power.xml).
+// is what the chips and their tooltips say. Every rail standing reads it,
+// such as the Military rail's power standing (military power, power.xml).
 
 export type StandingTier = {
 	readonly type: string;

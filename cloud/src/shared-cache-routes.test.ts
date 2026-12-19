@@ -93,7 +93,7 @@ const REVIEWED: Record<string, string> = {
 // either direction: `globalStatsResponse` serves two routes from one site and
 // the guides' `publicHeaders` three, and the card route has two sites of its
 // own — the image, and the redirect that sends a superseded version pair to
-// the canonical URL. Sixteen flags stand on fourteen sites.
+// the canonical URL.
 const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
 	// handleCreatorVideos.
 	"channels.ts": 1,

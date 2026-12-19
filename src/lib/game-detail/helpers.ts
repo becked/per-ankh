@@ -993,10 +993,10 @@ export function resolveDetailPlayers(
 }
 
 /**
- * A game's per-player iteration source, shared by both views of a game: the
- * tabs and the map view's chrome. `player_roster` is the id source; a blob
- * without one falls back to a roster synthesized from player_history (which
- * carries player_id) to recover ids for its id-less game_details.players rows.
+ * A game's per-player iteration source, shared by every view of a game.
+ * `player_roster` is the id source; a blob without one falls back to a roster
+ * synthesized from player_history (which carries player_id) to recover ids for
+ * its id-less game_details.players rows.
  */
 export function resolveGamePlayers(
 	game: Pick<FullGameData, "game_details" | "player_roster" | "player_history">,
@@ -1577,13 +1577,14 @@ export interface UnitOwner {
  * `resolvePlayers` hands a mirror's players those same six by ordinal, so no
  * index into it is free of a player's colour.
  *
- * `fallbackIndex` is only ever reached by that last arm, and the three callers
- * want different things from it. A LIST of owners — the city card's
- * Units-in-Territory headings — passes each group's sorted position, so two
- * unresolvable owners still read apart. A single unit — the map marker's plate
- * and the unit card's heading, which must agree with each other or a card would
- * contradict the plate that opened it — leaves it at 0. Nothing in the corpus
- * reaches it either way: all 1,411 military units resolve an owner colour.
+ * `fallbackIndex` is only ever reached by that last arm, and callers want
+ * different things from it. A caller with a LIST of owners, such as the city
+ * card's Units-in-Territory headings, passes each group's sorted position, so
+ * two unresolvable owners still read apart. A caller naming a single unit
+ * leaves it at 0, because the map marker's plate and the unit card's heading
+ * must agree, or a card would contradict the plate that opened it. Nothing in
+ * the corpus reaches it either way: all 1,411 military units resolve an owner
+ * colour.
  */
 export function unitOwner(
 	unit: Pick<UnitInfo, "player_xml_id" | "tribe">,
@@ -1690,9 +1691,9 @@ export interface CityOwner {
  * player-held, none carries a null `owner_nation`; of the 82 player-less,
  * none omits a tribe. So that case is a player-less city whose tribe went
  * unrecorded, and it resolves to `ANARCHY_TRIBE` — the state 81 of those 82
- * are in. Resolving it HERE is what keeps the card, the Cities tab and the
- * map saying the same thing: three callers wording it for themselves is
- * three readings that disagree.
+ * are in. Resolving it HERE is what keeps every surface that names a holder
+ * saying the same thing: a caller wording it for itself is a reading that can
+ * disagree.
  *
  * `crestKey`'s nation arm is the nation's own crest, the key the Cities tab
  * has always passed. The hex map resolves that arm further, through the
@@ -1846,9 +1847,9 @@ export function createYieldChartOption(
 /**
  * Legitimacy over time, one line per player — the counterpart to
  * {@link createYieldChartOption} for the series that isn't a yield.
- * Rendered by the Families tab (where the dynasty explains its shape) and by
- * the Orders tab (where it drives orders through ORDERS_PER_LEGITIMACY), so
- * both draw the same plot from one definition.
+ * Rendered by more than one tab, such as the Orders tab (where it drives
+ * orders through ORDERS_PER_LEGITIMACY), so each draws the same plot from one
+ * definition.
  *
  * `players` supplies the resolved label/color; a row without a match falls
  * back to its nation, as the yield builder does.

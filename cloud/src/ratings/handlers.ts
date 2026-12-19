@@ -1,4 +1,4 @@
-// The two endpoints over the recommender: the viewer's own list, and the
+// The endpoints over the recommender: the viewer's own list, and the
 // operator's rebuild trigger.
 //
 // The list is session-scoped by construction — there is no route that takes a

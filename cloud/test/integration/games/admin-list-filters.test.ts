@@ -1,4 +1,4 @@
-// Integration tests for the section filters on the two admin list endpoints —
+// Integration tests for the section filters on the admin list endpoints —
 // GET /v1/admin/games/out-of-date and GET /v1/admin/games/all. Both share
 // parseAdminGameFilter / buildAdminGameFilterWhere (cloud/src/games-scope.ts),
 // so every case is asserted against both: a filter that works on one list and

@@ -1,6 +1,6 @@
 <script lang="ts">
 	// One challenge on the /challenges list. Layout mirrors TournamentRowCard
-	// (title row + badge, then StatTiles) so the two browse pages read as
+	// (title row + badge, then StatTiles) so the browse pages read as
 	// siblings.
 	import { resolve } from "$app/paths";
 	import type { ChallengeListItem } from "$lib/api-cloud";

@@ -3,9 +3,8 @@
 //
 // The blob (`tournament_matches.parts`) stays the source of truth; this table is
 // re-derived from it by syncMatchCasters after each `parts` writer's parts_rev
-// CAS lands. There are exactly two such writers — the admin schedule PATCH and
-// caster self-service — and every test here asserts the table matches the blob
-// afterwards, since a writer that forgets the sync is the failure mode.
+// CAS lands. Every test here asserts the table matches the blob afterwards,
+// since a writer that forgets the sync is the failure mode.
 
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";

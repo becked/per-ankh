@@ -1,16 +1,12 @@
 // Shared D1 import engine: reset a D1 database and replay a wrangler dump into
 // it, re-emitted in foreign-key dependency order so it survives D1's FK
 // enforcement. The counterpart to lib/d1-backup.ts (export), split out of the
-// staging-reclone command so both remote and local callers share one code
-// path.
-//
-// Two callers:
-//   - `./per-ankh staging reclone` (scripts/prod/commands/reclone.ts) — the
-//     remote half of the clone: drop + import against staging's D1, followed
-//     by R2 sync (which stays in scripts/prod/deploy/reclone.ts).
-//   - `./per-ankh restore --local` (scripts/restore.ts) — load a backup into
-//     the local .wrangler dev state. A strict subset: drop + import only, no
-//     R2, no fresh export.
+// staging-reclone command so remote and local callers share one code path.
+// `./per-ankh staging reclone` (scripts/prod/commands/reclone.ts) runs the
+// remote half of the clone on it: drop + import against staging's D1, followed
+// by R2 sync (which stays in scripts/prod/deploy/reclone.ts). A local caller,
+// such as `./per-ankh restore --local` (scripts/restore.ts), may use a strict
+// subset: drop + import only, no R2, no fresh export.
 //
 // Everything here operates on a D1Target rather than a CloudEnv, because
 // "local" is not a cloud environment (see lib/environments.ts) yet needs the

@@ -1,10 +1,10 @@
 <script lang="ts">
-	// A single video rendered in the discovery-card style shared by the home
-	// creator feed (CreatorVideos) and a profile's Videos tab (VideosTab). Mirrors
-	// RecentSaveCard's header so videos read as the same visual family as the game
-	// cards: an attribution/date row on top, the title on its own line, then the
-	// thumbnail as the media below. The whole card is a stretched link out to the
-	// video's external watch URL.
+	// A single video rendered in the discovery-card style of the video feeds,
+	// such as the home creator feed (CreatorVideos). Mirrors RecentSaveCard's
+	// header so videos read as the same visual family as the game cards: an
+	// attribution/date row on top, the title on its own line, then the
+	// thumbnail as the media below. The whole card is a stretched link out to
+	// the video's external watch URL.
 	//
 	// A CreatorVideo bundles the uploader, so the header carries an avatar + name
 	// linking to their profile. A surface where that credit would be redundant —

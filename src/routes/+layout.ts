@@ -79,7 +79,7 @@ export const load: LayoutLoad = async ({
 					.catch(() => [])
 			: Promise.resolve([]);
 		// The site-admin featured set. Fetched once here — rather than by the
-		// three page loads that render videos — because it's what the star toggle
+		// page loads that render videos — because it's what the star toggle
 		// on each VideoCard reads its state from, and because the alternative
 		// (a per-viewer `featured` flag on /v1/creator-videos) would make an
 		// edge-cached public response viewer-specific.

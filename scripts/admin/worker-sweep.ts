@@ -1,13 +1,12 @@
-// What the corpus sweeps that write through the Worker share: `reparse-all`
-// (POST /v1/admin/games/:user_id/reparse-upload) and `reindex-all`
-// (POST /v1/admin/games/:id/reindex).
+// What the corpus sweeps that write through the Worker share, such as
+// `reindex-all` (POST /v1/admin/games/:id/reindex).
 //
-// Both read their selection out of D1 through wrangler like every other admin
-// command, and both hand each write to the Worker, because the write runs the
+// Each reads its selection out of D1 through wrangler like every other admin
+// command, and hands each write to the Worker, because the write runs the
 // Worker's own D1 pivot and a copy of it here would diverge. The CLI has no
-// session, so those two endpoints also accept ADMIN_CLI_TOKEN as a bearer
-// token (siteAdminActor, cloud/src/admin.ts). Every other admin route stays
-// session-only.
+// session, so the endpoints these sweeps post to also accept ADMIN_CLI_TOKEN
+// as a bearer token (siteAdminActor, cloud/src/admin.ts). Every other admin
+// route stays session-only.
 
 import { isLocal } from "./wrangler";
 import { DEV_VARS_PATH, readDotVars } from "../lib/dotvars";

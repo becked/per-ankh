@@ -1,9 +1,9 @@
 <script lang="ts">
 	// A game before its load lands (#397): GameHeader's two rows, then the body
-	// of whichever of the three views the navigation is heading to, at their
-	// proportions and with nothing from the game in it. The root layout shows it
-	// while a navigation to a game is pending. It mirrors the three pages beside
-	// it, so a change to one of their outlines belongs here too.
+	// of whichever view the navigation is heading to, at its proportions and
+	// with nothing from the game in it. The root layout shows it while a
+	// navigation to a game is pending. It mirrors the pages beside it, so a
+	// change to one of their outlines belongs here too.
 	import type { RouteId } from "$app/types";
 	import TabBarSkeleton from "$lib/ui/TabBarSkeleton.svelte";
 	import PageLayout from "$lib/ui/PageLayout.svelte";

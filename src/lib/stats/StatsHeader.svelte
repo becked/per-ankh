@@ -1,17 +1,17 @@
 <script lang="ts">
-	// The header both Global Stats views share: the title and the Charts/Explore
-	// tab group centred beneath it. A view's own controls go in its body, not
-	// here: /stats puts its facet row under its category tabs (StatsView).
+	// The header every Global Stats view shares: the title and the view tab
+	// group centred beneath it. A view's own controls go in its body, not here:
+	// /stats puts its facet row under its category tabs (StatsView).
 	//
 	// One shared component rather than a block on each page. Its width is the
-	// PageLayout track it sits on, so both views put it on the same one (`full`):
-	// "Global Stats" jumped between the tabs the last time the two widths
-	// differed, because the title takes its left edge from the track.
+	// PageLayout track it sits on, so every view puts it on the same one
+	// (`full`): "Global Stats" jumped between the tabs the last time the two
+	// widths differed, because the title takes its left edge from the track.
 	//
 	// The tabs sit centred on a row of their own, the same shape and the same
 	// wrapper as the game views in GameHeader: SegmentedNav is a grid of equal
 	// columns, so without `w-fit` it would stretch the full row. The wrapper is
-	// `mx-auto` on the same track on both views, so the centre line is the same
+	// `mx-auto` on the same track on every view, so the centre line is the same
 	// and the pill doesn't move either.
 	//
 	// Matched on `page.route.id`, NOT on `page.url.pathname`: during SSR
@@ -21,8 +21,7 @@
 	// same string on both sides and are checked against the generated RouteId
 	// union, so a renamed route fails svelte-check. Same rule, and the same
 	// reason, as the tournament tabs — $lib/tournament/views.ts has the long
-	// version. No views module here: two tabs, and nothing but this header names
-	// them.
+	// version. No views module here: nothing but this header names the tabs.
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import type { ResolvedPathname, RouteId } from "$app/types";
@@ -38,7 +37,7 @@
 	];
 
 	// -1 (no match) parks the pill hidden — defensive only: this header renders
-	// solely on the two routes it names.
+	// solely on the routes it names.
 	const activeIndex = $derived(
 		tabs.findIndex((tab) => tab.routeId === page.route.id),
 	);

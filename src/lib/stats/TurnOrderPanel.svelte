@@ -4,9 +4,9 @@
 	// split by the victory they were won with.
 	//
 	// A panel rather than a registry spec because it carries selectors, the
-	// reason GameLengthPanel and LeadersStatsPanel are panels. Two surfaces
-	// render it the same way, as they do GameLengthPanel: the stats catalog
-	// (StatsView) and the tournament stats page.
+	// reason GameLengthPanel and LeadersStatsPanel are panels. The surfaces that
+	// render it, such as the stats catalog (StatsView), render it the same way,
+	// as they do GameLengthPanel.
 	//
 	// The selection is local state, not URL params, for the reason
 	// LeaderArchetypesPanel gives: it is a reading of one chart, and ?category
@@ -18,8 +18,8 @@
 	// showNationSelect drops the per-nation dropdowns there.
 	//
 	// The switch is a toggle group in the toolbar beside the turn-style
-	// dropdown, on the item tokens the Yields and Records toolbars use, and
-	// the dropdown takes the toggle size so the two stand at one height.
+	// dropdown, on the toolbar item tokens (TOGGLE_ITEM_CLASS), and the
+	// dropdown takes the toggle size so the two stand at one height.
 	//
 	// toolbarFlush pulls the sticky toolbar out of a container's px-4, as
 	// it does on the sibling panels: StatsView pads its tab content and opts
@@ -113,6 +113,8 @@
 		</span>
 
 		{#if compositions.length > 1}
+			<!-- Not SegmentedChips: a group in a toolbar rather than a control of
+			     its own, so it reads TOGGLE_ITEM_CLASS directly. -->
 			<Toolbar.Group
 				type="single"
 				value={composition}

@@ -1,11 +1,10 @@
 // The VOCABULARY of a game's SETUP — the name Old World displays for a map
 // option, a map size, a game mode and every setup value whose display name
 // diverges from its zType — built on the baked MAP_OPTION_DEFS and game-setup
-// manifests ($lib/generated/). Shared by the game-detail Settings tab, the
-// save cards, the challenge map summaries and the tournament map-pool UI; the
-// two generic map-option label helpers (mapOptionLabel / mapOptionChoiceLabel)
-// are re-exported from $lib/tournament/map-script-options so tournament call
-// sites are unchanged.
+// manifests ($lib/generated/). Shared by every surface that names setup
+// values, such as the game-detail Settings tab; the generic map-option label
+// helpers (mapOptionLabel / mapOptionChoiceLabel) are re-exported from
+// $lib/tournament/map-script-options so tournament call sites are unchanged.
 //
 // The Settings tab's row model — `gameSetupSections` and the Difficulty preset
 // behind it — is $lib/game-detail/setup-sections, over the separate baked

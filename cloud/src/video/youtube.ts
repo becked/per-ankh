@@ -252,8 +252,8 @@ function matchTag(entry: string, tag: string): string | null {
 	return m ? m[1] : null;
 }
 
-// Iterate the inner text of each <entry> in a feed. Shared by the channel and
-// playlist parsers so the entry extraction lives in one place.
+// Iterate the inner text of each <entry> in a feed. Shared by the feed
+// parsers so the entry extraction lives in one place.
 function* feedEntries(xml: string): Generator<string> {
 	const entryRe = /<entry>([\s\S]*?)<\/entry>/g;
 	let m: RegExpExecArray | null;

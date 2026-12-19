@@ -105,7 +105,7 @@ export interface ScreenshotsEnv
 //
 // WHICH ROWS COUNT is OBJECT_STORED_WHERE (scope.ts), shared with the INSERT's
 // own guards below and with handleGamePatch's HAS_SCREENSHOTS refusal — the
-// same question in all three places, which is why it is written once.
+// same question in every place, which is why it is written once.
 export const MAX_SCREENSHOTS_PER_GAME = 5;
 export const MAX_SCREENSHOTS_PER_ACCOUNT = 100;
 
@@ -135,7 +135,7 @@ export function screenshotsPerHour(env: ScreenshotsEnv): number {
 
 // ---------- The read budget ----------
 
-// Per-IP hourly ceiling on the two gallery reads, and its own budget rather
+// Per-IP hourly ceiling on the gallery reads, and its own budget rather
 // than a share of anon_read: a game's gallery is one read per game render —
 // the client reads it in the game's shared layout, so once for whichever of
 // its views is entered — so on the shared budget a crawl of game pages would
@@ -143,12 +143,13 @@ export function screenshotsPerHour(env: ScreenshotsEnv): number {
 // tightest ceiling the pages that spend it meet (the tournament_link_view
 // argument, for the same incident).
 //
-// ONE budget for both reads, where the challenge and tournament link reads
-// each took their own. The split there was between surfaces with different
-// fan-out — a link read on every game render against the pages it would have
-// drained. These two have the same shape as each other: one read per view of
-// one gallery, by the same visitor, so a crawl of either spends at the same
-// rate and there is nothing for the second budget to protect.
+// ONE budget for the gallery reads, where the challenge and tournament link
+// reads each took their own. The split there was between surfaces with
+// different fan-out — a link read on every game render against the pages it
+// would have drained. The gallery reads have the same shape as each other:
+// one read per view of one gallery, by the same visitor, so a crawl of any of
+// them spends at the same rate and there is nothing for a second budget to
+// protect.
 //
 // Above ANON_READS_PER_HOUR, so it is never the limit a real visitor meets
 // first; when it does fire, the gallery renders empty rather than failing the
@@ -204,9 +205,9 @@ const MAX_PIXELS = Math.floor(CLEF_MAX_DECODED_BYTES / 4);
 // ---------- Screening ----------
 
 // One upload's image, read once, measured from its own container, and
-// classified. Shared by the screenshot upload and the guide image upload
-// (guides/handlers.ts), which store the same variant behind the same request
-// and the same bands.
+// classified. Shared by every image upload that stores the same variant
+// behind the same request and the same bands, such as the guide image upload
+// (guides/handlers.ts).
 //
 // `charge` is the caller's too: which feature the call is charged to in the AI
 // ledger, and whose account made it.
@@ -618,12 +619,12 @@ export async function handleScreenshotUpload(
 
 // ---------- Reads ----------
 
-// One stored screenshot, as both galleries render it.
+// One stored screenshot, as the galleries render it.
 //
-// Both reads apply ONE rule — VISIBLE_TO_VIEWER_WHERE (scope.ts), which is
+// The reads apply ONE rule — VISIBLE_TO_VIEWER_WHERE (scope.ts), which is
 // also what the profile's has_screenshots flag is derived from, so the flag
 // cannot disagree with the payload in either direction. It is the only
-// viewer-dependent thing on either path. The tile badges itself from `status`
+// viewer-dependent thing on those paths. The tile badges itself from `status`
 // below.
 //
 // Visibility still needs no leg of its own: a screenshot requires a public
@@ -683,7 +684,7 @@ function serializeScreenshot(env: ScreenshotUrlEnv, row: ScreenshotRow) {
 		height: row.height,
 		caption: row.caption,
 		// The upload 201's own vocabulary, and only two of its three values
-		// can arrive here: a taken-down row is filtered out by both reads, so
+		// can arrive here: a taken-down row is filtered out by the reads, so
 		// `in_review` means "waiting on an admin, and you are the only viewer
 		// who is sent it".
 		status: row.hidden_at == null ? "published" : "in_review",
@@ -698,7 +699,7 @@ function serializeScreenshot(env: ScreenshotUrlEnv, row: ScreenshotRow) {
 		//
 		// Sent to every viewer rather than to an admin alone: the value is a
 		// fact about the row, not about who asked, and gating it would put an
-		// isSiteAdmin read (a `users` lookup) on both gallery paths for every
+		// isSiteAdmin read (a `users` lookup) on each gallery path for every
 		// signed-in viewer to withhold what the home page already shows for the
 		// six tiles it has room for. What the client decides from `is_admin` is
 		// whether to render a control, not what is true.
@@ -888,19 +889,19 @@ function serializeFeaturedScreenshot(
 // re-star keeps its original timestamp (COALESCE in moderation.ts), so
 // pressing the button twice doesn't move a screenshot to the front.
 //
-// VIEWER-INDEPENDENT, unlike both gallery reads, and the cache header rests on
+// VIEWER-INDEPENDENT, unlike the gallery reads, and the cache header rests on
 // that: a shared edge cache cannot hold a response whose contents depend on
 // who asked. So there is no session read here, and the queued-row leg the
 // galleries carry has nothing to do anyway — `star` refuses a hidden row, and
 // a takedown clears the star.
 //
 // `hidden_at IS NULL` is in the WHERE regardless, because without it this
-// reader would be correct only while those two writers stay coordinated. It is
-// the one screenshot surface a visitor meets without asking for it, so it
-// filters on the column itself rather than on the invariant.
+// reader would be correct only while those writers stay coordinated. A
+// visitor meets this surface without asking for it, so it filters on the
+// column itself rather than on the invariant.
 //
-// Outside the `screenshot_view` budget, like the three video feeds the home
-// load fires beside it. That budget exists because a gallery read is
+// Outside the `screenshot_view` budget, like the video feeds the home load
+// fires beside it. That budget exists because a gallery read is
 // session-dependent and therefore uncacheable at the edge; this one answers
 // every visitor the same bytes for 60s, so the second request in a crawl never
 // reaches the Worker. Best-effort for featured.ts's reason: a D1 hiccup drops
@@ -973,7 +974,7 @@ interface OwnedScreenshotRow {
 // DELETE /v1/games/:id/screenshots/:screenshot_id — the uploader removes their
 // own screenshot. Permanent: there is no hidden-but-kept state for an owner,
 // only for the classifier's uncertain band and the admin takedown. A queued
-// row is deletable, and since both reads send it to its uploader there is a
+// row is deletable, and since the reads send it to its uploader there is a
 // tile to press — which is what makes the HAS_SCREENSHOTS remedy reachable.
 //
 // This endpoint is what makes the HAS_SCREENSHOTS refusal honest. Without it a
@@ -1046,8 +1047,8 @@ export async function handleScreenshotDelete(
 // event-type union so a typo is a compile error, and a failure logged rather
 // than thrown — an audit row is not worth losing a stored screenshot for.
 //
-// Exported because moderation.ts is the second writer (one feature, two
-// audiences) and a second copy of this would be two places to get the
+// Exported because moderation.ts writes these events too (one feature, two
+// audiences), and a second copy of this would be a second place to get the
 // swallowed-failure stance wrong. It takes EventsEnv rather than
 // ScreenshotsEnv because EVENTS_DB is all it touches, so the moderation
 // handlers don't have to carry an AI binding to write an audit row.

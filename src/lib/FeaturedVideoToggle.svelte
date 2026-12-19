@@ -25,8 +25,8 @@
 		// What the button says in this state, as both the accessible name and the
 		// tooltip, so a pointer and a screen reader are told the same thing.
 		label: string;
-		// Flip the set. Both callers' writes are optimistic and revert themselves
-		// on failure (featured-videos.svelte.ts), so there is nothing to hand back.
+		// Flip the set. Every caller's write is optimistic and reverts itself on
+		// failure (featured-videos.svelte.ts), so there is nothing to hand back.
 		onToggle: () => Promise<void>;
 		// The glyph, filled by the caller from the same `featured`.
 		children: Snippet;

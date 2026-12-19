@@ -1,11 +1,10 @@
 // What GDP is made of, and what a turn's basket is worth.
 //
-// Two callers price the same basket and must never disagree about it: the
-// Economy tab's `gdpSeries` (economy.ts), which charts one game in the
-// browser, and the Worker's D1 indexer (cloud/src/games.ts), which writes
+// Every caller prices the same basket and must never disagree about it. The
+// Worker's D1 indexer (cloud/src/games.ts) is one: it writes
 // game_player_turn.gdp_per_turn at upload so the stats corpus can rank it. A
-// second definition would show one number on a game page and a different one
-// on that game's record.
+// second definition would show one number on a game page and a different one on
+// that game's record.
 //
 // So the definition lives here, and this module is DELIBERATELY dependency-
 // free — no `$lib` aliases, no SvelteKit-shaped imports — because cloud/ is a

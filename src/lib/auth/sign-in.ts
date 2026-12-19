@@ -5,10 +5,10 @@
 // dismissed. Signing in leaves the page for Discord, so a resolved promise
 // always means the reader stayed signed out.
 //
-// Two callers. A control any signed-in user can use, clicked by a signed-out
-// viewer, opens it without making a request. A 401 handler opens it with
-// `signedOut` for a session that expired after the page loaded. Either way
-// sign-in returns to the same URL, and nothing reopens or submits by itself.
+// A control any signed-in user can use, clicked by a signed-out viewer, opens
+// it without making a request. A 401 handler opens it with `signedOut` for a
+// session that expired after the page loaded. In every case sign-in returns to
+// the same URL, and nothing reopens or submits by itself.
 import { writable } from "svelte/store";
 
 export type SignInRequest = {

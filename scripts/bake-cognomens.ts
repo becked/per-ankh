@@ -2,11 +2,10 @@
 // gives its rulers, each with the legitimacy it is worth ("the Founder" at
 // 10 … "the Great" at 100) and the string the game displays for it.
 //
-// This is the only bake that reads cognomen.xml. Two surfaces share the
-// table: the players board names its activity rungs from it, and the
-// Orders tab prices each ruler's cognomen into dynasty legitimacy — which
-// is why the insults (the Bloody at −100) are here too, and why the table
-// is keyed rather than filtered down to a ladder of honours.
+// More than one surface reads the table. The Orders tab, for example,
+// prices each ruler's cognomen into dynasty legitimacy — which is why the
+// insults (the Bloody at −100) are here too, and why the table is keyed
+// rather than filtered down to the players board's ladder of honours.
 //
 // SOURCES (local-only, via the Reference/ symlink resolved by paths.ts):
 //   Reference/XML/Infos/cognomen.xml — <iLegitimacy> per cognomen.

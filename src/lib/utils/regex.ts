@@ -1,6 +1,6 @@
 // A string with every regex metacharacter escaped, so it matches itself
-// inside a RegExp source. Shared by the momentum panel and the Worker, which
-// imports it by relative path, so keep it dependency-free.
+// inside a RegExp source. The Worker imports it by relative path, so keep it
+// dependency-free.
 export function escapeRegExp(s: string): string {
 	return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -16,5 +16,4 @@ export const CLAUSE_END = /[,;:.!?](?=\s|$)|—/g;
 // A player link in an event-log row's text, capturing the player's xml id. A
 // game build writes one of two forms: 7 of the 58 two-human saves in
 // test-data/saves/ write HELP_PLAYER where the rest write HELP_SELECT_PLAYER.
-// Read by the parser's theology history and by the Worker's momentum summary.
 export const LINKED_PLAYER = /HELP_(?:SELECT_)?PLAYER,(\d+)\b/;

@@ -193,11 +193,11 @@
 	const initialView = VIEWS.find((v) => v === params.get("view")) ?? "live";
 	let view = $state<MatchesView>(initialView);
 	const clock = getZoneClock();
-	// The three table views, in the segmented switch below. Calendar is not one
+	// The table views, in the segmented switch below. Calendar is not one
 	// of them: it is a button of its own on the right, so while it is open the
 	// switch shows no pressed segment at all (value null parks its thumb) —
 	// which is also what the annotation is for, since the switch's key type is
-	// the three table views and not every MatchesView.
+	// the table views and not every MatchesView.
 	type MatchesTableView = Exclude<MatchesView, "calendar">;
 	const VIEW_SEGMENTS: { key: MatchesTableView; label: string }[] = [
 		{ key: "live", label: "Upcoming" },
@@ -209,7 +209,7 @@
 	const calendarTriggerClass =
 		"relative z-10 cursor-pointer px-3 py-1.5 text-center text-xs font-bold text-tan transition-colors";
 
-	// --- Free-text search, shared across the three table views (live/all/cast)
+	// --- Free-text search, shared across the table views
 	// via the collapsible control in the page header. Persists as you switch tabs,
 	// so it always filters whichever match table is open.
 	let searchTerm = $state("");
@@ -291,7 +291,7 @@
 		);
 	});
 
-	// The columns the matches page shows, in order (shared by both list tabs).
+	// The columns the matches page shows, in order (shared by the list tabs).
 	const matchColumns = pickColumns(["time", "matchup", "broadcast", "actions"]);
 
 	// --- Match card, anchored at the click point (see MatchDetailPopover).

@@ -1,6 +1,6 @@
 // Shared "what's in scope" predicates over the games table.
 //
-// Four selections live here:
+// The selections that live here:
 //
 //   * buildUserScopeWhere — which of one user's saves a viewer sees. The
 //     Games tab (handleGameList) and the Stats/Overview ChartBundle
@@ -17,29 +17,26 @@
 //     window's opening date rather than a fragment, because the resolver
 //     binds it.
 //   * buildAdminGameFilterWhere — which slice of the whole corpus an admin
-//     sweep acts on. Shared by both admin list endpoints.
+//     sweep acts on. The admin list endpoints share it.
 //
 // Scope is a single mutually-exclusive selection (UserScope) — the scope
 // row presents it as one dropdown. Identity visibility (visitors only
 // ever see is_public=1) composes on top.
 //
-// Beside the three, the vocabulary they are built from is exported where a
+// Beside them, the vocabulary they are built from is exported where a
 // second surface has to ask the same question in the same words:
 // COMPOSITION_GAME_IDS_SQL, remoteGameModeSql, and noChallengeRunsSql — the
 // last read by every surface that counts games as games played and so has to
-// leave challenge runs out: the home page's discovery feed
-// (handlePublicRecentGames), the played-games board (stats/handlers.ts) and the
-// profile header (users.ts), none of which narrows by game type otherwise.
+// leave challenge runs out (`git grep -n 'noChallengeRunsSql('` finds them).
 //
 // A seat's turn-order position (turnOrderPositionSql) is here for that same
-// reason. The stats bundle and the Explore `turn_order` dimension both group a
-// seat by it.
+// reason: more than one surface groups a seat by it.
 //
 // The uploader's seat, at the foot of the file, is here for that same reason,
-// and is a projection rather than a predicate: seven readers across two trees
-// take it as correlated SQL (uploaderPlayerIndexSql) and two more read it for
-// one game_id (loadUploaderSeat), and `scripts/` can import this module where
-// it cannot import games.ts.
+// and is a projection rather than a predicate: readers in both trees take it
+// as correlated SQL (uploaderPlayerIndexSql) or read it for one game_id
+// (loadUploaderSeat), and `scripts/` can import this module where it cannot
+// import games.ts.
 
 import type { QueryableD1 } from "./d1";
 import type { GlobalPeriod, GlobalSlice, UserScope } from "./stats/types";
@@ -138,10 +135,8 @@ export function parseScopeParam(raw: string | null): UserScope {
 // shapes right but names no nation selects nothing, which is the same answer
 // an unknown value would get.
 //
-// Shared by the Games tab's nation chip (handleGameList, filtering
-// games.user_nation) and the /stats nation facet (handleGlobalStats, narrowing
-// on player_summaries.nation). Both ask the same question of the same
-// vocabulary, so they ask it once.
+// Shared so that every ?nation= filter, such as the Games tab's nation chip
+// (handleGameList), asks the same question of the same vocabulary once.
 export function parseNationParam(raw: string | null): string | null {
 	if (!raw || raw.length > 64 || !/^[A-Z_]+$/.test(raw)) return null;
 	return raw;
@@ -208,9 +203,8 @@ export function remoteGameModeSql(alias: string): string {
 // Whether a game is not a challenge run, as a predicate over `games` under the
 // caller's alias — or over a bare `game_id` when the alias is omitted.
 //
-// Both forms exist because the callers are split down the middle: the board and
-// the discovery feed select `FROM games g`, while buildGlobalSliceWhere below
-// and the profile header's three reads query an unaliased `games`. One helper
+// Both forms exist because some callers select `FROM games g` and others, such
+// as buildGlobalSliceWhere below, query an unaliased `games`. One helper
 // rather than two, because the question is one question — an alias is a detail
 // of the query that asks it.
 //
@@ -316,7 +310,7 @@ export function periodCutoff(
 //
 // The admin reparse/reindex page runs its sweeps in sections rather than over
 // the whole corpus in one sitting. A section is one owner, one tournament, or a
-// range of upload dates. Both list endpoints take the same filters, so the
+// range of upload dates. The list endpoints take the same filters, so the
 // parse and the predicate live here once.
 //
 // Columns are `g.`-qualified: handleAdminListOutOfDate joins `users u`, where a
@@ -384,7 +378,7 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 // (the page drops a filter by clearing its param). Present-but-malformed is an
 // error rather than a silent no-op: a sweep that quietly widens to the whole
 // corpus is the wrong failure mode. Callers turn `message` into a 400
-// INVALID_QUERY, the same code both handlers already use for `version`.
+// INVALID_QUERY, the same code the handlers already use for `version`.
 export function parseAdminGameFilter(url: URL): AdminGameFilterResult {
 	const filter: AdminGameFilter = {
 		userId: null,
@@ -417,11 +411,11 @@ export function parseAdminGameFilter(url: URL): AdminGameFilterResult {
 	return { ok: true, filter };
 }
 
-// Filters compose with AND; the page sends one at a time. Returned in both
-// shapes the two callers need, so neither has to do string surgery on the
-// other's: `clause` appends to a query that already has a WHERE (out-of-date
-// filters on parser_version), `where` is the standalone clause for one that
-// doesn't (the all-games list). Both are "" when no filter is set.
+// Filters compose with AND; the page sends one at a time. Returned in two
+// shapes so no caller has to do string surgery: `clause` appends to a query
+// that already has a WHERE, such as the out-of-date filter on parser_version,
+// and `where` is the standalone clause for one that doesn't, such as the
+// all-games list. Both are "" when no filter is set.
 export function buildAdminGameFilterWhere(filter: AdminGameFilter): {
 	clause: string;
 	where: string;
@@ -468,9 +462,9 @@ export function buildAdminGameFilterWhere(filter: AdminGameFilter): {
  * the two columns it reads, from src/lib/turn-order.ts, which cites the game
  * rules behind them.
  *
- * Shared by the stats bundle's base read and the Explore `turn_order`
- * dimension, so the two cannot disagree about which seat moved last. A game
- * with one place reads as `first`, which is checked before `last`.
+ * One spelling for every reader, so no two surfaces can disagree about which
+ * seat moved last. A game with one place reads as `first`, which is checked
+ * before `last`.
  */
 export function turnOrderPositionSql(alias: string): string {
 	return `CASE WHEN ${alias}.turn_position IS NULL THEN NULL WHEN ${alias}.turn_position = 1 THEN 'first' WHEN ${alias}.turn_position = ${alias}.turn_position_count THEN 'last' ELSE 'between' END`;
@@ -494,24 +488,19 @@ export function turnOrderPositionSql(alias: string): string {
  * subquery needs no LIMIT. (0002's column comment, `many TRUE allowed`, is
  * the stale half of that pair; no writer ever did.)
  *
- * Spelled once for seven readers, across both trees: the four handlers in
- * games.ts that serve the seat to the reparse surfaces, the profile's
- * achievements read (achievements.ts), which takes the seat's rows for the
- * tab and for the profile's has_achievements flag, the
- * headless sweep that posts it back (`scripts/admin/commands/reparse.ts`), and
- * the corpus pull (`scripts/admin/commands/saves.ts`), which prefers an upload
- * that claimed a seat over an observer's upload of the same match. Both
- * scripts query D1 through wrangler and import this the way
- * `scripts/ux-review/discover.ts` imports `screenshots/scope.ts`. A
- * divergence between any two of the reparse readers is a reparse that
- * changes whose game it is. It lives here rather than in games.ts because a
- * `tsx` script can import this module — its imports are types — where
- * importing games.ts would drag in the valibot schemas, `./session` and the
- * generated tables.
+ * Spelled once for every reader, across both trees; `git grep -n
+ * 'uploaderPlayerIndexSql('` finds them. A divergence between any two of the
+ * reparse readers is a reparse that changes whose game it is. A script that
+ * queries D1 through wrangler, such as the headless reparse sweep
+ * (`scripts/admin/commands/reparse.ts`), imports this the way
+ * `scripts/ux-review/discover.ts` imports `screenshots/scope.ts`. It lives here
+ * rather than in games.ts because a `tsx` script can import this module — its
+ * imports are types — where importing games.ts would drag in the valibot
+ * schemas, `./session` and the generated tables.
  *
- * Two more readers bind a single `game_id` instead of correlating against a
- * games alias, which is the same question in a different shape, so it is
- * `loadUploaderSeat` below rather than a second spelling in each of them.
+ * A reader that binds a single `game_id` instead of correlating against a
+ * games alias asks the same question in a different shape, so it calls
+ * `loadUploaderSeat` below rather than spelling it again.
  */
 export function uploaderPlayerIndexSql(gamesAlias: string): string {
 	return `(SELECT ps.player_index FROM player_summaries ps
@@ -521,10 +510,8 @@ export function uploaderPlayerIndexSql(gamesAlias: string): string {
 /**
  * The same seat for one game_id, or null when the upload was an observer.
  *
- * Two readers ask it in this shape: the re-import claim guard, which has a
- * game_id and no games alias to correlate against (`handleGameUpload`), and
- * the admin reindex, which rebuilds the `is_uploader` flags from the seat the
- * original upload recorded (`handleAdminReindex`).
+ * For a reader that has a game_id and no games alias to correlate against,
+ * such as the re-import claim guard in `handleGameUpload`.
  */
 export async function loadUploaderSeat(
 	db: QueryableD1,

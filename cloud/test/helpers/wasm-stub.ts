@@ -4,7 +4,7 @@
 // workerd compiles it at deploy time rather than at the first request. Node
 // cannot resolve that import at all — wasm-bindgen's module declares an import
 // of its own (`wbg`) that only a bundler supplies — so every unit test that
-// reaches `src/index.ts`, which the four route-table audits do, failed to even
+// reaches `src/index.ts`, which the route-table audits do, failed to even
 // load the suite.
 //
 // The unit project aliases the specifier here (cloud/vitest.config.mts). No

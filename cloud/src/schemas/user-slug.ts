@@ -3,8 +3,8 @@
 //
 // It sits beside schemas/user.ts, which wraps it in a valibot pipe, rather than
 // inside it, because the set endpoint is not the only writer of this column:
-// `./per-ankh admin set-slug` and `./per-ankh admin backfill-slugs` write it
-// too, and must accept exactly what the endpoint accepts. The reserved list is
+// admin CLI commands such as `./per-ankh admin backfill-slugs` write it too,
+// and must accept exactly what the endpoint accepts. The reserved list is
 // an impersonation control and the backfill applies it unattended across every
 // existing row, so a drifted copy of it is the failure that matters. valibot is
 // a cloud/ dependency and scripts/ can't resolve it, so a rule shared across
@@ -69,9 +69,8 @@ export function userSlugError(slug: string): string | null {
 
 // A display name reduced to the shape a slug has to have — "Marcus Licinius" →
 // "marcus-licinius". This is what gives a new account a profile URL without
-// asking for one (cloud/src/auth.ts, on the first-login INSERT) and what fills
-// them in for existing rows (`./per-ankh admin backfill-slugs`). Both callers
-// run it through userSlugError afterwards and skip the assignment on any
+// asking for one (cloud/src/auth.ts, on the first-login INSERT). Every caller
+// runs it through userSlugError afterwards and skips the assignment on any
 // complaint, so this function's only job is the character rewrite: it is
 // allowed to return "" or "ab" or a 40-char string, and never invents
 // characters to reach a valid one.

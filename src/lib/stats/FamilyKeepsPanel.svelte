@@ -14,10 +14,10 @@
 	// rate, and reading it next to two win-rate bars invited the two to be
 	// compared when they answer nothing like the same question.
 	//
-	// Rendered on both the profile Stats tab and a tournament's stats page, so
-	// the table reads as "this player's choices" in one place and "this event's
-	// field" in the other with no branch here — the corpus behind the bundle is
-	// the only difference.
+	// Rendered on more than one stats surface, so the table reads as "this
+	// player's choices" on the profile Stats tab and "this event's field" on a
+	// tournament's stats page with no branch here — the corpus behind the
+	// bundle is the only difference.
 	import NationSelect from "./NationSelect.svelte";
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import { familyKeepsOption } from "./charts/families";

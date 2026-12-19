@@ -1,12 +1,13 @@
 // The purge-by-URL call itself (issue #289).
 //
-// The sibling of public-urls.ts, and here for the same reason: two things
-// outside the Worker have to make this exact request. The Worker purges when a
-// screenshot is hidden or deleted; `./per-ankh admin delete-game` / `nuke-user`
-// delete a game's objects from a Node script with no Worker bindings and have
-// to purge the same addresses. Those URL shapes were shared on the argument
-// that a second copy of them "would fail the way all such copies fail" — the
-// endpoint, the body and the API's chunk ceiling are the same argument.
+// The sibling of public-urls.ts, and here for the same reason: code inside and
+// outside the Worker has to make this exact request. The Worker purges when a
+// screenshot is hidden or deleted, and an admin command that deletes a game's
+// objects, such as `./per-ankh admin delete-game`, runs from a Node script with
+// no Worker bindings and has to purge the same addresses. Those URL shapes were
+// shared on the argument that a second copy of them "would fail the way all
+// such copies fail" — the endpoint, the body and the API's chunk ceiling are
+// the same argument.
 //
 // Why the purge matters at all: no Worker sits in the image path. Every object
 // is public and served from an R2 custom domain with a 30-day Edge TTL, so
@@ -14,7 +15,7 @@
 // — the edge keeps serving the copy it holds. Purge-by-URL is the only
 // invalidation there is.
 //
-// DEPENDENCY-FREE, and that is what lets both callers have it: it takes a zone
+// DEPENDENCY-FREE, and that is what lets every caller have it: it takes a zone
 // id, a token and URLs, and REPORTS rather than logs or throws. Where the
 // credentials come from and what a failure reads like are each caller's own
 // business — the Worker logs in the `orphaned_blob` style against vars and a
@@ -34,7 +35,7 @@ export const MAX_URLS_PER_PURGE = 30;
 const MAX_DETAIL_CHARS = 500;
 
 // What became of one chunk. Three outcomes rather than a boolean, because the
-// two failures have different fixes and both callers say which they met:
+// two failures have different fixes and each caller says which it met:
 // `refused` is the API answering (a token without Cache Purge on the zone, or
 // a URL outside it), `unreachable` is the call never landing.
 export type PurgeChunkResult =

@@ -8,8 +8,8 @@
 // Worker's own notes give about second implementations: a copy of the
 // allowlist in the frontend would drift from the one the compiler enforces,
 // and the drift would show up as a picker offering a column that 400s. Its
-// columns are constant data; the two value rosters beside them are D1 reads,
-// which is why both routes here spend the same per-IP budget.
+// columns are constant data; the value rosters beside them are D1 reads,
+// which is why the catalog spends the same per-IP budget as a question.
 
 import { buildAvatarUrl } from "../auth";
 import { sessionFromRequest } from "../session";
@@ -79,14 +79,13 @@ export interface QueryEnv extends SessionEnv, EventsEnv {
 // to the ceiling and are not the same query — so its ceiling has to move
 // independently of the stats bundles'.
 //
-// Both routes of this surface spend it: a question, and the catalog the
-// builder needs before it can compose one. The catalog takes this budget
-// rather than one of its own for the reason `/v1/stats/records` shares
-// `global_stats_view` — it is the same surface and the same visitor asking, so
-// a separate ceiling would only let one of the page's two reads starve the
-// other. It is also a D1 reader, not the constant-data route it started as:
-// it runs TOURNAMENT_ROSTER_SQL and PLAYER_ROSTER_SQL, and the second is a
-// scan of `users` with a correlated scan of `player_summaries` per row.
+// A question spends it, and so does the catalog the builder needs before it can
+// compose one. The catalog takes this budget rather than one of its own for the
+// reason `/v1/stats/records` shares `global_stats_view` — it is the same
+// surface and the same visitor asking, so a separate ceiling would only let one
+// of the page's two reads starve the other. It is also a D1 reader, not the
+// constant-data route it started as: PLAYER_ROSTER_SQL, for example, is a scan
+// of `users` with a correlated scan of `player_summaries` per row.
 //
 // 300, not the 600 the other read budgets share, because the fan-out is
 // different in both directions: an Explore load is one catalog read and each
@@ -116,15 +115,15 @@ const QUERY_BUDGET: ReadBudget = {
 	code: "RATE_LIMIT_AD_HOC_QUERY",
 };
 
-// Both routes answer the same way the public stats reads do: storable by a
+// Each route here answers the way the public stats reads do: storable by a
 // shared cache, no browser cache. What is in the key is the whole of what
 // decides the body — the path and query string — which is what
-// `canonicalSelection` is for: two spellings of one question would otherwise
-// be two entries and two scans.
+// `canonicalSelection` is for: two spellings of one question would otherwise be
+// two entries and two scans.
 //
 // The directive is a literal at each call site rather than built from a number
 // here, because the inventory in shared-cache-routes.test.ts scans for the
-// literal: a template would hide both sites from the count whose job is to put
+// literal: a template would hide the sites from the count whose job is to put
 // them in a diff.
 function queryResponse(
 	body: Record<string, unknown>,

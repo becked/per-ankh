@@ -7,10 +7,9 @@
 	//   ledger — `b` omitted. One bar per row, anchored left and growing right,
 	//            with the count trailing it. What a game that isn't a duel gets.
 	//
-	// Used on the Military tab for the Ending Army / Military Built comparisons,
-	// on the Economy tab for improvements, worker-turns and projects, and on the
-	// Specialists tab for rural / urban specialists — hence the icon category
-	// and label being the caller's to choose.
+	// Used by more than one tab, such as the Military tab for the Ending Army /
+	// Military Built comparisons — hence the icon category and label being the
+	// caller's to choose.
 	import SpriteIcon from "./SpriteIcon.svelte";
 	import { unitName } from "$lib/utils/formatting";
 	import type { BuildItem, SpriteCategory } from "./helpers";

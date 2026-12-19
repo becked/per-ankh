@@ -1,18 +1,18 @@
-// User-table-shaped endpoints: two searches — the tournament admin's
-// autocomplete and the header's people search — plus the public profile
+// User-table-shaped endpoints: the searches, such as the tournament admin's
+// autocomplete, plus the public profile
 // (the /users/[user_id] page chrome), served by user_id or by slug, and the
 // slug set/release pair behind it.
 //
 // Anything more user-table-shaped that grows beyond a few hundred lines
 // can split into its own subdir.
 //
-// Auth model, shared by both searches:
+// Auth model, shared by the searches:
 //   1. session required (anonymous → 401) — a search returns user
 //      identity fields, so it's logged-in only.
 //   2. per-user rate limit on the user_id, audited via the shared
 //      `events` table — same engine as the tournament_view limit.
 //
-// The two searches are deliberately separate handlers rather than one
+// The searches are deliberately separate handlers rather than one
 // parameterized by audience: they differ in which columns match, which
 // columns serialize, which rows are eligible, and how big the budget is.
 // Folding them together would put an `isPublic` flag in front of the PII
@@ -62,7 +62,7 @@ export const PUBLIC_USER_SEARCH_PER_USER_PER_HOUR = 300;
 
 const DEFAULT_LIMIT = 10;
 
-// Both searches want the same three things: a session, SHARE_DB for the
+// Every search wants the same three things: a session, SHARE_DB for the
 // lookup, and EVENTS_DB for the budget.
 export interface UserSearchEnv extends SessionEnv, TournamentEnv, EventsEnv {
 	ALLOWED_ORIGINS: string;
@@ -722,10 +722,11 @@ function cooldownMessage(changedAt: string): string {
 	return `You changed your profile URL recently — you can change it again in ${when}`;
 }
 
-// The attempts budget, shared by both writers of this column. Returns the 429
-// response when the caller is over it, or null to proceed — and spends one
-// attempt as it goes, since a rejected write is exactly the case the budget
-// exists for and spending it must not depend on the outcome.
+// The attempts budget, shared by every endpoint through which a user changes
+// their own slug. Returns the 429 response when the caller is over it, or
+// null to proceed — and spends one attempt as it goes, since a rejected write
+// is exactly the case the budget exists for and spending it must not depend
+// on the outcome.
 //
 // The counter row is metadata-free and fire-and-forget: which names a user
 // tried is not worth retaining, and the ones that landed are recorded by
@@ -795,7 +796,7 @@ export async function handleSetSlug(
 		return errorResponse("Authentication required", 401, cors, "UNAUTHORIZED");
 	}
 
-	// Budget first, same ordering as the two searches: a hammered account fails
+	// Budget first, same ordering as the searches: a hammered account fails
 	// before any body parse, DB write, or counter insert.
 	const overBudget = await spendSlugAttempt(env, session.data.user_id, cors);
 	if (overBudget) return overBudget;
@@ -923,9 +924,9 @@ export async function handleReleaseSlug(
 		return errorResponse("Authentication required", 401, cors, "UNAUTHORIZED");
 	}
 
-	// Same budget as the setter, and for the same reason: this is the column's
-	// other writer, and a hammered account shouldn't get unbounded writes here
-	// either.
+	// Same budget as the setter, and for the same reason: this endpoint writes
+	// the column too, and a hammered account shouldn't get unbounded writes
+	// here either.
 	const overBudget = await spendSlugAttempt(env, session.data.user_id, cors);
 	if (overBudget) return overBudget;
 

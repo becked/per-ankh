@@ -1495,13 +1495,11 @@ const ROUTES: RouteSpec[] = [
 		},
 		route: "GET /v1/users/:user_id/stats",
 		handler: (r, e, m, c) => handleUserStats(m![1], r, e, c),
-		// One of two routes with no D1 write anywhere in its call graph:
-		// stats/resolve.ts and stats/aggregate.ts are SELECT-only and the
-		// bundle cache lives in KV (stats/cache.ts), not D1. Its 13 query
-		// sites all ride the one session: two sequential in resolveUserCorpus,
-		// then eight loaders in a single Promise.all (loadYieldCurves is
-		// itself four queries in three chunked loops — the decided-games set,
-		// the turn rows, and loadRecordIdentity's two, which share a loop).
+		// No D1 write anywhere in its call graph: stats/resolve.ts and
+		// stats/aggregate.ts are SELECT-only and the bundle cache lives in KV
+		// (stats/cache.ts), not D1. Every query site rides the one session:
+		// resolveUserCorpus's sequential reads, then the loaders in a single
+		// Promise.all.
 		// The KV cache is a reason for care rather than comfort: a bundle is
 		// stored for 24h, so whatever this route reads is served for a day,
 		// which is why the session anchors first-primary.
@@ -1633,10 +1631,9 @@ const ROUTES: RouteSpec[] = [
 	// public game lands, where an answer changes whenever a game is uploaded.
 	//
 	// The catalog is public and sessionless — the columns are constant data and
-	// both rosters it reads from D1 are the same bytes for every caller — and on
+	// the rosters it reads from D1 are the same bytes for every caller — and on
 	// the same per-IP budget a question spends (`AD_HOC_QUERY_PER_HOUR`),
-	// because reading those rosters is two scans and the one over `users` is
-	// the more expensive of the two.
+	// because each roster is a scan, and the one over `users` is expensive.
 	{
 		method: "GET",
 		match: { kind: "path", path: "/v1/query/catalog" },
@@ -1744,7 +1741,7 @@ const ROUTES: RouteSpec[] = [
 	// The home page's curated screenshot strip — the admin-starred set, newest
 	// star first (cloud/src/screenshots/handlers.ts). Public, and the one
 	// screenshot read with no per-IP budget: it is viewer-independent, so unlike
-	// the two galleries it is shared-cacheable at the edge. Non-starred
+	// the galleries it is shared-cacheable at the edge. Non-starred
 	// screenshots never reach the home page; the star itself is one of the
 	// decisions under /v1/admin/screenshots.
 	{

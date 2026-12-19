@@ -105,6 +105,9 @@
 	// highlight thumb (see each Tabs.List), so the lit surface-raised segment animates
 	// across rather than the fill swapping. text-center + the grid-cols-2 track
 	// keep both halves equal width so the half-width thumb lands on each.
+	// Not SegmentedSwitch: each switch is a bits-ui Tabs.List that also owns
+	// the fading panel beneath it, so its rail is markup on a tablist rather
+	// than a group of buttons.
 	const viewTriggerClass =
 		"relative z-10 cursor-pointer px-3 py-1.5 text-center text-xs font-bold text-tan transition-colors";
 

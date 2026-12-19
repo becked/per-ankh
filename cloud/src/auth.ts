@@ -149,7 +149,7 @@ export function buildAvatarUrl(
 // every authenticated entry point — the OAuth callback AND /v1/auth/me — so a
 // player substituted into a slot while already logged in is linked on their
 // next app load, without needing to re-authenticate. `discordUsername` must be
-// the lowercased Discord handle (both call sites pass the canonical session
+// the lowercased Discord handle (every call site passes the canonical session
 // value). Two-step lookup:
 //   1. discord_id-pinned slots from prior claims (Discord usernames are
 //      mutable; the snowflake ID isn't). Updates user_id only.
@@ -869,9 +869,9 @@ export async function handleMe(
 			// takes the streamer slot on a match part; the cast button reads it
 			// to decide whether to offer the one-time "remember my stream" input.
 			stream_url: row.stream_url,
-			// Whether other players may be suggested this user as an opponent.
-			// Read by the preferences toggle and by the profile's Suggested tab,
-			// which tells a hidden viewer that the suggesting runs both ways.
+			// Whether other players may be suggested this user as an opponent. The
+			// profile's Suggested tab also reads it, to tell a hidden viewer that the
+			// suggesting runs both ways.
 			open_to_matches: row.open_to_matches === 1,
 			// IANA zone id, null until the user saves one in Preferences. The
 			// tournament scheduling DM prefers it over anything stored on the

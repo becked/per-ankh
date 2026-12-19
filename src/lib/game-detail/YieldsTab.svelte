@@ -64,6 +64,8 @@
 	     each chart below is measured from this box's rendered height, and a
 	     change to its padding, border or type size means re-measuring it. -->
 	<div class="{STICKY_TOOLBAR_CLASS} -ml-4 mb-4 flex-wrap gap-3">
+		<!-- Not SegmentedChips: a group in a toolbar rather than a control of
+		     its own, so it reads TOGGLE_ITEM_CLASS directly. -->
 		<ToggleGroup.Root
 			type="single"
 			value={yieldMode}

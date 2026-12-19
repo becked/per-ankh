@@ -1,8 +1,8 @@
 <script lang="ts">
-	// The creator's rules form: objectives and criteria. Shared by
-	// /challenges/new and the creator's edit panel on the challenge page, so a
-	// rule can only be authored one way. The parent owns the arrays (bindable,
-	// deep $state) and this component mutates them in place.
+	// The creator's rules form: objectives and criteria. Shared by every
+	// surface that authors rules, such as /challenges/new, so a rule can only
+	// be authored one way. The parent owns the arrays (bindable, deep $state)
+	// and this component mutates them in place.
 	import Checkbox from "$lib/ui/Checkbox.svelte";
 	import { INPUT_CLASS } from "$lib/ui/classes";
 	import Select from "$lib/ui/Select.svelte";

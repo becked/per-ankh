@@ -10,12 +10,12 @@ export const displayNameSql = (t: string): string =>
 	`COALESCE(${t}.alias, ${t}.display_name)`;
 
 // Give a brand-new account its profile URL, derived from the name it already
-// shows everywhere. Called by both login paths (cloud/src/auth.ts) on the
+// shows everywhere. Called by each login path (cloud/src/auth.ts) on the
 // first-login INSERT and nowhere else — see below for why "first login only" is
 // the whole design and not an optimization.
 //
 // `displayName` must be the EFFECTIVE name — the COALESCE above, which is what
-// every public payload renders. Both callers pass the value their upsert's
+// every public payload renders. Each caller passes the value its upsert's
 // RETURNING already projected, so there is no second read and no chance of
 // deriving from a name the site doesn't show.
 //

@@ -23,9 +23,9 @@
 //     entry carries, merged as the game merges its text table
 //     (loadTextEntries).
 //
-// OUTPUT: cloud/src/generated/wonder-log-texts.ts (checked in,
-// self-contained — no .bake sidecar, no finalize step). Worker only: the
-// momentum summary (cloud/src/momentum-summary/summary.ts) is its one reader.
+// OUTPUT: cloud/src/generated/wonder-log-texts.ts (checked in, self-contained —
+// no .bake sidecar, no finalize step). Worker only: the momentum summary
+// (cloud/src/momentum-summary/summary.ts) reads it.
 //
 // Each text is emitted as its literal runs: the text split at its arguments
 // ({0_player}, {1,2_improvement}, {sentencecase:{0_player}}), with whitespace

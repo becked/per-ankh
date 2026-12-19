@@ -33,10 +33,10 @@ export const ReportScreenshotSchema = v.object({
 });
 
 // The admin actions on one screenshot. The whole moderation vocabulary, which
-// is what makes a closed picklist right rather than five routes: `takedown`
-// and `approve` are not symmetric (a takedown deletes the object, so only a
-// classifier-queued row can be approved), and the handler has to say so in
-// one place.
+// is what makes a closed picklist right rather than a route per action:
+// `takedown` and `approve` are not symmetric (a takedown deletes the object, so
+// only a classifier-queued row can be approved), and the handler has to say so
+// in one place.
 //
 // Named for the decision, not for the column it writes: a takedown removes
 // the image from the site for good, where `hide`/`unhide` named a reversal

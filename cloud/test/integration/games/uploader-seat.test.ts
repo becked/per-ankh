@@ -1,10 +1,9 @@
-// Integration tests for the uploader's seat across the four surfaces that
-// serve it — GET /v1/games, GET /v1/games/out-of-date,
-// GET /v1/admin/games/out-of-date and GET /v1/games/:id. All four select it
-// through one helper (uploaderPlayerIndexSql, cloud/src/games.ts) and all four
-// feed a reparse that posts the value straight back, so every case here is
-// asserted against all of them: a surface that served a different seat would
-// show up as a reparse that changed whose game it is.
+// Integration tests for the uploader's seat across the surfaces that serve
+// it, such as GET /v1/games/:id. Each selects it through one helper
+// (uploaderPlayerIndexSql, cloud/src/games-scope.ts) and feeds a reparse that
+// posts the value straight back, so every case here is asserted against each
+// of them: a surface that served a different seat would show up as a reparse
+// that changed whose game it is.
 //
 // A nation can't stand in for the seat, which is what the mirror-matchup case
 // pins. Old World lets two humans claim one nation —

@@ -1,7 +1,6 @@
-// The tabs of a game's analysis, shared by the two views that show them: the
-// analyst view's tab strip (/games/[id]) and the map view's menu icons and
-// lightboxes (/games/[id]/map). GameTab renders one tab by its id; this module
-// holds the list of tabs, and the state they keep across tabs.
+// The tabs of a game's analysis, shared by the views that show them, such as
+// the analyst view's tab strip (/games/[id]). GameTab renders one tab by its
+// id; this module holds the list of tabs, and the state they keep across tabs.
 import { getContext, setContext } from "svelte";
 import type { FullGameData } from "$lib/parser/types";
 import {

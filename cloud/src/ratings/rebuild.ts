@@ -47,8 +47,8 @@ async function writeInChunks(
 	}
 }
 
-// The log fields both callers report, so the cron and the admin trigger
-// describe a rebuild the same way.
+// The log fields every caller reports, so each trigger, the cron included,
+// describes a rebuild the same way.
 export function rebuildLogFields(
 	result: RatingsRebuildResult,
 ): Record<string, number> {

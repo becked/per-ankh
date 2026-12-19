@@ -5,9 +5,9 @@
 	// one-directionally (value derived from ?tab, change → goto) to avoid a
 	// state↔URL feedback loop.
 	//
-	// Mounted by both profile routes — /users/[user_id] and /u/[slug]. It never
-	// names either: every URL it writes is derived from the current page.url,
-	// so the same markup serves whichever one the visitor arrived on.
+	// Mounted by every profile route, such as /u/[slug]. It never names one:
+	// every URL it writes is derived from the current page.url, so the same
+	// markup serves whichever one the visitor arrived on.
 
 	import { Tabs } from "bits-ui";
 	import { goto } from "$app/navigation";

@@ -5,7 +5,7 @@ import type { PageLoad } from "./$types";
 
 // The sweeps run a section at a time, so the section lives in the URL: it
 // survives a reload (the modals are client-side and a long sweep invites one)
-// and is shareable between the two cards. Which params are present *is* the
+// and is shareable between the cards. Which params are present *is* the
 // selection — no separate mode param to drift out of sync with them.
 function filterFromUrl(url: URL): AdminGameFilterParams {
 	const filter: AdminGameFilterParams = {};

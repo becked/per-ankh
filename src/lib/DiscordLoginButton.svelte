@@ -1,8 +1,6 @@
 <script lang="ts">
 	// The Discord OAuth round-trip, as a button. Every sign-in button in the app
-	// is one of these: the header's compact chip, the home hero's blurple call to
-	// action, the sign-in card's (SignInCard, on a page gate and in the sign-in
-	// dialog) and the signed-out banner's. So the handler and its
+	// is one of these, such as the header's compact chip. So the handler and its
 	// redirecting/error state live here instead of being copied into each.
 	// Callers bring their own styling via `class` and any leading icon as
 	// children.

@@ -626,9 +626,9 @@
 	// the hex and out of the hex's panel together.
 	const visiblePins = $derived(showPins ? pins : []);
 
-	// The marker the pointer is on, or null. Read by the cursor below and by
-	// the card's anchor; `getCursor` is re-evaluated every frame, so a plain
-	// read of this is enough to turn the hand into a pointer.
+	// The marker the pointer is on, or null. The cursor below reads it, and
+	// `getCursor` is re-evaluated every frame, so a plain read of this is enough
+	// to turn the hand into a pointer.
 	const hoveredUnit = $derived(
 		unitsVisible && hoverState?.kind === "unit" ? hoverState.marker : null,
 	);

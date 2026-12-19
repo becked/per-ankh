@@ -1,6 +1,6 @@
 // The profile's Achievements tab, end to end: the blob's player_achievements
-// reaches the table migration 0063 adds on both writers (the upload and the
-// admin reindex), and GET /v1/users/:user_id/achievements reads it back over
+// reaches the table migration 0063 adds through the upload and the admin
+// reindex, and GET /v1/users/:user_id/achievements reads it back over
 // the uploader's seat, under the same visibility rule as the stats bundle.
 //
 // Rows from one `it` persist into the next (one storage per file), so each

@@ -1,10 +1,10 @@
 <script lang="ts">
 	// /stats or /stats/explore before its load lands (#397): StatsHeader's title
-	// and view tabs, then the body of whichever of the two views the navigation
-	// is heading to, at their proportions and with nothing from the bundle or the
-	// query in it. The root layout shows it while a navigation to either view is
-	// pending. It mirrors +page.svelte and explore/+page.svelte, so a change to
-	// one of their outlines belongs here too.
+	// and view tabs, then the body of whichever view the navigation is heading
+	// to, at its proportions and with nothing from the bundle or the query in it.
+	// The root layout shows it while a navigation to any of the views is pending.
+	// It mirrors each view's +page.svelte, so a change to one of their outlines
+	// belongs here too.
 	import type { RouteId } from "$app/types";
 	import { CHART_GRID_CLASS } from "$lib/ui/classes";
 	import PageLayout from "$lib/ui/PageLayout.svelte";

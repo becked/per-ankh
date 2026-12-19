@@ -590,7 +590,7 @@ export async function handleTournamentPredictions(
 // Writes: POST/DELETE …/matches/:match_id/prediction, …/predictions/champion
 // ---------------------------------------------------------------------------
 
-// Session + per-user budget, shared by the four writes.
+// Session + per-user budget, shared by every write.
 async function authedPredictor(
 	env: TournamentPlayerEnv,
 	request: Request,

@@ -167,9 +167,10 @@ export interface ChartBundleSummary extends ChartBundleSummaryCore {
 }
 
 // The chart-fields core: every field whose aggregation is correct over either
-// the uploader-only (user) or all-humans (tournament) focal set. Both endpoints
-// return at least this shape. The user endpoint returns ChartBundle, which
-// extends it with the Overview fields that only make sense one-focal-per-game.
+// the uploader-only (user) or all-humans (tournament) focal set. Every bundle
+// endpoint returns at least this shape. The user endpoint returns ChartBundle,
+// which extends it with the Overview fields that only make sense
+// one-focal-per-game.
 export interface ChartBundleCore {
 	meta: ChartBundleMeta;
 
@@ -445,8 +446,8 @@ export interface ChartBundle extends ChartBundleCore {
 
 // The records payload — its own cached entry beside the bundle, not a field on
 // it. The rows are ~60-70 KB gzipped on top of a 154 KB bundle, paid on every
-// stats request across all three surfaces, and only one tab of one surface
-// reads them; they are fetched when that tab opens instead.
+// stats request on every surface, and only one tab reads them; they are
+// fetched when that tab opens instead.
 //
 // Computed in the same pass as the yield bands (stats/aggregate.ts), so a miss
 // on either key builds both and writes both — the split is in what is stored

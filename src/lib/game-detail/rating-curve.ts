@@ -13,10 +13,10 @@
 // fixed-point values and divide only at the end, so every function mirrors C#
 // integer semantics — including the truncating-toward-zero division.
 //
-// Shared because two surfaces read the same curve off the same characters: a
-// governor's and a leader's science (`science-techs.ts`) and a general's
-// attack, defense, critical chance and XP (`unit-general.ts`). Two copies
-// would drift, and the Competitive Mode arm is where they would drift first.
+// Shared because more than one surface reads the same curve off the same
+// characters, such as a general's attack and defense (`unit-general.ts`). A
+// copy per surface would drift, and the Competitive Mode arm is where it would
+// drift first.
 
 import { COMPETITIVE_EQUIVALENT_RATING } from "$lib/generated/science-yields";
 

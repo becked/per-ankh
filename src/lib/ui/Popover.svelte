@@ -63,7 +63,7 @@
 		// What an outside interaction does to the panel. bits-ui's default
 		// closes it, which is right for a panel the page is meant to dismiss.
 		// "ignore" holds it open, for one the POINTER owns rather than the
-		// page — the map's two cards, anchored to a marker drawn inside the
+		// page — the map's cards, anchored to a marker drawn inside the
 		// canvas or a banner floating over it. Both are outside the portaled
 		// panel, so the default took the card down at the start of every pan
 		// and on a click on the thing it is open on. Escape closes it either

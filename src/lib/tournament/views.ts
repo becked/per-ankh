@@ -1,8 +1,8 @@
 // Which of a tournament's top-level views a route sits on, and what that view is
-// called — the single owner of the route-id → view → label mapping, shared by the
-// tournament layout (header chrome and crumbs) and TournamentViewTabs (the
-// sliding pill). Both used to derive the view separately, each commented "same
-// rule as the other", and both spelled the labels out again on their own.
+// called — the single owner of the route-id → view → label mapping, shared by
+// every consumer that needs the current view, such as TournamentViewTabs (the
+// sliding pill), so none of them derives the view or spells out the labels on
+// its own.
 //
 // Matched on `page.route.id`, NOT on `page.url.pathname`. `resolve()` returns
 // `base + path`, and during SSR `base` is RELATIVE to the page being rendered

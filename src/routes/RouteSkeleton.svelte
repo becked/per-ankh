@@ -1,8 +1,7 @@
 <script lang="ts">
 	// One route's skeleton, by its key in ROUTE_SKELETONS ($lib/route-skeletons).
-	// Two places draw one: the root layout while a cross-route navigation is
-	// pending (#397), and the root +error.svelte behind the sign-in card on a
-	// page gate (#428).
+	// More than one place draws one, such as the root layout while a
+	// cross-route navigation is pending (#397).
 	import type { RouteId } from "$app/types";
 	import type { SkeletonKey } from "$lib/route-skeletons";
 	import ProfileSkeleton from "$lib/users/ProfileSkeleton.svelte";
@@ -18,7 +17,7 @@
 	}: {
 		key: SkeletonKey;
 		// The destination's route id, for the skeletons that draw one of several
-		// views (stats and Explore, a game's three views).
+		// views, such as a game's.
 		routeId: RouteId | null;
 		// The destination's ?tab=, for the profile's tab bar.
 		tab: string | null;

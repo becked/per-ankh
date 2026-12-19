@@ -6,7 +6,7 @@
 // focused on the handler's query, not the upload pipeline.
 //
 // The `uploader_player_index` each row carries is pinned in
-// uploader-seat.test.ts, against all four surfaces that serve it.
+// uploader-seat.test.ts, against every surface that serves it.
 
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
