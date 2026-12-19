@@ -320,7 +320,7 @@ export async function sweepAiUsage(db: D1Database): Promise<number> {
 }
 
 // The `guide_publishes` table (migration 0059): one row per publish attempt
-// that reached the text gate. Its longest reader is the 30-day new-guide cap
+// that passes the caps. Its longest reader is the 30-day new-guide cap
 // (guides/handlers.ts). 35 days keeps a few days of margin.
 export const GUIDE_PUBLISHES_RETENTION = "-35 days";
 

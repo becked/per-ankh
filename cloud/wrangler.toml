@@ -512,9 +512,10 @@ PER_USER_SCREENSHOT_REPORTS_PER_HOUR = "20"
 # Guide caps (issue #401, cloud/src/guides/). Starting values, expected to
 # change, which is why they are vars rather than code. The first two count
 # first publishes that landed, the third publishes of changes that landed. The
-# fourth counts every publish attempt that reaches the text classifier, refused
-# ones included: it is what bounds classifier spend on an author retrying
-# refused text, the job PER_USER_SCREENSHOTS_PER_HOUR does for images.
+# fourth counts every publish attempt that passes the caps, including the ones
+# the AI budget, a classifier error or the gate then refuses. It is what bounds
+# classifier spend on an author retrying refused text, the job
+# PER_USER_SCREENSHOTS_PER_HOUR does for images.
 NEW_GUIDES_PER_DAY = "1"
 NEW_GUIDES_PER_30_DAYS = "5"
 GUIDE_UPDATES_PER_DAY = "10"

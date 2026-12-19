@@ -103,8 +103,9 @@ export function tournamentViewPerHour(env: {
 // The default only — read the effective ceiling with tournamentListViewPerHour().
 export const TOURNAMENT_LIST_VIEW_PER_HOUR = 600;
 
-// Effective per-IP list ceiling, on the same lever as the other two. Its
-// exhaustion empties the /tournaments index, so it may need moving mid-event.
+// Effective per-IP list ceiling, on the same lever as the other two. When it
+// is spent, the /tournaments index shows a 429 page and the admin dashboard's
+// tournament list is empty, so it may need moving mid-event.
 export function tournamentListViewPerHour(env: {
 	TOURNAMENT_LIST_VIEW_PER_HOUR?: string;
 }): number {

@@ -117,9 +117,10 @@ export interface Recommendation {
 	opponentUserId: string;
 	meetings: number;
 	badges: OpponentBadge[];
-	// A map from the atlas pool, by its atlas anchor: the least-played script in
-	// the pair's recent rated duels, skipping scripts suggested earlier on the
-	// list (pickMap).
+	// A map from the atlas pool, by its atlas anchor (pickMap). Scripts suggested
+	// earlier on the list are skipped. Of the rest, it is the script with the
+	// fewest rated duels in the last 180 days, adding up each player's duels
+	// against anyone.
 	// Null when the pool is empty.
 	mapAnchor: string | null;
 }

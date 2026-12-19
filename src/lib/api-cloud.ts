@@ -1381,7 +1381,8 @@ export const cloudApi = {
 	},
 
 	// The site-admin featured set, newest video first. Public read — the curation
-	// is admin-only, the result isn't; the home hero leads with the first entry.
+	// is admin-only, the result isn't; the home page puts the set at the front of
+	// its video strip.
 	getFeaturedVideos: async (opts?: CallOpts): Promise<FeaturedVideo[]> => {
 		const res = await request("/featured-videos", opts);
 		return (await (res.json() as Promise<{ videos: FeaturedVideo[] }>)).videos;
@@ -3670,9 +3671,10 @@ export interface RecommendedOpponent {
 	// Rated games the pair has already played against each other.
 	meetings: number;
 	badges: OpponentBadge[];
-	// A map from the community atlas' pool: the least-played script in the
-	// pair's last 180 days of rated duels, skipping scripts suggested earlier
-	// on the list. Resolved by the Worker to a name, its setup and a deep link.
+	// A map from the community atlas' pool. Scripts suggested earlier on the
+	// list are skipped. Of the rest, it is the script with the fewest rated
+	// duels in the last 180 days, adding up each player's duels against anyone.
+	// Resolved by the Worker to a name, its setup and a deep link.
 	// Null when the recommender had no pool to pick from.
 	map: SuggestedMap | null;
 }
