@@ -1,31 +1,33 @@
 <script lang="ts">
 	import { page } from "$app/state";
 	import { resolve } from "$app/paths";
-	import { PAGE_TITLE_CLASS } from "$lib/ui/classes";
+	import Breadcrumb, { type Crumb } from "$lib/Breadcrumb.svelte";
 	import PageLayout from "$lib/ui/PageLayout.svelte";
 
-	// The guide is a static, shared page that every tournament opens. The
-	// tournament it was opened from is carried in the URL — `from` is its
-	// slug, `name` its display label — so a refresh or a shared link keeps the
-	// link back to it. A direct visit has no tournament to go back to.
+	// The guide is a static, shared page, so its trail can't come from the
+	// resource hierarchy. The originating tournament (if any) is carried in the
+	// URL — `from` is its slug, `name` its display label — so a refresh or
+	// shared link reproduces the same trail. Direct visits drop that crumb.
 	const fromSlug = $derived(page.url.searchParams.get("from"));
 	const fromName = $derived(page.url.searchParams.get("name"));
+	const crumbs: Crumb[] = $derived([
+		{ label: "Home", href: resolve("/") },
+		{ label: "Tournaments", href: resolve("/tournaments") },
+		...(fromSlug
+			? [
+					{
+						label: fromName ?? "Tournament",
+						href: resolve("/tournaments/[slug]", { slug: fromSlug }),
+					},
+				]
+			: []),
+		{ label: "Guide" },
+	]);
 </script>
 
 <main class="flex-1 overflow-y-auto px-4 py-8">
 	<PageLayout>
-		<div class="mb-4">
-			{#if fromSlug}
-				<a
-					href={resolve("/tournaments/[slug]", { slug: fromSlug })}
-					class="text-sm text-tan transition-colors hover:text-orange"
-				>
-					<span aria-hidden="true">‹</span>
-					{fromName ?? "Tournament"}
-				</a>
-			{/if}
-			<h1 class={PAGE_TITLE_CLASS}>Guide</h1>
-		</div>
+		<Breadcrumb {crumbs} class="mb-4" />
 		<div class="grid gap-x-[4.5rem] gap-y-6 md:grid-cols-2">
 			<!-- Left column: the overview flow. -->
 			<div>

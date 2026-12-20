@@ -58,7 +58,7 @@
 		currentCollectionId?: number | null;
 		// Owner-set title (null = falls back to the save's original name) and
 		// the save's original game_name. Both feed the rename control's
-		// prefill + Reset affordance; the header's title shows the result.
+		// prefill + Reset affordance; the breadcrumb leaf shows the result.
 		displayName?: string | null;
 		gameName?: string | null;
 		// The save's roster and the owner's current pick, for the "which

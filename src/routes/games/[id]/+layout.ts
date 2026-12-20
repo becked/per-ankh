@@ -20,8 +20,8 @@ import type { LayoutLoad } from "./$types";
 
 // The game's effective title, and the only place it is derived. Hoisted out
 // of buildMeta below because more than one of this layout's consumers reads
-// the same string, such as GameHeader's title (off `page.data`, as the root
-// layout reads this load's `meta`).
+// the same string, such as GameHeader's breadcrumb leaf (off `page.data`, as
+// the root layout reads this load's `meta`).
 //
 // It handles the owner rename, the empty / auto-generated "GameN" save name
 // (falling through to "{Nation} - {Turns} turns"), and the bare-fallback cases
@@ -173,7 +173,7 @@ export const load: LayoutLoad = async ({ params, fetch }) => {
 		.then((res) => res.link)
 		.catch(() => null);
 	// Same shape for the challenge link — a game is a run of at most one
-	// challenge, and the banner only needs the number, title and rank.
+	// challenge, and the banner/breadcrumb only need the number and rank.
 	const challengeLinkPromise = cloudApi
 		.getGameChallengeLink(params.id, { fetch })
 		.then((res) => res.link)
@@ -234,8 +234,9 @@ export const load: LayoutLoad = async ({ params, fetch }) => {
 
 	// Tournament link: cheap public read that returns the linked
 	// tournament/match (or null) for any game. Used by the game header's
-	// tournament badge. Failure here just drops the badge — don't block the
-	// page render. Issued above, concurrently with the game read.
+	// breadcrumb, which parents a tournament game under its tournament.
+	// Failure here just falls back to the uploader's profile — don't block
+	// the page render. Issued above, concurrently with the game read.
 	const tournamentLink = await linkPromise;
 	const challengeLink = await challengeLinkPromise;
 	const screenshots = await screenshotsPromise;
@@ -250,7 +251,7 @@ export const load: LayoutLoad = async ({ params, fetch }) => {
 		// What this game is called — the screenshots view passes it to the
 		// gallery, whose lightbox is headed by the game and whose rows carry no
 		// game fields of their own, and GameHeader reads it off `page.data` for
-		// its title on every view.
+		// the breadcrumb on every view.
 		gameName: gameTitle(game),
 		meta: buildMeta(params.id, game),
 	};

@@ -8,7 +8,7 @@
 
 <!--
 	A tournament before its load lands (#397): the [slug] layout's header row —
-	title, view tabs, action cluster — over the overview's header card and two
+	trail, view tabs, action cluster — over the overview's header card and two
 	section cards, with nothing from the tournament in it. The root layout shows
 	it while a navigation into a tournament is pending; a switch between its
 	views keeps the real header and shows none. It mirrors +layout.svelte and
@@ -20,7 +20,7 @@
 		<div
 			class="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:grid lg:grid-cols-[2fr_auto_1fr]"
 		>
-			<span class="h-5 w-56 rounded bg-surface"></span>
+			<span class="h-5 w-72 rounded bg-surface"></span>
 			<span class="h-8 w-72 rounded-lg bg-surface"></span>
 			<div class="flex items-center gap-2 lg:justify-self-end">
 				<span class="h-7 w-20 rounded bg-surface"></span>

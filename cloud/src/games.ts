@@ -3452,8 +3452,6 @@ export async function handleGameDetail(
 		        )) AS user_nation,
 		        ${displayNameSql("u")} AS user_display_name,
 		        u.slug AS user_slug,
-		        u.discord_id AS user_discord_id,
-		        u.avatar_hash AS user_avatar_hash,
 		        ${SUMMARY_COLUMNS_SQL}
 		 FROM games g
 		 JOIN users u ON g.user_id = u.user_id
@@ -3493,9 +3491,6 @@ export async function handleGameDetail(
 				// Prefixed: these fields are spread onto the blob, which already
 				// carries the game's own identity (see the transform below).
 				user_slug: string | null;
-				// Not served: the transform builds user_avatar_url from them.
-				user_discord_id: string;
-				user_avatar_hash: string | null;
 			} & SummaryColumns
 		>();
 	if (!row) return errorResponse("Not found", 404, cors, "NOT_FOUND");
@@ -3575,10 +3570,9 @@ export async function handleGameDetail(
 	// (user_id, user_nation, user_won, user_display_name) so the detail view
 	// can surface "becked won as Tamil" even when the save's winner_name is
 	// the empty string (Old World writes "" for solo games where the
-	// player didn't customize their leader name), and show the uploader's
-	// avatar and name, linked to their profile, under the game's title
-	// (user_avatar_url, user_slug). display_name and the avatar URL are the
-	// same public identity /v1/games/public-recent already returns; user_id is the
+	// player didn't customize their leader name), and link the breadcrumb
+	// trail back to the uploader's profile. display_name is the same public
+	// identity already returned by /v1/games/public-recent; user_id is the
 	// opaque profile-URL nanoid (the /users/:id path segment), not a real
 	// name — no meaningful new PII. FullGameData is a looseObject schema so
 	// the extra top-level fields are non-breaking.
@@ -3619,7 +3613,6 @@ export async function handleGameDetail(
 		user_won: coerceD1Bool(row.user_won),
 		user_display_name: row.user_display_name,
 		user_slug: row.user_slug,
-		user_avatar_url: buildAvatarUrl(row.user_discord_id, row.user_avatar_hash),
 		display_name: row.display_name,
 		// The link-preview card's cache-busting version. Served to owner and
 		// non-owner alike: the <head> is rendered the same for both, and the

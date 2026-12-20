@@ -21,6 +21,7 @@
 		type Criterion,
 		type Objective,
 	} from "$lib/challenges/types";
+	import Breadcrumb from "$lib/Breadcrumb.svelte";
 	import { keepFirstSeat, scrubIdentity } from "$lib/challenges/strip-seats";
 	import ParserWorker from "$lib/parser/worker?worker";
 	import { extractXmlFromZip } from "$lib/parser/extract-zip";
@@ -236,7 +237,16 @@
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
 			<div class="mx-auto max-w-3xl">
-				<h1 class="mb-4 text-2xl font-bold text-gray-200">New challenge</h1>
+				<Breadcrumb
+					crumbs={[
+						{ label: "Home", href: resolve("/") },
+						{ label: "Challenges", href: resolve("/challenges") },
+						{ label: "New" },
+					]}
+				/>
+				<h1 class="mb-4 mt-2 text-2xl font-bold text-gray-200">
+					New challenge
+				</h1>
 
 				<section
 					class="mb-6 rounded-lg border border-border-subtle bg-surface p-3"

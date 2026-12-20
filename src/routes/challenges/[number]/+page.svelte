@@ -11,6 +11,7 @@
 		type PatchChallengeBody,
 	} from "$lib/api-cloud";
 	import { signInDialog } from "$lib/auth/sign-in";
+	import Breadcrumb from "$lib/Breadcrumb.svelte";
 	import { describeSetup } from "$lib/challenges/describe";
 	import RulesEditor from "$lib/challenges/RulesEditor.svelte";
 	import RulesList from "$lib/challenges/RulesList.svelte";
@@ -24,7 +25,6 @@
 		COARSE_TAP_TARGET,
 		DESTRUCTIVE_BTN,
 		INPUT_CLASS,
-		PAGE_TITLE_CLASS,
 		PRIMARY_BTN,
 		SECONDARY_BTN,
 	} from "$lib/ui/classes";
@@ -47,6 +47,12 @@
 			(challenge.submission_count === 0 || (data.user?.is_admin ?? false)),
 	);
 	const setupLine = $derived(describeSetup(challenge.setup).join(" · "));
+
+	const crumbs = $derived([
+		{ label: "Home", href: resolve("/") },
+		{ label: "Challenges", href: resolve("/challenges") },
+		{ label: `#${challenge.number} ${challenge.title}` },
+	]);
 
 	const submitHref = $derived(
 		`${resolve("/upload")}?challenge_id=${encodeURIComponent(challenge.challenge_id)}&return_number=${challenge.number}`,
@@ -172,10 +178,7 @@
 			<PageLayout>
 				<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-						<h1 class="min-w-0 {PAGE_TITLE_CLASS}">
-							#{challenge.number}
-							{challenge.title}
-						</h1>
+						<Breadcrumb {crumbs} class="min-w-0" />
 						<span
 							class="whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wide {isOpen
 								? 'bg-amber-700/40 text-orange'

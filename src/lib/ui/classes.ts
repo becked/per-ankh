@@ -156,16 +156,12 @@ export const BRACKET_FRAME_CLASS = `${BRACKET_FRAME_BASE} border-tan-light/[0.08
 
 export const BRACKET_PLACEHOLDER_FRAME_CLASS = `${BRACKET_FRAME_BASE} border-dashed border-tan-light/[0.12]`;
 
-// A small uppercase pill, such as MatchTable's Live and Completed badges and
-// the game header's tournament badge. `git grep -n 'PILL_CLASS'` finds the
-// others. The caller adds the fill and the text colour.
+// A small uppercase pill: MatchTable's Live and Completed badges, the profile
+// Tournaments tab's status chip, the predictions leaderboard's Champion badge,
+// and the account page's outdated-game badge. The caller adds the fill and the
+// text colour.
 export const PILL_CLASS =
 	"rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide";
-
-// The title at the head of a page about one thing, such as a game, a profile
-// or a tournament. The route skeletons draw the header rows at the height
-// text-lg gives them. Update them when the size changes.
-export const PAGE_TITLE_CLASS = "text-lg font-bold text-gray-200";
 
 // ─── The framed table ────────────────────────────────────────────────
 //

@@ -1399,8 +1399,8 @@ export const cloudApi = {
 	): Promise<
 		FullGameData & {
 			is_public?: boolean;
-			// Uploader's opaque profile id — links the header's uploader line
-			// to /users/:id. Optional for legacy/observer-mode safety.
+			// Uploader's opaque profile id — links the breadcrumb back to
+			// /users/:id. Optional for legacy/observer-mode safety.
 			user_id?: string | null;
 			user_nation?: string | null;
 			// Raw uploader nation choice (null = observer), un-COALESCE'd —
@@ -1418,8 +1418,6 @@ export const cloudApi = {
 			// bare `slug` would read as the game's — and the detail page also holds
 			// its tournament's slug.
 			user_slug?: string | null;
-			// Uploader's Discord avatar, for the header's uploader line.
-			user_avatar_url?: string | null;
 			display_name?: string | null;
 			// Bumped by every writer of the game ROW, the admin reindex
 			// included — not by a change to another table the card reads.
@@ -1447,7 +1445,6 @@ export const cloudApi = {
 				user_won?: boolean | null;
 				user_display_name?: string | null;
 				user_slug?: string | null;
-				user_avatar_url?: string | null;
 				display_name?: string | null;
 				updated_at?: string | null;
 				momentum_summary?: MomentumSummary;

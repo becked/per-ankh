@@ -4,6 +4,7 @@
 	import { page } from "$app/state";
 	import { ApiError, cloudApi, UnauthorizedError } from "$lib/api-cloud";
 	import { signInDialog } from "$lib/auth/sign-in";
+	import Breadcrumb from "$lib/Breadcrumb.svelte";
 	import GuideContent from "$lib/guides/GuideContent.svelte";
 	import {
 		GUIDE_COLUMN_CLASS,
@@ -25,6 +26,7 @@
 	import { confirmDialog } from "$lib/ui/confirm";
 	import { toast } from "$lib/ui/toast";
 	import { formatLongDate } from "$lib/utils/formatting";
+	import { profileHref } from "$lib/utils/profile-href";
 	import type { PageData } from "./$types";
 
 	let { data }: { data: PageData } = $props();
@@ -32,6 +34,18 @@
 	const guide = $derived(data.guide);
 	const user = $derived(page.data.user);
 	const isAuthor = $derived(user?.user_id === guide.author.user_id);
+
+	// Home › the author › this guide. A guide's parent is its author, the way
+	// an uploaded game's is its uploader (GameHeader). The author crumb opens
+	// their Guides tab, where this guide is listed.
+	const crumbs = $derived([
+		{ label: "Home", href: resolve("/") },
+		{
+			label: guide.author.display_name,
+			href: profileHref(guide.author, { tab: "guides" }),
+		},
+		{ label: guide.title },
+	]);
 
 	// UTC, like every other date this server-rendered page could print: the
 	// server renders on UTC, so any other clock would flip on hydration.
@@ -151,6 +165,7 @@
 <main class="isolate flex flex-1 flex-col overflow-hidden">
 	<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
 		<div class={GUIDE_COLUMN_CLASS}>
+			<Breadcrumb {crumbs} class="mb-4" />
 			<article class={GUIDE_FRAME_CLASS}>
 				<div class={GUIDE_PAGE_CLASS}>
 					<header class="mb-6">
