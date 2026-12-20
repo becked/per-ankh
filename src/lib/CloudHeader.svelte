@@ -29,8 +29,7 @@
 
 	let { user }: { user: UserMe | null } = $props();
 
-	// The one menu that is open, if any: the hamburger's or the avatar's.
-	// Opening one closes the other.
+	// The header menu that is open, if any. Opening one closes any other.
 	let openMenu = $state<"nav" | "account" | null>(null);
 	let isAboutModalOpen = $state(false);
 	let signingOut = $state(false);
