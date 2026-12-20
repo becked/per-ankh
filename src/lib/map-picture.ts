@@ -10,7 +10,7 @@
 // every cached copy are keyed on the pair, so nothing else makes a deploy of
 // a new renderer reach a game that has not changed. The handler redraws a
 // stored picture whose version is not this one.
-export const MAP_PICTURE_VERSION = 1;
+export const MAP_PICTURE_VERSION = 2;
 
 // The one Cloudflare Images transformation the picture is shown through: the
 // stored PNG re-encoded to WebP or AVIF, whichever the browser accepts. One

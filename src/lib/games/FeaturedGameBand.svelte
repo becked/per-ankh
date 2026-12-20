@@ -3,8 +3,10 @@
 	// The Worker picks it (GET /v1/tournaments/:id/latest-game). Over the band:
 	// the two players with their crests, the winner first, then the round, the
 	// map script, the victory type and the turn count, and the two ways into
-	// the game, laid over the game's map picture. Below them, the game's
-	// momentum chart with a legend naming who is ahead in each colour.
+	// the game. Below them, the game's momentum chart with a legend naming who
+	// is ahead in each colour. The game's map picture lies under all of it, and
+	// the text and the chart each sit in PanelInset's `overArt="light"` box,
+	// so the map shows through them too.
 	// GamesSkeleton.svelte (src/routes/games/) copies its outline, so a change
 	// to it belongs there too.
 	import { resolve } from "$app/paths";
@@ -23,6 +25,7 @@
 		matchSlotNation,
 	} from "$lib/tournament/match-occupant";
 	import { PRIMARY_BTN, SECONDARY_BTN } from "$lib/ui/classes";
+	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import { formatEnum, nationName } from "$lib/utils/formatting";
 
 	let { latest }: { latest: TournamentLatestGame } = $props();
@@ -71,89 +74,90 @@
 	});
 </script>
 
-<section class="mb-4 overflow-hidden rounded-lg bg-surface">
+<section class="relative mb-4 overflow-hidden rounded-lg bg-surface">
+	<!-- The whole map, cropped to the band. -->
+	<img
+		src={gameMapPictureUrl(game.game_id, latest.map_version)}
+		alt=""
+		decoding="async"
+		class="absolute inset-0 h-full w-full object-cover"
+	/>
+
 	<div class="relative px-5 py-4">
-		<!-- The whole map, cropped to the band. The scrim keeps the text on its
-		     left side readable over any terrain. -->
-		<img
-			src={gameMapPictureUrl(game.game_id, latest.map_version)}
-			alt=""
-			decoding="async"
-			class="absolute inset-0 h-full w-full object-cover"
-		/>
-		<div
-			class="absolute inset-0 bg-gradient-to-r from-surface via-surface/80 to-surface/30"
-		></div>
+		<PanelInset overArt="light" class="w-fit">
+			<div class="text-[11px] font-bold uppercase tracking-wide text-tan">
+				Latest tournament game
+			</div>
 
-		<div
-			class="relative text-[11px] font-bold uppercase tracking-wide text-tan"
-		>
-			Latest tournament game
-		</div>
-
-		<div
-			class="relative mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-bold text-gray-200"
-		>
-			{#each sides as s, i (s.side)}
-				{#if i === 1}
-					<span class="text-sm font-semibold text-tan">vs</span>
-				{/if}
-				<span class="flex items-center gap-2">
-					<span class="flex w-5 flex-none">
-						{#if s.nation}
+			<div
+				class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-bold text-gray-200"
+			>
+				{#each sides as s, i (s.side)}
+					{#if i === 1}
+						<span class="text-sm font-semibold text-tan">vs</span>
+					{/if}
+					<span class="flex items-center gap-2">
+						<span class="flex w-5 flex-none">
+							{#if s.nation}
+								<SpriteIcon
+									category="crests"
+									value={s.nation}
+									size={20}
+									alt={nationName(s.nation)}
+								/>
+							{/if}
+						</span>
+						{s.name}
+						{#if s.won}
 							<SpriteIcon
-								category="crests"
-								value={s.nation}
-								size={20}
-								alt={nationName(s.nation)}
+								category="icons"
+								value="ACHIEVEMENT_WIN"
+								size={16}
+								alt="Winner"
 							/>
 						{/if}
 					</span>
-					{s.name}
-					{#if s.won}
-						<SpriteIcon
-							category="icons"
-							value="ACHIEVEMENT_WIN"
-							size={16}
-							alt="Winner"
-						/>
-					{/if}
-				</span>
-			{/each}
-		</div>
+				{/each}
+			</div>
 
-		<div class="relative mt-1 text-sm text-tan">{details.join(" · ")}</div>
+			<div class="mt-1 text-sm text-tan">{details.join(" · ")}</div>
 
-		<div class="relative mt-3 flex flex-wrap gap-2">
-			<a
-				href={resolve("/games/[id]", { id: game.game_id })}
-				class={PRIMARY_BTN}
-			>
-				Open game
-			</a>
-			<a
-				href={resolve("/games/[id]/map", { id: game.game_id })}
-				class={SECONDARY_BTN}
-			>
-				Open map
-			</a>
-		</div>
+			<div class="mt-3 flex flex-wrap gap-2">
+				<a
+					href={resolve("/games/[id]", { id: game.game_id })}
+					class={PRIMARY_BTN}
+				>
+					Open game
+				</a>
+				<a
+					href={resolve("/games/[id]/map", { id: game.game_id })}
+					class={SECONDARY_BTN}
+				>
+					Open map
+				</a>
+			</div>
+		</PanelInset>
 	</div>
 
 	{#if momentum}
-		<div class="bg-surface-deep px-5 pb-3 pt-2">
-			<Chart option={momentumSparklineOption(momentum)} height="96px" />
-			<div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-tan">
-				{#each momentum as side, i (side.player_name)}
-					<span class="flex items-center gap-1.5">
-						<span
-							class="h-2.5 w-2.5 rounded-sm"
-							style:background-color={momentumSideColor(side, i === 0 ? 0 : 1)}
-						></span>
-						{side.player_name} ahead
-					</span>
-				{/each}
-			</div>
+		<div class="relative px-5 pb-3 pt-2">
+			<PanelInset overArt="light">
+				<Chart option={momentumSparklineOption(momentum)} height="96px" />
+				<div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-tan">
+					{#each momentum as side, i (side.player_name)}
+						<span class="flex items-center gap-1.5">
+							<span
+								class="h-2.5 w-2.5 rounded-sm"
+								style:background-color={momentumSideColor(
+									side,
+									i === 0 ? 0 : 1,
+								)}
+							></span>
+							{side.player_name} ahead
+						</span>
+					{/each}
+				</div>
+			</PanelInset>
 		</div>
 	{/if}
 </section>

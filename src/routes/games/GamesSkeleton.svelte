@@ -11,7 +11,7 @@
 -->
 <div class="flex-1 overflow-hidden px-4 pb-8 pt-4">
 	<PageLayout track="full">
-		<div class="mb-4 h-52 rounded-lg bg-surface"></div>
+		<div class="mb-4 h-80 rounded-lg bg-surface"></div>
 		<PanelSkeleton>
 			<div class="mb-3 flex flex-wrap items-center gap-2">
 				<span class="h-8 w-56 rounded bg-surface-raised"></span>

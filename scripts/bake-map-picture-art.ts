@@ -125,14 +125,6 @@ async function main(): Promise<void> {
 		"// Run `npm run bake:map-picture-art` after bake:terrain-3d and bake:improvements.",
 	);
 	lines.push("");
-	lines.push(
-		"// The terrain-3d atlas cell, in world units: what each cut below is a",
-	);
-	lines.push("// scaled copy of, centred on its hex.");
-	lines.push(
-		`export const MAP_PICTURE_WORLD_CELL = { width: ${manifest.cellWidth}, height: ${manifest.cellHeight} } as const;`,
-	);
-	lines.push("");
 	lines.push("// Nation → urban family, from nation-asset-aliases.json.");
 	lines.push(
 		`export const MAP_PICTURE_URBAN_FAMILIES: Readonly<Record<string, string>> = ${JSON.stringify(urbanFamilies)};`,

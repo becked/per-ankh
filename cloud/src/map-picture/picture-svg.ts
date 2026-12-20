@@ -8,8 +8,8 @@
 // borders from $lib/map/territory-outline, both in the map view's world
 // coordinates ($lib/utils/hex), scaled here to picture pixels.
 //
-// The background is transparent, so the hexes' ragged outer edge shows
-// whatever the page puts behind the picture.
+// The picture is cropped inside the hexes' ragged outer edge, so the map
+// reaches all four sides.
 
 import {
 	getCivilizationColor,
@@ -31,13 +31,13 @@ import type { CityInfo } from "../../../src/lib/types/CityInfo";
 import type { MapTile } from "../../../src/lib/types/MapTile";
 import {
 	HEX_H_SPACING,
+	HEX_RADIUS_Y,
 	hexToPixel,
 	tileLookup,
 } from "../../../src/lib/utils/hex";
 import {
 	MAP_PICTURE_ART_SIZES,
 	MAP_PICTURE_URBAN_FAMILIES,
-	MAP_PICTURE_WORLD_CELL,
 	type MapPictureArtSize,
 } from "../generated/map-picture-art";
 
@@ -45,6 +45,10 @@ import {
 // The page crops the picture to its own box, so this is the widest box it is
 // drawn sharp for.
 const MAP_PICTURE_TARGET_WIDTH = 1600;
+
+// Pixels cropped from each side inside the covered part of the map. The art
+// sits on whole pixels, so its edge can fall short of the computed line.
+const EDGE_INSET = 1;
 
 // Border and marker sizes as shares of the hex width, so a map of any size
 // reads the same at its own scale.
@@ -107,17 +111,23 @@ export function buildMapPictureSvg(
 		minY = Math.min(minY, py);
 		maxY = Math.max(maxY, py);
 	}
-	// The picture spans every tile's whole art cell, so the edge tiles' art
-	// is not cut off.
-	const spanX = maxX - minX + MAP_PICTURE_WORLD_CELL.width;
-	const spanY = maxY - minY + MAP_PICTURE_WORLD_CELL.height;
+	// The picture keeps only the part of the map that every row of hexes
+	// covers. Alternate rows sit half a hex apart, so every other row stops
+	// half a hex short at each side, and the top and bottom rows end in
+	// points. Across, the covered part runs between the outermost tile
+	// centres, which is where the short rows' sides fall. Down, it runs from
+	// the top row's upper vertices to the bottom row's lower ones.
+	const left = minX;
+	const top = minY - HEX_RADIUS_Y / 2;
+	const spanX = maxX - minX;
+	const spanY = maxY - minY + HEX_RADIUS_Y;
 	const size = artSizeFor((MAP_PICTURE_TARGET_WIDTH * HEX_H_SPACING) / spanX);
 	const scale = size.hexWidth / HEX_H_SPACING;
-	const width = Math.round(spanX * scale);
-	const height = Math.round(spanY * scale);
+	const width = Math.floor(spanX * scale) - 2 * EDGE_INSET;
+	const height = Math.floor(spanY * scale) - 2 * EDGE_INSET;
 	const toPicture = ([wx, wy]: Point): Point => [
-		(wx - minX + MAP_PICTURE_WORLD_CELL.width / 2) * scale,
-		(wy - minY + MAP_PICTURE_WORLD_CELL.height / 2) * scale,
+		(wx - left) * scale - EDGE_INSET,
+		(wy - top) * scale - EDGE_INSET,
 	];
 
 	// Terrain. Every base under every relief, as the map view's two layers
