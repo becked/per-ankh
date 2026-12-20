@@ -164,7 +164,7 @@
 								tab="guides"
 								class="inline-flex min-w-0 items-center gap-2 text-tan hover:text-orange"
 							>
-								<PlayerAvatar avatarUrl={guide.author.avatar_url} size={20} />
+								<PlayerAvatar avatarUrl={guide.author.avatar_url} size={16} />
 								<span class="truncate">{guide.author.display_name}</span>
 							</ProfileLink>
 							<div class="flex shrink-0 items-center gap-3">
