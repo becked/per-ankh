@@ -113,13 +113,14 @@
 						variant="dark"
 						placeholder=""
 						clearable
-						class="w-56"
+						class="min-w-56 flex-1"
 					/>
 					<Select
 						value={query.nation ?? ""}
 						onChange={(v) => setParam("nation", v)}
 						options={withAll("All nations", NATION_OPTIONS)}
 						ariaLabel="Filter by nation"
+						class="ml-auto"
 					/>
 					<Select
 						value={query.map ?? ""}
@@ -138,7 +139,6 @@
 						onChange={(v) => setParam("sort", v === "date_desc" ? null : v)}
 						options={SORT_OPTIONS}
 						ariaLabel="Sort"
-						class="ml-auto"
 					/>
 				</div>
 

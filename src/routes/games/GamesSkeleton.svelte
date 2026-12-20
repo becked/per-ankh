@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from "$app/state";
 	import PageLayout from "$lib/ui/PageLayout.svelte";
 	import PanelSkeleton from "$lib/ui/PanelSkeleton.svelte";
 </script>
@@ -14,7 +15,11 @@
 		<div class="mb-4 h-80 rounded-lg bg-surface"></div>
 		<PanelSkeleton>
 			<div class="mb-3 flex flex-wrap items-center gap-2">
-				<span class="h-8 w-56 rounded bg-surface-raised"></span>
+				{#if page.data.user}
+					<span class="h-8 w-48 rounded-lg bg-surface-raised"></span>
+				{/if}
+				<span class="h-8 min-w-56 flex-1 rounded bg-surface-raised"></span>
+				<span class="ml-auto h-8 w-28 rounded bg-surface-raised"></span>
 				<span class="h-8 w-28 rounded bg-surface-raised"></span>
 				<span class="h-8 w-28 rounded bg-surface-raised"></span>
 				<span class="h-8 w-28 rounded bg-surface-raised"></span>
