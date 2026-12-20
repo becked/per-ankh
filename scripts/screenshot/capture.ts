@@ -17,7 +17,7 @@ import path from "node:path";
 
 import { getEnv } from "../lib/environments";
 import { info } from "../lib/format";
-import { settle, shoot } from "../lib/page-capture";
+import { contextOptions, settle, shoot } from "../lib/page-capture";
 import type { Breakpoint, OsManifest, OsShot, PageSpec } from "./types";
 
 export const DEFAULT_BASE_URL = getEnv("staging").frontendOrigin;
@@ -68,8 +68,9 @@ const PAGES: PageSpec[] = [
 	},
 ];
 
-// Laptop and mobile at ux-review's own dimensions, so a shot here reads
-// against a local ux-review bundle. Its tablet width (768) is dropped because
+// Laptop and mobile at ux-review's own dimensions, and Mobile as a phone as
+// ux-review captures it, so a shot here reads against a local ux-review
+// bundle. Its tablet width (768) is dropped because
 // it mostly repeats whichever of the two it sits between. Its 1024, 1920 and
 // 2560 widths are not captured here.
 //
@@ -81,7 +82,7 @@ const PAGES: PageSpec[] = [
 // capture, at a deviceScaleFactor this one doesn't vary either.
 const BREAKPOINTS: Breakpoint[] = [
 	{ id: "laptop", label: "Laptop", width: 1440, height: 900 },
-	{ id: "mobile", label: "Mobile", width: 375, height: 812 },
+	{ id: "mobile", label: "Mobile", width: 375, height: 812, phone: true },
 ];
 
 export interface CaptureOpts {
@@ -171,8 +172,7 @@ export async function capture(opts: CaptureOpts): Promise<OsManifest> {
 			// rather than resizing: components that pick a layout at mount don't
 			// re-derive it when the viewport changes under them.
 			const ctx = await browser.newContext({
-				viewport: { width: bp.width, height: bp.height },
-				deviceScaleFactor: 1,
+				...contextOptions(bp),
 				...(accessHeaders ? { extraHTTPHeaders: accessHeaders } : {}),
 			});
 			const page = await ctx.newPage();

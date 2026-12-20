@@ -27,13 +27,14 @@ import type {
 // to read type.
 // Tablet landscape is 1024 wide, where Tailwind's `lg:` variants switch on, so
 // it shows those layouts at their narrowest. Mobile is the iPhone SE and mini
-// width, narrower than the 390 of most recent iPhones.
+// width, narrower than the 390 of most recent iPhones. It is captured as a
+// phone, so it gets the phone layout from the first request.
 // Desktop is 1080p, the most common desktop display. Its pages pass the `wide`
 // container size (tailwind.config.js), so it shows the wide-screen layouts
 // with less room than Wide gives them. Wide is a 27-inch 2560×1440 display at
 // 100% scaling.
 export const BREAKPOINTS: Breakpoint[] = [
-	{ id: "mobile", label: "Mobile", width: 375, height: 812 },
+	{ id: "mobile", label: "Mobile", width: 375, height: 812, phone: true },
 	{ id: "tablet", label: "Tablet", width: 768, height: 1024 },
 	{
 		id: "tablet-landscape",
@@ -54,12 +55,12 @@ interface GameTab {
 }
 
 // Game-detail tabs in nav order, mirroring GAME_TABS in
-// src/lib/game-detail/game-tabs.svelte.ts, which GameDetailView's Tabs.List
-// renders. `label` is the trigger's accessible name (bits-ui Tabs.Trigger emits
-// role="tab"); getByRole matches by accessible name and survives Tailwind
-// churn. The Tabs.List uses flex-wrap, so every trigger stays a clickable
-// role="tab" even at mobile width (no dropdown collapse). "Timeline" is
-// commented out of GAME_TABS ("hidden pending redesign") so it's omitted here.
+// src/lib/game-detail/game-tabs.svelte.ts, which GameDetailView renders.
+// `label` is each tab's accessible name: its trigger's (bits-ui Tabs.Trigger
+// emits role="tab") and, on a phone, its row's and that of the dialog the row
+// opens. getByRole matches by accessible name and survives Tailwind churn.
+// "Timeline" is commented out of GAME_TABS ("hidden pending redesign") so it's
+// omitted here.
 const GAME_TABS: GameTab[] = [
 	{ label: "Overview" },
 	{ label: "Events" },
@@ -182,6 +183,22 @@ function slug(s: string): string {
 		.replace(/^-|-$/g, "");
 }
 
+// What capturing one screen came to: its shot, or why it has none.
+type Outcome = { buf: Buffer } | { error: string };
+
+// Runs one screen's capture and turns a throw into that screen's error. A
+// Playwright timeout would otherwise reject its pass, and with it the run.
+async function attempt<T>(
+	capture: () => Promise<T>,
+): Promise<T | { error: string }> {
+	try {
+		return await capture();
+	} catch (e: unknown) {
+		const msg = e instanceof Error ? e.message : String(e);
+		return { error: `Capture failed: ${msg}` };
+	}
+}
+
 // --- Per-screen capture --------------------------------------------------
 //
 // `id` doubles as the file-stem and the manifest key:
@@ -211,20 +228,22 @@ async function captureSingle(
 ): Promise<CaptureRecord> {
 	const { errorHint, ...rec } = spec;
 	const expectedPath = spec.route.split("?")[0];
-	const resp = await page.goto(`${baseUrl}${spec.route}`, {
-		waitUntil: "load",
+	const outcome = await attempt(async (): Promise<Outcome> => {
+		const resp = await page.goto(`${baseUrl}${spec.route}`, {
+			waitUntil: "load",
+		});
+		const landedPath = new URL(page.url()).pathname;
+		if (!resp || !resp.ok() || landedPath !== expectedPath) {
+			return {
+				error: `${errorHint} (status ${
+					resp ? resp.status() : "none"
+				}, landed ${landedPath})`,
+			};
+		}
+		await settle(page);
+		return { buf: await shootFullLength(page) };
 	});
-	const landedPath = new URL(page.url()).pathname;
-	if (!resp || !resp.ok() || landedPath !== expectedPath) {
-		return {
-			...rec,
-			error: `${errorHint} (status ${
-				resp ? resp.status() : "none"
-			}, landed ${landedPath})`,
-		};
-	}
-	await settle(page);
-	return { ...rec, buf: await shootFullLength(page) };
+	return { ...rec, ...outcome };
 }
 
 // Home, with one or more of its feeds stubbed empty. Yields one record.
@@ -253,108 +272,149 @@ async function captureHomeCold(
 		state: authState,
 	};
 
-	// Any route but / — clicking the wordmark while already home is a no-op,
-	// and the load would never re-run. Game detail renders in both passes.
-	await page.goto(`${baseUrl}/games/${ids.gameId}`, { waitUntil: "load" });
-	// Settle before clicking: `load` fires before SvelteKit has hydrated, and a
-	// click on an unhydrated link is a native document navigation — which
-	// server-renders / and runs the load out of the browser's reach, so the
-	// stubs below never apply and the shot is a duplicate of warm home.
-	await settle(page);
-
-	const patterns = Object.keys(coldState.stubs);
-	for (const pattern of patterns) {
-		const body = coldState.stubs[pattern];
-		await page.route(pattern, (route) =>
-			route.fulfill({
-				status: 200,
-				contentType: "application/json",
-				// The client calls the Worker cross-origin with
-				// `credentials: "include"` (api-cloud's request()), so a fulfilled
-				// response still has to clear CORS — and a credentialed request
-				// rejects a wildcard origin, so echo the one that was sent.
-				headers: {
-					"access-control-allow-origin":
-						route.request().headers()["origin"] ?? baseUrl,
-					"access-control-allow-credentials": "true",
-				},
-				body: JSON.stringify(body),
-			}),
-		);
-	}
-
-	try {
-		const wordmark = page.getByRole("link", { name: "Per Ankh — home" });
-		if ((await wordmark.count()) === 0) {
-			return {
-				...spec,
-				error: "Header wordmark not found — can't reach / client-side.",
-			};
-		}
-		await wordmark.first().click();
-		await page.waitForURL((u) => u.pathname === "/", { timeout: 10_000 });
+	const outcome = await attempt(async (): Promise<Outcome> => {
+		// Any route but / — clicking the wordmark while already home is a no-op,
+		// and the load would never re-run. Game detail renders in both passes.
+		await page.goto(`${baseUrl}/games/${ids.gameId}`, { waitUntil: "load" });
+		// Settle before clicking: `load` fires before SvelteKit has hydrated, and
+		// a click on an unhydrated link is a native document navigation — which
+		// server-renders / and runs the load out of the browser's reach, so the
+		// stubs below never apply and the shot is a duplicate of warm home.
 		await settle(page);
-		return { ...spec, buf: await shootFullLength(page) };
-	} catch (e: unknown) {
-		const msg = e instanceof Error ? e.message : String(e);
-		return { ...spec, error: `Cold-state capture failed: ${msg}` };
+
+		const patterns = Object.keys(coldState.stubs);
+		for (const pattern of patterns) {
+			const body = coldState.stubs[pattern];
+			await page.route(pattern, (route) =>
+				route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					// The client calls the Worker cross-origin with
+					// `credentials: "include"` (api-cloud's request()), so a
+					// fulfilled response still has to clear CORS — and a
+					// credentialed request rejects a wildcard origin, so echo the
+					// one that was sent.
+					headers: {
+						"access-control-allow-origin":
+							route.request().headers()["origin"] ?? baseUrl,
+						"access-control-allow-credentials": "true",
+					},
+					body: JSON.stringify(body),
+				}),
+			);
+		}
+
+		try {
+			const wordmark = page.getByRole("link", { name: "Per Ankh — home" });
+			if ((await wordmark.count()) === 0) {
+				return {
+					error: "Header wordmark not found — can't reach / client-side.",
+				};
+			}
+			await wordmark.first().click();
+			await page.waitForURL((u) => u.pathname === "/", { timeout: 10_000 });
+			await settle(page);
+			return { buf: await shootFullLength(page) };
+		} finally {
+			// Handlers are per-page and this page is reused by the next capture.
+			for (const pattern of patterns) await page.unroute(pattern);
+		}
+	});
+	return { ...spec, ...outcome };
+}
+
+// One tab of a tab bar, selected by its trigger and shot.
+async function shootTab(page: Page, label: string): Promise<Outcome> {
+	const tab = page.getByRole("tab", { name: label, exact: true });
+	if ((await tab.count()) === 0) return { error: "Tab not found" };
+	await tab.click();
+	await settle(page);
+	return { buf: await shootFullLength(page) };
+}
+
+// One game tab on a phone, where the analysis view lists the tabs in place of
+// the tab bar. A row opens its tab full screen, in a dialog named for it. The
+// tab is shot there, and the dialog's Back button closes it for the next row.
+async function shootPhoneTab(page: Page, label: string): Promise<Outcome> {
+	const row = page
+		.getByRole("navigation", { name: "Analysis" })
+		.getByRole("button", { name: label, exact: true });
+	if ((await row.count()) === 0) return { error: "Tab not found" };
+	await row.click();
+	const dialog = page.getByRole("dialog", { name: label, exact: true });
+	try {
+		await dialog.waitFor({ state: "visible", timeout: 10_000 });
+		await settle(page);
+		const buf = await shootFullLength(page);
+		await dialog.getByRole("button", { name: "Back", exact: true }).click();
+		await dialog.waitFor({ state: "hidden", timeout: 10_000 });
+		return { buf };
 	} finally {
-		// Handlers are per-page and this page is reused by the next capture.
-		for (const pattern of patterns) await page.unroute(pattern);
+		// A dialog a failed step leaves open covers the list, and every later
+		// row's click would wait out its timeout. The row opened it as a
+		// history entry, so the browser's Back closes it.
+		const open = page.getByRole("dialog");
+		if ((await open.count()) > 0) {
+			await page.goBack();
+			await open.waitFor({ state: "hidden", timeout: 10_000 });
+		}
 	}
 }
 
-// Game detail — click through every tab. Yields one record per tab present.
+// Game detail — open every tab. Yields one record per tab present, and on a
+// phone one more for the recap the tabs are listed under.
 async function captureGameDetail(
 	page: Page,
 	baseUrl: string,
 	pass: Pass,
 	gameId: string,
 	state: string,
+	phone: boolean,
 ): Promise<CaptureRecord[]> {
 	const route = `/games/${gameId}`;
 	const base = { pass, page: "game-detail" as const, route, state };
-	const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: "load" });
-	const tabsAppeared = await page
-		.getByRole("tab", { name: "Overview" })
-		.waitFor({ state: "visible", timeout: 10_000 })
-		.then(() => true)
-		.catch(() => false);
+	const whole = {
+		...base,
+		id: `${pass}__game-detail`,
+		tab: null,
+		title: "Game detail",
+	};
+	const tabs = phone
+		? page.getByRole("navigation", { name: "Analysis" })
+		: page.getByRole("tab", { name: "Overview" });
+	const unavailable = await attempt(async () => {
+		const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: "load" });
+		const tabsAppeared = await tabs
+			.waitFor({ state: "visible", timeout: 10_000 })
+			.then(() => true)
+			.catch(() => false);
+		return !resp || !resp.ok() || !tabsAppeared
+			? { error: "Tabs never appeared — game may be private or missing." }
+			: null;
+	});
+	if (unavailable) return [{ ...whole, ...unavailable }];
 
-	if (!resp || !resp.ok() || !tabsAppeared) {
-		return [
-			{
-				...base,
-				id: `${pass}__game-detail`,
-				tab: null,
-				title: "Game detail",
-				error: "Tabs never appeared — game may be private or missing.",
-			},
-		];
-	}
-
+	// A click does nothing until the page has hydrated.
+	await settle(page);
 	const recs: CaptureRecord[] = [];
+	// No tab's shot shows a phone's recap: each tab opens over it.
+	if (phone) {
+		recs.push({
+			...whole,
+			...(await attempt(async (): Promise<Outcome> => ({
+				buf: await shootFullLength(page),
+			}))),
+		});
+	}
 	for (const { label } of GAME_TABS) {
-		const id = `${pass}__game-detail__${slug(label)}`;
-		const tab = page.getByRole("tab", { name: label, exact: true });
-		if ((await tab.count()) === 0) {
-			recs.push({
-				...base,
-				id,
-				tab: label,
-				title: label,
-				error: "Tab not found",
-			});
-			continue;
-		}
-		await tab.click();
-		await settle(page);
 		recs.push({
 			...base,
-			id,
+			id: `${pass}__game-detail__${slug(label)}`,
 			tab: label,
 			title: label,
-			buf: await shootFullLength(page),
+			...(await attempt(() =>
+				phone ? shootPhoneTab(page, label) : shootTab(page, label),
+			)),
 		});
 	}
 	return recs;
@@ -431,6 +491,27 @@ async function captureGuidePage(
 	});
 }
 
+// The players board, one shot, in both passes. It opens on the current
+// season. The signed-in viewer also gets their own card above the board, and
+// their row marked when they are on it.
+async function capturePlayers(
+	page: Page,
+	baseUrl: string,
+	pass: Pass,
+	state: string,
+): Promise<CaptureRecord> {
+	return captureSingle(page, baseUrl, {
+		id: `${pass}__players`,
+		pass,
+		page: "players",
+		tab: null,
+		title: "Players",
+		route: "/players",
+		state,
+		errorHint: "Players failed",
+	});
+}
+
 // User profile — URL-driven tabs (?tab=…). Yields one record per tab.
 async function captureUserProfile(
 	page: Page,
@@ -443,39 +524,38 @@ async function captureUserProfile(
 	const base = { pass, page: "user-profile" as const, state };
 	const recs: CaptureRecord[] = [];
 	for (const { label, param, optional } of USER_TABS) {
-		const id = `${pass}__user-profile__${param}`;
 		const url = `${route}?tab=${param}`;
-		const resp = await page.goto(`${baseUrl}${url}`, { waitUntil: "load" });
-		const ready = await page
-			.getByRole("tab", { name: "Overview" })
-			.waitFor({ state: "visible", timeout: 10_000 })
-			.then(() => true)
-			.catch(() => false);
-		if (ready && optional) {
-			const trigger = page.getByRole("tab", { name: label, exact: true });
-			if ((await trigger.count()) === 0) continue;
-		}
-		if (!resp || !resp.ok() || !ready) {
+		// Null when the profile lacks this optional tab.
+		const outcome = await attempt(async (): Promise<Outcome | null> => {
+			const resp = await page.goto(`${baseUrl}${url}`, { waitUntil: "load" });
+			const ready = await page
+				.getByRole("tab", { name: "Overview" })
+				.waitFor({ state: "visible", timeout: 10_000 })
+				.then(() => true)
+				.catch(() => false);
+			if (ready && optional) {
+				const trigger = page.getByRole("tab", { name: label, exact: true });
+				if ((await trigger.count()) === 0) return null;
+			}
+			if (!resp || !resp.ok() || !ready) {
+				return {
+					error:
+						"Profile tabs never appeared — page may have answered with the sign-in card.",
+				};
+			}
+			await settle(page);
+			return { buf: await shootFullLength(page) };
+		});
+		if (outcome) {
 			recs.push({
 				...base,
-				id,
+				id: `${pass}__user-profile__${param}`,
 				tab: label,
 				route: url,
 				title: label,
-				error:
-					"Profile tabs never appeared — page may have answered with the sign-in card.",
+				...outcome,
 			});
-			continue;
 		}
-		await settle(page);
-		recs.push({
-			...base,
-			id,
-			tab: label,
-			route: url,
-			title: label,
-			buf: await shootFullLength(page),
-		});
 	}
 	return recs;
 }
@@ -493,41 +573,42 @@ async function captureTournament(
 	const base = { pass, page: "tournament-detail" as const, state };
 	const recs: CaptureRecord[] = [];
 	for (const { label, path, optional } of TOURNAMENT_VIEWS) {
-		const id = `${pass}__tournament-detail__${slug(label)}`;
 		const route = `/tournaments/${tournamentSlug}${path}`;
-		const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: "load" });
-		const landedPath = new URL(page.url()).pathname;
-		const views = page.getByRole("navigation", { name: "Tournament views" });
-		const ready = await views
-			.waitFor({ state: "visible", timeout: 10_000 })
-			.then(() => true)
-			.catch(() => false);
-		if (ready && optional) {
-			const link = views.getByRole("link", { name: label, exact: true });
-			if ((await link.count()) === 0) continue;
-		}
-		if (!resp || !resp.ok() || !ready || landedPath !== route.split("?")[0]) {
+		// Null when the tournament lacks this optional view.
+		const outcome = await attempt(async (): Promise<Outcome | null> => {
+			const resp = await page.goto(`${baseUrl}${route}`, {
+				waitUntil: "load",
+			});
+			const landedPath = new URL(page.url()).pathname;
+			const views = page.getByRole("navigation", { name: "Tournament views" });
+			const ready = await views
+				.waitFor({ state: "visible", timeout: 10_000 })
+				.then(() => true)
+				.catch(() => false);
+			if (ready && optional) {
+				const link = views.getByRole("link", { name: label, exact: true });
+				if ((await link.count()) === 0) return null;
+			}
+			if (!resp || !resp.ok() || !ready || landedPath !== route.split("?")[0]) {
+				return {
+					error: `Tournament ${label} unavailable (beta gate or missing) (status ${
+						resp ? resp.status() : "none"
+					}, landed ${landedPath})`,
+				};
+			}
+			await settle(page);
+			return { buf: await shootFullLength(page) };
+		});
+		if (outcome) {
 			recs.push({
 				...base,
-				id,
+				id: `${pass}__tournament-detail__${slug(label)}`,
 				tab: label,
 				route,
 				title: label,
-				error: `Tournament ${label} unavailable (beta gate or missing) (status ${
-					resp ? resp.status() : "none"
-				}, landed ${landedPath})`,
+				...outcome,
 			});
-			continue;
 		}
-		await settle(page);
-		recs.push({
-			...base,
-			id,
-			tab: label,
-			route,
-			title: label,
-			buf: await shootFullLength(page),
-		});
 	}
 	return recs;
 }
@@ -543,44 +624,37 @@ async function captureAdmin(
 ): Promise<CaptureRecord[]> {
 	const route = "/admin";
 	const base = { pass, page: "admin" as const, route, state: "admin" };
-	const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: "load" });
-	const landedPath = new URL(page.url()).pathname;
-	if (!resp || !resp.ok() || landedPath !== route) {
+	const unavailable = await attempt(async () => {
+		const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: "load" });
+		const landedPath = new URL(page.url()).pathname;
+		return !resp || !resp.ok() || landedPath !== route
+			? {
+					error:
+						"Admin page unavailable — auth user is not the local admin " +
+						`(status ${resp ? resp.status() : "none"}, landed ${landedPath})`,
+				}
+			: null;
+	});
+	if (unavailable) {
 		return [
 			{
 				...base,
 				id: `${pass}__admin`,
 				tab: null,
 				title: "Admin",
-				error:
-					"Admin page unavailable — auth user is not the local admin " +
-					`(status ${resp ? resp.status() : "none"}, landed ${landedPath})`,
+				...unavailable,
 			},
 		];
 	}
 
 	const recs: CaptureRecord[] = [];
 	for (const label of ADMIN_TABS) {
-		const id = `${pass}__admin__${slug(label)}`;
-		const tab = page.getByRole("tab", { name: label, exact: true });
-		if ((await tab.count()) === 0) {
-			recs.push({
-				...base,
-				id,
-				tab: label,
-				title: label,
-				error: "Tab not found",
-			});
-			continue;
-		}
-		await tab.click();
-		await settle(page);
 		recs.push({
 			...base,
-			id,
+			id: `${pass}__admin__${slug(label)}`,
 			tab: label,
 			title: label,
-			buf: await shootFullLength(page),
+			...(await attempt(() => shootTab(page, label))),
 		});
 	}
 	return recs;
@@ -622,11 +696,14 @@ function inScope(only: PageKey | null, page: PageKey): boolean {
 
 // Run the anonymous pass at the current viewport. Returns records. `only`
 // scopes the pass to one page; a page this pass doesn't walk yields nothing.
+// `phone` is the breakpoint's, since game detail lays its tabs out
+// differently on a phone.
 export async function captureAnon(
 	page: Page,
 	baseUrl: string,
 	ids: ReviewIds,
 	only: PageKey | null,
+	phone: boolean,
 ): Promise<CaptureRecord[]> {
 	const recs: CaptureRecord[] = [];
 	if (inScope(only, "home")) {
@@ -656,6 +733,7 @@ export async function captureAnon(
 				"anon",
 				ids.gameId,
 				"visitor",
+				phone,
 			)),
 		);
 	}
@@ -691,6 +769,9 @@ export async function captureAnon(
 			await captureGuidePage(page, baseUrl, "anon", ids.guideSlug, "visitor"),
 		);
 	}
+	if (inScope(only, "players")) {
+		recs.push(await capturePlayers(page, baseUrl, "anon", "visitor"));
+	}
 	return recs;
 }
 
@@ -711,12 +792,13 @@ export interface AuthOpts {
 }
 
 // Run the signed-in pass at the current viewport. Returns records. `only`
-// scopes it the way it scopes captureAnon.
+// and `phone` are as for captureAnon.
 export async function captureAuth(
 	page: Page,
 	baseUrl: string,
 	ids: ReviewIds,
 	only: PageKey | null,
+	phone: boolean,
 	opts: AuthOpts,
 ): Promise<CaptureRecord[]> {
 	const recs: CaptureRecord[] = [];
@@ -779,6 +861,7 @@ export async function captureAuth(
 				"auth",
 				ids.gameId,
 				opts.ownsGame ? "owner" : "signed in",
+				phone,
 			)),
 		);
 	}
@@ -884,6 +967,9 @@ export async function captureAuth(
 				errorHint: "Explore failed — session may not have been picked up",
 			}),
 		);
+	}
+	if (inScope(only, "players")) {
+		recs.push(await capturePlayers(page, baseUrl, "auth", "signed in"));
 	}
 	if (inScope(only, "tournaments")) {
 		recs.push(

@@ -4,15 +4,37 @@
 // in each command.
 
 import sharp from "sharp";
-import type { Page } from "playwright";
+import { devices, type BrowserContextOptions, type Page } from "playwright";
 
 // A viewport a capture pass is replayed at. `id` is the filename suffix and
-// the manifest key; `label` is what a viewer shows.
+// the manifest key; `label` is what a viewer shows. `phone` marks a phone's
+// viewport, whose browser context (contextOptions) adds PHONE_CONTEXT.
 export interface Breakpoint {
 	id: string;
 	label: string;
 	width: number;
 	height: number;
+	phone?: boolean;
+}
+
+// What a phone's browser context adds to its viewport. The server picks the
+// phone layout from the User-Agent (src/lib/ui/phone-request.ts). Without a
+// phone's, it renders the desktop layout and the client swaps in the phone
+// layout on hydration, under a capture that has already started. The
+// User-Agent is Chrome on Android's, because the browser is Chromium.
+const PHONE_CONTEXT: BrowserContextOptions = {
+	userAgent: devices["Pixel 7"].userAgent,
+	isMobile: true,
+	hasTouch: true,
+};
+
+// The options of the browser context a capture at `bp` runs in.
+export function contextOptions(bp: Breakpoint): BrowserContextOptions {
+	return {
+		viewport: { width: bp.width, height: bp.height },
+		deviceScaleFactor: 1,
+		...(bp.phone ? PHONE_CONTEXT : {}),
+	};
 }
 
 const JPEG_QUALITY = 72;
@@ -84,10 +106,16 @@ const MAX_GROW_ROUNDS = 3;
 // alone can't pick it: a table wrapper that scrolls sideways also computes
 // `overflow-y: auto`, and inside the slot it can be taller than the slot's
 // visible box. A view with no scroller, such as the map, has nothing to grow
-// and keeps its one-viewport shot.
+// and keeps its one-viewport shot. An open modal dialog covers the page, such
+// as a game tab a phone opens full screen, so the slot is then looked for
+// inside the dialog.
 async function slotOverflow(page: Page): Promise<number> {
 	return page.evaluate(() => {
-		const scrollers = [...document.querySelectorAll("*")].filter((el) => {
+		const modal = [...document.querySelectorAll('[aria-modal="true"]')]
+			.filter((el) => el.checkVisibility())
+			.at(-1);
+		const root = modal ?? document;
+		const scrollers = [...root.querySelectorAll("*")].filter((el) => {
 			const { overflowY } = getComputedStyle(el);
 			return overflowY === "auto" || overflowY === "scroll";
 		});

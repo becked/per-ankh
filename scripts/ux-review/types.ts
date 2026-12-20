@@ -31,6 +31,7 @@ export type PageKey =
 	| "challenge"
 	| "stats"
 	| "stats-explore"
+	| "players"
 	| "tournaments"
 	| "tournament-detail"
 	| "tournament-guide"
