@@ -79,7 +79,7 @@
 			{
 				label: "Games",
 				href: gamesHref,
-				current: routeId === "/games",
+				current: isWithin(routeId, "/games"),
 			},
 			{
 				label: "Players",
