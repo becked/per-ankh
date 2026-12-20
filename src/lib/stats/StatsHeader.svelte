@@ -8,11 +8,10 @@
 	// (`full`): "Global Stats" jumped between the tabs the last time the two
 	// widths differed, because the title takes its left edge from the track.
 	//
-	// The tabs sit centred on a row of their own, the same shape and the same
-	// wrapper as the game views in GameHeader: SegmentedNav is a grid of equal
-	// columns, so without `w-fit` it would stretch the full row. The wrapper is
-	// `mx-auto` on the same track on every view, so the centre line is the same
-	// and the pill doesn't move either.
+	// The tabs sit centred on a row of their own. SegmentedNav is a grid of
+	// equal columns, so without `w-fit` it would stretch the full row. The
+	// wrapper is `mx-auto` on the same track on every view, so the centre
+	// line is the same and the pill doesn't move either.
 	//
 	// Matched on `page.route.id`, NOT on `page.url.pathname`: during SSR
 	// `resolve()` returns a path relative to the page being rendered, so a

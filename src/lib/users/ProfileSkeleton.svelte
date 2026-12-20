@@ -37,7 +37,7 @@
 			<div class="flex items-center gap-3">
 				<span class="h-10 w-10 rounded-full border-2 border-black bg-surface"
 				></span>
-				<span class="h-5 w-40 rounded bg-surface"></span>
+				<span class="h-5 w-32 rounded bg-surface"></span>
 			</div>
 			<div class="flex flex-wrap gap-2">
 				{#each Array.from({ length: 4 }, (_, i) => i) as i (i)}

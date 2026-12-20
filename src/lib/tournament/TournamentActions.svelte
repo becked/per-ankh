@@ -19,8 +19,8 @@
 		tournament: TournamentDetail;
 		// Opens the tournament guide (threaded to the links menu).
 		onGuide: () => void;
-		// The active clock. Omitted on surfaces with no schedule to switch (e.g. a
-		// setup-phase overview page), where the UTC/local toggle is hidden. It gates
+		// The active clock. Omitted where the caller hides the UTC/local toggle,
+		// such as a setup-phase overview page. The caller owns the rule. It gates
 		// that toggle alone — the face toggle beside it has its own flag.
 		zone?: ScheduleZone;
 		// Flip handler; the caller persists the choice app-wide (setClockZone).

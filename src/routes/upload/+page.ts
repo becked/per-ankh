@@ -12,12 +12,11 @@ import type { PageLoad } from "./$types";
 
 // The page has three modes, chosen by the query string: a plain upload, a
 // tournament match save (?tournament_match_id&return_slug), and a challenge
-// run (?challenge_id&return_number). Each names itself differently and hangs
-// off a different parent.
+// run (?challenge_id&return_number). Each names itself differently.
 export type UploadMode = "plain" | "tournament" | "challenge";
 
-// Each mode names itself in three places — the tab title, the page heading,
-// and the trail's leaf — so the word is chosen once, here.
+// Each mode names itself in more than one place, such as the tab title and
+// the page heading, so the word is chosen once, here.
 const MODE_COPY: Record<UploadMode, { heading: string; description: string }> =
 	{
 		plain: {
@@ -34,9 +33,9 @@ const MODE_COPY: Record<UploadMode, { heading: string; description: string }> =
 		},
 	};
 
-// Context resolution lives in the load rather than in `onMount` so the title
-// and the breadcrumb are right on the first paint — resolved later they flip
-// under the reader once the fetch lands.
+// Context resolution lives in the load rather than in `onMount` so the page
+// is right on the first paint — resolved later it would change under the
+// reader once the fetch lands.
 export const load: PageLoad = async ({ url, fetch, parent }) => {
 	// Session-gated like the other upload-shaped pages (/challenges/new), and
 	// first, so a signed-out visitor spends none of the reads below. Sign-in
@@ -74,8 +73,7 @@ export const load: PageLoad = async ({ url, fetch, parent }) => {
 			: "plain";
 
 	// Challenge mode needs the rules up front — without them the modal can't
-	// score the save, so this one is a hard requirement; the title carries the
-	// trail's middle crumb.
+	// score the save, so this one is a hard requirement.
 	let challenge: {
 		challenge_id: string;
 		number: number;
@@ -110,40 +108,34 @@ export const load: PageLoad = async ({ url, fetch, parent }) => {
 		}
 	}
 
-	// The tournament's name is the trail's middle crumb; in observer mode the
-	// match + standings also label the mapping picker ("Slot A (becked) played
-	// as: …"). Neither is load-bearing for the upload itself — the return path
-	// comes from the slug in the URL and the worker validates the mapping — so
-	// a failure here degrades the trail to a generic label and the picker to
-	// "Slot A / Slot B" rather than blocking the page.
-	let tournamentName: string | null = null;
+	// In observer mode the match + standings label the mapping picker ("Slot A
+	// (becked) played as: …"). They aren't load-bearing for the upload itself
+	// — the return path comes from the slug in the URL and the worker
+	// validates the mapping — so a failure here degrades the picker to
+	// "Slot A / Slot B" rather than blocking the page. Outside observer mode
+	// the page needs nothing from the tournament.
 	let slotALabel: string | null = null;
 	let slotBLabel: string | null = null;
 	let tournamentError: string | null = null;
-	if (tournamentMatchId && returnSlug) {
+	if (tournamentMatchId && returnSlug && observerMode) {
 		// One read, the page read the tournament layout makes (issue #364). Its
-		// match list is the whole tournament's, so observer mode finds the match
-		// there rather than reading it apart, and its standings and bracket label
-		// the sides. The bracket is what names a championship match's sides:
+		// match list is the whole tournament's, so the match is found there
+		// rather than read apart, and its standings and bracket label the
+		// sides. The bracket is what names a championship match's sides:
 		// standings list Swiss slots only. A match the list lacks belongs to
 		// another tournament or none — the case the match read answered with a
-		// 404 — and keeps the trail's name.
+		// 404.
 		try {
 			const page = await cloudApi.getTournamentPage(returnSlug, { fetch });
-			tournamentName = page.tournament.name;
-			if (observerMode) {
-				const match = page.matches.find(
-					(m) => m.match_id === tournamentMatchId,
-				);
-				if (!match) {
-					tournamentError = "Match not found";
-				} else {
-					const labelById = buildSlotMaps(page.standings, page.bracket).labels;
-					slotALabel = labelById[match.slot_a_id] ?? "Slot A";
-					slotBLabel = match.slot_b_id
-						? (labelById[match.slot_b_id] ?? "Slot B")
-						: "BYE";
-				}
+			const match = page.matches.find((m) => m.match_id === tournamentMatchId);
+			if (!match) {
+				tournamentError = "Match not found";
+			} else {
+				const labelById = buildSlotMaps(page.standings, page.bracket).labels;
+				slotALabel = labelById[match.slot_a_id] ?? "Slot A";
+				slotBLabel = match.slot_b_id
+					? (labelById[match.slot_b_id] ?? "Slot B")
+					: "BYE";
 			}
 		} catch (err) {
 			tournamentError =
@@ -153,17 +145,14 @@ export const load: PageLoad = async ({ url, fetch, parent }) => {
 
 	const { heading, description } = MODE_COPY[mode];
 	return {
-		mode,
 		heading,
 		tournamentMatchId,
 		returnSlug,
-		tournamentName,
 		observerMode,
 		slotALabel,
 		slotBLabel,
 		tournamentError,
 		challenge,
-		challengeNumber: returnNumber,
 		challengeError,
 		fromPath,
 		meta: { title: `${heading} - Per-Ankh`, description },

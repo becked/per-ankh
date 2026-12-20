@@ -11,10 +11,8 @@
 
 	import { Tabs } from "bits-ui";
 	import { goto } from "$app/navigation";
-	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import { cloudApi } from "$lib/api-cloud";
-	import Breadcrumb, { type Crumb } from "$lib/Breadcrumb.svelte";
 	import { syncMyFeatured } from "$lib/featured-videos.svelte";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import UserTournamentsTab from "$lib/tournament/UserTournamentsTab.svelte";
@@ -31,7 +29,11 @@
 	import { nationName } from "$lib/utils/formatting";
 	import { pendingUrlOnThisPath } from "$lib/utils/pending-url";
 	import type { ProfilePageData } from "$lib/users/profile-load";
-	import { TAB_BAR_CLASS, TAB_TRIGGER_CLASS } from "$lib/ui/classes";
+	import {
+		PAGE_TITLE_CLASS,
+		TAB_BAR_CLASS,
+		TAB_TRIGGER_CLASS,
+	} from "$lib/ui/classes";
 	import PageLayout from "$lib/ui/PageLayout.svelte";
 
 	let { data }: { data: ProfilePageData } = $props();
@@ -65,13 +67,6 @@
 		return () => cloudApi.getUserRecords(userId, { scope });
 	});
 	const nationOptions = $derived(data.bundle.nations.map((n) => n.nation));
-
-	// Canonical trail: Home › this user. The avatar stays alongside as
-	// profile identity; the breadcrumb leaf is the display name.
-	const crumbs: Crumb[] = $derived([
-		{ label: "Home", href: resolve("/") },
-		{ label: profile.display_name },
-	]);
 
 	// Profile-card stats — always over every save except challenge runs (from the
 	// profile endpoint), independent of the page's scope selector.
@@ -163,7 +158,7 @@
 							height="40"
 							class="h-10 w-10 rounded-full border-2 border-black"
 						/>
-						<Breadcrumb {crumbs} class="min-w-0" />
+						<h1 class="min-w-0 {PAGE_TITLE_CLASS}">{profile.display_name}</h1>
 					</div>
 
 					<div class="flex flex-wrap gap-2">

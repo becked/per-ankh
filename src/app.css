@@ -474,8 +474,8 @@ body {
  * are overflow: hidden, and a route scrolls an inner div), which clips a
  * printout to its first page. So every element on the way down to
  * .guide-print gives up its height, scrolling and frame, and every element
- * beside that path is hidden: the header, the breadcrumb, the editor's title
- * row and toolbar, and the dialog and toast hosts.
+ * beside that path is hidden, such as the header, the editor's title row
+ * and toolbar, and the dialog and toast hosts.
  *
  * The page prints dark on light whatever the app's palette, because browsers
  * drop backgrounds by default and would leave the app's light text on white
