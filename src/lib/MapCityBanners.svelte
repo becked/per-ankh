@@ -29,7 +29,7 @@
 
 	// How far above the tile centre the banner's foot sits, in WORLD units, so
 	// it holds the same place at every zoom. This is the tile's own hex top
-	// vertex — SpriteMap's HEX_RADIUS_Y, HEX_V_SPACING / 1.5 — so the frame
+	// vertex — HEX_RADIUS_Y in $lib/utils/hex, HEX_V_SPACING / 1.5 — so the frame
 	// never floats past the hex it names. The atlas cell is 167 units tall
 	// against a 122-unit row pitch, so the earlier 95 put the foot above the
 	// vertex and into the neighbouring row, which is what made the centre tile

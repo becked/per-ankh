@@ -27,7 +27,27 @@
 		familyForOwner,
 		tribeCrestKey,
 	} from "$lib/game-detail/helpers";
-	import { hexNeighbors, tileLookup, type TileLookup } from "$lib/utils/hex";
+	import {
+		HEX_RADIUS_X,
+		HEX_RADIUS_Y,
+		hexNeighbors,
+		hexPolygon,
+		hexToPixel,
+		tileLookup,
+	} from "$lib/utils/hex";
+	import {
+		BORDER_SMOOTH_ITERATIONS,
+		buildTerritoryOutline,
+		chaikinSmoothClosed,
+		tileVertexMap,
+		vertexKey,
+	} from "$lib/map/territory-outline";
+	import {
+		cityFounderNations,
+		renderNationFor,
+		terrainBaseKey,
+		terrainReliefKey,
+	} from "$lib/map/terrain-art";
 	import { gameRandomNext } from "$lib/utils/game-random";
 	import { circularPng } from "$lib/utils/circular-image";
 	import MapTooltip from "$lib/MapTooltip.svelte";
@@ -44,24 +64,6 @@
 		type ViewState,
 	} from "$lib/game-detail/map-chrome";
 	import { cityName } from "$lib/utils/formatting";
-
-	// Hex geometry from atlas reference (pointy-top, matching sprite masks).
-	// Atlases are pre-baked by scripts/bake-terrain-3d.ts (terrain),
-	// scripts/bake-improvements.ts (urban), and scripts/bake-resources.ts:
-	// hex-clip + cover-fit happen at build time. The runtime feeds each baked
-	// atlas straight to deck.gl IconLayer, which samples it as-is. The
-	// dimensions also drive the political borders' edge segments.
-	//
-	// Aspect tracks the game's on-screen hex: pointy-top R = 5 world units
-	// (8.66 × 10) viewed at the camera's fixed 45° pitch → 8.66 × 7.07
-	// pixel-projected, aspect 1.225. Pinacotheca renders at the same tilt,
-	// so cell hex matches its image hex up to a uniform scale.
-	const HEX_H_SPACING = 199;
-	const HEX_V_SPACING = 122;
-	// Elliptical hex radii derived from grid spacing so polygons tessellate
-	// exactly: H_SPACING = 2 * apothem = R_X * sqrt(3); V_SPACING = 1.5 * R_Y.
-	const HEX_RADIUS_X = HEX_H_SPACING / Math.sqrt(3);
-	const HEX_RADIUS_Y = HEX_V_SPACING / 1.5;
 
 	// A unit marker's plate, in WORLD units, so it holds the same share of its
 	// hex at every zoom. The painted art draws at one fixed width rather than
@@ -144,23 +146,6 @@
 		return aliases.get(owner)?.capital ?? null;
 	}
 
-	// The nation whose architecture a tile renders in. The game styles a city by
-	// its FOUNDING nation regardless of later captures — and keeps that style
-	// even while the city is unowned mid-capture (owner_nation === null on every
-	// tile). So resolve the founder nation for the tile's city; fall back to the
-	// tile's current owner when the founder is unknown (pre-2.6.0 blob with no
-	// first_owner_player_xml_id, which leaves founderByCity empty).
-	function renderNationFor(
-		tile: MapTile,
-		founderByCity: Map<string, string | null>,
-	): string | null {
-		if (tile.owner_city) {
-			const founder = founderByCity.get(tile.owner_city);
-			if (founder) return founder;
-		}
-		return tile.owner_nation;
-	}
-
 	// Returns the urban family whose composite atlas covers (tile.improvement,
 	// owner_nation), or null. Used both to filter tiles into per-family
 	// composite IconLayers AND to decide whether the urban-empty / base /
@@ -204,104 +189,6 @@
 		if (!cf) return null;
 		const key = `CAPITAL_${cf}`;
 		return baseManifest.sprites[key] ? key : null;
-	}
-
-	// Resolve a tile to its packed terrain-3d sprite keys. Two layers stack
-	// per tile: a FLAT base that fills per-ankh's hex extent edge-to-edge, and
-	// (only on HILL/MOUNTAIN/VOLCANO) a relief sprite drawn on top.
-	//
-	// Why two layers: pinacotheca's HILL/MOUNTAIN/VOLCANO renders include
-	// spire/peak content that legitimately extends past the hex bbox (e.g.
-	// MOUNTAIN's groundHex is only 81% × 85% of source image). Cover-fit
-	// shrinks the hex base into the cell to fit the full image, leaving a
-	// visible canvas-color ring around relief tiles. Mirroring the URBAN /
-	// CATHEDRAL pattern, we draw the matching FLAT sprite (which fills the
-	// hex edge-to-edge) underneath, then layer the relief on top — same
-	// trick that makes nation-owned urban tiles and tall improvements work.
-	//
-	// Resolution rules (apply to both base and relief):
-	//   FROST → TUNDRA   pinacotheca clarified that in-game frost tiles are
-	//                    literally TERRAIN_TUNDRA; TERRAIN_FROST is an orphan
-	//                    icon with no 3D backing.
-	//   WATER            HEIGHT_OCEAN/COAST/LAKE → TERRAIN_3D_WATER_*; no
-	//                    relief layer (water has no spire content).
-	//   URBAN, no nation TERRAIN_3D_URBAN_FLAT for the base; no relief
-	//                    (only URBAN_FLAT is rendered).
-	//   URBAN, owned     TERRAIN_3D_TEMPERATE_FLAT base + TEMPERATE_<height>
-	//                    relief — pinacotheca composes urban renders on a
-	//                    TERRAIN_TEMPERATE base, so a temperate underlay
-	//                    matches the source composition and gives the
-	//                    URBAN/CAPITAL overlay's hex-clip the right
-	//                    backstop.
-	//   Land biomes      TERRAIN_3D_<biome>_FLAT base + <biome>_<height>
-	//                    relief.
-	function terrain3dBaseKey(
-		tile: MapTile,
-		aliases: Map<string, NationAliasEntry>,
-		manifest: AtlasManifest,
-		founderByCity: Map<string, string | null>,
-	): string | null {
-		const t = tile.terrain;
-		if (!t) return null;
-		const biomePart =
-			t === "TERRAIN_FROST" ? "TUNDRA" : t.replace(/^TERRAIN_/, "");
-		if (biomePart === "WATER") {
-			const heightPart = tile.height
-				? tile.height.replace(/^HEIGHT_/, "")
-				: "OCEAN";
-			const key = `TERRAIN_3D_WATER_${heightPart}`;
-			return manifest.sprites[key] ? key : null;
-		}
-		if (biomePart === "URBAN") {
-			const family = urbanFamilyFor(
-				renderNationFor(tile, founderByCity),
-				aliases,
-			);
-			if (family) {
-				return manifest.sprites.TERRAIN_3D_TEMPERATE_FLAT
-					? "TERRAIN_3D_TEMPERATE_FLAT"
-					: null;
-			}
-			return manifest.sprites.TERRAIN_3D_URBAN_FLAT
-				? "TERRAIN_3D_URBAN_FLAT"
-				: null;
-		}
-		const key = `TERRAIN_3D_${biomePart}_FLAT`;
-		return manifest.sprites[key] ? key : null;
-	}
-
-	function terrain3dReliefKey(
-		tile: MapTile,
-		aliases: Map<string, NationAliasEntry>,
-		manifest: AtlasManifest,
-		founderByCity: Map<string, string | null>,
-	): string | null {
-		const t = tile.terrain;
-		if (!t) return null;
-		const heightPart = tile.height
-			? tile.height.replace(/^HEIGHT_/, "")
-			: "FLAT";
-		if (
-			heightPart !== "HILL" &&
-			heightPart !== "MOUNTAIN" &&
-			heightPart !== "VOLCANO"
-		) {
-			return null;
-		}
-		const biomePart =
-			t === "TERRAIN_FROST" ? "TUNDRA" : t.replace(/^TERRAIN_/, "");
-		if (biomePart === "WATER") return null;
-		if (biomePart === "URBAN") {
-			const family = urbanFamilyFor(
-				renderNationFor(tile, founderByCity),
-				aliases,
-			);
-			if (!family) return null;
-			const key = `TERRAIN_3D_TEMPERATE_${heightPart}`;
-			return manifest.sprites[key] ? key : null;
-		}
-		const key = `TERRAIN_3D_${biomePart}_${heightPart}`;
-		return manifest.sprites[key] ? key : null;
 	}
 
 	// Resource variant pick: SOLO with a rural improvement, HERD without.
@@ -524,28 +411,10 @@
 		return map;
 	});
 
-	// city_name → founding nation, the nation whose architecture the city renders
-	// in (see renderNationFor). Resolves each city's first_owner_player_xml_id
-	// through the player_nations sidecar. Empty when player_nations is absent,
-	// so callers fall back to owner_nation.
-	const cityFounderNationByName = $derived.by(() => {
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- locally-scoped Map, not reactive state
-		const map = new Map<string, string | null>();
-		if (playerNations.length === 0) return map;
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- locally-scoped Map, not reactive state
-		const nationByPlayer = new Map<number, string | null>();
-		for (const p of playerNations) {
-			nationByPlayer.set(p.player_xml_id, p.nation);
-		}
-		for (const c of cities) {
-			const founder =
-				c.first_owner_player_xml_id != null
-					? (nationByPlayer.get(c.first_owner_player_xml_id) ?? null)
-					: null;
-			map.set(c.city_name, founder);
-		}
-		return map;
-	});
+	// city_name → founding nation (see renderNationFor).
+	const cityFounderNationByName = $derived(
+		cityFounderNations(cities, playerNations),
+	);
 
 	let deckCanvas: HTMLCanvasElement;
 	let deck: Deck<OrthographicView> | null = $state(null);
@@ -852,21 +721,6 @@
 		return "TRIBE_GENERIC";
 	}
 
-	/**
-	 * Convert hex grid coordinates to pixel position.
-	 * Pointy-top orientation with even-r offset, Y-flipped for screen coords.
-	 */
-	function hexToPixel(x: number, y: number): [number, number] {
-		const px = x * HEX_H_SPACING + ((y + 1) % 2) * (HEX_H_SPACING / 2);
-		// Negate Y so that game-north (high game Y) maps to low world Y.
-		// With OrthographicView's default flipY=true, low world Y renders at the
-		// top of the screen — matching the game's orientation. Keeping a single
-		// coordinate convention here means IconLayer, PolygonLayer, and view
-		// target all stay aligned.
-		const py = -y * HEX_V_SPACING;
-		return [px, py];
-	}
-
 	// One banner per city-centre tile that STANDS at the represented turn,
 	// joined to CityInfo by name. Taking the per-turn tiles as the source of
 	// truth means a banner appears one turn AFTER founded_turn — the centre
@@ -1134,24 +988,6 @@
 	});
 
 	/**
-	 * Generate pointy-top elliptical hex polygon vertices centered at a pixel position.
-	 */
-	function hexPolygon(cx: number, cy: number): [number, number][] {
-		const vertices: [number, number][] = [];
-		for (let i = 0; i < 6; i++) {
-			// Pointy-top: first vertex at 90 degrees (top)
-			const angle = (Math.PI / 3) * i - Math.PI / 2;
-			vertices.push([
-				cx + HEX_RADIUS_X * Math.cos(angle),
-				cy + HEX_RADIUS_Y * Math.sin(angle),
-			]);
-		}
-		// Close the polygon
-		vertices.push(vertices[0]);
-		return vertices;
-	}
-
-	/**
 	 * Parse a hex color string to [r, g, b] array.
 	 */
 	function hexToRgb(hex: string): [number, number, number] {
@@ -1186,17 +1022,6 @@
 		width: number;
 	}
 
-	// Callback shapes for buildTerritoryOutline: which group a tile belongs to,
-	// and the stroke colour for a group (null drops it). The param-name labels
-	// trip the base no-unused-vars rule (it runs on .svelte files and mis-reads
-	// TS type-annotation labels as bindings), so scope-disable it here.
-	/* eslint-disable no-unused-vars */
-	type TerritoryKeyFn = (tile: MapTile) => string | null;
-	type TerritoryColorFn = (
-		key: string,
-	) => [number, number, number, number] | null;
-	/* eslint-enable no-unused-vars */
-
 	interface PoliticalData {
 		borders: NationBorder[];
 		subBorders: NationBorder[];
@@ -1207,18 +1032,11 @@
 		unownedCityBorders: NationBorder[];
 	}
 
-	// Nation borders are inset slightly into the territory so adjacent nations'
-	// borders are clearly distinct, but kept close to the actual edge to match the
-	// in-game look. Per-vertex inset uses the centroid of same-nation tiles meeting
-	// at that vertex, so adjacent same-nation tiles' segments share endpoints and
-	// chain into closed paths around each territory island. The chained paths are
-	// then smoothed via Chaikin corner-cutting so the rendered borders read as
-	// continuous curves rather than crystalline hex-vertex polygons.
-	// Sub-borders within a nation sit on the actual hex edge, deduped per shared
-	// edge, in the same nation hue at reduced alpha so they read as subordinate.
-	const NATION_BORDER_INSET = 0.1;
+	// Nation borders follow the edge rule in $lib/map/territory-outline, which
+	// the Worker's map picture shares. Sub-borders within a nation sit on the
+	// actual hex edge, deduped per shared edge, in the same nation hue at
+	// reduced alpha so they read as subordinate.
 	const NATION_BORDER_WIDTH = 3;
-	const NATION_BORDER_SMOOTH_ITERATIONS = 3;
 	const SUB_BORDER_ALPHA = 200;
 	const SUB_BORDER_WIDTH = 1.5;
 	// A city no player holds resolves to owner_nation === null on every one of
@@ -1235,43 +1053,6 @@
 	// own weight and full alpha, as the city's dominant colour, not as a faint
 	// marker.
 	const UNOWNED_CITY_BORDER_RGBA = opaqueRgba(UNOWNED_CITY_BORDER_COLOR);
-
-	// Stable key for a hex vertex pixel coord. Hex tessellation is exact, so the
-	// same physical vertex computed from neighboring tiles produces identical (or
-	// FP-equivalent) coordinates; rounding to 2 decimals collapses any drift.
-	function vertexKey(v: [number, number]): string {
-		return `${Math.round(v[0] * 100)},${Math.round(v[1] * 100)}`;
-	}
-
-	// Chaikin's corner-cutting algorithm. Each iteration replaces every vertex
-	// with two new points at 1/4 and 3/4 along the adjacent edges. Converges to
-	// a smooth quadratic B-spline curve and never overshoots, which avoids the
-	// bulging that uniform Catmull-Rom can produce at sharp 60° peninsulas.
-	// Operates on closed paths (no repeated start vertex).
-	function chaikinSmoothClosed(
-		pts: [number, number][],
-		iterations: number,
-	): [number, number][] {
-		let current = pts;
-		for (let iter = 0; iter < iterations; iter++) {
-			const m = current.length;
-			const next: [number, number][] = new Array(m * 2);
-			for (let i = 0; i < m; i++) {
-				const p1 = current[i];
-				const p2 = current[(i + 1) % m];
-				next[i * 2] = [
-					0.75 * p1[0] + 0.25 * p2[0],
-					0.75 * p1[1] + 0.25 * p2[1],
-				];
-				next[i * 2 + 1] = [
-					0.25 * p1[0] + 0.75 * p2[0],
-					0.25 * p1[1] + 0.75 * p2[1],
-				];
-			}
-			current = next;
-		}
-		return current;
-	}
 
 	// Open-path variant: preserves first and last vertices (used for sub-border
 	// chains that terminate at city-junction vertices or nation-border transitions).
@@ -1425,128 +1206,6 @@
 		return paths;
 	}
 
-	// Build inset, smoothed territory outlines for tiles grouped by `keyOf`.
-	// A tile joins the group `keyOf(tile)` (or is skipped when that returns
-	// null). Each group's outer boundary is inset toward the group's centroid
-	// at every vertex — so adjacent same-group tiles share inset corners and
-	// their boundary edges chain into closed loops — then Chaikin-smoothed.
-	// Used for both nation borders (keyed on owner_nation) and the borders of
-	// cities no player holds (keyed on owner_city); `colorFor` returns the
-	// stroke colour for a group, or null to drop it.
-	function buildTerritoryOutline(opts: {
-		mapTiles: MapTile[];
-		tileAt: TileLookup<MapTile>;
-		vertexMap: Map<string, MapTile[]>;
-		keyOf: TerritoryKeyFn;
-		colorFor: TerritoryColorFn;
-		width: number;
-	}): NationBorder[] {
-		const { mapTiles, tileAt, vertexMap, keyOf, colorFor, width } = opts;
-
-		interface BoundaryEdge {
-			source: [number, number];
-			target: [number, number];
-			sourceKey: string;
-			targetKey: string;
-		}
-
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map used locally in function, not as reactive state
-		const edgesByGroup = new Map<string, BoundaryEdge[]>();
-		for (const tile of mapTiles) {
-			const key = keyOf(tile);
-			if (key == null) continue;
-
-			const [cx, cy] = hexToPixel(tile.x, tile.y);
-			const verts = hexPolygon(cx, cy);
-			const neighbors = hexNeighbors(tile.x, tile.y);
-
-			// Inset each of this tile's 6 vertices toward the centroid of
-			// same-group tiles meeting there, so adjacent tiles converge on the
-			// same inset position at shared corners and chain cleanly.
-			const insetPos: [number, number][] = [];
-			for (let i = 0; i < 6; i++) {
-				const v = verts[i];
-				const meetingTiles = vertexMap.get(vertexKey(v)) ?? [tile];
-				let sumX = 0;
-				let sumY = 0;
-				let count = 0;
-				for (const t of meetingTiles) {
-					if (keyOf(t) !== key) continue;
-					const [tcx, tcy] = hexToPixel(t.x, t.y);
-					sumX += tcx;
-					sumY += tcy;
-					count++;
-				}
-				if (count === 0) {
-					sumX = cx;
-					sumY = cy;
-					count = 1;
-				}
-				const cenX = sumX / count;
-				const cenY = sumY / count;
-				insetPos.push([
-					v[0] + (cenX - v[0]) * NATION_BORDER_INSET,
-					v[1] + (cenY - v[1]) * NATION_BORDER_INSET,
-				]);
-			}
-
-			for (let i = 0; i < 6; i++) {
-				const [nx, ny] = neighbors[i];
-				const neighbor = tileAt(nx, ny);
-				if (neighbor && keyOf(neighbor) === key) continue;
-				const src = insetPos[i];
-				const dst = insetPos[(i + 1) % 6];
-				const edge: BoundaryEdge = {
-					source: src,
-					target: dst,
-					sourceKey: vertexKey(src),
-					targetKey: vertexKey(dst),
-				};
-				const list = edgesByGroup.get(key);
-				if (list) list.push(edge);
-				else edgesByGroup.set(key, [edge]);
-			}
-		}
-
-		// Chain each group's boundary edges into closed paths (one per island).
-		// Walks the directed-edge graph; each boundary vertex has exactly one
-		// in-edge and one out-edge per island, so the chain is unambiguous.
-		const out: NationBorder[] = [];
-		for (const [key, edges] of edgesByGroup) {
-			const color = colorFor(key);
-			if (!color) continue;
-
-			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map used locally in function, not as reactive state
-			const adjacency = new Map<string, BoundaryEdge[]>();
-			for (const e of edges) {
-				const list = adjacency.get(e.sourceKey);
-				if (list) list.push(e);
-				else adjacency.set(e.sourceKey, [e]);
-			}
-
-			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Set used locally in function, not as reactive state
-			const visited = new Set<BoundaryEdge>();
-			for (const startEdge of edges) {
-				if (visited.has(startEdge)) continue;
-				const chain: [number, number][] = [startEdge.source];
-				let current: BoundaryEdge | undefined = startEdge;
-				while (current && !visited.has(current)) {
-					visited.add(current);
-					const candidates = adjacency.get(current.targetKey);
-					const nextEdge = candidates?.find((e) => !visited.has(e));
-					if (nextEdge) chain.push(current.target);
-					current = nextEdge;
-				}
-				const smoothed =
-					chain.length >= 4
-						? chaikinSmoothClosed(chain, NATION_BORDER_SMOOTH_ITERATIONS)
-						: chain;
-				out.push({ path: [...smoothed, smoothed[0]], color, width });
-			}
-		}
-		return out;
-	}
-
 	function computePoliticalData(
 		mapTiles: MapTile[],
 		// The tribe-by-city map, read for its MEMBERSHIP only: a city in it is
@@ -1555,35 +1214,23 @@
 	): PoliticalData {
 		const tileAt = tileLookup(mapTiles);
 
-		// Per-vertex list of meeting tiles, so adjacent same-nation tiles converge
-		// on the same inset position at shared corners. Adjacent tiles' boundary
-		// edges then share endpoints, which lets us chain them into closed paths.
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map used locally in function, not as reactive state
-		const vertexMap = new Map<string, MapTile[]>();
-		for (const tile of mapTiles) {
-			const [cx, cy] = hexToPixel(tile.x, tile.y);
-			const verts = hexPolygon(cx, cy);
-			for (let i = 0; i < 6; i++) {
-				const k = vertexKey(verts[i]);
-				const list = vertexMap.get(k);
-				if (list) list.push(tile);
-				else vertexMap.set(k, [tile]);
-			}
-		}
+		const vertexMap = tileVertexMap(mapTiles);
 
 		// Nation territory borders, keyed on owner_nation and coloured by the
 		// nation's civ colour. Nations without a known colour are skipped.
 		const borders = buildTerritoryOutline({
-			mapTiles,
+			tiles: mapTiles,
 			tileAt,
 			vertexMap,
 			keyOf: (t) =>
 				t.owner_nation && getCivilizationColor(t.owner_nation)
 					? t.owner_nation
 					: null,
-			colorFor: (key) => opaqueRgba(getCivilizationColor(key)!),
+		}).map(({ key, path }) => ({
+			path,
+			color: opaqueRgba(getCivilizationColor(key)!),
 			width: NATION_BORDER_WIDTH,
-		});
+		}));
 
 		// The border of a city no player holds, keyed on owner_city — its
 		// territory tiles are exactly the ones with a city and no owner nation.
@@ -1592,16 +1239,18 @@
 		// One colour for all of them, for the reason UNOWNED_CITY_BORDER_RGBA
 		// gives.
 		const unownedCityBorders = buildTerritoryOutline({
-			mapTiles,
+			tiles: mapTiles,
 			tileAt,
 			vertexMap,
 			keyOf: (t) =>
 				!t.owner_nation && t.owner_city && unownedCityTribes.has(t.owner_city)
 					? t.owner_city
 					: null,
-			colorFor: () => UNOWNED_CITY_BORDER_RGBA,
+		}).map(({ path }) => ({
+			path,
+			color: UNOWNED_CITY_BORDER_RGBA,
 			width: NATION_BORDER_WIDTH,
-		});
+		}));
 
 		// Sub-borders: boundaries between two different cities within the same
 		// nation. Collected as undirected edges on the actual hex edge (no inset)
@@ -1648,10 +1297,7 @@
 				rgb[2],
 				SUB_BORDER_ALPHA,
 			];
-			for (const path of chainAndSmooth(
-				subEdges,
-				NATION_BORDER_SMOOTH_ITERATIONS,
-			)) {
+			for (const path of chainAndSmooth(subEdges, BORDER_SMOOTH_ITERATIONS)) {
 				subBorders.push({ path, color, width: SUB_BORDER_WIDTH });
 			}
 		}
@@ -1717,7 +1363,7 @@
 	// curves through a tile centre rather than turning at it.
 	const ROAD_RGBA: [number, number, number, number] = [244, 239, 230, 51];
 	// In world units, so a road keeps its share of the hex at every zoom the
-	// way the sprites do. A hex is HEX_H_SPACING (199) across.
+	// way the sprites do. A hex is HEX_H_SPACING (199, $lib/utils/hex) across.
 	const ROAD_WIDTH = 1;
 	const ROAD_SMOOTH_ITERATIONS = 3;
 	// The loop's radius as a share of the hex's, so it is foreshortened the way
@@ -2113,6 +1759,21 @@
 		// failed to load (rm == null) the resource-icons layer below is simply
 		// omitted rather than blanking the whole map.
 		if (!t3d || !ibm) return null;
+		// The shared terrain rule ($lib/map/terrain-art) over this atlas, with
+		// the tile's urban family resolved through the nation aliases.
+		const hasTerrain = (key: string) => Boolean(t3d.sprites[key]);
+		const terrainBase = (t: MapTile) =>
+			terrainBaseKey(
+				t,
+				urbanFamilyFor(renderNationFor(t, founderByCity), al),
+				hasTerrain,
+			);
+		const terrainRelief = (t: MapTile) =>
+			terrainReliefKey(
+				t,
+				urbanFamilyFor(renderNationFor(t, founderByCity), al),
+				hasTerrain,
+			);
 		const political = politicalData;
 		const riv = rivers;
 		const rds = roads;
@@ -2151,13 +1812,10 @@
 			// overlays whose hex-clip leaves the cell corners transparent.
 			new IconLayer<MapTile>({
 				id: "terrain-3d-base",
-				data: tiles.filter(
-					(t) => terrain3dBaseKey(t, al, t3d, founderByCity) != null,
-				),
+				data: tiles.filter((t) => terrainBase(t) != null),
 				iconAtlas: TERRAIN_3D_ATLAS_URL,
 				iconMapping: t3d.sprites,
-				getIcon: (d: MapTile) =>
-					terrain3dBaseKey(d, al, t3d, founderByCity) as string,
+				getIcon: (d: MapTile) => terrainBase(d) as string,
 				getPosition: (d: MapTile) => hexToPixel(d.x, d.y),
 				getSize: () => t3d.cellWidth,
 				sizeUnits: "common",
@@ -2173,13 +1831,10 @@
 			// the actual mountain/hill content on top.
 			new IconLayer<MapTile>({
 				id: "terrain-3d-relief",
-				data: tiles.filter(
-					(t) => terrain3dReliefKey(t, al, t3d, founderByCity) != null,
-				),
+				data: tiles.filter((t) => terrainRelief(t) != null),
 				iconAtlas: TERRAIN_3D_ATLAS_URL,
 				iconMapping: t3d.sprites,
-				getIcon: (d: MapTile) =>
-					terrain3dReliefKey(d, al, t3d, founderByCity) as string,
+				getIcon: (d: MapTile) => terrainRelief(d) as string,
 				getPosition: (d: MapTile) => hexToPixel(d.x, d.y),
 				getSize: () => t3d.cellWidth,
 				sizeUnits: "common",

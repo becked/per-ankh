@@ -32,6 +32,11 @@ const REVIEWED: Record<string, string> = {
 	// Reads no session at all, so there is no second body: the PII stance is
 	// the same for every caller.
 	"GET /v1/games/public-recent": "no session read",
+	// The games list across users. `?list=everyone` serves every caller the
+	// same body; the session-dependent lists answer `private, no-store` and
+	// are never stored. The session only picks which budget a read spends.
+	"GET /v1/games/browse":
+		"everyone list viewer-independent; yours/both private",
 	// Anonymous, and the board and window are both query parameters, which are
 	// in the cache key.
 	"GET /v1/stats/players": "no session read",
@@ -41,6 +46,7 @@ const REVIEWED: Record<string, string> = {
 	// what they may see; a crawler, the population this route exists for, is
 	// exempt from it anyway.
 	"GET /v1/games/:id/card.png": "no session read",
+	"GET /v1/games/:id/map.png": "no session read",
 	// The exception to the rule rather than an instance of it: two bodies on
 	// one URL, separated by `Vary: Cookie, Origin`. The cookie-less key can
 	// only ever hold the stripOnlineIds variant, and the owner's body is
@@ -101,9 +107,14 @@ const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
 	"featured.ts": 1,
 	// handlePublicRecentGames, and handleGameDetail's non-owner branch.
 	"games.ts": 2,
+	// handleGameBrowse's everyone list.
+	"games-browse.ts": 1,
 	// handleGameCard — twice: the card itself, and the redirect that sends a
 	// superseded version pair to the canonical URL.
 	"og-card/handler.ts": 2,
+	// handleGameMapPicture — twice, as handleGameCard: the picture, and the
+	// redirect to the canonical version pair.
+	"map-picture/handler.ts": 2,
 	// handleFeaturedScreenshots.
 	"screenshots/handlers.ts": 1,
 	// publicHeaders, shared by handlePublicGuide, handleHomeGuides and

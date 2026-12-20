@@ -55,7 +55,8 @@ cd cloud && npx wrangler d1 execute per-ankh-share-index --remote --command \
 "SELECT event_type, ip_address, COUNT(*) AS n FROM events \
  WHERE event_type IN ('anon_read','tournament_view','tournament_list_view','tournament_link_view', \
    'global_stats_view','ad_hoc_query_view','season_view','home_summary_view','challenge_view', \
-   'challenge_link_view','screenshot_view','og_card_view','momentum_summary_view') \
+   'challenge_link_view','screenshot_view','og_card_view','map_picture_view', \
+   'momentum_summary_view') \
    AND created_at > datetime('now','-1 hour') \
  GROUP BY event_type, ip_address ORDER BY n DESC LIMIT 10;"
 ```

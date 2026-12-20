@@ -14,7 +14,7 @@ metadata:
 
 The sprite map's terrain, hex, resource, and improvement atlases are baked from a local [pinacotheca](https://github.com/becked/pinacotheca) checkout. Both source PNGs (`assets/atlas-sources/`) and outputs (`static/atlases/`, `static/sprites/`) are gitignored — bake locally on demand.
 
-Shared cell geometry / hex masking lives in `scripts/lib/atlas-bake.ts` (`CELL_W=211`, `CELL_H=167`, `HEX_H_SPACING=199`, `HEX_V_SPACING=122`). `src/lib/SpriteMap.svelte` mirrors only the **HEX spacing** constants (`HEX_H_SPACING`/`HEX_V_SPACING`) — keep those two in sync between both sites. Cell dimensions are not mirrored: SpriteMap reads them at runtime from the atlas manifest (`cellWidth`/`cellHeight`, with literal `?? 211` / `?? 167` fallbacks).
+Shared cell geometry / hex masking lives in `scripts/lib/atlas-bake.ts` (`CELL_W=211`, `CELL_H=167`, `HEX_H_SPACING=199`, `HEX_V_SPACING=122`). `src/lib/utils/hex.ts` mirrors only the **HEX spacing** constants (`HEX_H_SPACING`/`HEX_V_SPACING`) for the map view and the Worker's map picture — keep those two in sync between both sites. Cell dimensions are not mirrored: SpriteMap reads them at runtime from the atlas manifest (`cellWidth`/`cellHeight`, with literal `?? 211` / `?? 167` fallbacks), and `bake:map-picture-art` writes the cell it baked into its module.
 
 ## Commands
 
@@ -23,6 +23,11 @@ Assets, from a pinacotheca checkout:
 ```bash
 npm run bake:terrain-3d        # Terrain atlas (terrain-3d.{webp,json})
 npm run bake:improvements      # Improvements (base + per-family urban atlases) + nation-asset-aliases.json
+npm run bake:map-picture-art   # cloud/src/generated/map-picture-art.ts — the terrain-3d cells, as
+                               # base64 PNGs at each hex width the Worker's map picture draws at,
+                               # plus each nation's urban family. Reads the baked terrain-3d atlas
+                               # and nation-asset-aliases.json through .bake/atlas-manifest.json, so
+                               # it runs after both; in bake:all after bake:improvements
 npm run bake:resources         # Resource icons
 npm run bake:sprites           # Misc sprites (crests, techs, units, laws, religions, yields, projects, resources, effect-units, icons)
 ```
@@ -234,6 +239,8 @@ Hashed paths get `Cache-Control: immutable, max-age=1y` via `_headers` at the re
 - Pinacotheca ships refreshed renders.
 - `Reference/XML/` is refreshed against a current Old World install (picks up new DLC `zType`s, nation aliases, and tech display-name changes).
 - `static/fonts/InterVariable-latin-opsz.woff2` changes — `npm run bake:card-fonts` alone, and only then. Neither trigger above touches it, which is why it sits outside `bake:all`: a full bake could never make it produce a different file. What goes stale if it is forgotten is the face the link-preview card renders in, which would then be the old Inter while the site is on the new one.
+
+A re-bake that changes `cloud/src/generated/map-picture-art.ts` reaches no stored map picture by itself. Each game's picture is stored once and keyed on the game's `updated_at` and `MAP_PICTURE_VERSION` (`src/lib/map-picture.ts`), so bump that constant in the same change.
 
 `zType`s present in saves but absent from `Reference/XML/` silently won't render until Reference is updated. The bake logs any `zType → zIconName` whose target is missing and falls those `zType`s back to a generic city sprite.
 

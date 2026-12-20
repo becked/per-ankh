@@ -11,6 +11,10 @@ import type {
 } from "$lib/challenges/types";
 import type { FullGameData } from "$lib/parser/types";
 import { OG_CARD_VERSION } from "$lib/og-card";
+import {
+	mapPictureSourceUrl,
+	mapPictureTransformedUrl,
+} from "$lib/map-picture";
 import type { ScreenshotReportReason } from "$lib/screenshots/report-reasons";
 import type { GuideDoc } from "$lib/guides/content";
 import type { GuideReportReason } from "$lib/guides/report-reasons";
@@ -518,6 +522,57 @@ export interface PublicRecentGame {
 
 export interface PublicRecentGamesResponse {
 	games: PublicRecentGame[];
+}
+
+// Which games GET /v1/games/browse lists: every public game ("everyone"), the
+// caller's own, private ones included ("yours"), or the two together
+// ("both"). The last two need a session.
+export type GamesBrowseList = "everyone" | "yours" | "both";
+
+// The sort orders GET /v1/games/browse offers. Newest first is the default.
+export type GamesBrowseSort =
+	"date_desc" | "date_asc" | "turns_desc" | "turns_asc";
+
+export interface GamesBrowseOpts extends CallOpts {
+	list?: GamesBrowseList;
+	q?: string;
+	// A nation any seat played.
+	nation?: string;
+	// A map script's zType, or MAPCLASS_RANDOM.
+	map?: string;
+	// A MAPSIZE_* zType.
+	size?: string;
+	sort?: GamesBrowseSort;
+	// 1-based.
+	page?: number;
+}
+
+// Wire shape for GET /v1/games/browse: one page of home-feed cards, and how
+// many games the query matches in all.
+export interface GamesBrowseResponse {
+	games: PublicRecentGame[];
+	total: number;
+	page_size: number;
+}
+
+// Wire shape for GET /v1/tournaments/:id/latest-game: the tournament's most
+// recently reported completed match, and the card of the game it links.
+// `latest` is null when no completed match links a public game.
+export interface TournamentLatestGame {
+	tournament: {
+		slug: string;
+		name: string;
+		division_a_name: string;
+		division_b_name: string;
+	};
+	match: TournamentMatch;
+	game: PublicRecentGame;
+	// The game's `updated_at`, for gameMapPictureUrl.
+	map_version: string;
+}
+
+export interface TournamentLatestGameResponse {
+	latest: TournamentLatestGame | null;
 }
 
 // Worker response for POST /v1/games. First-time uploads get 201 with the
@@ -1087,6 +1142,17 @@ async function downloadResponse(
 export function gameCardImageUrl(gameId: string, version: string): string {
 	const v = encodeURIComponent(version);
 	return `${API_BASE}/games/${gameId}/card.png?v=${v}&c=${OG_CARD_VERSION}`;
+}
+
+// A game's map picture, as a page shows it: through the one transformation
+// $lib/map-picture names, relative to the page so it is served on the site's
+// own host. `version` is the game's `updated_at`. Under `vite dev` there is
+// no transformation layer in front of the local Worker, so the page shows the
+// Worker's PNG itself; hooks.server.ts adds the API origin to img-src for the
+// same reason.
+export function gameMapPictureUrl(gameId: string, version: string): string {
+	const source = mapPictureSourceUrl(API_BASE, gameId, version);
+	return import.meta.env.DEV ? source : mapPictureTransformedUrl(source);
 }
 
 export const cloudApi = {
@@ -2180,6 +2246,30 @@ export const cloudApi = {
 		return res.json() as Promise<PublicRecentGamesResponse>;
 	},
 
+	// One page of games across every uploader, for /games and the header
+	// search. Defaults (everyone, newest first, page 1) are left off the URL.
+	browseGames: async (
+		opts: GamesBrowseOpts = {},
+	): Promise<GamesBrowseResponse> => {
+		const params = new URLSearchParams();
+		if (opts.list && opts.list !== "everyone") params.set("list", opts.list);
+		if (opts.q) params.set("q", opts.q);
+		if (opts.nation) params.set("nation", opts.nation);
+		if (opts.map) params.set("map", opts.map);
+		if (opts.size) params.set("size", opts.size);
+		if (opts.sort && opts.sort !== "date_desc") params.set("sort", opts.sort);
+		if (opts.page != null && opts.page > 1) {
+			params.set("page", String(opts.page));
+		}
+		const qs = params.toString();
+		const res = await request(`/games/browse${qs ? `?${qs}` : ""}`, {
+			fetch: opts.fetch,
+			cookie: opts.cookie,
+			signal: opts.signal,
+		});
+		return res.json() as Promise<GamesBrowseResponse>;
+	},
+
 	// Public site-wide leaderboard of games PLAYED per user, by category —
 	// anyone's upload credits every human seat in it. `since`/`until`
 	// (YYYY-MM-DD, until exclusive) narrow to games uploaded in a window —
@@ -2265,6 +2355,16 @@ export const cloudApi = {
 	): Promise<TournamentPage> => {
 		const res = await request(`/tournaments/${idOrSlug}/page`, opts);
 		return res.json() as Promise<TournamentPage>;
+	},
+
+	// The game linked to the tournament's most recently reported completed
+	// match. /games shows it for the featured tournament.
+	getTournamentLatestGame: async (
+		idOrSlug: string,
+		opts?: CallOpts,
+	): Promise<TournamentLatestGameResponse> => {
+		const res = await request(`/tournaments/${idOrSlug}/latest-game`, opts);
+		return res.json() as Promise<TournamentLatestGameResponse>;
 	},
 
 	// Plane A competition stats — standings (embedded, so no separate /standings

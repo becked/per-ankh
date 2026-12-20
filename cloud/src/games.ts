@@ -39,16 +39,17 @@ import {
 import { MAX_COMPRESSED } from "../../src/lib/parser/extract-zip";
 import { compareSemver } from "../../src/lib/utils/semver";
 import { winningSeats, type WinnerRecord } from "../../src/lib/winning-team";
-import { NATION_NAMES } from "./generated/nation-names";
 import { WONDER_CULTURE_PREREQ } from "./generated/wonders";
 import { sessionFromRequest } from "./session";
 import {
 	buildAdminGameFilterWhere,
 	buildUserScopeWhere,
+	gameListOrderSql,
 	loadUploaderSeat,
+	nationsNamedLike,
 	noChallengeRunsSql,
 	parseAdminGameFilter,
-	parseNationParam,
+	parseGameListQuery,
 	parseScopeParam,
 	uploaderPlayerIndexSql,
 } from "./games-scope";
@@ -89,6 +90,7 @@ import {
 	deleteGameScreenshots,
 	type ScreenshotStorageEnv,
 } from "./screenshots/storage";
+import { removeMapPicture } from "./map-picture/storage";
 import { isTournamentAdmin } from "./tournament/authz";
 import {
 	fedMatchBlockReason,
@@ -156,6 +158,8 @@ export interface GamesEnv
 	// Momentum summary status read ceiling (momentum-summary/handler.ts),
 	// same shape.
 	MOMENTUM_SUMMARY_VIEW_PER_HOUR?: string;
+	// Map picture read ceiling (map-picture/handler.ts), same shape.
+	MAP_PICTURE_VIEW_PER_HOUR?: string;
 }
 
 // Size limits (spec §4). The challenge-map upload shares them — the map is
@@ -281,6 +285,8 @@ export const RATE_LIMITED_EVENT_TYPES = [
 	"guide_report",
 	"og_card_view",
 	"momentum_summary_view",
+	"game_list_view",
+	"map_picture_view",
 ] as const;
 export type RateLimitedEventType = (typeof RATE_LIMITED_EVENT_TYPES)[number];
 
@@ -2792,27 +2798,6 @@ export async function handleGameUpload(
 	);
 }
 
-// Whitelist of Games-tab sort orders → ORDER BY clause. Never interpolate
-// the raw param; an unknown value falls back to the date default. Every
-// clause ends with created_at DESC for a deterministic tiebreak.
-const GAME_LIST_ORDER: Record<string, string> = {
-	date_desc: "save_date DESC NULLS LAST, created_at DESC",
-	date_asc: "save_date ASC NULLS LAST, created_at DESC",
-	turns_desc: "total_turns DESC NULLS LAST, created_at DESC",
-	turns_asc: "total_turns ASC NULLS LAST, created_at DESC",
-	nation_asc: "user_nation ASC NULLS LAST, created_at DESC",
-	nation_desc: "user_nation DESC NULLS LAST, created_at DESC",
-	name_asc: "COALESCE(display_name, game_name) ASC NULLS LAST, created_at DESC",
-	name_desc:
-		"COALESCE(display_name, game_name) DESC NULLS LAST, created_at DESC",
-	result_desc: "user_won DESC NULLS LAST, created_at DESC",
-	result_asc: "user_won ASC NULLS LAST, created_at DESC",
-};
-
-function resolveGameListOrder(raw: string | null): string {
-	return (raw && GAME_LIST_ORDER[raw]) || GAME_LIST_ORDER.date_desc;
-}
-
 // One seat of a save's roster, as the games list serves it under ?players=1.
 // Humans and AI both: the Games tab names an AI opponent by its nation, and
 // 121 of the 122 AI seats across the 116 saves in test-data/saves/ carry no
@@ -2956,9 +2941,7 @@ export async function handleGameList(
 	// Server-side search + structured chips. All optional; combine with
 	// AND so the Games-tab free-text search composes with the nation /
 	// result / date chips. Empty strings are treated as absent.
-	const qRaw = url.searchParams.get("q");
-	const q = qRaw && qRaw.trim().length > 0 ? qRaw.trim() : null;
-	const nation = parseNationParam(url.searchParams.get("nation"));
+	const { q, nation, sort } = parseGameListQuery(url.searchParams);
 	const dateRaw = url.searchParams.get("date");
 	const date = dateRaw && /^\d{4}-\d{2}-\d{2}$/.test(dateRaw) ? dateRaw : null;
 	const resultRaw = url.searchParams.get("result");
@@ -2990,9 +2973,7 @@ export async function handleGameList(
 		// it doesn't, the app shows the baked name (NATION_HITTITE is "Hatti",
 		// NATION_TAMIL is "Tamilakam") and no substring of the token reaches it,
 		// so those tokens match on their name as well.
-		const namedNations = Object.entries(NATION_NAMES)
-			.filter(([, name]) => name.toLowerCase().includes(q.toLowerCase()))
-			.map(([token]) => token);
+		const namedNations = nationsNamedLike(q);
 		const nationNameClause =
 			namedNations.length > 0
 				? ` OR user_nation IN (${namedNations.map(() => "?").join(", ")})`
@@ -3029,7 +3010,7 @@ export async function handleGameList(
 	// fall back to the first human player's nation so formatGameTitle
 	// produces the same "{Nation} - {N} turns" string as the game-detail
 	// header — see the matching COALESCE in handleGameDetail.
-	const orderBy = resolveGameListOrder(url.searchParams.get("sort"));
+	const orderBy = gameListOrderSql(sort);
 	const rows = await env.SHARE_DB.prepare(
 		`SELECT game_id, game_name, display_name, save_date, total_turns,
 		        COALESCE(user_nation, (
@@ -3941,6 +3922,8 @@ export async function handleGamePatch(
 		)
 			.bind(is_public ? 1 : 0, gameId)
 			.run();
+		// A private game has no map picture, so the stored one goes.
+		if (!is_public) await removeMapPicture(env, gameId);
 		try {
 			await env.EVENTS_DB.prepare(
 				`INSERT INTO events (event_type, game_id, user_id, ip_address, metadata)
@@ -4173,6 +4156,7 @@ export async function handleGameDelete(
 	// it lists; without that the images of a deleted game keep being served
 	// for up to the 30-day Edge TTL.
 	await deleteGameScreenshots(env, gameId);
+	await removeMapPicture(env, gameId);
 
 	await env.SHARE_DB.prepare("DELETE FROM games WHERE game_id = ?")
 		.bind(gameId)

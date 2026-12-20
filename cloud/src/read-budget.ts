@@ -33,9 +33,11 @@ import { errorResponse, getClientIp } from "./util";
 // sixth; og_card_view, the per-game link-preview card, is the tenth,
 // ad_hoc_query_view, the composed-question endpoint, the eleventh, and
 // momentum_summary_view, game detail's momentum chart waiting for a momentum
-// summary, the twelfth.
+// summary, the twelfth, and map_picture_view, a game's map picture, the
+// thirteenth.
 export type ReadEventType = Extract<
 	RateLimitedEventType,
+	| "anon_read"
 	| "tournament_view"
 	| "tournament_list_view"
 	| "tournament_link_view"
@@ -48,6 +50,7 @@ export type ReadEventType = Extract<
 	| "screenshot_view"
 	| "og_card_view"
 	| "momentum_summary_view"
+	| "map_picture_view"
 >;
 
 // A per-IP read budget: which events rows count toward it, and how it answers

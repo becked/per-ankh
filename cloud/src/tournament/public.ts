@@ -4,6 +4,11 @@
 // tournaments stay admin-only unless signups_open=1 (see setupGateHides).
 
 import { buildAvatarUrl } from "../auth";
+import {
+	assemblePublicGameCards,
+	publicGameCardSelectSql,
+	type PublicGameCardRow,
+} from "../games";
 import { displayNameSql } from "../identity";
 import {
 	sessionFromRequest,
@@ -1929,6 +1934,85 @@ export async function handleTournamentMatchDetail(
 			phase: round.phase,
 			division: round.division,
 			tournament_id: tournament.tournament_id,
+		},
+		200,
+		cors,
+	);
+}
+
+// GET /v1/tournaments/:idOrSlug/latest-game — the game linked to the
+// tournament's most recently reported completed match, with that match. The
+// band at the top of /games shows it for the featured tournament.
+//
+// A match with no reported_at sorts after every match that has one. Issue #526
+// covers the paths that leave it empty.
+//
+// `is_public = 1` on the game, because the band shows the game to everyone.
+// linkTournamentMatch makes a linked save public, so this leaves out a game
+// that was made private afterwards and nothing else.
+//
+// `latest` is null when the tournament has no completed match with a public
+// linked game. `map_version` is the game's `updated_at`, the version the
+// band's map picture URL carries ($lib/map-picture).
+export async function handleTournamentLatestGame(
+	idOrSlug: string,
+	request: Request,
+	env: TournamentPublicEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const loaded = await loadViewableTournament(env, request, idOrSlug, cors);
+	if (loaded instanceof Response) return loaded;
+	const { tournament } = loaded;
+
+	const row = await env.SHARE_DB.prepare(
+		`SELECT ${MATCH_WITH_ROUND_COLUMNS}
+		 FROM tournament_matches m
+		 JOIN tournament_rounds r ON r.round_id = m.round_id
+		 JOIN games g ON g.game_id = m.game_id
+		 WHERE r.tournament_id = ? AND m.status = 'complete' AND g.is_public = 1
+		 ORDER BY m.reported_at IS NULL, m.reported_at DESC, m.created_at DESC
+		 LIMIT 1`,
+	)
+		.bind(tournament.tournament_id)
+		.first<MatchWithRoundRow>();
+	if (!row || row.game_id === null) {
+		return jsonResponse({ latest: null }, 200, cors);
+	}
+	const scoped = splitMatchWithRound(row);
+
+	const [lookups, gameRows] = await Promise.all([
+		loadMatchCoreLookups(env, [scoped.match]),
+		env.SHARE_DB.prepare(
+			`${publicGameCardSelectSql(["g.updated_at"])} WHERE g.game_id = ?`,
+		)
+			.bind(row.game_id)
+			.all<PublicGameCardRow & { updated_at: string }>(),
+	]);
+	// Empty only when the game was deleted between the two reads.
+	const cardRows = gameRows.results ?? [];
+	if (cardRows.length === 0) return jsonResponse({ latest: null }, 200, cors);
+	const [game] = await assemblePublicGameCards(env.SHARE_DB, cardRows);
+	// No admin handles: this read serves everyone the same body.
+	const [match] = serializeMatchList(
+		[scoped],
+		lookups.partsByMatchId,
+		lookups.identityByUserId,
+		lookups.summaryByGamePlayer,
+		new Map(),
+	);
+	return jsonResponse(
+		{
+			latest: {
+				tournament: {
+					slug: tournament.slug,
+					name: tournament.name,
+					division_a_name: tournament.division_a_name,
+					division_b_name: tournament.division_b_name,
+				},
+				match,
+				game,
+				map_version: cardRows[0].updated_at,
+			},
 		},
 		200,
 		cors,

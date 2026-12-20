@@ -6,6 +6,7 @@
 	import type { SkeletonKey } from "$lib/route-skeletons";
 	import ProfileSkeleton from "$lib/users/ProfileSkeleton.svelte";
 	import GameSkeleton from "./games/[id]/GameSkeleton.svelte";
+	import GamesSkeleton from "./games/GamesSkeleton.svelte";
 	import GenericSkeleton from "./GenericSkeleton.svelte";
 	import StatsSkeleton from "./stats/StatsSkeleton.svelte";
 	import TournamentSkeleton from "./tournaments/[slug]/TournamentSkeleton.svelte";
@@ -30,6 +31,8 @@
 	<StatsSkeleton {routeId} />
 {:else if key === "game"}
 	<GameSkeleton {routeId} />
+{:else if key === "games"}
+	<GamesSkeleton />
 {:else if key === "tournament"}
 	<TournamentSkeleton />
 {:else}

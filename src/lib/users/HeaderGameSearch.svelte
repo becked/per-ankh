@@ -1,9 +1,10 @@
 <script lang="ts">
 	// Navigational search for the app header. One always-open input, two
 	// result groups: players (anyone with public activity — the public-search
-	// endpoint) and the SIGNED-IN user's own games (independent of whichever
-	// profile is being viewed). Picking a row navigates to that profile or
-	// game. Purely navigational — it never filters a list or changes page
+	// endpoint) and games (every public game plus the signed-in user's own
+	// private ones, matched by /games' search rule). Picking a row navigates to
+	// that profile or game, and the last row opens /games with the typed
+	// search. Purely navigational — it never filters a list or changes page
 	// scope. Only the results dropdown opens and closes; the input is
 	// permanent chrome.
 
@@ -13,9 +14,8 @@
 	import {
 		cloudApi,
 		ApiError,
-		type GameListItem,
+		type PublicRecentGame,
 		type PublicUserSearchResult,
-		type UserMe,
 	} from "$lib/api-cloud";
 	import {
 		formatGameTitle,
@@ -25,12 +25,10 @@
 	import { profileHref } from "$lib/utils/profile-href";
 
 	let {
-		user,
 		class: className = "",
 		style = "",
 		autofocus = false,
 	}: {
-		user: UserMe;
 		class?: string;
 		style?: string;
 		// The phone header opens the search from an icon, and the field takes
@@ -44,7 +42,7 @@
 	const PLAYER_LIMIT = 5;
 
 	let query = $state("");
-	let results = $state<GameListItem[]>([]);
+	let results = $state<PublicRecentGame[]>([]);
 	let people = $state<PublicUserSearchResult[]>([]);
 	let open = $state(false);
 	let highlighted = $state(-1);
@@ -55,18 +53,26 @@
 
 	type SearchRow =
 		| { kind: "player"; player: PublicUserSearchResult }
-		| { kind: "game"; game: GameListItem };
+		| { kind: "game"; game: PublicRecentGame }
+		| { kind: "all"; q: string };
 
-	// The two groups flattened in render order, so arrow keys and Enter cross
-	// the group boundary without either group tracking its own cursor.
-	// `highlighted` and `rowEls` both index THIS list; the games markup below
-	// offsets by people.length to stay in step.
+	// The query the results answer, for the last row's link.
+	let answered = $state("");
+
+	// The two groups flattened in render order, then the row that opens /games,
+	// so arrow keys and Enter cross the group boundary without either group
+	// tracking its own cursor. `highlighted` and `rowEls` both index THIS list;
+	// the markup below offsets each group to stay in step.
 	let rows = $derived<SearchRow[]>([
 		...people.map((player) => ({ kind: "player" as const, player })),
 		...results.map((game) => ({ kind: "game" as const, game })),
+		...(results.length > 0 ? [{ kind: "all" as const, q: answered }] : []),
 	]);
 
-	function titleFor(g: GameListItem): string {
+	// The last row's place in `rows`.
+	const allIndex = $derived(people.length + results.length);
+
+	function titleFor(g: PublicRecentGame): string {
 		return formatGameTitle({
 			display_name: g.display_name,
 			game_name: g.game_name,
@@ -129,20 +135,16 @@
 				),
 				settle(
 					cloudApi
-						.listGames({
-							userId: user.user_id,
-							q,
-							// Fetch a generous page; the dropdown stays a fixed height
-							// and scrolls (newest-saved order, the list's default sort).
-							limit: 50,
-							signal,
-						})
+						// The first page of /games' list, newest first. The dropdown
+						// stays a fixed height and scrolls; the last row opens the rest.
+						.browseGames({ list: "both", q, signal })
 						.then((res) => res.games),
-					[] as GameListItem[],
+					[] as PublicRecentGame[],
 				),
 			]);
 			people = players;
 			results = games;
+			answered = q;
 			highlighted = -1;
 			open = true;
 		} catch (err) {
@@ -160,8 +162,12 @@
 		if (row.kind === "player") {
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- profileHref() returns a resolve() result; lint can't see through the call
 			await goto(profileHref(row.player));
-		} else {
+		} else if (row.kind === "game") {
 			await goto(resolve("/games/[id]", { id: row.game.game_id }));
+		} else {
+			const params = new URLSearchParams({ q: row.q });
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- a resolve() result with a query string
+			await goto(`${resolve("/games")}?${params}`);
 		}
 	}
 
@@ -259,7 +265,7 @@
 						<div
 							class="border-b border-black bg-surface-raised px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-tan opacity-70"
 						>
-							Your games
+							Games
 						</div>
 						{#each results as g, i (g.game_id)}
 							<button
@@ -276,11 +282,24 @@
 								<span class="text-xs font-semibold text-tan">{titleFor(g)}</span
 								>
 								<span class="text-[10px] text-tan opacity-60">
+									{g.uploader_display_name} ·
 									{#if g.user_nation}{nationName(g.user_nation)} ·
 									{/if}{formatDate(g.save_date)}
 								</span>
 							</button>
 						{/each}
+						<button
+							bind:this={rowEls[allIndex]}
+							type="button"
+							class="flex w-full items-center border-b border-black px-3 py-2 text-left text-xs font-semibold text-orange last:border-b-0 hover:bg-surface-raised {allIndex ===
+							highlighted
+								? 'bg-surface-raised'
+								: ''}"
+							onclick={() => pick({ kind: "all", q: answered })}
+							onmouseenter={() => (highlighted = allIndex)}
+						>
+							All matching games
+						</button>
 					{/if}
 				</div>
 			{/if}

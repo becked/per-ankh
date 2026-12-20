@@ -467,6 +467,13 @@ CHALLENGE_LINK_VIEW_PER_HOUR = "600"
 # decide when the game pages start refusing.
 OG_CARD_VIEW_PER_HOUR = "600"
 
+# === Map picture limit ===
+# Per-IP hourly ceiling on GET /v1/games/:id/map.png (cloud/src/map-picture/),
+# on the same lever as the read ceilings above. Its own budget for the card's
+# reason: the picture is an image a page embeds, and on anon_read a page with
+# it in view would spend the reader's game-page budget on a backdrop.
+MAP_PICTURE_VIEW_PER_HOUR = "600"
+
 # === Momentum summary status read limit ===
 # Per-IP hourly ceiling on GET /v1/games/:id/momentum-summary
 # (cloud/src/momentum-summary/handler.ts), on the same lever as the read
@@ -715,6 +722,7 @@ HOME_SUMMARY_VIEW_PER_HOUR = "600"
 CHALLENGE_VIEW_PER_HOUR = "600"
 CHALLENGE_LINK_VIEW_PER_HOUR = "600"
 OG_CARD_VIEW_PER_HOUR = "600"
+MAP_PICTURE_VIEW_PER_HOUR = "600"
 MOMENTUM_SUMMARY_VIEW_PER_HOUR = "600"
 PER_USER_SCREENSHOTS_PER_HOUR = "20"
 SCREENSHOT_VIEW_PER_HOUR = "600"
