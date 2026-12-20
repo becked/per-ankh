@@ -54,13 +54,17 @@ function patchCspApiOrigin(header: string): string {
 	// Under `vite dev` the image host is the API origin: production serves
 	// screenshots from img.per-ankh.app (an R2 custom domain, no Worker in the
 	// path), which has no local equivalent, so the dev Worker serves them from
-	// its own GET /v1/dev/images/* route instead. img-src has to name it or
-	// every tile is CSP-blocked rather than merely missing.
+	// its own GET /v1/dev/images/* route instead. The map picture comes from
+	// the dev Worker too, since no transformation layer sits in front of it
+	// (gameMapPictureUrl). img-src has to name it or every screenshot and the
+	// map picture are CSP-blocked rather than merely missing.
 	//
 	// `import.meta.env.DEV` and not `API_ORIGIN !== PROD_API_ORIGIN`, which is
-	// also true for a staging build: staging's images come from
-	// img.staging.per-ankh.app, already in the baked policy, so adding its API
-	// origin there would widen the policy for a host that serves no images.
+	// also true for a staging build. Staging's screenshots come from
+	// img.staging.per-ankh.app, already in the baked policy. Its map picture
+	// comes through the transformation on the site's own host. So the staging
+	// page loads no images from its API origin, and adding it would only widen
+	// the policy.
 	if (import.meta.env.DEV) {
 		const imgSrc = directives.get("img-src") ?? [];
 		if (!imgSrc.includes(API_ORIGIN)) {

@@ -1942,14 +1942,16 @@ export async function handleTournamentMatchDetail(
 
 // GET /v1/tournaments/:idOrSlug/latest-game — the game linked to the
 // tournament's most recently reported completed match, with that match. The
-// band at the top of /games shows it for the featured tournament.
+// band at the top of /games, for example, shows it for the featured
+// tournament.
 //
 // A match with no reported_at sorts after every match that has one. Issue #526
 // covers the paths that leave it empty.
 //
 // `is_public = 1` on the game, because the band shows the game to everyone.
-// linkTournamentMatch makes a linked save public, so this leaves out a game
-// that was made private afterwards and nothing else.
+// linkTournamentMatch makes a linked save public. The game can be made
+// private afterwards. An admin's retro edit (handleRetroEditMatch) links a
+// game without changing its visibility. The filter leaves out both.
 //
 // `latest` is null when the tournament has no completed match with a public
 // linked game. `map_version` is the game's `updated_at`, the version the

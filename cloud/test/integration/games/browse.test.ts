@@ -1,6 +1,6 @@
-// GET /v1/games/browse — the games list across uploaders behind /games and
-// the header search's games group: which games each list holds, the search
-// rule, the filters, the sort and pages, both budgets and the cache posture.
+// GET /v1/games/browse — the games list across uploaders: which games each
+// list holds, the search rule, the filters, the sort and pages, both budgets
+// and the cache posture.
 //
 // Every test tags its games with a token of its own and searches for it, or
 // reads only the ids it seeded, so games other tests leave public don't reach

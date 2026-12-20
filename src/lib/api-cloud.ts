@@ -2246,8 +2246,8 @@ export const cloudApi = {
 		return res.json() as Promise<PublicRecentGamesResponse>;
 	},
 
-	// One page of games across every uploader, for /games and the header
-	// search. Defaults (everyone, newest first, page 1) are left off the URL.
+	// One page of games across every uploader. Defaults (everyone, newest
+	// first, page 1) are left off the URL.
 	browseGames: async (
 		opts: GamesBrowseOpts = {},
 	): Promise<GamesBrowseResponse> => {
@@ -2358,7 +2358,7 @@ export const cloudApi = {
 	},
 
 	// The game linked to the tournament's most recently reported completed
-	// match. /games shows it for the featured tournament.
+	// match, such as the one /games shows for the featured tournament.
 	getTournamentLatestGame: async (
 		idOrSlug: string,
 		opts?: CallOpts,

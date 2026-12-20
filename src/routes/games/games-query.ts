@@ -1,6 +1,6 @@
 // The /games URL vocabulary: which list, search, filters, sort and page a URL
-// asks for, and the options each control offers. Shared by +page.ts, which
-// fetches the list, and +page.svelte, which draws the controls.
+// asks for, and the options each control offers. The controls and the loader
+// share it, so the controls offer only values the loader parses.
 
 import { resolve } from "$app/paths";
 import type {

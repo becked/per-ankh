@@ -248,10 +248,9 @@ export async function runDetail(
 //
 // Deletes the given games and their R2 objects, plus any screenshots they
 // have — a second bucket, and public, so those also need purging from the
-// edge. The D1 cascade handles
-// player_summaries, game_player_turn, tech_events, law_events, and
-// game_screenshots. Callers own the confirmation prompt, the audit-event row,
-// and the final summary line.
+// edge. The D1 cascade handles player_summaries, game_player_turn,
+// tech_events, law_events, and game_screenshots. Callers own the confirmation
+// prompt, the audit-event row, and the final summary line.
 // Shared by every command that deletes games, so each deletes the same rows
 // and objects.
 //

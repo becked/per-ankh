@@ -1,6 +1,5 @@
 // GET /v1/tournaments/:id/latest-game — the game linked to the tournament's
-// most recently reported completed match, which /games shows for the featured
-// tournament.
+// most recently reported completed match.
 //
 // The fixture's Round 1 matches are written straight to their reported state:
 // the report path links no game, and what this read decides is which match

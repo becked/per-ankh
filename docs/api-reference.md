@@ -305,7 +305,7 @@ Most-recent public games across all users (home-page feed).
 - **Errors:** `429 RATE_LIMIT` (`anon_read`, 200 reads / hr per IP, shared with the other reads the [rate-limit table](#rate-limiting) lists for it).
 
 ### `GET /v1/games/browse`
-Games across every uploader, as home-feed cards, 20 to a page. Backs `/games` and the header search's games group.
+Games across every uploader, as home-feed cards, 20 to a page.
 
 - **Auth:** Public for `list=everyone`. Session for `list=yours` and `list=both`.
 - **Query:** `list` (`everyone` (default): every `is_public=1` game, challenge runs left out; `yours`: the caller's own games, private ones included; `both`: the two together), `q` (free text, matched against the game's name and display name, the uploader's name, and every seat's player name and nation; a nation matches on the name the app shows for it or on its token's words), `nation` (a game matches when any seat played it), `map` (a map script's zType; a script stored under more than one value matches all of them; `MAPCLASS_RANDOM` matches Random), `size` (a `MAPSIZE_*` zType; `MAPSIZE_TINY` also matches `MAPSIZE_DUEL`, the older spelling of Tiny), `sort` (`date_desc` (default), `date_asc`, `turns_desc`, `turns_asc`; any other value is `date_desc`), `page` (1-based, default 1).
@@ -926,7 +926,7 @@ Matches, with optional filters — the source for upcoming/scheduled games.
 - **Notes:** Admin-only discord fields are null for public viewers.
 
 ### `GET /v1/tournaments/:id/latest-game`
-The game linked to the tournament's most recently reported completed match. `/games` shows it for the featured tournament.
+The game linked to the tournament's most recently reported completed match, such as the one `/games` shows for the featured tournament.
 
 - **Path:** `id` (the tournament id or its slug).
 - **Response 200:** `{ latest: { tournament: { slug, name, division_a_name, division_b_name }, match: <serializeMatch> & { round_id, round_number, phase, division }, game: PublicRecentGame, map_version } | null }`. `game` is the `GET /v1/games/public-recent` card shape. `map_version` is the game's `updated_at`, the `v` of [`GET /v1/games/:id/map.png`](#get-v1gamesidmappng). A match with no `reported_at` sorts after every match that has one. `latest` is null when no completed match links a public game.
