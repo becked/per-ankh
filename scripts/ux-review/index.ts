@@ -13,7 +13,7 @@
 // The walkthrough runs across six viewports (mobile / tablet / tablet
 // landscape / laptop / desktop / wide) and two auth states:
 //
-//   Anonymous  — the signed-out surface, walked on these routes: / ,
+//   Anonymous  — the signed-out surface, walked on these routes: / , /games,
 //                /games/[id] (every tab), /games/[id]/map,
 //                /games/[id]/screenshots, /users/[user_id] (its tabs, plus
 //                Screenshots and Guides on a profile that has them),
@@ -26,7 +26,7 @@
 //                local user (the local ADMIN_DISCORD_ID user by default, so
 //                the gated surfaces stay captured however the random game's
 //                ownership falls). Unlocks the authenticated surface: / ,
-//                /users/[user_id] (owner, Guides included), /account,
+//                /users/[user_id] (owner, Guides included), /account, /games,
 //                /games/[id] and /games/[id]/map (owner only when that user
 //                owns the game picked), /games/[id]/screenshots, /guides/[slug],
 //                /guides/edit/[id] (when that user has a guide),
@@ -36,7 +36,7 @@
 //                when the tournament has a playlist), /tournaments/guide,
 //                /admin (every tab, when the auth user is the local
 //                ADMIN_DISCORD_ID), plus a redirect-verification note for
-//                /dashboard, /games, /auth/callback.
+//                /dashboard and /auth/callback.
 //
 // `--page KEY` scopes a run to one page's screens, in each pass that walks
 // that page. KEY is the `page` manifest.json records for a screen and the

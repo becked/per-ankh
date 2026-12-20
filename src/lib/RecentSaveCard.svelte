@@ -12,7 +12,11 @@
 		nationName,
 	} from "$lib/utils/formatting";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
-	import { momentumSparklineOption } from "$lib/momentum-sparkline";
+	import { cardPlayerOrder } from "$lib/card-player-order";
+	import {
+		momentumSides,
+		momentumSparklineOption,
+	} from "$lib/momentum-sparkline";
 	import { vpSparklineOption } from "$lib/vp-sparkline";
 	import { winnerTileLabel } from "$lib/winning-team";
 	import {
@@ -27,13 +31,7 @@
 	// Multiplayer (or Prosperity), and the featured-player row is dropped.
 	const phone = $derived(phoneLayout.current);
 
-	// Sort uploader first, then by player_index — anchors sparkline colors.
-	const orderedPlayers = $derived(
-		[...game.players].sort((a, b) => {
-			if (a.is_uploader !== b.is_uploader) return a.is_uploader ? -1 : 1;
-			return a.player_index - b.player_index;
-		}),
-	);
+	const orderedPlayers = $derived(cardPlayerOrder(game.players));
 
 	// Card spotlights one player: the winner if one exists, otherwise the
 	// player with the highest final_points (the leader). Considers AI as
@@ -67,12 +65,10 @@
 	// probability, so the sparkline shows who was winning rather than raw VP.
 	// Anything without it (FFA, unknown winner, not yet reindexed) falls back
 	// to the VP sparkline below.
-	const momentumPlayers = $derived(
-		orderedPlayers.filter((p) => p.momentum_series.length > 0),
-	);
-	const hasMomentum = $derived(momentumPlayers.length === 2);
+	const momentum = $derived(momentumSides(game.players));
+	const hasMomentum = $derived(momentum !== null);
 
-	const momentumOption = $derived(momentumSparklineOption(momentumPlayers));
+	const momentumOption = $derived(momentumSparklineOption(momentum ?? []));
 
 	const sparklineOption = $derived(
 		vpSparklineOption(

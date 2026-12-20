@@ -15,7 +15,7 @@ export interface GamesColumn {
 	label: string;
 	// The server sort this column's header toggles, as the `sort` query
 	// param's base (`date`, `turns`, `name`, `result` — GAME_LIST_ORDER in
-	// cloud/src/games.ts pairs each with `_asc`/`_desc`). Null for a column
+	// cloud/src/games-scope.ts pairs each with `_asc`/`_desc`). Null for a column
 	// the list query can't order by, whose header is inert.
 	sort: string | null;
 	// Which direction a first click picks. Newest-first and most-turns-first

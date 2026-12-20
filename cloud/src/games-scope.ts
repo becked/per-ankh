@@ -41,6 +41,7 @@
 import type { QueryableD1 } from "./d1";
 import { NATION_NAMES } from "./generated/nation-names";
 import type { GlobalPeriod, GlobalSlice, UserScope } from "./stats/types";
+import { escapeLikeValue } from "./util";
 
 export interface UserScopeOpts {
 	scope: UserScope;
@@ -146,10 +147,9 @@ export function parseNationParam(raw: string | null): string | null {
 // ---------- Games list query ----------
 //
 // What a request to a games list may ask for: the free-text search, the
-// nation filter and the sort. Two lists read them: one user's library
-// (handleGameList) and the list across users (handleGameBrowse). Each applies
-// them to its own columns. The parsing is shared, so `?q=`, `?nation=` and
-// `?sort=` mean the same request on both.
+// nation filter and the sort. Each list applies them to its own columns. The
+// parsing is shared, so `?q=`, `?nation=` and `?sort=` mean the same request
+// on every list; `git grep -n 'parseGameListQuery('` finds them.
 
 export interface GameListQuery {
 	// Trimmed. null for an absent or blank search.
@@ -201,13 +201,35 @@ export function gameListOrderSql(
 }
 
 // The nation tokens whose display name contains `q`, case-insensitively,
-// among those whose name is not their token (generated/nation-names.ts). A
-// search by nation name matches the rest on the token itself.
-export function nationsNamedLike(q: string): string[] {
+// among those whose name is not their token (generated/nation-names.ts).
+function nationsNamedLike(q: string): string[] {
 	const needle = q.toLowerCase();
 	return Object.entries(NATION_NAMES)
 		.filter(([, name]) => name.toLowerCase().includes(needle))
 		.map(([token]) => token);
+}
+
+// A free-text search's test of one nation column, as one parenthesized
+// OR-term for the caller's search group. The nation matches when `q` is part
+// of the token's own words or of the name the app shows for it (nationName).
+// The two differ only for a nation the game renames, and either finds it:
+// "Hittite" and "Hatti" both find NATION_HITTITE. The `NATION_` prefix is not
+// one of the words, so a search for "at" doesn't match every nation through
+// it.
+export function nationSearchSql(
+	column: string,
+	q: string,
+): { sql: string; binds: string[] } {
+	const like = `%${escapeLikeValue(q).toLowerCase()}%`;
+	const named = nationsNamedLike(q);
+	const namedClause =
+		named.length > 0
+			? ` OR ${column} IN (${named.map(() => "?").join(", ")})`
+			: "";
+	return {
+		sql: `(LOWER(REPLACE(SUBSTR(${column}, 8), '_', ' ')) LIKE ? ESCAPE '\\'${namedClause})`,
+		binds: [like, ...named],
+	};
 }
 
 // ---------- Global composition slices ----------

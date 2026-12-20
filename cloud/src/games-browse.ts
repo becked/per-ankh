@@ -1,6 +1,5 @@
 // GET /v1/games/browse — games across every uploader, as the home feed's
-// cards, a page at a time. /games reads it, and so does the header search's
-// games group.
+// cards, a page at a time. `git grep -n 'browseGames('` finds its readers.
 //
 // `?list=` picks the set:
 //
@@ -8,16 +7,14 @@
 //     home's Recent Games (handlePublicRecentGames). The default.
 //   * yours — the viewer's own uploads, private ones included.
 //   * both — the two together: every game the viewer can open, less the public
-//     challenge runs of other uploaders. The header search reads this one.
+//     challenge runs of other uploaders.
 //
 // A match more than one player uploaded is in the list once per upload.
 //
 // The search matches a game on its name (the save's own or the owner's
-// rename), the uploader's name, or any seat's player name or nation. That is
-// the rule the tournament matches page applies to a match's two players
-// (matchRowMatchesSearch), applied to every seat. A nation matches on the name
-// the app shows for it (nationName): the baked name where the game has one,
-// else the token's title-cased words.
+// rename), the uploader's name, or any seat's player name or nation. A nation
+// matches on the name the app shows for it, as on the tournament matches page
+// (matchRowMatchesSearch), or on its token's words (nationSearchSql).
 //
 // Two budgets. A signed-out read spends anon_read per IP, as home's feed does.
 // A signed-in read spends game_list_view per account, as the header's players
@@ -27,26 +24,27 @@
 // edge like home's feed. `yours` and `both` depend on the session and answer
 // `private, no-store`.
 
-import { KNOWN_MAP_SCRIPTS } from "../../src/lib/tournament/map-scripts-table";
 import type { EventsEnv, QueryableD1 } from "./d1";
 import {
+	ANON_READ_BUDGET,
 	ANON_READS_PER_HOUR,
 	assemblePublicGameCards,
 	countEventsSince,
+	PUBLIC_GAME_CARD_FROM_SQL,
 	publicGameCardSelectSql,
 	type PublicGameCardRow,
 } from "./games";
 import {
 	gameListOrderSql,
-	nationsNamedLike,
+	nationSearchSql,
 	noChallengeRunsSql,
 	parseGameListQuery,
 } from "./games-scope";
-import { NATION_NAMES } from "./generated/nation-names";
 import { displayNameSql } from "./identity";
 import { logError } from "./log";
-import { enforceReadRateLimit, type ReadBudget } from "./read-budget";
+import { enforceReadRateLimit } from "./read-budget";
 import { sessionFromRequest, type SessionEnv } from "./session";
+import { scriptSpellings } from "./tournament/canonical-maps";
 import {
 	cloudCorsHeaders,
 	errorResponse,
@@ -59,19 +57,15 @@ export interface GamesBrowseEnv extends SessionEnv, EventsEnv {
 	ALLOWED_ORIGINS: string;
 }
 
-export const GAMES_BROWSE_PAGE_SIZE = 20;
+const GAMES_BROWSE_PAGE_SIZE = 20;
 
-// Per-account hourly ceiling on signed-in reads. The players search's number
-// (PUBLIC_USER_SEARCH_PER_USER_PER_HOUR): the header fires both searches on
-// the same keystrokes, so one budget running out before the other would leave
-// half a dropdown.
+// Per-account hourly ceiling on signed-in reads. Every signed-in read spends
+// it, such as a /games page load or a header search. The number is the players
+// search's (PUBLIC_USER_SEARCH_PER_USER_PER_HOUR), but the two budgets do not
+// run out together: the players search spends nothing below two characters,
+// and page loads spend this one too. Once it is spent, /games answers 429 and
+// the header dropdown shows its players without its games.
 export const GAME_LIST_VIEW_PER_USER_PER_HOUR = 300;
-
-const ANON_READ_BUDGET: ReadBudget = {
-	eventType: "anon_read",
-	message: "Rate limit exceeded. Try again later.",
-	code: "RATE_LIMIT",
-};
 
 // The orders the page offers: newest first (the default), oldest first, most
 // turns, fewest turns.
@@ -91,21 +85,19 @@ function parseList(raw: string | null): BrowseList | null {
 }
 
 // The map_class values a ?map= selects. A script stored under more than one
-// value is one option, named by its zType (map-scripts-table.ts). Random is a
-// value of its own (#119). Any other value that shapes like a map class
-// selects the games stored under it, which is none for a value no save
-// carries.
+// value is one option, named by its zType (scriptSpellings). Random is a value
+// of its own (#119). Any other value that shapes like a map class selects the
+// games stored under it, which is none for a value no save carries.
 function mapClassValues(raw: string | null): string[] | null {
 	if (!raw || raw.length > 64 || !/^MAPCLASS_[A-Za-z0-9_]+$/.test(raw)) {
 		return null;
 	}
-	const script = KNOWN_MAP_SCRIPTS.find((s) => s.value === raw);
-	return script ? [script.value, ...(script.aliases ?? [])] : [raw];
+	return scriptSpellings(raw);
 }
 
 // Older saves store today's Tiny size as MAPSIZE_DUEL, which the game reads
-// back as Tiny: Infos.cs `mReplacedXMLTypes.Add("MAPSIZE_DUEL",
-// "MAPSIZE_TINY")`. Their maps measure 58 × 58, as Tiny maps do.
+// back as Tiny: Infos.SetReplacedInfoTypes (Infos.cs:484) maps MAPSIZE_DUEL to
+// MAPSIZE_TINY.
 const REPLACED_MAP_SIZES: Readonly<Record<string, readonly string[]>> = {
 	MAPSIZE_TINY: ["MAPSIZE_DUEL"],
 };
@@ -125,19 +117,7 @@ function parsePage(raw: string | null): number {
 // The search as one AND-fragment over `g` (games) and `u` (users).
 function searchWhere(q: string): { sql: string; binds: string[] } {
 	const like = `%${escapeLikeValue(q).toLowerCase()}%`;
-	// A nation whose name is its token matches on the token's words. The
-	// others match on their baked name, through the token list.
-	const ownNamed = Object.keys(NATION_NAMES);
-	const namedHits = nationsNamedLike(q);
-	const tokenWords =
-		ownNamed.length > 0
-			? `(ps.nation NOT IN (${ownNamed.map(() => "?").join(", ")})
-			    AND LOWER(REPLACE(SUBSTR(ps.nation, 8), '_', ' ')) LIKE ? ESCAPE '\\')`
-			: `LOWER(REPLACE(SUBSTR(ps.nation, 8), '_', ' ')) LIKE ? ESCAPE '\\'`;
-	const namedClause =
-		namedHits.length > 0
-			? ` OR ps.nation IN (${namedHits.map(() => "?").join(", ")})`
-			: "";
+	const nation = nationSearchSql("ps.nation", q);
 	return {
 		sql: ` AND (LOWER(g.game_name) LIKE ? ESCAPE '\\'
 		        OR LOWER(g.display_name) LIKE ? ESCAPE '\\'
@@ -145,8 +125,8 @@ function searchWhere(q: string): { sql: string; binds: string[] } {
 		        OR EXISTS (SELECT 1 FROM player_summaries ps
 		                   WHERE ps.game_id = g.game_id
 		                     AND (LOWER(ps.player_name) LIKE ? ESCAPE '\\'
-		                          OR ${tokenWords}${namedClause})))`,
-		binds: [like, like, like, like, ...ownNamed, like, ...namedHits],
+		                          OR ${nation.sql})))`,
+		binds: [like, like, like, like, ...nation.binds],
 	};
 }
 
@@ -269,8 +249,7 @@ export async function handleGameBrowse(
 			.all<PublicGameCardRow>(),
 		env.SHARE_DB.prepare(
 			`SELECT COUNT(*) AS count
-			 FROM games g
-			 JOIN users u ON g.user_id = u.user_id
+			 ${PUBLIC_GAME_CARD_FROM_SQL}
 			 WHERE ${where}`,
 		)
 			.bind(...binds)

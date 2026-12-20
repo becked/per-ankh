@@ -1,8 +1,7 @@
-// Which terrain art a tile gets: the rule the map view (SpriteMap) and the
-// Worker's map picture (cloud/src/map-picture/) both draw by. Each passes its
-// own sprite set through `has`: the map view the terrain-3d atlas manifest,
-// the picture the art baked into its Worker module
-// (scripts/bake-map-picture-art.ts), which is cut from that same atlas.
+// Which terrain art a tile gets: the rule every drawing of a map's terrain
+// follows. `git grep -n 'map/terrain-art'` finds them. Each passes its own
+// sprite set through `has`, such as the map view (SpriteMap), which passes the
+// terrain-3d atlas manifest.
 //
 // No `$lib` imports: the Worker imports this module.
 

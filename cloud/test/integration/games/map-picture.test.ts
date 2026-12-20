@@ -13,6 +13,7 @@ import { nanoid } from "nanoid";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { makeUser, type TestUser } from "../../helpers/builders";
 import { makeBlob, putBlob, seedGame } from "../../helpers/games";
+import { pollUntil } from "../../helpers/poll";
 import { request } from "../../helpers/requests";
 import {
 	MAP_PICTURE_VERSION,
@@ -193,6 +194,11 @@ describe("GET /v1/games/:id/map.png", () => {
 
 	it("404s a game whose blob has no map tiles", async () => {
 		const gameId = await seedGame(owner, { isPublic: true });
+		await putBlob(gameId, {
+			...makeBlob("Empty Map Fixture"),
+			map_tiles: [],
+			player_nations: [],
+		});
 		await expectErrorCode(
 			await request.get({ path: await canonicalPath(gameId) }),
 			{ status: 404, code: "NO_MAP" },
@@ -202,6 +208,8 @@ describe("GET /v1/games/:id/map.png", () => {
 	it("charges the map_picture_view budget, before the lookup", async () => {
 		const before = await countViews();
 		await request.get({ path: `/v1/games/${nanoid(21)}/map.png` });
+		// The insert is fire-and-forget, so it may land after the response.
+		await pollUntil(async () => (await countViews()) > before);
 		expect(await countViews()).toBe(before + 1);
 	});
 

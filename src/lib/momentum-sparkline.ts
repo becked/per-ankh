@@ -1,9 +1,10 @@
 // The momentum sparkline: a duel's per-turn win probability as one line for
 // the first player, with the area between it and the 50% midline filled in
 // the colour of whoever leads. No axes, and a tooltip that names the chart,
-// because the surfaces that draw it give it no title. The home feed's card
-// draws it, and so does the featured band on /games.
+// because the surfaces that draw it give it no title.
+// `git grep -n 'momentum-sparkline'` finds the surfaces that draw it.
 
+import { cardPlayerOrder } from "$lib/card-player-order";
 import type { ChartOption } from "$lib/echarts";
 import {
 	CHART_REFERENCE_LINE_COLOR,
@@ -19,6 +20,21 @@ export interface MomentumSparklineSide {
 	nation: string | null;
 	// p is P(this side wins), 0 to 1.
 	momentum_series: Array<{ turn: number; p: number }>;
+}
+
+// The duel's two sides as the chart takes them, from a game card's roster in
+// the card's order (cardPlayerOrder). Null unless exactly two players carry a
+// momentum series, which is a duel the momentum model has scored.
+export function momentumSides<
+	P extends MomentumSparklineSide & {
+		is_uploader: boolean;
+		player_index: number;
+	},
+>(players: readonly P[]): P[] | null {
+	const scored = cardPlayerOrder(players).filter(
+		(p) => p.momentum_series.length > 0,
+	);
+	return scored.length === 2 ? scored : null;
 }
 
 function sideName(side: MomentumSparklineSide | undefined): string {

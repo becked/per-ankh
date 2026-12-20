@@ -10,12 +10,11 @@
 	// Server pagination via infinite scroll, month dividers (date sorts
 	// only). Filter + sort state lives in the URL, and the column headers are
 	// what write the sort — every order GAME_LIST_ORDER
-	// (cloud/src/games.ts) serves is a click on one of the four. load()
+	// (cloud/src/games-scope.ts) serves is a click on one of the four. load()
 	// passes the first page in via initialGames and the resolved filter
 	// props. Rename / move-to-collection live on the game-detail page, not
 	// here.
 
-	import { untrack } from "svelte";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
 	import { resolve } from "$app/paths";
@@ -26,6 +25,7 @@
 	import { isLinkClick } from "$lib/utils/row-click";
 	import Select from "$lib/ui/Select.svelte";
 	import type { SelectOption } from "$lib/ui/types";
+	import { UrlSearchBox } from "$lib/utils/url-search-box.svelte";
 	import {
 		COARSE_TAP_TARGET,
 		FRAMED_TABLE_ROW,
@@ -113,26 +113,11 @@
 		await goto(next, { replaceState: true, keepFocus: true, noScroll: true });
 	}
 
-	// Free-text filter: local state pushed to ?q debounced. Comparing
-	// against the `q` prop (which reflects the URL) keeps this from looping
-	// — once load() re-runs with the new q, searchText === q and the
-	// writer is a no-op.
-	// Initial value only — the writer effect below re-reads `q` reactively
-	// to detect when the URL has caught up. untrack() makes the
-	// initial-only intent explicit (and silences state_referenced_locally).
-	let searchText = $state(untrack(() => q));
-	let searchDebounce: ReturnType<typeof setTimeout> | null = null;
-	$effect(() => {
-		const v = searchText;
-		if (v === q) return;
-		if (searchDebounce) clearTimeout(searchDebounce);
-		searchDebounce = setTimeout(() => {
-			void setParam("q", v.trim() === "" ? null : v.trim());
-		}, 300);
-		return () => {
-			if (searchDebounce) clearTimeout(searchDebounce);
-		};
-	});
+	// Free-text filter. The `q` prop reflects the URL.
+	const search = new UrlSearchBox(
+		() => q,
+		(next) => void setParam("q", next),
+	);
 
 	// --- Sort ---------------------------------------------------------
 	const isDateSort = $derived(sort.startsWith("date"));
@@ -285,7 +270,7 @@
 	<aside class="lg:col-span-2">
 		<div class="space-y-2">
 			<SearchInput
-				bind:value={searchText}
+				bind:value={search.text}
 				variant="dark"
 				placeholder=""
 				class="w-full"

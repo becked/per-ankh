@@ -27,14 +27,8 @@ import { errorResponse, getClientIp } from "./util";
 // would count public reads into a mutation's bucket — and the mutation types
 // sit in retention.ts's 90-day general_audit bucket rather than the 24h
 // rate_limit_counters one, so it would also write an unbounded audit row per
-// read. This is the shape the interface had before it was lifted out of
-// tournament/public.ts (one shape, three instances); global_stats_view was the
-// fourth read to want it, season_view the fifth and home_summary_view the
-// sixth; og_card_view, the per-game link-preview card, is the tenth,
-// ad_hoc_query_view, the composed-question endpoint, the eleventh, and
-// momentum_summary_view, game detail's momentum chart waiting for a momentum
-// summary, the twelfth, and map_picture_view, a game's map picture, the
-// thirteenth.
+// read. An event type joins the union when a public read spends it per IP
+// through enforceReadRateLimit; `git grep -n 'ReadBudget = {'` finds them.
 export type ReadEventType = Extract<
 	RateLimitedEventType,
 	| "anon_read"

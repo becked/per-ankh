@@ -13,8 +13,9 @@ import { ANON_READS_PER_HOUR } from "../../../src/games";
 import { GAME_LIST_VIEW_PER_USER_PER_HOUR } from "../../../src/games-browse";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { makeUser, type TestUser } from "../../helpers/builders";
+import { pollUntil } from "../../helpers/poll";
 import { request } from "../../helpers/requests";
-import { ipHeaders } from "../../helpers/rate-limit";
+import { ipHeaders, seedEvents } from "../../helpers/rate-limit";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
@@ -208,7 +209,7 @@ describe("the search", () => {
 		expect(await ids(`q=${t}`)).toEqual([game]);
 	});
 
-	it("matches a seat's nation by the name the app shows", async () => {
+	it("matches a seat's nation by its name or its token's words, not the prefix", async () => {
 		// Read through the owner's own list, so other tests' games stay out.
 		const owner = await makeUser();
 		const hatti = await seed(owner, {
@@ -220,10 +221,10 @@ describe("the search", () => {
 
 		expect(await ids("list=yours&q=hatti", owner)).toEqual([hatti]);
 		expect(await ids("list=yours&q=ROME", owner)).toEqual([hatti]);
-		// The token is not the name: neither its prefix nor its own spelling
-		// of a renamed nation matches.
+		// The token's own words find a renamed nation too, but its prefix is
+		// not one of them.
+		expect(await ids("list=yours&q=hittite", owner)).toEqual([hatti]);
 		expect(await ids("list=yours&q=nation", owner)).toEqual([]);
-		expect(await ids("list=yours&q=hittite", owner)).toEqual([]);
 	});
 
 	it("reads % and _ as literal characters", async () => {
@@ -360,22 +361,19 @@ describe("the budgets", () => {
 	it("spends anon_read per IP when signed out", async () => {
 		const ip = `10.9.${Math.floor(Math.random() * 250)}.1`;
 		expect((await browse("", undefined, ipHeaders(ip))).status).toBe(200);
-		const spent = await env.SHARE_DB.prepare(
-			`SELECT COUNT(*) AS n FROM events WHERE event_type = 'anon_read' AND ip_address = ?`,
-		)
-			.bind(ip)
-			.first<{ n: number }>();
-		expect(spent?.n).toBe(1);
+		const spent = async () =>
+			(
+				await env.SHARE_DB.prepare(
+					`SELECT COUNT(*) AS n FROM events WHERE event_type = 'anon_read' AND ip_address = ?`,
+				)
+					.bind(ip)
+					.first<{ n: number }>()
+			)?.n ?? 0;
+		// The insert is fire-and-forget, so it may land after the response.
+		await pollUntil(async () => (await spent()) >= 1);
+		expect(await spent()).toBe(1);
 
-		await env.SHARE_DB.prepare(
-			`INSERT INTO events (event_type, ip_address)
-			 WITH RECURSIVE seq(i) AS (
-			   SELECT 1 UNION ALL SELECT i + 1 FROM seq WHERE i < ?
-			 )
-			 SELECT 'anon_read', ? FROM seq`,
-		)
-			.bind(ANON_READS_PER_HOUR, ip)
-			.run();
+		await seedEvents("anon_read", ip, ANON_READS_PER_HOUR);
 		await expectErrorCode(await browse("", undefined, ipHeaders(ip)), {
 			status: 429,
 			code: "RATE_LIMIT",
@@ -386,16 +384,20 @@ describe("the budgets", () => {
 		const user = await makeUser();
 		const ip = `10.8.${Math.floor(Math.random() * 250)}.1`;
 		expect((await browse("list=yours", user, ipHeaders(ip))).status).toBe(200);
-		const spent = await env.SHARE_DB.prepare(
-			`SELECT
-			   SUM(event_type = 'game_list_view' AND user_id = ?) AS mine,
-			   SUM(event_type = 'anon_read' AND ip_address = ?) AS ip
-			 FROM events`,
-		)
-			.bind(user.userId, ip)
-			.first<{ mine: number; ip: number }>();
-		expect(spent?.mine).toBe(1);
-		expect(spent?.ip ?? 0).toBe(0);
+		const spent = async () =>
+			await env.SHARE_DB.prepare(
+				`SELECT
+				   SUM(event_type = 'game_list_view' AND user_id = ?) AS mine,
+				   SUM(event_type = 'anon_read' AND ip_address = ?) AS ip
+				 FROM events`,
+			)
+				.bind(user.userId, ip)
+				.first<{ mine: number | null; ip: number | null }>();
+		// The insert is fire-and-forget, so it may land after the response.
+		await pollUntil(async () => ((await spent())?.mine ?? 0) >= 1);
+		const after = await spent();
+		expect(after?.mine).toBe(1);
+		expect(after?.ip ?? 0).toBe(0);
 
 		await env.SHARE_DB.prepare(
 			`INSERT INTO events (event_type, user_id)

@@ -46,7 +46,7 @@ import {
 	buildUserScopeWhere,
 	gameListOrderSql,
 	loadUploaderSeat,
-	nationsNamedLike,
+	nationSearchSql,
 	noChallengeRunsSql,
 	parseAdminGameFilter,
 	parseGameListQuery,
@@ -91,6 +91,7 @@ import {
 	type ScreenshotStorageEnv,
 } from "./screenshots/storage";
 import { removeMapPicture } from "./map-picture/storage";
+import { enforceReadRateLimit, type ReadBudget } from "./read-budget";
 import { isTournamentAdmin } from "./tournament/authz";
 import {
 	fedMatchBlockReason,
@@ -179,6 +180,15 @@ export const isBlobLike = (v: unknown): v is Blob =>
 // Exported so the integration test pins the gate against the real cap rather
 // than a copy of the number — same reason tournament/limits.ts exports its own.
 export const ANON_READS_PER_HOUR = 200;
+
+// The anon_read budget, measured against ANON_READS_PER_HOUR. The public
+// lists spend it through enforceReadRateLimit. handleGameDetail counts the
+// same bucket in its own order and answers with the same 429.
+export const ANON_READ_BUDGET: ReadBudget = {
+	eventType: "anon_read",
+	message: "Rate limit exceeded. Try again later.",
+	code: "RATE_LIMIT",
+};
 
 // Per-user PATCH limit on visibility toggles. Generous — one toggle per
 // minute for an hour straight is well past human use.
@@ -2948,8 +2958,8 @@ export async function handleGameList(
 	const result = resultRaw === "win" || resultRaw === "loss" ? resultRaw : null;
 
 	// Roster opt-in, for the Games tab's player cell. One extra query per
-	// page; the callers that don't name opponents — /account's 500-row
-	// maintenance list and the header search — don't ask and don't pay for it.
+	// page, so a caller that doesn't name opponents, such as /account's
+	// 500-row maintenance list, doesn't ask and doesn't pay for it.
 	const wantPlayers = url.searchParams.get("players") === "1";
 
 	const scope = buildUserScopeWhere({
@@ -2964,25 +2974,12 @@ export async function handleGameList(
 		// pattern into backslash-escaping. LOWER both sides for
 		// case-insensitive substring match without depending on D1 collation.
 		const likePattern = `%${escapeLikeValue(q).toLowerCase()}%`;
-		// Match the game title (game_name / owner rename) and the nation.
-		// user_nation is the raw enum (e.g. NATION_MAURYA), so a search for
-		// "maurya" matches via substring — searching by nation is the common
-		// case when a save was never given a custom name.
-		//
-		// The token carries the label for eleven of the thirteen nations. Where
-		// it doesn't, the app shows the baked name (NATION_HITTITE is "Hatti",
-		// NATION_TAMIL is "Tamilakam") and no substring of the token reaches it,
-		// so those tokens match on their name as well.
-		const namedNations = nationsNamedLike(q);
-		const nationNameClause =
-			namedNations.length > 0
-				? ` OR user_nation IN (${namedNations.map(() => "?").join(", ")})`
-				: "";
-		where +=
-			" AND (LOWER(game_name) LIKE ? ESCAPE '\\' OR LOWER(display_name) LIKE ? ESCAPE '\\' OR LOWER(user_nation) LIKE ? ESCAPE '\\'" +
-			nationNameClause +
-			")";
-		bindings.push(likePattern, likePattern, likePattern, ...namedNations);
+		// Match the game title (game_name / owner rename) and the uploader's
+		// nation. Searching by nation is the common case when a save was never
+		// given a custom name.
+		const nationMatch = nationSearchSql("user_nation", q);
+		where += ` AND (LOWER(game_name) LIKE ? ESCAPE '\\' OR LOWER(display_name) LIKE ? ESCAPE '\\' OR ${nationMatch.sql})`;
+		bindings.push(likePattern, likePattern, ...nationMatch.binds);
 	}
 	if (nation !== null) {
 		// Filter on the raw user_nation column (not the COALESCE'd fallback)
@@ -3078,6 +3075,11 @@ export interface PublicGameCardRow {
 	uploader_avatar_hash: string | null;
 }
 
+// The tables behind every PublicGameCardRow. A list that counts its matches
+// reads the same ones, so its total counts the rows its pages show.
+export const PUBLIC_GAME_CARD_FROM_SQL = `FROM games g
+		 JOIN users u ON g.user_id = u.user_id`;
+
 // The SELECT list and joins behind every PublicGameCardRow, shared by every
 // query that produces one. Those queries differ in their WHERE/ORDER BY/LIMIT
 // and in nothing else, which is exactly the shape that drifts when it is
@@ -3111,8 +3113,7 @@ export function publicGameCardSelectSql(
 		        u.slug AS uploader_slug,
 		        u.discord_id AS uploader_discord_id,
 		        u.avatar_hash AS uploader_avatar_hash${extra}
-		 FROM games g
-		 JOIN users u ON g.user_id = u.user_id`;
+		 ${PUBLIC_GAME_CARD_FROM_SQL}`;
 }
 
 export interface PublicGameCardPlayer {
@@ -3318,34 +3319,15 @@ export async function handlePublicRecentGames(
 	const cors = cloudCorsHeaders(env, request);
 
 	// Rate limit: share the anon_read bucket — same logical category as the
-	// public game-detail read. Scrapers are exempted by UA. Untrusted IP
-	// (CF-RAY missing) falls into a shared "untrusted" bucket so a
-	// misconfigured topology can't silently disable enforcement.
-	const ip = getClientIp(request) ?? "untrusted";
-	const ua = request.headers.get("User-Agent");
-	if (!isScraperUA(ua)) {
-		const count = await countEventsSince(
-			env.EVENTS_DB,
-			"anon_read",
-			"ip_address",
-			ip,
-		);
-		if (count >= ANON_READS_PER_HOUR) {
-			return errorResponse(
-				"Rate limit exceeded. Try again later.",
-				429,
-				cors,
-				"RATE_LIMIT",
-			);
-		}
-		// Fire-and-forget — a logging hiccup mustn't 500 a public list.
-		env.EVENTS_DB.prepare(
-			`INSERT INTO events (event_type, ip_address) VALUES ('anon_read', ?)`,
-		)
-			.bind(ip)
-			.run()
-			.catch(() => {});
-	}
+	// public game-detail read.
+	const limited = await enforceReadRateLimit(
+		env,
+		request,
+		cors,
+		ANON_READ_BUDGET,
+		ANON_READS_PER_HOUR,
+	);
+	if (limited) return limited;
 
 	const PUBLIC_RECENT_LIMIT = 20;
 
@@ -3507,10 +3489,10 @@ export async function handleGameDetail(
 			countEventsSince(env.EVENTS_DB, "anon_read", "ip_address", ip));
 		if (count >= ANON_READS_PER_HOUR) {
 			return errorResponse(
-				"Rate limit exceeded. Try again later.",
+				ANON_READ_BUDGET.message,
 				429,
 				cors,
-				"RATE_LIMIT",
+				ANON_READ_BUDGET.code,
 			);
 		}
 		// Audit-log fire-and-forget — same pattern as the download path.

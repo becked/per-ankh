@@ -30,6 +30,7 @@ import {
 } from "../read-budget";
 import type { FullGameData } from "../schemas/game";
 import { cloudCorsHeaders, decompressWithLimit, errorResponse } from "../util";
+import { canonicalRedirect, pngResponse } from "../versioned-image";
 import { buildMapPictureSvg } from "./picture-svg";
 import { currentStamp } from "./storage";
 
@@ -70,25 +71,6 @@ const MAP_PICTURE_BUDGET: ReadBudget = {
 // scans source for the directive's opening.
 const MAP_PICTURE_CACHE_CONTROL = "public, max-age=31536000, s-maxage=86400";
 
-// The redirect that sends every other version pair to the canonical one, as
-// card.png's does.
-const REDIRECT_CACHE_CONTROL = "public, max-age=3600, s-maxage=3600";
-
-function pngResponse(
-	body: ReadableStream | Uint8Array,
-	cors: Record<string, string>,
-): Response {
-	return new Response(body, {
-		status: 200,
-		headers: {
-			"Content-Type": "image/png",
-			"Cache-Control": MAP_PICTURE_CACHE_CONTROL,
-			...cors,
-			Vary: "Origin",
-		},
-	});
-}
-
 export async function handleGameMapPicture(
 	gameId: string,
 	request: Request,
@@ -120,20 +102,12 @@ export async function handleGameMapPicture(
 	// redirected to it, for card.png's two reasons (og-card/handler.ts): a URL
 	// built before the game's last write keeps answering, and a made-up query
 	// string cannot buy a fresh cache key, and so a fresh draw, per request.
-	const url = new URL(request.url);
-	const canonicalSearch = `v=${encodeURIComponent(row.updated_at)}&r=${MAP_PICTURE_VERSION}`;
-	if (url.search !== `?${canonicalSearch}`) {
-		url.search = canonicalSearch;
-		return new Response(null, {
-			status: 302,
-			headers: {
-				Location: url.toString(),
-				"Cache-Control": REDIRECT_CACHE_CONTROL,
-				...cors,
-				Vary: "Origin",
-			},
-		});
-	}
+	const redirect = canonicalRedirect(
+		request,
+		`v=${encodeURIComponent(row.updated_at)}&r=${MAP_PICTURE_VERSION}`,
+		cors,
+	);
+	if (redirect) return redirect;
 
 	const stamp = currentStamp(row.updated_at);
 	const key = mapPictureKey(gameId);
@@ -149,7 +123,7 @@ export async function handleGameMapPicture(
 		stored.customMetadata?.v === stamp.v &&
 		stored.customMetadata?.r === stamp.r
 	) {
-		return pngResponse(stored.body, cors);
+		return pngResponse(stored.body, MAP_PICTURE_CACHE_CONTROL, cors);
 	}
 	// A stale picture's body is never read; release it rather than leave the
 	// stream open for the rest of the draw.
@@ -172,10 +146,9 @@ export async function handleGameMapPicture(
 		cities?: Pick<CityInfo, "city_name" | "first_owner_player_xml_id">[];
 	} | null;
 	const picture = buildMapPictureSvg({
-		// Absent from a blob no parser wrote map tiles into.
-		tiles: (blob.map_tiles ?? []) as MapTile[],
+		tiles: blob.map_tiles as MapTile[],
 		cities: cityStats?.cities ?? [],
-		playerNations: (blob.player_nations ?? []) as PlayerNationEntry[],
+		playerNations: blob.player_nations as PlayerNationEntry[],
 	});
 	if (!picture) {
 		return errorResponse("No map data", 404, cors, "NO_MAP");
@@ -195,5 +168,5 @@ export async function handleGameMapPicture(
 	} finally {
 		endWrite();
 	}
-	return pngResponse(png, cors);
+	return pngResponse(png, MAP_PICTURE_CACHE_CONTROL, cors);
 }

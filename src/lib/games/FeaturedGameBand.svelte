@@ -18,14 +18,15 @@
 	import { gameMapPictureUrl, type TournamentLatestGame } from "$lib/api-cloud";
 	import { mapScriptLabel } from "$lib/map-settings";
 	import {
+		momentumSides,
 		momentumSparklineOption,
-		type MomentumSparklineSide,
 	} from "$lib/momentum-sparkline";
 	import { matchBracketLabel } from "$lib/tournament/bracket-label";
 	import {
 		matchSlotAvatarUrl,
 		matchSlotDisplayName,
 		matchSlotNation,
+		matchSlotOutcome,
 	} from "$lib/tournament/match-occupant";
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
@@ -43,10 +44,7 @@
 			name: matchSlotDisplayName(match, side, {}) ?? "Unknown",
 			avatarUrl: matchSlotAvatarUrl(match, side, {}),
 			nation: matchSlotNation(match, side),
-			won:
-				match.winner_slot_id !== null &&
-				match.winner_slot_id ===
-					(side === "a" ? match.slot_a_id : match.slot_b_id),
+			won: matchSlotOutcome(match, side) === "won",
 		}));
 		return both[1].won ? [both[1], both[0]] : both;
 	});
@@ -64,17 +62,7 @@
 		].filter((d): d is string => Boolean(d)),
 	);
 
-	// The duel's two curves, in the order the card draws them: the uploader's
-	// side first. Absent for a game the momentum model has not scored.
-	const momentum = $derived.by((): MomentumSparklineSide[] | null => {
-		const scored = [...game.players]
-			.sort((a, b) => {
-				if (a.is_uploader !== b.is_uploader) return a.is_uploader ? -1 : 1;
-				return a.player_index - b.player_index;
-			})
-			.filter((p) => p.momentum_series.length > 0);
-		return scored.length === 2 ? scored : null;
-	});
+	const momentum = $derived(momentumSides(game.players));
 </script>
 
 <section
@@ -99,9 +87,9 @@
 
 	<div class="relative px-5 py-4">
 		<PanelInset overArt="light" class="w-fit">
-			<div class="text-[11px] font-bold uppercase tracking-wide text-tan">
+			<h2 class="text-[11px] font-bold uppercase tracking-wide text-tan">
 				Latest tournament game
-			</div>
+			</h2>
 
 			<div
 				class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-bold text-gray-200"

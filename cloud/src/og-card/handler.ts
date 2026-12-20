@@ -33,6 +33,7 @@ import {
 	type ReadBudget,
 } from "../read-budget";
 import { cloudCorsHeaders, errorResponse } from "../util";
+import { canonicalRedirect, pngResponse } from "../versioned-image";
 import { buildCardSvg } from "./card-svg";
 import { renderCardPng } from "./raster";
 
@@ -96,12 +97,6 @@ const CARD_BUDGET: ReadBudget = {
 // opening, so a template literal would not be counted as a site at all.
 const CARD_CACHE_CONTROL = "public, max-age=31536000, s-maxage=86400";
 
-// The redirect that sends every other version pair to the canonical one.
-// Storable, so a URL doing the rounds in a chat costs one D1 read an hour
-// rather than one per fetch, and shorter than the card's own entry, so a game
-// written during that hour is picked up by the next crawl.
-const REDIRECT_CACHE_CONTROL = "public, max-age=3600, s-maxage=3600";
-
 export async function handleGameCard(
 	gameId: string,
 	request: Request,
@@ -162,33 +157,16 @@ export async function handleGameCard(
 	// and `?v=…&c=1&x=2` carry the canonical pair and are still two cache
 	// entries and two renders. A URL the frontend built matches byte for byte
 	// — it encodes `v` the same way (gameCardImageUrl in api-cloud.ts) — and
-	// anything that doesn't costs one cacheable redirect. No loop is possible:
-	// the redirect target is this string, whatever the request carried.
-	const url = new URL(request.url);
-	const canonicalSearch = `v=${encodeURIComponent(row.updated_at)}&c=${OG_CARD_VERSION}`;
-	if (url.search !== `?${canonicalSearch}`) {
-		url.search = canonicalSearch;
-		return new Response(null, {
-			status: 302,
-			headers: {
-				Location: url.toString(),
-				"Cache-Control": REDIRECT_CACHE_CONTROL,
-				...cors,
-				Vary: "Origin",
-			},
-		});
-	}
+	// anything that doesn't costs one cacheable redirect.
+	const redirect = canonicalRedirect(
+		request,
+		`v=${encodeURIComponent(row.updated_at)}&c=${OG_CARD_VERSION}`,
+		cors,
+	);
+	if (redirect) return redirect;
 
 	const [card] = await assemblePublicGameCards(env.SHARE_DB, [row]);
 	const png = await renderCardPng(buildCardSvg(card));
 
-	return new Response(png, {
-		status: 200,
-		headers: {
-			"Content-Type": "image/png",
-			"Cache-Control": CARD_CACHE_CONTROL,
-			...cors,
-			Vary: "Origin",
-		},
-	});
+	return pngResponse(png, CARD_CACHE_CONTROL, cors);
 }

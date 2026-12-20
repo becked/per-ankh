@@ -8,6 +8,7 @@
 import { env } from "cloudflare:test";
 
 export type ReadEventType =
+	| "anon_read"
 	| "tournament_view"
 	| "tournament_list_view"
 	| "tournament_link_view"

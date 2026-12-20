@@ -3,7 +3,8 @@
 // the list, a band shows the featured tournament's latest game.
 //
 // The search, the filters, the sort, the switch and the page number are all
-// in the URL, so a view is linkable and the back button walks it. The page
+// in the URL, so a view is linkable. Only a move to another page adds a
+// history entry; the other controls replace the current one. The page
 // reads them through parseGamesQuery, so the list this load fetches and the
 // controls the page draws are one decision.
 import { cloudApi } from "$lib/api-cloud";

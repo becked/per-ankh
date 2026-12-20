@@ -14,6 +14,7 @@
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
 	import Select from "$lib/ui/Select.svelte";
 	import type { SelectOption } from "$lib/ui/types";
+	import { UrlSearchBox } from "$lib/utils/url-search-box.svelte";
 	import {
 		gamesPageHref,
 		gamesPageNumbers,
@@ -45,30 +46,12 @@
 		await goto(next, { replaceState: true, keepFocus: true, noScroll: true });
 	}
 
-	// The search box: local state pushed to ?q debounced. Comparing against
-	// the URL's value keeps the writer from looping once the load catches up.
-	let searchText = $state(untrack(() => query.q ?? ""));
-	// The q this box last sent, so its own write landing is told apart from a
-	// search that arrives from elsewhere.
-	let sentQ = untrack(() => query.q ?? "");
-	$effect(() => {
-		const v = searchText.trim();
-		if (v === (query.q ?? "")) return;
-		const timer = setTimeout(() => {
-			sentQ = v;
-			void setParam("q", v || null);
-		}, 300);
-		return () => clearTimeout(timer);
-	});
-	// A search from elsewhere replaces what the box holds: the header search's
-	// last row opens this page with its own q, and this page may already be
-	// open.
-	$effect(() => {
-		const q = query.q ?? "";
-		if (q === sentQ) return;
-		sentQ = q;
-		searchText = q;
-	});
+	// The header search's last row opens this page with its own q, and this
+	// page may already be open: the box takes that q.
+	const search = new UrlSearchBox(
+		() => query.q ?? null,
+		(q) => void setParam("q", q),
+	);
 
 	function withAll(label: string, options: readonly SelectOption[]) {
 		return [{ value: "", label }, ...options];
@@ -109,7 +92,7 @@
 						/>
 					{/if}
 					<SearchInput
-						bind:value={searchText}
+						bind:value={search.text}
 						variant="dark"
 						placeholder=""
 						clearable

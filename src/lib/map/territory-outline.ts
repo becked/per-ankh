@@ -1,8 +1,8 @@
 // The territory-border edge rule: which hex edges outline a group of tiles,
-// and how those edges become one smooth closed path per island. Shared by the
-// map view (SpriteMap), which draws a nation's border from it, and the
-// Worker's map picture (cloud/src/map-picture/), which draws the same border
-// in the same place.
+// and how those edges become one smooth closed path per island. Everything
+// that draws a nation's border reads it, such as the map view (SpriteMap), so
+// each draws the border in the same place.
+// `git grep -n 'map/territory-outline'` finds them.
 //
 // Coordinates are world units (hexToPixel, $lib/utils/hex). A caller that
 // draws at another scale maps the returned points itself.

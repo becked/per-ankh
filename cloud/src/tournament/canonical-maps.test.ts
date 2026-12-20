@@ -23,6 +23,7 @@ import {
 	CANONICAL_MAP_SCRIPTS,
 	CANONICAL_MAP_SCRIPTS_SET,
 	resolveScriptSpelling,
+	scriptSpellings,
 	scriptOptionsKey,
 } from "./canonical-maps";
 import { MAP_SCRIPT_OPTIONS } from "../../../src/lib/generated/map-script-options";
@@ -124,6 +125,17 @@ describe("cross-package mirror", () => {
 	it("leaves a current zType alone", () => {
 		for (const script of CANONICAL_MAP_SCRIPTS) {
 			expect(resolveScriptSpelling(script), script).toBe(script);
+		}
+	});
+
+	it("lists a script's superseded spellings after the script itself", () => {
+		// The other direction of the copy: each zType's spellings are exactly
+		// its KNOWN_MAP_SCRIPTS `aliases`, so an extra entry here fails too.
+		for (const s of KNOWN_MAP_SCRIPTS) {
+			expect(scriptSpellings(s.value), s.value).toEqual([
+				s.value,
+				...(s.aliases ?? []),
+			]);
 		}
 	});
 });

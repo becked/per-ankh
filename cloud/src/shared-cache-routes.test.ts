@@ -96,10 +96,9 @@ const REVIEWED: Record<string, string> = {
 // The map is the other direction of the guard: the flags above say which
 // routes a reviewer cleared, and this says no *handler* started serving
 // `public` without one. Counts, not routes, because the mapping isn't 1:1 in
-// either direction: `globalStatsResponse` serves two routes from one site and
-// the guides' `publicHeaders` three, and the card route has two sites of its
-// own — the image, and the redirect that sends a superseded version pair to
-// the canonical URL.
+// either direction: `globalStatsResponse` serves two routes from one site,
+// the guides' `publicHeaders` three and `canonicalRedirect` two, and the card
+// route has two sites — the image in its handler, and that redirect.
 const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
 	// handleCreatorVideos.
 	"channels.ts": 1,
@@ -109,12 +108,13 @@ const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
 	"games.ts": 2,
 	// handleGameBrowse's everyone list.
 	"games-browse.ts": 1,
-	// handleGameCard — twice: the card itself, and the redirect that sends a
-	// superseded version pair to the canonical URL.
-	"og-card/handler.ts": 2,
-	// handleGameMapPicture — twice, as handleGameCard: the picture, and the
-	// redirect to the canonical version pair.
-	"map-picture/handler.ts": 2,
+	// handleGameCard's card.
+	"og-card/handler.ts": 1,
+	// handleGameMapPicture's picture.
+	"map-picture/handler.ts": 1,
+	// canonicalRedirect, which sends a superseded version pair on card.png or
+	// map.png to the canonical URL.
+	"versioned-image.ts": 1,
 	// handleFeaturedScreenshots.
 	"screenshots/handlers.ts": 1,
 	// publicHeaders, shared by handlePublicGuide, handleHomeGuides and
