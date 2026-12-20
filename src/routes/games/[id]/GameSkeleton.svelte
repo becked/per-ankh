@@ -15,10 +15,23 @@
 {#snippet header()}
 	<div class="mb-4 flex flex-col gap-2">
 		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-			<span class="h-5 w-72 rounded bg-surface"></span>
+			<!-- The title, then the uploader's avatar and name. -->
+			<div class="flex flex-col gap-1">
+				<span class="flex h-7 items-center">
+					<span class="h-5 w-56 rounded bg-surface"></span>
+				</span>
+				<span class="flex h-5 items-center gap-2">
+					<span class="h-5 w-5 rounded-full bg-surface"></span>
+					<span class="h-4 w-28 rounded bg-surface"></span>
+				</span>
+			</div>
 			<div class="flex items-center gap-4">
 				<span class="h-7 w-28 rounded bg-surface"></span>
-				<span class="h-5 w-24 rounded bg-surface"></span>
+				<!-- The save date, in its column that holds the tournament badge's
+				     line too. -->
+				<span class="flex h-11 items-center">
+					<span class="h-5 w-24 rounded bg-surface"></span>
+				</span>
 			</div>
 		</div>
 		<span class="mx-auto h-8 w-56 rounded-lg bg-surface"></span>

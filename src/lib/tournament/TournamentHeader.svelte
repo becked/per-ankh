@@ -2,7 +2,7 @@
 	// The overview-only body of the tournament header: the meta strip
 	// (description / admins / date / players) and the per-status hero
 	// (setup CTA, sign-ups, in-progress bar, champion cards). The shared header
-	// row above it — trail, status badge, view toggle, signup, action cluster —
+	// row above it — title, status badge, view toggle, signup, action cluster —
 	// now lives in the [slug] layout; the overview page renders this component as
 	// its first content block.
 	import type {
@@ -201,7 +201,7 @@
 <header class="mb-3">
 	<!-- Meta panel: what the tournament is, then who runs it, on the left; when
 	     and how big on the right. First block of the overview body; the shared
-	     header row (trail/toggle/actions) sits above it in the [slug] layout.
+	     header row (title/toggle/actions) sits above it in the [slug] layout.
 	     Admins carry their Discord avatar here as players do on every other
 	     surface that names one — PlayerAvatar, same as brackets and standings. -->
 	<div
