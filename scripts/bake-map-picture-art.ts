@@ -36,10 +36,11 @@ const REPO_ROOT = resolve(__dirname, "..");
 const ATLAS_SIDECAR = resolve(REPO_ROOT, ".bake/atlas-manifest.json");
 const OUTPUT_TS = resolve(REPO_ROOT, "cloud/src/generated/map-picture-art.ts");
 
-// The hex widths, in picture pixels, the art is cut at. About 12% apart, so
-// the picture's width lands within ~6% of its target whatever the map's
-// width. 12 px covers the widest maps in the corpus (128 tiles across) at the
-// picture's 1600 px target, 45 px the narrowest (39 across).
+// The hex widths, in picture pixels, the art is cut at. Neighbouring cuts are
+// 10% to 17% apart. For every map width in the corpus, 39 to 128 tiles
+// across, the picture's width lands within 7.5% of its 1600 px target. 12 px
+// serves the widest map and 40 px the narrowest. 45 px serves maps narrower
+// than any in the corpus.
 const HEX_WIDTHS = [12, 14, 16, 18, 20, 22, 25, 28, 31, 35, 40, 45] as const;
 
 interface AtlasSidecarEntry {

@@ -1,6 +1,6 @@
-// Shared "what's in scope" predicates over the games table.
-//
-// The selections that live here:
+// Shared SQL over the games table: the scope predicates that decide which
+// games a surface sees or counts, and the games-list query and sort. Each
+// section's own comment says what it decides. The scope selections include:
 //
 //   * buildUserScopeWhere — which of one user's saves a viewer sees. The
 //     Games tab (handleGameList) and the Stats/Overview ChartBundle
@@ -24,7 +24,7 @@
 // ever see is_public=1) composes on top.
 //
 // Beside them, the vocabulary they are built from is exported where a
-// second surface has to ask the same question in the same words:
+// second surface has to ask the same question in the same words, such as
 // COMPOSITION_GAME_IDS_SQL, remoteGameModeSql, and noChallengeRunsSql — the
 // last read by every surface that counts games as games played and so has to
 // leave challenge runs out (`git grep -n 'noChallengeRunsSql('` finds them).
@@ -583,10 +583,7 @@ export function turnOrderPositionSql(alias: string): string {
  * reparse readers is a reparse that changes whose game it is. A script that
  * queries D1 through wrangler, such as the headless reparse sweep
  * (`scripts/admin/commands/reparse.ts`), imports this the way
- * `scripts/ux-review/discover.ts` imports `screenshots/scope.ts`. It lives here
- * rather than in games.ts because a `tsx` script can import this module — its
- * imports are types — where importing games.ts would drag in the valibot
- * schemas, `./session` and the generated tables.
+ * `scripts/ux-review/discover.ts` imports `screenshots/scope.ts`.
  *
  * A reader that binds a single `game_id` instead of correlating against a
  * games alias asks the same question in a different shape, so it calls

@@ -25,7 +25,10 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 			throw err;
 		}),
 		// Best-effort, like home's featured panel: the band is absent when the
-		// read fails, as it is when the tournament has no game to show.
+		// read fails, as it is when the tournament has no game to show. The
+		// load reads every control's parameter, so each control change runs
+		// it again and reads the band again too. That costs one
+		// tournament_view slot and the endpoint's D1 reads a change.
 		cloudApi
 			.getTournamentLatestGame(FEATURED_TOURNAMENT_SLUG, { fetch })
 			.then((res) => res.latest)
