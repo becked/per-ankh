@@ -21,15 +21,6 @@ export interface MomentumSparklineSide {
 	momentum_series: Array<{ turn: number; p: number }>;
 }
 
-// A side's colour: its nation's chart colour, by its position for a nation
-// with none. The fills and the band's legend both read it.
-export function momentumSideColor(
-	side: MomentumSparklineSide,
-	index: 0 | 1,
-): string {
-	return getNationChartColor(side.nation, index);
-}
-
 function sideName(side: MomentumSparklineSide | undefined): string {
 	if (!side) return "";
 	return side.nation
