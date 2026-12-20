@@ -4,9 +4,8 @@
 	import HieroglyphParade from "$lib/HieroglyphParade.svelte";
 	import type { PageData } from "./$types";
 
-	// Every mode's context — the challenge rules, the observer slot labels,
-	// the heading, the title — is resolved in +page.ts, and so is the session
-	// gate.
+	// Every mode's context, such as the challenge rules and the heading, is
+	// resolved in +page.ts, and so is the session gate.
 	let { data }: { data: PageData } = $props();
 
 	let paradeActive = $state(false);

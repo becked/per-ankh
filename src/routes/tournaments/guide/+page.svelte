@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { page } from "$app/state";
 	import { resolve } from "$app/paths";
-	import { PAGE_TITLE_CLASS } from "$lib/ui/classes";
 	import PageLayout from "$lib/ui/PageLayout.svelte";
 
 	// The guide is a static, shared page that every tournament opens. The
@@ -24,7 +23,7 @@
 					{fromName ?? "Tournament"}
 				</a>
 			{/if}
-			<h1 class={PAGE_TITLE_CLASS}>Guide</h1>
+			<h1 class="text-2xl font-bold text-gray-200">Guide</h1>
 		</div>
 		<div class="grid gap-x-[4.5rem] gap-y-6 md:grid-cols-2">
 			<!-- Left column: the overview flow. -->

@@ -172,8 +172,8 @@ export const load: LayoutLoad = async ({ params, fetch }) => {
 		.getGameTournamentLink(params.id, { fetch })
 		.then((res) => res.link)
 		.catch(() => null);
-	// Same shape for the challenge link — a game is a run of at most one
-	// challenge, and the banner only needs the number, title and rank.
+	// Same shape for the challenge link, which the header's challenge banner
+	// reads. A game is a run of at most one challenge.
 	const challengeLinkPromise = cloudApi
 		.getGameChallengeLink(params.id, { fetch })
 		.then((res) => res.link)
@@ -247,10 +247,10 @@ export const load: LayoutLoad = async ({ params, fetch }) => {
 		tournamentLink,
 		challengeLink,
 		screenshots,
-		// What this game is called — the screenshots view passes it to the
+		// What this game is called, for every view that shows it, such as
+		// GameHeader's title (read off `page.data`) and the screenshots
 		// gallery, whose lightbox is headed by the game and whose rows carry no
-		// game fields of their own, and GameHeader reads it off `page.data` for
-		// its title on every view.
+		// game fields of their own.
 		gameName: gameTitle(game),
 		meta: buildMeta(params.id, game),
 	};

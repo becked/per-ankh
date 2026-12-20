@@ -15,8 +15,8 @@ import type { PageLoad } from "./$types";
 // run (?challenge_id&return_number). Each names itself differently.
 export type UploadMode = "plain" | "tournament" | "challenge";
 
-// Each mode names itself in two places — the tab title and the page heading
-// — so the word is chosen once, here.
+// Each mode names itself in more than one place, such as the tab title and
+// the page heading, so the word is chosen once, here.
 const MODE_COPY: Record<UploadMode, { heading: string; description: string }> =
 	{
 		plain: {

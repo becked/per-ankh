@@ -8,9 +8,9 @@
 // `base + path`, and during SSR `base` is RELATIVE to the page being rendered
 // (SvelteKit's `paths.relative` default) — so `/tournaments/x/matches` was being
 // compared against `../../tournaments/x/matches` and every view flag came out
-// false on the server. That dropped all the gated header chrome from the first
-// paint — both clock toggles, the status chip and the signed-up popover — and
-// reflowed the header when hydration flipped the flags true.
+// false on the server. That dropped the gated header chrome from the first
+// paint, such as the clock toggles and the status chip, and reflowed the
+// header when hydration flipped the flags true.
 // Route ids are the same string on both sides, and they're checked against the
 // generated RouteId union, so a renamed or deleted route fails svelte-check
 // exactly as a bad `resolve()` argument does. `resolve()` stays the right tool

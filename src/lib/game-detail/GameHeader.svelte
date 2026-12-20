@@ -2,10 +2,10 @@
 	// The header a game's views share — the analyst view (/games/[id]), the map
 	// view (/games/[id]/map) and the screenshots view (/games/[id]/screenshots):
 	// the title and its uploader line, the toggle between the views, the
-	// actions, the save date and tournament badge, and the reparse banner. Each
-	// page mounts its own; the visibility state the lock binds to and the
-	// screenshot list the camera adds to both come from the [id] layout (see
-	// visibility-context, screenshots-context).
+	// actions, the save date and tournament badge, and the challenge and
+	// reparse banners. Each page mounts its own; the visibility state the lock
+	// binds to and the screenshot list the camera adds to both come from the
+	// [id] layout (see visibility-context, screenshots-context).
 	import { page } from "$app/state";
 	import { resolve } from "$app/paths";
 	import type {
@@ -87,9 +87,9 @@
 
 	// Effective game title, the header's title. The [id] layout's own
 	// derivation, read off `page.data` the way the root layout reads that
-	// load's `meta`: the <head>/OG title and the screenshots view's lightbox
-	// heading are the same string, and one derivation is what keeps the three
-	// of them from drifting apart.
+	// load's `meta`. Other places show the same string, such as the
+	// <head>/OG title and the screenshots view's lightbox heading, and one
+	// derivation keeps them from drifting apart.
 	const gameTitle = $derived(page.data.gameName as string);
 
 	// Reparse banner: shown when the stored parser_version is older than the
