@@ -204,7 +204,7 @@
 			<a
 				href={item.href}
 				aria-current={item.current ? "page" : undefined}
-				class="whitespace-nowrap border-b-2 border-transparent px-2 py-1 text-sm font-semibold text-tan transition-colors hover:text-orange aria-[current=page]:border-orange aria-[current=page]:text-orange"
+				class="whitespace-nowrap px-2 py-1 text-sm font-semibold text-tan transition-colors hover:text-orange aria-[current=page]:text-orange"
 			>
 				{item.label}
 			</a>
