@@ -54,7 +54,6 @@
 	const tournamentHref = resolve("/tournaments/[slug]", {
 		slug: FEATURED_TOURNAMENT_SLUG,
 	});
-	const challengesHref = resolve("/challenges");
 	const playersHref = resolve("/players");
 	const statsHref = resolve("/stats");
 
@@ -88,18 +87,6 @@
 		}
 		items.push(
 			{
-				label: FEATURED_TOURNAMENT_LABEL,
-				href: tournamentHref,
-				current:
-					isWithin(routeId, "/tournaments/[slug]") &&
-					params.slug === FEATURED_TOURNAMENT_SLUG,
-			},
-			{
-				label: "Challenges",
-				href: challengesHref,
-				current: isWithin(routeId, "/challenges"),
-			},
-			{
 				label: "Players",
 				href: playersHref,
 				current: routeId === "/players",
@@ -108,6 +95,13 @@
 				label: "Stats",
 				href: statsHref,
 				current: isWithin(routeId, "/stats"),
+			},
+			{
+				label: FEATURED_TOURNAMENT_LABEL,
+				href: tournamentHref,
+				current:
+					isWithin(routeId, "/tournaments/[slug]") &&
+					params.slug === FEATURED_TOURNAMENT_SLUG,
 			},
 		);
 		return items;
