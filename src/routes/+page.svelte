@@ -109,12 +109,12 @@
 					style="background-color: rgb(var(--color-surface-raised));"
 				>
 					<!--
-				Pitch + pills travel together as the left cluster, a fixed `sm:gap-8`
-				apart, so the pills read as part of the pitch instead of floating in
-				the middle. All the row's slack lands between this cluster and the
-				action (the section's `justify-between`), which keeps the pitch→pills
-				spacing identical at every window width.
-				-->
+					Pitch + pills travel together as the left cluster, a fixed `sm:gap-8`
+					apart, so the pills read as part of the pitch instead of floating in
+					the middle. All the row's slack lands between this cluster and the
+					action (the section's `justify-between`), which keeps the pitch→pills
+					spacing identical at every window width.
+					-->
 					<div
 						class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-8"
 					>
@@ -129,10 +129,10 @@
 						</div>
 
 						<!--
-					The three feature pills. A vertical list at this size: the band is a
-					third the height of the panel they used to sit in as a wrapping row,
-					and stacked they fill it instead of forcing it taller.
-					-->
+						The three feature pills. A vertical list at this size: the band is a
+						third the height of the panel they used to sit in as a wrapping row,
+						and stacked they fill it instead of forcing it taller.
+						-->
 						<div
 							class="flex shrink-0 flex-col gap-1 text-xs font-semibold text-tan"
 						>
@@ -228,9 +228,9 @@
 			Row 1 — the live half of the page: the featured tournament on the left,
 			the season boards on the right. Both halves are about people playing
 			right now, which is what the page leads with once a visitor knows what
-			the site is (the call to action above answers that). On a phone the
-			featured tournament is above the games feed instead, and this row holds
-			only the season boards.
+			the site is. The call to action above tells a signed-out visitor, and a
+			signed-in visitor already knows. On a phone the featured tournament is
+			above the games feed instead, and this row holds only the season boards.
 			-->
 			<div class="mb-4 grid gap-4 lg:grid-cols-2">
 				{#if data.featured && !phone}

@@ -232,6 +232,10 @@
 		::before is an empty first item, one item tall, so an item too wide for
 		the bar on its own also wraps, where it would otherwise show cut off.
 		Its negative margin cancels the gap after it.
+
+		Once the browser has found the items that don't fit, they are also made
+		invisible. That takes them out of the tab order and the accessibility
+		tree, so each link is reachable once, from the hamburger menu.
 	-->
 	<nav
 		bind:this={navBar}
