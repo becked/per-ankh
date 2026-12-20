@@ -24,7 +24,7 @@
 	let { tournament }: { tournament: TournamentDetail } = $props();
 
 	// Each tab is just its view plus the href to reach it; the label comes from
-	// views.ts, which the crumb leaves read too.
+	// views.ts.
 	const navTabs: {
 		view: TournamentView;
 		href: ResolvedPathname;

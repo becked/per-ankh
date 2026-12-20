@@ -306,11 +306,11 @@ Components in `src/lib/challenges/`: `ChallengeCard`, `SetupFacts`, `ObjectiveEd
 
 **Built:** three components in `src/lib/challenges/`. `ChallengeRowCard` is the browse card. `RulesEditor` edits objectives and criteria together, on `/challenges/new` and in the creator's edit panel. `RulesList` lists objectives and criteria, and with a verdict it adds each line's ✓/✗ and what was observed; the challenge page and the upload preview both render it. The setup is one line built by `describeSetup` (`src/lib/challenges/describe.ts`). The leaderboard is a table in the challenge page's own markup (`src/routes/challenges/[number]/+page.svelte`).
 
-**Game page.** `preTabs` banner "Challenge #27 · Title — scored turn 41, rank 3", and the breadcrumb parent becomes the challenge, both exactly as `tournamentLink` does it (`GameHeader` in `src/lib/game-detail/GameHeader.svelte`).
+**Game page.** `preTabs` banner "Challenge #27 · Title — scored turn 41, rank 3" (`GameHeader` in `src/lib/game-detail/GameHeader.svelte`).
 
 **Navigation.** "Challenges" in the header menu beside Global Stats and a home-page panel beside Featured Tournament, so the two competition surfaces sit together.
 
-**Built:** "Challenges" is not in the header's navigation bar (`CloudHeader`). The breadcrumb on a challenge game's page links to `/challenges` (`GameHeader`). The home-page challenge panel was not built.
+**Built:** "Challenges" is not in the header's navigation bar (`CloudHeader`). The home-page challenge panel was not built.
 
 Everything new displays enums through `formatEnum`, names through the baked tables, colours through the helpers — no literals.
 

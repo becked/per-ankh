@@ -9,8 +9,8 @@
 // (SvelteKit's `paths.relative` default) — so `/tournaments/x/matches` was being
 // compared against `../../tournaments/x/matches` and every view flag came out
 // false on the server. That dropped all the gated header chrome from the first
-// paint — both clock toggles, the status chip, the signed-up popover, and the
-// crumb leaf — and reflowed the header when hydration flipped the flags true.
+// paint — both clock toggles, the status chip and the signed-up popover — and
+// reflowed the header when hydration flipped the flags true.
 // Route ids are the same string on both sides, and they're checked against the
 // generated RouteId union, so a renamed or deleted route fails svelte-check
 // exactly as a bad `resolve()` argument does. `resolve()` stays the right tool
@@ -41,10 +41,8 @@ export function tournamentView(routeId: RouteId | null): TournamentView | null {
 	}
 }
 
-// What each view is called wherever it's named in navigation: the tabs on every
-// view, and — for the views that sit under Overview — the crumb leaf. Overview
-// reads its label here too even though its crumb is the tournament's own name,
-// so renaming a view stays one edit.
+// What each view is called wherever it's named in navigation, such as the tabs
+// on every view, so renaming a view stays one edit.
 export const TOURNAMENT_VIEW_LABELS: Record<TournamentView, string> = {
 	overview: "Overview",
 	matches: "Matches",
