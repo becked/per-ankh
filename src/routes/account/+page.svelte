@@ -282,12 +282,12 @@
 		} finally {
 			claiming = false;
 		}
-		// The header avatar is the only way into your own profile, and it links
-		// through the LAYOUT's copy of the user — which this write just made
-		// wrong. A rename leaves it pointing at a /u/<slug> that now 404s, or at
-		// whoever claims the freed name next; local `slug` state above fixes this
-		// card only. Refreshing outside the try is deliberate: a failed reload is
-		// not a failed save, and must not be reported as one.
+		// The header's links to your own profile build their URL from the
+		// LAYOUT's copy of the user, which this write just made wrong. A rename
+		// leaves them pointing at a /u/<slug> that now 404s, or at whoever claims
+		// the freed name next; local `slug` state above fixes this card only.
+		// Refreshing outside the try is deliberate: a failed reload is not a
+		// failed save, and must not be reported as one.
 		if (changed) await invalidateAll();
 	}
 

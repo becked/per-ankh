@@ -21,6 +21,7 @@
 		tab,
 		title,
 		ariaLabel,
+		onclick,
 		children,
 	}: {
 		userId: string | null;
@@ -39,6 +40,7 @@
 		tab?: ProfileTab;
 		title?: string;
 		ariaLabel?: string;
+		onclick?: () => void;
 		children: Snippet;
 	} = $props();
 </script>
@@ -55,6 +57,7 @@
 		class={className}
 		{title}
 		aria-label={ariaLabel}
+		{onclick}
 	>
 		{@render children()}
 	</a>
