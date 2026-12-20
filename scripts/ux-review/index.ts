@@ -17,7 +17,7 @@
 //                /games/[id] (every tab), /games/[id]/map,
 //                /games/[id]/screenshots, /users/[user_id] (its tabs, plus
 //                Screenshots and Guides on a profile that has them),
-//                /guides/[slug]. A gated route answers 401 with the
+//                /guides/[slug], /players. A gated route answers 401 with the
 //                sign-in card in place of the page. /challenges,
 //                /challenges/[number] and /tournaments/guide are not gated,
 //                and the signed-in pass captures them.
@@ -31,7 +31,7 @@
 //                owns the game picked), /games/[id]/screenshots, /guides/[slug],
 //                /guides/edit/[id] (when that user has a guide),
 //                /challenges, /challenges/[number] (when local D1 has a
-//                challenge), /stats, /stats/explore, /tournaments,
+//                challenge), /stats, /stats/explore, /players, /tournaments,
 //                /tournaments/[slug] (Overview, Matches, Stats, and Videos
 //                when the tournament has a playlist), /tournaments/guide,
 //                /admin (every tab, when the auth user is the local
@@ -73,6 +73,7 @@ import { setTarget } from "../admin/wrangler";
 import { flagNonEmptyString, flagString, parseFlags } from "../lib/cli";
 import { info, ok } from "../lib/format";
 import { mapLimit } from "../lib/map-limit";
+import { PHONE_CONTEXT } from "../lib/page-capture";
 import { BREAKPOINTS, captureAnon, captureAuth } from "./capture";
 import {
 	deleteLocalSession,
@@ -349,16 +350,18 @@ export async function main(argv: string[]): Promise<void> {
 			const ctx = await browser.newContext({
 				viewport: { width: bp.width, height: bp.height },
 				deviceScaleFactor: 1,
+				...(bp.phone ? PHONE_CONTEXT : {}),
 			});
 			if (pass === "auth") {
 				await ctx.addCookies([sessionCookie(token, baseUrl)]);
 			}
 			const page = await ctx.newPage();
 			info(`[${bp.label} ${pass}] capturing…`);
+			const phone = bp.phone ?? false;
 			const recs =
 				pass === "anon"
-					? await captureAnon(page, baseUrl, ids, only)
-					: await captureAuth(page, baseUrl, ids, only, {
+					? await captureAnon(page, baseUrl, ids, only, phone)
+					: await captureAuth(page, baseUrl, ids, only, phone, {
 							isAdmin,
 							tournamentSlug,
 							ownsGame,

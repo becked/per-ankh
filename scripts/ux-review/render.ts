@@ -27,6 +27,7 @@ export const PAGE_LABELS: Record<PageKey, string> = {
 	challenge: "Challenge",
 	stats: "Global Stats",
 	"stats-explore": "Explore",
+	players: "Players",
 	tournaments: "Tournaments",
 	"tournament-detail": "Tournament detail",
 	"tournament-guide": "Tournament guide",
