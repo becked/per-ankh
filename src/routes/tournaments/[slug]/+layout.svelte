@@ -35,12 +35,10 @@
 	// false on the server and the chrome below popped in on hydration). Exact per
 	// view, so Overview doesn't also count on /matches or /stats.
 	const view = $derived(tournamentView(page.route.id));
-	const isMatches = $derived(view === "matches");
-	const isStats = $derived(view === "stats");
 	const isOverview = $derived(view === "overview");
 
-	// Status chip — Overview-only, matching today's header (Matches/Stats carry
-	// no badge). Still derived here so the badge and hero read one source.
+	// Status chip, shown on every view. Overview's hero strip reads the same
+	// helper, so the badge and hero agree on the state.
 	const statusMeta = $derived(
 		headerStatusMeta(tournament.status, tournament.signups_open),
 	);
@@ -52,17 +50,15 @@
 	const clock = new ZoneClock(page.url.searchParams.get("zone"));
 	setZoneClock(clock);
 
-	// The UTC/local toggle shows only where there's a schedule to switch: always
-	// on Matches and Stats (Stats keeps it for header consistency and to let a
-	// visitor set the app-wide preference), and on Overview only while the
-	// tournament is running (its Live & Upcoming panel — setup/complete have no
-	// schedule to clock).
+	// The UTC/local toggle shows on every view, so the header reads the same
+	// across them. A view with no times on it, such as Videos, still lets a
+	// visitor set the app-wide preference. The exception is Overview, which shows
+	// it only while the tournament is running (its Live & Upcoming panel —
+	// setup/complete have no schedule to clock).
 	const showClock = $derived(
-		isMatches ||
-			isStats ||
-			(isOverview &&
-				(tournament.status === "swiss" ||
-					tournament.status === "championship")),
+		!isOverview ||
+			tournament.status === "swiss" ||
+			tournament.status === "championship",
 	);
 
 	// The 12/24-hour face reaches one phase further than the zone does. A COMPLETE
@@ -71,9 +67,7 @@
 	// one whichever way the zone is set, plus a schedule editor that types into
 	// the viewer's own face. Only setup, which has no matches at all, has nothing
 	// for the face to write.
-	const showClockFace = $derived(
-		isMatches || isStats || (isOverview && tournament.status !== "setup"),
-	);
+	const showClockFace = $derived(!isOverview || tournament.status !== "setup");
 
 	// Open the shared guide, carrying this tournament as origin so the guide's
 	// back link can return here (see tournaments/guide/+page.svelte).
@@ -102,10 +96,10 @@
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
 		<div class="view-scroll flex-1 overflow-y-auto px-4 pb-8 pt-4">
 			<PageLayout track="full">
-				<!-- Shared header row: the title (+ Overview-only status badge) on the
-				     left, the persistent view toggle between it and the action cluster,
-				     the cluster on the right. One instance across tabs, so the toggle's
-				     pill slides on navigation instead of remounting.
+				<!-- Shared header row: the title and status badge on the left, the
+				     persistent view toggle between it and the action cluster, the
+				     cluster on the right. One instance across tabs, so the toggle's pill
+				     slides on navigation instead of remounting.
 
 				     The title is not an <h1>: the Matches view has its own
 				     <h1>Matches</h1> in its controls card.
@@ -116,10 +110,9 @@
 				     cluster in the 1fr right column. Because the outer columns are
 				     proportional — not sized to their content — the toggle's position
 				     depends only on the row and cluster widths, not on the title's
-				     length, so it (and the cluster) stay put when the status badge
-				     comes and goes between tabs. Below lg the flex-wrap stack returns,
-				     so when space is tight the toggle/cluster wrap to their own line
-				     and the title keeps the full width instead of wrapping mid-line.
+				     length. Below lg the flex-wrap stack returns, so when space is
+				     tight the toggle/cluster wrap to their own line and the title keeps
+				     the full width instead of wrapping mid-line.
 
 				     TournamentSkeleton (./TournamentSkeleton.svelte) draws this row
 				     while a navigation into a tournament is pending. Update it when
@@ -129,13 +122,11 @@
 				>
 					<div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
 						<p class="min-w-0 {PAGE_TITLE_CLASS}">{tournament.name}</p>
-						{#if isOverview}
-							<span
-								class="whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wide {statusMeta.chipClass}"
-							>
-								{statusMeta.label}
-							</span>
-						{/if}
+						<span
+							class="whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wide {statusMeta.chipClass}"
+						>
+							{statusMeta.label}
+						</span>
 					</div>
 
 					<TournamentViewTabs {tournament} />
