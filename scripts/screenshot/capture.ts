@@ -17,7 +17,7 @@ import path from "node:path";
 
 import { getEnv } from "../lib/environments";
 import { info } from "../lib/format";
-import { PHONE_CONTEXT, settle, shoot } from "../lib/page-capture";
+import { contextOptions, settle, shoot } from "../lib/page-capture";
 import type { Breakpoint, OsManifest, OsShot, PageSpec } from "./types";
 
 export const DEFAULT_BASE_URL = getEnv("staging").frontendOrigin;
@@ -172,9 +172,7 @@ export async function capture(opts: CaptureOpts): Promise<OsManifest> {
 			// rather than resizing: components that pick a layout at mount don't
 			// re-derive it when the viewport changes under them.
 			const ctx = await browser.newContext({
-				viewport: { width: bp.width, height: bp.height },
-				deviceScaleFactor: 1,
-				...(bp.phone ? PHONE_CONTEXT : {}),
+				...contextOptions(bp),
 				...(accessHeaders ? { extraHTTPHeaders: accessHeaders } : {}),
 			});
 			const page = await ctx.newPage();

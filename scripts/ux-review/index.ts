@@ -40,11 +40,12 @@
 //
 // `--page KEY` scopes a run to one page's screens, in each pass that walks
 // that page. KEY is the `page` manifest.json records for a screen and the
-// middle of its shot filenames: `game-detail` is the game's tabs,
-// `tournament-detail` the tournament's views. Only the capture is scoped:
-// discovery still runs in full, so a scoped run has the same requirements as a
-// full one. It replaces the bundle like any run, so the bundle then holds that
-// page alone, and manifest.json records KEY as the bundle's `page`.
+// middle of its shot filenames: `game-detail` is the game's tabs (and a
+// phone's recap above them), `tournament-detail` the tournament's views. Only
+// the capture is scoped: discovery still runs in full, so a scoped run has the
+// same requirements as a full one. It replaces the bundle like any run, so the
+// bundle then holds that page alone, and manifest.json records KEY as the
+// bundle's `page`.
 //
 // Auth mechanism: a session is just a `session` cookie carrying an opaque
 // token mapping in SESSIONS_KV to {user_id, discord_username} (see
@@ -73,7 +74,7 @@ import { setTarget } from "../admin/wrangler";
 import { flagNonEmptyString, flagString, parseFlags } from "../lib/cli";
 import { info, ok } from "../lib/format";
 import { mapLimit } from "../lib/map-limit";
-import { PHONE_CONTEXT } from "../lib/page-capture";
+import { contextOptions } from "../lib/page-capture";
 import { BREAKPOINTS, captureAnon, captureAuth } from "./capture";
 import {
 	deleteLocalSession,
@@ -347,11 +348,7 @@ export async function main(argv: string[]): Promise<void> {
 		// a page past settle()'s fixed wait, so the shot catches it half
 		// drawn. If shots come out half drawn, cap this below passes.length.
 		results = await mapLimit(passes, passes.length, async ({ bp, pass }) => {
-			const ctx = await browser.newContext({
-				viewport: { width: bp.width, height: bp.height },
-				deviceScaleFactor: 1,
-				...(bp.phone ? PHONE_CONTEXT : {}),
-			});
+			const ctx = await browser.newContext(contextOptions(bp));
 			if (pass === "auth") {
 				await ctx.addCookies([sessionCookie(token, baseUrl)]);
 			}

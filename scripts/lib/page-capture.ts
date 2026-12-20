@@ -8,7 +8,7 @@ import { devices, type BrowserContextOptions, type Page } from "playwright";
 
 // A viewport a capture pass is replayed at. `id` is the filename suffix and
 // the manifest key; `label` is what a viewer shows. `phone` marks a phone's
-// viewport, whose browser context adds PHONE_CONTEXT.
+// viewport, whose browser context (contextOptions) adds PHONE_CONTEXT.
 export interface Breakpoint {
 	id: string;
 	label: string;
@@ -22,11 +22,20 @@ export interface Breakpoint {
 // phone's, it renders the desktop layout and the client swaps in the phone
 // layout on hydration, under a capture that has already started. The
 // User-Agent is Chrome on Android's, because the browser is Chromium.
-export const PHONE_CONTEXT: BrowserContextOptions = {
+const PHONE_CONTEXT: BrowserContextOptions = {
 	userAgent: devices["Pixel 7"].userAgent,
 	isMobile: true,
 	hasTouch: true,
 };
+
+// The options of the browser context a capture at `bp` runs in.
+export function contextOptions(bp: Breakpoint): BrowserContextOptions {
+	return {
+		viewport: { width: bp.width, height: bp.height },
+		deviceScaleFactor: 1,
+		...(bp.phone ? PHONE_CONTEXT : {}),
+	};
+}
 
 const JPEG_QUALITY = 72;
 

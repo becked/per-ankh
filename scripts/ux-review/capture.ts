@@ -342,15 +342,27 @@ async function shootPhoneTab(page: Page, label: string): Promise<Outcome> {
 	if ((await row.count()) === 0) return { error: "Tab not found" };
 	await row.click();
 	const dialog = page.getByRole("dialog", { name: label, exact: true });
-	await dialog.waitFor({ state: "visible", timeout: 10_000 });
-	await settle(page);
-	const buf = await shootFullLength(page);
-	await dialog.getByRole("button", { name: "Back", exact: true }).click();
-	await dialog.waitFor({ state: "hidden", timeout: 10_000 });
-	return { buf };
+	try {
+		await dialog.waitFor({ state: "visible", timeout: 10_000 });
+		await settle(page);
+		const buf = await shootFullLength(page);
+		await dialog.getByRole("button", { name: "Back", exact: true }).click();
+		await dialog.waitFor({ state: "hidden", timeout: 10_000 });
+		return { buf };
+	} finally {
+		// A dialog a failed step leaves open covers the list, and every later
+		// row's click would wait out its timeout. The row opened it as a
+		// history entry, so the browser's Back closes it.
+		const open = page.getByRole("dialog");
+		if ((await open.count()) > 0) {
+			await page.goBack();
+			await open.waitFor({ state: "hidden", timeout: 10_000 });
+		}
+	}
 }
 
-// Game detail — open every tab. Yields one record per tab present.
+// Game detail — open every tab. Yields one record per tab present, and on a
+// phone one more for the recap the tabs are listed under.
 async function captureGameDetail(
 	page: Page,
 	baseUrl: string,
@@ -361,6 +373,12 @@ async function captureGameDetail(
 ): Promise<CaptureRecord[]> {
 	const route = `/games/${gameId}`;
 	const base = { pass, page: "game-detail" as const, route, state };
+	const whole = {
+		...base,
+		id: `${pass}__game-detail`,
+		tab: null,
+		title: "Game detail",
+	};
 	const tabs = phone
 		? page.getByRole("navigation", { name: "Analysis" })
 		: page.getByRole("tab", { name: "Overview" });
@@ -374,21 +392,20 @@ async function captureGameDetail(
 			? { error: "Tabs never appeared — game may be private or missing." }
 			: null;
 	});
-	if (unavailable) {
-		return [
-			{
-				...base,
-				id: `${pass}__game-detail`,
-				tab: null,
-				title: "Game detail",
-				...unavailable,
-			},
-		];
-	}
+	if (unavailable) return [{ ...whole, ...unavailable }];
 
 	// A click does nothing until the page has hydrated.
 	await settle(page);
 	const recs: CaptureRecord[] = [];
+	// No tab's shot shows a phone's recap: each tab opens over it.
+	if (phone) {
+		recs.push({
+			...whole,
+			...(await attempt(async (): Promise<Outcome> => ({
+				buf: await shootFullLength(page),
+			}))),
+		});
+	}
 	for (const { label } of GAME_TABS) {
 		recs.push({
 			...base,
