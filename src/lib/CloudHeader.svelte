@@ -398,17 +398,6 @@
 				{/if}
 			</div>
 		{:else}
-			<!-- Signed out: About sits beside the sign-in button, and on a phone
-			     moves into the hamburger menu. It moves at a fixed width and not
-			     with the bar's items: moving it frees room in the row, which
-			     would bring the items back, and About with them. -->
-			<button
-				type="button"
-				class="px-1 text-xs font-semibold text-tan transition-colors hover:text-orange max-sm:hidden"
-				onclick={openAbout}
-			>
-				About
-			</button>
 			<!-- A plain sign-in button stands in for the avatar. With a
 			     returning-user hint it carries the hinted avatar but keeps its
 			     label: the chip has no room for a name. -->
@@ -418,6 +407,17 @@
 				avatarClass="h-4 w-4"
 				class="inline-flex flex-shrink-0 items-center gap-1.5 rounded border border-tan px-3 py-1 text-xs font-semibold text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-60"
 			/>
+			<!-- Signed out: About sits to the right of the sign-in button, and on
+			     a phone moves into the hamburger menu. It moves at a fixed width
+			     and not with the bar's items: moving it frees room in the row,
+			     which would bring the items back, and About with them. -->
+			<button
+				type="button"
+				class="px-1 text-xs font-semibold text-tan transition-colors hover:text-orange max-sm:hidden"
+				onclick={openAbout}
+			>
+				About
+			</button>
 		{/if}
 
 		<!-- Hamburger menu + dropdown, anchored on the far right: it holds the
