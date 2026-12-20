@@ -4,12 +4,13 @@
 	// cluster of upload and the avatar's account menu. Auth-aware via the
 	// `user` prop.
 	//
-	// Below the `nav` breakpoint (tailwind.config.js) the bar's items no longer
-	// fit the row: they leave it for the hamburger menu, which appears on the
-	// far right.
+	// The bar takes the room the row has left. Its items that don't fit move
+	// into the hamburger menu, last item first. The hamburger menu appears on
+	// the far right while it holds any.
 	//
 	// On a phone (under `sm`) the row has to fit 375px: the search folds to an
-	// icon that opens it over the whole header, and Upload is hidden.
+	// icon that opens it over the whole header, and Upload is hidden. Signed
+	// out, About moves into the hamburger menu.
 
 	import { afterNavigate } from "$app/navigation";
 	import { resolve } from "$app/paths";
@@ -62,8 +63,8 @@
 		return routeId === id || (routeId?.startsWith(`${id}/`) ?? false);
 	}
 
-	// The navigation bar, in its order. The hamburger menu lists the same
-	// items in the same order. `current` marks the item for the page on
+	// The navigation bar, in its order. The hamburger menu lists the ones that
+	// don't fit, in the same order. `current` marks the item for the page on
 	// screen. Games is the viewer's own profile on its Games tab, and is
 	// current on that profile, at either of its URLs, whatever tab is open.
 	//
@@ -105,6 +106,40 @@
 			},
 		);
 		return items;
+	});
+
+	let navBar: HTMLElement | null = $state(null);
+	// The labels of the bar's items that don't fit the row. Only the browser
+	// can measure them, so the server renders the hamburger menu without them.
+	let overflowLabels: string[] = $state([]);
+	const menuItems = $derived(
+		navItems.filter((item) => overflowLabels.includes(item.label)),
+	);
+
+	// Finds the bar's items that don't fit. The bar has already clipped them:
+	// they wrapped onto its second line, which is out of view. That line
+	// touches the bar's bottom edge, and IntersectionObserver counts touching
+	// as intersecting, so the test is the ratio and not `isIntersecting`.
+	// Reading `navItems` re-observes the items when the list changes.
+	$effect(() => {
+		const labels = navItems.map((item) => item.label);
+		if (!navBar) return;
+		const items = Array.from(navBar.children);
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- locally-scoped Set, not reactive state
+		const overflowing = new Set<number>();
+		const observer = new IntersectionObserver(
+			(entries) => {
+				for (const entry of entries) {
+					const index = items.indexOf(entry.target);
+					if (entry.intersectionRatio < 0.5) overflowing.add(index);
+					else overflowing.delete(index);
+				}
+				overflowLabels = labels.filter((_, i) => overflowing.has(i));
+			},
+			{ root: navBar, threshold: 0.5 },
+		);
+		for (const item of items) observer.observe(item);
+		return () => observer.disconnect();
 	});
 
 	// The frame of a header dropdown menu.
@@ -184,14 +219,24 @@
 	</a>
 
 	<!--
-		The navigation bar: the main pages, one click from every page. Below the
-		`nav` breakpoint its items move into the hamburger menu. Every item is a
-		page anyone can open: /stats is a page gate, so a signed-out visitor who
-		opens it meets the sign-in card there.
+		The navigation bar: the main pages, one click from every page. It takes
+		the room the row has left, which keeps the right cluster pinned right.
+		Every item is a page anyone can open: /stats is a page gate, so a
+		signed-out visitor who opens it meets the sign-in card there.
+
+		The bar wraps, and only its first line is in view. An item that doesn't
+		fit wraps onto the second line, so the server's render already shows
+		only whole items. The row gap puts the second line just past the
+		bottom edge. The padding is room for a focused item's outline, and the
+		negative margin keeps the items where they would be without it. The
+		::before is an empty first item, one item tall, so an item too wide for
+		the bar on its own also wraps, where it would otherwise show cut off.
+		Its negative margin cancels the gap after it.
 	-->
 	<nav
+		bind:this={navBar}
 		aria-label="Main"
-		class="flex flex-shrink-0 items-center gap-1 max-nav:hidden"
+		class="-mx-1 flex h-9 min-w-0 flex-1 flex-wrap items-center gap-1 overflow-clip p-1 before:-mr-1 before:h-7"
 	>
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- item.href is a resolve() result; not traceable through the array -->
 		{#each navItems as item (item.label)}
@@ -199,6 +244,7 @@
 				href={item.href}
 				aria-current={item.current ? "page" : undefined}
 				class="whitespace-nowrap px-2 py-1 text-sm font-semibold text-tan transition-colors hover:text-orange aria-[current=page]:text-orange"
+				class:invisible={overflowLabels.includes(item.label)}
 			>
 				{item.label}
 			</a>
@@ -207,18 +253,12 @@
 	</nav>
 
 	<!--
-		The search — players plus the signed-in user's own games, always open. It
-		sits at the end of a flex-1 track between the bar and the right cluster
-		rather than absolutely positioned, so a narrow window shrinks the gap
-		instead of letting the box overlap the bar or the buttons. The track
-		renders even when signed out (the search inside it does not), which is
-		what keeps the right cluster pinned right for both states.
+		The search: players plus the signed-in user's own games, always open. It
+		keeps its width, and the bar gives up room instead.
 	-->
-	<div class="flex flex-1 justify-end">
-		{#if user}
-			<HeaderGameSearch {user} class="w-56 max-sm:hidden" />
-		{/if}
-	</div>
+	{#if user}
+		<HeaderGameSearch {user} class="w-56 flex-shrink-0 max-sm:hidden" />
+	{/if}
 
 	{#if user && isSearchOpen}
 		<!-- The phone search: over the whole header row, so the field gets the
@@ -239,7 +279,7 @@
 
 	<!--
 		Right: upload shortcut, the avatar's menu or sign-in, then the hamburger
-		menu on the far right below the `nav` breakpoint. Upload shows to
+		menu on the far right while it holds anything. Upload shows to
 		everyone: /upload is a page gate, so a signed-out visitor meets the
 		sign-in card there.
 	-->
@@ -358,11 +398,13 @@
 				{/if}
 			</div>
 		{:else}
-			<!-- Signed out: About sits beside the sign-in button while the bar is
-			     up, and moves into the hamburger menu with the bar's items. -->
+			<!-- Signed out: About sits beside the sign-in button, and on a phone
+			     moves into the hamburger menu. It moves at a fixed width and not
+			     with the bar's items: moving it frees room in the row, which
+			     would bring the items back, and About with them. -->
 			<button
 				type="button"
-				class="px-1 text-xs font-semibold text-tan transition-colors hover:text-orange max-nav:hidden"
+				class="px-1 text-xs font-semibold text-tan transition-colors hover:text-orange max-sm:hidden"
 				onclick={openAbout}
 			>
 				About
@@ -378,58 +420,73 @@
 			/>
 		{/if}
 
-		<!-- Hamburger menu + dropdown, anchored on the far right, below the
-		     `nav` breakpoint only: it holds the bar's items, and signed out,
-		     About. -->
-		<div class="menu-container relative flex-shrink-0 nav:hidden">
-			<button
-				class="py-2 pl-2 text-orange transition-colors hover:text-tan"
-				type="button"
-				onclick={() => toggleMenu("nav")}
-				aria-expanded={openMenu === "nav"}
-				aria-label="Menu"
+		<!-- Hamburger menu + dropdown, anchored on the far right: it holds the
+		     bar's items that don't fit, and signed out, About on a phone. -->
+		{#if menuItems.length > 0 || !user}
+			<div
+				class="menu-container relative flex-shrink-0 {menuItems.length > 0
+					? ''
+					: 'sm:hidden'}"
 			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					class="h-6 w-6"
-					fill="none"
-					viewBox="0 0 24 24"
-					stroke="currentColor"
+				<button
+					class="py-2 pl-2 text-orange transition-colors hover:text-tan"
+					type="button"
+					onclick={() => toggleMenu("nav")}
+					aria-expanded={openMenu === "nav"}
+					aria-label="Menu"
 				>
-					<path
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						stroke-width="2"
-						d="M4 6h16M4 12h16M4 18h16"
-					/>
-				</svg>
-			</button>
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						class="h-6 w-6"
+						fill="none"
+						viewBox="0 0 24 24"
+						stroke="currentColor"
+					>
+						<path
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							stroke-width="2"
+							d="M4 6h16M4 12h16M4 18h16"
+						/>
+					</svg>
+				</button>
 
-			{#if openMenu === "nav"}
-				<div class={MENU_CLASS}>
-					<nav aria-label="Main">
-						<!-- eslint-disable svelte/no-navigation-without-resolve -- item.href is a resolve() result; not traceable through the array -->
-						{#each navItems as item (item.label)}
-							<a
-								href={item.href}
-								aria-current={item.current ? "page" : undefined}
-								class="{MENU_ITEM_CLASS} aria-[current=page]:font-semibold aria-[current=page]:text-orange"
-								onclick={closeMenu}
-							>
-								{item.label}
-							</a>
-						{/each}
-						<!-- eslint-enable svelte/no-navigation-without-resolve -->
-					</nav>
-					{#if !user}
-						<div class="border-t border-black"></div>
-						<button type="button" class={MENU_ITEM_CLASS} onclick={openAbout}>
-							About
-						</button>
-					{/if}
-				</div>
-			{/if}
-		</div>
+				{#if openMenu === "nav"}
+					<div class={MENU_CLASS}>
+						{#if menuItems.length > 0}
+							<nav aria-label="Main">
+								<!-- eslint-disable svelte/no-navigation-without-resolve -- item.href is a resolve() result; not traceable through the array -->
+								{#each menuItems as item (item.label)}
+									<a
+										href={item.href}
+										aria-current={item.current ? "page" : undefined}
+										class="{MENU_ITEM_CLASS} aria-[current=page]:font-semibold aria-[current=page]:text-orange"
+										onclick={closeMenu}
+									>
+										{item.label}
+									</a>
+								{/each}
+								<!-- eslint-enable svelte/no-navigation-without-resolve -->
+							</nav>
+						{/if}
+						{#if !user}
+							<div class="sm:hidden">
+								{#if menuItems.length > 0}
+									<div class="border-t border-black"></div>
+								{/if}
+								<button
+									type="button"
+									class={MENU_ITEM_CLASS}
+									onclick={openAbout}
+								>
+									About
+								</button>
+							</div>
+						{/if}
+					</div>
+				{/if}
+			</div>
+		{/if}
 	</div>
 </header>
 

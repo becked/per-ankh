@@ -6,15 +6,6 @@ export default {
 	content: ["./src/**/*.{html,js,svelte,ts}"],
 	theme: {
 		extend: {
-			// The width at which the header row holds the navigation bar
-			// (CloudHeader). The row measures 1097px signed in as a site admin,
-			// with the featured tournament's full name. The other 7px are for the
-			// wordmark's 𓉑. No font in the page's stack has it, so each OS draws
-			// it from its own fonts, at its own width. Below this width the bar's
-			// items move into the hamburger menu.
-			screens: {
-				nav: "1104px",
-			},
 			// Container sizes for @tailwindcss/container-queries. `wide` is just past
 			// the 96rem wide track (PageLayout), so nothing on that track reaches
 			// it: only a component on the full track of a wide display does. A
