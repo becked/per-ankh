@@ -31,7 +31,7 @@
 		// backdrop art: the art is the tile's backdrop, not a texture behind the
 		// inset's rows, and at any less the still's lit half fights the text in
 		// front of it. What shows the picture is the space around the inset, not
-		// what bleeds through it. `"light"` is 70% rather than 90%, for art meant
+		// what bleeds through it. `"light"` is 80% rather than 90%, for art meant
 		// to show through the inset as well, such as the map picture behind the
 		// featured band on /games. A prop rather than a `bg-` class from the
 		// caller, because two `bg-surface-deep` rules resolve by stylesheet order
@@ -43,7 +43,7 @@
 
 	const background = $derived(
 		overArt === "light"
-			? "bg-surface-deep/70"
+			? "bg-surface-deep/80"
 			: overArt
 				? "bg-surface-deep/90"
 				: "bg-surface-deep",
