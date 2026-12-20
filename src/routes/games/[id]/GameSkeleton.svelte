@@ -22,7 +22,7 @@
 				<span class="h-5 w-56 rounded bg-surface"></span>
 			</span>
 			<span class="flex h-5 items-center gap-2">
-				<span class="h-5 w-5 rounded-full bg-surface"></span>
+				<span class="h-4 w-4 rounded-full bg-surface"></span>
 				<span class="h-4 w-28 rounded bg-surface"></span>
 			</span>
 		</div>

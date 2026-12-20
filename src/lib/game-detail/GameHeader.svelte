@@ -153,7 +153,7 @@
 				slug={game.user_slug ?? null}
 				class="inline-flex min-w-0 items-center gap-2 text-tan hover:text-orange"
 			>
-				<PlayerAvatar avatarUrl={game.user_avatar_url ?? null} size={20} />
+				<PlayerAvatar avatarUrl={game.user_avatar_url ?? null} size={16} />
 				<span class="truncate">{game.user_display_name}</span>
 			</ProfileLink>
 		</div>
