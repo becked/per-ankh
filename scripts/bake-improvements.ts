@@ -24,7 +24,8 @@
 //   ../../Reference/XML/Infos/improvement.xml + improvement-event*.xml + Mods/*/Infos/...
 //   ../../Reference/XML/Infos/nation.xml + Mods/*/Infos/nation-{add,change}.xml
 //
-// Runtime (src/lib/SpriteMap.svelte):
+// Runtime: `git grep -n 'nation-asset-aliases'` finds the readers of the
+// alias table. The map view (src/lib/SpriteMap.svelte), for example:
 //   1. Loads nation-asset-aliases.json + improvements-base + only the per-family
 //      atlases for nations actually present on the loaded map (lazy by family).
 //   2. For a tile with owner_nation N and improvement I:

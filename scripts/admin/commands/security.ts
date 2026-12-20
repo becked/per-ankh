@@ -60,7 +60,7 @@ export async function runNukeUser(
 	if (!opts.yes) {
 		const yes = await confirmNuke(
 			`NUKE USER: ${user.display_name} (${userId})\n` +
-				`  1. Delete ${gameCount} game(s) + their R2 blobs (json.gz + zip) and\n` +
+				`  1. Delete ${gameCount} game(s) + their R2 objects and\n` +
 				`     any screenshots (objects + edge cache)\n` +
 				`  2. Delete their guides + guide images (objects + edge cache), and their\n` +
 				`     reports on other guides\n` +

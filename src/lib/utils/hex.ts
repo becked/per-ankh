@@ -6,11 +6,10 @@
 // No `$lib` imports: the Worker imports this module.
 
 // Hex geometry from atlas reference (pointy-top, matching sprite masks), in
-// WORLD units. Atlases are pre-baked by scripts/bake-terrain-3d.ts (terrain),
-// scripts/bake-improvements.ts (urban), and scripts/bake-resources.ts:
-// hex-clip + cover-fit happen at build time, against the same two spacings in
-// scripts/lib/atlas-bake.ts. The dimensions also drive the political
-// borders' edge segments.
+// WORLD units. The atlas bakers hex-clip and cover-fit at build time, against
+// the same two spacings in scripts/lib/atlas-bake.ts;
+// `git grep -n 'lib/atlas-bake'` finds them. The dimensions also drive the
+// political borders' edge segments.
 //
 // Aspect tracks the game's on-screen hex: pointy-top R = 5 world units
 // (8.66 × 10) viewed at the camera's fixed 45° pitch → 8.66 × 7.07
@@ -57,8 +56,8 @@ export function hexPolygon(cx: number, cy: number): [number, number][] {
 /**
  * The six tiles adjacent to (x, y), pointy-top even-r — the same offsets the
  * game uses (`Utils.DIRECTION_OFFSET_X_EVEN` / `_ODD` + `_Y`, indexed by
- * `DirectionType`). `SpriteMap`'s `hexToPixel` shifts even rows right by half
- * a spacing, so even and odd rows have different diagonal neighbours.
+ * `DirectionType`). `hexToPixel` above shifts even rows right by half a
+ * spacing, so even and odd rows have different diagonal neighbours.
  *
  * Returned in the order **[NE, E, SE, SW, W, NW]** to match `hexPolygon`'s
  * edge index — edge i connects vertex i to vertex i+1 and faces neighbour i.

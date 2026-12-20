@@ -8,10 +8,10 @@
 // those bakers, so this baker runs after them, in bake:all and by hand.
 //
 // WHY ONE CUT PER HEX WIDTH: resvg resamples an <image> drawn at any size but
-// its own, and with ~2,000 to ~16,000 tiles per map that resampling is most of
-// the draw. Art drawn at its own pixel size is copied instead. So the picture
-// picks the hex width nearest its target width and draws this art 1:1, and
-// the picture's width follows from that choice and the map's width.
+// its own, and with an image per tile across a whole map that resampling is
+// most of the draw. Art drawn at its own pixel size is copied instead. So the
+// picture picks the hex width nearest its target width and draws this art
+// 1:1, and the picture's width follows from that choice and the map's width.
 //
 // THE URBAN FAMILIES are the alias table's `urban` column. The terrain rule
 // ($lib/map/terrain-art) only asks whether a tile's render nation has one,

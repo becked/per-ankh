@@ -15,7 +15,11 @@ import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { makeUser, type TestUser } from "../../helpers/builders";
 import { pollUntil } from "../../helpers/poll";
 import { request } from "../../helpers/requests";
-import { ipHeaders, seedEvents } from "../../helpers/rate-limit";
+import {
+	ipHeaders,
+	seedEvents,
+	seedUserEvents,
+} from "../../helpers/rate-limit";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
@@ -399,15 +403,11 @@ describe("the budgets", () => {
 		expect(after?.mine).toBe(1);
 		expect(after?.ip ?? 0).toBe(0);
 
-		await env.SHARE_DB.prepare(
-			`INSERT INTO events (event_type, user_id)
-			 WITH RECURSIVE seq(i) AS (
-			   SELECT 1 UNION ALL SELECT i + 1 FROM seq WHERE i < ?
-			 )
-			 SELECT 'game_list_view', ? FROM seq`,
-		)
-			.bind(GAME_LIST_VIEW_PER_USER_PER_HOUR, user.userId)
-			.run();
+		await seedUserEvents(
+			"game_list_view",
+			user.userId,
+			GAME_LIST_VIEW_PER_USER_PER_HOUR,
+		);
 		await expectErrorCode(await browse("", user), {
 			status: 429,
 			code: "RATE_LIMIT_GAME_LIST",

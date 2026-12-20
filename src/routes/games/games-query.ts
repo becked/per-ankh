@@ -8,8 +8,7 @@ import type {
 	GamesBrowseOpts,
 	GamesBrowseSort,
 } from "$lib/api-cloud";
-import { MAP_OPTION_DEFS } from "$lib/generated/map-option-defs";
-import { mapScriptLabel, mapSizeLabel } from "$lib/map-settings";
+import { MAP_SIZES, mapScriptLabel, mapSizeLabel } from "$lib/map-settings";
 import { NATION_FACET_OPTIONS } from "$lib/stats/global-facets";
 import { KNOWN_MAP_SCRIPTS } from "$lib/tournament/map-scripts-table";
 import type { SelectOption } from "$lib/ui/types";
@@ -46,12 +45,9 @@ export const MAP_OPTIONS: readonly SelectOption[] = [
 
 // The sizes the setup screen offers, smallest first, less its Random choice,
 // which no save records.
-const MAPSIZE_DEF = MAP_OPTION_DEFS.MAPSIZE;
-export const SIZE_OPTIONS: readonly SelectOption[] = (
-	MAPSIZE_DEF?.kind === "select" ? MAPSIZE_DEF.choices : []
-)
-	.filter((c) => c.value !== "MAPSIZE_RANDOM")
-	.map((c) => ({ value: c.value, label: mapSizeLabel(c.value) }));
+export const SIZE_OPTIONS: readonly SelectOption[] = MAP_SIZES.filter(
+	(value) => value !== "MAPSIZE_RANDOM",
+).map((value) => ({ value, label: mapSizeLabel(value) }));
 
 export const NATION_OPTIONS: readonly SelectOption[] = NATION_FACET_OPTIONS.map(
 	(n) => ({ value: n, label: nationName(n) }),

@@ -32,9 +32,12 @@
 //   the hex top apex extends into the ~2 px margin above the inscribed hex
 //   and is naturally cropped at the cell top.
 //
-// Runtime (src/lib/SpriteMap.svelte):
+// Runtime: every drawing of a map's terrain picks its cells through
+// src/lib/map/terrain-art.ts, and `git grep -n 'map/terrain-art'` finds them.
+// The map view (src/lib/SpriteMap.svelte), for example:
 //   1. Loads terrain-3d.{webp,json}.
-//   2. Stacks two layers per tile via terrain3dBaseKey + terrain3dReliefKey:
+//   2. Stacks two layers per tile via terrainBaseKey + terrainReliefKey
+//      (src/lib/map/terrain-art.ts):
 //      base <BIOME>_FLAT (always), then HILL/MOUNTAIN/VOLCANO relief on top
 //      where applicable. Base provides the edge-to-edge hex backstop;
 //      relief contributes the actual elevation content.
