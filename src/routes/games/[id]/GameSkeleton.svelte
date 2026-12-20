@@ -1,5 +1,5 @@
 <script lang="ts">
-	// A game before its load lands (#397): GameHeader's two rows, then the body
+	// A game before its load lands (#397): GameHeader's row, then the body
 	// of whichever view the navigation is heading to, at its proportions and
 	// with nothing from the game in it. The root layout shows it while a
 	// navigation to a game is pending. It mirrors the pages beside it, so a
@@ -13,28 +13,24 @@
 </script>
 
 {#snippet header()}
-	<div class="mb-4 flex flex-col gap-2">
-		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-			<!-- The title, then the uploader's avatar and name. -->
-			<div class="flex flex-col gap-1">
-				<span class="flex h-7 items-center">
-					<span class="h-5 w-56 rounded bg-surface"></span>
-				</span>
-				<span class="flex h-5 items-center gap-2">
-					<span class="h-5 w-5 rounded-full bg-surface"></span>
-					<span class="h-4 w-28 rounded bg-surface"></span>
-				</span>
-			</div>
-			<div class="flex items-center gap-4">
-				<span class="h-7 w-28 rounded bg-surface"></span>
-				<!-- The save date, in its column that holds the tournament badge's
-				     line too. -->
-				<span class="flex h-11 items-center">
-					<span class="h-5 w-24 rounded bg-surface"></span>
-				</span>
-			</div>
+	<div
+		class="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2 lg:grid lg:grid-cols-[1fr_auto_1fr]"
+	>
+		<!-- The title, then the uploader's avatar and name. -->
+		<div class="flex flex-col gap-1">
+			<span class="flex h-8 items-center">
+				<span class="h-5 w-56 rounded bg-surface"></span>
+			</span>
+			<span class="flex h-5 items-center gap-2">
+				<span class="h-5 w-5 rounded-full bg-surface"></span>
+				<span class="h-4 w-28 rounded bg-surface"></span>
+			</span>
 		</div>
-		<span class="mx-auto h-8 w-56 rounded-lg bg-surface"></span>
+		<span class="h-8 w-56 rounded-lg bg-surface"></span>
+		<div class="flex h-8 items-center gap-4 lg:justify-self-end">
+			<span class="h-7 w-28 rounded bg-surface"></span>
+			<span class="h-5 w-24 rounded bg-surface"></span>
+		</div>
 	</div>
 {/snippet}
 
