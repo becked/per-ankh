@@ -19,8 +19,7 @@ import {
 import type { PlayerNationEntry } from "../../../src/lib/parser/types";
 import type { CityInfo } from "../../../src/lib/types/CityInfo";
 import type { MapTile } from "../../../src/lib/types/MapTile";
-import { readBlob } from "../blob-cache";
-import { MAX_BLOB_DECOMPRESSED, type GamesEnv } from "../games";
+import { readGameBlobUncached, type GamesEnv } from "../games";
 import { beginR2Op, logError } from "../log";
 import { renderPng } from "../og-card/raster";
 import {
@@ -28,8 +27,7 @@ import {
 	enforceReadRateLimit,
 	type ReadBudget,
 } from "../read-budget";
-import type { FullGameData } from "../schemas/game";
-import { cloudCorsHeaders, decompressWithLimit, errorResponse } from "../util";
+import { cloudCorsHeaders, errorResponse } from "../util";
 import { canonicalRedirect, pngResponse } from "../versioned-image";
 import { buildMapPictureSvg } from "./picture-svg";
 import { currentStamp } from "./storage";
@@ -129,19 +127,10 @@ export async function handleGameMapPicture(
 	// stream open for the rest of the draw.
 	if (stored) await stored.body.cancel();
 
-	const compressed = await readBlob(
-		env.SHARE_BUCKET,
-		`games/${gameId}.json.gz`,
-		"bypass",
-	);
-	if (!compressed) {
+	const blob = await readGameBlobUncached(env.SHARE_BUCKET, gameId);
+	if (!blob) {
 		return errorResponse("Blob missing", 404, cors, "BLOB_MISSING");
 	}
-	const blob = JSON.parse(
-		new TextDecoder().decode(
-			await decompressWithLimit(compressed, MAX_BLOB_DECOMPRESSED),
-		),
-	) as FullGameData;
 	const cityStats = blob.city_statistics as {
 		cities?: Pick<CityInfo, "city_name" | "first_owner_player_xml_id">[];
 	} | null;

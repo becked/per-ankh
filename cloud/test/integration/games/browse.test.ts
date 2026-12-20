@@ -345,6 +345,9 @@ describe("the sort and pages", () => {
 
 		expect(await ids(`q=${t}&page=2`)).toEqual(newestFirst.slice(20));
 		expect(await ids(`q=${t}&page=0`)).toEqual(newestFirst.slice(0, 20));
+		// Page 1e20 would make an offset outside SQLite's integer range. Any
+		// page past the safe integers reads as page 1.
+		expect(await ids(`q=${t}&page=1e20`)).toEqual(newestFirst.slice(0, 20));
 	});
 
 	it("carries the card's roster", async () => {

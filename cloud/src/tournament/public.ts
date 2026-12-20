@@ -1949,9 +1949,9 @@ export async function handleTournamentMatchDetail(
 // covers the paths that leave it empty.
 //
 // `is_public = 1` on the game, because the band shows the game to everyone.
-// linkTournamentMatch makes a linked save public. The game can be made
-// private afterwards. An admin's retro edit (handleRetroEditMatch) links a
-// game without changing its visibility. The filter leaves out both.
+// A linked game is not always public, so the read checks the flag. Linking
+// an upload makes it public (linkTournamentMatch). Not every write of a
+// match's game_id does, and the owner can make the game private afterwards.
 //
 // `latest` is null when the tournament has no completed match with a public
 // linked game. `map_version` is the game's `updated_at`, the version the

@@ -7,6 +7,9 @@
 // Coordinates are world units (hexToPixel, $lib/utils/hex). A caller that
 // draws at another scale maps the returned points itself.
 //
+// The Worker's map picture draws by it too, so a change to where a border
+// runs bumps MAP_PICTURE_VERSION ($lib/map-picture).
+//
 // No `$lib` imports: the Worker imports this module.
 
 import {

@@ -81,7 +81,8 @@ export function parseGamesQuery(
 		map: pick("map", MAP_OPTIONS),
 		size: pick("size", SIZE_OPTIONS),
 		sort: isSort(sort) ? sort : "date_desc",
-		page: Number.isInteger(page) && page > 1 ? page : 1,
+		// A safe integer, as the Worker's parsePage reads it.
+		page: Number.isSafeInteger(page) && page > 1 ? page : 1,
 	};
 }
 

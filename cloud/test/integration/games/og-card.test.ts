@@ -3,12 +3,11 @@
 // The rasterizer runs only in the integration tests, this file among them:
 // resvg is imported as a `.wasm` module, which nothing but workerd (and the
 // Miniflare isolate here) can resolve, so the unit tests next to the builder
-// stop at the SVG string. What
-// this file is for is everything that only shows up once all of it is wired
-// together — that the wasm module compiles and renders, that the fonts the
-// bake produced actually load, that the PNG comes out at the size the meta
-// tags promise, and that the visibility rule, the cache posture and the
-// canonical-URL rule hold.
+// stop at the SVG string. What this file is for is everything that only
+// shows up once all of it is wired together — that the wasm module compiles
+// and renders, that the fonts the bake produced actually load, that the PNG
+// comes out at the size the meta tags promise, and that the visibility rule,
+// the cache posture and the canonical-URL rule hold.
 
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";

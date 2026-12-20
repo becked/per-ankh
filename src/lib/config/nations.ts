@@ -9,6 +9,9 @@
  *
  * Nations represent the major playable civilizations in Old World, while tribes
  * represent minor factions that players interact with throughout the game.
+ *
+ * The Worker's map picture draws its borders and city markers in these
+ * colours, so a change to them bumps MAP_PICTURE_VERSION ($lib/map-picture).
  */
 
 import {

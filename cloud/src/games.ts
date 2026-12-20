@@ -169,6 +169,26 @@ export interface GamesEnv
 export const MAX_BLOB_COMPRESSED = 10 * 1024 * 1024; // 10 MB
 export const MAX_BLOB_DECOMPRESSED = 50 * 1024 * 1024; // 50 MB
 
+// A game's parsed blob, read from R2 past the blob cache, so the caller sees
+// the bytes the bucket holds now. Null when the object is missing, which the
+// caller answers as BLOB_MISSING.
+export async function readGameBlobUncached(
+	bucket: R2Bucket,
+	gameId: string,
+): Promise<FullGameData | null> {
+	const compressed = await readBlob(
+		bucket,
+		`games/${gameId}.json.gz`,
+		"bypass",
+	);
+	if (!compressed) return null;
+	const decompressed = await decompressWithLimit(
+		compressed,
+		MAX_BLOB_DECOMPRESSED,
+	);
+	return JSON.parse(new TextDecoder().decode(decompressed)) as FullGameData;
+}
+
 // A multipart part that carries bytes (a File, or anything Blob-shaped).
 export const isBlobLike = (v: unknown): v is Blob =>
 	!!v &&
@@ -3853,21 +3873,10 @@ export async function handleGamePatch(
 
 		// Uncached read, like the owner branch of the detail endpoint: the
 		// roster this validates against has to be the bytes R2 holds now.
-		const compressed = await readBlob(
-			env.SHARE_BUCKET,
-			`games/${gameId}.json.gz`,
-			"bypass",
-		);
-		if (!compressed) {
+		const blob = await readGameBlobUncached(env.SHARE_BUCKET, gameId);
+		if (!blob) {
 			return errorResponse("Blob missing", 404, cors, "BLOB_MISSING");
 		}
-		const decompressed = await decompressWithLimit(
-			compressed,
-			MAX_BLOB_DECOMPRESSED,
-		);
-		const blob = JSON.parse(
-			new TextDecoder().decode(decompressed),
-		) as FullGameData;
 		const roster = blob.player_roster as PlayerRosterEntry[];
 		const picked =
 			uploader_player_index === null
@@ -4670,23 +4679,12 @@ export async function handleAdminReindex(
 	// have no is_uploader row → uploaderIndex stays null.
 	const uploaderIndex = await loadUploaderSeat(env.SHARE_DB, gameId);
 
-	// Read + decompress the parsed blob. Uncached, like the owner branch of the
-	// detail endpoint — a rebuild has to read the bytes R2 holds now.
-	const compressed = await readBlob(
-		env.SHARE_BUCKET,
-		`games/${gameId}.json.gz`,
-		"bypass",
-	);
-	if (!compressed) {
+	// Read the parsed blob. Uncached, like the owner branch of the detail
+	// endpoint — a rebuild has to read the bytes R2 holds now.
+	const blob = await readGameBlobUncached(env.SHARE_BUCKET, gameId);
+	if (!blob) {
 		return errorResponse("Blob missing", 404, cors, "BLOB_MISSING");
 	}
-	const decompressed = await decompressWithLimit(
-		compressed,
-		MAX_BLOB_DECOMPRESSED,
-	);
-	const blob = JSON.parse(
-		new TextDecoder().decode(decompressed),
-	) as FullGameData;
 
 	// Delete-then-rebuild all derived child tables in a single batch. The
 	// games row is never INSERT OR REPLACEd, so its ON DELETE CASCADE doesn't

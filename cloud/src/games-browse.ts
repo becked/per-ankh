@@ -109,9 +109,12 @@ function mapSizeValues(raw: string | null): string[] | null {
 	return [raw, ...(REPLACED_MAP_SIZES[raw] ?? [])];
 }
 
+// A safe integer, so the offset it makes stays inside SQLite's integer
+// range. An offset outside it fails the query rather than returning an empty
+// page.
 function parsePage(raw: string | null): number {
 	const n = Number(raw);
-	return Number.isInteger(n) && n >= 1 ? n : 1;
+	return Number.isSafeInteger(n) && n >= 1 ? n : 1;
 }
 
 // The search as one AND-fragment over `g` (games) and `u` (users).

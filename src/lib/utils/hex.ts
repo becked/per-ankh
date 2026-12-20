@@ -3,6 +3,9 @@
 // the Worker's map picture. The offset convention is parity-dependent, so a
 // second hand-rolled copy would be silently wrong on half the rows.
 //
+// The Worker's map picture places its tiles by it, so a change to the grid
+// bumps MAP_PICTURE_VERSION ($lib/map-picture).
+//
 // No `$lib` imports: the Worker imports this module.
 
 // Hex geometry from atlas reference (pointy-top, matching sprite masks), in

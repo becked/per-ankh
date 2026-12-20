@@ -5,10 +5,11 @@
 // No `$lib` imports: the Worker and the CLI import this module.
 
 // The second segment of the picture's cache key, beside the game's
-// `updated_at`. Bump it whenever cloud/src/map-picture/picture-svg.ts or the
-// art it draws changes what a picture looks like: the stored picture and
-// every cached copy are keyed on the pair, so nothing else makes a deploy of
-// a new renderer reach a game that has not changed. The handler redraws a
+// `updated_at`. Bump it whenever a change alters what a picture looks like:
+// cloud/src/map-picture/picture-svg.ts, the art it draws, or a module it
+// draws by, such as $lib/map/territory-outline. The stored picture and every
+// cached copy are keyed on the pair, so nothing else makes a deploy of a new
+// renderer reach a game that has not changed. The handler redraws a
 // stored picture whose version is not this one.
 export const MAP_PICTURE_VERSION = 2;
 

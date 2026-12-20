@@ -1,7 +1,8 @@
 // Which terrain art a tile gets: the rule every drawing of a map's terrain
 // follows. `git grep -n 'map/terrain-art'` finds them. Each passes its own
 // sprite set through `has`, such as the map view (SpriteMap), which passes the
-// terrain-3d atlas manifest.
+// terrain-3d atlas manifest. The Worker's map picture draws by it too, so a
+// change to which art a tile gets bumps MAP_PICTURE_VERSION ($lib/map-picture).
 //
 // No `$lib` imports: the Worker imports this module.
 

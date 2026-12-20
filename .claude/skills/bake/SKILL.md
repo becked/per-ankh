@@ -14,7 +14,7 @@ metadata:
 
 The sprite map's terrain, hex, resource, and improvement atlases are baked from a local [pinacotheca](https://github.com/becked/pinacotheca) checkout. Both source PNGs (`assets/atlas-sources/`) and outputs (`static/atlases/`, `static/sprites/`) are gitignored — bake locally on demand.
 
-Shared cell geometry / hex masking lives in `scripts/lib/atlas-bake.ts` (`CELL_W=211`, `CELL_H=167`, `HEX_H_SPACING=199`, `HEX_V_SPACING=122`). `src/lib/utils/hex.ts` mirrors only the **HEX spacing** constants (`HEX_H_SPACING`/`HEX_V_SPACING`) for the map view and the Worker's map picture — keep those two in sync between both sites. Cell dimensions are not mirrored: SpriteMap reads them at runtime from the atlas manifest (`cellWidth`/`cellHeight`, with literal `?? 211` / `?? 167` fallbacks), and `bake:map-picture-art` writes the cell it baked into its module.
+Shared cell geometry / hex masking lives in `scripts/lib/atlas-bake.ts` (`CELL_W=211`, `CELL_H=167`, `HEX_H_SPACING=199`, `HEX_V_SPACING=122`). `src/lib/utils/hex.ts` mirrors only the **HEX spacing** constants (`HEX_H_SPACING`/`HEX_V_SPACING`) for the code that draws a map, such as the map view — keep those two in sync between both sites. Cell dimensions are not mirrored: SpriteMap reads them at runtime from the atlas manifest (`cellWidth`/`cellHeight`, with literal `?? 211` / `?? 167` fallbacks), and `bake:map-picture-art` writes the cell it baked into its module.
 
 ## Commands
 
@@ -240,7 +240,7 @@ Hashed paths get `Cache-Control: immutable, max-age=1y` via `_headers` at the re
 - `Reference/XML/` is refreshed against a current Old World install (picks up new DLC `zType`s, nation aliases, and tech display-name changes).
 - `static/fonts/InterVariable-latin-opsz.woff2` changes — `npm run bake:card-fonts` alone, and only then. Neither trigger above touches it, which is why it sits outside `bake:all`: a full bake could never make it produce a different file. What goes stale if it is forgotten is the face the link-preview card renders in, which would then be the old Inter while the site is on the new one.
 
-A re-bake that changes `cloud/src/generated/map-picture-art.ts` reaches no stored map picture by itself. Each game's picture is stored once and keyed on the game's `updated_at` and `MAP_PICTURE_VERSION` (`src/lib/map-picture.ts`), so bump that constant in the same change.
+A re-bake that changes what the map picture draws reaches no stored map picture by itself. Examples are a change to `cloud/src/generated/map-picture-art.ts` or to the colours in `src/lib/generated/civilization-colors.ts`. Each game's picture is stored once and keyed on the game's `updated_at` and `MAP_PICTURE_VERSION` (`src/lib/map-picture.ts`), so bump that constant in the same change.
 
 `zType`s present in saves but absent from `Reference/XML/` silently won't render until Reference is updated. The bake logs any `zType → zIconName` whose target is missing and falls those `zType`s back to a generic city sprite.
 

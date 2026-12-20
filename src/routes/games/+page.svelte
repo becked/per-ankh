@@ -60,10 +60,14 @@
 	const pageNumbers = $derived(gamesPageNumbers(query.page, pageCount));
 
 	// The page scrolls inside this box, not the window, so a move to another
-	// page puts the list's top back in view here.
+	// page puts the list's top back in view here. It reads the page number
+	// alone, since each load builds a new query. A filter change on page 1
+	// keeps the scroll, as setParam's noScroll asks. One made on a later page
+	// returns to page 1, and so to the top.
 	let scroller: HTMLDivElement | null = $state(null);
+	const pageNumber = $derived(query.page);
 	$effect(() => {
-		void query.page;
+		void pageNumber;
 		untrack(() => scroller?.scrollTo({ top: 0 }));
 	});
 </script>
