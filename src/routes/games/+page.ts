@@ -39,16 +39,15 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 	// A page past the last one, such as an old link to a list that has since
 	// shrunk, goes to the last page, so the list, the page links and the URL
 	// agree.
-	const lastPage = Math.max(1, Math.ceil(list.total / list.page_size));
-	if (query.page > lastPage) {
-		throw redirect(307, gamesPageHref(url.searchParams, lastPage));
+	const pageCount = Math.max(1, Math.ceil(list.total / list.page_size));
+	if (query.page > pageCount) {
+		throw redirect(307, gamesPageHref(url.searchParams, pageCount));
 	}
 
 	return {
 		query,
 		games: list.games,
-		total: list.total,
-		pageSize: list.page_size,
+		pageCount,
 		featured,
 		meta: {
 			title: "Games - Per-Ankh",

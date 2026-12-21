@@ -30,9 +30,7 @@
 	const user = $derived(page.data.user);
 	const query = $derived(data.query);
 
-	const pageCount = $derived(
-		Math.max(1, Math.ceil(data.total / data.pageSize)),
-	);
+	const pageCount = $derived(data.pageCount);
 
 	// Writes one parameter and returns to page 1, since the list it numbered is
 	// gone. Replaces the history entry, as the profile's Games tab does: a
