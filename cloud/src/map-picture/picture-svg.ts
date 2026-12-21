@@ -16,8 +16,6 @@ import {
 	UNOWNED_CITY_BORDER_COLOR,
 } from "../../../src/lib/config/nations";
 import {
-	cityFounderNations,
-	renderNationFor,
 	terrainBaseKey,
 	terrainReliefKey,
 } from "../../../src/lib/map/terrain-art";
@@ -26,8 +24,6 @@ import {
 	tileVertexMap,
 	type Point,
 } from "../../../src/lib/map/territory-outline";
-import type { PlayerNationEntry } from "../../../src/lib/parser/types";
-import type { CityInfo } from "../../../src/lib/types/CityInfo";
 import type { MapTile } from "../../../src/lib/types/MapTile";
 import {
 	HEX_H_SPACING,
@@ -37,7 +33,6 @@ import {
 } from "../../../src/lib/utils/hex";
 import {
 	MAP_PICTURE_ART_SIZES,
-	MAP_PICTURE_URBAN_FAMILIES,
 	type MapPictureArtSize,
 } from "../generated/map-picture-art";
 
@@ -55,12 +50,6 @@ const EDGE_INSET = 1;
 const BORDER_WIDTH = 0.09;
 const MARKER_RADIUS = 0.2;
 const MARKER_OUTLINE = 0.05;
-
-interface MapPictureInput {
-	tiles: readonly MapTile[];
-	cities: readonly Pick<CityInfo, "city_name" | "first_owner_player_xml_id">[];
-	playerNations: readonly PlayerNationEntry[];
-}
 
 interface MapPictureSvg {
 	svg: string;
@@ -95,9 +84,8 @@ function pathData(points: Point[], toPicture: (p: Point) => Point): string {
 
 // Null for a game with no map tiles.
 export function buildMapPictureSvg(
-	input: MapPictureInput,
+	tiles: readonly MapTile[],
 ): MapPictureSvg | null {
-	const { tiles } = input;
 	if (tiles.length === 0) return null;
 
 	let minX = Infinity;
@@ -133,7 +121,11 @@ export function buildMapPictureSvg(
 	// Terrain. Every base under every relief, as the map view's two layers
 	// stack. Each cut is drawn at its own size on whole pixels, which is what
 	// lets resvg copy it rather than resample it.
-	const founders = cityFounderNations(input.cities, input.playerNations);
+	//
+	// Every urban tile draws the plain urban cell, a nation's included. The
+	// map view puts a temperate cell under a nation's urban tile and its city
+	// art over that. The picture has no city art, so the temperate cell would
+	// show a nation's cities as open land.
 	const has = (key: string) => key in size.sprites;
 	const ids = new Map<string, string>();
 	const idFor = (key: string): string => {
@@ -147,14 +139,12 @@ export function buildMapPictureSvg(
 	const bases: string[] = [];
 	const reliefs: string[] = [];
 	for (const tile of tiles) {
-		const nation = renderNationFor(tile, founders);
-		const family = nation ? (MAP_PICTURE_URBAN_FAMILIES[nation] ?? null) : null;
 		const [cx, cy] = toPicture(hexToPixel(tile.x, tile.y));
 		const x = Math.round(cx - size.cellWidth / 2);
 		const y = Math.round(cy - size.cellHeight / 2);
-		const base = terrainBaseKey(tile, family, has);
+		const base = terrainBaseKey(tile, null, has);
 		if (base) bases.push(`<use href="#${idFor(base)}" x="${x}" y="${y}"/>`);
-		const relief = terrainReliefKey(tile, family, has);
+		const relief = terrainReliefKey(tile, null, has);
 		if (relief) {
 			reliefs.push(`<use href="#${idFor(relief)}" x="${x}" y="${y}"/>`);
 		}

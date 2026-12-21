@@ -16,8 +16,6 @@ import {
 	MAP_PICTURE_VERSION,
 	mapPictureKey,
 } from "../../../src/lib/map-picture";
-import type { PlayerNationEntry } from "../../../src/lib/parser/types";
-import type { CityInfo } from "../../../src/lib/types/CityInfo";
 import type { MapTile } from "../../../src/lib/types/MapTile";
 import { readGameBlobUncached, type GamesEnv } from "../games";
 import { beginR2Op, logError } from "../log";
@@ -131,14 +129,7 @@ export async function handleGameMapPicture(
 	if (!blob) {
 		return errorResponse("Blob missing", 404, cors, "BLOB_MISSING");
 	}
-	const cityStats = blob.city_statistics as {
-		cities?: Pick<CityInfo, "city_name" | "first_owner_player_xml_id">[];
-	} | null;
-	const picture = buildMapPictureSvg({
-		tiles: blob.map_tiles as MapTile[],
-		cities: cityStats?.cities ?? [],
-		playerNations: blob.player_nations as PlayerNationEntry[],
-	});
+	const picture = buildMapPictureSvg(blob.map_tiles as MapTile[]);
 	if (!picture) {
 		return errorResponse("No map data", 404, cors, "NO_MAP");
 	}

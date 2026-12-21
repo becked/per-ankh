@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { buildMapPictureSvg } from "./picture-svg";
+import { MAP_PICTURE_ART_SIZES } from "../generated/map-picture-art";
 import { getCivilizationColor } from "../../../src/lib/config/nations";
 import type { MapTile } from "../../../src/lib/types/MapTile";
 
@@ -59,11 +60,7 @@ function romanMap(): MapTile[] {
 }
 
 function draw(tiles: MapTile[]) {
-	const picture = buildMapPictureSvg({
-		tiles,
-		cities: [{ city_name: "Roma", first_owner_player_xml_id: 0 }],
-		playerNations: [{ player_xml_id: 0, nation: "NATION_ROME" }],
-	});
+	const picture = buildMapPictureSvg(tiles);
 	if (!picture) throw new Error("no picture");
 	return picture;
 }
@@ -73,9 +70,7 @@ const count = (svg: string, pattern: RegExp) =>
 
 describe("buildMapPictureSvg", () => {
 	it("returns null for a game with no map tiles", () => {
-		expect(
-			buildMapPictureSvg({ tiles: [], cities: [], playerNations: [] }),
-		).toBeNull();
+		expect(buildMapPictureSvg([])).toBeNull();
 	});
 
 	// Across, the covered part runs between the outermost tile centres:
@@ -104,6 +99,25 @@ describe("buildMapPictureSvg", () => {
 		const hillId = uses[uses.length - 1];
 		expect(uses.slice(0, 36)).not.toContain(hillId);
 		expect(uses.slice(36).every((u) => u === hillId)).toBe(true);
+	});
+
+	// A nation's urban tile and an unowned one draw the same cell, the plain
+	// urban one, since the picture has no city art to lay over a temperate cell.
+	it("draws every urban tile with the plain urban cell", () => {
+		const { svg } = draw(
+			romanMap().map((t) =>
+				(t.x === 1 && t.y === 1) || (t.x === 4 && t.y === 4)
+					? { ...t, terrain: "TERRAIN_URBAN" }
+					: t,
+			),
+		);
+		const urbanArt = MAP_PICTURE_ART_SIZES.find((s) => s.hexWidth === 45)
+			?.sprites.TERRAIN_3D_URBAN_FLAT;
+		const urbanId = [
+			...svg.matchAll(/<image id="(t\d+)"[^>]*base64,([^"]+)"/g),
+		].find(([, , art]) => art === urbanArt)?.[1];
+		expect(urbanId).toBeDefined();
+		expect(count(svg, new RegExp(`<use href="#${urbanId}"`, "g"))).toBe(2);
 	});
 
 	it("draws the border in the owner's colour and one marker on the city", () => {

@@ -24,10 +24,9 @@ Assets, from a pinacotheca checkout:
 npm run bake:terrain-3d        # Terrain atlas (terrain-3d.{webp,json})
 npm run bake:improvements      # Improvements (base + per-family urban atlases) + nation-asset-aliases.json
 npm run bake:map-picture-art   # cloud/src/generated/map-picture-art.ts — the terrain-3d cells, as
-                               # base64 PNGs at each hex width the Worker's map picture draws at,
-                               # plus each nation's urban family. Reads the baked terrain-3d atlas
-                               # and nation-asset-aliases.json through .bake/atlas-manifest.json, so
-                               # it runs after both; in bake:all after bake:improvements
+                               # base64 PNGs at each hex width the Worker's map picture draws at.
+                               # Reads the baked terrain-3d atlas through .bake/atlas-manifest.json,
+                               # so it runs after bake:terrain-3d, in bake:all as well
 npm run bake:resources         # Resource icons
 npm run bake:sprites           # Misc sprites (crests, techs, units, laws, religions, yields, projects, resources, effect-units, icons)
 ```

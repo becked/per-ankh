@@ -99,9 +99,7 @@ export function tournamentViewPerHour(env: {
 //
 // The /games band is a second exception of the same kind. Its latest-game
 // read spends one slot on each load of /games, and every control change
-// there is a load. The list on that page spends anon_read (200 an hour per
-// IP) or game_list_view (300 an hour per account), so a visitor reaches the
-// list's ceiling long before 2400.
+// there is a load.
 //
 // 600 is one read per page load, so 600 loads. The view ceiling is 2400 for
 // the same one read per tournament page; see TOURNAMENT_VIEW_PER_HOUR for why

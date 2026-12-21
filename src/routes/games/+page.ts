@@ -7,10 +7,11 @@
 // history entry; the other controls replace the current one. The page
 // reads them through parseGamesQuery, so the list this load fetches and the
 // controls the page draws are one decision.
+import { redirect } from "@sveltejs/kit";
 import { cloudApi } from "$lib/api-cloud";
 import { FEATURED_TOURNAMENT_SLUG } from "$lib/tournament/featured";
 import { rethrowRateLimit } from "$lib/utils/load-errors";
-import { parseGamesQuery } from "./games-query";
+import { gamesPageHref, parseGamesQuery } from "./games-query";
 import type { PageLoad } from "./$types";
 
 export const load: PageLoad = async ({ fetch, parent, url }) => {
@@ -34,6 +35,14 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 			.then((res) => res.latest)
 			.catch(() => null),
 	]);
+
+	// A page past the last one, such as an old link to a list that has since
+	// shrunk, goes to the last page, so the list, the page links and the URL
+	// agree.
+	const lastPage = Math.max(1, Math.ceil(list.total / list.page_size));
+	if (query.page > lastPage) {
+		throw redirect(307, gamesPageHref(url.searchParams, lastPage));
+	}
 
 	return {
 		query,
