@@ -3,7 +3,8 @@
 // A link-preview crawler will not take an SVG: Discord's `og:image` accepts
 // png/jpg/webp/gif/avif and nothing else, and Cloudflare's image
 // transformations deliver SVG untransformed rather than rasterizing it. So
-// the card is built as SVG (card-svg.ts) and turned into bytes here.
+// the card is built as SVG (card-svg.ts) and turned into bytes here. The map
+// picture (../map-picture/) is built and rasterized the same way.
 //
 // resvg is wasm, imported as a module so workerd compiles it at deploy time
 // rather than at the first request. `initWasm` runs once per isolate, behind
@@ -70,6 +71,30 @@ function initOnce(): Promise<void> {
 
 /** Rasterize a card SVG to PNG bytes at its own intrinsic size. */
 export async function renderCardPng(svg: string): Promise<Uint8Array> {
+	return rasterize(svg, {
+		loadSystemFonts: false,
+		fontBuffers: fonts(),
+		defaultFontFamily: CARD_FONT_FAMILY,
+	});
+}
+
+/**
+ * Rasterize an SVG that draws no text, such as the map picture
+ * (../map-picture/), at its own intrinsic size. No font buffers: building
+ * resvg's font database for a drawing with no text is wasted work.
+ */
+export async function renderPng(svg: string): Promise<Uint8Array> {
+	return rasterize(svg, { loadSystemFonts: false });
+}
+
+async function rasterize(
+	svg: string,
+	font: {
+		loadSystemFonts: false;
+		fontBuffers?: Uint8Array[];
+		defaultFontFamily?: string;
+	},
+): Promise<Uint8Array> {
 	await initOnce();
 	// Both wasm handles are freed by hand, and the `finally` blocks are why a
 	// throw cannot skip it. resvg's bindings register a wrapped `RenderedImage`
@@ -79,13 +104,7 @@ export async function renderCardPng(svg: string): Promise<Uint8Array> {
 	// thing that reclaims the parsed tree and the font database built with it.
 	// Unfreed, each render would hold its allocation for the isolate's life,
 	// against a 128 MB limit, on a route whose work is cache misses.
-	const resvg = new Resvg(svg, {
-		font: {
-			loadSystemFonts: false,
-			fontBuffers: fonts(),
-			defaultFontFamily: CARD_FONT_FAMILY,
-		},
-	});
+	const resvg = new Resvg(svg, { font });
 	try {
 		const rendered = resvg.render();
 		try {

@@ -53,7 +53,7 @@
 {/snippet}
 
 <div
-	class="relative flex h-full flex-col rounded-lg bg-surface-raised p-3 transition duration-150 hover:-translate-y-0.5 hover:shadow-lg"
+	class="relative flex h-full flex-col rounded-lg bg-surface-raised p-3 transition duration-150 hover:shadow-lg"
 >
 	<!-- Stretched-link overlay, as on RecentSaveCard and VideoCard: the whole
 	     card opens the guide, and the author link sits above it (higher

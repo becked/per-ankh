@@ -26,7 +26,6 @@
 		FEATURED_TOURNAMENT_LABEL,
 		FEATURED_TOURNAMENT_SLUG,
 	} from "$lib/tournament/featured";
-	import { profileHref } from "$lib/utils/profile-href";
 
 	let { user }: { user: UserMe | null } = $props();
 
@@ -55,6 +54,7 @@
 	const tournamentHref = resolve("/tournaments/[slug]", {
 		slug: FEATURED_TOURNAMENT_SLUG,
 	});
+	const gamesHref = resolve("/games");
 	const playersHref = resolve("/players");
 	const statsHref = resolve("/stats");
 
@@ -65,8 +65,7 @@
 
 	// The navigation bar, in its order. The hamburger menu lists the ones that
 	// don't fit, in the same order. `current` marks the item for the page on
-	// screen. Games is the viewer's own profile on its Games tab, and is
-	// current on that profile, at either of its URLs, whatever tab is open.
+	// screen.
 	//
 	// `current` is matched on `page.route.id`, not on `page.url.pathname`:
 	// during SSR `resolve()` returns a path relative to the page being
@@ -76,21 +75,19 @@
 	const navItems = $derived.by(() => {
 		const routeId = page.route.id;
 		const params = page.params;
-		const items: { label: string; href: string; current: boolean }[] = [];
-		if (user) {
-			items.push({
+		const items: { label: string; href: string; current: boolean }[] = [
+			{
 				label: "Games",
-				href: profileHref(user, { tab: "games" }),
-				current:
-					(routeId === "/u/[slug]" && params.slug === user.slug) ||
-					(routeId === "/users/[user_id]" && params.user_id === user.user_id),
-			});
-		}
-		items.push(
+				href: gamesHref,
+				current: isWithin(routeId, "/games"),
+			},
 			{
 				label: "Players",
 				href: playersHref,
-				current: routeId === "/players",
+				current:
+					routeId === "/players" ||
+					routeId === "/u/[slug]" ||
+					routeId === "/users/[user_id]",
 			},
 			{
 				label: "Stats",
@@ -104,7 +101,7 @@
 					isWithin(routeId, "/tournaments/[slug]") &&
 					params.slug === FEATURED_TOURNAMENT_SLUG,
 			},
-		);
+		];
 		return items;
 	});
 
@@ -257,11 +254,11 @@
 	</nav>
 
 	<!--
-		The search: players plus the signed-in user's own games, always open. It
-		keeps its width, and the bar gives up room instead.
+		The search: players and games, always open. It keeps its width, and the
+		bar gives up room instead.
 	-->
 	{#if user}
-		<HeaderGameSearch {user} class="w-56 flex-shrink-0 max-sm:hidden" />
+		<HeaderGameSearch class="w-56 flex-shrink-0 max-sm:hidden" />
 	{/if}
 
 	{#if user && isSearchOpen}
@@ -270,7 +267,7 @@
 		<div
 			class="absolute inset-0 z-40 flex items-center gap-2 bg-blue-gray px-4 sm:hidden"
 		>
-			<HeaderGameSearch {user} class="min-w-0 flex-1" autofocus />
+			<HeaderGameSearch class="min-w-0 flex-1" autofocus />
 			<button
 				type="button"
 				class="shrink-0 px-2 py-1 text-xs font-semibold text-tan transition-colors hover:text-orange"

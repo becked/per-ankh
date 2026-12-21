@@ -70,6 +70,7 @@ import {
 } from "./games";
 import type { GamesEnv } from "./games";
 import { handleGameCard } from "./og-card/handler";
+import { handleGameMapPicture } from "./map-picture/handler";
 import { handleMomentumSummaryStatus } from "./momentum-summary/handler";
 import { handleUserAchievements } from "./achievements";
 import {
@@ -129,6 +130,7 @@ import {
 	handleTournamentDetail,
 	handleTournamentGamesRecords,
 	handleTournamentGamesStats,
+	handleTournamentLatestGame,
 	handleTournamentList,
 	handleTournamentMatchDetail,
 	handleTournamentMatches,
@@ -142,6 +144,7 @@ import {
 } from "./tournament/public";
 import type { TournamentPublicEnv } from "./tournament/public";
 import { handleTournamentExport } from "./tournament/export";
+import { handleGameBrowse } from "./games-browse";
 import {
 	handleCastMatchPart,
 	handleDismissBanner,
@@ -503,6 +506,18 @@ const ROUTES: RouteSpec[] = [
 	},
 	{
 		method: "GET",
+		match: { kind: "path", path: "/v1/games/browse" },
+		route: "GET /v1/games/browse",
+		handler: (r, e) => handleGameBrowse(r, e),
+		// `?list=everyone` is the same body for every caller: `is_public = 1`
+		// is its whole visibility rule. `yours` and `both` read the session
+		// and answer `private, no-store`, so a shared entry can only ever hold
+		// an everyone body. A hit skips the read budget, which is a gate on
+		// what a caller may spend rather than on what they may see.
+		sharedCache: true,
+	},
+	{
+		method: "GET",
 		match: { kind: "path", path: "/v1/games/public-recent" },
 		route: "GET /v1/games/public-recent",
 		handler: (r, e) => handlePublicRecentGames(r, e),
@@ -589,6 +604,22 @@ const ROUTES: RouteSpec[] = [
 		// no session, so every caller gets the same bytes. A hit skips the
 		// read budget, which is a gate on what a caller may spend rather than
 		// on what they may see — and a crawler is exempt from it anyway.
+		sharedCache: true,
+	},
+	{
+		// A picture of the game's whole map, drawn on first request and stored.
+		// Versioned by `?v=<updated_at>&r=<renderer version>` like card.png,
+		// and redirected to the canonical pair the same way.
+		method: "GET",
+		match: {
+			kind: "regex",
+			regex: /^\/v1\/games\/([A-Za-z0-9_-]{21})\/map\.png$/,
+		},
+		route: "GET /v1/games/:id/map.png",
+		handler: (r, e, m) => handleGameMapPicture(m![1], r, e),
+		// `is_public = 1` is the whole visibility rule and the handler reads no
+		// session, so every caller gets the same bytes. A hit skips the read
+		// budget, which gates what a caller may spend, not what they may see.
 		sharedCache: true,
 	},
 	{
@@ -1132,6 +1163,15 @@ const ROUTES: RouteSpec[] = [
 		},
 		route: "GET /v1/tournaments/:id/matches",
 		handler: (r, e, m) => handleTournamentMatches(m![1], r, e),
+	},
+	{
+		method: "GET",
+		match: {
+			kind: "regex",
+			regex: tournamentPath("/latest-game"),
+		},
+		route: "GET /v1/tournaments/:id/latest-game",
+		handler: (r, e, m) => handleTournamentLatestGame(m![1], r, e),
 	},
 	{
 		method: "GET",

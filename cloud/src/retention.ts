@@ -70,6 +70,10 @@ export const RETENTION_BUCKETS: readonly RetentionBucket[] = [
 			// Header people search (users.ts): same counter role as
 			// user_search, its own budget. Metadata is q_length only.
 			"user_search_public",
+			// Signed-in reads of the games list across users (games-browse.ts),
+			// the header's games search among them: a per-account budget beside
+			// the people search's. Metadata-free.
+			"game_list_view",
 			// Profile-URL writes (users.ts): one row per request to either the
 			// setter or the release, not per success, because it's the rejected
 			// ones that need bounding. Metadata-free — which name was tried isn't
@@ -125,6 +129,10 @@ export const RETENTION_BUCKETS: readonly RetentionBucket[] = [
 			// and polls, where anon_read meters non-owner game reads.
 			// Metadata-free.
 			"momentum_summary_view",
+			// Map picture reads (map-picture/handler.ts). Its own budget for the
+			// og_card_view reason: the picture is an image a page embeds, not
+			// the page. Metadata-free.
+			"map_picture_view",
 		],
 	},
 	{

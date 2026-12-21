@@ -16,6 +16,7 @@ const PASS_LABELS = {
 // Keyed by every PageKey, so the keys are also the values `--page` accepts.
 export const PAGE_LABELS: Record<PageKey, string> = {
 	home: "Home",
+	games: "Games",
 	"game-detail": "Game detail",
 	"game-map": "Map view",
 	"game-screenshots": "Screenshots view",

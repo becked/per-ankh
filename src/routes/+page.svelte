@@ -101,7 +101,7 @@
 			The call to action, on one narrow full-width row: the pitch on the left,
 			the sign-in button on the right, stacking on mobile. Only a signed-out
 			visitor gets the band. A signed-in visitor already knows what the site
-			is, and the header's nav links to their games and to /stats.
+			is, and the header's nav links to /games and to /stats.
 			-->
 			{#if !user}
 				<section

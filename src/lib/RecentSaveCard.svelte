@@ -1,5 +1,4 @@
 <script lang="ts">
-	import type { ChartOption } from "$lib/echarts";
 	import { resolve } from "$app/paths";
 	import Chart from "$lib/Chart.svelte";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
@@ -10,11 +9,14 @@
 		formatEnum,
 		formatDate,
 		formatGameTitle,
-		formatPercent,
 		nationName,
-		turnLabel,
 	} from "$lib/utils/formatting";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
+	import { cardPlayerOrder } from "$lib/card-player-order";
+	import {
+		momentumSides,
+		momentumSparklineOption,
+	} from "$lib/momentum-sparkline";
 	import { vpSparklineOption } from "$lib/vp-sparkline";
 	import { winnerTileLabel } from "$lib/winning-team";
 	import {
@@ -22,13 +24,6 @@
 		mapSizeLabel,
 		prosperityName,
 	} from "$lib/map-settings";
-	import {
-		CHART_REFERENCE_LINE_COLOR,
-		CHART_THEME,
-		getNationChartColor,
-		tooltipComparison,
-		tooltipRow,
-	} from "$lib/config";
 
 	let { game }: { game: PublicRecentGame } = $props();
 
@@ -36,13 +31,7 @@
 	// Multiplayer (or Prosperity), and the featured-player row is dropped.
 	const phone = $derived(phoneLayout.current);
 
-	// Sort uploader first, then by player_index — anchors sparkline colors.
-	const orderedPlayers = $derived(
-		[...game.players].sort((a, b) => {
-			if (a.is_uploader !== b.is_uploader) return a.is_uploader ? -1 : 1;
-			return a.player_index - b.player_index;
-		}),
-	);
+	const orderedPlayers = $derived(cardPlayerOrder(game.players));
 
 	// Card spotlights one player: the winner if one exists, otherwise the
 	// player with the highest final_points (the leader). Considers AI as
@@ -76,111 +65,10 @@
 	// probability, so the sparkline shows who was winning rather than raw VP.
 	// Anything without it (FFA, unknown winner, not yet reindexed) falls back
 	// to the VP sparkline below.
-	const momentumPlayers = $derived(
-		orderedPlayers.filter((p) => p.momentum_series.length > 0),
-	);
-	const hasMomentum = $derived(momentumPlayers.length === 2);
+	const momentum = $derived(momentumSides(game.players));
+	const hasMomentum = $derived(momentum !== null);
 
-	const momentumOption = $derived<ChartOption>({
-		animation: false,
-		grid: { left: 2, right: 2, top: 4, bottom: 2 },
-		xAxis: { type: "value", show: false, min: 1 },
-		yAxis: { type: "value", show: false, min: 0, max: 100 },
-		tooltip: {
-			...CHART_THEME.tooltip,
-			formatter: (params: unknown) => {
-				const arr = params as Array<{
-					seriesName: string;
-					value: [number, number];
-					color: string;
-				}>;
-				const main = arr.filter((x) => x.seriesName !== "");
-				if (main.length === 0) return "";
-				const turn = main[0].value[0];
-				return (
-					"Momentum<br/>" +
-					tooltipComparison(
-						turnLabel(turn),
-						main.map((p) =>
-							tooltipRow(
-								p.color,
-								p.seriesName,
-								formatPercent(p.value[1] / 100),
-							),
-						),
-					)
-				);
-			},
-		},
-		// The momentum look: one line for the first player, the area between it
-		// and the 50% midline filled in whoever-leads' colour (two silent
-		// clamped series carry the fills).
-		series: [
-			...([0, 1] as const).map((side) => ({
-				name: "",
-				type: "line" as const,
-				silent: true,
-				showSymbol: false,
-				// The axis pointer highlights every series it crosses, and these
-				// two clamp to 50, so the midline would grow a dot of its own.
-				// `symbol: "none"` is what suppresses it (see MomentumPanel).
-				symbol: "none",
-				lineStyle: { opacity: 0 },
-				areaStyle: {
-					origin: 50,
-					color: getNationChartColor(
-						momentumPlayers[side]?.nation ?? null,
-						side,
-					),
-					opacity: 0.25,
-				},
-				data: (momentumPlayers[0]?.momentum_series ?? []).map((pt) => [
-					pt.turn,
-					side === 0 ? Math.max(50, pt.p * 100) : Math.min(50, pt.p * 100),
-				]),
-			})),
-			{
-				name: `${momentumPlayers[0]?.player_name ?? ""}${momentumPlayers[0]?.nation ? ` (${nationName(momentumPlayers[0].nation)})` : ""}`,
-				type: "line" as const,
-				showSymbol: false,
-				sampling: "lttb" as const,
-				lineStyle: { width: 1.5 },
-				itemStyle: {
-					color: getNationChartColor(momentumPlayers[0]?.nation ?? null, 0),
-				},
-				data: (momentumPlayers[0]?.momentum_series ?? []).map((pt) => [
-					pt.turn,
-					pt.p * 100,
-				]),
-				markLine: {
-					silent: true,
-					symbol: "none",
-					label: { show: false },
-					lineStyle: {
-						color: CHART_REFERENCE_LINE_COLOR,
-						type: "solid",
-						width: 1,
-					},
-					data: [{ yAxis: 50 }],
-				},
-			},
-			{
-				name: `${momentumPlayers[1]?.player_name ?? ""}${momentumPlayers[1]?.nation ? ` (${nationName(momentumPlayers[1].nation)})` : ""}`,
-				type: "line" as const,
-				showSymbol: false,
-				// Invisible mirror so the tooltip names both sides; the visual is
-				// the single line + fills above.
-				lineStyle: { opacity: 0 },
-				itemStyle: {
-					color: getNationChartColor(momentumPlayers[1]?.nation ?? null, 1),
-				},
-				data: (momentumPlayers[1]?.momentum_series ?? []).map((pt) => [
-					pt.turn,
-					pt.p * 100,
-				]),
-			},
-		],
-	});
+	const momentumOption = $derived(momentumSparklineOption(momentum ?? []));
 
 	const sparklineOption = $derived(
 		vpSparklineOption(
@@ -237,7 +125,7 @@
 {/snippet}
 
 <div
-	class="relative rounded-lg p-3 transition duration-150 hover:-translate-y-0.5 hover:shadow-lg"
+	class="relative rounded-lg p-3 transition duration-150 hover:shadow-lg"
 	style="background-color: rgb(var(--color-surface-raised));"
 >
 	<!-- Stretched-link overlay: the whole card navigates to the game, but the

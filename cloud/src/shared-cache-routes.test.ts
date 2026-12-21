@@ -32,6 +32,11 @@ const REVIEWED: Record<string, string> = {
 	// Reads no session at all, so there is no second body: the PII stance is
 	// the same for every caller.
 	"GET /v1/games/public-recent": "no session read",
+	// The games list across users. `?list=everyone` serves every caller the
+	// same body; the session-dependent lists answer `private, no-store` and
+	// are never stored. The session only picks which budget a read spends.
+	"GET /v1/games/browse":
+		"everyone list viewer-independent; yours/both private",
 	// Anonymous, and the board and window are both query parameters, which are
 	// in the cache key.
 	"GET /v1/stats/players": "no session read",
@@ -41,6 +46,7 @@ const REVIEWED: Record<string, string> = {
 	// what they may see; a crawler, the population this route exists for, is
 	// exempt from it anyway.
 	"GET /v1/games/:id/card.png": "no session read",
+	"GET /v1/games/:id/map.png": "no session read",
 	// The exception to the rule rather than an instance of it: two bodies on
 	// one URL, separated by `Vary: Cookie, Origin`. The cookie-less key can
 	// only ever hold the stripOnlineIds variant, and the owner's body is
@@ -90,10 +96,10 @@ const REVIEWED: Record<string, string> = {
 // The map is the other direction of the guard: the flags above say which
 // routes a reviewer cleared, and this says no *handler* started serving
 // `public` without one. Counts, not routes, because the mapping isn't 1:1 in
-// either direction: `globalStatsResponse` serves two routes from one site and
-// the guides' `publicHeaders` three, and the card route has two sites of its
-// own — the image, and the redirect that sends a superseded version pair to
-// the canonical URL.
+// either direction: one site can serve several routes, such as
+// `globalStatsResponse` or the guides' `publicHeaders`, and each versioned
+// image route has two sites — its image, and the shared redirect to its
+// canonical URL.
 const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
 	// handleCreatorVideos.
 	"channels.ts": 1,
@@ -101,9 +107,15 @@ const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
 	"featured.ts": 1,
 	// handlePublicRecentGames, and handleGameDetail's non-owner branch.
 	"games.ts": 2,
-	// handleGameCard — twice: the card itself, and the redirect that sends a
-	// superseded version pair to the canonical URL.
-	"og-card/handler.ts": 2,
+	// handleGameBrowse's everyone list.
+	"games-browse.ts": 1,
+	// handleGameCard's card.
+	"og-card/handler.ts": 1,
+	// handleGameMapPicture's picture.
+	"map-picture/handler.ts": 1,
+	// canonicalRedirect, which sends a superseded version pair to the
+	// canonical URL.
+	"versioned-image.ts": 1,
 	// handleFeaturedScreenshots.
 	"screenshots/handlers.ts": 1,
 	// publicHeaders, shared by handlePublicGuide, handleHomeGuides and

@@ -12,7 +12,7 @@ import type { NavigationTarget } from "@sveltejs/kit";
 import type { RouteId } from "$app/types";
 
 export type SkeletonKey =
-	"profile" | "stats" | "explore" | "game" | "tournament" | "generic";
+	"profile" | "stats" | "explore" | "game" | "games" | "tournament" | "generic";
 
 // Long enough that a preloaded or cached navigation lands first and never
 // flashes a skeleton. A starting value, tuned by hand.
@@ -45,17 +45,18 @@ const ROUTE_SKELETONS: Record<RouteId, SkeletonKey> = {
 
 	// /users/[user_id] 307s to /u/[slug] for a user with a slug, and the
 	// redirect moves navigating.to mid-flight. Both have to name the same
-	// skeleton or it swaps once when the redirect lands. The three redirect-only
+	// skeleton or it swaps once when the redirect lands. The two redirect-only
 	// routes take the key of the profile they end on for a signed-in visitor,
-	// for the same reason: /dashboard → /users/[user_id], /games → /dashboard,
-	// and /users/[user_id]/stats → /users/[user_id]?tab=stats. (A signed-out
+	// for the same reason: /dashboard → /users/[user_id], and
+	// /users/[user_id]/stats → /users/[user_id]?tab=stats. (A signed-out
 	// visitor's /dashboard stays put and shows the sign-in card over this
 	// skeleton.)
 	"/u/[slug]": "profile",
 	"/users/[user_id]": "profile",
 	"/users/[user_id]/stats": "profile",
 	"/dashboard": "profile",
-	"/games": "profile",
+
+	"/games": "games",
 
 	// Charts and Explore both draw StatsHeader, but each page renders its own
 	// copy and runs its own load, so a switch between them leaves the page on

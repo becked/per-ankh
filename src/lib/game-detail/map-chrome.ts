@@ -70,7 +70,7 @@ export interface ViewState {
  * World → canvas-local CSS pixels, the orthographic view's own affine:
  * (world − target) × 2^zoom, centred on the canvas. OrthographicView's
  * default flipY means growing world Y runs down the screen, which is the
- * convention `SpriteMap`'s `hexToPixel` already negates into.
+ * convention `hexToPixel` ($lib/utils/hex) already negates into.
  *
  * Shared rather than per-overlay: the city banners and the locked tile panels
  * both place something over a world point, and two copies of the affine drift

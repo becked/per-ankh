@@ -32,10 +32,11 @@ export const TOURNAMENT_SCHEDULE_ACTIONS_PER_HOUR = 60;
 // 16 picks, so this leaves room to change your mind many times over.
 export const TOURNAMENT_PREDICTION_ACTIONS_PER_HOUR = 120;
 
-// Per-IP budget for the tournament page reads: the page read, detail,
-// standings, bracket, rounds, matches, match detail, all three stats
-// endpoints, the video archive, the predictions read, and the profile
-// Tournaments tab. Scraper User-Agents bypass.
+// Per-IP budget for the public tournament reads, such as the page read and
+// the stats endpoints. Every read that calls enforceTournamentViewRateLimit,
+// directly or through loadTournamentForViewer or loadViewableTournament,
+// spends it; `git grep -n 'enforceTournamentViewRateLimit(\|loadTournamentForViewer(\|loadViewableTournament('`
+// finds them. Scraper User-Agents bypass.
 //
 // Counted in *reads*, and every read charges — there is no cheaper class of
 // read and no caller who pays less (see enforceReadRateLimit). A cold
@@ -95,6 +96,10 @@ export function tournamentViewPerHour(env: {
 // loads an hour per IP, more headroom than anon_read's 200 leaves the same
 // page — and naming the exception here is cheaper than leaving the doctrine
 // claiming something untrue.
+//
+// The /games band is a second exception of the same kind. Its latest-game
+// read spends one slot on each load of /games, and every control change
+// there is a load.
 //
 // 600 is one read per page load, so 600 loads. The view ceiling is 2400 for
 // the same one read per tournament page; see TOURNAMENT_VIEW_PER_HOUR for why

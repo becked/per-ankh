@@ -20,8 +20,8 @@ import { fileURLToPath } from "node:url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, "..", "..");
 
-// Hex geometry — cell size matches the runtime SpriteMap.svelte hex spacing
-// constants. Don't change one without the other.
+// Hex geometry — cell size matches the runtime hex spacing constants in
+// src/lib/utils/hex.ts. Don't change one without the other.
 //
 // Aspect tracks the game's actual on-screen hex (per the decompiled
 // GameCamera.cs / MapEditor.cs): pointy-top hex with size R = 5 world

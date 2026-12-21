@@ -4,8 +4,8 @@
 // wrong that a PNG would hide (unescaped text, an unclipped overflow).
 //
 // The rasterizer itself is exercised end-to-end in
-// cloud/test/integration/games/og-card.test.ts, which is the only place a
-// `.wasm` module import resolves.
+// cloud/test/integration/games/og-card.test.ts. A `.wasm` module import
+// resolves only in the workerd pool the integration tests run in.
 
 import { describe, expect, it } from "vitest";
 import { buildCardSvg } from "./card-svg";

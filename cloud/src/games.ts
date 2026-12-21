@@ -39,16 +39,17 @@ import {
 import { MAX_COMPRESSED } from "../../src/lib/parser/extract-zip";
 import { compareSemver } from "../../src/lib/utils/semver";
 import { winningSeats, type WinnerRecord } from "../../src/lib/winning-team";
-import { NATION_NAMES } from "./generated/nation-names";
 import { WONDER_CULTURE_PREREQ } from "./generated/wonders";
 import { sessionFromRequest } from "./session";
 import {
 	buildAdminGameFilterWhere,
 	buildUserScopeWhere,
+	gameListOrderSql,
 	loadUploaderSeat,
+	nationSearchSql,
 	noChallengeRunsSql,
 	parseAdminGameFilter,
-	parseNationParam,
+	parseGameListQuery,
 	parseScopeParam,
 	uploaderPlayerIndexSql,
 } from "./games-scope";
@@ -89,6 +90,8 @@ import {
 	deleteGameScreenshots,
 	type ScreenshotStorageEnv,
 } from "./screenshots/storage";
+import { removeMapPicture } from "./map-picture/storage";
+import { enforceReadRateLimit, type ReadBudget } from "./read-budget";
 import { isTournamentAdmin } from "./tournament/authz";
 import {
 	fedMatchBlockReason,
@@ -156,6 +159,8 @@ export interface GamesEnv
 	// Momentum summary status read ceiling (momentum-summary/handler.ts),
 	// same shape.
 	MOMENTUM_SUMMARY_VIEW_PER_HOUR?: string;
+	// Map picture read ceiling (map-picture/handler.ts), same shape.
+	MAP_PICTURE_VIEW_PER_HOUR?: string;
 }
 
 // Size limits (spec §4). The challenge-map upload shares them — the map is
@@ -163,6 +168,26 @@ export interface GamesEnv
 // the browser parser's own, MAX_COMPRESSED (src/lib/parser/extract-zip.ts).
 export const MAX_BLOB_COMPRESSED = 10 * 1024 * 1024; // 10 MB
 export const MAX_BLOB_DECOMPRESSED = 50 * 1024 * 1024; // 50 MB
+
+// A game's parsed blob, read from R2 past the blob cache, so the caller sees
+// the bytes the bucket holds now. Null when the object is missing, which the
+// caller answers as BLOB_MISSING.
+export async function readGameBlobUncached(
+	bucket: R2Bucket,
+	gameId: string,
+): Promise<FullGameData | null> {
+	const compressed = await readBlob(
+		bucket,
+		`games/${gameId}.json.gz`,
+		"bypass",
+	);
+	if (!compressed) return null;
+	const decompressed = await decompressWithLimit(
+		compressed,
+		MAX_BLOB_DECOMPRESSED,
+	);
+	return JSON.parse(new TextDecoder().decode(decompressed)) as FullGameData;
+}
 
 // A multipart part that carries bytes (a File, or anything Blob-shaped).
 export const isBlobLike = (v: unknown): v is Blob =>
@@ -175,6 +200,15 @@ export const isBlobLike = (v: unknown): v is Blob =>
 // Exported so the integration test pins the gate against the real cap rather
 // than a copy of the number — same reason tournament/limits.ts exports its own.
 export const ANON_READS_PER_HOUR = 200;
+
+// The anon_read budget, measured against ANON_READS_PER_HOUR. The public
+// lists spend it through enforceReadRateLimit. handleGameDetail counts the
+// same bucket in its own order and answers with the same 429.
+export const ANON_READ_BUDGET: ReadBudget = {
+	eventType: "anon_read",
+	message: "Rate limit exceeded. Try again later.",
+	code: "RATE_LIMIT",
+};
 
 // Per-user PATCH limit on visibility toggles. Generous — one toggle per
 // minute for an hour straight is well past human use.
@@ -281,6 +315,8 @@ export const RATE_LIMITED_EVENT_TYPES = [
 	"guide_report",
 	"og_card_view",
 	"momentum_summary_view",
+	"game_list_view",
+	"map_picture_view",
 ] as const;
 export type RateLimitedEventType = (typeof RATE_LIMITED_EVENT_TYPES)[number];
 
@@ -2792,27 +2828,6 @@ export async function handleGameUpload(
 	);
 }
 
-// Whitelist of Games-tab sort orders → ORDER BY clause. Never interpolate
-// the raw param; an unknown value falls back to the date default. Every
-// clause ends with created_at DESC for a deterministic tiebreak.
-const GAME_LIST_ORDER: Record<string, string> = {
-	date_desc: "save_date DESC NULLS LAST, created_at DESC",
-	date_asc: "save_date ASC NULLS LAST, created_at DESC",
-	turns_desc: "total_turns DESC NULLS LAST, created_at DESC",
-	turns_asc: "total_turns ASC NULLS LAST, created_at DESC",
-	nation_asc: "user_nation ASC NULLS LAST, created_at DESC",
-	nation_desc: "user_nation DESC NULLS LAST, created_at DESC",
-	name_asc: "COALESCE(display_name, game_name) ASC NULLS LAST, created_at DESC",
-	name_desc:
-		"COALESCE(display_name, game_name) DESC NULLS LAST, created_at DESC",
-	result_desc: "user_won DESC NULLS LAST, created_at DESC",
-	result_asc: "user_won ASC NULLS LAST, created_at DESC",
-};
-
-function resolveGameListOrder(raw: string | null): string {
-	return (raw && GAME_LIST_ORDER[raw]) || GAME_LIST_ORDER.date_desc;
-}
-
 // One seat of a save's roster, as the games list serves it under ?players=1.
 // Humans and AI both: the Games tab names an AI opponent by its nation, and
 // 121 of the 122 AI seats across the 116 saves in test-data/saves/ carry no
@@ -2956,17 +2971,15 @@ export async function handleGameList(
 	// Server-side search + structured chips. All optional; combine with
 	// AND so the Games-tab free-text search composes with the nation /
 	// result / date chips. Empty strings are treated as absent.
-	const qRaw = url.searchParams.get("q");
-	const q = qRaw && qRaw.trim().length > 0 ? qRaw.trim() : null;
-	const nation = parseNationParam(url.searchParams.get("nation"));
+	const { q, nation, sort } = parseGameListQuery(url.searchParams);
 	const dateRaw = url.searchParams.get("date");
 	const date = dateRaw && /^\d{4}-\d{2}-\d{2}$/.test(dateRaw) ? dateRaw : null;
 	const resultRaw = url.searchParams.get("result");
 	const result = resultRaw === "win" || resultRaw === "loss" ? resultRaw : null;
 
 	// Roster opt-in, for the Games tab's player cell. One extra query per
-	// page; the callers that don't name opponents — /account's 500-row
-	// maintenance list and the header search — don't ask and don't pay for it.
+	// page, so a caller that doesn't name opponents, such as /account's
+	// 500-row maintenance list, doesn't ask and doesn't pay for it.
 	const wantPlayers = url.searchParams.get("players") === "1";
 
 	const scope = buildUserScopeWhere({
@@ -2981,27 +2994,12 @@ export async function handleGameList(
 		// pattern into backslash-escaping. LOWER both sides for
 		// case-insensitive substring match without depending on D1 collation.
 		const likePattern = `%${escapeLikeValue(q).toLowerCase()}%`;
-		// Match the game title (game_name / owner rename) and the nation.
-		// user_nation is the raw enum (e.g. NATION_MAURYA), so a search for
-		// "maurya" matches via substring — searching by nation is the common
-		// case when a save was never given a custom name.
-		//
-		// The token carries the label for eleven of the thirteen nations. Where
-		// it doesn't, the app shows the baked name (NATION_HITTITE is "Hatti",
-		// NATION_TAMIL is "Tamilakam") and no substring of the token reaches it,
-		// so those tokens match on their name as well.
-		const namedNations = Object.entries(NATION_NAMES)
-			.filter(([, name]) => name.toLowerCase().includes(q.toLowerCase()))
-			.map(([token]) => token);
-		const nationNameClause =
-			namedNations.length > 0
-				? ` OR user_nation IN (${namedNations.map(() => "?").join(", ")})`
-				: "";
-		where +=
-			" AND (LOWER(game_name) LIKE ? ESCAPE '\\' OR LOWER(display_name) LIKE ? ESCAPE '\\' OR LOWER(user_nation) LIKE ? ESCAPE '\\'" +
-			nationNameClause +
-			")";
-		bindings.push(likePattern, likePattern, likePattern, ...namedNations);
+		// Match the game title (game_name / owner rename) and the uploader's
+		// nation. Searching by nation is the common case when a save was never
+		// given a custom name.
+		const nationMatch = nationSearchSql("user_nation", q);
+		where += ` AND (LOWER(game_name) LIKE ? ESCAPE '\\' OR LOWER(display_name) LIKE ? ESCAPE '\\' OR ${nationMatch.sql})`;
+		bindings.push(likePattern, likePattern, ...nationMatch.binds);
 	}
 	if (nation !== null) {
 		// Filter on the raw user_nation column (not the COALESCE'd fallback)
@@ -3029,7 +3027,7 @@ export async function handleGameList(
 	// fall back to the first human player's nation so formatGameTitle
 	// produces the same "{Nation} - {N} turns" string as the game-detail
 	// header — see the matching COALESCE in handleGameDetail.
-	const orderBy = resolveGameListOrder(url.searchParams.get("sort"));
+	const orderBy = gameListOrderSql(sort);
 	const rows = await env.SHARE_DB.prepare(
 		`SELECT game_id, game_name, display_name, save_date, total_turns,
 		        COALESCE(user_nation, (
@@ -3097,6 +3095,11 @@ export interface PublicGameCardRow {
 	uploader_avatar_hash: string | null;
 }
 
+// The tables behind every PublicGameCardRow. A list that counts its matches
+// reads the same ones, so its total counts the rows its pages show.
+export const PUBLIC_GAME_CARD_FROM_SQL = `FROM games g
+		 JOIN users u ON g.user_id = u.user_id`;
+
 // The SELECT list and joins behind every PublicGameCardRow, shared by every
 // query that produces one. Those queries differ in their WHERE/ORDER BY/LIMIT
 // and in nothing else, which is exactly the shape that drifts when it is
@@ -3130,8 +3133,7 @@ export function publicGameCardSelectSql(
 		        u.slug AS uploader_slug,
 		        u.discord_id AS uploader_discord_id,
 		        u.avatar_hash AS uploader_avatar_hash${extra}
-		 FROM games g
-		 JOIN users u ON g.user_id = u.user_id`;
+		 ${PUBLIC_GAME_CARD_FROM_SQL}`;
 }
 
 export interface PublicGameCardPlayer {
@@ -3337,34 +3339,15 @@ export async function handlePublicRecentGames(
 	const cors = cloudCorsHeaders(env, request);
 
 	// Rate limit: share the anon_read bucket — same logical category as the
-	// public game-detail read. Scrapers are exempted by UA. Untrusted IP
-	// (CF-RAY missing) falls into a shared "untrusted" bucket so a
-	// misconfigured topology can't silently disable enforcement.
-	const ip = getClientIp(request) ?? "untrusted";
-	const ua = request.headers.get("User-Agent");
-	if (!isScraperUA(ua)) {
-		const count = await countEventsSince(
-			env.EVENTS_DB,
-			"anon_read",
-			"ip_address",
-			ip,
-		);
-		if (count >= ANON_READS_PER_HOUR) {
-			return errorResponse(
-				"Rate limit exceeded. Try again later.",
-				429,
-				cors,
-				"RATE_LIMIT",
-			);
-		}
-		// Fire-and-forget — a logging hiccup mustn't 500 a public list.
-		env.EVENTS_DB.prepare(
-			`INSERT INTO events (event_type, ip_address) VALUES ('anon_read', ?)`,
-		)
-			.bind(ip)
-			.run()
-			.catch(() => {});
-	}
+	// public game-detail read.
+	const limited = await enforceReadRateLimit(
+		env,
+		request,
+		cors,
+		ANON_READ_BUDGET,
+		ANON_READS_PER_HOUR,
+	);
+	if (limited) return limited;
 
 	const PUBLIC_RECENT_LIMIT = 20;
 
@@ -3526,10 +3509,10 @@ export async function handleGameDetail(
 			countEventsSince(env.EVENTS_DB, "anon_read", "ip_address", ip));
 		if (count >= ANON_READS_PER_HOUR) {
 			return errorResponse(
-				"Rate limit exceeded. Try again later.",
+				ANON_READ_BUDGET.message,
 				429,
 				cors,
-				"RATE_LIMIT",
+				ANON_READ_BUDGET.code,
 			);
 		}
 		// Audit-log fire-and-forget — same pattern as the download path.
@@ -3890,21 +3873,10 @@ export async function handleGamePatch(
 
 		// Uncached read, like the owner branch of the detail endpoint: the
 		// roster this validates against has to be the bytes R2 holds now.
-		const compressed = await readBlob(
-			env.SHARE_BUCKET,
-			`games/${gameId}.json.gz`,
-			"bypass",
-		);
-		if (!compressed) {
+		const blob = await readGameBlobUncached(env.SHARE_BUCKET, gameId);
+		if (!blob) {
 			return errorResponse("Blob missing", 404, cors, "BLOB_MISSING");
 		}
-		const decompressed = await decompressWithLimit(
-			compressed,
-			MAX_BLOB_DECOMPRESSED,
-		);
-		const blob = JSON.parse(
-			new TextDecoder().decode(decompressed),
-		) as FullGameData;
 		const roster = blob.player_roster as PlayerRosterEntry[];
 		const picked =
 			uploader_player_index === null
@@ -3941,6 +3913,8 @@ export async function handleGamePatch(
 		)
 			.bind(is_public ? 1 : 0, gameId)
 			.run();
+		// A private game has no map picture, so the stored one goes.
+		if (!is_public) await removeMapPicture(env, gameId);
 		try {
 			await env.EVENTS_DB.prepare(
 				`INSERT INTO events (event_type, game_id, user_id, ip_address, metadata)
@@ -4173,6 +4147,7 @@ export async function handleGameDelete(
 	// it lists; without that the images of a deleted game keep being served
 	// for up to the 30-day Edge TTL.
 	await deleteGameScreenshots(env, gameId);
+	await removeMapPicture(env, gameId);
 
 	await env.SHARE_DB.prepare("DELETE FROM games WHERE game_id = ?")
 		.bind(gameId)
@@ -4704,23 +4679,12 @@ export async function handleAdminReindex(
 	// have no is_uploader row → uploaderIndex stays null.
 	const uploaderIndex = await loadUploaderSeat(env.SHARE_DB, gameId);
 
-	// Read + decompress the parsed blob. Uncached, like the owner branch of the
-	// detail endpoint — a rebuild has to read the bytes R2 holds now.
-	const compressed = await readBlob(
-		env.SHARE_BUCKET,
-		`games/${gameId}.json.gz`,
-		"bypass",
-	);
-	if (!compressed) {
+	// Read the parsed blob. Uncached, like the owner branch of the detail
+	// endpoint — a rebuild has to read the bytes R2 holds now.
+	const blob = await readGameBlobUncached(env.SHARE_BUCKET, gameId);
+	if (!blob) {
 		return errorResponse("Blob missing", 404, cors, "BLOB_MISSING");
 	}
-	const decompressed = await decompressWithLimit(
-		compressed,
-		MAX_BLOB_DECOMPRESSED,
-	);
-	const blob = JSON.parse(
-		new TextDecoder().decode(decompressed),
-	) as FullGameData;
 
 	// Delete-then-rebuild all derived child tables in a single batch. The
 	// games row is never INSERT OR REPLACEd, so its ON DELETE CASCADE doesn't

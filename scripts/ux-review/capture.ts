@@ -135,7 +135,6 @@ const REDIRECT_ROUTES = [
 		route: "/dashboard",
 		note: "→ /users/[id] (signed in) · 401 sign-in card (anon)",
 	},
-	{ route: "/games", note: "→ /dashboard → profile" },
 	{ route: "/auth/callback", note: "OAuth landing (not renderable)" },
 ];
 
@@ -512,6 +511,26 @@ async function capturePlayers(
 	});
 }
 
+// The games list, one shot, in both passes. The signed-in viewer also gets the
+// Everyone/Yours switch above the list.
+async function captureGames(
+	page: Page,
+	baseUrl: string,
+	pass: Pass,
+	state: string,
+): Promise<CaptureRecord> {
+	return captureSingle(page, baseUrl, {
+		id: `${pass}__games`,
+		pass,
+		page: "games",
+		tab: null,
+		title: "Games",
+		route: "/games",
+		state,
+		errorHint: "Games failed",
+	});
+}
+
 // User profile — URL-driven tabs (?tab=…). Yields one record per tab.
 async function captureUserProfile(
 	page: Page,
@@ -725,6 +744,9 @@ export async function captureAnon(
 			);
 		}
 	}
+	if (inScope(only, "games")) {
+		recs.push(await captureGames(page, baseUrl, "anon", "visitor"));
+	}
 	if (inScope(only, "game-detail")) {
 		recs.push(
 			...(await captureGameDetail(
@@ -852,6 +874,9 @@ export async function captureAuth(
 				errorHint: "Account gated — session may not have been picked up",
 			}),
 		);
+	}
+	if (inScope(only, "games")) {
+		recs.push(await captureGames(page, baseUrl, "auth", "signed in"));
 	}
 	if (inScope(only, "game-detail")) {
 		recs.push(

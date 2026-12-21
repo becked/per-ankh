@@ -50,6 +50,13 @@ export function mapOptionChoiceLabel(
 	return formatEnum(value, "MAP_OPTION_");
 }
 
+// The map sizes the game declares, in the setup screen's order, smallest
+// first, with its Random choice. Narrowed because MapOptionDef is a union and
+// only the `select` arm has choices.
+const MAPSIZE_DEF = MAP_OPTION_DEFS.MAPSIZE;
+export const MAP_SIZES: readonly string[] =
+	MAPSIZE_DEF?.kind === "select" ? MAPSIZE_DEF.choices.map((c) => c.value) : [];
+
 // In-game display name for a map size zType (e.g. MAPSIZE_SMALLEST → "Duel").
 // The internal enum name (SMALLEST) diverges from the display name (Duel), so
 // this resolves through the baked MAPSIZE choices rather than formatEnum.

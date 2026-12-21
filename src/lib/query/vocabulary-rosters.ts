@@ -19,7 +19,6 @@ import { BASE_NATIONS } from "../generated/civilization-colors";
 import { FAMILY_CLASSES } from "../generated/family-classes";
 import { LAW_CLASSES } from "../generated/law-classes";
 import { LEADER_TRAITS } from "../generated/leader-traits";
-import { MAP_OPTION_DEFS } from "../generated/map-option-defs";
 import { MERCENARY_EVENTS } from "../generated/mercenary-events";
 import { SETUP_VALUE_ORDER } from "../generated/setup-value-order";
 import { TREE_TECHS } from "../generated/tech-tree";
@@ -27,6 +26,7 @@ import { UNIT_STATS } from "../generated/unit-stats";
 import { VICTORY_ORDERING } from "../generated/victory-ordering";
 import { CULTURE_LEVELS, WONDER_CULTURE_PREREQ } from "../generated/wonders";
 import {
+	MAP_SIZES,
 	mapScriptLabel,
 	mapSizeLabel,
 	prosperityName,
@@ -119,12 +119,6 @@ const TOURNAMENT_PHASE_LABELS: Readonly<Record<string, string>> = {
 const tournamentPhaseLabel = (value: string): string =>
 	TOURNAMENT_PHASE_LABELS[value] ?? value;
 
-// The map sizes the game declares, in its own ascending order. Narrowed
-// because MapOptionDef is a union and only the `select` arm has choices.
-const MAPSIZE_DEF = MAP_OPTION_DEFS.MAPSIZE;
-const MAP_SIZES =
-	MAPSIZE_DEF?.kind === "select" ? MAPSIZE_DEF.choices.map((c) => c.value) : [];
-
 export const VOCABULARY_ROSTERS: Readonly<Record<string, VocabularyRoster>> = {
 	nation: {
 		options: byLabel(BASE_NATIONS, nationName),
@@ -178,7 +172,7 @@ export const VOCABULARY_ROSTERS: Readonly<Record<string, VocabularyRoster>> = {
 		label: mapScriptLabel,
 	},
 	// Smallest to largest, as the setup screen lists them.
-	map_size: { options: MAP_SIZES, label: mapSizeLabel },
+	map_size: { options: [...MAP_SIZES], label: mapSizeLabel },
 	// The one vocabulary that is not a zType roster. The Game mode filter's
 	// values are roster compositions — single-player, duel, FFA — rather than
 	// the `games.game_mode` column it replaced, which records how the players

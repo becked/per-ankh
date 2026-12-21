@@ -91,8 +91,8 @@ export function scriptOptionsKey(script: string): string {
 // registering a replacement, so nothing in the game maps the old token to the
 // new one and a save uploaded under the old spelling is the only place it
 // survives. games.map_class carries whatever its save said, which is why the
-// fold belongs on the read path (ratings/duels.ts) and not in the vocabulary
-// above: an alias is still not a value a pool may hold, and
+// fold belongs on the read path, such as ratings/duels.ts, and not in the
+// vocabulary above: an alias is still not a value a pool may hold, and
 // canonical-maps.test.ts pins both halves of that — it is absent from
 // CANONICAL_MAP_SCRIPTS_SET and it borrows no options manifest.
 const SUPERSEDED_SCRIPTS: Readonly<Record<string, string>> = {
@@ -105,4 +105,17 @@ const SUPERSEDED_SCRIPTS: Readonly<Record<string, string>> = {
 // for what it is.
 export function resolveScriptSpelling(script: string): string {
 	return SUPERSEDED_SCRIPTS[script] ?? script;
+}
+
+// Every spelling a record may carry for one script: the script as given, then
+// each superseded spelling that resolves to it. A filter on games.map_class
+// selects them all, so a game saved under the old spelling is still found
+// under the map it was played on.
+export function scriptSpellings(script: string): string[] {
+	return [
+		script,
+		...Object.keys(SUPERSEDED_SCRIPTS).filter(
+			(old) => SUPERSEDED_SCRIPTS[old] === script,
+		),
+	];
 }

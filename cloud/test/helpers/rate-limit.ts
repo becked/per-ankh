@@ -8,6 +8,7 @@
 import { env } from "cloudflare:test";
 
 export type ReadEventType =
+	| "anon_read"
 	| "tournament_view"
 	| "tournament_list_view"
 	| "tournament_link_view"
@@ -27,6 +28,26 @@ export async function seedEvents(
 		 SELECT ?, ? FROM seq`,
 	)
 		.bind(count, eventType, ip)
+		.run();
+}
+
+// The per-account budgets the helper below seeds.
+export type UserEventType = "game_list_view";
+
+/** Spend `count` slots of one per-account budget. */
+export async function seedUserEvents(
+	eventType: UserEventType,
+	userId: string,
+	count: number,
+): Promise<void> {
+	await env.SHARE_DB.prepare(
+		`INSERT INTO events (event_type, user_id)
+		 WITH RECURSIVE seq(i) AS (
+		   SELECT 1 UNION ALL SELECT i + 1 FROM seq WHERE i < ?
+		 )
+		 SELECT ?, ? FROM seq`,
+	)
+		.bind(count, eventType, userId)
 		.run();
 }
 

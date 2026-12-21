@@ -1,6 +1,6 @@
-// Shared "what's in scope" predicates over the games table.
-//
-// The selections that live here:
+// Shared SQL over the games table: the scope predicates that decide which
+// games a surface sees or counts, and the games-list query and sort. Each
+// section's own comment says what it decides. The scope selections include:
 //
 //   * buildUserScopeWhere — which of one user's saves a viewer sees. The
 //     Games tab (handleGameList) and the Stats/Overview ChartBundle
@@ -24,7 +24,7 @@
 // ever see is_public=1) composes on top.
 //
 // Beside them, the vocabulary they are built from is exported where a
-// second surface has to ask the same question in the same words:
+// second surface has to ask the same question in the same words, such as
 // COMPOSITION_GAME_IDS_SQL, remoteGameModeSql, and noChallengeRunsSql — the
 // last read by every surface that counts games as games played and so has to
 // leave challenge runs out (`git grep -n 'noChallengeRunsSql('` finds them).
@@ -39,7 +39,9 @@
 // import games.ts.
 
 import type { QueryableD1 } from "./d1";
+import { NATION_NAMES } from "./generated/nation-names";
 import type { GlobalPeriod, GlobalSlice, UserScope } from "./stats/types";
+import { escapeLikeValue } from "./util";
 
 export interface UserScopeOpts {
 	scope: UserScope;
@@ -140,6 +142,94 @@ export function parseScopeParam(raw: string | null): UserScope {
 export function parseNationParam(raw: string | null): string | null {
 	if (!raw || raw.length > 64 || !/^[A-Z_]+$/.test(raw)) return null;
 	return raw;
+}
+
+// ---------- Games list query ----------
+//
+// What a request to a games list may ask for: the free-text search, the
+// nation filter and the sort. Each list applies them to its own columns. The
+// parsing is shared, so `?q=`, `?nation=` and `?sort=` mean the same request
+// on every list; `git grep -n 'parseGameListQuery('` finds them.
+
+export interface GameListQuery {
+	// Trimmed. null for an absent or blank search.
+	q: string | null;
+	nation: string | null;
+	// The raw ?sort=, resolved against a list's own orders by gameListOrderSql.
+	sort: string | null;
+}
+
+export function parseGameListQuery(params: URLSearchParams): GameListQuery {
+	const qRaw = params.get("q");
+	return {
+		q: qRaw && qRaw.trim().length > 0 ? qRaw.trim() : null,
+		nation: parseNationParam(params.get("nation")),
+		sort: params.get("sort"),
+	};
+}
+
+// Sort orders → ORDER BY clause, over the games table's columns behind
+// `prefix` (empty, or a table alias with its dot). Never interpolate the raw
+// param; an unknown value falls back to the date default. Every clause ends
+// with created_at DESC for a deterministic tiebreak.
+const GAME_LIST_ORDER: Record<string, (p: string) => string> = {
+	date_desc: (p) => `${p}save_date DESC NULLS LAST, ${p}created_at DESC`,
+	date_asc: (p) => `${p}save_date ASC NULLS LAST, ${p}created_at DESC`,
+	turns_desc: (p) => `${p}total_turns DESC NULLS LAST, ${p}created_at DESC`,
+	turns_asc: (p) => `${p}total_turns ASC NULLS LAST, ${p}created_at DESC`,
+	nation_asc: (p) => `${p}user_nation ASC NULLS LAST, ${p}created_at DESC`,
+	nation_desc: (p) => `${p}user_nation DESC NULLS LAST, ${p}created_at DESC`,
+	name_asc: (p) =>
+		`COALESCE(${p}display_name, ${p}game_name) ASC NULLS LAST, ${p}created_at DESC`,
+	name_desc: (p) =>
+		`COALESCE(${p}display_name, ${p}game_name) DESC NULLS LAST, ${p}created_at DESC`,
+	result_desc: (p) => `${p}user_won DESC NULLS LAST, ${p}created_at DESC`,
+	result_asc: (p) => `${p}user_won ASC NULLS LAST, ${p}created_at DESC`,
+};
+
+// `allowed` narrows the orders a list offers. A sort outside it gets the
+// default, as an unknown one does.
+export function gameListOrderSql(
+	sort: string | null,
+	opts: { prefix?: string; allowed?: readonly string[] } = {},
+): string {
+	const offered =
+		sort !== null &&
+		Object.hasOwn(GAME_LIST_ORDER, sort) &&
+		(opts.allowed === undefined || opts.allowed.includes(sort));
+	return GAME_LIST_ORDER[offered ? sort : "date_desc"](opts.prefix ?? "");
+}
+
+// The nation tokens whose display name contains `q`, case-insensitively,
+// among those whose name is not their token (generated/nation-names.ts).
+function nationsNamedLike(q: string): string[] {
+	const needle = q.toLowerCase();
+	return Object.entries(NATION_NAMES)
+		.filter(([, name]) => name.toLowerCase().includes(needle))
+		.map(([token]) => token);
+}
+
+// A free-text search's test of one nation column, as one parenthesized
+// OR-term for the caller's search group. The nation matches when `q` is part
+// of the token's own words or of the name the app shows for it (nationName).
+// The two differ only for a nation the game renames, and either finds it:
+// "Hittite" and "Hatti" both find NATION_HITTITE. The `NATION_` prefix is not
+// one of the words, so a search for "at" doesn't match every nation through
+// it.
+export function nationSearchSql(
+	column: string,
+	q: string,
+): { sql: string; binds: string[] } {
+	const like = `%${escapeLikeValue(q).toLowerCase()}%`;
+	const named = nationsNamedLike(q);
+	const namedClause =
+		named.length > 0
+			? ` OR ${column} IN (${named.map(() => "?").join(", ")})`
+			: "";
+	return {
+		sql: `(LOWER(REPLACE(SUBSTR(${column}, 8), '_', ' ')) LIKE ? ESCAPE '\\'${namedClause})`,
+		binds: [like, ...named],
+	};
 }
 
 // ---------- Global composition slices ----------
@@ -493,10 +583,7 @@ export function turnOrderPositionSql(alias: string): string {
  * reparse readers is a reparse that changes whose game it is. A script that
  * queries D1 through wrangler, such as the headless reparse sweep
  * (`scripts/admin/commands/reparse.ts`), imports this the way
- * `scripts/ux-review/discover.ts` imports `screenshots/scope.ts`. It lives here
- * rather than in games.ts because a `tsx` script can import this module — its
- * imports are types — where importing games.ts would drag in the valibot
- * schemas, `./session` and the generated tables.
+ * `scripts/ux-review/discover.ts` imports `screenshots/scope.ts`.
  *
  * A reader that binds a single `game_id` instead of correlating against a
  * games alias asks the same question in a different shape, so it calls

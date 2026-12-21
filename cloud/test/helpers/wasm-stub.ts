@@ -8,10 +8,10 @@
 // load the suite.
 //
 // The unit project aliases the specifier here (cloud/vitest.config.mts). No
-// unit test renders a card through `raster.ts`: og-card/card-svg.test.ts
-// builds the SVG without it, and the rasterizer is exercised only in the
-// workerd pool, by cloud/test/integration/games/og-card.test.ts, where the
-// real module import resolves. A unit test that did reach the rasterizer would
+// unit test rasterizes through `raster.ts`: the SVG builders' unit tests, such
+// as og-card/card-svg.test.ts, build the SVG without it, and the rasterizer is
+// exercised only by the integration tests in the workerd pool, where the real
+// module import resolves. A unit test that did reach the rasterizer would
 // get this and fail loudly at `initWasm`, which is the right outcome — the
 // Node pool has no way to serve that import.
 export default null;

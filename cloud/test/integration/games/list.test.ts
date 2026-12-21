@@ -226,14 +226,23 @@ describe("GET /v1/games", () => {
 		expect(byName.total).toBe(1);
 		expect(byName.games[0].game_id).toBe(hatti);
 
-		// The substring match on the column stays alongside it: it carries the
-		// label for the other eleven nations, and "Hittite" is still the
-		// adjective a player may type.
+		// The token's words match alongside it: they carry the name of every
+		// nation the game doesn't rename, and "Hittite" is still the adjective
+		// a player may type.
 		const byToken = await expectOk<GamesListResponse>(
 			await request.get({ path: "/v1/games?q=hittite", as: user }),
 		);
 		expect(byToken.total).toBe(1);
 		expect(byToken.games[0].game_id).toBe(hatti);
+	});
+
+	it("?q does not match a nation through the token's prefix", async () => {
+		const user = await makeUser({ discordUsername: "list-q-nation-prefix" });
+		await seedGame(user, { userNation: "NATION_ROME" });
+
+		const res = await request.get({ path: "/v1/games?q=nation", as: user });
+		const body = await expectOk<GamesListResponse>(res);
+		expect(body.total).toBe(0);
 	});
 
 	it("?q that matches no in-game name searches the column alone", async () => {

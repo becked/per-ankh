@@ -31,20 +31,26 @@
 		// backdrop art: the art is the tile's backdrop, not a texture behind the
 		// inset's rows, and at any less the still's lit half fights the text in
 		// front of it. What shows the picture is the space around the inset, not
-		// what bleeds through it. A boolean rather than a `bg-` class from the
+		// what bleeds through it. `"light"` is 80% rather than 90%, for art meant
+		// to show through the inset as well, such as the map picture behind the
+		// featured band on /games. A prop rather than a `bg-` class from the
 		// caller, because two `bg-surface-deep` rules resolve by stylesheet order
 		// and not by the order they are written in the attribute.
-		overArt?: boolean;
+		overArt?: boolean | "light";
 		class?: string;
 		children: Snippet;
 	} = $props();
+
+	const background = $derived(
+		overArt === "light"
+			? "bg-surface-deep/80"
+			: overArt
+				? "bg-surface-deep/90"
+				: "bg-surface-deep",
+	);
 </script>
 
-<div
-	class="rounded-lg p-2 {overArt
-		? 'bg-surface-deep/90'
-		: 'bg-surface-deep'} {className}"
->
+<div class="rounded-lg p-2 {background} {className}">
 	{#if label || action}
 		<div class="mb-1 flex items-center justify-between gap-2">
 			{#if label}

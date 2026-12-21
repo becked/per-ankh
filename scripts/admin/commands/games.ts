@@ -1,6 +1,7 @@
 // `./per-ankh admin games [--limit] [--user <id>]` — list recent cloud games.
 // `./per-ankh admin game <id>` — full detail for one game.
 
+import { mapPictureKey } from "../../../src/lib/map-picture";
 import { purgeUrls, screenshotUrlsFor } from "../purge";
 import {
 	d1Batch,
@@ -232,7 +233,10 @@ export async function runDetail(
 		["Turn rows", String(turnCountRows[0]?.cnt ?? 0)],
 		["Created", formatDate(game.created_at)],
 		["Updated", formatDate(game.updated_at)],
-		["R2 keys", `games/${game.game_id}.json.gz, saves/${game.game_id}.zip`],
+		[
+			"R2 keys",
+			`games/${game.game_id}.json.gz, saves/${game.game_id}.zip, ${mapPictureKey(game.game_id)}`,
+		],
 		// A game's screenshots live in their own bucket under one prefix, and
 		// each one has two cached URLs. Named here because `delete-game` has
 		// to clear all of it and this is the page an operator reads first.
@@ -242,11 +246,11 @@ export async function runDetail(
 
 // ─── shared delete helper ──────────────────────────────────────────────────
 //
-// Deletes the given games and their R2 blobs (parsed blob + raw save ZIP),
-// plus any screenshots they have — a second bucket, and public, so those also
-// need purging from the edge. The D1 cascade handles player_summaries,
-// game_player_turn, tech_events, law_events, and game_screenshots. Callers own
-// the confirmation prompt, the audit-event row, and the final summary line.
+// Deletes the given games and their R2 objects, plus any screenshots they
+// have — a second bucket, and public, so those also need purging from the
+// edge. The D1 cascade handles player_summaries, game_player_turn,
+// tech_events, law_events, and game_screenshots. Callers own the confirmation
+// prompt, the audit-event row, and the final summary line.
 // Shared by every command that deletes games, so each deletes the same rows
 // and objects.
 //
@@ -263,6 +267,7 @@ export async function deleteGames(gameIds: string[]): Promise<void> {
 	for (const id of gameIds) {
 		keys.push(`games/${id}.json.gz`);
 		keys.push(`saves/${id}.zip`);
+		keys.push(mapPictureKey(id));
 	}
 	info(`Deleting ${keys.length} R2 object(s)...`);
 	const r2Summary = await r2DeleteMany(keys);
@@ -334,7 +339,7 @@ export async function runDelete(
 				`  Owner: ${emdash(game.display_name)} (${game.user_id})\n` +
 				`  Turns: ${game.total_turns}\n` +
 				`  Screenshots: ${screenshotCount}\n` +
-				`  Deletes the game row (+ cascades), R2 blobs, and any screenshots\n` +
+				`  Deletes the game row (+ cascades), R2 objects, and any screenshots\n` +
 				`  (objects + edge cache). The account stays.`,
 			"delete",
 		);
@@ -390,7 +395,7 @@ export async function runPurge(
 	if (!opts.yes) {
 		const yes = await confirmTyping(
 			`PURGE GAMES: ${emdash(user.display_name)} (${userId})\n` +
-				`  Delete ${gameIds.length} game(s) + their R2 blobs (json.gz + zip)\n` +
+				`  Delete ${gameIds.length} game(s) + their R2 objects\n` +
 				`  + any screenshots (objects + edge cache).\n` +
 				`  The account, collections, and online_ids stay.`,
 			"purge",

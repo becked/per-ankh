@@ -105,8 +105,10 @@ A var can be overridden with `wrangler secret put` without a redeploy, until the
 | `visibility_change` | 60 / hr per user, counting changes that are applied | constant `PER_USER_PATCH_PER_HOUR` | `PATCH /v1/games/:id` with `is_public` |
 | `uploader_change` | 20 / hr per user, counting changes that are applied | constant `PER_USER_UPLOADER_CHANGE_PER_HOUR` | `PATCH /v1/games/:id` with `uploader_player_index` |
 | `download` | 50 / hr per user, 100 / hr per IP | constants `PER_USER_DOWNLOADS_PER_HOUR`, `PER_IP_DOWNLOADS_PER_HOUR` | `GET /v1/games/:id/download`, `GET /v1/challenges/:number/map` |
-| `anon_read` | 200 reads / hr per IP | constant `ANON_READS_PER_HOUR` | `GET /v1/games/:id` (non-owner), `GET /v1/games/public-recent` |
+| `anon_read` | 200 reads / hr per IP | constant `ANON_READS_PER_HOUR` | `GET /v1/games/:id` (non-owner), `GET /v1/games/public-recent`, `GET /v1/games/browse` (signed out) |
+| `game_list_view` | 300 reads / hr per user | constant `GAME_LIST_VIEW_PER_USER_PER_HOUR` | `GET /v1/games/browse` (signed in) |
 | `og_card_view` | 600 reads / hr per IP | var `OG_CARD_VIEW_PER_HOUR` | `GET /v1/games/:id/card.png` |
+| `map_picture_view` | 600 reads / hr per IP | var `MAP_PICTURE_VIEW_PER_HOUR` | `GET /v1/games/:id/map.png` |
 | `momentum_summary_view` | 600 reads / hr per IP | var `MOMENTUM_SUMMARY_VIEW_PER_HOUR` | `GET /v1/games/:id/momentum-summary` |
 | `tournament_link_view` | 600 reads / hr per IP | var `TOURNAMENT_LINK_VIEW_PER_HOUR` | `GET /v1/games/:id/tournament-link` |
 | `challenge_link_view` | 600 reads / hr per IP | var `CHALLENGE_LINK_VIEW_PER_HOUR` | `GET /v1/games/:id/challenge-link` |
@@ -126,7 +128,7 @@ A var can be overridden with `wrangler secret put` without a redeploy, until the
 | `user_search_public` | 300 / hr per user, counting searches whose `q` has 2+ characters | constant `PUBLIC_USER_SEARCH_PER_USER_PER_HOUR` | `GET /v1/users/public-search` |
 | `slug_claim_attempt` | 15 / hr per user, counting attempts | constant `SLUG_CLAIM_ATTEMPTS_PER_USER_PER_HOUR` | `POST /v1/users/me/slug`, `DELETE /v1/users/me/slug` |
 | `tournament_list_view` | 600 reads / hr per IP | var `TOURNAMENT_LIST_VIEW_PER_HOUR` | `GET /v1/tournaments` |
-| `tournament_view` | 2400 reads / hr per IP | var `TOURNAMENT_VIEW_PER_HOUR` | `GET /v1/tournaments/:id/page`, `GET /v1/tournaments/:slug`, `GET /v1/tournaments/:id/standings`, `GET /v1/tournaments/:id/bracket`, `GET /v1/tournaments/:id/rounds`, `GET /v1/tournaments/:id/matches`, `GET /v1/tournaments/:id/matches/:match_id`, `GET /v1/tournaments/:id/stats`, `GET /v1/tournaments/:id/stats/games`, `GET /v1/tournaments/:id/stats/records`, `GET /v1/tournaments/:id/video-archive`, `GET /v1/tournaments/:id/predictions`, `GET /v1/users/:user_id/tournaments` |
+| `tournament_view` | 2400 reads / hr per IP | var `TOURNAMENT_VIEW_PER_HOUR` | `GET /v1/tournaments/:id/page`, `GET /v1/tournaments/:slug`, `GET /v1/tournaments/:id/standings`, `GET /v1/tournaments/:id/bracket`, `GET /v1/tournaments/:id/rounds`, `GET /v1/tournaments/:id/matches`, `GET /v1/tournaments/:id/matches/:match_id`, `GET /v1/tournaments/:id/latest-game`, `GET /v1/tournaments/:id/stats`, `GET /v1/tournaments/:id/stats/games`, `GET /v1/tournaments/:id/stats/records`, `GET /v1/tournaments/:id/video-archive`, `GET /v1/tournaments/:id/predictions`, `GET /v1/users/:user_id/tournaments` |
 | `tournament_create` | 5 / hr per user, counting tournaments created | constant `TOURNAMENT_CREATE_PER_USER_PER_HOUR` | `POST /v1/tournaments` |
 | `tournament_admin` | 30 / hr per user, counting writes that succeed | constant `TOURNAMENT_ADMIN_ACTIONS_PER_HOUR` | `PATCH /v1/tournaments/:id`, `POST /v1/tournaments/:id/start`, `POST /v1/tournaments/:id/transition-championship`, `POST /v1/tournaments/:id/slots`, `POST /v1/tournaments/:id/slots/reorder`, `POST /v1/tournaments/:id/slots/swap`, `PATCH /v1/tournaments/:id/slots/:slot_id`, `DELETE /v1/tournaments/:id/slots/:slot_id`, `POST /v1/tournaments/:id/slots/:slot_id/withdraw`, `DELETE /v1/tournaments/:id/slots/:slot_id/withdraw`, `POST /v1/tournaments/:id/rounds/:round_id/matches`, `PATCH /v1/tournaments/:id/matches/:match_id`, `PATCH /v1/tournaments/:id/matches/:match_id/map`, `POST /v1/tournaments/:id/matches/:match_id/map/redraw`, `POST /v1/tournaments/:id/admins`, `DELETE /v1/tournaments/:id/admins/:user_id`; counted but never refused: `DELETE /v1/tournaments/:id`, `PATCH /v1/tournaments/:id/matches/:match_id/schedule`; checked but not counted: `GET /v1/tournaments/:id/admins` |
 | `tournament_schedule` | 60 / hr per user, counting writes that succeed | constant `TOURNAMENT_SCHEDULE_ACTIONS_PER_HOUR` | `PATCH /v1/tournaments/:id/matches/:match_id/schedule`, `POST /v1/tournaments/:id/matches/:match_id/parts/:part_id/casters/me`, `DELETE /v1/tournaments/:id/matches/:match_id/parts/:part_id/casters/me` |
@@ -148,8 +150,10 @@ Every response is `Cache-Control: private, no-store` except the ones below. The 
 | Endpoint | Directive |
 | --- | --- |
 | `GET /v1/games/public-recent` | `public, max-age=300, s-maxage=60` |
+| `GET /v1/games/browse` | `list=everyone`: `public, max-age=300, s-maxage=60`; `list=yours` and `list=both`: `private, no-store` |
 | `GET /v1/games/:id` | non-owner: `public, max-age=3600, s-maxage=60`; owner: `private, no-store`; both with `Vary: Cookie, Origin` |
 | `GET /v1/games/:id/card.png` | `public, max-age=31536000, s-maxage=86400`; the `302` to the canonical query string is `public, max-age=3600, s-maxage=3600` |
+| `GET /v1/games/:id/map.png` | `public, max-age=31536000, s-maxage=86400`; the `302` to the canonical query string is `public, max-age=3600, s-maxage=3600` |
 | `GET /v1/stats`, `GET /v1/stats/records` | `public, max-age=0, s-maxage=60` |
 | `GET /v1/stats/players` | `public, max-age=300, s-maxage=60` |
 | `GET /v1/query` | `public, max-age=0, s-maxage=60` |
@@ -289,7 +293,7 @@ Upload (or re-import) a parsed save.
 List a user's games (search + filters + scope).
 
 - **Auth:** Public (owner extras). With `?user_id`, a session is optional and a non-owner or anonymous caller sees `is_public=1` games only. Without `?user_id`, a session is required and the caller's own library is listed.
-- **Query:** `user_id` (21-char), `limit` (default 50, max 500), `offset` (default 0), `scope` (`all`|`public`|`vs_ai`|`mp`|`tournament`|`challenge`|`<collection_id>`; a collection id narrows only for the owner, and any other value reads as `all`), `q` (free-text, matched against the game's name, display name and nation), `nation`, `date` (`YYYY-MM-DD`), `result` (`win`|`loss`), `sort` (`date_desc` (default), `date_asc`, `turns_desc`, `turns_asc`, `nation_asc`, `nation_desc`, `name_asc`, `name_desc`, `result_desc`, `result_asc`; any other value is `date_desc`), `players` (`1` adds each row's roster).
+- **Query:** `user_id` (21-char), `limit` (default 50, max 500), `offset` (default 0), `scope` (`all`|`public`|`vs_ai`|`mp`|`tournament`|`challenge`|`<collection_id>`; a collection id narrows only for the owner, and any other value reads as `all`), `q` (free-text, matched against the game's name, display name and nation; a nation matches on the name the app shows for it or on its token's words), `nation`, `date` (`YYYY-MM-DD`), `result` (`win`|`loss`), `sort` (`date_desc` (default), `date_asc`, `turns_desc`, `turns_asc`, `nation_asc`, `nation_desc`, `name_asc`, `name_desc`, `result_desc`, `result_asc`; any other value is `date_desc`), `players` (`1` adds each row's roster).
 - **Response 200:** `GameListResponse`: `{ games: GameListItem[], total: number }`. `uploader_player_index` is the seat the uploader claimed, null for an observer upload. `map_class` is the map script the save recorded. Under `?players=1` a row also carries `players: GameListPlayer[]`, the save's whole roster in `player_index` order, humans and AI, each `{ player_index, player_name, nation, is_human, is_winner, user_id, slug, avatar_url }`. `user_id`, `slug` and `avatar_url` name the account a human seat's `online_id` resolves to when exactly one account has linked that id. All three are null otherwise, and for every AI seat. A custom avatar's `avatar_url` is a `cdn.discordapp.com/avatars/<discord_id>/<hash>` URL, so it carries that account's `discord_id`. Absent and empty differ: no `players` key means the caller did not ask, and `[]` means the game has no `player_summaries` rows.
 - **Errors:** `400 INVALID_USER_ID`, `401 UNAUTHORIZED`.
 
@@ -298,7 +302,15 @@ Most-recent public games across all users (home-page feed).
 
 - **Auth:** Public. Serves `is_public=1` games only, and leaves out challenge runs.
 - **Response 200:** `PublicRecentGamesResponse`: `{ games: PublicRecentGame[] }`, at most 20, newest save date first. Each carries uploader identity (`uploader_user_id`, `uploader_display_name`, `uploader_slug: string|null`, `uploader_avatar_url`) and per-player `vp_series` and `momentum_series` points.
-- **Errors:** `429 RATE_LIMIT` (`anon_read`, 200 reads / hr per IP, shared with non-owner reads of `GET /v1/games/:id`).
+- **Errors:** `429 RATE_LIMIT` (`anon_read`, 200 reads / hr per IP, shared with the other reads the [rate-limit table](#rate-limiting) lists for it).
+
+### `GET /v1/games/browse`
+Games across every uploader, as home-feed cards, 20 to a page.
+
+- **Auth:** Public for `list=everyone`. Session for `list=yours` and `list=both`.
+- **Query:** `list` (`everyone` (default): every `is_public=1` game, challenge runs left out; `yours`: the caller's own games, private ones included; `both`: the two together), `q` (free text, matched against the game's name and display name, the uploader's name, and every seat's player name and nation; a nation matches on the name the app shows for it or on its token's words), `nation` (a game matches when any seat played it), `map` (a map script's zType; a script stored under more than one value matches all of them; `MAPCLASS_RANDOM` matches Random), `size` (a `MAPSIZE_*` zType; `MAPSIZE_TINY` also matches `MAPSIZE_DUEL`, the older spelling of Tiny), `sort` (`date_desc` (default), `date_asc`, `turns_desc`, `turns_asc`; any other value is `date_desc`), `page` (1-based, default 1; a value that is not a whole number from 1 to 2^53 − 1 is 1).
+- **Response 200:** `{ games: PublicRecentGame[], total: number, page_size: number }`. `games` is the `GET /v1/games/public-recent` card shape. `total` counts every game the query matches. A match that more than one player uploaded is one entry per upload.
+- **Errors:** `400 INVALID_LIST`, `401 UNAUTHORIZED` (`yours` or `both` without a session), `429 RATE_LIMIT` (signed out: `anon_read`, 200 reads / hr per IP, shared with the other reads the [rate-limit table](#rate-limiting) lists for it), `429 RATE_LIMIT_GAME_LIST` (signed in: `game_list_view`, 300 reads / hr per user).
 
 ### `GET /v1/stats/players`
 Public site-wide leaderboard of games **played** per user, by category.
@@ -347,6 +359,17 @@ The game's link-preview image — a PNG render of the home feed's save card.
 - **Errors:** `404 NOT_FOUND`, `429 RATE_LIMIT` (`og_card_view`, 600 reads / hr per IP; charged before the lookup, so a `404` costs one too).
 - **Notes:** After a game is made private or deleted, its card can still be served from the shared cache for up to a day.
 
+### `GET /v1/games/:id/map.png`
+A picture of the game's whole map at its final turn: painted terrain, territory borders in each nation's colour, and a marker on each city.
+
+- **Auth:** Public. Serves `is_public=1` games only; anything else is `404`.
+- **Path:** `id` (21-char).
+- **Query:** `v`, the game's `updated_at`, and `r`, the renderer version (`MAP_PICTURE_VERSION` in `src/lib/map-picture.ts`).
+- **Response 200:** `image/png`, cropped inside the hexes' ragged outer edge so the map reaches all four sides. About 1,600 px wide; the width depends on the map's shape, and the height follows the map. The first request for a game's current `v` and `r` draws the picture and stores it in R2 under `maps/<id>.png`. Later requests serve the stored picture. A stored picture drawn for another `v` or `r` is drawn again and replaced.
+- **Response 302:** any other query string redirects to the canonical query string for that game, as `card.png` does.
+- **Errors:** `404` (`NOT_FOUND`, `BLOB_MISSING`, `NO_MAP`, a game whose blob has no map tiles), `429 RATE_LIMIT` (`map_picture_view`, 600 reads / hr per IP; charged before the lookup, so a `404` costs one too).
+- **Notes:** The site shows the picture through the Cloudflare Images transformation `/cdn-cgi/image/format=auto/<this URL>` on its own host. Making a game private or deleting it deletes the stored picture. Nothing purges its cached copies, so after that the picture can still be served from the shared cache for up to a day, as the card can.
+
 ### `GET /v1/games/:id/tournament-link`
 Whether a game is linked to a tournament match.
 
@@ -381,7 +404,7 @@ Update a game's visibility, collection, display name, or which player the owner 
 - **Body:** `GamePatchSchema` (all optional, ≥1 required) — `is_public` (boolean), `collection_id` (`number | null`, ≥1), `display_name` (`string | null`, 1–120 trimmed), `uploader_player_index` (`number | null`, ≥0; `null` = observer).
 - **Response 200:** echoes only the supplied fields — `{ game_id, is_public?, collection_id?, display_name?, uploader_player_index?, user_nation?, user_won? }` (the last two are the values re-derived from the new pick).
 - **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND` (non-owner / missing / non-owned `collection_id`), `404 BLOB_MISSING`, `400` (`INVALID_JSON`, `INVALID_BODY`, `UNKNOWN_PLAYER_INDEX`), `409` (`LINKED_TO_ACTIVE_TOURNAMENT`, `LINKED_TO_OPEN_CHALLENGE`, `HAS_SCREENSHOTS`, `UPLOADER_LOCKED_TOURNAMENT`), `429 RATE_LIMIT_USER` (`visibility_change`, 60 / hr per user, when the body sets `is_public`; `uploader_change`, 20 / hr per user, when it sets `uploader_player_index`; each counts changes that were applied).
-- **Notes:** `is_public: false` is refused while the game is linked to a match in a tournament that is not `complete` (`LINKED_TO_ACTIVE_TOURNAMENT`), while it is a run on a challenge that has not closed (`LINKED_TO_OPEN_CHALLENGE`), and while it has screenshots, `in_review` ones included (`HAS_SCREENSHOTS`). `uploader_player_index` must name a human seat in the stored blob's `player_roster`. It is refused for a save linked to any tournament match, complete or not (`UPLOADER_LOCKED_TOURNAMENT`), and for a run on a challenge that has not closed (`LINKED_TO_OPEN_CHALLENGE`). Duel ratings follow on the next cron rebuild.
+- **Notes:** `is_public: false` is refused while the game is linked to a match in a tournament that is not `complete` (`LINKED_TO_ACTIVE_TOURNAMENT`), while it is a run on a challenge that has not closed (`LINKED_TO_OPEN_CHALLENGE`), and while it has screenshots, `in_review` ones included (`HAS_SCREENSHOTS`). `is_public: false` deletes the game's stored map picture ([`GET /v1/games/:id/map.png`](#get-v1gamesidmappng)). `uploader_player_index` must name a human seat in the stored blob's `player_roster`. It is refused for a save linked to any tournament match, complete or not (`UPLOADER_LOCKED_TOURNAMENT`), and for a run on a challenge that has not closed (`LINKED_TO_OPEN_CHALLENGE`). Duel ratings follow on the next cron rebuild.
 
 ### `DELETE /v1/games/:id`
 Delete a game and its blobs.
@@ -390,7 +413,7 @@ Delete a game and its blobs.
 - **Path:** `id` (21-char).
 - **Response:** `204 No Content`.
 - **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `403 FORBIDDEN`, `409` (`LINKED_TO_ACTIVE_TOURNAMENT`, `LINKED_TO_OPEN_CHALLENGE`).
-- **Notes:** Refused while the game is linked to any tournament whose status ≠ `complete`, and while it is a run on a challenge that has not closed. The game's screenshots are deleted with it.
+- **Notes:** Refused while the game is linked to any tournament whose status ≠ `complete`, and while it is a run on a challenge that has not closed. The game's screenshots and its stored map picture are deleted with it.
 
 ### `GET /v1/games/:id/screenshots`
 One game's screenshots, newest first.
@@ -901,6 +924,13 @@ Matches, with optional filters — the source for upcoming/scheduled games.
 - **Response 200:** `{ tournament_id, matches: [<serializeMatch> & { round_id, round_number, phase, division }] }`. Each match carries `status` (e.g. `pending`), `match_number`, both slots' display names/nations/avatars plus each occupant's `slot_a/b_user_id` and `slot_a/b_slug`, `map_script`, `winner_slot_id`/`game_id`/`reported_at`, and a `parts[]` array of scheduled sittings — each part `{ id, scheduled_at, casters[], streams }`, each caster `{ user_id, name, display_name, slug, avatar_url }`.
 - **Errors:** `404 TOURNAMENT_NOT_FOUND`, `429 RATE_LIMIT_TOURNAMENT_VIEW` (`tournament_view`, 2400 reads / hr per IP).
 - **Notes:** Admin-only discord fields are null for public viewers.
+
+### `GET /v1/tournaments/:id/latest-game`
+The game linked to the tournament's most recently reported completed match, such as the one `/games` shows for the featured tournament.
+
+- **Path:** `id` (the tournament id or its slug).
+- **Response 200:** `{ latest: { tournament: { slug, name, division_a_name, division_b_name }, match: <serializeMatch> & { round_id, round_number, phase, division }, game: PublicRecentGame, map_version } | null }`. `game` is the `GET /v1/games/public-recent` card shape. `map_version` is the game's `updated_at`, the `v` of [`GET /v1/games/:id/map.png`](#get-v1gamesidmappng). A match with no `reported_at` sorts after every match that has one. `latest` is null when no completed match links a public game.
+- **Errors:** `404 TOURNAMENT_NOT_FOUND`, `429 RATE_LIMIT_TOURNAMENT_VIEW` (`tournament_view`, 2400 reads / hr per IP).
 
 ### `GET /v1/tournaments/:id/matches/:match_id`
 Single match detail.

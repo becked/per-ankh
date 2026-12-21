@@ -55,12 +55,13 @@ cd cloud && npx wrangler d1 execute per-ankh-share-index --remote --command \
 "SELECT event_type, ip_address, COUNT(*) AS n FROM events \
  WHERE event_type IN ('anon_read','tournament_view','tournament_list_view','tournament_link_view', \
    'global_stats_view','ad_hoc_query_view','season_view','home_summary_view','challenge_view', \
-   'challenge_link_view','screenshot_view','og_card_view','momentum_summary_view') \
+   'challenge_link_view','screenshot_view','og_card_view','map_picture_view', \
+   'momentum_summary_view') \
    AND created_at > datetime('now','-1 hour') \
  GROUP BY event_type, ip_address ORDER BY n DESC LIMIT 10;"
 ```
 
-The `IN` list is every member of `ReadEventType` in `cloud/src/read-budget.ts`, plus `anon_read`. The game reads in `cloud/src/games.ts` count `anon_read` directly rather than through `read-budget.ts`. A budget added to `ReadEventType` belongs in this list too.
+The `IN` list is every member of `ReadEventType` in `cloud/src/read-budget.ts`. A budget added to `ReadEventType` belongs in this list too.
 
 A bucket at its ceiling is currently rejecting: 2400 for `tournament_view`, 600 for the list and link budgets (`cloud/src/tournament/limits.ts`, or whatever the matching var is set to), 200 for `anon_read` — which is the tightest and gates the game reads themselves, so a `/games/*` crawl hits it first. These count reads, not page loads. A tournament page is one `tournament_view` read (the page read; 3 on the stats page). Its ceiling was set when a page was ~4 reads, which is why its number is the larger one; its per-page figure is open in issue #364.
 

@@ -20,6 +20,7 @@ export type Pass = "anon" | "auth";
 // not check types. So nothing stops the run.
 export type PageKey =
 	| "home"
+	| "games"
 	| "game-detail"
 	| "game-map"
 	| "game-screenshots"
