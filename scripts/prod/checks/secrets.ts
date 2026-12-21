@@ -28,9 +28,9 @@ const REPO_ROOT = resolve(
 const CLOUD_DIR = resolve(REPO_ROOT, "cloud");
 
 // Required secrets on the Worker (per environment — wrangler secrets are not
-// shared between the top level and named envs). If any are missing, OAuth
-// breaks and every login 500s. Keep this list in sync with the actual
-// wrangler.toml comments naming required secrets.
+// shared between the top level and named envs). Keep this list in sync with
+// the actual wrangler.toml comments naming required secrets.
+// Without DISCORD_CLIENT_SECRET, OAuth breaks and every login 500s.
 // CLOUDFLARE_PURGE_TOKEN joins it with issue #289's readers: screenshot
 // objects are public and edge-cached with no Worker in the image path, so
 // purge-by-URL is the only invalidation there is. Missing, a deleted or hidden

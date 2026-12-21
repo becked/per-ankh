@@ -45,9 +45,9 @@ export interface CloudEnv {
 	apiOrigin: string;
 	apiBase: string;
 	// Extra process env exported when building the frontend for this
-	// environment. Empty for prod: the code defaults in src/lib/api-cloud.ts,
-	// src/lib/page-meta.ts and src/routes/auth/callback/+page.svelte already
-	// point at production, so a bare `npm run build` is a correct prod build.
+	// environment. Empty for prod: each VITE_ variable's code default points at
+	// production, so a bare `npm run build` is a correct prod build.
+	// `git grep -n 'import.meta.env.VITE_' -- src` finds the defaults.
 	frontendBuildEnv: Record<string, string>;
 	// Whether deploys write CHANGELOG.md / bump version / tag. Prod-only
 	// release bookkeeping; staging deploys are throwaway.

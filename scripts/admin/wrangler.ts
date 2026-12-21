@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { getEnv } from "../lib/environments";
+import { getEnv, type CloudEnv } from "../lib/environments";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CLOUD_DIR = resolve(REPO_ROOT, "cloud");
@@ -48,15 +48,19 @@ function targetFlags(): string[] {
 	}
 }
 
-// D1 database_name / R2 bucket_name for the current target, from the shared
-// environment table. The local .wrangler state simulates prod, so `local`
-// resolves to the prod names.
+// The shared environment table's entry for the current target. The local
+// .wrangler state simulates prod, so `local` resolves to the prod entry.
+export function cloudEnv(): CloudEnv {
+	return getEnv(target === "staging" ? "staging" : "prod");
+}
+
+// D1 database_name / R2 bucket_name for the current target.
 function dbName(): string {
-	return getEnv(target === "staging" ? "staging" : "prod").dbName;
+	return cloudEnv().dbName;
 }
 
 function r2Bucket(): string {
-	return getEnv(target === "staging" ? "staging" : "prod").r2Bucket;
+	return cloudEnv().r2Bucket;
 }
 
 // `./per-ankh dev` serves the Worker here (scripts/per-ankh.ts). Wrangler
@@ -71,7 +75,7 @@ const LOCAL_API_BASE = "http://localhost:8787/v1";
 // reaches D1 and R2 through wrangler, which needs no origin.
 export function apiBase(): string {
 	if (target === "local") return LOCAL_API_BASE;
-	return getEnv(target === "staging" ? "staging" : "prod").apiBase;
+	return cloudEnv().apiBase;
 }
 
 // The screenshots bucket (issue #289) — a second bucket, so every R2 call below
@@ -80,7 +84,7 @@ export function apiBase(): string {
 // those keys are served from lives in purge.ts, with the URL building that
 // needs it.
 export function screenshotBucketName(): string {
-	return getEnv(target === "staging" ? "staging" : "prod").screenshotBucket;
+	return cloudEnv().screenshotBucket;
 }
 
 interface SpawnResult {

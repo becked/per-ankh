@@ -2,8 +2,8 @@
 	import { resolve } from "$app/paths";
 </script>
 
-<!-- The hieroglyph wordmark, linking home. CloudHeader and the auth callback's
-     stripped header both render it. -->
+<!-- The hieroglyph wordmark, linking home. A header renders this component
+     rather than its own copy of the markup. -->
 <a
 	href={resolve("/")}
 	class="flex-shrink-0 cursor-pointer transition-opacity hover:opacity-80"

@@ -15,8 +15,9 @@
 // `code`, never on the status alone. Everything except 10007 is a failure of
 // the check, not an answer about the user.
 //
-// Read by handleDiscordCallback (auth.ts) and by `./per-ankh admin
-// guild-check`, which counts existing users before the gate is switched on.
+// The lookup is shared, so the sign-in gate and an operator's count of
+// existing users read Discord's answer the same way. `git grep -n
+// 'lookupGuildMembership('` finds the callers.
 
 export interface GuildGateEnv {
 	// The server whose members may sign in. A [vars] value per environment.

@@ -347,8 +347,8 @@ AD_HOC_QUERY_PER_HOUR = "300"
 # the same override caveat as the ceilings above. Every model call the Worker
 # makes is a row in ai_usage (cloud/src/ai-usage.ts), reserved at its worst
 # case before the call and settled with the tokens the reply reported, and
-# these four sum that table. Signup is open, so no per-account limit bounds
-# spend; these do.
+# these four sum that table. Anyone who joins the Old World Discord can sign
+# up, so no per-account limit bounds spend; these do.
 #
 # The monthly budget, in whole USD over the UTC calendar month, summed over
 # every feature: Explore ask, screenshot uploads, guide image uploads, guide

@@ -26,7 +26,7 @@ One row per request, exactly one reason. First match wins. Route-scoped reasons 
 | 6 | `auth_fail` | status 401 or 403 | matched route |
 | – | (none) | otherwise | no row |
 
-The handler-set reasons share slot 1. `terms_gate` is set by a different handler from the other two, and `signup` and `guild_gate` are exclusive within the callback (a refused visitor never reaches the upsert), so they never compete.
+The handler-set reasons share slot 1. A request carries at most one of them: each is set by one handler, and reasons that share a handler are set on exclusive paths, such as `signup` and `guild_gate` in the callback (a refused visitor never reaches the upsert).
 
 `signup` can't be inferred from status+route (a new account and a returning login are both `POST /v1/auth/discord/callback` → 200). `handleDiscordCallback` (`cloud/src/auth.ts`) detects the new account via `upsert.user_id === newUserId` and tags it with `setSecurityReason("signup")`; the classifier reads that handler override before falling back to the status/route rules. (Sign-up has no invite-code or allowlist gate beyond the Old World Discord membership check, so new-account volume is the abuse signal.)
 

@@ -19,8 +19,7 @@
 
 import { err, info, warn } from "../../lib/format";
 import { type CommandOpts, printJson } from "../../lib/cli";
-import { getEnv } from "../../lib/environments";
-import { d1Query, getTarget } from "../wrangler";
+import { cloudEnv, d1Query } from "../wrangler";
 // cloud/ is a CJS package while scripts/ runs as ESM, so named exports surface
 // only through the default-interop object (as in ./channels.ts).
 import discordGuild from "../../../cloud/src/discord-guild";
@@ -79,8 +78,7 @@ export async function run(_args: string[], opts: CommandOpts): Promise<void> {
 		return;
 	}
 	const config: GuildGateConfig = {
-		guildId: getEnv(getTarget() === "staging" ? "staging" : "prod")
-			.discordGuildId,
+		guildId: cloudEnv().discordGuildId,
 		botToken,
 	};
 
