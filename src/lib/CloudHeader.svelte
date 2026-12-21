@@ -84,7 +84,10 @@
 			{
 				label: "Players",
 				href: playersHref,
-				current: routeId === "/players",
+				current:
+					routeId === "/players" ||
+					routeId === "/u/[slug]" ||
+					routeId === "/users/[user_id]",
 			},
 			{
 				label: "Stats",
