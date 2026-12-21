@@ -1,5 +1,81 @@
 # Changelog
 
+## [2026-12-20-0fed85b] - 2026-12-20
+
+### Features
+
+- (guides) add tables to the guide editor — [2664dfd](https://github.com/becked/per-ankh/commit/2664dfd87185ec6bba55f2c46942c3549bc75d54)
+- (guides) widen the guide column to max-w-4xl — [e1c39bc](https://github.com/becked/per-ankh/commit/e1c39bc54c887d9fef13c794d1004fd6078d1fbe)
+- (header) add a navigation bar — [cf5a41b](https://github.com/becked/per-ankh/commit/cf5a41b9267fdfe69bc646480524eebf077ee6b7)
+- (header) address the first fit review — [92fc530](https://github.com/becked/per-ankh/commit/92fc530b2ee95e9e59e47736adc6cf0ce6e877b5)
+- (header) address the second fit review — [8d41c41](https://github.com/becked/per-ankh/commit/8d41c4140841cbb5b9a8848b2b84a982184b8614)
+- (home) show the call-to-action band only to signed-out visitors — [f7ff5bc](https://github.com/becked/per-ankh/commit/f7ff5bcae302aee12b89c8740fb6da58746d41b7)
+- (header) drop the underline under the current nav item — [89e52f6](https://github.com/becked/per-ankh/commit/89e52f6100d4b444524c03b704c26f1cf5186e1b)
+- (header) drop Challenges and move the featured tournament last — [220e376](https://github.com/becked/per-ankh/commit/220e3765612933828933b9e862697ced673f35f9)
+- (header) move only the nav items that don't fit into the menu — [5c6ef65](https://github.com/becked/per-ankh/commit/5c6ef650451012ba943c758b3b6ae12c227fa301)
+- (header) move About to the right of the sign-in button — [ae8a494](https://github.com/becked/per-ankh/commit/ae8a4941e521091383fa08150ae5730358a93a9d)
+- (header) replace the breadcrumb with plain page titles — [4a14e13](https://github.com/becked/per-ankh/commit/4a14e137965fde4a3cc6272e5fe0df8986487bd4)
+- (header) replace the breadcrumb with plain page titles — [8fdbe30](https://github.com/becked/per-ankh/commit/8fdbe3031f1c4ec25e150199e512ff6d0fac6b24)
+- (header) put the game views toggle on the title's row — [2dc628f](https://github.com/becked/per-ankh/commit/2dc628fe5e71a171575d5f829836bc9152b1936f)
+- (tournament) show the status badge and clock toggles on every view — [25f981f](https://github.com/becked/per-ankh/commit/25f981f4952984608f09f2a147982deb25546bc4)
+- (header) shrink the uploader avatar to 16px — [3b3798b](https://github.com/becked/per-ankh/commit/3b3798bb4ee8924b5dcf95dfc50eab5890dd87f0)
+- (guides) shrink the author avatar to 16px — [4ce1ef2](https://github.com/becked/per-ankh/commit/4ce1ef27ef8add0be5711825db0b5fcd49394772)
+- (games) browse every public game, with a map picture on the featured band — [7b41e54](https://github.com/becked/per-ankh/commit/7b41e54669a8e14c774179ace2aed0834be1af5c)
+- (games) lay the featured band over its whole map picture — [bcd1108](https://github.com/becked/per-ankh/commit/bcd11081044ec30f2032e92d8d50a92e3c9c5653)
+- (ui) fill PanelInset's light overArt level at 80% — [1ad5455](https://github.com/becked/per-ankh/commit/1ad54550769f3e39f22ef1a6ffcd62b57b7e3548)
+- (games) make the whole featured band open the game — [e7e3a7f](https://github.com/becked/per-ankh/commit/e7e3a7f702dcea20f7e1a30d7f07b0c80a70e503)
+- (games) group the filters with the sort and stretch the search box — [df59811](https://github.com/becked/per-ankh/commit/df59811a1949bde4d977df8e24ab05b72c319372)
+
+### Fixes
+
+- (guides) address the first fit review — [c7f1746](https://github.com/becked/per-ankh/commit/c7f1746a1b60aa412989c4787d1d201680164365)
+- (guides) address the second fit review — [ab216de](https://github.com/becked/per-ankh/commit/ab216deb7111fe7a3fd468c21f17371092d52840)
+- (guides) address the third fit review — [e73c78a](https://github.com/becked/per-ankh/commit/e73c78a341eb40b8c52804bab78220e2e677d514)
+- (guides) address the fourth fit review — [153a686](https://github.com/becked/per-ankh/commit/153a686bbc1e6ea46e0a3e2e0477b89c6ec1b0d3)
+- (guides) re-fit the publish gate thresholds for tables — [8d825bc](https://github.com/becked/per-ankh/commit/8d825bc27e739c7830f6a827c753b3a2bdb7472f)
+- address the remaining fit-review findings — [461969b](https://github.com/becked/per-ankh/commit/461969bf7e629127c57de3ac965e9e734733b0cc)
+- (skills) address the first fit review — [3a3ecfa](https://github.com/becked/per-ankh/commit/3a3ecfa1f9e3293c1d261c43769f589cfe5eb084)
+- (header) address the first fit review — [88abb2a](https://github.com/becked/per-ankh/commit/88abb2adba057e01c5208e1609b38ededbf833dd)
+- (header) address the review of 2dc628fe and 25f981f4 — [9c98501](https://github.com/becked/per-ankh/commit/9c985011b8f578c39cd6ab7bed799ad89eff1544)
+- (ux-review) capture the phone layout of game detail, and add /players — [58bd6a8](https://github.com/becked/per-ankh/commit/58bd6a8474a2316f686589916b2a9ca2deb3c241)
+- (ux-review) address the fit review of 58bd6a84 — [0f52c2f](https://github.com/becked/per-ankh/commit/0f52c2ff4e6a5b0c3508b93ee28c725f4a505174)
+- (header) highlight Games on a game's pages — [20a6e49](https://github.com/becked/per-ankh/commit/20a6e4930a799d31c6f6ad0bf1906613bb2e4323)
+- (games) address the first fit review — [29fcc97](https://github.com/becked/per-ankh/commit/29fcc970edeee40bcf811dd5e0418cdae1942a68)
+- (games) address the second fit review — [f4e8813](https://github.com/becked/per-ankh/commit/f4e88134e869c4795e7a49d06a13b65fd1db6d3f)
+- (games) address the third fit review — [0efc481](https://github.com/becked/per-ankh/commit/0efc4816661bd89c700bd90d4304c1ba14cb174e)
+- (games) address the fourth fit review — [f55828f](https://github.com/becked/per-ankh/commit/f55828f6243c5c9e34a826b57ac62bb8ce9fc6a5)
+- (games) address the fifth fit review — [a57baf4](https://github.com/becked/per-ankh/commit/a57baf42d4c1b724e6acd3089f088a70e4d34354)
+- (games) draw every urban tile as a city in the map picture — [59189e2](https://github.com/becked/per-ankh/commit/59189e2d9797e3be7d8df4095d63c10fe034291d)
+- (ui) drop the hover lift from game, video and guide cards — [81c6a5f](https://github.com/becked/per-ankh/commit/81c6a5f10f474257e2927cb67b4b00fee8cbbff8)
+- (header) highlight Players on a player's profile — [6191e28](https://github.com/becked/per-ankh/commit/6191e289e9fb2e26d197e3b52715a4f222afc8b7)
+- (deps) update vite to 6.4.6 and semver to 7.8.6 — [0fed85b](https://github.com/becked/per-ankh/commit/0fed85b1400856cfaec65d09e39f12376cec898d)
+
+### Other
+
+- sync the package-lock version with package.json — [3c899c8](https://github.com/becked/per-ankh/commit/3c899c8ddf80269512a06d3ecd1ba10f0a7893bc)
+- (skills) make pr-review name the CLAUDE.md rules instead of copying them — [7ed988d](https://github.com/becked/per-ankh/commit/7ed988da419f0c877a8e82e2b0a4b61c3a31f9b4)
+- (tournament) keep only tournament-specific notes under "Fit before you write" — [dbc49d8](https://github.com/becked/per-ankh/commit/dbc49d8b6447b6a1d897133927c809d6218519af)
+- (skills) update the doc-audit skill — [41cc4de](https://github.com/becked/per-ankh/commit/41cc4de68daaa34f9ccf842da3ddaeef96d89deb)
+- audit docs/ against the code — [9c397fa](https://github.com/becked/per-ankh/commit/9c397fa898b5957046cf8952fa30fe47fa5cec43)
+- (skills) add a cleanup-PR review step to doc-audit — [d54bdb4](https://github.com/becked/per-ankh/commit/d54bdb40061327e78abd82ea59d7da3ea792e121)
+- (skills) cap doc-audit review rounds at five — [c614cce](https://github.com/becked/per-ankh/commit/c614ccedd6070ea2d0936339138bc16ed511eeb2)
+- address the first doc review — [6203014](https://github.com/becked/per-ankh/commit/62030147935b9b02f7bea55bde09193f5fc23b12)
+- address the second doc review — [72c8d8b](https://github.com/becked/per-ankh/commit/72c8d8b878819c2b145ebb055365e205ecf4ca92)
+- (api) state inputs, outputs and errors; move explanations to handlers — [e90a596](https://github.com/becked/per-ankh/commit/e90a596259e194bb7a0ab10e656b8db31b8f1910)
+- (cloud) check the rate-limit table against the limit buckets — [4004bfe](https://github.com/becked/per-ankh/commit/4004bfe3db44d2fc29e6ddcd26b5d156bd9677b4)
+- (api) say when the upload and report limits count a request — [4e9cac8](https://github.com/becked/per-ankh/commit/4e9cac8ef4b7e50f6e42738080717688705ad3ef)
+- (api) address the first doc review — [2f6d935](https://github.com/becked/per-ankh/commit/2f6d93531b7fba75fad7ed3f1cffe68d5276a36a)
+- (api) address the second doc review — [8d3b170](https://github.com/becked/per-ankh/commit/8d3b1705db36b72b5656f8ecbd3cecb0ad99d94b)
+- (api) address the third doc review — [459f171](https://github.com/becked/per-ankh/commit/459f171a576a51aa33aa97733b7f0aae0a8080a2)
+- stop listing and counting callers, wrappers and bakers — [33f555f](https://github.com/becked/per-ankh/commit/33f555ff3f24e21657f821f76af4487ddadde1ca)
+- state the rule instead of listing callers in comments — [4b7cd15](https://github.com/becked/per-ankh/commit/4b7cd157306a2e98b1500fcfee2fa4fd1af16288)
+- address the first fit review — [50ad021](https://github.com/becked/per-ankh/commit/50ad0211caa7bd1f59d966cd7cf6c45cafab8e19)
+- address the second fit review — [83edec6](https://github.com/becked/per-ankh/commit/83edec60fa164686a5a2f11096a9e539e6a26511)
+- (header) correct the breakpoint and open-menu comments — [6934824](https://github.com/becked/per-ankh/commit/69348243cba41429d7f3cf41ee0c5e28445466f7)
+- (header) address the comment findings from the post-loop review — [c9a7d18](https://github.com/becked/per-ankh/commit/c9a7d18b3c8cbc2b9f0d0225552a23c570c3cafd)
+- (header) restore the breadcrumb, reverting #540 — [3b7afbf](https://github.com/becked/per-ankh/commit/3b7afbf3a8ca62f30f77bbaf5e7e301239f756b8)
+- (games) count the pages once, in the load — [a01c057](https://github.com/becked/per-ankh/commit/a01c05744ee19b55c80e835f3d796bfc26cdcdd9)
+
 ## [2026-12-14-e418779] - 2026-12-14
 
 ### Fixes
