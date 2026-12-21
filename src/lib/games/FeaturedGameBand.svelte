@@ -66,7 +66,7 @@
 </script>
 
 <section
-	class="relative mb-4 overflow-hidden rounded-lg bg-surface transition duration-150 hover:-translate-y-0.5 hover:shadow-lg"
+	class="relative mb-4 overflow-hidden rounded-lg bg-surface transition duration-150 hover:shadow-lg"
 >
 	<!-- The whole map, cropped to the band. -->
 	<img

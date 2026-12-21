@@ -54,7 +54,7 @@
 
 <!-- `group` is what reveals the star and pin below on hover. -->
 <div
-	class="group relative rounded-lg p-3 transition duration-150 hover:-translate-y-0.5 hover:shadow-lg"
+	class="group relative rounded-lg p-3 transition duration-150 hover:shadow-lg"
 	style="background-color: rgb(var(--color-surface-raised));"
 >
 	<!-- Stretched-link overlay: the whole card opens the video's external watch
