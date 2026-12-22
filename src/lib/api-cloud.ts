@@ -2116,7 +2116,8 @@ export const cloudApi = {
 	// --- Health (site admin) ---
 
 	// The Health tab's whole payload: 5xx responses by route and refused
-	// downloads by game or challenge, each counted over 24 hours and 7 days.
+	// downloads by game or challenge, each counted over 24 hours and 7 days,
+	// with the latest failures of each 5xx row.
 	adminHealth: async (opts?: CallOpts): Promise<AdminHealth> => {
 		const res = await request("/admin/health", opts);
 		return res.json() as Promise<AdminHealth>;
