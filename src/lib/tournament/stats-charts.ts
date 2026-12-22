@@ -26,11 +26,13 @@ import {
 	zonedDayKey,
 } from "$lib/utils/formatting";
 import type {
+	CasterCast,
 	CasterLeaderboardEntry,
 	PlayerPicksEntry,
 	TournamentMatch,
 } from "$lib/api-cloud";
 import { matchupDisplayLabel } from "./match-occupant";
+import { scheduledParts } from "./parts";
 import { scheduledDayKey, type ScheduleZone } from "./schedule";
 
 // Fields the standings chart reads — the common subset of CombinedQualifier
@@ -267,7 +269,8 @@ function heatmapColor(count: number, max: number): string {
 // read on the page's UTC/local clock (a 23:00 UTC cast is the next day for a
 // viewer east of UTC), and `now` decides which week is this one. The tooltip
 // lists the week's casts by day, each match named from `matches` (the layout's
-// full match list) by the same "A v B" the matches calendar shows.
+// full match list) by the same "A v B" the matches calendar shows, with its
+// part number when the match is split.
 export function casterCastsByWeekOption(
 	casters: CasterLeaderboardEntry[],
 	avatarImages: (string | undefined)[] | undefined,
@@ -279,27 +282,37 @@ export function casterCastsByWeekOption(
 	const labels = casters.map((c) => c.display_name ?? c.name ?? "Unknown");
 	const keys = casters.map((_, i) => rowKey(i));
 	const matchById = new Map(matches.map((m) => [m.match_id, m]));
-	const castLabel = (matchId: string): string => {
-		const m = matchById.get(matchId);
+	// A cast carries no part id, so its part is found by match and start time.
+	const sittingKey = (matchId: string, scheduledAt: string | null) =>
+		`${matchId}:${scheduledAt}`;
+	const partTags = new Map(
+		scheduledParts(matches)
+			.filter((np) => np.split)
+			.map((np) => [
+				sittingKey(np.match.match_id, np.part.scheduled_at),
+				` (Part ${np.partNumber})`,
+			]),
+	);
+	const castLabel = (cast: CasterCast): string => {
+		const m = matchById.get(cast.match_id);
 		if (!m) return "Unknown match";
 		const versus = matchupDisplayLabel(m, slotLabels);
+		const partTag =
+			partTags.get(sittingKey(cast.match_id, cast.scheduled_at)) ?? "";
 		return m.match_number != null
-			? `Match ${m.match_number}: ${versus}`
-			: versus;
+			? `Match ${m.match_number}${partTag}: ${versus}`
+			: `${versus}${partTag}`;
 	};
 
 	// Each caster's casts by week, in cast order (casts arrive oldest first).
-	type DatedCast = { day: string; matchId: string };
+	type DatedCast = { day: string; cast: CasterCast };
 	const castsByWeek = casters.map((c) => {
 		const byWeek = new Map<string, DatedCast[]>();
 		for (const cast of c.casts) {
 			const day = scheduledDayKey(cast.scheduled_at, zone);
 			if (day == null) continue;
 			const week = weekKey(day);
-			byWeek.set(week, [
-				...(byWeek.get(week) ?? []),
-				{ day, matchId: cast.match_id },
-			]);
+			byWeek.set(week, [...(byWeek.get(week) ?? []), { day, cast }]);
 		}
 		return byWeek;
 	});
@@ -327,7 +340,7 @@ export function casterCastsByWeekOption(
 				const cell = cells[(params as { dataIndex: number }).dataIndex];
 				if (!cell || cell.casts.length === 0) return "";
 				const lines = cell.casts.map(
-					(c) => `${dayLabel(c.day)} · ${castLabel(c.matchId)}`,
+					(c) => `${dayLabel(c.day)} · ${castLabel(c.cast)}`,
 				);
 				return (
 					tooltipHeading(labels[cell.row]) + lines.map(escapeHtml).join("<br/>")

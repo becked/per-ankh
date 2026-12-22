@@ -11,8 +11,8 @@ import {
 	type PickSummary,
 } from "./stats";
 
-// Minimal MatchRow — computeCasterLeaderboard only reads `parts` (via
-// parseParts), so the rest is dummy scaffolding to satisfy the type.
+// Minimal MatchRow — computeCasterLeaderboard only reads `match_id` and `parts`
+// (via parseParts), so the rest is dummy scaffolding to satisfy the type.
 function mkMatch(parts: MatchPart[], matchId = "m"): MatchRow {
 	return {
 		match_id: matchId,
