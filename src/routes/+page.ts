@@ -47,7 +47,8 @@ export interface FeaturedTournament {
 // parameter choosing parts, so home and the layout ask for the same response
 // (issue #364). One read on the tournament_view budget — home is a spender of
 // it, which is the exception cloud/src/tournament/limits.ts names. The bracket
-// names the championship slots, which the standings don't list.
+// names the championship slots, which the standings don't list, and the Results
+// inset takes its rows from the bracket's rounds.
 //
 // The match list goes to the Upcoming inset whole, as the overview's
 // TournamentUpNextPanel gets it: liveAndUpcoming keeps the pending matches
