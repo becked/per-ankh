@@ -54,7 +54,7 @@ function escapeText(text: string): string {
 // A block marker at the start of a line: a blockquote, a bullet, a setext
 // underline or thematic break, or an ordered-list number. The other markers
 // (#, *, _, ` and ~) are escaped wherever they are.
-function escapeLineStart(text: string): string {
+export function escapeLineStart(text: string): string {
 	return text.replace(/^[>+=-]/, "\\$&").replace(/^(\d{1,9})([.)])/, "$1\\$2");
 }
 

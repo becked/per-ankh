@@ -269,6 +269,11 @@ describe("message text", () => {
 		);
 	});
 
+	it("escapes a list marker at the start of the text", () => {
+		expect(escapeMarkdown("- a - b")).toBe("\\- a - b");
+		expect(escapeMarkdown("1. a")).toBe("1\\. a");
+	});
+
 	it("flags only an ephemeral message, and never allows a mention", () => {
 		expect(textMessage("x", "ephemeral")).toEqual({
 			content: "x",

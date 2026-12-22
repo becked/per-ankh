@@ -1,5 +1,5 @@
-// Explore copy that the site and the Discord bot's /ask reply both print
-// (cloud/src/discord/). One definition, so the two read the same.
+// Explore copy that is printed outside the site too. One definition, so
+// every surface reads the same.
 //
 // Relative imports only, as in vocabulary-rosters.ts: the Worker imports this
 // module across the package boundary.

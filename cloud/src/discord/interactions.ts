@@ -2,8 +2,8 @@
 // Endpoint (issue #520). Discord posts each slash command here; the bot never
 // connects to the Gateway.
 //
-// One command today: /ask, which answers a stats question in the channel with
-// the result Explore gives for it on /stats/explore. The question is charged
+// The /ask command answers a stats question in the channel with the result
+// Explore gives for it on /stats/explore. The question is charged
 // to the asker's Per-Ankh account, against the limits and AI budgets a
 // question asked on the site spends (checkAsk and translateAsk,
 // query/handlers.ts).
@@ -18,13 +18,14 @@
 //      model call.
 //   5. Answer with a deferred message. Discord needs the first response within
 //      3 seconds, and the interaction token edits it for 15 minutes after.
-//   6. Behind ctx.waitUntil: the metered model call on a cache miss, the
-//      query, the chart, and the edit of the deferred message.
+//   6. Behind ctx.waitUntil: the metered model call on a cache miss, bounded
+//      by ASK_CALL_DEADLINE_MS, then the query, the chart, and the edit of the
+//      deferred message.
 //
 // A refusal before step 5 is a reply only the asker sees. The deferred
 // message is public, so everything after it is too: the answer, and a refusal
-// by the AI budgets, an unsupported question, an unmatched reply or a failed
-// query. A public answer shows nothing a channel reader could not see on the
+// by the AI budgets, an unsupported question, an unmatched reply, a model call
+// past its deadline or a failed query. A public answer shows nothing a channel reader could not see on the
 // site: GET /v1/query answers every signed-in viewer the same, and sign-in is
 // open to every member of the server.
 //
@@ -37,6 +38,7 @@ import {
 	ASK_UNMATCHED_LEAD,
 	ASK_UNSUPPORTED_LEAD,
 } from "../../../src/lib/query/copy";
+import { withDeadline } from "../deadline";
 import { DISCORD_API } from "../discord-guild";
 import { countEventsSince } from "../games";
 import { logError, logEvent, setLogField, setUserId } from "../log";
@@ -49,6 +51,7 @@ import {
 	checkAsk,
 	loadSelectionRosters,
 	runQuery,
+	selectionShapeFields,
 	translateAsk,
 	type Asker,
 	type AskGate,
@@ -57,7 +60,7 @@ import {
 import { ceilingFrom } from "../read-budget";
 import { InteractionSchema } from "../schemas/discord";
 import { AskQuestionSchema } from "../schemas/query";
-import { errorResponse, jsonResponse } from "../util";
+import { errorResponse, jsonResponse, readBodyCapped } from "../util";
 import {
 	answerRows,
 	buildAnswerReply,
@@ -104,6 +107,19 @@ function discordAsksPerHour(env: DiscordInteractionsEnv): number {
 	);
 }
 
+// The largest body the route reads. The signature covers the body, so the
+// body is read before the caller is known to be Discord, and this bounds what
+// any other caller can make the Worker buffer. An interaction that carries one
+// text option is a small JSON object.
+const MAX_BODY_BYTES = 64 * 1024;
+
+// How long the model call may run before the question is refused: what the
+// waitUntil limit (WAIT_UNTIL_LIMIT_MS, src/lib/momentum-summary/limits.ts)
+// leaves for the query, the chart and the edit after it. Work that reaches
+// that limit is cancelled without running answerAsk's catch, which would
+// leave the channel on the loading state.
+const ASK_CALL_DEADLINE_MS = 20_000;
+
 // Discord's InteractionType and InteractionCallbackType.
 const PING = 1;
 const APPLICATION_COMMAND = 2;
@@ -136,7 +152,16 @@ export async function handleDiscordInteraction(
 
 	// The signature covers the raw body, so it is read as text and parsed only
 	// once it has verified.
-	const body = await request.text();
+	const bytes = await readBodyCapped(request, MAX_BODY_BYTES);
+	if (!bytes) {
+		return errorResponse(
+			"Request body too large",
+			413,
+			NO_CORS,
+			"BODY_TOO_LARGE",
+		);
+	}
+	const body = new TextDecoder().decode(bytes);
 	const verified = await verifyInteractionSignature(
 		publicKey,
 		request.headers.get(SIGNATURE_HEADER),
@@ -253,8 +278,10 @@ export async function handleDiscordInteraction(
 }
 
 // Everything after the deferred response: the model call on a cache miss, the
-// query, the chart and the edit. Whatever happens, the deferred message is
-// edited, so the channel is never left on the loading state.
+// query, the chart and the edit. Every outcome edits the deferred message, so
+// the channel is not left on the loading state. The model call is the one
+// step with no bound of its own, so it runs under a deadline, and a call past
+// it is refused like one that failed.
 async function answerAsk(
 	env: DiscordInteractionsEnv,
 	token: string,
@@ -269,10 +296,22 @@ async function answerAsk(
 		if (gate.kind === "cached") {
 			answer = gate.answer;
 		} else {
-			const translated = await translateAsk(env, question, asker, gate);
+			const translated = await withDeadline(
+				translateAsk(env, question, asker, gate),
+				ASK_CALL_DEADLINE_MS,
+			);
 			if (!translated.ok) return await refuse(translated.refusal.message);
 			const { outcome } = translated;
-			logEvent("info", "discord_ask_translated", askOutcomeFields(outcome));
+			// On an event line, because the access line was written before the
+			// model call returned. The selection's shape goes with the outcome
+			// for the same reason: runQuery sets it on the access line, which
+			// only a cached answer reaches in time.
+			logEvent("info", "discord_ask_translated", {
+				...askOutcomeFields(outcome),
+				...(outcome.kind === "selection"
+					? selectionShapeFields(outcome.selection)
+					: {}),
+			});
 			if (outcome.kind === "failed") {
 				return await refuse(`${ASK_UNMATCHED_LEAD} ${outcome.message}`);
 			}

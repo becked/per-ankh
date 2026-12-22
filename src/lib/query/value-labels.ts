@@ -1,10 +1,9 @@
 // The words an Explore answer is shown in: the name of a column's value and
 // the format of a measure.
 //
-// One definition for every surface that prints an answer: the results table
-// and the builder's chips on /stats/explore, and the Discord bot's /ask reply
-// (cloud/src/discord/). $lib/query/vocabularies adds the icons, which only the
-// site draws.
+// One definition for every surface that prints an answer, on the site and in
+// the Worker. $lib/query/vocabularies adds the icons, which only the site
+// draws.
 //
 // Relative imports only, for the reason vocabulary-rosters.ts gives: the
 // Worker imports this module across the package boundary.

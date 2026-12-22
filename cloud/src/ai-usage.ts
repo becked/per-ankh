@@ -196,9 +196,16 @@ function aiBudgets(env: AiLedgerEnv): {
 
 // ---------- Reading the ledger ----------
 
-type UsageWindow = "month" | "day";
+export type UsageWindow = "month" | "day";
 
-function usageSinceSql(start: "start of month" | "start of day"): string {
+// The WHERE term for rows written since the start of the current UTC month or
+// day. One definition, so the statements `./per-ankh admin ask status` prints
+// side by side cover the same rows.
+export function sinceWindowStart(window: UsageWindow): string {
+	return `created_at >= datetime('now', 'start of ${window}')`;
+}
+
+function usageSinceSql(window: UsageWindow): string {
 	return `SELECT
 	feature,
 	COUNT(*) AS units,
@@ -206,7 +213,7 @@ function usageSinceSql(start: "start of month" | "start of day"): string {
 	COALESCE(SUM(cached_input_tokens), 0) AS cached_input_tokens,
 	COALESCE(SUM(output_tokens), 0) AS output_tokens
 FROM ai_usage
-WHERE created_at >= datetime('now', '${start}')
+WHERE ${sinceWindowStart(window)}
 GROUP BY feature`;
 }
 
@@ -214,8 +221,8 @@ GROUP BY feature`;
 // strings so `./per-ankh admin ask status` runs the same statements through
 // wrangler that the budgets read.
 export const USAGE_SINCE_SQL: Record<UsageWindow, string> = {
-	month: usageSinceSql("start of month"),
-	day: usageSinceSql("start of day"),
+	month: usageSinceSql("month"),
+	day: usageSinceSql("day"),
 };
 
 export interface UsageRow {

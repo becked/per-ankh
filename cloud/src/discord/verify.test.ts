@@ -1,12 +1,8 @@
 // The interaction signature check, against a key pair generated here.
 
 import { beforeAll, describe, expect, it } from "vitest";
+import { bytesToHex } from "../util";
 import { verifyInteractionSignature } from "./verify";
-
-const hex = (bytes: ArrayBuffer): string =>
-	[...new Uint8Array(bytes)]
-		.map((b) => b.toString(16).padStart(2, "0"))
-		.join("");
 
 const TIMESTAMP = "1700000000";
 const BODY = '{"type":1}';
@@ -19,10 +15,10 @@ beforeAll(async () => {
 		"sign",
 		"verify",
 	])) as CryptoKeyPair;
-	publicKey = hex(
+	publicKey = bytesToHex(
 		(await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer,
 	);
-	signature = hex(
+	signature = bytesToHex(
 		await crypto.subtle.sign(
 			"Ed25519",
 			pair.privateKey,

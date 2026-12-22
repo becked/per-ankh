@@ -148,9 +148,9 @@ function queryResponse(
 	});
 }
 
-// The two served rosters. The catalog serves both to the builder's pickers,
-// the ask endpoint matches typed names against them, and the Discord bot's
-// reply names a filter's values from them.
+// The two served rosters: the tournaments and the accounts a question can
+// name. A typed name is matched against them, and a filter's value is named
+// from them.
 async function loadTournamentRoster(
 	db: QueryableD1,
 ): Promise<CatalogRosterOption[]> {
@@ -181,15 +181,25 @@ async function loadPlayerRoster(
 	}));
 }
 
-// The question's *shape* on the access-log line, never its values: a filter on
+// The question's *shape* as log fields, never its values: a filter on
 // `player_name` carries a player's name, and PII does not go in a log field.
 // The shape is what makes read cost per question measurable, which is the
 // number this surface was built to produce.
+export function selectionShapeFields(
+	selection: QuerySelection,
+): Record<string, unknown> {
+	return {
+		query_source: selection.source,
+		query_measure: selection.measure,
+		query_dimensions: selection.dimensions.join(","),
+		query_filters: selection.filters.map((f) => f.key).join(","),
+	};
+}
+
 function logSelectionShape(selection: QuerySelection): void {
-	setLogField("query_source", selection.source);
-	setLogField("query_measure", selection.measure);
-	setLogField("query_dimensions", selection.dimensions.join(","));
-	setLogField("query_filters", selection.filters.map((f) => f.key).join(","));
+	for (const [key, value] of Object.entries(selectionShapeFields(selection))) {
+		setLogField(key, value);
+	}
 }
 
 // GET /v1/query/catalog — the dimensions, measures and filters a selection may
@@ -289,8 +299,7 @@ export async function loadSelectionRosters(
 	return rosters;
 }
 
-// What a question answers: the body of GET /v1/query, and what the Discord
-// bot's reply is drawn from.
+// What a question answers. GET /v1/query serves it as its body.
 export interface QueryAnswer {
 	// The canonical spelling of the question.
 	selection: string;
@@ -311,9 +320,9 @@ export type QueryRun =
 	  };
 
 // Run one composed question: parse it, compile it, read D1 and shape the rows.
-// Shared by GET /v1/query and the Discord bot's /ask command, so both answer a
-// selection from one statement. Who may run it, and how often, is the
-// caller's to decide before this.
+// The one place a selection becomes a statement, so every surface that
+// answers a question answers it the same. Who may run it, and how often, is
+// the caller's to decide before this.
 export async function runQuery(
 	db: QueryableD1,
 	params: URLSearchParams,
@@ -547,8 +556,8 @@ export function askOutcomeFields(outcome: AskOutcome): Record<string, unknown> {
 }
 
 // The checks on a question that need no model call, cheapest refusal first:
-// the off switch, the answer cache, the limits (askLimits). Shared by
-// POST /v1/query/ask and the Discord bot's /ask command.
+// the off switch, the answer cache, the limits (askLimits). Every surface
+// that takes a question runs them before translateAsk.
 //
 // The answer cache (ask-cache.ts) is read after the off switch and before the
 // limits. A hit makes no model call, so it is not charged and a spent limit

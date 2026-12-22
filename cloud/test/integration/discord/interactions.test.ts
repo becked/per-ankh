@@ -21,13 +21,14 @@ import {
 import { ASK_DISABLED_KEY, ASK_TOOL_NAME } from "../../../src/query/ask";
 import { ASK_CACHE_KEY_ROOT } from "../../../src/query/ask-cache";
 import { QUESTIONS_BY_SOURCE_SQL } from "../../../src/query/ask-usage";
+import { bytesToHex } from "../../../src/util";
 import { seedAiUsage } from "../../helpers/ai-usage";
 import { expectErrorCode } from "../../helpers/assertions";
 import { makeUser, type TestUser } from "../../helpers/builders";
 import { pollUntil } from "../../helpers/poll";
 import { postMultipart, request } from "../../helpers/requests";
 import { buildUploadFormData } from "../../helpers/save-blob";
-import { withVar } from "../../helpers/vars";
+import { setVars, withVar } from "../../helpers/vars";
 
 const GUILD_ID = "5200000000000000001";
 const APPLICATION_ID = "5200000000000000002";
@@ -35,17 +36,9 @@ const APPLICATION_ID = "5200000000000000002";
 const SITE = "https://site.test";
 const EPHEMERAL = 64;
 
-type Vars = Record<string, string | undefined>;
-const vars = env as unknown as Vars;
-const savedVars: Vars = {};
-
+let restoreVars: () => void;
 let privateKey: CryptoKey;
 let alice: TestUser;
-
-const hex = (bytes: ArrayBuffer): string =>
-	[...new Uint8Array(bytes)]
-		.map((b) => b.toString(16).padStart(2, "0"))
-		.join("");
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
@@ -56,18 +49,14 @@ beforeAll(async () => {
 		"verify",
 	])) as CryptoKeyPair;
 	privateKey = pair.privateKey;
-	const publicKey = hex(
-		(await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer,
-	);
-	for (const [name, value] of [
-		["DISCORD_PUBLIC_KEY", publicKey],
-		["DISCORD_GUILD_ID", GUILD_ID],
-		["DISCORD_CLIENT_ID", APPLICATION_ID],
-		["FRONTEND_ORIGIN", SITE],
-	]) {
-		savedVars[name] = vars[name];
-		vars[name] = value;
-	}
+	restoreVars = setVars({
+		DISCORD_PUBLIC_KEY: bytesToHex(
+			(await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer,
+		),
+		DISCORD_GUILD_ID: GUILD_ID,
+		DISCORD_CLIENT_ID: APPLICATION_ID,
+		FRONTEND_ORIGIN: SITE,
+	});
 
 	// Alice claims seat 0 of a public game: Egypt, beside Rome on seat 1
 	// (test/helpers/save-blob.ts). So a question grouped by nation has two
@@ -81,12 +70,7 @@ beforeAll(async () => {
 	expect(res.status).toBe(201);
 });
 
-afterAll(() => {
-	for (const [name, value] of Object.entries(savedVars)) {
-		if (value === undefined) delete vars[name];
-		else vars[name] = value;
-	}
-});
+afterAll(() => restoreVars());
 
 // ---------- The model ----------
 
@@ -234,7 +218,7 @@ async function post(
 async function signed(interaction: unknown): Promise<Response> {
 	const body = JSON.stringify(interaction);
 	const timestamp = String(Math.floor(Date.now() / 1000));
-	const signature = hex(
+	const signature = bytesToHex(
 		await crypto.subtle.sign(
 			"Ed25519",
 			privateKey,
@@ -349,6 +333,11 @@ describe("the signature", () => {
 	it("refuses a request with no signature headers", async () => {
 		const res = await post(JSON.stringify({ type: 1 }), {});
 		await expectErrorCode(res, { status: 401, code: "INVALID_SIGNATURE" });
+	});
+
+	it("refuses a body over the size cap, before the signature check", async () => {
+		const res = await post("x".repeat(100_000), {});
+		await expectErrorCode(res, { status: 413, code: "BODY_TOO_LARGE" });
 	});
 
 	it("is off when the public key is not set", async () => {

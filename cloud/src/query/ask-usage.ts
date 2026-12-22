@@ -9,14 +9,12 @@
 // the replies reported.
 
 import { ASK_MAX_ATTEMPTS, ASK_MAX_OUTPUT_TOKENS } from "./ask";
-import type { AiUsage } from "../ai-usage";
+import { sinceWindowStart, type AiUsage, type UsageWindow } from "../ai-usage";
 
-function questionsBySourceSql(
-	start: "start of month" | "start of day",
-): string {
+function questionsBySourceSql(window: UsageWindow): string {
 	return `SELECT source, COUNT(*) AS questions
 FROM ai_usage
-WHERE feature = 'ask' AND created_at >= datetime('now', '${start}')
+WHERE feature = 'ask' AND ${sinceWindowStart(window)}
 GROUP BY source
 ORDER BY source`;
 }
@@ -25,9 +23,9 @@ ORDER BY source`;
 // SQL strings, as USAGE_SINCE_SQL is (cloud/src/ai-usage.ts), because
 // `./per-ankh admin ask status` runs them through wrangler. No limit or
 // budget reads the column: a question counts the same wherever it was asked.
-export const QUESTIONS_BY_SOURCE_SQL: Record<"month" | "day", string> = {
-	month: questionsBySourceSql("start of month"),
-	day: questionsBySourceSql("start of day"),
+export const QUESTIONS_BY_SOURCE_SQL: Record<UsageWindow, string> = {
+	month: questionsBySourceSql("month"),
+	day: questionsBySourceSql("day"),
 };
 
 export interface QuestionSourceRow {

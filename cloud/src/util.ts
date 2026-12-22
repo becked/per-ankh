@@ -163,6 +163,21 @@ export function errorResponse(
 	return jsonResponse(body, status, cors);
 }
 
+// A request's body, or null when it is larger than `maxBytes`. The cap is
+// checked against the declared Content-Length before the read and against the
+// bytes read after it, because a chunked request carries no Content-Length.
+// handleCspReport makes the same two checks.
+export async function readBodyCapped(
+	request: Request,
+	maxBytes: number,
+): Promise<ArrayBuffer | null> {
+	if (Number(request.headers.get("Content-Length") ?? "0") > maxBytes) {
+		return null;
+	}
+	const bytes = await request.arrayBuffer();
+	return bytes.byteLength > maxBytes ? null : bytes;
+}
+
 // Parse + validate a JSON request body against a Valibot schema, returning a
 // discriminated union the caller can branch on. Available to any JSON
 // endpoint.
@@ -171,10 +186,7 @@ export function errorResponse(
 // in modern browsers, but an explicit Content-Type check rejects form-encoded
 // submissions that could otherwise reach a JSON endpoint with a non-empty body.
 //
-// `maxBytes` caps the body. It is checked against the declared Content-Length
-// before the read and against the bytes read after it, because a chunked
-// request carries no Content-Length. handleCspReport makes the same two
-// checks.
+// `maxBytes` caps the body (readBodyCapped).
 export async function parseJsonBody<T>(
 	request: Request,
 	schema: v.GenericSchema<unknown, T>,
@@ -203,19 +215,13 @@ export async function parseJsonBody<T>(
 			"BODY_TOO_LARGE",
 		),
 	};
-	if (
-		maxBytes != null &&
-		Number(request.headers.get("Content-Length") ?? "0") > maxBytes
-	) {
-		return tooLarge;
-	}
 	let parsed: unknown;
 	try {
 		if (maxBytes == null) {
 			parsed = await request.json();
 		} else {
-			const bytes = await request.arrayBuffer();
-			if (bytes.byteLength > maxBytes) return tooLarge;
+			const bytes = await readBodyCapped(request, maxBytes);
+			if (!bytes) return tooLarge;
 			parsed = JSON.parse(new TextDecoder().decode(bytes));
 		}
 	} catch {
@@ -526,9 +532,14 @@ export async function decompressWithLimit(
 export async function sha256Hex(
 	buffer: ArrayBuffer | ArrayBufferView,
 ): Promise<string> {
-	const digest = await crypto.subtle.digest("SHA-256", buffer);
-	const bytes = new Uint8Array(digest);
+	return bytesToHex(await crypto.subtle.digest("SHA-256", buffer));
+}
+
+// Some bytes as lowercase hex.
+export function bytesToHex(buffer: ArrayBuffer): string {
 	let hex = "";
-	for (const b of bytes) hex += b.toString(16).padStart(2, "0");
+	for (const b of new Uint8Array(buffer)) {
+		hex += b.toString(16).padStart(2, "0");
+	}
 	return hex;
 }

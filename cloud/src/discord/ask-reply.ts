@@ -7,6 +7,7 @@
 // the top rows, and a link to the full table on Explore. Labels and number
 // formats are the Explore table's own (src/lib/query/value-labels.ts).
 
+import { escapeLineStart } from "../../../src/lib/guides/markdown";
 import { NO_ROWS_MESSAGE } from "../../../src/lib/query/copy";
 import {
 	formatMeasure,
@@ -51,8 +52,14 @@ export function textMessage(
 
 // Text from a question or a save, with the characters Discord reads as
 // formatting, a link or a mention escaped.
+//
+// The inline set is Discord's own, because its dialect is not the CommonMark
+// the guide export writes (INLINE_SPECIAL, src/lib/guides/markdown.ts): `<`
+// opens a mention and `||` a spoiler. The markers Discord reads at the start
+// of a line, such as a list item's, are CommonMark's, so that half is the
+// guide export's.
 export function escapeMarkdown(value: string): string {
-	return value.replace(/[\\*_~`|[\]<>#]/g, "\\$&");
+	return escapeLineStart(value.replace(/[\\*_~`|[\]<>#]/g, "\\$&"));
 }
 
 // An answer's rows as the chart and the text fallback print them. A row's
