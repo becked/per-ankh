@@ -944,8 +944,8 @@ const ROUTES: RouteSpec[] = [
 		handler: (r, e) => handleRebuildRatings(r, e),
 	},
 
-	// Site-admin: the Health tab's 5xx and refused-download counts
-	// (admin-health.ts). Same 404-to-everyone-else gate.
+	// Site-admin: the Health tab's 5xx and refused-download counts, and the
+	// latest 5xx failures (admin-health.ts). Same 404-to-everyone-else gate.
 	{
 		method: "GET",
 		match: { kind: "path", path: "/v1/admin/health" },

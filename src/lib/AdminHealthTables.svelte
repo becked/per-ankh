@@ -24,9 +24,9 @@
 		>
 			<p class="mb-3 text-xs text-tan">
 				Responses with a 5xx status, by route, status and error code, with the
-				latest request IDs. Search Workers Logs for a request ID to see the
-				exception. A row with no error code is an exception no handler caught,
-				or a response from before error codes were recorded.
+				latest request IDs. Search Workers Logs for a request ID to see its log
+				lines. A row with no error code is an exception no handler caught, or a
+				response from before error codes were recorded.
 			</p>
 			{#if health.server_errors.length === 0}
 				<div class="py-6 text-center text-sm text-gray-400">

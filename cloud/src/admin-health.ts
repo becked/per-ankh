@@ -1,7 +1,8 @@
-// GET /v1/admin/health: the admin Health tab (issue #461). Two failure counts
+// GET /v1/admin/health: the admin Health tab (issue #461). Two failure reads
 // that otherwise take a hand-run query against prod: 5xx responses by route,
 // from `security_events`, and refused downloads by game or challenge, from
-// `events`. Each is counted over the last 24 hours and the last 7 days.
+// `events`. Each is counted over the last 24 hours and the last 7 days, and
+// each 5xx row also lists its latest failures.
 
 import { isSiteAdmin, type AdminAuthEnv } from "./admin";
 import type { EventsEnv, QueryableD1 } from "./d1";
@@ -34,11 +35,10 @@ interface ServerErrorRow {
 }
 
 // 5xx responses by route, status and error code, each with its latest
-// failures. A failure's request_id finds its log lines, which carry the
-// exception. Filtered on status rather than on `reason = 'server_error'`: a
-// route-scoped reason takes precedence over the status reasons
-// (resolveSecurityEvent), so a 5xx on the dev-login route is recorded under
-// `dev_login_probe`.
+// failures. A failure's request_id finds its log lines. Filtered on status
+// rather than on `reason = 'server_error'`: a route-scoped reason takes
+// precedence over the status reasons (resolveSecurityEvent), so a 5xx on the
+// dev-login route is recorded under `dev_login_probe`.
 //
 // `ts` is the tee's `toISOString()`, so the cutoffs are written the same way
 // and compare as text. Through the raw binding, outside instrumentD1, so this
