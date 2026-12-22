@@ -28,9 +28,8 @@ binding = "ASSETS"
 # inherit the prod route and attach per-ankh.app to the staging worker.
 # main / compatibility_date / [assets] are inherited from the top level.
 #
-# Build for staging with the staging env vars (the staging deploy command
-# does this): VITE_API_URL=https://api-staging.per-ankh.app/v1
-#             VITE_PUBLIC_ORIGIN=https://staging.per-ankh.app
+# Build for staging with the staging env vars, which the staging deploy command
+# sets: `frontendBuildEnv` in scripts/lib/environments.ts.
 # ─────────────────────────────────────────────────────────────────────────────
 [env.staging]
 routes = [{ pattern = "staging.per-ankh.app", custom_domain = true }]

@@ -27,7 +27,6 @@
 // That is the honest outcome — refusing the delete would leave both the row and
 // the image in place, which is worse.
 
-import { getEnv, type CloudEnv } from "../lib/environments";
 import {
 	purgeCachedUrls,
 	type PurgeChunkResult,
@@ -35,13 +34,7 @@ import {
 import { screenshotPublicUrls } from "../../src/lib/screenshots/public-urls";
 import { guideImagePublicUrls } from "../../src/lib/guides/public-urls";
 import { info, warn } from "../lib/format";
-import { getTarget } from "./wrangler";
-
-// Per-target facts, resolved the way wrangler.ts resolves its own: the local
-// .wrangler state simulates prod, so `local` reads the prod entry.
-function cloudEnv(): CloudEnv {
-	return getEnv(getTarget() === "staging" ? "staging" : "prod");
-}
+import { cloudEnv } from "./wrangler";
 
 // Both cached URLs of every one of these object keys, through the same
 // builders the Worker uses — so the CLI purges the addresses production

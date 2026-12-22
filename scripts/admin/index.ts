@@ -12,6 +12,7 @@ import * as channels from "./commands/channels";
 import * as games from "./commands/games";
 import * as events from "./commands/events";
 import * as onlineIds from "./commands/online-ids";
+import * as guildCheck from "./commands/guild-check";
 import * as security from "./commands/security";
 import * as tournament from "./commands/tournament";
 import * as cache from "./commands/cache";
@@ -50,6 +51,10 @@ function printHelp(): void {
 			"                                   their stats bundles. Locked on a tournament",
 			"                                   save or an open-challenge run.",
 			"  events [--type T] [--user U] [--limit N]               Audit log",
+			"  guild-check                      Count users who are not members of the",
+			"                                   Old World Discord (the sign-in gate's",
+			"                                   server). Counts only. Needs",
+			"                                   DISCORD_BOT_TOKEN exported.",
 			"",
 			"Seat attribution (user_online_ids — which account a seat belongs to):",
 			"  online-ids check [--kind K]      Flag links that credit seats to the wrong",
@@ -102,6 +107,9 @@ function printHelp(): void {
 			"                                   links.",
 			"",
 			"Security:",
+			"  sign-out <user_id>               End every session a user has; their account",
+			"                                   and games stay, and their next sign-in is",
+			"                                   checked",
 			"  nuke-user <user_id> [reason]     Delete user, their games, guides, and R2 blobs",
 			"",
 			"Tournaments:",
@@ -222,6 +230,8 @@ export async function main(argv: string[]): Promise<void> {
 			return events.run(subArgs, opts);
 		case "online-ids":
 			return onlineIds.run(subArgs, opts);
+		case "guild-check":
+			return guildCheck.run(subArgs, opts);
 		case "reparse-all":
 			return reparse.run(subArgs, opts);
 		case "reindex-all":
@@ -230,6 +240,8 @@ export async function main(argv: string[]): Promise<void> {
 			return duelEventTitles.run(subArgs, opts);
 		case "saves":
 			return saves.run(subArgs, opts);
+		case "sign-out":
+			return security.runSignOut(subArgs, opts);
 		case "nuke-user":
 			return security.runNukeUser(subArgs, opts);
 		case "tournament":

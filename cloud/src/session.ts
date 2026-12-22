@@ -35,8 +35,12 @@ export interface SessionData {
 
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
-function sessionKey(token: string): string {
-	return `session:${token}`;
+// Exported, with sessionKey, so code outside this module that reads or writes
+// a session in KV builds the key the same way.
+export const SESSION_KEY_PREFIX = "session:";
+
+export function sessionKey(token: string): string {
+	return `${SESSION_KEY_PREFIX}${token}`;
 }
 
 export async function createSession(

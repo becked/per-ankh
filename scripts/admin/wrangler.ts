@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { getEnv } from "../lib/environments";
+import { getEnv, type CloudEnv } from "../lib/environments";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CLOUD_DIR = resolve(REPO_ROOT, "cloud");
@@ -48,15 +48,19 @@ function targetFlags(): string[] {
 	}
 }
 
-// D1 database_name / R2 bucket_name for the current target, from the shared
-// environment table. The local .wrangler state simulates prod, so `local`
-// resolves to the prod names.
+// The shared environment table's entry for the current target. The local
+// .wrangler state simulates prod, so `local` resolves to the prod entry.
+export function cloudEnv(): CloudEnv {
+	return getEnv(target === "staging" ? "staging" : "prod");
+}
+
+// D1 database_name / R2 bucket_name for the current target.
 function dbName(): string {
-	return getEnv(target === "staging" ? "staging" : "prod").dbName;
+	return cloudEnv().dbName;
 }
 
 function r2Bucket(): string {
-	return getEnv(target === "staging" ? "staging" : "prod").r2Bucket;
+	return cloudEnv().r2Bucket;
 }
 
 // `./per-ankh dev` serves the Worker here (scripts/per-ankh.ts). Wrangler
@@ -71,7 +75,7 @@ const LOCAL_API_BASE = "http://localhost:8787/v1";
 // reaches D1 and R2 through wrangler, which needs no origin.
 export function apiBase(): string {
 	if (target === "local") return LOCAL_API_BASE;
-	return getEnv(target === "staging" ? "staging" : "prod").apiBase;
+	return cloudEnv().apiBase;
 }
 
 // The screenshots bucket (issue #289) — a second bucket, so every R2 call below
@@ -80,7 +84,7 @@ export function apiBase(): string {
 // those keys are served from lives in purge.ts, with the URL building that
 // needs it.
 export function screenshotBucketName(): string {
-	return getEnv(target === "staging" ? "staging" : "prod").screenshotBucket;
+	return cloudEnv().screenshotBucket;
 }
 
 interface SpawnResult {
@@ -95,7 +99,13 @@ function runWrangler(args: string[]): Promise<SpawnResult> {
 			cwd: CLOUD_DIR,
 			stdio: ["ignore", "pipe", "pipe"],
 			shell: false,
-			env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+			env: {
+				...process.env,
+				WRANGLER_SEND_METRICS: "false",
+				// Wrangler copies its output to a log file it keeps for 30 days, and
+				// listing `session:` keys outputs live session tokens.
+				WRANGLER_WRITE_LOGS: "false",
+			},
 		});
 		let stdout = "";
 		let stderr = "";
@@ -268,35 +278,74 @@ export async function kvList(prefix: string): Promise<KvKey[]> {
 	return JSON.parse(extractJson(stdout)) as KvKey[];
 }
 
-// Cloudflare's bulk endpoint caps a single request at 10k keys.
-const KV_BULK_LIMIT = 10_000;
-
-// Delete many keys. `wrangler kv bulk delete` takes a JSON file of key names,
-// so each chunk is staged in a temp file and cleaned up after.
-export async function kvBulkDelete(keys: string[]): Promise<void> {
-	for (let i = 0; i < keys.length; i += KV_BULK_LIMIT) {
-		const chunk = keys.slice(i, i + KV_BULK_LIMIT);
-		const file = join(tmpdir(), `per-ankh-kv-delete-${process.pid}-${i}.json`);
-		await writeFile(file, JSON.stringify(chunk), "utf8");
+// Run one `wrangler kv bulk <verb>` per chunk of keys and return each chunk's
+// stdout. The bulk commands take a JSON file of key names, so each chunk is
+// staged in a temp file and cleaned up after. Owner-only, because a `session:`
+// key name is a live session token.
+async function kvBulk(
+	verb: "get" | "delete",
+	keys: string[],
+	chunkSize: number,
+	extraArgs: string[] = [],
+): Promise<string[]> {
+	const outputs: string[] = [];
+	for (let i = 0; i < keys.length; i += chunkSize) {
+		const chunk = keys.slice(i, i + chunkSize);
+		const file = join(tmpdir(), `per-ankh-kv-${verb}-${process.pid}-${i}.json`);
+		await writeFile(file, JSON.stringify(chunk), {
+			encoding: "utf8",
+			mode: 0o600,
+		});
 		try {
 			const { stdout, stderr, code } = await runWrangler([
 				"kv",
 				"bulk",
-				"delete",
+				verb,
 				file,
 				...kvFlags(),
-				// Skip wrangler's own prompt — the command already confirmed.
-				"--force",
+				...extraArgs,
 			]);
 			if (code !== 0) {
 				throw new Error(
-					`wrangler kv bulk delete failed (exit ${code}):\n${stderr.trim() || stdout.trim()}`,
+					`wrangler kv bulk ${verb} failed (exit ${code}):\n${stderr.trim() || stdout.trim()}`,
 				);
 			}
+			outputs.push(stdout);
 		} finally {
 			await rm(file, { force: true });
 		}
 	}
+	return outputs;
+}
+
+// Cloudflare's bulk delete endpoint caps a single request at 10k keys.
+const KV_BULK_DELETE_LIMIT = 10_000;
+
+export async function kvBulkDelete(keys: string[]): Promise<void> {
+	// --force skips wrangler's own prompt — the command already confirmed.
+	await kvBulk("delete", keys, KV_BULK_DELETE_LIMIT, ["--force"]);
+}
+
+// Cloudflare's bulk get endpoint caps a single request at 100 keys, and
+// wrangler sends whatever it is given as one request.
+const KV_BULK_GET_LIMIT = 100;
+
+// Read many keys' values. A key that expired since it was listed is left out.
+export async function kvBulkGet(keys: string[]): Promise<Map<string, string>> {
+	const values = new Map<string, string>();
+	for (const stdout of await kvBulk("get", keys, KV_BULK_GET_LIMIT)) {
+		// Wrangler prints the API's `{ key: value }` for a remote namespace and
+		// `{ key: { value } }` for a local one.
+		const parsed = JSON.parse(extractJson(stdout)) as Record<
+			string,
+			string | { value: string | null } | null
+		>;
+		for (const [key, entry] of Object.entries(parsed)) {
+			const value = typeof entry === "string" ? entry : entry?.value;
+			if (value != null) values.set(key, value);
+		}
+	}
+	return values;
 }
 
 // Fetch one object into a local file. `destPath` must be absolute — wrangler

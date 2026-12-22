@@ -28,16 +28,24 @@ const REPO_ROOT = resolve(
 const CLOUD_DIR = resolve(REPO_ROOT, "cloud");
 
 // Required secrets on the Worker (per environment — wrangler secrets are not
-// shared between the top level and named envs). If any are missing, OAuth
-// breaks and every login 500s. Keep this list in sync with the actual
-// wrangler.toml comments naming required secrets.
+// shared between the top level and named envs). Keep this list in sync with
+// the actual wrangler.toml comments naming required secrets.
+// Without DISCORD_CLIENT_SECRET, OAuth breaks and every login 500s.
 // CLOUDFLARE_PURGE_TOKEN joins it with issue #289's readers: screenshot
 // objects are public and edge-cached with no Worker in the image path, so
 // purge-by-URL is the only invalidation there is. Missing, a deleted or hidden
 // screenshot keeps being served for up to the 30-day Edge TTL — which has no
 // other symptom, so a missing staging secret is worth catching here rather
 // than in a log line nobody is reading.
-const REQUIRED_SECRETS = ["DISCORD_CLIENT_SECRET", "CLOUDFLARE_PURGE_TOKEN"];
+// DISCORD_BOT_TOKEN joins it with issue #486's sign-in gate. The guild id is
+// committed in both [vars] blocks, so the token alone decides whether the gate
+// is on. A Worker without it signs in anyone who completes Discord OAuth, and
+// nothing else reports that.
+const REQUIRED_SECRETS = [
+	"DISCORD_CLIENT_SECRET",
+	"CLOUDFLARE_PURGE_TOKEN",
+	"DISCORD_BOT_TOKEN",
+];
 
 interface SecretEntry {
 	name: string;

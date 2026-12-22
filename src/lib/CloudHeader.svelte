@@ -20,6 +20,7 @@
 	import AboutModal from "$lib/AboutModal.svelte";
 	import DiscordLoginButton from "$lib/DiscordLoginButton.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
+	import Wordmark from "$lib/ui/Wordmark.svelte";
 	import { cloudApi, type UserMe } from "$lib/api-cloud";
 	import { forgetSignInHint } from "$lib/auth/sign-in-hint.svelte";
 	import {
@@ -205,15 +206,7 @@
 		served to signed-in and signed-out viewers alike. Other links in the
 		header take a signed-in user to their own profile.
 	-->
-	<a
-		href={resolve("/")}
-		class="flex-shrink-0 cursor-pointer transition-opacity hover:opacity-80"
-		aria-label="Per Ankh — home"
-	>
-		<div class="border-b-2 border-orange pb-1 text-3xl font-bold text-gray-200">
-			𓉑 Per Ankh
-		</div>
-	</a>
+	<Wordmark />
 
 	<!--
 		The navigation bar: the main pages, one click from every page. It takes

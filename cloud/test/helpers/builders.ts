@@ -12,6 +12,7 @@
 
 import { env } from "cloudflare:test";
 import { nanoid } from "nanoid";
+import { sessionKey } from "../../src/session";
 import type {
 	MatchRow,
 	RoundRow,
@@ -87,7 +88,7 @@ export async function makeUser(opts?: {
 
 	const sessionToken = nanoid(32);
 	await env.SESSIONS_KV.put(
-		`session:${sessionToken}`,
+		sessionKey(sessionToken),
 		JSON.stringify({ user_id: userId, discord_username: discordUsername }),
 		{ expirationTtl: SESSION_TTL_SECONDS },
 	);
