@@ -23,10 +23,14 @@
 	import { nowMs } from "$lib/stores/now.svelte";
 	import { clockFaceIs12Hour } from "$lib/stores/clock-face.svelte";
 	import { clockZone } from "$lib/stores/zone-preference.svelte";
+	import {
+		matchSlotAvatarUrl,
+		matchSlotDisplayName,
+	} from "$lib/tournament/match-occupant";
+	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import { liveAndUpcoming } from "$lib/tournament/schedule";
 	import type { SlotMaps } from "$lib/tournament/slot-identity";
 	import { formatScheduledInZone } from "$lib/utils/formatting";
-	import MatchNamesLine from "./MatchNamesLine.svelte";
 
 	let { matches, slots }: { matches: TournamentMatch[]; slots: SlotMaps } =
 		$props();
@@ -64,6 +68,10 @@
 	// translate and the exact instant is what they came for.
 	const zone = $derived(clockZone());
 	const use12Hour = $derived(clockFaceIs12Hour());
+
+	function side(m: TournamentMatch, s: "a" | "b"): string {
+		return matchSlotDisplayName(m, s, slots.labels) ?? "TBD";
+	}
 </script>
 
 {#if rows.length > 0}
@@ -74,7 +82,19 @@
 	<ul class="flex flex-col gap-1 pl-[22px]">
 		{#each rows as { np, live } (np.match.match_id + ":" + np.partNumber)}
 			<li class="text-[11px]">
-				<MatchNamesLine match={np.match} {slots} unnamed="TBD" />
+				<div class="flex items-center gap-1">
+					<PlayerAvatar
+						avatarUrl={matchSlotAvatarUrl(np.match, "a", slots.avatars)}
+						size={14}
+					/>
+					<span class="min-w-0 truncate text-tan">{side(np.match, "a")}</span>
+					<span class="shrink-0 text-gray-400">v</span>
+					<PlayerAvatar
+						avatarUrl={matchSlotAvatarUrl(np.match, "b", slots.avatars)}
+						size={14}
+					/>
+					<span class="min-w-0 truncate text-tan">{side(np.match, "b")}</span>
+				</div>
 				<!-- LIVE leads the time line rather than the names line, where it used
 				     to sit. There it was one more item in a flex row, so it moved the
 				     avatars and names every time it appeared — at hydration, and again

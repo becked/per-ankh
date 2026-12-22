@@ -9,11 +9,9 @@
 	// them.
 	//
 	// The insets answer the two questions a visitor has about a running event:
-	// who is winning, and when is the next game. Through the Swiss the first is
-	// the standings; from the championship on it is the latest bracket results,
-	// because the Swiss ranking stops changing at the transition. Both are
-	// read-only previews — nothing in them is separately clickable, which is
-	// what lets the whole tile be one link to the tournament.
+	// who is winning, and when is the next game. Both are read-only previews —
+	// nothing in them is separately clickable, which is what lets the whole tile
+	// be one link to the tournament.
 	import { resolve } from "$app/paths";
 	import type {
 		BracketResponse,
@@ -21,10 +19,10 @@
 		TournamentDetail,
 		TournamentMatch,
 	} from "$lib/api-cloud";
+	import { rankChampionship } from "$lib/tournament/championship-progress";
 	import { buildSlotMaps } from "$lib/tournament/slot-identity";
 	import Panel from "$lib/ui/Panel.svelte";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
-	import TournamentResultsInset from "./TournamentResultsInset.svelte";
 	import TournamentStandingsInset from "./TournamentStandingsInset.svelte";
 	import TournamentUpcomingInset from "./TournamentUpcomingInset.svelte";
 
@@ -49,21 +47,23 @@
 		resolve("/tournaments/[slug]", { slug: tournament.slug }),
 	);
 
-	// combined_qualifier_ranking is present once the tournament is past setup;
-	// during setup there is no ranking to show and the inset says so.
+	// From the championship on, the ranking is the bracket's: the Swiss one stops
+	// changing at the transition. combined_qualifier_ranking is present once the
+	// tournament is past setup; during setup there is no ranking to show and the
+	// inset says so.
+	const inChampionship = $derived(
+		tournament.status === "championship" || tournament.status === "complete",
+	);
 	const leaders = $derived(
-		(standings.combined_qualifier_ranking ?? []).slice(0, STANDINGS_ROWS),
+		(inChampionship
+			? rankChampionship(bracket)
+			: (standings.combined_qualifier_ranking ?? [])
+		).slice(0, STANDINGS_ROWS),
 	);
 
 	// The standings list the Swiss slots only. A pending championship match's
 	// sides are championship slots, which only the bracket names.
 	const slots = $derived(buildSlotMaps(standings, bracket));
-
-	// The championship phase and after, when the results inset replaces the
-	// standings one.
-	const showResults = $derived(
-		tournament.status === "championship" || tournament.status === "complete",
-	);
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- href is a resolve() result; not traceable through the local var -->
@@ -102,20 +102,13 @@
 		     sitting across the boundary after that — so a content-sized box grew
 		     and shrank on its own. 102px is two Upcoming rows exactly: `p-2` (16)
 		     + the label (15 + `mb-1`) + two two-line rows (31.5 each) + their
-		     `gap-1`. Results' two rows are the same shape and fill it the same way.
-		     Standings' three rows sit inside the same box with room over, and
-		     `overflow-hidden` is the partner to the fixed height — nothing can
+		     `gap-1`. Standings' three rows sit inside the same box with room over,
+		     and `overflow-hidden` is the partner to the fixed height — nothing can
 		     spill past it if a time string wraps at the narrowest column. -->
 		<div class="mt-auto grid gap-2 sm:grid-cols-2">
-			{#if showResults}
-				<PanelInset label="Results" overArt class="h-[102px] overflow-hidden">
-					<TournamentResultsInset {bracket} {slots} />
-				</PanelInset>
-			{:else}
-				<PanelInset label="Standings" overArt class="h-[102px] overflow-hidden">
-					<TournamentStandingsInset rows={leaders} />
-				</PanelInset>
-			{/if}
+			<PanelInset label="Standings" overArt class="h-[102px] overflow-hidden">
+				<TournamentStandingsInset rows={leaders} />
+			</PanelInset>
 			<PanelInset label="Upcoming" overArt class="h-[102px] overflow-hidden">
 				<TournamentUpcomingInset {matches} {slots} />
 			</PanelInset>
