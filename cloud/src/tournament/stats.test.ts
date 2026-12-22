@@ -11,11 +11,11 @@ import {
 	type PickSummary,
 } from "./stats";
 
-// Minimal MatchRow — computeCasterLeaderboard only reads `parts` (via
-// parseParts), so the rest is dummy scaffolding to satisfy the type.
-function mkMatch(parts: MatchPart[]): MatchRow {
+// Minimal MatchRow — computeCasterLeaderboard only reads `match_id` and `parts`
+// (via parseParts), so the rest is dummy scaffolding to satisfy the type.
+function mkMatch(parts: MatchPart[], matchId = "m"): MatchRow {
 	return {
-		match_id: "m",
+		match_id: matchId,
 		round_id: "r",
 		slot_a_id: "sa",
 		slot_b_id: "sb",
@@ -43,11 +43,17 @@ function mkMatch(parts: MatchPart[]): MatchRow {
 	};
 }
 
+// The leaderboard counts a sitting once its start is at or before NOW, so the
+// default start sits before it.
+const NOW = Date.parse("2026-07-10T12:00:00Z");
+const PAST = "2026-07-08T18:00:00Z";
+
 function part(
 	id: string,
 	casters: Array<{ user_id: string | null; name: string | null }>,
+	scheduled_at: string | null = PAST,
 ): MatchPart {
-	return { id, scheduled_at: null, casters, streams: [] };
+	return { id, scheduled_at, casters, streams: [] };
 }
 
 describe("computeCasterLeaderboard", () => {
@@ -59,7 +65,7 @@ describe("computeCasterLeaderboard", () => {
 			]),
 			mkMatch([part("p1", [{ user_id: "u1", name: "alcaras" }])]),
 		];
-		const board = computeCasterLeaderboard(matches, new Map());
+		const board = computeCasterLeaderboard(matches, new Map(), NOW);
 		expect(board).toHaveLength(1);
 		expect(board[0].user_id).toBe("u1");
 		expect(board[0].appearances).toBe(3);
@@ -81,7 +87,7 @@ describe("computeCasterLeaderboard", () => {
 				]),
 			]),
 		];
-		const board = computeCasterLeaderboard(matches, new Map());
+		const board = computeCasterLeaderboard(matches, new Map(), NOW);
 		const linked = board.find((c) => c.user_id === "u1");
 		const guest = board.find((c) => c.user_id === null);
 		expect(linked?.appearances).toBe(2);
@@ -111,6 +117,7 @@ describe("computeCasterLeaderboard", () => {
 				]),
 			],
 			identities,
+			NOW,
 		);
 		const linked = board.find((c) => c.user_id === "u1");
 		const guest = board.find((c) => c.user_id === null);
@@ -136,7 +143,7 @@ describe("computeCasterLeaderboard", () => {
 				part("p1", [{ user_id: null, name: "Alpha" }]),
 			]),
 		];
-		const board = computeCasterLeaderboard(matches, new Map());
+		const board = computeCasterLeaderboard(matches, new Map(), NOW);
 		expect(board.map((c) => c.display_name)).toEqual([
 			"Charlie", // 2
 			"Alpha", // 1 (A < B)
@@ -146,7 +153,51 @@ describe("computeCasterLeaderboard", () => {
 
 	it("returns an empty list when no match has casters", () => {
 		const matches = [mkMatch([]), mkMatch([part("p1", [])])];
-		expect(computeCasterLeaderboard(matches, new Map())).toEqual([]);
+		expect(computeCasterLeaderboard(matches, new Map(), NOW)).toEqual([]);
+	});
+
+	it("counts only sittings that start at or before now", () => {
+		const caster = { user_id: "u1", name: "alcaras" };
+		const matches = [
+			mkMatch([
+				part("p1", [caster], PAST),
+				// Starting exactly now counts.
+				part("p2", [caster], new Date(NOW).toISOString()),
+				// Still ahead: a booking, not a cast.
+				part("p3", [caster], "2026-07-11T18:00:00Z"),
+				// No time: not a cast either.
+				part("p4", [caster], null),
+			]),
+			// A caster whose only sitting is ahead has no row at all.
+			mkMatch([
+				part("p1", [{ user_id: "u2", name: "later" }], "2026-08-01T00:00:00Z"),
+			]),
+		];
+		const board = computeCasterLeaderboard(matches, new Map(), NOW);
+		expect(board).toHaveLength(1);
+		expect(board[0].user_id).toBe("u1");
+		expect(board[0].appearances).toBe(2);
+	});
+
+	it("lists each caster's casts oldest first, with the match they belong to", () => {
+		const caster = { user_id: null, name: "GuestCaster" };
+		const matches = [
+			mkMatch([part("p1", [caster], "2026-07-09T20:00:00Z")], "m-late"),
+			mkMatch(
+				[
+					part("p1", [caster], "2026-07-01T20:00:00Z"),
+					part("p2", [caster], "2026-07-05T20:00:00Z"),
+				],
+				"m-early",
+			),
+		];
+		const [row] = computeCasterLeaderboard(matches, new Map(), NOW);
+		expect(row.casts).toEqual([
+			{ match_id: "m-early", scheduled_at: "2026-07-01T20:00:00Z" },
+			{ match_id: "m-early", scheduled_at: "2026-07-05T20:00:00Z" },
+			{ match_id: "m-late", scheduled_at: "2026-07-09T20:00:00Z" },
+		]);
+		expect(row.appearances).toBe(row.casts.length);
 	});
 });
 

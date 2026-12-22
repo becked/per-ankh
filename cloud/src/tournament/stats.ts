@@ -8,6 +8,12 @@
 import { parseParts, type MatchPart, type MatchRow } from "./data";
 import { resolvedOccupant, type UserIdentity } from "./public";
 
+// One counted appearance: the match, and the instant its sitting started.
+export interface CasterCast {
+	match_id: string;
+	scheduled_at: string;
+}
+
 // One row of the caster leaderboard: how many part-appearances a caster racked
 // up across the tournament, with identity resolved for linked users.
 export interface CasterLeaderboardEntry {
@@ -21,11 +27,17 @@ export interface CasterLeaderboardEntry {
 	// Avatar of the linked user, or null for free-text casters.
 	avatar_url: string | null;
 	appearances: number;
+	// Every counted appearance, oldest first: `appearances` is its length. The
+	// stats page's casts-by-week chart plots these.
+	casts: CasterCast[];
 }
 
 // Tally caster appearances across every part of every match. Each part a caster
 // appears on counts once (a match cast across several sittings counts each
-// sitting). Grouping is by user_id when the caster is a linked user, else by the
+// sitting), and only once its scheduled start is at or before `now`: a sitting
+// still ahead is a booking rather than a cast. One with no time is not counted
+// even on a completed match, because it has no week on the casts-by-week chart.
+// Grouping is by user_id when the caster is a linked user, else by the
 // free-text name — so the same person split across linked and unlinked entries
 // (or a renamed unclaimed occupant) can appear twice; an accepted edge that
 // mirrors the slot identity model. Identity enrichment reuses the batch map
@@ -34,16 +46,22 @@ export interface CasterLeaderboardEntry {
 export function computeCasterLeaderboard(
 	matches: MatchRow[],
 	identityByUserId: Map<string, UserIdentity>,
+	// Epoch ms; sittings that start after it are not counted.
+	now: number,
 	// Parts parsed once by the caller (shared with loadUserIdentitiesForMatches).
 	// Omitted → parsed here (unit tests).
 	partsByMatchId?: Map<string, MatchPart[]>,
 ): CasterLeaderboardEntry[] {
 	const byKey = new Map<
 		string,
-		{ user_id: string | null; name: string | null; appearances: number }
+		{ user_id: string | null; name: string | null; casts: CasterCast[] }
 	>();
 	for (const m of matches) {
 		for (const part of partsByMatchId?.get(m.match_id) ?? parseParts(m)) {
+			if (part.scheduled_at == null) continue;
+			// Negated so an unparseable instant (NaN) is skipped too.
+			if (!(Date.parse(part.scheduled_at) <= now)) continue;
+			const cast = { match_id: m.match_id, scheduled_at: part.scheduled_at };
 			for (const caster of part.casters) {
 				// parseParts drops casters with neither user_id nor name, so the else
 				// branch's name is always present.
@@ -53,12 +71,12 @@ export function computeCasterLeaderboard(
 						: `name:${caster.name}`;
 				const existing = byKey.get(key);
 				if (existing) {
-					existing.appearances += 1;
+					existing.casts.push(cast);
 				} else {
 					byKey.set(key, {
 						user_id: caster.user_id,
 						name: caster.name,
-						appearances: 1,
+						casts: [cast],
 					});
 				}
 			}
@@ -72,7 +90,10 @@ export function computeCasterLeaderboard(
 			name: c.name,
 			display_name: identity?.display_name ?? c.name,
 			avatar_url: identity?.avatar_url ?? null,
-			appearances: c.appearances,
+			appearances: c.casts.length,
+			casts: c.casts.sort(
+				(a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at),
+			),
 		};
 	});
 	// Most-active first; a stable label tiebreak keeps equal-appearance casters

@@ -221,3 +221,16 @@ export function matchupLabel(
 	const b = match.slot_b_id === null ? byeText : sideLabel("b");
 	return `${a} v ${b}`;
 }
+
+// The "A v B" for a surface that prints a matchup by name, such as the matches
+// calendar: each side's display name by matchSlotDisplayName's snapshot-vs-live
+// rule, "—" for a side with no name.
+export function matchupDisplayLabel(
+	match: MatchDisplayNameLike,
+	liveBySlotId: Record<string, string | null | undefined>,
+): string {
+	return matchupLabel(
+		match,
+		(side) => matchSlotDisplayName(match, side, liveBySlotId) ?? "—",
+	);
+}

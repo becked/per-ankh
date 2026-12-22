@@ -6,7 +6,7 @@
 	// family + per-nation picks), Families fielded (keep rate against the
 	// pool's chance level), Yields (per-turn curves), Game length (turn-count
 	// distribution), Records (the biggest numbers on each yield) and Casters
-	// (caster leaderboard) — spanning both stats
+	// (caster leaderboard + casts by week) — spanning both stats
 	// subsystems: Plane A tournament-native (standings + casters) and Plane B1
 	// (the ChartBundle pointed at the tournament's games). Renders the charts
 	// directly (no chart registry) through the shared ChartContainer, reusing the
@@ -53,6 +53,7 @@
 	} from "$lib/stats/charts/wonders";
 	import {
 		AVATAR_LABEL_SIZE,
+		casterCastsByWeekOption,
 		casterLeaderboardOption,
 		playerPicksOption,
 		standingsOption,
@@ -481,7 +482,7 @@
 			/>
 		</Tabs.Content>
 
-		<!-- Casters — caster leaderboard (Plane A) -->
+		<!-- Casters — caster leaderboard over casts by week (Plane A) -->
 		<Tabs.Content value="casters">
 			<section class="mb-8">
 				<h2 class="mb-3 text-base font-bold text-tan">Caster leaderboard</h2>
@@ -490,6 +491,28 @@
 						option={casterLeaderboardOption(casters, casterAvatars)}
 						height={barChartHeight(casters.length)}
 						title="Caster leaderboard"
+					/>
+				{:else}
+					<p class="p-8 text-center italic text-tan opacity-60">
+						No casters recorded yet.
+					</p>
+				{/if}
+			</section>
+
+			<section class="mb-8">
+				<h2 class="mb-3 text-base font-bold text-tan">Casts by week</h2>
+				{#if casters.length > 0}
+					<ChartContainer
+						option={casterCastsByWeekOption(
+							casters,
+							casterAvatars,
+							data.matches,
+							slotMaps.labels,
+							clock.zone,
+							Date.now(),
+						)}
+						height={barChartHeight(casters.length)}
+						title="Casts by week"
 					/>
 				{:else}
 					<p class="p-8 text-center italic text-tan opacity-60">

@@ -3471,16 +3471,26 @@ export interface StandingsResponse {
 	combined_qualifier_ranking?: CombinedQualifier[];
 }
 
+// One counted appearance on the caster leaderboard: the match, and the instant
+// its sitting started (ISO-8601 UTC, at or before the time of the request).
+export interface CasterCast {
+	match_id: string;
+	scheduled_at: string;
+}
+
 // One row of the caster leaderboard (GET /v1/tournaments/:id/stats). user_id is
 // set when the caster is a linked Per-Ankh user (else null, a free-text caster);
 // display_name is the rendered label (linked user's current name, else `name`),
-// avatar_url null for free-text casters.
+// avatar_url null for free-text casters. Only sittings that have started count,
+// so a caster with nothing but bookings has no row. `casts` lists the counted
+// sittings oldest first, and `appearances` is its length.
 export interface CasterLeaderboardEntry {
 	user_id: string | null;
 	name: string | null;
 	display_name: string | null;
 	avatar_url: string | null;
 	appearances: number;
+	casts: CasterCast[];
 }
 
 // One nation a participant has fielded across the tournament, with their record
