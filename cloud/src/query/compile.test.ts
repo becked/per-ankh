@@ -462,8 +462,7 @@ describe("duel opponent", () => {
 
 	it("reads the seat-owner fragment once, however many joins read it", () => {
 		// A WITH clause rather than a derived table per join: two derived
-		// tables are two materializations, which timed half again as slow
-		// (SEAT_OWNERS_CTE_SQL, catalog.ts).
+		// tables are two materializations (SEAT_OWNERS_CTE_SQL, catalog.ts).
 		const sql = flat(
 			compile(
 				"source=player_summaries&measure=matches&dim=player,duel_opponent",

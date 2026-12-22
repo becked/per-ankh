@@ -288,16 +288,12 @@ export function compileQuery(
 	//
 	// Dropped rather than labelled, which is the opposite of what a value
 	// dimension's NULL gets, because the row is not an answer. Every
-	// unresolved seat shares the one NULL key, so SQL collects all of them
-	// into a single group: over the 2026-11-10 snapshot, under the per-upload
-	// rule SEAT_OWNERS_SQL replaced, that is one row holding 702 of the 2,051
-	// seats the `seats` measure counts, 116 distinct in-save names, 346 AI
-	// seats and 356 human ones together. Under the
-	// default `value DESC` it leads a player ranking at 702 against 227 for
-	// the top account, and it names nobody. It is also the only player-facing
-	// surface that would show it — the played-games board joins credited seats
-	// to accounts (stats/handlers.ts), so an unresolved seat produces no row
-	// there either.
+	// unresolved seat shares the one NULL key, so SQL collects all of them, AI
+	// seats and human ones together, into a single group. Under the default
+	// `value DESC` it leads a player ranking, and it names nobody. It is also
+	// the only player-facing surface that would show it — the played-games
+	// board joins credited seats to accounts (stats/handlers.ts), so an
+	// unresolved seat produces no row there either.
 	//
 	// What this costs: a Player grouping no longer sums to the seat total, and
 	// nothing in the response says how many seats were left out.

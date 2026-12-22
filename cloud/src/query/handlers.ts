@@ -202,8 +202,8 @@ function logSelectionShape(selection: QuerySelection): void {
 //
 // It still takes a longer edge TTL than a question does. A question's answer
 // moves whenever a game is uploaded; this moves only on a deploy, when a
-// tournament's first match is reported, or when an account's first public game
-// lands.
+// tournament's first match is reported, or when an account gains its first seat
+// (SEAT_OWNERS_SQL, online-ids.ts).
 //
 // A failed roster read serves the columns with an empty one rather than a 500,
 // and the two fail independently: the builder's other fifteen pickers and every

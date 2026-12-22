@@ -52,7 +52,7 @@
 	} = $props();
 
 	// The columns the table draws, each with what every one of its cells needs.
-	// `key` columns carry the identity dimension's user_id and slug for the
+	// `key` columns carry an identity dimension's user_id and slug for the
 	// profile link and are never a column of their own.
 	//
 	// The vocabulary is resolved here rather than in the cell: resolving a

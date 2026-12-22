@@ -90,13 +90,8 @@ export const PLAYER_USER_ID_SQL = "own.user_id";
 // both identity joins below read it. A selection naming `player` and
 // `duel_opponent` reads the fragment twice, once per seat, and two derived
 // tables are two materializations, where SQLite materializes a CTE read twice
-// once. Timed on a synthetic corpus at production scale (1,380 uploads, 3,463
-// seats), median of 25 runs on SQLite 3.51: win rate grouped by duel opponent
-// took 34.9ms with the fragment as two derived tables and 21.8ms with it here,
-// and the selection with the widest gap, wins by player against one opponent,
-// took 58.7ms against 17.2ms. Seats grouped by player, which reads the fragment
-// once, took 16.2ms against 16.9ms, so every selection that asks who sat in a
-// seat takes the WITH.
+// once. A selection that reads the fragment once costs about the same either
+// way, so every selection that asks who sat in a seat takes the WITH.
 export const SEAT_OWNERS_CTE_SQL = `seat_owners AS (${SEAT_OWNERS_SQL})`;
 
 // The joins PLAYER_USER_ID_SQL needs, added only when a selection names an
