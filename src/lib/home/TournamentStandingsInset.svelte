@@ -1,19 +1,25 @@
 <script lang="ts">
 	// The featured tournament's leaders, as an inset of the home hero panel.
 	//
-	// Reads `combined_qualifier_ranking` rather than the per-division standings:
-	// it spans both divisions in seeding-cascade order, and the divisions' own
-	// names ("The New World (Americas)", "The Old World (Europe, Africa, Asia,
-	// Oceania)") are far too long to head two columns in half a hero tile.
+	// The rows are the Swiss ranking until the championship, then the bracket's
+	// (rankChampionship). The Swiss one is `combined_qualifier_ranking` rather
+	// than the per-division standings: it spans both divisions in
+	// seeding-cascade order, and the divisions' own names ("The New World
+	// (Americas)", "The Old World (Europe, Africa, Asia, Oceania)") are far too
+	// long to head two columns in half a hero tile.
 	//
-	// The accepted cost is that a CombinedQualifier carries no user_id and no
-	// slug, so these rows can't be profile links the way the standings table's
-	// are. The panel links to the tournament instead — which is where a reader
-	// following a name wants to end up from here anyway.
+	// The rows aren't profile links the way the standings table's are, because
+	// the whole tile is one link to the tournament and a link can't contain
+	// another.
 	import type { CombinedQualifier } from "$lib/api-cloud";
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 
-	let { rows }: { rows: CombinedQualifier[] } = $props();
+	type StandingsRow = Pick<
+		CombinedQualifier,
+		"slot_id" | "rank" | "display_name" | "avatar_url" | "wins" | "losses"
+	>;
+
+	let { rows }: { rows: StandingsRow[] } = $props();
 </script>
 
 {#if rows.length > 0}

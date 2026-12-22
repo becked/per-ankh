@@ -1,9 +1,8 @@
 <script lang="ts">
 	// The recessed box inside a Panel: the step below the panel's `surface`
 	// that a list or a preview sits in, so a panel reads as a tray with things
-	// on it rather than one flat box. The home page's insets are all this one —
-	// the featured tile's standings and schedule, the stats lists, the tools
-	// links.
+	// on it rather than one flat box. The home page's insets all use this one,
+	// such as the featured tile's Upcoming.
 	//
 	// The label is the inset's own heading — `h3`, under the panel's `h2` — and
 	// it is optional: an inset that is its panel's only child is already named

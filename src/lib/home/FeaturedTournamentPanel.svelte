@@ -19,6 +19,7 @@
 		TournamentDetail,
 		TournamentMatch,
 	} from "$lib/api-cloud";
+	import { rankChampionship } from "$lib/tournament/championship-progress";
 	import { buildSlotMaps } from "$lib/tournament/slot-identity";
 	import Panel from "$lib/ui/Panel.svelte";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
@@ -46,10 +47,18 @@
 		resolve("/tournaments/[slug]", { slug: tournament.slug }),
 	);
 
-	// combined_qualifier_ranking is present once the tournament is past setup;
-	// during setup there is no ranking to show and the inset says so.
+	// From the championship on, the ranking is the bracket's: the Swiss one stops
+	// changing at the transition. combined_qualifier_ranking is present once the
+	// tournament is past setup; during setup there is no ranking to show and the
+	// inset says so.
+	const inChampionship = $derived(
+		tournament.status === "championship" || tournament.status === "complete",
+	);
 	const leaders = $derived(
-		(standings.combined_qualifier_ranking ?? []).slice(0, STANDINGS_ROWS),
+		(inChampionship
+			? rankChampionship(bracket)
+			: (standings.combined_qualifier_ranking ?? [])
+		).slice(0, STANDINGS_ROWS),
 	);
 
 	// The standings list the Swiss slots only. A pending championship match's
