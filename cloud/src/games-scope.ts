@@ -30,7 +30,9 @@
 // leave challenge runs out (`git grep -n 'noChallengeRunsSql('` finds them).
 //
 // A seat's turn-order position (turnOrderPositionSql) is here for that same
-// reason: more than one surface groups a seat by it.
+// reason: more than one surface groups a seat by it. So is the set of matches
+// played apart (REMOTE_XML_GAME_IDS_SQL), remoteGameModeSql settled per match
+// rather than per upload.
 //
 // The uploader's seat, at the foot of the file, is here for that same reason,
 // and is a projection rather than a predicate: readers in both trees take it
@@ -311,6 +313,23 @@ export function noChallengeRunsSql(alias?: string): string {
 	return `${column} NOT IN (${CHALLENGE_GAME_IDS_SQL})`;
 }
 
+// The matches played apart, by xml_game_id: those where any public upload
+// records a remote mode (remoteGameModeSql).
+//
+// A match and not an upload, because each upload records the mode its own
+// client ran in, and two uploads of one match can disagree. The played-games
+// board met seven such matches, every one a local mode against a remote one,
+// and settles them the same way: a match somebody played over the network is a
+// network match however the other seat sat down at it (stats/handlers.ts). The
+// board computes it inside its own window, so it does not read this yet.
+//
+// Public, non-challenge uploads only, which is the corpus Explore runs over.
+// `git grep -n 'REMOTE_XML_GAME_IDS_SQL'` finds the readers.
+export const REMOTE_XML_GAME_IDS_SQL = `SELECT DISTINCT rg.xml_game_id FROM games rg
+	 WHERE rg.is_public = 1
+	   AND ${noChallengeRunsSql("rg")}
+	   AND ${remoteGameModeSql("rg")}`;
+
 // Returns the SQL fragment to append after the global corpus's base clause
 // (begins with " AND " when non-empty, else ""). No binds — every fragment is
 // constant SQL.
@@ -411,10 +430,12 @@ export function periodCutoff(
 // column. status='complete' matches resolveTournamentCorpus (which imports
 // this), so a tournament sweep and that tournament's stats bundle act on the
 // same set of saves.
-// What makes a match one of them, interpolated into the three statements below
-// so the roster and the two predicates cannot disagree about which matches
-// count.
-const PLAYED_MATCH_SQL = `m.game_id IS NOT NULL AND m.status = 'complete'`;
+// What makes a match one of them, interpolated into every statement that reads
+// played matches so they cannot disagree about which ones count.
+// `git grep -n 'PLAYED_MATCH_SQL'` finds them. Exported so a seat mapping
+// (SEAT_OWNERS_SQL, online-ids.ts) comes from the same matches a tournament
+// filter selects.
+export const PLAYED_MATCH_SQL = `m.game_id IS NOT NULL AND m.status = 'complete'`;
 
 export const TOURNAMENT_GAME_IDS_SQL = `SELECT DISTINCT m.game_id FROM tournament_matches m
 	 JOIN tournament_rounds r ON r.round_id = m.round_id

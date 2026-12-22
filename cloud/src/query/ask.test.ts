@@ -153,6 +153,27 @@ describe("checkAnswer", () => {
 		]);
 	});
 
+	it("resolves a duel opponent's name against the player roster", async () => {
+		// `duel_opponent` reads the `player` roster rather than one of duel
+		// players only, so a name resolves whether or not the account has
+		// played a duel.
+		const checked = await checkAnswer(
+			selection({
+				source: "player_summaries",
+				measure: "wins",
+				filters: [
+					{ key: "player", op: "in", values: ["Alexios"] },
+					{ key: "duel_opponent", op: "in", values: ["Alexandra"] },
+				],
+			}),
+			rosters,
+		);
+		expect(checked.ok && checked.value.filters).toEqual([
+			{ key: "player", op: "in", values: ["user-alexios-00000000"] },
+			{ key: "duel_opponent", op: "in", values: ["user-alexandra-000000"] },
+		]);
+	});
+
 	it("refuses an enum value outside its list", async () => {
 		const checked = await checkAnswer(
 			selection({

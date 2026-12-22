@@ -5,10 +5,14 @@ import {
 	serializeCatalog,
 	sourceByKey,
 	type QuerySource,
+	type Reach,
 } from "./catalog";
 
 // The catalog is the allowlist, so what is guarded here is the properties that
 // make it one — not the contents, which are curated and expected to grow.
+
+// The reaches that need a seat in scope.
+const SEAT_REACHES = new Set<Reach>(["player", "identity", "opponent"]);
 
 describe("the catalog's shape", () => {
 	it("keys every source uniquely", () => {
@@ -51,15 +55,11 @@ describe("the catalog's shape", () => {
 
 			it("only reaches a seat where it has a player_index", () => {
 				const seatish = [
-					...source.dimensions.filter(
-						(d) => d.reach === "player" || d.reach === "identity",
-					),
+					...source.dimensions.filter((d) => SEAT_REACHES.has(d.reach)),
 					...source.measures.filter(
 						(m) => m.reach === "player" || m.unit === "seat",
 					),
-					...source.filters.filter(
-						(f) => f.reach === "player" || f.reach === "identity",
-					),
+					...source.filters.filter((f) => SEAT_REACHES.has(f.reach)),
 				];
 				if (!source.joinsPlayer) expect(seatish).toEqual([]);
 			});
@@ -129,10 +129,15 @@ describe("the serialized catalog", () => {
 		expect(wire.limits.max_rows).toBeGreaterThan(wire.limits.default_rows);
 	});
 
-	it("declares the identity dimension's extra columns", () => {
+	it("declares the identity dimensions' extra columns", () => {
 		const seats = wire.sources.find((s) => s.key === "player_summaries");
 		const player = seats?.dimensions.find((d) => d.key === "player");
 		expect(player?.key_columns).toEqual(["player_id", "player_slug"]);
+		const opponent = seats?.dimensions.find((d) => d.key === "duel_opponent");
+		expect(opponent?.key_columns).toEqual([
+			"duel_opponent_id",
+			"duel_opponent_slug",
+		]);
 	});
 
 	it("carries the rosters it was handed", () => {
@@ -213,16 +218,19 @@ describe("reachability", () => {
 		expect(seats.filters.map((f) => f.key)).toContain("tournament");
 	});
 
-	it("offers the player filter exactly where a seat can be named", () => {
-		// It compiles to PLAYER_USER_ID_SQL, which needs `ps` in scope. A
-		// source with no player_index cannot put it there, so the filter has to
-		// follow the same reachability rule the dimension does rather than
-		// being offered everywhere the dimension's label is.
-		for (const source of SOURCES) {
-			const hasDimension = source.dimensions.some((d) => d.key === "player");
-			const hasFilter = source.filters.some((f) => f.key === "player");
-			expect(hasFilter, source.key).toBe(hasDimension);
-			expect(hasFilter, source.key).toBe(source.joinsPlayer);
+	it("offers the player and duel opponent filters exactly where a seat can be named", () => {
+		// Both compile to an owner joined on `ps.player_index`, which needs
+		// `ps` in scope. A source with no player_index cannot put it there, so
+		// each filter has to follow the same reachability rule its dimension
+		// does rather than being offered everywhere the dimension's label is.
+		// `duel_opponent` is offered on the same sources as `player`.
+		for (const key of ["player", "duel_opponent"]) {
+			for (const source of SOURCES) {
+				const hasDimension = source.dimensions.some((d) => d.key === key);
+				const hasFilter = source.filters.some((f) => f.key === key);
+				expect(hasFilter, `${source.key}.${key}`).toBe(hasDimension);
+				expect(hasFilter, `${source.key}.${key}`).toBe(source.joinsPlayer);
+			}
 		}
 	});
 });

@@ -1679,13 +1679,15 @@ const ROUTES: RouteSpec[] = [
 	// question may be composed from; /v1/query runs one. Two routes rather than
 	// one payload because the builder needs the vocabulary before it can
 	// compose anything, and the vocabulary changes only when this Worker is
-	// deployed, a tournament's first match is reported or an account's first
-	// public game lands, where an answer changes whenever a game is uploaded.
+	// deployed, a tournament's first match is reported or an account gains its
+	// first seat (SEAT_OWNERS_SQL, online-ids.ts), where an answer changes
+	// whenever a game is uploaded.
 	//
 	// The catalog is public and sessionless — the columns are constant data and
 	// the rosters it reads from D1 are the same bytes for every caller — and on
 	// the same per-IP budget a question spends (`AD_HOC_QUERY_PER_HOUR`),
-	// because each roster is a scan, and the one over `users` is expensive.
+	// because each roster is a scan: PLAYER_ROSTER_SQL, for example, reads the
+	// seat-owner fragment, which scans every public seat.
 	{
 		method: "GET",
 		match: { kind: "path", path: "/v1/query/catalog" },

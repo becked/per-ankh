@@ -26,9 +26,11 @@
 
 import { noChallengeRunsSql } from "../games-scope";
 import {
+	DUEL_OPPONENT_JOIN_SQL,
 	IDENTITY_JOIN_SQL,
 	ONE_UPLOAD_PER_MATCH_SQL,
 	SEAT_KEY_SQL,
+	SEAT_OWNERS_CTE_SQL,
 	TOURNAMENT_GAME_IDS_SQL,
 	TOURNAMENT_PHASE_GAME_IDS_SQL,
 	compositionGameIdsSql,
@@ -37,6 +39,7 @@ import {
 	measureByKey,
 	type CatalogMeasure,
 	type QuerySource,
+	type Reach,
 	type ValueType,
 } from "./catalog";
 import type { QueryFilter, QuerySelection } from "./select";
@@ -235,16 +238,22 @@ export function compileQuery(
 
 	let needsPlayer = measure.reach === "player" || measure.unit === "seat";
 	let needsIdentity = false;
+	let needsOpponent = false;
+	// What an entry's reach brings into scope. The opponent's join compares
+	// against the seat's own owner, so it brings the owner's join in too.
+	const noteReach = (reach: Reach): void => {
+		if (reach === "player" || reach === "identity" || reach === "opponent") {
+			needsPlayer = true;
+		}
+		if (reach === "identity" || reach === "opponent") needsIdentity = true;
+		if (reach === "opponent") needsOpponent = true;
+	};
 
 	selection.dimensions.forEach((key, i) => {
 		const dim = dimensionByKey(source, key);
 		if (!dim) throw new Error(`unknown dimension ${key}`);
-		if (dim.reach === "player") needsPlayer = true;
-		if (dim.reach === "identity") {
-			needsPlayer = true;
-			needsIdentity = true;
-			identityGroupings.push(dim.sql);
-		}
+		noteReach(dim.reach);
+		if (dim.type === "identity") identityGroupings.push(dim.sql);
 
 		const alias = `d${i}`;
 		selectParts.push(`${dim.labelSql ?? dim.sql} AS ${alias}`);
@@ -279,18 +288,19 @@ export function compileQuery(
 	//
 	// Dropped rather than labelled, which is the opposite of what a value
 	// dimension's NULL gets, because the row is not an answer. Every
-	// unresolved seat shares the one NULL key, so SQL collects all of them
-	// into a single group: over the 2026-11-10 snapshot that is one row
-	// holding 702 of the 2,051 seats the `seats` measure counts, 116 distinct
-	// in-save names, 346 AI seats and 356 human ones together. Under the
-	// default `value DESC` it leads a player ranking at 702 against 227 for
-	// the top account, and it names nobody. It is also the only player-facing
-	// surface that would show it — the played-games board joins credited seats
-	// to accounts (stats/handlers.ts), so an unresolved seat produces no row
-	// there either.
+	// unresolved seat shares the one NULL key, so SQL collects all of them, AI
+	// seats and human ones together, into a single group. Under the default
+	// `value DESC` it leads a player ranking, and it names nobody. It is also
+	// the only player-facing surface that would show it — the played-games
+	// board joins credited seats to accounts (stats/handlers.ts), so an
+	// unresolved seat produces no row there either.
 	//
 	// What this costs: a Player grouping no longer sums to the seat total, and
 	// nothing in the response says how many seats were left out.
+	//
+	// `duel_opponent` is grouped the same way, for the same reason: every seat
+	// outside a duel shares its NULL key, and so does every duel seat whose
+	// other seat has no owner.
 	//
 	// The grouping is what needs the predicate. A `player` filter is IN/NOT IN
 	// over user_ids, and NULL satisfies neither.
@@ -311,11 +321,7 @@ export function compileQuery(
 
 	for (const filter of selection.filters) {
 		const spec = filterByKey(source, filter.key);
-		if (spec?.reach === "player") needsPlayer = true;
-		if (spec?.reach === "identity") {
-			needsPlayer = true;
-			needsIdentity = true;
-		}
+		if (spec) noteReach(spec.reach);
 		whereParts.push(compileFilter(source, filter, binds));
 	}
 
@@ -339,10 +345,13 @@ export function compileQuery(
 			   AND ps.player_index = ${source.alias}.player_index`,
 		);
 	}
-	// Added only when something in the selection asks who a seat belongs to —
-	// two left joins and a correlated NOT EXISTS are not worth paying for on a
-	// question that never mentions a player.
+	// Added only when something in the selection asks who a seat belongs to.
+	// The seat-owner fragment reads every public seat and the online-id links
+	// to resolve one owner per seat, which is not worth paying for on a
+	// question that never mentions a player. The opponent's join comes after
+	// the owner's, which it compares against.
 	if (needsIdentity) joins.push(IDENTITY_JOIN_SQL);
+	if (needsOpponent) joins.push(DUEL_OPPONENT_JOIN_SQL);
 
 	const from =
 		source.key === "games"
@@ -371,6 +380,7 @@ export function compileQuery(
 	binds.push(selection.limit);
 
 	const sql = [
+		needsIdentity ? `WITH ${SEAT_OWNERS_CTE_SQL}` : "",
 		`SELECT ${selectParts.join(", ")}`,
 		from,
 		...joins,

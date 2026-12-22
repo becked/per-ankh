@@ -131,7 +131,7 @@ export function vocabularyFor(
  * row is not only a gap in the record.
  *
  * An identity dimension has no such row — the Worker drops the seats that
- * resolve to no account (PLAYER_USER_ID_SQL, cloud/src/query/catalog.ts) — so
+ * resolve to no account (compileQuery, cloud/src/query/compile.ts) — so
  * `nullLabel` is only ever reached for a value column.
  *
  * Takes the vocabulary already resolved rather than the name of one, because

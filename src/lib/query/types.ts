@@ -36,7 +36,7 @@ export interface CatalogDimension {
 	// ($lib/query/vocabularies). Absent — or naming one with no roster — means
 	// the filter takes a typed token.
 	vocabulary?: string;
-	// On the identity dimension: the extra column keys its result rows carry,
+	// On an identity dimension: the extra column keys its result rows carry,
 	// which is what lets the table link a row to a profile.
 	key_columns?: string[];
 }
@@ -96,7 +96,7 @@ export interface QueryCatalog {
 export interface ResultColumn {
 	key: string;
 	label: string;
-	// `key` columns are the identity dimension's user_id and slug: carried for
+	// `key` columns are an identity dimension's user_id and slug: carried for
 	// the profile link, never rendered as a column of their own.
 	role: "dimension" | "measure" | "key";
 	type: ValueType | "number";
