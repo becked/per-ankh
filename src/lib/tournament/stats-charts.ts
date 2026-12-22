@@ -241,7 +241,7 @@ function dayLabel(key: string): string {
 }
 
 // Casts by date — one row per caster and one marker on each day they cast,
-// from the first day anyone shown cast through today. The rows are the
+// from the first day anyone cast through today. The rows are the
 // leaderboard's, in its order, with its avatar labels and colors, so the two
 // charts read row for row. Days are read on the page's UTC/local clock (a
 // 23:00 UTC cast is the next day for a viewer east of UTC), and `now` decides

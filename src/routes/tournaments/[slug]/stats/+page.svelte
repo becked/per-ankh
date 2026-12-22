@@ -6,7 +6,7 @@
 	// family + per-nation picks), Families fielded (keep rate against the
 	// pool's chance level), Yields (per-turn curves), Game length (turn-count
 	// distribution), Records (the biggest numbers on each yield) and Casters
-	// (casts by date + caster leaderboard) — spanning both stats
+	// (caster leaderboard + casts by date) — spanning both stats
 	// subsystems: Plane A tournament-native (standings + casters) and Plane B1
 	// (the ChartBundle pointed at the tournament's games). Renders the charts
 	// directly (no chart registry) through the shared ChartContainer, reusing the
@@ -30,7 +30,6 @@
 	import { MATCH_STATUS_LABEL } from "$lib/tournament/parts";
 	import { buildSlotMaps } from "$lib/tournament/slot-identity";
 	import { getZoneClock } from "$lib/tournament/zone-context.svelte";
-	import Checkbox from "$lib/ui/Checkbox.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
 	import LeaderArchetypesPanel from "$lib/stats/LeaderArchetypesPanel.svelte";
 	import FamilyKeepsPanel from "$lib/stats/FamilyKeepsPanel.svelte";
@@ -81,14 +80,6 @@
 		).filter((r) => r.wins + r.losses >= 1),
 	);
 	const casters = $derived(data.competition.caster_leaderboard);
-	// Both caster charts show the six most active by default; the checkbox opens
-	// them to everyone. The leaderboard arrives sorted, so the six are its first
-	// rows and keep the colors they have in the full list.
-	const TOP_CASTERS = 6;
-	let topCastersOnly = $state(true);
-	const shownCasters = $derived(
-		topCastersOnly ? casters.slice(0, TOP_CASTERS) : casters,
-	);
 	const playerPicks = $derived(data.competition.player_picks);
 
 	// Match list — the shared match table pointed at the layout's match load
@@ -187,9 +178,6 @@
 		trackAvatars(playerPicks, (imgs) => (playerPicksAvatars = imgs)),
 	);
 	$effect(() => trackAvatars(casters, (imgs) => (casterAvatars = imgs)));
-	const shownCasterAvatars = $derived(
-		casterAvatars?.slice(0, shownCasters.length),
-	);
 
 	// The active tab lives in ?category (controlled: value derived from the
 	// URL, change → goto), mirroring the user-stats subtabs (StatsView) so a
@@ -494,29 +482,15 @@
 			/>
 		</Tabs.Content>
 
-		<!-- Casters — casts by date over the caster leaderboard (Plane A). One
-		     checkbox trims both to the top six; it only appears when there are
-		     more than six to trim. -->
+		<!-- Casters — caster leaderboard over casts by date (Plane A) -->
 		<Tabs.Content value="casters">
-			{#if casters.length > TOP_CASTERS}
-				<div class="mb-3">
-					<Checkbox bind:checked={topCastersOnly} label="Top {TOP_CASTERS}" />
-				</div>
-			{/if}
 			<section class="mb-8">
-				<h2 class="mb-3 text-base font-bold text-tan">Casts by date</h2>
-				{#if shownCasters.length > 0}
+				<h2 class="mb-3 text-base font-bold text-tan">Caster leaderboard</h2>
+				{#if casters.length > 0}
 					<ChartContainer
-						option={casterCastsByDayOption(
-							shownCasters,
-							shownCasterAvatars,
-							data.matches,
-							slotMaps.labels,
-							clock.zone,
-							Date.now(),
-						)}
-						height={barChartHeight(shownCasters.length)}
-						title="Casts by date"
+						option={casterLeaderboardOption(casters, casterAvatars)}
+						height={barChartHeight(casters.length)}
+						title="Caster leaderboard"
 					/>
 				{:else}
 					<p class="p-8 text-center italic text-tan opacity-60">
@@ -526,12 +500,19 @@
 			</section>
 
 			<section class="mb-8">
-				<h2 class="mb-3 text-base font-bold text-tan">Caster leaderboard</h2>
-				{#if shownCasters.length > 0}
+				<h2 class="mb-3 text-base font-bold text-tan">Casts by date</h2>
+				{#if casters.length > 0}
 					<ChartContainer
-						option={casterLeaderboardOption(shownCasters, shownCasterAvatars)}
-						height={barChartHeight(shownCasters.length)}
-						title="Caster leaderboard"
+						option={casterCastsByDayOption(
+							casters,
+							casterAvatars,
+							data.matches,
+							slotMaps.labels,
+							clock.zone,
+							Date.now(),
+						)}
+						height={barChartHeight(casters.length)}
+						title="Casts by date"
 					/>
 				{:else}
 					<p class="p-8 text-center italic text-tan opacity-60">
