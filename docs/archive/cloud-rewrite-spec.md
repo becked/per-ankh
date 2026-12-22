@@ -1118,29 +1118,19 @@ Standard authorization-code OAuth 2.0. Discord is the right primary for Per-Ankh
       ...
     }
 
-12. The avatar hash is stored on the user row in step 14 (URL is constructed
-    at read time).
+12. Worker stores the avatar hash in D1 (URL is constructed at read time).
     Display URL form:
       https://cdn.discordapp.com/avatars/<id>/<avatar>.png         // custom
       https://cdn.discordapp.com/embed/avatars/<(id >> 22) % 6>.png // default
     Storing the hash rather than a fully-formed URL keeps avatars fresh
     across Discord-side changes without re-running OAuth.
 
-13. If DISCORD_GUILD_ID and the DISCORD_BOT_TOKEN secret are both set,
-    Worker checks Old World Discord membership with the bot token:
-      GET https://discord.com/api/guilds/<DISCORD_GUILD_ID>/members/<id>
-        Authorization: Bot <DISCORD_BOT_TOKEN>
-    200 continues. 404 with code 10007 refuses with 403 NOT_GUILD_MEMBER.
-    Any other answer, or a lookup that does not answer, refuses with
-    502 GUILD_CHECK_FAILED. Both refusals come before step 14, so a refused
-    visitor leaves no user row.
-
-14. Creates/updates user in D1 (display_name = global_name ?? username).
-15. Creates session in KV (30-day TTL).
-16. Clears the oauth_pending cookie and returns Set-Cookie: session=...
+13. Creates/updates user in D1 (display_name = global_name ?? username).
+14. Creates session in KV (30-day TTL).
+15. Clears the oauth_pending cookie and returns Set-Cookie: session=...
 ```
 
-The access token is discarded after step 14 — Per-Ankh only needs identity, not ongoing Discord API access. Session lifetime is independent of Discord's token expiry.
+The access token is discarded after step 13 — Per-Ankh only needs identity, not ongoing Discord API access. Session lifetime is independent of Discord's token expiry.
 
 ### Session Management
 
@@ -1173,7 +1163,7 @@ To add Steam, GOG, Epic, or Google OAuth later:
 2. Add corresponding callback endpoints (Steam uses OpenID 2.0; the others use OAuth 2.0)
 3. Account linking: same user can connect multiple providers
 
-The OAuth scope is just `identify email`, so the consent screen lists only username/avatar/banner + email. Sign-in is limited to members of the Old World Discord server when `DISCORD_GUILD_ID` and the `DISCORD_BOT_TOKEN` secret are both set (issue #486). The callback looks the user up with the application's bot token, not the user's grant (`cloud/src/discord-guild.ts`), and refuses a non-member before the upsert. An environment without the token gives an account to anyone who completes Discord OAuth. The callback upserts on `discord_id` (existing users updated, new ones created) with no invite-code or allowlist gate. An `INVITE_CODE` passphrase guarded sign-up before launch and was removed at release; account-creation abuse is now bounded by the per-user/per-IP/global upload rate limits plus Discord's own anti-abuse.
+The OAuth scope is just `identify email` — the Worker requests no Discord guild/server access, so the consent screen lists only username/avatar/banner + email. Sign-up is open: anyone who completes Discord OAuth gets an account. The callback upserts on `discord_id` (existing users updated, new ones created) with no invite-code or allowlist gate. An `INVITE_CODE` passphrase guarded sign-up before launch and was removed at release; account-creation abuse is now bounded by the per-user/per-IP/global upload rate limits plus Discord's own anti-abuse.
 
 ---
 

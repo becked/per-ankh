@@ -20,14 +20,11 @@
 import { err, info, warn } from "../../lib/format";
 import { type CommandOpts, printJson } from "../../lib/cli";
 import { cloudEnv, d1Query } from "../wrangler";
-// cloud/ is a CJS package while scripts/ runs as ESM, so named exports surface
-// only through the default-interop object (as in ./channels.ts).
-import discordGuild from "../../../cloud/src/discord-guild";
-import type {
-	GuildGateConfig,
-	GuildMembership,
+import {
+	lookupGuildMembership,
+	type GuildGateConfig,
+	type GuildMembership,
 } from "../../../cloud/src/discord-guild";
-const { lookupGuildMembership } = discordGuild;
 
 const BOT_TOKEN_ENV = "DISCORD_BOT_TOKEN";
 
