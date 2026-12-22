@@ -1,5 +1,43 @@
 # Changelog
 
+## [2026-12-22-27bb8aa] - 2026-12-22
+
+### Features
+
+- (home) show championship results in place of Swiss standings — [8635d50](https://github.com/becked/per-ankh/commit/8635d50309e749e8257f9f1411fed2e1514e7469)
+- (cloud) record the error code in security_events.meta — [0971b25](https://github.com/becked/per-ankh/commit/0971b25442357f0153bbeb87cb6ee2ffd42f8847)
+- (admin) add a Health tab with 5xx and refused-download counts — [9fde7e9](https://github.com/becked/per-ankh/commit/9fde7e9945c0722c5f2054ce37b8b26e0d4fa478)
+- (admin) list recent failures and their paths on the Health tab — [6179591](https://github.com/becked/per-ankh/commit/61795918b2dea0a64ec9a6aa107db7e6c6ea95d0)
+- (cloud) limit sign-in to members of the Old World Discord — [8ec57fe](https://github.com/becked/per-ankh/commit/8ec57fe3c7992de1967294677b0ae025edadc39c)
+- explain the Old World Discord gate on sign-in — [2742267](https://github.com/becked/per-ankh/commit/274226764d829b3e46b2cc484b0317b855419fd0)
+- (admin) count users who are not Old World Discord members — [b3728a6](https://github.com/becked/per-ankh/commit/b3728a63a694db8681d59d0b484aa146af60e0c1)
+- (prod) require DISCORD_BOT_TOKEN in preflight — [4678ff9](https://github.com/becked/per-ankh/commit/4678ff9d6d3cc36eeb22a075f9f65e2780dd0e78)
+- (auth) link staging's refusal view to the test Discord server — [28c906c](https://github.com/becked/per-ankh/commit/28c906c5a9ddd7d3580bc4486619f50ef3f937d5)
+- (admin) add sign-out to end a user's sessions — [20cb387](https://github.com/becked/per-ankh/commit/20cb3876ca57e242f2f07dd0410efa156546946e)
+
+### Fixes
+
+- (home) address the first fit review — [40b368a](https://github.com/becked/per-ankh/commit/40b368a94ed81c7256ed3da2e8875563a3db09f7)
+- (home) rank championship players in the Standings inset — [be6d424](https://github.com/becked/per-ankh/commit/be6d424c88783b10988ee0434ae04662721cc177)
+- (charts) escape save-derived text in the last three raw tooltips — [e46e75b](https://github.com/becked/per-ankh/commit/e46e75bd4629432a52748ac3617b2da07204e93a)
+- (admin) address the first fit review — [5c6b0ed](https://github.com/becked/per-ankh/commit/5c6b0ed323fc1e1e7784775b18754797790ea3b3)
+- (admin) correct what a request ID finds on the Health tab — [625ad2a](https://github.com/becked/per-ankh/commit/625ad2ad2c69ecec1db8910dd4de354f6b9b32f9)
+- (auth) address the first fit review — [9319388](https://github.com/becked/per-ankh/commit/93193888a882bb9198d15be9b107a7728f30d249)
+- (auth) address the second fit review — [2afab9d](https://github.com/becked/per-ankh/commit/2afab9da9895f310b1cb239c264cfcc6067e6d74)
+- (auth) address the third fit review — [e0cf3d9](https://github.com/becked/per-ankh/commit/e0cf3d94b9eb2dfee8a7253ef335274ec986b65c)
+- (admin) keep session tokens out of wrangler's log files — [2d17a35](https://github.com/becked/per-ankh/commit/2d17a353fee5b3b1549b055a3c0bae1b0cfaa3a8)
+- (auth) address the fourth fit review — [f847d30](https://github.com/becked/per-ankh/commit/f847d30b61139158aad58c96b65adf7f3b8c3fc6)
+- (auth) drop the Discord membership line from the sign-in card — [21ca030](https://github.com/becked/per-ankh/commit/21ca03056f392a2b4cdd2f190f3cc1147bb3d5f1)
+- (auth) address the fifth fit review — [a7d97ac](https://github.com/becked/per-ankh/commit/a7d97ac7d07e1f4728a2354d75c32cd6c4d23e98)
+
+### Other
+
+- (home) name the Results inset's use of the bracket — [1b181a7](https://github.com/becked/per-ankh/commit/1b181a78e4268ddf45fdec9665b4d3c5920f56fa)
+- (home) remove the unused   Results inset — [20f9910](https://github.com/becked/per-ankh/commit/20f9910f9769e799f37e4b9a8b6ce984fef679aa)
+- (home) correct why the Standings inset's rows aren't links — [a0589e9](https://github.com/becked/per-ankh/commit/a0589e989bbdb37f7c8ab84282de12beaa5957fb)
+- (admin) mention the latest failures in the adminHealth comment — [25e82dd](https://github.com/becked/per-ankh/commit/25e82dd573a3108c667981e1508ea257057317e5)
+- (skills) cut fit-loop to three rounds and record its real usage — [43cee80](https://github.com/becked/per-ankh/commit/43cee80970bc1fc550d08a0bd62800bbe24694f5)
+
 ## [2026-12-20-0fed85b] - 2026-12-20
 
 ### Features
