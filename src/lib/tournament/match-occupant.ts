@@ -224,7 +224,7 @@ export function matchupLabel(
 
 // The "A v B" a reader sees for a match: each side's display name by
 // matchSlotDisplayName's snapshot-vs-live rule, "—" for a side with no name.
-// Shared by the matches calendar's chips and the stats page's casts-by-date
+// Shared by the matches calendar's chips and the stats page's casts-by-week
 // tooltip.
 export function matchupDisplayLabel(
 	match: MatchDisplayNameLike,

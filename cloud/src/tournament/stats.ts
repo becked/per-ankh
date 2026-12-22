@@ -28,7 +28,7 @@ export interface CasterLeaderboardEntry {
 	avatar_url: string | null;
 	appearances: number;
 	// Every counted appearance, oldest first: `appearances` is its length. The
-	// stats page's casts-by-date chart plots these.
+	// stats page's casts-by-week chart plots these.
 	casts: CasterCast[];
 }
 

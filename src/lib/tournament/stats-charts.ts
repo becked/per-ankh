@@ -1,7 +1,7 @@
 // Tournament-native (Plane A) chart option builders. These consume the
 // competition response shape (standings + caster leaderboard), not a
 // ChartBundle — no save-content, so they live with the tournament UI code
-// rather than in $lib/stats. All but the casts-by-date scatter are horizontal
+// rather than in $lib/stats. All but the casts-by-week chart are horizontal
 // bar charts; they render through the shared ChartContainer, reusing the chart
 // theme + grid helpers.
 
@@ -222,12 +222,22 @@ export function casterLeaderboardOption(
 	};
 }
 
-// Every calendar day from `first` to `last`, both included, as "YYYY-MM-DD".
-// The keys are already days on the chosen zone's calendar, so stepping them is
+const DAY_MS = 86_400_000;
+
+// The Sunday that opens `day`'s week, matching the matches calendar's columns.
+// Both are "YYYY-MM-DD" keys already on the chosen zone's calendar, so this is
 // plain UTC date arithmetic with no offset or DST shift left to apply.
-function dayKeysBetween(first: string, last: string): string[] {
+function weekKey(day: string): string {
+	const d = new Date(`${day}T00:00:00Z`);
+	return new Date(d.getTime() - d.getUTCDay() * DAY_MS)
+		.toISOString()
+		.slice(0, 10);
+}
+
+// Every week from `first` to `last`, both included, as week keys.
+function weekKeysBetween(first: string, last: string): string[] {
 	const keys: string[] = [];
-	for (let t = Date.parse(`${first}T00:00:00Z`); ; t += 86_400_000) {
+	for (let t = Date.parse(`${first}T00:00:00Z`); ; t += 7 * DAY_MS) {
 		const key = new Date(t).toISOString().slice(0, 10);
 		keys.push(key);
 		if (key >= last) return keys;
@@ -240,15 +250,26 @@ function dayLabel(key: string): string {
 	return formatShortDate(`${key}T00:00:00Z`, "UTC") ?? key;
 }
 
-// Casts by date — one row per caster and one marker on each day they cast,
-// from the first day anyone cast through today. The rows are the
-// leaderboard's, in its order, with its avatar labels and colors, so the two
-// charts read row for row. Days are read on the page's UTC/local clock (a
-// 23:00 UTC cast is the next day for a viewer east of UTC), and `now` decides
-// which day is today. A day with several casts is still one marker; the
-// tooltip lists its matches, each named from `matches` (the layout's full
-// match list) by the same "A v B" the matches calendar shows.
-export function casterCastsByDayOption(
+const HEATMAP_CELL_GAP = 3;
+const HEATMAP_EMPTY_COLOR = toRgba(CHART_THEME.textStyle.color, 0.04);
+
+// The fill for a week with `count` casts. The busiest week on the chart is the
+// full color. One cast keeps enough alpha to stand apart from an empty week.
+function heatmapColor(count: number, max: number): string {
+	if (count === 0) return HEATMAP_EMPTY_COLOR;
+	const share = max > 1 ? (count - 1) / (max - 1) : 1;
+	return toRgba(getSeriesColor(0), 0.3 + 0.7 * share);
+}
+
+// Casts by week — a heatmap with one row per caster and one cell per week, from
+// the first week anyone cast through this one, shaded by the casts in it. The
+// rows are the leaderboard's, in its order and with its avatar labels. They
+// share one color so that a shade means the same count on every row. Days are
+// read on the page's UTC/local clock (a 23:00 UTC cast is the next day for a
+// viewer east of UTC), and `now` decides which week is this one. The tooltip
+// lists the week's casts by day, each match named from `matches` (the layout's
+// full match list) by the same "A v B" the matches calendar shows.
+export function casterCastsByWeekOption(
 	casters: CasterLeaderboardEntry[],
 	avatarImages: (string | undefined)[] | undefined,
 	matches: TournamentMatch[],
@@ -268,28 +289,35 @@ export function casterCastsByDayOption(
 			: versus;
 	};
 
-	// One point per caster per day, its matches in cast order (casts arrive
-	// oldest first).
-	const points: { row: number; day: string; matchIds: string[] }[] = [];
-	casters.forEach((c, row) => {
-		const byDay = new Map<string, string[]>();
+	// Each caster's casts by week, in cast order (casts arrive oldest first).
+	type DatedCast = { day: string; matchId: string };
+	const castsByWeek = casters.map((c) => {
+		const byWeek = new Map<string, DatedCast[]>();
 		for (const cast of c.casts) {
 			const day = scheduledDayKey(cast.scheduled_at, zone);
 			if (day == null) continue;
-			byDay.set(day, [...(byDay.get(day) ?? []), cast.match_id]);
+			const week = weekKey(day);
+			byWeek.set(week, [
+				...(byWeek.get(week) ?? []),
+				{ day, matchId: cast.match_id },
+			]);
 		}
-		for (const [day, matchIds] of byDay) points.push({ row, day, matchIds });
+		return byWeek;
 	});
-	const pointDays = points.map((p) => p.day).sort();
-	const today = zonedDayKey(new Date(now), zone);
+	const castWeeks = castsByWeek.flatMap((byWeek) => [...byWeek.keys()]).sort();
+	const thisWeek = weekKey(zonedDayKey(new Date(now), zone));
 	// The server counts casts up to its own clock, so when the viewer's clock
-	// runs behind it a cast can fall on a day past this one's today. The axis
-	// runs to that day rather than drop the marker.
-	const lastDay = pointDays[pointDays.length - 1] ?? today;
-	const days = dayKeysBetween(
-		pointDays[0] ?? today,
-		lastDay > today ? lastDay : today,
+	// runs behind it a cast can fall in a week past this one. The axis runs to
+	// that week rather than drop the cast.
+	const lastWeek = castWeeks[castWeeks.length - 1] ?? thisWeek;
+	const weeks = weekKeysBetween(
+		castWeeks[0] ?? thisWeek,
+		lastWeek > thisWeek ? lastWeek : thisWeek,
 	);
+	const cells = castsByWeek.flatMap((byWeek, row) =>
+		weeks.map((week) => ({ row, week, casts: byWeek.get(week) ?? [] })),
+	);
+	const maxCasts = Math.max(0, ...cells.map((c) => c.casts.length));
 
 	return {
 		...CHART_THEME,
@@ -297,34 +325,60 @@ export function casterCastsByDayOption(
 			...CHART_THEME.tooltip,
 			trigger: "item",
 			formatter: (params: unknown) => {
-				const p = points[(params as { dataIndex: number }).dataIndex];
-				if (!p) return "";
-				const lines = [dayLabel(p.day), ...p.matchIds.map(castLabel)];
+				const cell = cells[(params as { dataIndex: number }).dataIndex];
+				if (!cell || cell.casts.length === 0) return "";
+				const lines = cell.casts.map(
+					(c) => `${dayLabel(c.day)} · ${castLabel(c.matchId)}`,
+				);
 				return (
-					tooltipHeading(labels[p.row]) + lines.map(escapeHtml).join("<br/>")
+					tooltipHeading(labels[cell.row]) + lines.map(escapeHtml).join("<br/>")
 				);
 			},
 		},
 		grid: { ...COMMON_GRID, left: LABEL_GUTTER },
 		xAxis: {
 			type: "category",
-			data: days,
+			data: weeks,
+			axisLine: { show: false },
+			axisTick: { show: false },
 			axisLabel: { formatter: dayLabel },
 		},
 		yAxis: {
 			type: "category",
 			inverse: true,
 			data: keys,
+			axisLine: { show: false },
+			axisTick: { show: false },
 			axisLabel: avatarAxisLabel(keys, labels, avatarImages),
 		},
 		series: [
 			{
-				type: "scatter",
-				symbolSize: 10,
-				data: points.map((p) => ({
-					value: [p.day, keys[p.row]],
-					itemStyle: { color: getSeriesColor(p.row) },
-				})),
+				type: "custom",
+				data: cells.map((c) => [c.week, keys[c.row]]),
+				renderItem: (params, api) => {
+					const [x, y] = api.coord([api.value(0), api.value(1)]);
+					const [weekWidth, rowHeight] = api.size?.([1, 1]) as number[];
+					// A phone leaves a week only a few pixels, so the gap gives way
+					// before the cell does.
+					const width = weekWidth - Math.min(HEATMAP_CELL_GAP, weekWidth / 4);
+					const height = rowHeight - HEATMAP_CELL_GAP;
+					return {
+						type: "rect",
+						shape: {
+							x: x - width / 2,
+							y: y - height / 2,
+							width,
+							height,
+							r: 2,
+						},
+						style: {
+							fill: heatmapColor(
+								cells[params.dataIndex].casts.length,
+								maxCasts,
+							),
+						},
+					};
+				},
 			},
 		],
 	};
