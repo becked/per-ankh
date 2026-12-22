@@ -4,11 +4,10 @@
 	// over: the Swiss ranking stops changing at the transition, and in a
 	// knockout the latest results are what say who is still winning.
 	//
-	// Newest first by reported_at. Only a result that came in with a save has
-	// one; a result an admin enters by hand and a withdrawal's forfeits leave it
-	// null (issue #526). Those sort after every timed result, latest round
-	// first, so they show only while fewer than MAX_ROWS results have a time.
-	// Keeping them rather than dropping them is what keeps the empty state true.
+	// Newest first by reported_at. A result with no reported_at sorts after every
+	// result that has one, latest round first, so it shows only while fewer than
+	// MAX_ROWS results have a time. Issue #526 covers the paths that leave it
+	// empty. Keeping those results is what keeps the empty state true.
 	//
 	// The rows take the Upcoming inset's shape, two lines each, so the pair
 	// reads as the last games and the next ones, and two rows fill the same
@@ -18,13 +17,8 @@
 		championshipRounds,
 		roundTitle,
 	} from "$lib/tournament/championship-rounds";
-	import {
-		matchSlotAvatarUrl,
-		matchSlotDisplayName,
-		matchSlotOutcome,
-	} from "$lib/tournament/match-occupant";
-	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import type { SlotMaps } from "$lib/tournament/slot-identity";
+	import MatchNamesLine from "./MatchNamesLine.svelte";
 
 	let { bracket, slots }: { bracket: BracketResponse; slots: SlotMaps } =
 		$props();
@@ -36,10 +30,9 @@
 		roundNumber: number;
 	}
 
-	// Timed results first, newest first. reported_at is SQLite's
-	// datetime('now') text from every writer, so string order is time order.
-	// Ties, and the untimed results, go by bracket position: the latest round,
-	// then the highest match number in it.
+	// Timed results first, newest first. reported_at is SQLite datetime('now')
+	// text, so string order is time order. Ties, and the untimed results, go by
+	// bracket position: the latest round, then the highest match number in it.
 	function newestFirst(x: ResultRow, y: ResultRow): number {
 		const a = x.match.reported_at;
 		const b = y.match.reported_at;
@@ -68,16 +61,6 @@
 	// The bracket's full depth, counted the way the bracket views count it, so
 	// a round carries the same title here as on the tournament page.
 	const totalRounds = $derived(championshipRounds(bracket).length);
-
-	function side(m: TournamentMatch, s: "a" | "b"): string {
-		return matchSlotDisplayName(m, s, slots.labels) ?? "Unclaimed";
-	}
-
-	function nameClass(m: TournamentMatch, s: "a" | "b"): string {
-		return matchSlotOutcome(m, s) === "won"
-			? "font-bold text-orange"
-			: "text-tan";
-	}
 </script>
 
 {#if rows.length > 0}
@@ -87,23 +70,7 @@
 	<ul class="flex flex-col gap-1 pl-[22px]">
 		{#each rows as { match, roundNumber } (match.match_id)}
 			<li class="text-[11px]">
-				<div class="flex items-center gap-1">
-					<PlayerAvatar
-						avatarUrl={matchSlotAvatarUrl(match, "a", slots.avatars)}
-						size={14}
-					/>
-					<span class="min-w-0 truncate {nameClass(match, 'a')}"
-						>{side(match, "a")}</span
-					>
-					<span class="shrink-0 text-gray-400">v</span>
-					<PlayerAvatar
-						avatarUrl={matchSlotAvatarUrl(match, "b", slots.avatars)}
-						size={14}
-					/>
-					<span class="min-w-0 truncate {nameClass(match, 'b')}"
-						>{side(match, "b")}</span
-					>
-				</div>
+				<MatchNamesLine {match} {slots} unnamed="Unclaimed" />
 				<p class="text-[10px] text-gray-400">
 					{roundTitle(roundNumber, totalRounds)}{#if match.status === "forfeit"}
 						&middot; Forfeit{/if}
