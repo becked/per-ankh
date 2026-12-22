@@ -17,6 +17,7 @@ import {
 } from "../../../src/security-events";
 import {
 	runWithLogContext,
+	setErrorCode,
 	setRoute,
 	setSecurityReason,
 } from "../../../src/log";
@@ -54,6 +55,7 @@ async function emitAndFlush(opts: {
 	status: number;
 	route?: string | null; // matched route, or omit/null for an unmatched probe
 	securityReason?: string; // handler-set, e.g. "signup"
+	errorCode?: string; // what errorResponse sets, e.g. "SAVE_UNREADABLE"
 	cfRay?: boolean; // request traversed the edge
 	ip?: string;
 }): Promise<void> {
@@ -69,6 +71,7 @@ async function emitAndFlush(opts: {
 	await runWithLogContext(req, async () => {
 		if (opts.route) setRoute(opts.route);
 		if (opts.securityReason) setSecurityReason(opts.securityReason);
+		if (opts.errorCode) setErrorCode(opts.errorCode);
 		emitSecurityEvent(req, res, env, ctx);
 	});
 	await settled();
@@ -175,6 +178,49 @@ describe("security_events tee — reason classification", () => {
 			status: 200,
 		});
 		expect((await allRows()).length).toBe(before);
+	});
+});
+
+describe("security_events tee — error code in meta", () => {
+	it("writes the request's error code into meta", async () => {
+		const row = await emitOne({
+			method: "GET",
+			path: "/v1/games/abc/download",
+			route: "GET /v1/games/:id/download",
+			status: 500,
+			errorCode: "SAVE_UNREADABLE",
+		});
+		expect(row.reason).toBe("server_error");
+		expect(JSON.parse(row.meta!)).toEqual({
+			raw_path: "/v1/games/abc/download",
+			error_code: "SAVE_UNREADABLE",
+		});
+	});
+
+	it("writes only the path for a 5xx with no error code (an unhandled throw)", async () => {
+		const row = await emitOne({
+			method: "GET",
+			path: "/v1/games/abc/download",
+			route: "GET /v1/games/:id/download",
+			status: 500,
+		});
+		expect(JSON.parse(row.meta!)).toEqual({
+			raw_path: "/v1/games/abc/download",
+		});
+	});
+
+	it("keeps raw_path beside the error code on an unmatched request", async () => {
+		const row = await emitOne({
+			method: "GET",
+			path: "/v1/admin/no-such-thing",
+			status: 404,
+			errorCode: "NOT_FOUND",
+		});
+		expect(row.reason).toBe("admin_probe");
+		expect(JSON.parse(row.meta!)).toEqual({
+			raw_path: "/v1/admin/no-such-thing",
+			error_code: "NOT_FOUND",
+		});
 	});
 });
 

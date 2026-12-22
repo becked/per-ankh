@@ -126,7 +126,14 @@ const TOURNAMENT_VIEWS: { label: string; path: string; optional?: boolean }[] =
 // (`activeTab`) and never puts it in the URL — the game-detail shape. None is
 // conditional: the whole page is behind the site-admin gate that the capture
 // itself is gated on.
-const ADMIN_TABS = ["Reparse", "Featured", "Ratings", "Screenshots", "Guides"];
+const ADMIN_TABS = [
+	"Reparse",
+	"Featured",
+	"Ratings",
+	"Screenshots",
+	"Guides",
+	"Health",
+];
 
 // Redirect-only routes — verified (not screenshotted). `note` documents the
 // intended destination.
@@ -635,7 +642,7 @@ async function captureTournament(
 // /admin — click through every tab. Yields one record per tab. Same shape as
 // game detail, for the same reason: the tabs are different jobs on one page
 // rather than one view, so a single shot of whichever one happens to be active
-// leaves the other three unreviewed.
+// leaves the others unreviewed.
 async function captureAdmin(
 	page: Page,
 	baseUrl: string,

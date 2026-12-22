@@ -33,6 +33,7 @@ Two tests check this doc against the code. `cloud/src/routes-doc.test.ts` checks
 - [Site admin: screenshot moderation](#site-admin-screenshot-moderation--v1adminscreenshots) — `/v1/admin/screenshots*`
 - [Site admin: guide moderation](#site-admin-guide-moderation--v1adminguides) — `/v1/admin/guides*`
 - [Site admin: ratings](#site-admin-ratings--v1adminratingsrebuild) — `/v1/admin/ratings/rebuild`
+- [Site admin: health](#site-admin-health--v1adminhealth) — `/v1/admin/health`
 - [Diagnostics](#diagnostics) — `/v1/csp-report`
 
 ---
@@ -1491,6 +1492,21 @@ Rebuild the rating cache and every player's suggested-opponent list now, instead
 - **Response 200:** `{ users, ratable_duels, recommended, stats }` — how many players were rated, how many duels the model could reconstruct, how many ended up with a list, and the extraction diagnostics (`tournament`, `casual`, `deduped`, `casual_games_scanned`, `unresolved_opponent`, `ambiguous_online_id`).
 - **Errors:** `404 NOT_FOUND` (non-admin), `500 REBUILD_FAILED`.
 - **Notes:** Idempotent, and replaces every list. Takes no body.
+
+## Site admin: health — `/v1/admin/health`
+
+All **Site admin**.
+
+### `GET /v1/admin/health`
+The admin Health tab: 5xx responses by route and refused downloads by game or challenge, each counted over the last 24 hours and the last 7 days.
+
+- **Auth:** Session + **site admin**.
+- **Response 200:** `{ server_errors: [{ route, status, error_code, last_24h, last_7d, recent: [{ ts, request_id, path }] }], refused_downloads: [{ game_id, challenge_id, game: { display_name, game_name, user_nation, total_turns } | null, challenge: { number, title } | null, refused, last_24h, last_7d }] }`, each list ordered by `last_7d`, highest first.
+- **Errors:** `404 NOT_FOUND` (non-admin).
+- **Notes:**
+  - `server_errors` counts every response with a 5xx status. `error_code` is the `code` the response carried. It is `null` for an unhandled exception, and for responses from before codes were recorded. `recent` is the row's latest 5 failures, newest first. `request_id` matches the response's `X-Request-Id` and the log lines in Workers Logs. `path` is the path requested, cut to 128 characters and without the query string. It is `null` for responses from before paths were recorded.
+  - `refused_downloads` counts the save and challenge map downloads refused because the stored ZIP could not be read. A `429` or `404` is not counted. A save download sets `game_id`; a challenge map download sets `challenge_id`. `refused` is the refusal's code, such as `SAVE_UNREADABLE`. `game` and `challenge` are the row as it stands now, and `null` once it has been deleted.
+  - Neither top-level list is capped.
 
 ---
 

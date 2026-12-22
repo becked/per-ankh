@@ -96,7 +96,9 @@ export function staleTolerantSession(db: D1Database): QueryableD1 {
 // could not land on the line even if the handle were wrapped — the line is
 // already gone. The whole value of the numbers is that they are complete for
 // what they claim to cover, so the claim is scoped rather than the gap papered
-// over.
+// over. A handler that reads SECURITY_DB, such as the admin Health tab
+// (admin-health.ts), reads it unwrapped too, so its line's d1_ms leaves that
+// query out.
 //
 // The signature is generic and type-preserving on purpose. Typing this
 // `(db: QueryableD1) => D1Database` would also compile, and would be a

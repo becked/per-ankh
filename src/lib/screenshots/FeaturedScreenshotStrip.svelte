@@ -22,22 +22,13 @@
 	// box the image fills and no row resizes as tiles arrive.
 	import { resolve } from "$app/paths";
 	import ProfileLink from "$lib/ProfileLink.svelte";
-	import { formatGameTitle } from "$lib/utils/formatting";
+	import { formatStoredGameTitle } from "$lib/utils/formatting";
 	import type { FeaturedScreenshot } from "$lib/api-cloud";
 
 	let { screenshots }: { screenshots: FeaturedScreenshot[] } = $props();
 
-	// The raw title fields, formatted where every other surface formats them.
-	// match_id: 0 is only consulted when name, nation and turns are all missing
-	// — the shape ScreenshotGallery and RecentSaveCard both pass.
 	function gameTitle(shot: FeaturedScreenshot): string {
-		return formatGameTitle({
-			display_name: shot.game.display_name,
-			game_name: shot.game.game_name,
-			save_owner_nation: shot.game.user_nation,
-			total_turns: shot.game.total_turns,
-			match_id: 0,
-		});
+		return formatStoredGameTitle(shot.game);
 	}
 </script>
 

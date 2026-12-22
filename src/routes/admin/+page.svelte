@@ -17,6 +17,7 @@
 	} from "$lib/featured-videos.svelte";
 	import ScreenshotModerationTable from "$lib/screenshots/ScreenshotModerationTable.svelte";
 	import GuideModerationTable from "$lib/guides/GuideModerationTable.svelte";
+	import AdminHealthTables from "$lib/AdminHealthTables.svelte";
 	import Select from "$lib/ui/Select.svelte";
 	import { toast } from "$lib/ui/toast";
 	import UserAutocomplete from "$lib/ui/UserAutocomplete.svelte";
@@ -179,6 +180,9 @@
 				>
 				<Tabs.Trigger value="guides" class={TAB_TRIGGER_CLASS}
 					>Guides</Tabs.Trigger
+				>
+				<Tabs.Trigger value="health" class={TAB_TRIGGER_CLASS}
+					>Health</Tabs.Trigger
 				>
 			</Tabs.List>
 
@@ -382,6 +386,16 @@
 
 			<Tabs.Content value="guides">
 				<GuideModerationTable guides={data.guides} />
+			</Tabs.Content>
+
+			<Tabs.Content value="health">
+				{#if data.health}
+					<AdminHealthTables health={data.health} />
+				{:else}
+					<p class="py-6 text-center text-sm text-gray-400">
+						Couldn't load the health counts.
+					</p>
+				{/if}
 			</Tabs.Content>
 		</Tabs.Root>
 	</div>

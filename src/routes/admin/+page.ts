@@ -44,7 +44,9 @@ export const load: PageLoad = async ({ fetch, url }) => {
 	// the section filters — it's a curated list, not a slice of the corpus. The
 	// screenshot queue is the same: moderation spans every game, so a section
 	// filter would hide rows that still need a decision. So is the guide queue,
-	// for the same reason.
+	// for the same reason. The Health counts span the whole Worker. They are the
+	// tab's content, but they also read SECURITY_DB, a separate database, so a
+	// failure there shows on the Health tab and leaves the rest of the page up.
 	const [
 		{ games: outOfDateGames },
 		{ games: allGames },
@@ -53,6 +55,7 @@ export const load: PageLoad = async ({ fetch, url }) => {
 		featuredVideos,
 		screenshots,
 		guides,
+		health,
 	] = await Promise.all([
 		cloudApi.adminListOutOfDate(PARSER_VERSION, { fetch, filter }),
 		cloudApi.adminListAllGames({ fetch, filter }),
@@ -65,6 +68,7 @@ export const load: PageLoad = async ({ fetch, url }) => {
 		cloudApi.listFeaturedVideos({ fetch }),
 		cloudApi.adminListScreenshots({ fetch }),
 		cloudApi.adminListGuides({ fetch }),
+		cloudApi.adminHealth({ fetch }).catch(() => null),
 	]);
 	return {
 		user,
@@ -76,6 +80,7 @@ export const load: PageLoad = async ({ fetch, url }) => {
 		featuredVideos,
 		screenshots,
 		guides,
+		health,
 		meta: {
 			title: "Admin - Per-Ankh",
 			description: "Per-Ankh site administration.",

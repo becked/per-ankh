@@ -65,7 +65,7 @@
 	import FullscreenDialog from "$lib/ui/FullscreenDialog.svelte";
 	import StarMark from "$lib/ui/StarMark.svelte";
 	import { confirmDialog } from "$lib/ui/confirm";
-	import { formatGameTitle, formatLongDate } from "$lib/utils/formatting";
+	import { formatLongDate, formatStoredGameTitle } from "$lib/utils/formatting";
 
 	let {
 		screenshots = $bindable(),
@@ -139,17 +139,7 @@
 	}
 
 	function gameTitle(shot: GameScreenshot): string {
-		const g = shot.game;
-		if (!g) return "This game";
-		// match_id: 0 is only consulted when name, nation and turns are all
-		// missing — a degenerate save. The shape RecentSaveCard uses.
-		return formatGameTitle({
-			display_name: g.display_name,
-			game_name: g.game_name,
-			save_owner_nation: g.user_nation,
-			total_turns: g.total_turns,
-			match_id: 0,
-		});
+		return shot.game ? formatStoredGameTitle(shot.game) : "This game";
 	}
 
 	async function remove(shot: GameScreenshot): Promise<void> {
