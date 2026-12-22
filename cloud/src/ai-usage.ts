@@ -267,15 +267,16 @@ async function reserve(db: D1Database, charge: AiCharge): Promise<number> {
 	const row = await db
 		.prepare(
 			`INSERT INTO ai_usage
-			   (feature, user_id, ip_address,
+			   (feature, user_id, ip_address, source,
 			    input_tokens, cached_input_tokens, output_tokens)
-			 VALUES (?, ?, ?, ?, ?, ?)
+			 VALUES (?, ?, ?, ?, ?, ?, ?)
 			 RETURNING id`,
 		)
 		.bind(
 			charge.feature,
 			charge.userId,
 			charge.ip,
+			charge.source,
 			charge.reserved.inputTokens,
 			charge.reserved.cachedInputTokens,
 			charge.reserved.outputTokens,
@@ -300,11 +301,17 @@ async function settle(
 		.run();
 }
 
+// The `source` column's values: the site's ask input, or the Discord bot's
+// /ask command.
+export type AskSource = "site" | "discord";
+
 export interface AiCharge {
 	feature: AiFeature;
 	userId: string;
 	// Stored only where a limit counts rows per IP, which is `ask`.
 	ip: string | null;
+	// Where an `ask` question was asked. Null for every other feature.
+	source: AskSource | null;
 	// The most the work can spend. What the row holds until it is settled.
 	reserved: AiUsage;
 }

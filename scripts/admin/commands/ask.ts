@@ -18,8 +18,15 @@
 // shares the monthly budget with the screenshot and guide classifiers and the
 // momentum summary, so its own spend alone does not say whether it is about to
 // pause.
+//
+// It also shows how many questions were asked this month and today on the
+// site and through the Discord bot's /ask command (the `source` column).
 
 import { ASK_DISABLED_KEY } from "../../../cloud/src/query/ask";
+import {
+	QUESTIONS_BY_SOURCE_SQL,
+	type QuestionSourceRow,
+} from "../../../cloud/src/query/ask-usage";
 import {
 	dailyCeilingFeatures,
 	spendUsd,
@@ -61,7 +68,9 @@ function printHelp(): void {
 			"",
 			"  status   Show whether the Explore ask input is on or off, the current",
 			"           UTC month's Workers AI spend by feature, and the spend today",
-			"           of Explore ask, the classifier and the momentum summary",
+			"           of Explore ask, the classifier and the momentum summary, and",
+			"           the questions asked this month and today by source (the site",
+			"           or the Discord bot)",
 			"  off      Switch it off: the endpoint refuses before calling the model",
 			"  on       Switch it back on",
 			"",
@@ -81,10 +90,24 @@ function usd(amount: number): string {
 	return `$${amount.toFixed(4)}`;
 }
 
+// "site 41, discord 12", or "none".
+function bySource(rows: QuestionSourceRow[]): string {
+	if (rows.length === 0) return "none";
+	return rows
+		.map((row) => `${row.source ?? "not recorded"} ${row.questions}`)
+		.join(", ");
+}
+
 async function runStatus(opts: CommandOpts): Promise<void> {
 	const off = await isSwitchedOff(ASK_DISABLED_KEY);
 	const month = await d1Query<UsageRow>(USAGE_SINCE_SQL.month);
 	const day = await d1Query<UsageRow>(USAGE_SINCE_SQL.day);
+	const monthQuestions = await d1Query<QuestionSourceRow>(
+		QUESTIONS_BY_SOURCE_SQL.month,
+	);
+	const dayQuestions = await d1Query<QuestionSourceRow>(
+		QUESTIONS_BY_SOURCE_SQL.day,
+	);
 	const monthSpendUsd = spendUsd(month);
 	const askDaySpendUsd = spendUsd(day, dailyCeilingFeatures("ask"));
 	const classifierDaySpendUsd = spendUsd(
@@ -108,6 +131,8 @@ async function runStatus(opts: CommandOpts): Promise<void> {
 			ask_day_spend_usd: askDaySpendUsd,
 			classifier_day_spend_usd: classifierDaySpendUsd,
 			momentum_summary_day_spend_usd: momentumSummaryDaySpendUsd,
+			ask_month_questions_by_source: monthQuestions,
+			ask_day_questions_by_source: dayQuestions,
 		});
 		return;
 	}
@@ -119,6 +144,8 @@ async function runStatus(opts: CommandOpts): Promise<void> {
 		);
 	}
 	info(`Explore ask today (UTC): ${usd(askDaySpendUsd)} spent`);
+	info(`Explore ask questions this month (UTC): ${bySource(monthQuestions)}`);
+	info(`Explore ask questions today (UTC): ${bySource(dayQuestions)}`);
 	info(`Classifier today (UTC): ${usd(classifierDaySpendUsd)} spent`);
 	info(
 		`Momentum summary today (UTC): ${usd(momentumSummaryDaySpendUsd)} spent`,

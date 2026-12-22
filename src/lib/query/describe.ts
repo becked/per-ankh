@@ -1,6 +1,8 @@
 // A draft in words. This is what the question input on /stats/explore shows
 // for a selection nobody typed a question for: a link somebody shared, or a
-// query composed in the builder.
+// query composed in the builder. The Discord bot's /ask reply prints the same
+// sentence under the question (cloud/src/discord/), so this module keeps to
+// relative imports, as vocabulary-rosters.ts does.
 //
 // The sentence is a fixed pattern, "<measure> by <groupings>, where
 // <filters>", rather than a question in a person's words. One pattern reads
@@ -11,7 +13,7 @@
 
 import { isRangeOp, opLabel, type Draft, type DraftFilter } from "./selection";
 import type { CatalogFilter, QueryCatalog } from "./types";
-import { valueLabel, vocabularyFor } from "./vocabularies";
+import { rosterFor, valueLabel } from "./value-labels";
 
 // A catalog label as it reads after the first word of a sentence. A label
 // that opens on an acronym ("AI Aggression") keeps its capitals.
@@ -30,7 +32,7 @@ function filterClause(
 	// valueLabel covers the columns without one: Yes/No for a boolean, the
 	// formatted zType for an enum no roster names, and the value itself for
 	// text, numbers and dates.
-	const vocab = vocabularyFor(spec.vocabulary, catalog.rosters);
+	const vocab = rosterFor(spec.vocabulary, catalog.rosters);
 	const values = filter.values.map((v) =>
 		vocab ? vocab.label(v) : valueLabel(v, spec.type, null, v),
 	);

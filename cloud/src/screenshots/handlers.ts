@@ -291,6 +291,7 @@ export async function screenImagePart(
 			{
 				...charge,
 				ip: null,
+				source: null,
 				reserved: inputOnlyUsage(clefReservedInputTokens(clefRequest)),
 			},
 			async (ai) => {

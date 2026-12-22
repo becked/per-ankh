@@ -13,6 +13,7 @@ import * as games from "./commands/games";
 import * as events from "./commands/events";
 import * as onlineIds from "./commands/online-ids";
 import * as guildCheck from "./commands/guild-check";
+import * as discordCommands from "./commands/discord-commands";
 import * as security from "./commands/security";
 import * as tournament from "./commands/tournament";
 import * as cache from "./commands/cache";
@@ -55,6 +56,10 @@ function printHelp(): void {
 			"                                   Old World Discord (the sign-in gate's",
 			"                                   server). Counts only. Needs",
 			"                                   DISCORD_BOT_TOKEN exported.",
+			"  discord-commands                 Register the Discord bot's slash commands",
+			"                                   on the environment's server, replacing",
+			"                                   its command list. Needs DISCORD_BOT_TOKEN",
+			"                                   exported. No --local target.",
 			"",
 			"Seat attribution (user_online_ids — which account a seat belongs to):",
 			"  online-ids check [--kind K]      Flag links that credit seats to the wrong",
@@ -232,6 +237,8 @@ export async function main(argv: string[]): Promise<void> {
 			return onlineIds.run(subArgs, opts);
 		case "guild-check":
 			return guildCheck.run(subArgs, opts);
+		case "discord-commands":
+			return discordCommands.run(subArgs, opts);
 		case "reparse-all":
 			return reparse.run(subArgs, opts);
 		case "reindex-all":

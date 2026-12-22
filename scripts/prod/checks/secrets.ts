@@ -119,6 +119,11 @@ async function checkRequiredSecrets(env: CloudEnv): Promise<CheckResult> {
 // and all of them are baked into the deployed bundle. Returns the file:line
 // pointers so the operator can fix them.
 const SECRET_NAME_RE = /_(SECRET|KEY|TOKEN|PASSWORD|PRIVATE)$/i;
+// Names the pattern matches that are not credentials. DISCORD_PUBLIC_KEY is
+// the key Discord publishes for verifying its interaction signatures
+// (cloud/src/discord/verify.ts). It is a var so that `secrets.parity` covers
+// it, as it does CLOUDFLARE_ZONE_ID.
+const PUBLIC_VAR_NAMES = new Set(["DISCORD_PUBLIC_KEY"]);
 const VARS_SECTION_RE = /^\[(?:env\.[^.\]]+\.)?vars\]$/;
 
 async function scanWranglerVars(path: string): Promise<string[]> {
@@ -141,7 +146,7 @@ async function scanWranglerVars(path: string): Promise<string[]> {
 		}
 		if (!inVars) continue;
 		const m = trimmed.match(/^(\w+)\s*=/);
-		if (m && SECRET_NAME_RE.test(m[1])) {
+		if (m && SECRET_NAME_RE.test(m[1]) && !PUBLIC_VAR_NAMES.has(m[1])) {
 			offenders.push(`${path}:${i + 1}: ${m[1]}`);
 		}
 	}

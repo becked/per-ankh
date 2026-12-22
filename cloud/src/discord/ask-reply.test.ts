@@ -1,0 +1,283 @@
+// The /ask reply: the rows as the chart and the text print them, the chart's
+// SVG, and the message around it. The render is passed in, so nothing here
+// reaches the wasm rasterizer. The route test in
+// cloud/test/integration/discord/ renders a real PNG.
+
+import { describe, expect, it } from "vitest";
+import { sourceByKey } from "../query/catalog";
+import type { QueryAnswer } from "../query/handlers";
+import { buildAskChartSvg, CHART_MAX_ROWS } from "./ask-chart";
+import {
+	answerRows,
+	buildAnswerReply,
+	CHART_FILENAME,
+	escapeMarkdown,
+	textMessage,
+} from "./ask-reply";
+
+const players = sourceByKey("player_summaries")!;
+
+function answer(
+	dimensions: { key: string; type: QueryAnswer["columns"][number]["type"] }[],
+	rows: QueryAnswer["rows"],
+): QueryAnswer {
+	return {
+		selection: "source=player_summaries&measure=seats",
+		source: "player_summaries",
+		columns: [
+			...dimensions.map((d) => ({
+				key: d.key,
+				label: d.key,
+				role: "dimension" as const,
+				type: d.type,
+			})),
+			{ key: "value", label: "Seats", role: "measure", type: "number" },
+		],
+		rows,
+		row_count: rows.length,
+		measure: { key: "seats", label: "Seats", unit: "seat" },
+	};
+}
+
+const NATION = { key: "nation", type: "enum" as const };
+
+const nationRows = (count: number): QueryAnswer["rows"] =>
+	Array.from({ length: count }, (_, i) => ({
+		nation: i % 2 === 0 ? "NATION_ROME" : "NATION_EGYPT",
+		value: 1000 * (count - i),
+	}));
+
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+const render = async (): Promise<Uint8Array> => PNG;
+
+const reply = (rows: QueryAnswer["rows"], renderer = render) =>
+	buildAnswerReply(
+		{
+			question: "Which nations are *played* most?",
+			described: "Seats by nation",
+			rows: answerRows(answer([NATION], rows), players),
+			selection: "source=player_summaries&dim=nation&measure=seats",
+			origin: "https://site.test",
+		},
+		renderer,
+	);
+
+describe("answerRows", () => {
+	it("names a value and formats the measure as the Explore table does", () => {
+		const rows = answerRows(
+			answer(
+				[NATION],
+				[
+					{ nation: "NATION_ROME", value: 1234 },
+					{ nation: "NATION_EGYPT", value: 41.26 },
+				],
+			),
+			players,
+		);
+		expect(rows).toEqual([
+			{ label: "Rome", value: (1234).toLocaleString(), amount: 1234 },
+			{ label: "Egypt", value: "41.3", amount: 41.26 },
+		]);
+	});
+
+	it("labels a value the save does not record", () => {
+		const rows = answerRows(
+			answer([NATION], [{ nation: null, value: 3 }]),
+			players,
+		);
+		expect(rows[0].label).toBe("Not recorded");
+	});
+
+	it("uses a vocabulary's own label for its null row", () => {
+		const rows = answerRows(
+			answer(
+				[{ key: "turn_order", type: "enum" }],
+				[{ turn_order: null, value: 3 }],
+			),
+			players,
+		);
+		expect(rows[0].label).toBe("No turn order");
+	});
+
+	it("joins several dimensions in column order", () => {
+		const rows = answerRows(
+			answer(
+				[{ key: "player", type: "identity" }, NATION],
+				[{ player: "Alice_B", nation: "NATION_ROME", value: 2 }],
+			),
+			players,
+		);
+		expect(rows[0].label).toBe("Alice_B · Rome");
+	});
+
+	it("labels a selection with no dimension with its measure", () => {
+		const rows = answerRows(answer([], [{ value: 12 }]), players);
+		expect(rows).toEqual([{ label: "Seats", value: "12", amount: 12 }]);
+	});
+});
+
+describe("buildAskChartSvg", () => {
+	const bars = (svg: string): number =>
+		// Every rect but the background and the two clip boxes per row.
+		(svg.match(/<rect /g) ?? []).length -
+		1 -
+		2 * (svg.match(/<clipPath id="label-/g) ?? []).length;
+
+	it("draws one bar per row, with its label and value", () => {
+		const svg = buildAskChartSvg(
+			answerRows(answer([NATION], nationRows(3)), players),
+		);
+		expect(bars(svg)).toBe(3);
+		expect(svg).toContain(">Rome<");
+		expect(svg).toContain(">Egypt<");
+		expect(svg).toContain(`>${(3000).toLocaleString()}<`);
+	});
+
+	it("draws the first rows of a longer answer", () => {
+		const svg = buildAskChartSvg(
+			answerRows(answer([NATION], nationRows(CHART_MAX_ROWS + 5)), players),
+		);
+		expect(bars(svg)).toBe(CHART_MAX_ROWS);
+	});
+
+	it("keeps the bar of an unrecorded value", () => {
+		const svg = buildAskChartSvg(
+			answerRows(
+				answer(
+					[NATION],
+					[
+						{ nation: null, value: 5 },
+						{ nation: "NATION_ROME", value: 4 },
+					],
+				),
+				players,
+			),
+		);
+		expect(svg).toContain(">Not recorded<");
+		expect(bars(svg)).toBe(2);
+	});
+
+	it("clips every label and value to its box, and escapes them", () => {
+		const svg = buildAskChartSvg([
+			{ label: "<Alice & Bob>", value: "7", amount: 7 },
+			{ label: "Carol", value: "3", amount: 3 },
+		]);
+		expect(svg).toContain("&lt;Alice &amp; Bob&gt;");
+		expect((svg.match(/clip-path="url\(#/g) ?? []).length).toBe(4);
+	});
+
+	it("grows with the row count", () => {
+		const height = (rows: number): number =>
+			Number(
+				/height="(\d+)"/.exec(
+					buildAskChartSvg(
+						answerRows(answer([NATION], nationRows(rows)), players),
+					),
+				)![1],
+			);
+		expect(height(4)).toBeGreaterThan(height(2));
+	});
+});
+
+describe("buildAnswerReply", () => {
+	it("attaches the chart and points the embed's image at it", async () => {
+		const { message, chart } = await reply(nationRows(3));
+		expect(chart).toBe(PNG);
+		expect(message.attachments).toEqual([{ id: 0, filename: CHART_FILENAME }]);
+		const embed = message.embeds![0];
+		expect(embed.image).toEqual({ url: `attachment://${CHART_FILENAME}` });
+		expect(embed.footer).toBeUndefined();
+		expect(embed.description).toBe(
+			"**Which nations are \\*played\\* most?**\nSeats by nation\n\n" +
+				"[Open in Explore](https://site.test/stats/explore?source=player_summaries&dim=nation&measure=seats)",
+		);
+		expect(message.allowed_mentions).toEqual({ parse: [] });
+	});
+
+	it("says how many rows the chart shows when the answer has more", async () => {
+		const { message } = await reply(nationRows(CHART_MAX_ROWS + 27));
+		expect(message.embeds![0].footer).toEqual({
+			text: `Showing ${CHART_MAX_ROWS} of ${CHART_MAX_ROWS + 27} rows`,
+		});
+	});
+
+	it("sends an answer with one row as text, with no attachment", async () => {
+		let rendered = 0;
+		const { message, chart } = await reply(nationRows(1), async () => {
+			rendered++;
+			return PNG;
+		});
+		expect(rendered).toBe(0);
+		expect(chart).toBeNull();
+		expect(message.attachments).toBeUndefined();
+		expect(message.embeds![0].image).toBeUndefined();
+		expect(message.embeds![0].description).toContain(
+			`Rome: **${(1000).toLocaleString()}**`,
+		);
+	});
+
+	it("still sends the reply, with the rows as text, when the chart fails", async () => {
+		const { message, chart } = await reply(
+			nationRows(CHART_MAX_ROWS + 2),
+			async () => {
+				throw new Error("resvg failed");
+			},
+		);
+		expect(chart).toBeNull();
+		expect(message.attachments).toBeUndefined();
+		const embed = message.embeds![0];
+		expect(embed.image).toBeUndefined();
+		const lines = String(embed.description)
+			.split("\n")
+			.filter((line) => /: \*\*/.test(line));
+		expect(lines).toHaveLength(CHART_MAX_ROWS);
+		expect(embed.footer).toEqual({
+			text: `Showing ${CHART_MAX_ROWS} of ${CHART_MAX_ROWS + 2} rows`,
+		});
+	});
+
+	it("says so when the answer has no rows", async () => {
+		const { message, chart } = await reply([]);
+		expect(chart).toBeNull();
+		expect(message.embeds![0].description).toContain(
+			"No games match this question.",
+		);
+	});
+
+	it("drops the description of the selection before the link when it will not fit", async () => {
+		const { message } = await buildAnswerReply(
+			{
+				question: "q",
+				described: "x".repeat(5000),
+				rows: [],
+				selection: "source=games&measure=matches",
+				origin: "https://site.test",
+			},
+			render,
+		);
+		const description = String(message.embeds![0].description);
+		expect(description.length).toBeLessThanOrEqual(4096);
+		expect(description).toContain("[Open in Explore]");
+		expect(description).not.toContain("xxx");
+	});
+});
+
+describe("message text", () => {
+	it("escapes formatting, links and mentions", () => {
+		expect(escapeMarkdown("_a_ *b* [c](d) <@1> `e` #f")).toBe(
+			"\\_a\\_ \\*b\\* \\[c\\](d) \\<@1\\> \\`e\\` \\#f",
+		);
+	});
+
+	it("flags only an ephemeral message, and never allows a mention", () => {
+		expect(textMessage("x", "ephemeral")).toEqual({
+			content: "x",
+			flags: 64,
+			allowed_mentions: { parse: [] },
+		});
+		expect(textMessage("x", "public")).toEqual({
+			content: "x",
+			allowed_mentions: { parse: [] },
+		});
+	});
+});

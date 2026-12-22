@@ -142,7 +142,13 @@ async function attempt(
 	try {
 		metered = await runMetered(
 			env,
-			{ feature: "momentum_summary", userId, ip: null, reserved },
+			{
+				feature: "momentum_summary",
+				userId,
+				ip: null,
+				source: null,
+				reserved,
+			},
 			async (ai) => {
 				const outcome = await withDeadline(
 					writeSummary(input, {

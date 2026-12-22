@@ -18,6 +18,7 @@ Two tests check this doc against the code. `cloud/src/routes-doc.test.ts` checks
 - [Users & profiles](#users--profiles) — `/v1/users/*` (public)
 - [Global stats](#global-stats--v1stats) — `/v1/stats`
 - [Ad-hoc queries](#ad-hoc-queries--v1query) — `/v1/query`
+- [Discord bot](#discord-bot--v1discordinteractions) — `/v1/discord/interactions`
 - [Account](#account) — `/v1/users/me/online-ids`, profile URL, rules acceptance, your guides, settings
 - [Tournaments — reads](#tournaments--reads)
 - [Tournaments — lifecycle & configuration](#tournaments--lifecycle--configuration)
@@ -123,8 +124,9 @@ A var can be overridden with `wrangler secret put` without a redeploy, until the
 | `season_view` | 600 reads / hr per IP | var `SEASON_VIEW_PER_HOUR` | `GET /v1/stats/players` |
 | `home_summary_view` | 600 reads / hr per IP | var `HOME_SUMMARY_VIEW_PER_HOUR` | `GET /v1/home-summary` |
 | `ad_hoc_query_view` | 300 reads / hr per IP | var `AD_HOC_QUERY_PER_HOUR` | `GET /v1/query`, `GET /v1/query/catalog` |
-| `ai_usage` (questions) | 10 / 24 hr per user, 60 / hr per IP, 300 / hr global, counting questions that reach the model | vars `PER_USER_QUERY_ASKS_PER_DAY`, `PER_IP_QUERY_ASKS_PER_HOUR`, `GLOBAL_QUERY_ASKS_PER_HOUR` | `POST /v1/query/ask` |
-| `ai_usage` (spend) | $10 / UTC month over every AI feature; $0.50 / UTC day each over Explore ask, over the three classifier features, and over the momentum summary; when either budget refuses the momentum summary, the attempt is skipped and the game read is unaffected | vars `AI_MONTHLY_BUDGET_USD` (whole USD), `ASK_DAILY_BUDGET_CENTS`, `CLASSIFIER_DAILY_BUDGET_CENTS`, `MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS` (whole cents) | `POST /v1/query/ask`; the classifier features `POST /v1/games/:id/screenshots`, `POST /v1/guides/:id/images`, `POST /v1/guides/:id/publish`; and the momentum summary attempt a signed-in `GET /v1/games/:id` starts |
+| `ai_usage` (questions) | 10 / 24 hr per user, 60 / hr per IP, 300 / hr global, counting questions that reach the model | vars `PER_USER_QUERY_ASKS_PER_DAY`, `PER_IP_QUERY_ASKS_PER_HOUR`, `GLOBAL_QUERY_ASKS_PER_HOUR` | `POST /v1/query/ask`; `POST /v1/discord/interactions` (per user and global only) |
+| `discord_ask` | 30 / hr per user, counting `/ask` commands from a Discord user who has an account | var `PER_USER_DISCORD_ASKS_PER_HOUR` | `POST /v1/discord/interactions` |
+| `ai_usage` (spend) | $10 / UTC month over every AI feature; $0.50 / UTC day each over Explore ask, over the three classifier features, and over the momentum summary; when either budget refuses the momentum summary, the attempt is skipped and the game read is unaffected | vars `AI_MONTHLY_BUDGET_USD` (whole USD), `ASK_DAILY_BUDGET_CENTS`, `CLASSIFIER_DAILY_BUDGET_CENTS`, `MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS` (whole cents) | `POST /v1/query/ask` and `POST /v1/discord/interactions`; the classifier features `POST /v1/games/:id/screenshots`, `POST /v1/guides/:id/images`, `POST /v1/guides/:id/publish`; and the momentum summary attempt a signed-in `GET /v1/games/:id` starts |
 | `user_search` | 60 / hr per user, counting searches whose `q` has 2+ characters | constant `USER_SEARCH_PER_USER_PER_HOUR` | `GET /v1/users/search` |
 | `user_search_public` | 300 / hr per user, counting searches whose `q` has 2+ characters | constant `PUBLIC_USER_SEARCH_PER_USER_PER_HOUR` | `GET /v1/users/public-search` |
 | `slug_claim_attempt` | 15 / hr per user, counting attempts | constant `SLUG_CLAIM_ATTEMPTS_PER_USER_PER_HOUR` | `POST /v1/users/me/slug`, `DELETE /v1/users/me/slug` |
@@ -796,6 +798,26 @@ Translate a question in plain language into a selection. A Workers AI model answ
 - **Checks on the model's answer.** `parseSelection`, then two checks the hand-built path does not make. Every enum value must be in its vocabulary's list (`src/lib/query/vocabulary-rosters.ts`). Player and tournament names are matched against the served rosters: an exact display name first, ignoring case and extra whitespace, then a part of exactly one name. A name that matches two entries is refused. A failed check is retried once with its message; the second failure is the `422`.
 - **Cache.** A question asked again on the same UTC day, with case and whitespace folded, is answered from a cache with no model call. A deploy that changes the model, the prompt, the tool or the call's settings starts new entries. A selection is stored, and so is an `unsupported` reply to the first call. A failure and an `unsupported` reply after a retry are not. The off switch refuses a cached answer too. A cached answer is not charged, and a spent limit does not refuse it.
 - **Limits.** The three question limits count questions that reached the model, one per question: a retry is part of its question, an `unsupported` reply counts, and a cached answer does not.
+
+---
+
+## Discord bot — `/v1/discord/interactions`
+
+The Interactions Endpoint of the environment's Discord application. Discord posts each slash command here. The bot never connects to the Gateway. The route answers only when `DISCORD_PUBLIC_KEY`, the application's public key, is set.
+
+### `POST /v1/discord/interactions`
+
+Answer one Discord interaction. The one command is `/ask question:<text>`, which answers a stats question in the channel with the result [`GET /v1/query`](#get-v1query) gives for it.
+
+- **Auth:** The request signature. `X-Signature-Ed25519` must be the application's Ed25519 signature over `X-Signature-Timestamp` followed by the raw body. No session is read. The asker's account is the `users` row whose `discord_id` is the invoking member's id.
+- **Body:** A Discord interaction object. The Worker reads `type`, `token`, `guild_id`, `member.user.id`, `data.name` and `data.options`.
+- **Response 200:** A Discord interaction response. A `PING` (type 1) gets `{ type: 1 }`. A refusal before the model is called gets `{ type: 4, data }` with the ephemeral flag, so only the asker sees it. An accepted `/ask` gets `{ type: 5 }`, a deferred message the whole channel sees, and the Worker then edits that message through the interaction's webhook.
+- **Errors:** `404 NOT_FOUND` when `DISCORD_PUBLIC_KEY` is unset; `401 INVALID_SIGNATURE` for a missing, malformed or wrong signature; `400 INVALID_JSON` or `INVALID_BODY` for a signed body that is not a `PING` or a guild command. Every other refusal is a `200` carrying a message.
+- **Refusals only the asker sees:** an interaction from a server other than `DISCORD_GUILD_ID`; a Discord user with no account, who is told to sign in on the site; a question outside 1 to 300 characters; the per-account hourly limit (`discord_ask`, 30 / hr per user); the off switch (`./per-ankh admin ask off`); the `ai_usage` question limits per user and global.
+- **Refusals the channel sees:** These come after the deferred message, as its edit. They are a spent AI budget, an unsupported question, a reply that failed its checks twice, a failed model call and a failed query.
+- **The answer:** One embed with the question as asked, the selection in words, a link to `/stats/explore?<selection>` on the environment's site (the `FRONTEND_ORIGIN` var), and a bar chart of the first 10 rows as an attached PNG. The embed's footer gives the row count when the answer has more than 10 rows. An answer with one row is sent as text with no chart, and so are the first 10 rows when the chart fails to render. Labels and number formats are the ones the Explore table uses. Every message sets `allowed_mentions` to an empty `parse` list.
+- **Limits:** A question counts against the same `ai_usage` question limits and AI budgets as one asked through [`POST /v1/query/ask`](#post-v1queryask), and the two share the answer cache. The per-IP question limit does not apply, because every interaction arrives from Discord's servers, and the question's `ai_usage` row has a null `ip_address`. The row's `source` is `discord`. A row written by `POST /v1/query/ask` has `site`.
+- **Notes:** No CORS headers. A `401` is recorded as an `auth_fail` security event, as on every route. Discord sends invalid signatures as routine checks.
 
 ---
 

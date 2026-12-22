@@ -627,7 +627,7 @@ export type RosterLoader = (
 	vocabulary: RosterVocabulary,
 ) => Promise<readonly CatalogRosterOption[]>;
 
-function rosterVocabulary(f: CatalogFilter): RosterVocabulary | null {
+export function rosterVocabulary(f: CatalogFilter): RosterVocabulary | null {
 	if (f.type === "identity") return "player";
 	if (f.type === "tournament") return "tournament";
 	return null;

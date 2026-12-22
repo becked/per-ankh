@@ -22,7 +22,12 @@ import {
 	parseJsonBody,
 } from "../util";
 import { ceilingFrom, enforceReadRateLimit } from "../read-budget";
-import { runMetered, type AiLedgerEnv, type MeteredResult } from "../ai-usage";
+import {
+	runMetered,
+	type AiLedgerEnv,
+	type AskSource,
+	type MeteredResult,
+} from "../ai-usage";
 import type { ReadBudget } from "../read-budget";
 import { logError, setLogField } from "../log";
 import type { EventsEnv, QueryableD1 } from "../d1";
@@ -43,9 +48,10 @@ import {
 	ASK_MODEL,
 	ASK_SESSION_AFFINITY,
 	askQuestion,
+	rosterVocabulary,
 	type AskOutcome,
 } from "./ask";
-import { compileQuery } from "./compile";
+import { compileQuery, type ResultColumn } from "./compile";
 import {
 	canonicalSelection,
 	parseSelection,
@@ -56,7 +62,9 @@ import {
 	PLAYER_ROSTER_SQL,
 	serializeCatalog,
 	TOURNAMENT_ROSTER_SQL,
+	type CatalogMeasure,
 	type CatalogRosterOption,
+	type QuerySource,
 } from "./catalog";
 
 export interface QueryEnv extends SessionEnv, EventsEnv {
@@ -141,7 +149,8 @@ function queryResponse(
 }
 
 // The two served rosters. The catalog serves both to the builder's pickers,
-// and the ask endpoint matches typed names against them.
+// the ask endpoint matches typed names against them, and the Discord bot's
+// reply names a filter's values from them.
 async function loadTournamentRoster(
 	db: QueryableD1,
 ): Promise<CatalogRosterOption[]> {
@@ -253,6 +262,146 @@ export async function handleQueryCatalog(
 	);
 }
 
+// The rosters a selection's filters name their values in: the accounts for a
+// `player` or `duel_opponent` filter, the tournaments for a `tournament` one.
+// A selection with neither reads nothing. A failed read is logged and leaves
+// that roster out, so the values read as their ids.
+export async function loadSelectionRosters(
+	db: QueryableD1,
+	selection: QuerySelection,
+	source: QuerySource,
+): Promise<Record<string, CatalogRosterOption[]>> {
+	const rosters: Record<string, CatalogRosterOption[]> = {};
+	for (const filter of selection.filters) {
+		const spec = source.filters.find((f) => f.key === filter.key);
+		const vocabulary = spec ? rosterVocabulary(spec) : null;
+		if (!vocabulary || Object.hasOwn(rosters, vocabulary)) continue;
+		try {
+			rosters[vocabulary] =
+				vocabulary === "player"
+					? await loadPlayerRoster(db)
+					: await loadTournamentRoster(db);
+		} catch (err) {
+			logError("query_selection_roster_failed", err, { vocabulary });
+			rosters[vocabulary] = [];
+		}
+	}
+	return rosters;
+}
+
+// What a question answers: the body of GET /v1/query, and what the Discord
+// bot's reply is drawn from.
+export interface QueryAnswer {
+	// The canonical spelling of the question.
+	selection: string;
+	source: string;
+	columns: Pick<ResultColumn, "key" | "label" | "role" | "type">[];
+	rows: Record<string, string | number | null>[];
+	row_count: number;
+	measure: Pick<CatalogMeasure, "key" | "label" | "unit">;
+}
+
+export type QueryRun =
+	| { ok: true; answer: QueryAnswer; source: QuerySource }
+	| {
+			ok: false;
+			status: 400 | 500;
+			code: "INVALID_QUERY" | "QUERY_FAILED";
+			message: string;
+	  };
+
+// Run one composed question: parse it, compile it, read D1 and shape the rows.
+// Shared by GET /v1/query and the Discord bot's /ask command, so both answer a
+// selection from one statement. Who may run it, and how often, is the
+// caller's to decide before this.
+export async function runQuery(
+	db: QueryableD1,
+	params: URLSearchParams,
+): Promise<QueryRun> {
+	const parsed = parseSelection(params);
+	if (!parsed.ok) {
+		return {
+			ok: false,
+			status: 400,
+			code: "INVALID_QUERY",
+			message: parsed.message,
+		};
+	}
+	const { selection, source } = parsed;
+	const measure = measureByKey(source, selection.measure);
+	if (!measure) {
+		// Unreachable — parseSelection resolved it against the same catalog.
+		return {
+			ok: false,
+			status: 400,
+			code: "INVALID_QUERY",
+			message: "Unknown measure",
+		};
+	}
+
+	logSelectionShape(selection);
+
+	const compiled = compileQuery(source, selection);
+
+	let results: Record<string, unknown>[];
+	try {
+		const result = await db
+			.prepare(compiled.sql)
+			.bind(...compiled.binds)
+			.all<Record<string, unknown>>();
+		results = result.results ?? [];
+	} catch (e) {
+		// The statement is composed from catalog literals, so a failure here is
+		// the engine rather than the question — a timeout, or a selection whose
+		// cost D1 refused. Answered as a 500 naming neither, with the shape
+		// already on the log line above.
+		logError("ad_hoc_query_failed", e, {
+			query_source: selection.source,
+			query_measure: selection.measure,
+		});
+		return {
+			ok: false,
+			status: 500,
+			code: "QUERY_FAILED",
+			message: "Query failed",
+		};
+	}
+
+	const rows = results.map((row) => {
+		const out: Record<string, string | number | null> = {};
+		for (const column of compiled.columns) {
+			const value = row[column.alias];
+			out[column.key] =
+				value === undefined || value === null
+					? null
+					: (value as string | number);
+		}
+		return out;
+	});
+
+	return {
+		ok: true,
+		source,
+		answer: {
+			selection: canonicalSelection(selection),
+			source: source.key,
+			columns: compiled.columns.map((c) => ({
+				key: c.key,
+				label: c.label,
+				role: c.role,
+				type: c.type,
+			})),
+			rows,
+			row_count: rows.length,
+			measure: {
+				key: measure.key,
+				label: measure.label,
+				unit: measure.unit,
+			},
+		},
+	};
+}
+
 // GET /v1/query — run one composed question.
 //
 // Session required, for the reason `/v1/stats` requires one: the payload is
@@ -284,71 +433,10 @@ export async function handleQuery(
 	);
 	if (limited) return limited;
 
-	const url = new URL(request.url);
-	const parsed = parseSelection(url.searchParams);
-	if (!parsed.ok) {
-		return errorResponse(parsed.message, 400, cors, "INVALID_QUERY");
-	}
-	const { selection, source } = parsed;
-	const measure = measureByKey(source, selection.measure);
-	if (!measure) {
-		// Unreachable — parseSelection resolved it against the same catalog.
-		return errorResponse("Unknown measure", 400, cors, "INVALID_QUERY");
-	}
-
-	logSelectionShape(selection);
-
-	const compiled = compileQuery(source, selection);
-
-	let results: Record<string, unknown>[];
-	try {
-		const result = await env.SHARE_DB.prepare(compiled.sql)
-			.bind(...compiled.binds)
-			.all<Record<string, unknown>>();
-		results = result.results ?? [];
-	} catch (e) {
-		// The statement is composed from catalog literals, so a failure here is
-		// the engine rather than the question — a timeout, or a selection whose
-		// cost D1 refused. Answered as a 500 naming neither, with the shape
-		// already on the log line above.
-		logError("ad_hoc_query_failed", e, {
-			query_source: selection.source,
-			query_measure: selection.measure,
-		});
-		return errorResponse("Query failed", 500, cors, "QUERY_FAILED");
-	}
-
-	const wireColumns = compiled.columns.map((c) => ({
-		key: c.key,
-		label: c.label,
-		role: c.role,
-		type: c.type,
-	}));
-	const rows = results.map((row) => {
-		const out: Record<string, string | number | null> = {};
-		for (const column of compiled.columns) {
-			const value = row[column.alias];
-			out[column.key] =
-				value === undefined || value === null
-					? null
-					: (value as string | number);
-		}
-		return out;
-	});
-
+	const run = await runQuery(env.SHARE_DB, new URL(request.url).searchParams);
+	if (!run.ok) return errorResponse(run.message, run.status, cors, run.code);
 	return queryResponse(
-		{
-			selection: canonicalSelection(selection),
-			source: source.key,
-			columns: wireColumns,
-			rows,
-			row_count: rows.length,
-			measure: {
-				key: measure.key,
-				label: measure.label,
-				unit: measure.unit,
-			},
-		},
+		{ ...run.answer },
 		cors,
 		"public, max-age=0, s-maxage=60",
 	);
@@ -413,24 +501,232 @@ function askLimits(env: QueryAskEnv): {
 	};
 }
 
-const ASK_UNAVAILABLE_MESSAGE =
-	"Asking in plain language is unavailable right now";
+// A refused question. The HTTP handler answers it as an error response with
+// this status and code, and the Discord bot as a message with this text.
+export interface AskRefusal {
+	status: number;
+	code: string;
+	message: string;
+}
 
-function logAskOutcome(outcome: AskOutcome): void {
-	setLogField("ask_outcome", outcome.kind);
-	setLogField("ask_attempts", outcome.attempts);
-	setLogField(
-		"ask_input_tokens",
-		outcome.usage.reduce((n, u) => n + u.inputTokens, 0),
-	);
-	setLogField(
-		"ask_cached_input_tokens",
-		outcome.usage.reduce((n, u) => n + u.cachedInputTokens, 0),
-	);
-	setLogField(
-		"ask_output_tokens",
-		outcome.usage.reduce((n, u) => n + u.outputTokens, 0),
-	);
+export const ASK_UNAVAILABLE: AskRefusal = {
+	status: 503,
+	code: "ASK_UNAVAILABLE",
+	message: "Asking in plain language is unavailable right now",
+};
+
+// Who is asking. `ip` is null on the Discord path: every interaction arrives
+// from Discord's servers, so a per-IP limit there would cap all members
+// together. A null skips that limit and leaves the row's `ip_address` null.
+export interface Asker {
+	userId: string;
+	ip: string | null;
+	source: AskSource;
+}
+
+// What the checks that need no model call decided.
+export type AskGate =
+	| { kind: "refused"; refusal: AskRefusal }
+	// Answered from the answer cache, with no model call and no charge.
+	| { kind: "cached"; answer: CachedAnswer }
+	// Passed every check. translateAsk makes the call.
+	| { kind: "open"; cacheKey: string; today: string };
+
+// The log fields that describe a question's outcome.
+export function askOutcomeFields(outcome: AskOutcome): Record<string, unknown> {
+	return {
+		ask_outcome: outcome.kind,
+		ask_attempts: outcome.attempts,
+		ask_input_tokens: outcome.usage.reduce((n, u) => n + u.inputTokens, 0),
+		ask_cached_input_tokens: outcome.usage.reduce(
+			(n, u) => n + u.cachedInputTokens,
+			0,
+		),
+		ask_output_tokens: outcome.usage.reduce((n, u) => n + u.outputTokens, 0),
+	};
+}
+
+// The checks on a question that need no model call, cheapest refusal first:
+// the off switch, the answer cache, the limits (askLimits). Shared by
+// POST /v1/query/ask and the Discord bot's /ask command.
+//
+// The answer cache (ask-cache.ts) is read after the off switch and before the
+// limits. A hit makes no model call, so it is not charged and a spent limit
+// does not refuse it. The off switch still refuses a hit, because turning the
+// feature off covers the answers it gave earlier.
+export async function checkAsk(
+	env: QueryAskEnv,
+	question: string,
+	asker: Asker,
+): Promise<AskGate> {
+	// The off switch. A read that throws refuses: a switch that fails open is
+	// on exactly when somebody may be trying to turn it off.
+	let switchedOff: boolean;
+	try {
+		switchedOff = (await env.SESSIONS_KV.get(ASK_DISABLED_KEY)) !== null;
+	} catch (e) {
+		logError("query_ask_switch_read_failed", e);
+		return { kind: "refused", refusal: ASK_UNAVAILABLE };
+	}
+	if (switchedOff) {
+		return {
+			kind: "refused",
+			refusal: {
+				status: 503,
+				code: "ASK_DISABLED",
+				message: "Asking in plain language is switched off",
+			},
+		};
+	}
+
+	const today = new Date().toISOString().slice(0, 10);
+	const cacheKey = await askCacheKey(question, today);
+	const cached = await readCachedAnswer(env.SESSIONS_KV, cacheKey);
+	setLogField("ask_cache", cached ? "hit" : "miss");
+	if (cached) {
+		setLogField("ask_outcome", cached.kind);
+		return { kind: "cached", answer: cached };
+	}
+
+	const limits = askLimits(env);
+	if (
+		(await countQuestionsSince(
+			env.EVENTS_DB,
+			{ column: "user_id", value: asker.userId },
+			"-24 hours",
+		)) >= limits.perUserPerDay
+	) {
+		return {
+			kind: "refused",
+			refusal: {
+				status: 429,
+				code: "RATE_LIMIT_ASK_USER",
+				message: `You've asked ${limits.perUserPerDay} questions in the last 24 hours — try again later`,
+			},
+		};
+	}
+	if (
+		asker.ip &&
+		(await countQuestionsSince(
+			env.EVENTS_DB,
+			{ column: "ip_address", value: asker.ip },
+			"-1 hour",
+		)) >= limits.perIpPerHour
+	) {
+		return {
+			kind: "refused",
+			refusal: {
+				status: 429,
+				code: "RATE_LIMIT_ASK_IP",
+				message:
+					"Too many questions from this network this hour — try again later",
+			},
+		};
+	}
+	if (
+		(await countQuestionsSince(env.EVENTS_DB, null, "-1 hour")) >=
+		limits.globalPerHour
+	) {
+		return {
+			kind: "refused",
+			refusal: {
+				status: 429,
+				code: "RATE_LIMIT_ASK_GLOBAL",
+				message: "Asking in plain language is busy this hour — try again later",
+			},
+		};
+	}
+	return { kind: "open", cacheKey, today };
+}
+
+export type AskTranslation =
+	{ ok: true; outcome: AskOutcome } | { ok: false; refusal: AskRefusal };
+
+// The model call for a question that passed checkAsk, through the AI ledger
+// (runMetered, cloud/src/ai-usage.ts): refused if the month's AI budget or
+// Explore ask's daily ceiling is spent, reserved before its first call and
+// settled after its last. A reservation that cannot be written refuses the
+// question: the row is what the budget counts, so a question without one would
+// be spend the budget never sees. The outcome is written to the answer cache.
+export async function translateAsk(
+	env: QueryAskEnv,
+	question: string,
+	asker: Asker,
+	gate: { cacheKey: string; today: string },
+): Promise<AskTranslation> {
+	let metered: MeteredResult<AskOutcome>;
+	try {
+		metered = await runMetered(
+			env,
+			{
+				feature: "ask",
+				userId: asker.userId,
+				ip: asker.ip,
+				source: asker.source,
+				reserved: RESERVED_QUESTION_USAGE,
+			},
+			async (ai) => {
+				// The question text, verbatim. A deliberate exception to the
+				// shape-only rule runQuery follows (issue #380): real questions
+				// are what the eval's test set grows from, and the text can
+				// carry a player's name, so it goes on an ask route's line and
+				// on no other.
+				setLogField("ask_question", question);
+				const value = await askQuestion(question, {
+					callModel: (inputs) =>
+						ai.run(ASK_MODEL, inputs, {
+							extraHeaders: { "x-session-affinity": ASK_SESSION_AFFINITY },
+						}),
+					loadRoster: (vocabulary) =>
+						vocabulary === "player"
+							? loadPlayerRoster(env.SHARE_DB)
+							: loadTournamentRoster(env.SHARE_DB),
+					today: gate.today,
+				});
+				return { value, usage: settledUsage(value.usage) };
+			},
+		);
+	} catch (e) {
+		// The reservation stands: a call that threw may still have been billed,
+		// and its usage is not known.
+		logError("query_ask_failed", e);
+		return { ok: false, refusal: ASK_UNAVAILABLE };
+	}
+	if (!metered.ok) {
+		switch (metered.refusal) {
+			case "monthly_budget":
+				return {
+					ok: false,
+					refusal: {
+						status: 429,
+						code: "RATE_LIMIT_ASK_BUDGET",
+						message: "Asking in plain language is paused until next month",
+					},
+				};
+			case "daily_budget":
+				// No time named: the ceiling resets at midnight UTC, which is a
+				// different hour for every reader.
+				return {
+					ok: false,
+					refusal: {
+						status: 429,
+						code: "RATE_LIMIT_ASK_DAILY",
+						message: "Asking in plain language is paused — try again later",
+					},
+				};
+			case "ledger_unavailable":
+				return { ok: false, refusal: ASK_UNAVAILABLE };
+		}
+	}
+	await writeCachedAnswer(env.SESSIONS_KV, gate.cacheKey, metered.value);
+	return { ok: true, outcome: metered.value };
+}
+
+function refusalResponse(
+	refusal: AskRefusal,
+	cors: Record<string, string>,
+): Response {
+	return errorResponse(refusal.message, refusal.status, cors, refusal.code);
 }
 
 // POST /v1/query/ask — translate a question in plain language into a selection
@@ -438,20 +734,8 @@ function logAskOutcome(outcome: AskOutcome): void {
 // navigates to; GET /v1/query then answers it like any other question.
 //
 // Session required, as for GET /v1/query: the session gates who may spend a
-// model call. Then, cheapest refusal first and all of them before the model
-// runs: the body, the off switch, the limits (askLimits).
-//
-// The answer cache (ask-cache.ts) is read after the off switch and before the
-// limits. A hit makes no model call, so it is not charged and a spent limit
-// does not refuse it. The off switch still refuses a hit, because turning the
-// feature off covers the answers it gave earlier.
-//
-// A question that passes the limits runs through the AI ledger (runMetered,
-// cloud/src/ai-usage.ts): refused if the month's AI budget or Explore ask's
-// daily ceiling is spent, reserved before its first call and settled after its
-// last. A reservation that cannot be written refuses the question: the row is
-// what the budget counts, so a question without one would be spend the budget
-// never sees.
+// model call. Then the body, the checks that need no model call (checkAsk),
+// and the metered call (translateAsk).
 //
 // Every refusal carries its own code, so the page can show one line under the
 // input and leave the builder working. The off switch is a 503 with
@@ -474,141 +758,24 @@ export async function handleQueryAsk(
 	if (!body.ok) return body.response;
 	const { question } = body.body;
 
-	// The off switch. A read that throws refuses: a switch that fails open is
-	// on exactly when somebody may be trying to turn it off.
-	let switchedOff: boolean;
-	try {
-		switchedOff = (await env.SESSIONS_KV.get(ASK_DISABLED_KEY)) !== null;
-	} catch (e) {
-		logError("query_ask_switch_read_failed", e);
-		return errorResponse(ASK_UNAVAILABLE_MESSAGE, 503, cors, "ASK_UNAVAILABLE");
-	}
-	if (switchedOff) {
-		return errorResponse(
-			"Asking in plain language is switched off",
-			503,
-			cors,
-			"ASK_DISABLED",
-		);
-	}
-
-	const today = new Date().toISOString().slice(0, 10);
-	const cacheKey = await askCacheKey(question, today);
-	const cached = await readCachedAnswer(env.SESSIONS_KV, cacheKey);
-	setLogField("ask_cache", cached ? "hit" : "miss");
-	if (cached) {
+	const asker: Asker = {
+		userId: session.data.user_id,
+		ip: getClientIp(request),
+		source: "site",
+	};
+	const gate = await checkAsk(env, question, asker);
+	if (gate.kind === "refused") return refusalResponse(gate.refusal, cors);
+	if (gate.kind === "cached") {
 		setLogField("ask_question", question);
-		setLogField("ask_outcome", cached.kind);
-		return answeredResponse(cached, cors);
+		return answeredResponse(gate.answer, cors);
 	}
 
-	const userId = session.data.user_id;
-	const ip = getClientIp(request);
-	const limits = askLimits(env);
-	if (
-		(await countQuestionsSince(
-			env.EVENTS_DB,
-			{ column: "user_id", value: userId },
-			"-24 hours",
-		)) >= limits.perUserPerDay
-	) {
-		return errorResponse(
-			`You've asked ${limits.perUserPerDay} questions in the last 24 hours — try again later`,
-			429,
-			cors,
-			"RATE_LIMIT_ASK_USER",
-		);
+	const translated = await translateAsk(env, question, asker, gate);
+	if (!translated.ok) return refusalResponse(translated.refusal, cors);
+	const { outcome } = translated;
+	for (const [key, value] of Object.entries(askOutcomeFields(outcome))) {
+		setLogField(key, value);
 	}
-	if (
-		ip &&
-		(await countQuestionsSince(
-			env.EVENTS_DB,
-			{ column: "ip_address", value: ip },
-			"-1 hour",
-		)) >= limits.perIpPerHour
-	) {
-		return errorResponse(
-			"Too many questions from this network this hour — try again later",
-			429,
-			cors,
-			"RATE_LIMIT_ASK_IP",
-		);
-	}
-	if (
-		(await countQuestionsSince(env.EVENTS_DB, null, "-1 hour")) >=
-		limits.globalPerHour
-	) {
-		return errorResponse(
-			"Asking in plain language is busy this hour — try again later",
-			429,
-			cors,
-			"RATE_LIMIT_ASK_GLOBAL",
-		);
-	}
-
-	let metered: MeteredResult<AskOutcome>;
-	try {
-		metered = await runMetered(
-			env,
-			{ feature: "ask", userId, ip, reserved: RESERVED_QUESTION_USAGE },
-			async (ai) => {
-				// The question text, verbatim. A deliberate exception to the
-				// shape-only rule handleQuery follows (issue #380): real
-				// questions are what the eval's test set grows from, and the text
-				// can carry a player's name, so it goes on this route's line and
-				// on no other.
-				setLogField("ask_question", question);
-				const value = await askQuestion(question, {
-					callModel: (inputs) =>
-						ai.run(ASK_MODEL, inputs, {
-							extraHeaders: { "x-session-affinity": ASK_SESSION_AFFINITY },
-						}),
-					loadRoster: (vocabulary) =>
-						vocabulary === "player"
-							? loadPlayerRoster(env.SHARE_DB)
-							: loadTournamentRoster(env.SHARE_DB),
-					today,
-				});
-				return { value, usage: settledUsage(value.usage) };
-			},
-		);
-	} catch (e) {
-		// The reservation stands: a call that threw may still have been billed,
-		// and its usage is not known.
-		logError("query_ask_failed", e);
-		return errorResponse(ASK_UNAVAILABLE_MESSAGE, 503, cors, "ASK_UNAVAILABLE");
-	}
-	if (!metered.ok) {
-		switch (metered.refusal) {
-			case "monthly_budget":
-				return errorResponse(
-					"Asking in plain language is paused until next month",
-					429,
-					cors,
-					"RATE_LIMIT_ASK_BUDGET",
-				);
-			case "daily_budget":
-				// No time named: the ceiling resets at midnight UTC, which is a
-				// different hour for every reader.
-				return errorResponse(
-					"Asking in plain language is paused — try again later",
-					429,
-					cors,
-					"RATE_LIMIT_ASK_DAILY",
-				);
-			case "ledger_unavailable":
-				return errorResponse(
-					ASK_UNAVAILABLE_MESSAGE,
-					503,
-					cors,
-					"ASK_UNAVAILABLE",
-				);
-		}
-	}
-	const outcome = metered.value;
-	logAskOutcome(outcome);
-	await writeCachedAnswer(env.SESSIONS_KV, cacheKey, outcome);
-
 	if (outcome.kind === "failed") {
 		return errorResponse(outcome.message, 422, cors, "ASK_UNMATCHED");
 	}

@@ -45,7 +45,7 @@ export type GuildMembership =
 	  };
 
 // The same unversioned base the OAuth URLs in auth.ts use.
-const DISCORD_API = "https://discord.com/api";
+export const DISCORD_API = "https://discord.com/api";
 const UNKNOWN_MEMBER = 10007;
 
 // The gate is on only when both values are set. Local dev and the test suite

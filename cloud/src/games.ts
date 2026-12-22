@@ -317,6 +317,7 @@ export const RATE_LIMITED_EVENT_TYPES = [
 	"momentum_summary_view",
 	"game_list_view",
 	"map_picture_view",
+	"discord_ask",
 ] as const;
 export type RateLimitedEventType = (typeof RATE_LIMITED_EVENT_TYPES)[number];
 

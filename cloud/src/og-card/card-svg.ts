@@ -24,7 +24,6 @@
 // font metrics at all.
 
 import {
-	escapeHtml,
 	formatDate,
 	formatEnum,
 	formatStoredGameTitle,
@@ -40,8 +39,17 @@ import { winnerTileLabel } from "../../../src/lib/winning-team";
 import { getNationChartColor } from "../../../src/lib/config/nations";
 import { CHART_REFERENCE_LINE_COLOR } from "../../../src/lib/config/charts";
 import { vpSparklineData } from "../../../src/lib/utils/victory-point-series";
-import { CARD_FONT_FAMILY } from "../generated/card-fonts";
 import type { PublicGameCard, PublicGameCardPlayer } from "../games";
+import {
+	baselineIn,
+	clipRect,
+	lineBox,
+	rect,
+	round,
+	text,
+	WEIGHT_BOLD,
+	WEIGHT_NORMAL,
+} from "./svg";
 
 // ─── Canvas ───────────────────────────────────────────────────────────────
 
@@ -71,24 +79,6 @@ const TITLE_SIZE = 18 * SCALE; // text-lg
 const PILL_SIZE = 12 * SCALE; // text-xs
 const LABEL_GAP = 2 * SCALE; // mb-0.5 between a tile's label and its value
 
-const WEIGHT_NORMAL = 400;
-const WEIGHT_BOLD = 700;
-
-// Line box and baseline, in ems. Inter's ascender is 0.969em and its
-// descender 0.241em, so a line is 1.21em tall and its baseline sits 0.8 of the
-// way down. Stated here rather than measured per string: nothing in this card
-// needs a text *width*, which is what hard-clipping buys.
-const LINE_HEIGHT = 1.21;
-const BASELINE = 0.8;
-
-function lineBox(fontSize: number): number {
-	return Math.round(fontSize * LINE_HEIGHT);
-}
-
-function baselineIn(top: number, fontSize: number): number {
-	return top + Math.round(fontSize * LINE_HEIGHT * BASELINE);
-}
-
 // ─── Colours ──────────────────────────────────────────────────────────────
 
 // The card's surfaces and text, mirroring the CSS variables in src/app.css
@@ -114,51 +104,6 @@ const MOMENTUM_FILL_OPACITY = 0.25;
 // reference rule.
 const SERIES_STROKE = 1.5 * SCALE;
 const RULE_STROKE = 1 * SCALE;
-
-// ─── Primitives ───────────────────────────────────────────────────────────
-
-function rect(
-	x: number,
-	y: number,
-	w: number,
-	h: number,
-	fill: string,
-	radius = 0,
-	opacity?: number,
-): string {
-	const r = radius > 0 ? ` rx="${radius}"` : "";
-	const o = opacity != null ? ` fill-opacity="${opacity}"` : "";
-	return `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" fill="${fill}"${r}${o}/>`;
-}
-
-type Anchor = "start" | "middle" | "end";
-
-function text(
-	x: number,
-	baseline: number,
-	value: string,
-	opts: {
-		size: number;
-		fill: string;
-		weight: number;
-		anchor?: Anchor;
-		clip?: string;
-	},
-): string {
-	const anchor = opts.anchor ?? "start";
-	const clip = opts.clip ? ` clip-path="url(#${opts.clip})"` : "";
-	return (
-		`<text x="${round(x)}" y="${round(baseline)}" font-family="${CARD_FONT_FAMILY}"` +
-		` font-size="${opts.size}" font-weight="${opts.weight}" fill="${opts.fill}"` +
-		` text-anchor="${anchor}"${clip}>${escapeHtml(value)}</text>`
-	);
-}
-
-// Two decimals is finer than a device pixel at this size and keeps the chart
-// paths from carrying float noise.
-function round(n: number): number {
-	return Math.round(n * 100) / 100;
-}
 
 // ─── Card model ───────────────────────────────────────────────────────────
 
@@ -412,8 +357,8 @@ export function buildCardSvg(game: PublicGameCard): string {
 	const colWidth = (contentWidth - 2 * TILE_GAP) / 3;
 	const titleBaseline = baselineIn(top, TITLE_SIZE);
 	defs.push(
-		`<clipPath id="hdr-l"><rect x="${round(CARD_PAD)}" y="${top}" width="${round(colWidth)}" height="${titleLine}"/></clipPath>`,
-		`<clipPath id="hdr-c"><rect x="${round(CARD_PAD + colWidth + TILE_GAP)}" y="${top}" width="${round(colWidth)}" height="${titleLine}"/></clipPath>`,
+		clipRect("hdr-l", CARD_PAD, top, colWidth, titleLine),
+		clipRect("hdr-c", CARD_PAD + colWidth + TILE_GAP, top, colWidth, titleLine),
 	);
 	body.push(
 		text(CARD_PAD, titleBaseline, game.uploader_display_name, {
@@ -479,7 +424,7 @@ export function buildCardSvg(game: PublicGameCard): string {
 			const x = CARD_PAD + col * (tileWidth + TILE_GAP);
 			const clipId = `t${rowIndex}-${col}`;
 			defs.push(
-				`<clipPath id="${clipId}"><rect x="${round(x + TILE_PAD)}" y="${round(y)}" width="${round(tileWidth - 2 * TILE_PAD)}" height="${round(tileHeight)}"/></clipPath>`,
+				clipRect(clipId, x + TILE_PAD, y, tileWidth - 2 * TILE_PAD, tileHeight),
 			);
 			body.push(rect(x, y, tileWidth, tileHeight, SURFACE, TILE_RADIUS));
 			const labelTop = y + TILE_PAD;

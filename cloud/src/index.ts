@@ -180,6 +180,8 @@ import {
 	handleQueryCatalog,
 } from "./query/handlers";
 import type { QueryAskEnv } from "./query/handlers";
+import { handleDiscordInteraction } from "./discord/interactions";
+import type { DiscordInteractionsEnv } from "./discord/interactions";
 import {
 	STATS_PRECOMPUTE_CRONS,
 	STATS_WARM_CRON,
@@ -263,6 +265,7 @@ interface Env
 		GuideModerationEnv,
 		GlobalStatsEnv,
 		QueryAskEnv,
+		DiscordInteractionsEnv,
 		HomeSummaryEnv,
 		OpponentsEnv,
 		PlayerLeaderboardEnv,
@@ -1735,6 +1738,20 @@ const ROUTES: RouteSpec[] = [
 		match: { kind: "path", path: "/v1/query/ask" },
 		route: "POST /v1/query/ask",
 		handler: (r, e) => handleQueryAsk(r, e),
+	},
+	// The Discord application's Interactions Endpoint (issue #520): Discord
+	// posts each slash command here, signed with the application's key, and
+	// the handler answers /ask with the result Explore gives. No session: the
+	// signature is the gate, and the asker's account is found by Discord id.
+	// Active only when DISCORD_PUBLIC_KEY is set. Passes ctx, because the
+	// model call, the query and the chart run after the deferred response.
+	// Not shared-cacheable: a POST. No CORS headers: Discord calls it from its
+	// servers.
+	{
+		method: "POST",
+		match: { kind: "path", path: "/v1/discord/interactions" },
+		route: "POST /v1/discord/interactions",
+		handler: (r, e, _m, ctx) => handleDiscordInteraction(r, e, ctx),
 	},
 	// The home page's stats panels — the three bundle fields they draw, over the
 	// unfaceted `duel` slice. Public where /v1/stats is session-gated, because

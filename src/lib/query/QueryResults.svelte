@@ -26,7 +26,12 @@
 	} from "$lib/ui/classes";
 	import type { CatalogSource, QueryCatalog, QueryResult } from "./types";
 	import ValueIcon from "./ValueIcon.svelte";
-	import { valueLabel, vocabularyFor } from "./vocabularies";
+	import {
+		formatMeasure,
+		NOT_RECORDED_LABEL,
+		valueLabel,
+	} from "./value-labels";
+	import { vocabularyFor } from "./vocabularies";
 
 	// `rosters` is the half of the vocabulary the Worker serves — a
 	// tournament's name, an account's name and avatar. One of them reaches a
@@ -77,16 +82,6 @@
 	const measure = $derived(
 		result.columns.find((c) => c.role === "measure") ?? null,
 	);
-
-	// Integers keep their grouping separators; an average keeps one decimal.
-	// Branching on the value rather than on the measure's name, because a
-	// measure's key is not a promise about its range.
-	function formatMeasure(value: string | number | null): string {
-		if (value === null) return "—";
-		const n = typeof value === "number" ? value : Number(value);
-		if (!Number.isFinite(n)) return String(value);
-		return Number.isInteger(n) ? n.toLocaleString() : n.toFixed(1);
-	}
 
 	const asString = (value: string | number | null): string | null =>
 		value === null ? null : String(value);
@@ -154,7 +149,7 @@
 											row[column.key],
 											column.type,
 											column.vocab,
-											"Not recorded",
+											NOT_RECORDED_LABEL,
 										)}
 									{/if}
 								</span>
