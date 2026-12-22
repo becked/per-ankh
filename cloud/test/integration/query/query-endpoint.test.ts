@@ -377,6 +377,42 @@ async function link(user: TestUser, onlineId: string): Promise<void> {
 		.run();
 }
 
+// A completed tournament match carrying `gameId`, with slot A mapped to seat 1
+// and slot B to seat 0.
+async function mapSeats(
+	key: string,
+	gameId: string,
+	slotAUser: TestUser,
+	slotBUser: TestUser,
+): Promise<void> {
+	const t = await makeTournament({ name: `Owner ${key} Open` });
+	const [slotA, slotB] = t.slotsByDivision.A;
+	await env.SHARE_DB.prepare(
+		`INSERT INTO tournament_rounds
+		   (round_id, tournament_id, phase, round_number, status)
+		 VALUES (?, ?, 'swiss', 1, 'complete')`,
+	)
+		.bind(`${key}-r1`, t.tournamentId)
+		.run();
+	await env.SHARE_DB.prepare(
+		`INSERT INTO tournament_matches
+		   (match_id, round_id, slot_a_id, slot_b_id, status, game_id,
+		    slot_a_player_index, slot_b_player_index,
+		    slot_a_user_id, slot_b_user_id)
+		 VALUES (?, ?, ?, ?, 'complete', ?, 1, 0, ?, ?)`,
+	)
+		.bind(
+			`${key}-m1`,
+			`${key}-r1`,
+			slotA.slotId,
+			slotB.slotId,
+			gameId,
+			slotAUser.userId,
+			slotBUser.userId,
+		)
+		.run();
+}
+
 describe("a seat's owner", () => {
 	// SEAT_OWNERS_SQL: one owner per seat of a match, from every public upload
 	// of it, the uploader's claim ranked above an online id and an online id
@@ -468,27 +504,10 @@ describe("a seat's owner", () => {
 		// An observer upload of a completed match, between two players with no
 		// linked id: the seat mapping the match was reported with is the only
 		// evidence for either seat.
-		const t = await makeTournament({ name: "Owner Mapping Open" });
-		const [slotA, slotB] = t.slotsByDivision.A;
 		const mo = await makeUser({ displayName: "Mo" });
 		const ned = await makeUser({ displayName: "Ned" });
 		const gameId = await uploadSeats(alice, "MATCH-OWNER-MAPPING", 290, null);
-		await env.SHARE_DB.prepare(
-			`INSERT INTO tournament_rounds
-			   (round_id, tournament_id, phase, round_number, status)
-			 VALUES ('owner-r1', ?, 'swiss', 1, 'complete')`,
-		)
-			.bind(t.tournamentId)
-			.run();
-		await env.SHARE_DB.prepare(
-			`INSERT INTO tournament_matches
-			   (match_id, round_id, slot_a_id, slot_b_id, status, game_id,
-			    slot_a_player_index, slot_b_player_index,
-			    slot_a_user_id, slot_b_user_id)
-			 VALUES ('owner-m1', 'owner-r1', ?, ?, 'complete', ?, 1, 0, ?, ?)`,
-		)
-			.bind(slotA.slotId, slotB.slotId, gameId, mo.userId, ned.userId)
-			.run();
+		await mapSeats("owner-mapping", gameId, mo, ned);
 
 		expect(await seatsByPlayer(285, 295)).toEqual([
 			{ player: "Mo", player_id: mo.userId, player_slug: null, value: 1 },
@@ -504,6 +523,43 @@ describe("a seat's owner", () => {
 			{ player: "Mo", player_id: mo.userId, player_slug: null, value: 0 },
 			{ player: "Ned", player_id: ned.userId, player_slug: null, value: 1 },
 		]);
+	});
+
+	it("ranks an online id above the tournament mapping", async () => {
+		// The mapping names Xan for seat 0 and Wes for seat 1. Seat 0 also
+		// carries an id linked to Yara, which decides that seat; the mapping
+		// still fills the other.
+		const wes = await makeUser({ displayName: "Wes" });
+		const xan = await makeUser({ displayName: "Xan" });
+		const yara = await makeUser({ displayName: "Yara" });
+		const gameId = await uploadSeats(alice, "MATCH-OWNER-ID-MAP", 170, null);
+		await giveSeatOnlineId(gameId, 0, "steam:owner-id-over-map");
+		await link(yara, "steam:owner-id-over-map");
+		await mapSeats("owner-id-map", gameId, wes, xan);
+
+		expect(await seatsByPlayer(166, 174)).toEqual([
+			{ player: "Wes", player_id: wes.userId, player_slug: null, value: 1 },
+			{ player: "Yara", player_id: yara.userId, player_slug: null, value: 1 },
+		]);
+	});
+
+	it("reads no claim from a private upload", async () => {
+		// Zoe's private upload claims seat 0 of a match with a public observer
+		// upload. Crediting her there would publish that she sat in it.
+		const zoe = await makeUser({ displayName: "Zoe" });
+		await uploadSeats(alice, "MATCH-OWNER-PRIVATE", 180, null);
+		const privateId = await uploadSeats(zoe, "MATCH-OWNER-PRIVATE", 180, 0);
+		// Public first, so the empty answer below is the visibility rule's.
+		expect(await seatsByPlayer(176, 184)).toEqual([
+			{ player: "Zoe", player_id: zoe.userId, player_slug: null, value: 1 },
+		]);
+		await env.SHARE_DB.prepare(
+			`UPDATE games SET is_public = 0 WHERE game_id = ?`,
+		)
+			.bind(privateId)
+			.run();
+
+		expect(await seatsByPlayer(176, 184)).toEqual([]);
 	});
 });
 

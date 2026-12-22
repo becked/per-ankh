@@ -375,9 +375,7 @@ describe("identity", () => {
 
 	it("drops the seats that resolve to no account", () => {
 		// All of them share the one NULL key, so they group into a single row
-		// that names nobody and leads the default sort. 702 of the 2,051 seats
-		// in the 2026-11-10 snapshot, 116 in-save names and 346 AI seats in
-		// one row, against 227 for the top account.
+		// that names nobody and leads the default sort.
 		expect(
 			flat(compile("source=player_summaries&measure=seats&dim=player").sql),
 		).toContain("own.user_id IS NOT NULL");

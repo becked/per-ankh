@@ -129,10 +129,9 @@ const SEAT_OWNER_EVIDENCE_SQL = `SELECT g.xml_game_id, ps.player_index, g.user_i
  * one seat for two accounts is the ordinary way to get there, when one of the
  * two picked the wrong seat in the upload modal.
  *
- * Explore reads it for the `player` entry and, for the other seat of a duel,
- * for `duel_opponent` (query/catalog.ts). It is the seat-owner column of the
- * per-match resolution #375 asks for. The played-games board and the rating
- * model keep their own rules until that issue moves them.
+ * `git grep -n 'SEAT_OWNERS_SQL'` finds its readers. It is the seat-owner
+ * column of the per-match resolution #375 asks for. The played-games board and
+ * the rating model keep their own rules until that issue moves them.
  */
 export const SEAT_OWNERS_SQL = `SELECT xml_game_id, player_index, MIN(user_id) AS user_id
 	   FROM (

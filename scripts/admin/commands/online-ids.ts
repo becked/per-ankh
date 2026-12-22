@@ -47,9 +47,9 @@ import {
 // second-ranked source of SEAT_OWNERS_SQL. The uploader's own claimed seat is
 // excluded because the claim credits it whatever the link says, so removing
 // the link does not touch it — this is the count that changes when an operator
-// unlinks. Explore reads a claim across every upload of a match, so a seat
-// claimed in another upload of the same match stays credited there, and the
-// count can overstate what changes in Explore.
+// unlinks. It can overstate what changes in Explore: a seat can stay credited
+// by a claim in another upload of the match or by a tournament seat mapping,
+// and an id on two human seats of one upload credits neither of them there.
 const CREDITED_SEATS_SQL = `(SELECT COUNT(*) FROM player_summaries ps
 		  JOIN games g ON g.game_id = ps.game_id
 		 WHERE ps.online_id = uo.online_id AND ps.is_uploader = 0 AND g.is_public = 1)`;
@@ -154,9 +154,10 @@ const UNCORROBORATED_SQL = `
 // ---------- B. Ambiguous ids ----------
 //
 // An id two or more accounts claim. UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL
-// (cloud/src/online-ids.ts) resolves it to nobody rather than guess, so every
-// seat carrying it silently leaves the played-games board, the rating model
-// and Explore at once — no surface says so, which is why it needs a check.
+// (cloud/src/online-ids.ts) resolves it to nobody rather than guess, so the id
+// credits no seat on any identity surface, such as the played-games board — no
+// surface says so, which is why it needs a check. Explore can still credit
+// such a seat from other evidence (SEAT_OWNERS_SQL).
 //
 // One row per link rather than per id, with the owner count alongside: the
 // operator's next step is `unlink <user_id> <online_id>`, and that needs the
@@ -322,7 +323,7 @@ async function runCheck(argv: string[], opts: CommandOpts): Promise<void> {
 		findings += ambiguous.length;
 		printSection(
 			"Ambiguous ids",
-			"Claimed by more than one account, so the id resolves to nobody and SEATS is how many public seats lose their credit entirely. A shared account is a legitimate instance.",
+			"Claimed by more than one account, so the id resolves to nobody and SEATS is how many public seats it credits to no account. Explore can still credit one from a claim in another upload or a tournament mapping. A shared account is a legitimate instance.",
 			ambiguous.length,
 		);
 		if (ambiguous.length > 0) {
@@ -457,7 +458,7 @@ async function runUnlink(argv: string[], opts: CommandOpts): Promise<void> {
 
 	if (!opts.yes) {
 		const yes = await confirmTyping(
-			`Remove this link? ${target.credited_seats} public seat(s) stop being credited to ${emdash(target.display_name)}.`,
+			`Remove this link? ${target.credited_seats} public seat(s) stop being credited to ${emdash(target.display_name)} through this id.`,
 			"unlink",
 		);
 		if (!yes) {

@@ -15,8 +15,8 @@
 	// component drew is never a table with no body.
 	//
 	// The one NULL with no row is an identity dimension's. The Worker drops
-	// the seats that resolve to no account, so every row of the Player column
-	// names one (PLAYER_USER_ID_SQL, cloud/src/query/catalog.ts).
+	// the seats that resolve to no account, so every row of an identity column
+	// names one (compileQuery, cloud/src/query/compile.ts).
 
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import {
@@ -30,11 +30,11 @@
 
 	// `rosters` is the half of the vocabulary the Worker serves — a
 	// tournament's name, an account's name and avatar. One of them reaches a
-	// cell: the Player column's name arrives on the row, but its avatar does
+	// cell: an identity column's name arrives on the row, but its avatar does
 	// not, so the picture is looked up in the `player` roster by the user_id the
-	// row carries beside the name. That roster is scoped to the accounts a
-	// question can return (PLAYER_ROSTER_SQL, cloud/src/query/catalog.ts), so
-	// every Player row has an entry; a failed roster read serves an empty one,
+	// row carries beside the name. That roster holds every account a question
+	// can return (PLAYER_ROSTER_SQL, cloud/src/query/catalog.ts), so every
+	// identity value has an entry; a failed roster read serves an empty one,
 	// which drops the avatars from this table and the builder's picker together
 	// and leaves the reserved boxes empty.
 	//

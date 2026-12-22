@@ -323,8 +323,8 @@ export function noChallengeRunsSql(alias?: string): string {
 // network match however the other seat sat down at it (stats/handlers.ts). The
 // board computes it inside its own window, so it does not read this yet.
 //
-// Public, non-challenge uploads only, which is the corpus Explore runs over,
-// and the one reader today is Explore's `duel_opponent` (query/catalog.ts).
+// Public, non-challenge uploads only, which is the corpus Explore runs over.
+// `git grep -n 'REMOTE_XML_GAME_IDS_SQL'` finds the readers.
 export const REMOTE_XML_GAME_IDS_SQL = `SELECT DISTINCT rg.xml_game_id FROM games rg
 	 WHERE rg.is_public = 1
 	   AND ${noChallengeRunsSql("rg")}
@@ -430,11 +430,11 @@ export function periodCutoff(
 // column. status='complete' matches resolveTournamentCorpus (which imports
 // this), so a tournament sweep and that tournament's stats bundle act on the
 // same set of saves.
-// What makes a match one of them, interpolated into the three statements below
-// so the roster and the two predicates cannot disagree about which matches
-// count. Exported for the fourth reader, the tournament arm of SEAT_OWNERS_SQL
-// (online-ids.ts), so the seat mapping it reads comes from the same matches a
-// tournament filter selects.
+// What makes a match one of them, interpolated into every statement that reads
+// played matches so they cannot disagree about which ones count.
+// `git grep -n 'PLAYED_MATCH_SQL'` finds them. Exported so a seat mapping
+// (SEAT_OWNERS_SQL, online-ids.ts) comes from the same matches a tournament
+// filter selects.
 export const PLAYED_MATCH_SQL = `m.game_id IS NOT NULL AND m.status = 'complete'`;
 
 export const TOURNAMENT_GAME_IDS_SQL = `SELECT DISTINCT m.game_id FROM tournament_matches m

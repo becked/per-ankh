@@ -156,7 +156,7 @@ describe("checkAnswer", () => {
 	it("resolves a duel opponent's name against the player roster", async () => {
 		// `duel_opponent` reads the `player` roster rather than one of duel
 		// players only, so a name resolves whether or not the account has
-		// played a duel, and the answer to a pair that never met is no rows.
+		// played a duel.
 		const checked = await checkAnswer(
 			selection({
 				source: "player_summaries",
