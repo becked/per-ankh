@@ -17,7 +17,7 @@
 	import {
 		formatDate,
 		formatEnum,
-		formatGameTitle,
+		formatStoredGameTitle,
 		plural,
 	} from "$lib/utils/formatting";
 
@@ -56,19 +56,6 @@
 					a.achievement.localeCompare(b.achievement),
 			),
 	);
-
-	// match_id: 0 is only consulted when name, nation and turns are all
-	// missing; total_turns is NOT NULL, so never. The shape the screenshot
-	// gallery uses for the same D1 fields.
-	function gameTitle(first: EarnedAchievement["first"]): string {
-		return formatGameTitle({
-			display_name: first.display_name,
-			game_name: first.game_name,
-			save_owner_nation: first.user_nation,
-			total_turns: first.total_turns,
-			match_id: 0,
-		});
-	}
 
 	// What follows the first game's title: the turn the game logged it, when
 	// it did (a queued id has none), and the game's save date.
@@ -116,7 +103,7 @@
 						<a
 							href={resolve("/games/[id]", { id: card.first.game_id })}
 							class="text-orange transition-colors hover:text-tan"
-							>{gameTitle(card.first)}</a
+							>{formatStoredGameTitle(card.first)}</a
 						>{firstDetail(card.first)}
 					</div>
 				</div>

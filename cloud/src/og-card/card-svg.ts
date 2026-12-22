@@ -27,7 +27,7 @@ import {
 	escapeHtml,
 	formatDate,
 	formatEnum,
-	formatGameTitle,
+	formatStoredGameTitle,
 	nationName,
 } from "../../../src/lib/utils/formatting";
 import {
@@ -424,26 +424,13 @@ export function buildCardSvg(game: PublicGameCard): string {
 		}),
 	);
 	body.push(
-		text(
-			CARD_WIDTH / 2,
-			titleBaseline,
-			formatGameTitle({
-				display_name: game.display_name,
-				game_name: game.game_name,
-				save_owner_nation: game.user_nation,
-				total_turns: game.total_turns,
-				// match_id 0 is only consulted when name, nation and turns are
-				// all missing — the same degenerate case the component passes.
-				match_id: 0,
-			}),
-			{
-				size: TITLE_SIZE,
-				fill: TEXT_TAN,
-				weight: WEIGHT_BOLD,
-				anchor: "middle",
-				clip: "hdr-c",
-			},
-		),
+		text(CARD_WIDTH / 2, titleBaseline, formatStoredGameTitle(game), {
+			size: TITLE_SIZE,
+			fill: TEXT_TAN,
+			weight: WEIGHT_BOLD,
+			anchor: "middle",
+			clip: "hdr-c",
+		}),
 	);
 
 	// The date chip. Fixed width rather than shrink-wrapped: `formatDate`

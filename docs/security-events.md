@@ -39,10 +39,10 @@ The `route` column always carries a pattern. When the request matched a declared
 
 ## `meta`
 
-A JSON object with up to two keys, or `NULL` when neither applies:
+A JSON object, or `NULL` when no key applies:
 
 - `raw_path`: the truncated raw path of an unmatched request (above).
-- `error_code`: the `code` the response carried, for any reason. `errorResponse` (`cloud/src/util.ts`) puts it on the log context, and every call of it passes one. The safety-net 500 in the fetch envelope is the one 5xx built without it, so a 5xx row with no `error_code` is an unhandled throw. Rows written before the key was added (issue #461) have none either. Codes are a fixed vocabulary set in code, never request data.
+- `error_code`: the `code` the response carried, for any reason. `errorResponse` (`cloud/src/util.ts`) puts it on the log context, and every call of it passes one. The safety-net 500 in the fetch envelope is built without it, so a 5xx row with no `error_code` is an unhandled throw. Rows written before the key was added (issue #461) have none either. Codes are a fixed vocabulary set in code, never request data.
 
 Skiff does not parse `meta`. Its drain (`normalize_app_events`) builds its event from the other columns and keeps the raw row, `meta` included, as opaque JSON text. A new key needs nothing on its side. This was checked against Skiff's source when `error_code` was added.
 
@@ -71,7 +71,7 @@ Local-dev rows are null for the browser's own API calls (no edge, nothing forwar
 
 There's an index on `ts` for the retention sweep. The cursor drain rides the `id` PK.
 
-The admin Health tab (`GET /v1/admin/health`, `cloud/src/admin-health.ts`) is the one reader in this repo. It counts 5xx rows by route, status and `meta.error_code` over the last 7 days. It selects on `status >= 500` and not on `reason = 'server_error'`, because a route-scoped reason takes precedence over the status reasons, so a 5xx on the dev-login route is recorded as `dev_login_probe`. `retention.test.ts` holds the 30-day retention above that window.
+The admin Health tab (`GET /v1/admin/health`, `cloud/src/admin-health.ts`) reads the table. It counts 5xx rows by route, status and `meta.error_code` over the last 7 days. It selects on `status >= 500` and not on `reason = 'server_error'`, because a route-scoped reason takes precedence over the status reasons, so a 5xx on the dev-login route is recorded as `dev_login_probe`. `retention.test.ts` holds the 30-day retention above that window.
 
 ## Retention
 
@@ -92,7 +92,7 @@ Skiff doesn't key on specific reason values (the reason rides through as data), 
 - `cloud/src/auth.ts` — the `signup` tag.
 - `cloud/src/terms.ts` — the `terms_gate` tag (`termsGate`).
 - `cloud/src/retention.ts` — `sweepSecurityEvents`.
-- `cloud/src/admin-health.ts` — the admin Health tab's 5xx counts, the one reader.
+- `cloud/src/admin-health.ts` — the admin Health tab's 5xx counts.
 - `cloud/src/index.ts` — the chokepoint call + the `scheduled` sweep.
 - `cloud/migrations-security/0001_security_events.sql` — schema.
 - `cloud/wrangler.toml` — the `SECURITY_DB` binding (prod + staging).

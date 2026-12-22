@@ -18,7 +18,7 @@
 		type PublicUserSearchResult,
 	} from "$lib/api-cloud";
 	import {
-		formatGameTitle,
+		formatStoredGameTitle,
 		formatDate,
 		nationName,
 	} from "$lib/utils/formatting";
@@ -71,16 +71,6 @@
 
 	// The last row's place in `rows`.
 	const allIndex = $derived(people.length + results.length);
-
-	function titleFor(g: PublicRecentGame): string {
-		return formatGameTitle({
-			display_name: g.display_name,
-			game_name: g.game_name,
-			save_owner_nation: g.user_nation,
-			total_turns: g.total_turns,
-			match_id: 0,
-		});
-	}
 
 	// Debounced search-as-you-type. 250ms balances responsiveness against
 	// a request per keystroke; the AbortController drops a superseded
@@ -279,7 +269,8 @@
 								onclick={() => pick({ kind: "game", game: g })}
 								onmouseenter={() => (highlighted = people.length + i)}
 							>
-								<span class="text-xs font-semibold text-tan">{titleFor(g)}</span
+								<span class="text-xs font-semibold text-tan"
+									>{formatStoredGameTitle(g)}</span
 								>
 								<span class="text-[10px] text-tan opacity-60">
 									{g.uploader_display_name} ·

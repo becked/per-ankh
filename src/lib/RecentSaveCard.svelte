@@ -8,7 +8,7 @@
 	import {
 		formatEnum,
 		formatDate,
-		formatGameTitle,
+		formatStoredGameTitle,
 		nationName,
 	} from "$lib/utils/formatting";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
@@ -102,17 +102,7 @@
 			: formatDate(game.created_at),
 	);
 
-	// match_id: 0 is only consulted if game_name + nation + total_turns are
-	// all missing — degenerate save in practice. Mirrors CloudGameSidebar.
-	const gameTitle = $derived(
-		formatGameTitle({
-			display_name: game.display_name,
-			game_name: game.game_name,
-			save_owner_nation: game.user_nation,
-			total_turns: game.total_turns,
-			match_id: 0,
-		}),
-	);
+	const gameTitle = $derived(formatStoredGameTitle(game));
 </script>
 
 {#snippet turnsTile()}

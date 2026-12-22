@@ -72,7 +72,7 @@ interface RefusedDownloadRow {
 	challenge_title: string | null;
 }
 
-// Refused downloads by what was downloaded. Both writers record a refusal as a
+// Refused downloads by what was downloaded. A refusal is recorded as a
 // `download` row with `refused` in its metadata (downloadEventMetadata,
 // games.ts): a save download sets `game_id`, a challenge map download puts
 // `challenge_id` in the metadata. The joins name each one as it stands now,

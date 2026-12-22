@@ -33,6 +33,7 @@ Two tests check this doc against the code. `cloud/src/routes-doc.test.ts` checks
 - [Site admin: screenshot moderation](#site-admin-screenshot-moderation--v1adminscreenshots) — `/v1/admin/screenshots*`
 - [Site admin: guide moderation](#site-admin-guide-moderation--v1adminguides) — `/v1/admin/guides*`
 - [Site admin: ratings](#site-admin-ratings--v1adminratingsrebuild) — `/v1/admin/ratings/rebuild`
+- [Site admin: health](#site-admin-health--v1adminhealth) — `/v1/admin/health`
 - [Diagnostics](#diagnostics) — `/v1/csp-report`
 
 ---
@@ -1492,6 +1493,10 @@ Rebuild the rating cache and every player's suggested-opponent list now, instead
 - **Errors:** `404 NOT_FOUND` (non-admin), `500 REBUILD_FAILED`.
 - **Notes:** Idempotent, and replaces every list. Takes no body.
 
+## Site admin: health — `/v1/admin/health`
+
+All **Site admin**.
+
 ### `GET /v1/admin/health`
 The admin Health tab: 5xx responses by route and refused downloads by game or challenge, each counted over the last 24 hours and the last 7 days.
 
@@ -1499,9 +1504,9 @@ The admin Health tab: 5xx responses by route and refused downloads by game or ch
 - **Response 200:** `{ server_errors: [{ route, status, error_code, last_24h, last_7d }], refused_downloads: [{ game_id, challenge_id, game: { display_name, game_name, user_nation, total_turns } | null, challenge: { number, title } | null, refused, last_24h, last_7d }] }`, each list ordered by `last_7d`, highest first.
 - **Errors:** `404 NOT_FOUND` (non-admin).
 - **Notes:**
-  - `server_errors` reads `security_events` (`SECURITY_DB`) and selects on `status >= 500` rather than on `reason = 'server_error'`, because a route-scoped reason takes precedence over the status reasons ([`security-events.md`](./security-events.md#reason-vocabulary--precedence)). `error_code` is `meta.error_code`, the code the response carried. It is `null` for the safety-net 500 (an unhandled throw, the one 5xx not built by `errorResponse`) and for rows written before the tee recorded codes. That read is outside `instrumentD1`, so it is not in the access log's `d1_ms` (the coverage note in `cloud/src/d1.ts`).
-  - `refused_downloads` reads the `download` rows in `events` whose metadata carries `refused` (`SAVE_UNREADABLE` today, from the Player Email blanking). A save download sets `game_id`; a challenge map download sets `challenge_id`. `game` and `challenge` are the row as it stands now, and `null` once it has been deleted.
-  - Uncapped. The 5xx list is bounded by routes times error codes, and the download list by the games and challenges that had a refusal.
+  - `server_errors` counts every response with a 5xx status. `error_code` is the `code` the response carried. It is `null` for an unhandled exception, and for responses from before codes were recorded.
+  - `refused_downloads` counts the save and challenge map downloads refused because the stored ZIP could not be read. A `429` or `404` is not counted. A save download sets `game_id`; a challenge map download sets `challenge_id`. `refused` is the refusal's code, such as `SAVE_UNREADABLE`. `game` and `challenge` are the row as it stands now, and `null` once it has been deleted.
+  - Neither list is capped.
 
 ---
 

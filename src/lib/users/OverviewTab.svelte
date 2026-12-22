@@ -12,7 +12,7 @@
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import {
 		escapeHtml,
-		formatGameTitle,
+		formatStoredGameTitle,
 		nationName,
 	} from "$lib/utils/formatting";
 	import {
@@ -27,9 +27,7 @@
 	// One clickable game per calendar cell. A date can hold several games
 	// (different nations the same day, and re-uploads create distinct records),
 	// so we key a list per date. The title mirrors the game page heading
-	// exactly — same formatGameTitle, with nation as save_owner_nation and the
-	// match_id: 0 sentinel (unreachable since total_turns is NOT NULL), matching
-	// the other D1-list callers (RecentSaveCard, HeaderGameSearch).
+	// exactly.
 	type DayGame = { game_id: string; nation: string | null; title: string };
 	const dateToGames = $derived.by(() => {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- plain Map in a derived, not reactive state
@@ -39,13 +37,7 @@
 			games.push({
 				game_id: e.game_id,
 				nation: e.nation,
-				title: formatGameTitle({
-					display_name: e.display_name,
-					game_name: e.game_name,
-					save_owner_nation: e.nation,
-					total_turns: e.total_turns,
-					match_id: 0,
-				}),
+				title: formatStoredGameTitle({ ...e, user_nation: e.nation }),
 			});
 			m.set(e.date, games);
 		}

@@ -21,7 +21,7 @@
 	import { acceptsCurrentTerms } from "$lib/terms/effective";
 	import Select from "$lib/ui/Select.svelte";
 	import {
-		formatGameTitle,
+		formatStoredGameTitle,
 		formatLongDate,
 		plural,
 	} from "$lib/utils/formatting";
@@ -142,15 +142,6 @@
 	const outOfDateGames = $derived(data.outOfDateGames);
 	// The full library (capped at 500) for the per-save reparse rows.
 	const allGames = $derived(data.allGames);
-
-	const gameTitle = (g: GameListItem): string =>
-		formatGameTitle({
-			display_name: g.display_name,
-			game_name: g.game_name,
-			save_owner_nation: g.user_nation,
-			total_turns: g.total_turns,
-			match_id: 0,
-		});
 
 	// A save is behind when the current parser is newer than the one it was
 	// last parsed with — same check that drives the bulk set and the
@@ -725,9 +716,9 @@
 									>
 										<span
 											class="flex-1 truncate text-tan"
-											title={gameTitle(game)}
+											title={formatStoredGameTitle(game)}
 										>
-											{gameTitle(game)}
+											{formatStoredGameTitle(game)}
 										</span>
 										{#if isOutdated(game)}
 											<span

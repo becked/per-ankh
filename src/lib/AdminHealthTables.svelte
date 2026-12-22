@@ -3,24 +3,10 @@
 	// which otherwise take a hand-run query against prod. Read-only. The rows
 	// come from the page load, already ordered by the 7-day count.
 	import { resolve } from "$app/paths";
-	import type { AdminHealth, AdminHealthRefusedDownload } from "$lib/api-cloud";
-	import { formatGameTitle } from "$lib/utils/formatting";
+	import type { AdminHealth } from "$lib/api-cloud";
+	import { formatStoredGameTitle } from "$lib/utils/formatting";
 
 	let { health }: { health: AdminHealth } = $props();
-
-	function gameTitle(
-		game: NonNullable<AdminHealthRefusedDownload["game"]>,
-	): string {
-		// match_id: 0 is only consulted when name, nation and turns are all
-		// missing, the shape the screenshot moderation table uses.
-		return formatGameTitle({
-			display_name: game.display_name,
-			game_name: game.game_name,
-			save_owner_nation: game.user_nation,
-			total_turns: game.total_turns,
-			match_id: 0,
-		});
-	}
 </script>
 
 <div class="space-y-4">
@@ -112,7 +98,7 @@
 												href={resolve("/games/[id]", { id: row.game_id })}
 												class="hover:underline"
 											>
-												{gameTitle(row.game)}
+												{formatStoredGameTitle(row.game)}
 											</a>
 										{:else}
 											<span class="text-gray-400"

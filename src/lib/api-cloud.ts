@@ -381,7 +381,7 @@ export interface AdminHealth {
 export interface AdminHealthServerError {
 	route: string;
 	status: number;
-	// Null for an unhandled throw (the one 5xx built without a code), and for
+	// Null for an unhandled throw, which is answered without a code, and for
 	// rows written before the security-events tee recorded codes.
 	error_code: string | null;
 	last_24h: number;

@@ -32,7 +32,7 @@
 	import { confirmDialog } from "$lib/ui/confirm";
 	import StarMark from "$lib/ui/StarMark.svelte";
 	import { toast } from "$lib/ui/toast";
-	import { formatDate, formatGameTitle } from "$lib/utils/formatting";
+	import { formatDate, formatStoredGameTitle } from "$lib/utils/formatting";
 
 	let { screenshots }: { screenshots: ScreenshotModerationLists } = $props();
 
@@ -51,15 +51,7 @@
 	let busy = $state<string | null>(null);
 
 	function gameTitle(shot: ModerationScreenshot): string {
-		// match_id: 0 is only consulted when name, nation and turns are all
-		// missing — the shape the gallery and RecentSaveCard both use.
-		return formatGameTitle({
-			display_name: shot.game.display_name,
-			game_name: shot.game.game_name,
-			save_owner_nation: shot.game.user_nation,
-			total_turns: shot.game.total_turns,
-			match_id: 0,
-		});
+		return formatStoredGameTitle(shot.game);
 	}
 
 	// The classifier's own numbers, as the queue reads them: the questions it

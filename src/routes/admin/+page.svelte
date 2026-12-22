@@ -389,7 +389,13 @@
 			</Tabs.Content>
 
 			<Tabs.Content value="health">
-				<AdminHealthTables health={data.health} />
+				{#if data.health}
+					<AdminHealthTables health={data.health} />
+				{:else}
+					<p class="py-6 text-center text-sm text-gray-400">
+						Couldn't load the health counts.
+					</p>
+				{/if}
 			</Tabs.Content>
 		</Tabs.Root>
 	</div>

@@ -90,7 +90,7 @@ async function seedSecurityEvent(row: {
 		.run();
 }
 
-// A `download` event `hoursAgo` hours old, shaped as the two writers shape it.
+// A `download` event `hoursAgo` hours old, shaped as the download handlers write it.
 async function seedDownload(row: {
 	gameId?: string;
 	challengeId?: string;

@@ -1016,6 +1016,26 @@ export function formatGameTitle(game: {
 }
 
 /**
+ * formatGameTitle for a stored game's D1 fields, which name the owner's nation
+ * `user_nation` and carry no match_id. The 0 is reached only when name, nation
+ * and turns are all missing.
+ */
+export function formatStoredGameTitle(game: {
+	display_name?: string | null;
+	game_name: string | null;
+	user_nation: string | null;
+	total_turns: number | null;
+}): string {
+	return formatGameTitle({
+		display_name: game.display_name,
+		game_name: game.game_name,
+		save_owner_nation: game.user_nation,
+		total_turns: game.total_turns,
+		match_id: 0,
+	});
+}
+
+/**
  * A day in the short "4 Sep" form, on the pinned locale so the month never
  * arrives translated and server and client agree across hydration.
  *

@@ -1089,9 +1089,9 @@ interface SaveDateRow {
 	date: string;
 	nation: string | null;
 	// Identity + title inputs for the Overview calendar's click-through. The
-	// last three feed formatGameTitle on the frontend so a calendar cell links
-	// to the same heading the game page shows; nation doubles as
-	// save_owner_nation. total_turns is NOT NULL in the schema.
+	// last three feed formatStoredGameTitle on the frontend so a calendar cell
+	// links to the same heading the game page shows; nation is passed as
+	// user_nation. total_turns is NOT NULL in the schema.
 	game_id: string;
 	game_name: string | null;
 	display_name: string | null;

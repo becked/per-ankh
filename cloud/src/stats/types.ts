@@ -424,7 +424,7 @@ export interface ChartBundle extends ChartBundleCore {
 	// calendar heatmap. nation falls back to the first human when user_nation
 	// is null (matching the games-list COALESCE). The id + title inputs let a
 	// calendar cell link through to the game page; the frontend titles each
-	// game with formatGameTitle (nation = save_owner_nation).
+	// game with formatStoredGameTitle (nation = user_nation).
 	//
 	// Per-game rather than per-focal-seat, so it would aggregate correctly over
 	// either focal set — it sits here because nothing outside the profile
