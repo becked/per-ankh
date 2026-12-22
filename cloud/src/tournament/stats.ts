@@ -35,8 +35,9 @@ export interface CasterLeaderboardEntry {
 // Tally caster appearances across every part of every match. Each part a caster
 // appears on counts once (a match cast across several sittings counts each
 // sitting), and only once its scheduled start is at or before `now`: a sitting
-// still ahead, or one with no time, is a booking rather than a cast. Grouping
-// is by user_id when the caster is a linked user, else by the
+// still ahead is a booking rather than a cast. One with no time is not counted
+// even on a completed match, because it has no week on the casts-by-week chart.
+// Grouping is by user_id when the caster is a linked user, else by the
 // free-text name — so the same person split across linked and unlinked entries
 // (or a renamed unclaimed occupant) can appear twice; an accepted edge that
 // mirrors the slot identity model. Identity enrichment reuses the batch map

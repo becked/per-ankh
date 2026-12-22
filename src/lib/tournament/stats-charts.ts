@@ -1,9 +1,8 @@
 // Tournament-native (Plane A) chart option builders. These consume the
 // competition response shape (standings + caster leaderboard), not a
 // ChartBundle — no save-content, so they live with the tournament UI code
-// rather than in $lib/stats. All but the casts-by-week chart are horizontal
-// bar charts; they render through the shared ChartContainer, reusing the chart
-// theme + grid helpers.
+// rather than in $lib/stats. They render through the shared ChartContainer,
+// reusing the chart theme + grid helpers.
 
 import type { ChartOption } from "$lib/echarts";
 import {
