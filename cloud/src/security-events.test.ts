@@ -106,6 +106,20 @@ describe("resolveSecurityEvent", () => {
 		});
 	});
 
+	describe("raw path on a matched route", () => {
+		it("is recorded, truncated, for a 5xx only", () => {
+			const matched = input({
+				path: `/v1/games/${"a".repeat(200)}`,
+				route: "GET /v1/games/:id",
+			});
+			expect(resolveSecurityEvent(matched, 500)?.rawPath).toBe(
+				matched.path.slice(0, 128),
+			);
+			expect(resolveSecurityEvent(matched, 429)?.rawPath).toBeNull();
+			expect(resolveSecurityEvent(matched, 403)?.rawPath).toBeNull();
+		});
+	});
+
 	describe("status-scoped reasons", () => {
 		it("429 → rate_limited", () => {
 			expect(resolveSecurityEvent(input({}), 429)?.reason).toBe("rate_limited");

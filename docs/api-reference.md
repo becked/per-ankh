@@ -1501,12 +1501,12 @@ All **Site admin**.
 The admin Health tab: 5xx responses by route and refused downloads by game or challenge, each counted over the last 24 hours and the last 7 days.
 
 - **Auth:** Session + **site admin**.
-- **Response 200:** `{ server_errors: [{ route, status, error_code, last_24h, last_7d }], refused_downloads: [{ game_id, challenge_id, game: { display_name, game_name, user_nation, total_turns } | null, challenge: { number, title } | null, refused, last_24h, last_7d }] }`, each list ordered by `last_7d`, highest first.
+- **Response 200:** `{ server_errors: [{ route, status, error_code, last_24h, last_7d, recent: [{ ts, request_id, path }] }], refused_downloads: [{ game_id, challenge_id, game: { display_name, game_name, user_nation, total_turns } | null, challenge: { number, title } | null, refused, last_24h, last_7d }] }`, each list ordered by `last_7d`, highest first.
 - **Errors:** `404 NOT_FOUND` (non-admin).
 - **Notes:**
-  - `server_errors` counts every response with a 5xx status. `error_code` is the `code` the response carried. It is `null` for an unhandled exception, and for responses from before codes were recorded.
+  - `server_errors` counts every response with a 5xx status. `error_code` is the `code` the response carried. It is `null` for an unhandled exception, and for responses from before codes were recorded. `recent` is the row's latest 5 failures, newest first. `request_id` matches the response's `X-Request-Id` and the log lines in Workers Logs. `path` is the path requested, cut to 128 characters and without the query string. It is `null` for responses from before paths were recorded.
   - `refused_downloads` counts the save and challenge map downloads refused because the stored ZIP could not be read. A `429` or `404` is not counted. A save download sets `game_id`; a challenge map download sets `challenge_id`. `refused` is the refusal's code, such as `SAVE_UNREADABLE`. `game` and `challenge` are the row as it stands now, and `null` once it has been deleted.
-  - Neither list is capped.
+  - Neither top-level list is capped.
 
 ---
 

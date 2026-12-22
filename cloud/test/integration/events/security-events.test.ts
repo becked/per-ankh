@@ -191,17 +191,22 @@ describe("security_events tee — error code in meta", () => {
 			errorCode: "SAVE_UNREADABLE",
 		});
 		expect(row.reason).toBe("server_error");
-		expect(JSON.parse(row.meta!)).toEqual({ error_code: "SAVE_UNREADABLE" });
+		expect(JSON.parse(row.meta!)).toEqual({
+			raw_path: "/v1/games/abc/download",
+			error_code: "SAVE_UNREADABLE",
+		});
 	});
 
-	it("writes no meta for a 5xx with no error code (an unhandled throw)", async () => {
+	it("writes only the path for a 5xx with no error code (an unhandled throw)", async () => {
 		const row = await emitOne({
 			method: "GET",
 			path: "/v1/games/abc/download",
 			route: "GET /v1/games/:id/download",
 			status: 500,
 		});
-		expect(row.meta).toBeNull();
+		expect(JSON.parse(row.meta!)).toEqual({
+			raw_path: "/v1/games/abc/download",
+		});
 	});
 
 	it("keeps raw_path beside the error code on an unmatched request", async () => {

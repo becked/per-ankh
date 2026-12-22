@@ -10,6 +10,7 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { nanoid } from "nanoid";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { HEALTH_RECENT_FAILURES } from "../../../src/admin-health";
 import { expectErrorCode, expectOk } from "../../helpers/assertions";
 import { makeSiteAdmin, makeUser, type TestUser } from "../../helpers/builders";
 import { pollUntil } from "../../helpers/poll";
@@ -32,6 +33,7 @@ interface HealthBody {
 		error_code: string | null;
 		last_24h: number;
 		last_7d: number;
+		recent: { ts: string; request_id: string; path: string | null }[];
 	}[];
 	refused_downloads: {
 		game_id: string | null;
@@ -68,26 +70,35 @@ async function health(): Promise<HealthBody> {
 }
 
 // A security_events row `hoursAgo` hours old, in the tee's own ts format.
+// Returns the entry the tab's recent list should hold for it.
 async function seedSecurityEvent(row: {
 	route: string;
 	status: number;
 	reason: string;
 	hoursAgo: number;
 	errorCode?: string;
-}): Promise<void> {
+	path?: string;
+}): Promise<{ ts: string; request_id: string; path: string | null }> {
+	const ts = new Date(Date.now() - row.hoursAgo * 3_600_000).toISOString();
+	const requestId = nanoid();
+	const meta = {
+		...(row.path ? { raw_path: row.path } : {}),
+		...(row.errorCode ? { error_code: row.errorCode } : {}),
+	};
 	await env.SECURITY_DB.prepare(
 		`INSERT INTO security_events (ts, route, status, reason, actor_ip, request_id, meta)
 		 VALUES (?, ?, ?, ?, NULL, ?, ?)`,
 	)
 		.bind(
-			new Date(Date.now() - row.hoursAgo * 3_600_000).toISOString(),
+			ts,
 			row.route,
 			row.status,
 			row.reason,
-			nanoid(),
-			row.errorCode ? JSON.stringify({ error_code: row.errorCode }) : null,
+			requestId,
+			Object.keys(meta).length > 0 ? JSON.stringify(meta) : null,
 		)
 		.run();
+	return { ts, request_id: requestId, path: row.path ?? null };
 }
 
 // A `download` event `hoursAgo` hours old, shaped as the download handlers write it.
@@ -178,17 +189,22 @@ describe("GET /v1/admin/health — server errors", () => {
 	it("counts 5xx rows by route, status and error code over 24 hours and 7 days", async () => {
 		const download = "GET /v1/games/:id/download";
 		// Coded: one inside 24 hours, one inside 7 days, one past both.
+		const coded = [];
 		for (const hoursAgo of [1, 30, 9 * 24]) {
-			await seedSecurityEvent({
-				route: download,
-				status: 500,
-				reason: "server_error",
-				hoursAgo,
-				errorCode: "SAVE_UNREADABLE",
-			});
+			coded.push(
+				await seedSecurityEvent({
+					route: download,
+					status: 500,
+					reason: "server_error",
+					hoursAgo,
+					errorCode: "SAVE_UNREADABLE",
+					path: `/v1/games/seeded-${hoursAgo}/download`,
+				}),
+			);
 		}
-		// The same route with no code: the safety-net 500.
-		await seedSecurityEvent({
+		// The same route with no code: the safety-net 500. No path either, as on
+		// a row written before paths were recorded.
+		const uncoded = await seedSecurityEvent({
 			route: download,
 			status: 500,
 			reason: "server_error",
@@ -196,7 +212,7 @@ describe("GET /v1/admin/health — server errors", () => {
 		});
 		// A 5xx recorded under a route-scoped reason still counts: the read is
 		// on status, not on reason.
-		await seedSecurityEvent({
+		const devLogin = await seedSecurityEvent({
 			route: "POST /v1/auth/dev/login",
 			status: 503,
 			reason: "dev_login_probe",
@@ -223,6 +239,7 @@ describe("GET /v1/admin/health — server errors", () => {
 				error_code: "SAVE_UNREADABLE",
 				last_24h: 1,
 				last_7d: 2,
+				recent: coded.slice(0, 2),
 			},
 			{
 				route: download,
@@ -230,6 +247,7 @@ describe("GET /v1/admin/health — server errors", () => {
 				error_code: null,
 				last_24h: 1,
 				last_7d: 1,
+				recent: [uncoded],
 			},
 			{
 				route: "POST /v1/auth/dev/login",
@@ -237,8 +255,36 @@ describe("GET /v1/admin/health — server errors", () => {
 				error_code: null,
 				last_24h: 1,
 				last_7d: 1,
+				recent: [devLogin],
 			},
 		]);
+	});
+});
+
+describe("GET /v1/admin/health — recent failures", () => {
+	it("lists a group's latest failures, newest first, up to the cap", async () => {
+		const seeded = [];
+		// Seeded out of order, so insertion order can't pass for recency.
+		for (const hoursAgo of [4, 1, 7, 2, 6, 3, 5]) {
+			seeded.push({
+				hoursAgo,
+				entry: await seedSecurityEvent({
+					route: "GET /v1/games/:id",
+					status: 500,
+					reason: "server_error",
+					hoursAgo,
+					path: `/v1/games/seeded-${hoursAgo}`,
+				}),
+			});
+		}
+		const [group] = (await health()).server_errors;
+		expect(group.last_7d).toBe(7);
+		expect(group.recent).toEqual(
+			seeded
+				.sort((a, b) => a.hoursAgo - b.hoursAgo)
+				.slice(0, HEALTH_RECENT_FAILURES)
+				.map((s) => s.entry),
+		);
 	});
 });
 
@@ -319,10 +365,10 @@ describe("GET /v1/admin/health — a real refused download", () => {
 			`saves/${gameId}.zip`,
 			new TextEncoder().encode("not a zip archive"),
 		);
-		await expectErrorCode(
-			await request.get({ path: `/v1/games/${gameId}/download`, as: viewer }),
-			{ status: 500, code: "SAVE_UNREADABLE" },
-		);
+		const path = `/v1/games/${gameId}/download`;
+		const refused = await request.get({ path, as: viewer });
+		const requestId = refused.headers.get("X-Request-Id");
+		await expectErrorCode(refused, { status: 500, code: "SAVE_UNREADABLE" });
 
 		// Both writes are deferred past the response; poll for each.
 		await pollUntil(async () => {
@@ -337,6 +383,7 @@ describe("GET /v1/admin/health — a real refused download", () => {
 				error_code: "SAVE_UNREADABLE",
 				last_24h: 1,
 				last_7d: 1,
+				recent: [{ ts: expect.any(String), request_id: requestId, path }],
 			},
 		]);
 		expect(body.refused_downloads).toEqual([

@@ -2,8 +2,8 @@
 //
 // Skiff is external, read-only triage tooling that drains one D1 row per
 // security-relevant request over the D1 REST API, cursoring on the AUTOINCREMENT
-// `id`. We emit matched ROUTE PATTERNS only (never raw paths); mapping patterns
-// to anything else happens on Skiff's side.
+// `id`. The `route` column holds matched ROUTE PATTERNS only, never raw paths;
+// mapping patterns to anything else happens on Skiff's side.
 //
 // The tee hangs off the fetch envelope right after emitAccessLog (index.ts),
 // reading the request-scoped log context for route/request_id. It writes to a
@@ -63,8 +63,9 @@ export interface ResolvedSecurityEvent {
 	reason: SecurityReason;
 	// Always a pattern, never a raw path.
 	route: string;
-	// Truncated raw path, only when we had to synthesize a pattern (unmatched
-	// probe) — null otherwise. Goes into meta.raw_path for triage.
+	// Truncated raw path, when the pattern alone can't say what failed: an
+	// unmatched request, whose pattern is synthesized, or a 5xx. Null otherwise.
+	// Goes into meta.raw_path for triage.
 	rawPath: string | null;
 }
 
@@ -88,15 +89,17 @@ function synthPattern(reason: SecurityReason, method: string): string {
 function build(
 	reason: SecurityReason,
 	input: SecurityEventInput,
+	status: number,
 ): ResolvedSecurityEvent {
+	const rawPath = input.path.slice(0, RAW_PATH_MAX);
 	if (input.route) {
-		return { reason, route: input.route, rawPath: null };
+		return {
+			reason,
+			route: input.route,
+			rawPath: status >= 500 ? rawPath : null,
+		};
 	}
-	return {
-		reason,
-		route: synthPattern(reason, input.method),
-		rawPath: input.path.slice(0, RAW_PATH_MAX),
-	};
+	return { reason, route: synthPattern(reason, input.method), rawPath };
 }
 
 // Classify a finished request. Returns null for requests that aren't security-
@@ -117,17 +120,19 @@ export function resolveSecurityEvent(
 	const { path, securityReason } = input;
 
 	if (securityReason && isSecurityReason(securityReason)) {
-		return build(securityReason, input);
+		return build(securityReason, input, status);
 	}
 
-	if (path === "/v1/auth/dev/login") return build("dev_login_probe", input);
+	if (path === "/v1/auth/dev/login")
+		return build("dev_login_probe", input, status);
 
-	if (status === 429) return build("rate_limited", input);
-	if (status >= 500) return build("server_error", input);
+	if (status === 429) return build("rate_limited", input, status);
+	if (status >= 500) return build("server_error", input, status);
 	if (status === 404 && path.startsWith("/v1/admin/")) {
-		return build("admin_probe", input);
+		return build("admin_probe", input, status);
 	}
-	if (status === 401 || status === 403) return build("auth_fail", input);
+	if (status === 401 || status === 403)
+		return build("auth_fail", input, status);
 
 	return null;
 }

@@ -20,18 +20,25 @@ export interface AdminHealthEnv
 export const HEALTH_RECENT_HOURS = 24;
 export const HEALTH_WINDOW_HOURS = 7 * 24;
 
+// How many of a group's latest failures are listed under its counts.
+export const HEALTH_RECENT_FAILURES = 5;
+
 interface ServerErrorRow {
 	route: string;
 	status: number;
 	error_code: string | null;
 	last_24h: number;
 	last_7d: number;
+	// JSON array of { ts, request_id, path }, newest first.
+	recent: string;
 }
 
-// 5xx responses by route, status and error code. Filtered on status rather
-// than on `reason = 'server_error'`: a route-scoped reason takes precedence
-// over the status reasons (resolveSecurityEvent), so a 5xx on the dev-login
-// route is recorded under `dev_login_probe`.
+// 5xx responses by route, status and error code, each with its latest
+// failures. A failure's request_id finds its log lines, which carry the
+// exception. Filtered on status rather than on `reason = 'server_error'`: a
+// route-scoped reason takes precedence over the status reasons
+// (resolveSecurityEvent), so a 5xx on the dev-login route is recorded under
+// `dev_login_probe`.
 //
 // `ts` is the tee's `toISOString()`, so the cutoffs are written the same way
 // and compare as text. Through the raw binding, outside instrumentD1, so this
@@ -44,15 +51,32 @@ async function serverErrors(
 		new Date(now - hours * 3_600_000).toISOString();
 	const { results } = await db
 		.prepare(
-			`SELECT route, status, json_extract(meta, '$.error_code') AS error_code,
+			`SELECT route, status, error_code,
 			        SUM(CASE WHEN ts >= ? THEN 1 ELSE 0 END) AS last_24h,
-			        COUNT(*) AS last_7d
-			 FROM security_events
-			 WHERE status >= 500 AND ts >= ?
+			        COUNT(*) AS last_7d,
+			        json_group_array(
+			          json_object('ts', ts, 'request_id', request_id, 'path', path)
+			          ORDER BY recency
+			        ) FILTER (WHERE recency <= ?) AS recent
+			 FROM (
+			   SELECT ts, route, status, request_id,
+			          json_extract(meta, '$.error_code') AS error_code,
+			          json_extract(meta, '$.raw_path') AS path,
+			          ROW_NUMBER() OVER (
+			            PARTITION BY route, status, json_extract(meta, '$.error_code')
+			            ORDER BY ts DESC, id DESC
+			          ) AS recency
+			   FROM security_events
+			   WHERE status >= 500 AND ts >= ?
+			 )
 			 GROUP BY route, status, error_code
 			 ORDER BY last_7d DESC, last_24h DESC, route, status, error_code`,
 		)
-		.bind(since(HEALTH_RECENT_HOURS), since(HEALTH_WINDOW_HOURS))
+		.bind(
+			since(HEALTH_RECENT_HOURS),
+			HEALTH_RECENT_FAILURES,
+			since(HEALTH_WINDOW_HOURS),
+		)
 		.all<ServerErrorRow>();
 	return results;
 }
@@ -125,7 +149,10 @@ export async function handleAdminHealth(
 
 	return jsonResponse(
 		{
-			server_errors: errors,
+			server_errors: errors.map((row) => ({
+				...row,
+				recent: JSON.parse(row.recent) as unknown,
+			})),
 			refused_downloads: refused.map((row) => ({
 				game_id: row.game_id,
 				challenge_id: row.challenge_id,

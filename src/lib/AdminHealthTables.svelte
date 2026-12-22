@@ -4,7 +4,10 @@
 	// come from the page load, already ordered by the 7-day count.
 	import { resolve } from "$app/paths";
 	import type { AdminHealth } from "$lib/api-cloud";
-	import { formatStoredGameTitle } from "$lib/utils/formatting";
+	import {
+		formatScheduledUtc,
+		formatStoredGameTitle,
+	} from "$lib/utils/formatting";
 
 	let { health }: { health: AdminHealth } = $props();
 </script>
@@ -20,9 +23,10 @@
 			style="background-color: rgb(var(--color-surface-raised));"
 		>
 			<p class="mb-3 text-xs text-tan">
-				Responses with a 5xx status, by route, status and error code. A row with
-				no error code is an exception no handler caught, or a response from
-				before error codes were recorded.
+				Responses with a 5xx status, by route, status and error code, with the
+				latest request IDs. Search Workers Logs for a request ID to see the
+				exception. A row with no error code is an exception no handler caught,
+				or a response from before error codes were recorded.
 			</p>
 			{#if health.server_errors.length === 0}
 				<div class="py-6 text-center text-sm text-gray-400">
@@ -39,7 +43,7 @@
 					</thead>
 					<tbody>
 						{#each health.server_errors as row (`${row.route} ${row.status} ${row.error_code}`)}
-							<tr class="border-b border-black/50 last:border-0">
+							<tr class="border-b border-black/50 align-top last:border-0">
 								<td class="py-1.5 pr-2">
 									<div class="break-all">{row.route}</div>
 									<div class="text-gray-400">
@@ -47,6 +51,23 @@
 											? `${row.status}, no error code`
 											: `${row.status} ${row.error_code}`}
 									</div>
+									<ul class="mt-1 space-y-1">
+										{#each row.recent as failure (failure.request_id)}
+											<li>
+												<div>
+													{formatScheduledUtc(failure.ts)} UTC
+													<span class="select-all break-all font-mono"
+														>{failure.request_id}</span
+													>
+												</div>
+												{#if failure.path !== null}
+													<div class="break-all text-gray-400">
+														{failure.path}
+													</div>
+												{/if}
+											</li>
+										{/each}
+									</ul>
 								</td>
 								<td class="py-1.5 pr-2 text-right tabular-nums">
 									{row.last_24h}

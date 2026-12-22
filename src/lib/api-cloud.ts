@@ -386,6 +386,16 @@ export interface AdminHealthServerError {
 	error_code: string | null;
 	last_24h: number;
 	last_7d: number;
+	// The latest failures, newest first, capped by the server.
+	recent: AdminHealthFailure[];
+}
+
+export interface AdminHealthFailure {
+	ts: string;
+	// Finds the request's log lines in Workers Logs.
+	request_id: string;
+	// The path requested. Null on rows written before the tee recorded it.
+	path: string | null;
 }
 
 // Refused downloads of one game's save or one challenge's map. A save download

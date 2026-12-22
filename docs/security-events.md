@@ -1,6 +1,6 @@
 # Security-events tee (Skiff drain)
 
-The API Worker emits **one D1 row per security-relevant request** into a `security_events` table. **Skiff** — external, read-only security-triage tooling — drains that table over the D1 REST API with a read-only token, cursoring on the AUTOINCREMENT `id`. Nothing writes back; the app emits matched **route patterns** only, and mapping patterns to anything else happens on Skiff's side.
+The API Worker emits **one D1 row per security-relevant request** into a `security_events` table. **Skiff** — external, read-only security-triage tooling — drains that table over the D1 REST API with a read-only token, cursoring on the AUTOINCREMENT `id`. Nothing writes back; the `route` column holds matched **route patterns** only, and mapping patterns to anything else happens on Skiff's side.
 
 Origin and the negotiated decisions: issue #71. Provisioning/rollout runbook: [`cloud-deploy-plan.md` §3.9](./cloud-deploy-plan.md).
 
@@ -33,15 +33,15 @@ Both handler-set reasons share slot 1 — they are set by different handlers, so
 
 The "any status" route deliberately swallows the status-scoped signal: a 403 or a 429 on `/v1/auth/dev/login` records as `dev_login_probe`, not `auth_fail` / `rate_limited`. That's fine — Skiff stores `status` as its own column, so `403/dev_login_probe` and `429/dev_login_probe` stay distinguishable.
 
-## Route patterns, never raw paths
+## Route patterns and raw paths
 
-The `route` column always carries a pattern. When the request matched a declared route, that's `ctx.route` (e.g. `GET /v1/admin/games/all`). When it didn't — the high-signal probes, `GET /v1/admin/<random>` or a non-GET to dev-login — there is no declared pattern, so the tee synthesizes a coarse one (`<METHOD> /v1/admin/*`, `<METHOD> /v1/auth/dev/login`) and puts the **truncated raw path (≤128 chars) in `meta.raw_path`** for triage. The raw path never appears in `route`.
+The `route` column always carries a pattern. When the request matched a declared route, that's `ctx.route` (e.g. `GET /v1/admin/games/all`). When it didn't — the high-signal probes, `GET /v1/admin/<random>` or a non-GET to dev-login — there is no declared pattern, so the tee synthesizes a coarse one (`<METHOD> /v1/admin/*`, `<METHOD> /v1/auth/dev/login`) and puts the **truncated raw path (≤128 chars) in `meta.raw_path`** for triage. A 5xx on a matched route records its raw path there too, so the row says which game or tournament failed. The raw path never appears in `route`.
 
 ## `meta`
 
 A JSON object, or `NULL` when no key applies:
 
-- `raw_path`: the truncated raw path of an unmatched request (above).
+- `raw_path`: the truncated raw path of an unmatched request or a 5xx (above). It is the pathname only, with no query string. A 5xx row on a matched route has none if it was written before 5xx paths were recorded.
 - `error_code`: the `code` the response carried, for any reason. `errorResponse` (`cloud/src/util.ts`) puts it on the log context, and every call of it passes one. The safety-net 500 in the fetch envelope is built without it, so a 5xx row with no `error_code` is an unhandled throw. Rows written before the key was added (issue #461) have none either. Codes are a fixed vocabulary set in code, never request data.
 
 Skiff does not parse `meta`. Its drain (`normalize_app_events`) builds its event from the other columns and keeps the raw row, `meta` included, as opaque JSON text. A new key needs nothing on its side. This was checked against Skiff's source when `error_code` was added.
@@ -71,7 +71,7 @@ Local-dev rows are null for the browser's own API calls (no edge, nothing forwar
 
 There's an index on `ts` for the retention sweep. The cursor drain rides the `id` PK.
 
-The admin Health tab (`GET /v1/admin/health`, `cloud/src/admin-health.ts`) reads the table. It counts 5xx rows by route, status and `meta.error_code` over the last 7 days. It selects on `status >= 500` and not on `reason = 'server_error'`, because a route-scoped reason takes precedence over the status reasons, so a 5xx on the dev-login route is recorded as `dev_login_probe`. `retention.test.ts` holds the 30-day retention above that window.
+The admin Health tab (`GET /v1/admin/health`, `cloud/src/admin-health.ts`) reads the table. It counts 5xx rows by route, status and `meta.error_code` over the last 7 days, and lists each group's latest failures with their `request_id` and `meta.raw_path`. It selects on `status >= 500` and not on `reason = 'server_error'`, because a route-scoped reason takes precedence over the status reasons, so a 5xx on the dev-login route is recorded as `dev_login_probe`. `retention.test.ts` holds the 30-day retention above that window.
 
 ## Retention
 
@@ -92,7 +92,7 @@ Skiff doesn't key on specific reason values (the reason rides through as data), 
 - `cloud/src/auth.ts` — the `signup` tag.
 - `cloud/src/terms.ts` — the `terms_gate` tag (`termsGate`).
 - `cloud/src/retention.ts` — `sweepSecurityEvents`.
-- `cloud/src/admin-health.ts` — the admin Health tab's 5xx counts.
+- `cloud/src/admin-health.ts` — the admin Health tab's 5xx counts and latest failures.
 - `cloud/src/index.ts` — the chokepoint call + the `scheduled` sweep.
 - `cloud/migrations-security/0001_security_events.sql` — schema.
 - `cloud/wrangler.toml` — the `SECURITY_DB` binding (prod + staging).
