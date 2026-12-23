@@ -51,7 +51,8 @@ Every lint, type-check and test run this session makes during the loop has a tim
 - Run each one in the foreground under `timeout -k 10 <seconds>`: 240 seconds for a full check, 60 seconds for a single test file. Run each half of the checks as its own Bash call, with the tool's timeout at 600000.
 - The Bash tool's timeout is not the limit. When it expires, the command moves to the background and keeps running.
 - Never start one with `run_in_background`. Never end a turn to wait for one.
-- Exit code 124 means the run hit the limit. Treat it as a failed check. Read the output for the test it names. If it names none, suspect the tests this round added or changed.
+- The review and fix-check subagents run none. Their prompts say so, because a subagent's run has no limit and this session waits on the subagent.
+- Exit code 124 means the run hit the limit. Exit code 137 means it hit the limit, did not exit on the first signal and was killed 10 seconds later. Treat either as a failed check. Read the output for the test it names. If it names none, suspect the tests this round added or changed.
 - Change something before running a command that hit the limit again. The same command hits it again.
 
 On #547, a new test faked `setTimeout` and awaited a promise that never resolves. The Workers test runner died in the first seconds and `vitest` never exited. The session ran the same command again in the background and waited 25 minutes on it.
@@ -65,7 +66,8 @@ Each round starts by noting the time with `date -u +%Y-%m-%dT%H:%M:%S`. The roun
 Spawn a `general-purpose` subagent and wait for it. Don't pass it this session's reasoning, or the findings that earlier rounds fixed or dropped. It starts from the code. Note its agent id from the spawn result. When it finishes, note its duration: `duration_ms` in the `<usage>` block of its completion notification. The round record needs both. Its prompt says:
 
 - Load the `pr-review` skill and follow its protocol in full.
-- For protocol step 3 in the first round of this run, list the frontend files in the branch's diff with `git diff --name-only <base>...HEAD -- src/ tailwind.config.js`, where `<base>` is the base ref. Run it from the repo root. If it lists none, skip step 3. Otherwise make step 3's own checks before any run: whether the diff changes what renders, and whether a capture record shows the changed surface in the state it renders in. If the diff changes nothing that renders, skip step 3. If no record shows the surface, don't run ux-review, and report the finding step 3 describes. Only when a record shows it, check the dev server with `curl -s -o /dev/null -w '%{http_code}' http://localhost:1420`. If it answers, run ux-review with `--page` as step 3 says. If it doesn't answer, skip step 3. Never start the dev server. In every later round, skip step 3: ux-review runs once per loop.
+- For protocol step 3 in the first round of this run, list the frontend files in the branch's diff with `git diff --name-only <base>...HEAD -- src/ tailwind.config.js`, where `<base>` is the base ref. Run it from the repo root. If it lists none, skip step 3. Otherwise make step 3's own checks before any run. They decide whether a run is called for, and whether it takes `--page`. If they call for no run, don't run ux-review, and report the finding when step 3 describes one. If they call for a run, check the dev server first with `curl -s -o /dev/null -w '%{http_code}' http://localhost:1420`. If it answers, run ux-review as step 3 says. If it doesn't answer, skip step 3. Never start the dev server. In every later round, skip step 3: ux-review runs once per loop.
+- Don't run the check block in `CONTRIBUTING.md` that the PR hygiene check names, or any other lint, type-check or test run. This session runs those checks under a time limit and reports their failures.
 - The PR number, title and body, or the branch name. The base ref.
 - The SHAs and subjects of the branch's `address the <ordinal> fit review` commits. These are the fix commits that protocol step 2 reads first.
 - The settled list, as decisions the user has made. Don't raise them again.
@@ -107,7 +109,7 @@ Spawn a second `general-purpose` subagent and wait for it. Note its agent id and
 - Review only the uncommitted changes: `git diff`, plus untracked files from `git status --porcelain`.
 - Which finding each change addresses.
 - For each change, look for siblings left unchanged, docs and comments that still state the old behavior, and other cases of the same rule that the change breaks.
-- Read only. No ux-review.
+- Read only. No ux-review. No lint, type-check or test runs.
 - The output format from step 1.
 
 Verify its findings and fix them in this round, with the same triage rules. Don't run the fix check twice in one round. No review covers these fixes, because the loop stops after this round.
@@ -186,5 +188,5 @@ Post the [round record](#round-record) for the round that ended the loop, unless
 - Every finding left during the run, from the left list and the last round, as a worklist: soft findings, comment-only and PR-body findings, and findings with origin `main`. Each item has `file:line`, the problem and the suggested fix.
 - The dropped findings, and why each was dropped.
 - Baseline check failures, by name.
-- Whether ux-review ran, was skipped or failed in each round.
+- Whether ux-review ran, was skipped and why, or failed in each round.
 - The link to each round's comment, or that none was posted and why.
