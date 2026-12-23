@@ -18,16 +18,17 @@
 //      model call.
 //   5. Answer with a deferred message. Discord needs the first response within
 //      3 seconds, and the interaction token edits it for 15 minutes after.
-//   6. Behind ctx.waitUntil: the metered model call on a cache miss, bounded
-//      by ASK_CALL_DEADLINE_MS, then the query, the chart, and the edit of the
-//      deferred message.
+//   6. Behind ctx.waitUntil: the metered model call on a cache miss, the
+//      query and the chart, bounded together by ASK_ANSWER_DEADLINE_MS, then
+//      the edit of the deferred message.
 //
 // A refusal before step 5 is a reply only the asker sees. The deferred
 // message is public, so everything after it is too: the answer, and a refusal
-// by the AI budgets, an unsupported question, an unmatched reply, a model call
-// past its deadline or a failed query. A public answer shows nothing a channel
-// reader could not see on the site: GET /v1/query answers every signed-in
-// viewer the same, and sign-in is open to every member of the server.
+// by the AI budgets, an unsupported question, an unmatched reply, a failed
+// query or an answer past its deadline. A public answer shows nothing a
+// channel reader could not see on the site: GET /v1/query answers every
+// signed-in viewer the same, and sign-in is open to every member of the
+// server.
 //
 // The route is active only when DISCORD_PUBLIC_KEY is set. Discord cannot
 // reach a local Worker, so local coverage is the test suite.
@@ -67,6 +68,7 @@ import {
 	CHART_FILENAME,
 	escapeMarkdown,
 	textMessage,
+	type AnswerReply,
 	type DiscordMessage,
 } from "./ask-reply";
 import { ASK_COMMAND_NAME, ASK_QUESTION_OPTION } from "./commands";
@@ -114,12 +116,13 @@ function discordAsksPerHour(env: DiscordInteractionsEnv): number {
 // text option is a small JSON object.
 const MAX_BODY_BYTES = 64 * 1024;
 
-// How long the model call may run before the question is refused: what the
-// waitUntil limit (WAIT_UNTIL_LIMIT_MS, src/lib/momentum-summary/limits.ts)
-// leaves for the query, the chart and the edit after it. Work that reaches
-// that limit is cancelled without running answerAsk's catch, which would
-// leave the channel on the loading state.
-const ASK_CALL_DEADLINE_MS = 20_000;
+// How long the answer may take to build before the question is refused: the
+// model call, the query and the chart together. It is the waitUntil limit
+// (WAIT_UNTIL_LIMIT_MS, src/lib/momentum-summary/limits.ts) less the time
+// kept for the edit after it. Work that reaches that limit is cancelled
+// without running answerAsk's catch, which would leave the channel on the
+// loading state.
+const ASK_ANSWER_DEADLINE_MS = 20_000;
 
 // Discord's InteractionType and InteractionCallbackType.
 const PING = 1;
@@ -278,11 +281,11 @@ export async function handleDiscordInteraction(
 	return jsonResponse({ type: DEFERRED_CHANNEL_MESSAGE }, 200, NO_CORS);
 }
 
-// Everything after the deferred response: the model call on a cache miss, the
-// query, the chart and the edit. Every outcome edits the deferred message, so
-// the channel is not left on the loading state. The model call is the one
-// step with no bound of its own, so it runs under a deadline, and a call past
-// it is refused like one that failed.
+// Everything after the deferred response. The reply is built under a
+// deadline and then sent, and a reply that is late or fails to build or send
+// is replaced by the "unavailable" refusal. So the deferred message is edited
+// unless Discord refuses both edits, or an edit is still pending at the
+// waitUntil limit.
 async function answerAsk(
 	env: DiscordInteractionsEnv,
 	token: string,
@@ -290,72 +293,88 @@ async function answerAsk(
 	asker: Asker,
 	gate: Exclude<AskGate, { kind: "refused" }>,
 ): Promise<void> {
-	const refuse = (content: string): Promise<void> =>
-		editOriginal(env, token, textMessage(content, "public"), null);
 	try {
-		let answer: CachedAnswer;
-		if (gate.kind === "cached") {
-			answer = gate.answer;
-		} else {
-			const translated = await withDeadline(
-				translateAsk(env, question, asker, gate),
-				ASK_CALL_DEADLINE_MS,
-			);
-			if (!translated.ok) return await refuse(translated.refusal.message);
-			const { outcome } = translated;
-			// On an event line, because the access line was written before the
-			// model call returned. The selection's shape goes with the outcome
-			// for the same reason: runQuery sets it on the access line, which
-			// only a cached answer reaches in time.
-			logEvent("info", "discord_ask_translated", {
-				...askOutcomeFields(outcome),
-				...(outcome.kind === "selection"
-					? selectionShapeFields(outcome.selection)
-					: {}),
-			});
-			if (outcome.kind === "failed") {
-				// The message can quote the typed name and name accounts.
-				return await refuse(
-					`${ASK_UNMATCHED_LEAD} ${escapeMarkdown(outcome.message)}`,
-				);
-			}
-			answer = outcome;
-		}
-		if (answer.kind === "unsupported") {
-			// The reason is the model's own text.
-			return await refuse(
-				`${ASK_UNSUPPORTED_LEAD} ${escapeMarkdown(answer.reason)}`,
-			);
-		}
-
-		const run = await runQuery(
-			env.SHARE_DB,
-			new URLSearchParams(answer.canonical),
-		);
-		if (!run.ok) return await refuse(escapeMarkdown(run.message));
-
-		const rosters = await loadSelectionRosters(
-			env.SHARE_DB,
-			answer.selection,
-			run.source,
-		);
-		const reply = await buildAnswerReply(
-			{
-				question,
-				described: describeDraft(answer.selection, serializeCatalog(rosters)),
-				rows: answerRows(run.answer, run.source),
-				selection: run.answer.selection,
-				origin: env.FRONTEND_ORIGIN,
-			},
-			renderCardPng,
+		const reply = await withDeadline(
+			buildReply(env, question, asker, gate),
+			ASK_ANSWER_DEADLINE_MS,
 		);
 		await editOriginal(env, token, reply.message, reply.chart);
 	} catch (e) {
 		logError("discord_ask_failed", e);
-		await refuse(ASK_UNAVAILABLE.message).catch((err: unknown) => {
+		await editOriginal(
+			env,
+			token,
+			textMessage(ASK_UNAVAILABLE.message, "public"),
+			null,
+		).catch((err: unknown) => {
 			logError("discord_ask_refusal_failed", err);
 		});
 	}
+}
+
+// The public edit of the deferred message: the answer, or a refusal as text.
+// The model call on a cache miss, then the query and the chart.
+async function buildReply(
+	env: DiscordInteractionsEnv,
+	question: string,
+	asker: Asker,
+	gate: Exclude<AskGate, { kind: "refused" }>,
+): Promise<AnswerReply> {
+	const refusal = (content: string): AnswerReply => ({
+		message: textMessage(content, "public"),
+		chart: null,
+	});
+	let answer: CachedAnswer;
+	if (gate.kind === "cached") {
+		answer = gate.answer;
+	} else {
+		const translated = await translateAsk(env, question, asker, gate);
+		if (!translated.ok) return refusal(translated.refusal.message);
+		const { outcome } = translated;
+		// On an event line, because the access line was written before the
+		// model call returned. The selection's shape goes with the outcome
+		// for the same reason: runQuery sets it on the access line, which
+		// only a cached answer reaches in time.
+		logEvent("info", "discord_ask_translated", {
+			...askOutcomeFields(outcome),
+			...(outcome.kind === "selection"
+				? selectionShapeFields(outcome.selection)
+				: {}),
+		});
+		if (outcome.kind === "failed") {
+			// The message can quote the typed name and name accounts.
+			return refusal(
+				`${ASK_UNMATCHED_LEAD} ${escapeMarkdown(outcome.message)}`,
+			);
+		}
+		answer = outcome;
+	}
+	if (answer.kind === "unsupported") {
+		// The reason is the model's own text.
+		return refusal(`${ASK_UNSUPPORTED_LEAD} ${escapeMarkdown(answer.reason)}`);
+	}
+
+	const run = await runQuery(
+		env.SHARE_DB,
+		new URLSearchParams(answer.canonical),
+	);
+	if (!run.ok) return refusal(escapeMarkdown(run.message));
+
+	const rosters = await loadSelectionRosters(
+		env.SHARE_DB,
+		answer.selection,
+		run.source,
+	);
+	return buildAnswerReply(
+		{
+			question,
+			described: describeDraft(answer.selection, serializeCatalog(rosters)),
+			rows: answerRows(run.answer, run.source),
+			selection: run.answer.selection,
+			origin: env.FRONTEND_ORIGIN,
+		},
+		renderCardPng,
+	);
 }
 
 // Edit the deferred message through the interaction's webhook, which needs no

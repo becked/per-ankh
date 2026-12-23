@@ -269,9 +269,10 @@ describe("message text", () => {
 		);
 	});
 
-	it("escapes a list marker at the start of the text", () => {
+	it("escapes a block marker at the start of each line", () => {
 		expect(escapeMarkdown("- a - b")).toBe("\\- a - b");
 		expect(escapeMarkdown("1. a")).toBe("1\\. a");
+		expect(escapeMarkdown("a > b\n> c\n- d")).toBe("a > b\n\\> c\n\\- d");
 	});
 
 	it("flags only an ephemeral message, and never allows a mention", () => {

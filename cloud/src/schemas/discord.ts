@@ -23,5 +23,3 @@ export const InteractionSchema = v.object({
 		}),
 	),
 });
-
-export type Interaction = v.InferOutput<typeof InteractionSchema>;

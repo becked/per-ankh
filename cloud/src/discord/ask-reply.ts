@@ -57,9 +57,14 @@ export function textMessage(
 // reads as formatting, a link, a mention or a spoiler escaped. Each of those
 // starts with a character the guide export escapes for CommonMark
 // (src/lib/guides/markdown.ts), so the inline set and the line-start markers
-// are that module's.
+// are that module's. The model's text can span lines, so each line's start is
+// escaped.
 export function escapeMarkdown(value: string): string {
-	return escapeLineStart(value.replace(INLINE_SPECIAL, "\\$&"));
+	return value
+		.replace(INLINE_SPECIAL, "\\$&")
+		.split("\n")
+		.map(escapeLineStart)
+		.join("\n");
 }
 
 // An answer's rows as the chart and the text fallback print them. A row's

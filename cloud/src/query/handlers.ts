@@ -29,7 +29,7 @@ import {
 	type MeteredResult,
 } from "../ai-usage";
 import type { ReadBudget } from "../read-budget";
-import { logError, setLogField } from "../log";
+import { logError, setLogField, setLogFields } from "../log";
 import type { EventsEnv, QueryableD1 } from "../d1";
 import { AskQuestionSchema } from "../schemas/query";
 import {
@@ -197,9 +197,7 @@ export function selectionShapeFields(
 }
 
 function logSelectionShape(selection: QuerySelection): void {
-	for (const [key, value] of Object.entries(selectionShapeFields(selection))) {
-		setLogField(key, value);
-	}
+	setLogFields(selectionShapeFields(selection));
 }
 
 // GET /v1/query/catalog — the dimensions, measures and filters a selection may
@@ -782,9 +780,7 @@ export async function handleQueryAsk(
 	const translated = await translateAsk(env, question, asker, gate);
 	if (!translated.ok) return refusalResponse(translated.refusal, cors);
 	const { outcome } = translated;
-	for (const [key, value] of Object.entries(askOutcomeFields(outcome))) {
-		setLogField(key, value);
-	}
+	setLogFields(askOutcomeFields(outcome));
 	if (outcome.kind === "failed") {
 		return errorResponse(outcome.message, 422, cors, "ASK_UNMATCHED");
 	}
