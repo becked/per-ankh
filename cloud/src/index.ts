@@ -8,13 +8,14 @@
 //
 // Storage: R2 for blobs, D1 for indices/users, KV for sessions+OAuth state.
 //
-// Besides `fetch`, the Worker exports a `scheduled` handler running four
-// jobs, dispatched by cron pattern (crons in wrangler.toml): the nightly
+// Besides `fetch`, the Worker exports a `scheduled` handler whose jobs are
+// dispatched by cron pattern (crons in wrangler.toml), such as the nightly
 // events-retention sweep (policy in retention.ts) followed by the
 // opponent-recommendation rebuild (ratings/rebuild.ts) and the guide image
 // sweep (guides/sweep.ts), the public /stats
-// bundle precompute, one pattern per slice, and the hourly warm that rebuilds
-// any missing unfaceted /stats bundle (both in stats/precompute.ts).
+// bundle precompute, one pattern per slice, the hourly warm that rebuilds any
+// missing unfaceted /stats bundle (both in stats/precompute.ts), and the
+// tournaments' Discord posts (tournament/discord-posts.ts).
 
 import {
 	adoptTrustedFrontend,
@@ -226,6 +227,7 @@ import {
 	handlePatchMatchSchedule,
 	handlePatchSlot,
 	handlePatchTournament,
+	handlePostToDiscord,
 	handleRedrawMatchMap,
 	handleReinstateSlot,
 	handleReorderSlots,
@@ -237,6 +239,12 @@ import {
 	handleWithdrawSlot,
 } from "./tournament/admin";
 import type { TournamentAdminEnv } from "./tournament/admin";
+import {
+	DISCORD_DAILY_CRON,
+	DISCORD_NEW_PARTS_CRON,
+	runDailyPosts,
+	runNewPartPosts,
+} from "./tournament/discord-posts";
 import { handleMyOpponents, handleRebuildRatings } from "./ratings/handlers";
 import type { OpponentsEnv, RatingsAdminEnv } from "./ratings/handlers";
 import { rebuildLogFields, rebuildRatings } from "./ratings/rebuild";
@@ -313,7 +321,8 @@ type RawBindings = Omit<Env, "SHARE_DB" | "EVENTS_DB"> & {
 //
 // Routes keyed on the id *alone* keep their own literal: the admin and
 // participant mutations, plus `GET /v1/tournaments/:id/admins` and
-// `/export`, which do not go through that shared read preamble.
+// `/export`, which do not go through that shared read preamble. The Discord
+// post route is the mutation that takes either form.
 //
 // Two idioms answer "one resource, two keys" in this table, and how many routes
 // carry the identifier is what decides between them. A disambiguating segment —
@@ -1457,6 +1466,12 @@ const ROUTES: RouteSpec[] = [
 		handler: (r, e, m) => handleRevokeTournamentAdmin(m![1], m![2], r, e),
 	},
 	{
+		method: "POST",
+		match: { kind: "regex", regex: tournamentPath("/discord-posts") },
+		route: "POST /v1/tournaments/:slug/discord-posts",
+		handler: (r, e, m) => handlePostToDiscord(m![1], r, e),
+	},
+	{
 		method: "PATCH",
 		match: {
 			kind: "regex",
@@ -2238,6 +2253,28 @@ export default {
 				// Rethrown for the same reason the other two are: nothing awaits a
 				// cron, so the dashboard's run history is the only signal.
 				logError("stats_warm_failed", err);
+				throw err;
+			}
+			return;
+		}
+
+		if (controller.cron === DISCORD_DAILY_CRON) {
+			try {
+				const result = await runDailyPosts(env, controller.scheduledTime);
+				logEvent("info", "discord_daily_posts_completed", { ...result });
+			} catch (err) {
+				logError("discord_daily_posts_failed", err);
+				throw err;
+			}
+			return;
+		}
+
+		if (controller.cron === DISCORD_NEW_PARTS_CRON) {
+			try {
+				const result = await runNewPartPosts(env, controller.scheduledTime);
+				logEvent("info", "discord_new_part_posts_completed", { ...result });
+			} catch (err) {
+				logError("discord_new_part_posts_failed", err);
 				throw err;
 			}
 			return;

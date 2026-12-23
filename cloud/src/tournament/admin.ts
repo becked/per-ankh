@@ -22,6 +22,7 @@ import {
 	PatchSlotSchema,
 	SwapSlotsSchema,
 	PatchTournamentSchema,
+	PostToDiscordSchema,
 	ReorderSlotsSchema,
 	TransitionChampionshipSchema,
 } from "../schemas/tournament";
@@ -77,11 +78,13 @@ import {
 	loadMatches,
 	loadRound,
 	loadAdminRoster,
+	loadDiscordConfig,
 	loadRounds,
 	loadSlot,
 	loadSlotInTournament,
 	loadSlots,
 	loadTournamentById,
+	loadTournamentByIdOrSlug,
 	loadTournamentBySlug,
 	MapConfigError,
 	matchRowToRef,
@@ -119,6 +122,8 @@ import type {
 	SlotRef,
 } from "./types";
 import type { EventsEnv } from "../d1";
+import type { GuildGateEnv } from "../discord-guild";
+import { sendDailyPostNow } from "./discord-posts";
 
 // ---------- Map-pool helpers ----------
 
@@ -267,7 +272,11 @@ function appendOnlyViolation(
 }
 
 export interface TournamentAdminEnv
-	extends TournamentEnv, SessionEnv, EventsEnv {
+	extends
+		TournamentEnv,
+		SessionEnv,
+		EventsEnv,
+		Pick<GuildGateEnv, "DISCORD_BOT_TOKEN"> {
 	ALLOWED_ORIGINS: string;
 }
 
@@ -1066,6 +1075,78 @@ export async function handleDeleteTournament(
 		},
 	);
 	return jsonResponse({ deleted: true }, 200, cors);
+}
+
+// ----------------------------------------------------------------------
+// POST /v1/tournaments/:slug/discord-posts — send a daily Discord post now
+// ----------------------------------------------------------------------
+
+export async function handlePostToDiscord(
+	idOrSlug: string,
+	request: Request,
+	env: TournamentAdminEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	// An unknown slug goes on to the admin check, which refuses it the way it
+	// refuses an unknown id.
+	const found = await loadTournamentByIdOrSlug(env, idOrSlug);
+	const a = await authedTournament(
+		found?.tournament_id ?? idOrSlug,
+		request,
+		env,
+	);
+	if (!a.ok) return a.response;
+	const { tournament, userId } = a;
+	const body = await parseJsonBody(request, PostToDiscordSchema, cors);
+	if (!body.ok) return body.response;
+	const { kind } = body.body;
+
+	const config = await loadDiscordConfig(env, tournament.tournament_id);
+	if (!config) {
+		return errorResponse(
+			"Discord posts aren't set up for this tournament",
+			409,
+			cors,
+			"DISCORD_NOT_CONFIGURED",
+		);
+	}
+	if (!env.DISCORD_BOT_TOKEN) {
+		return errorResponse(
+			"Discord posts are unavailable",
+			503,
+			cors,
+			"DISCORD_UNAVAILABLE",
+		);
+	}
+	const { sent, failed } = await sendDailyPostNow(
+		env,
+		env.DISCORD_BOT_TOKEN,
+		config,
+		kind,
+		Date.now(),
+	);
+	// Counted whenever a message went out, a post that then failed partway
+	// included: its pings have been sent.
+	if (sent > 0) {
+		await logTournamentAdminAction(
+			env,
+			userId,
+			tournament.tournament_id,
+			"discord_post_sent",
+			{ kind, messages: sent },
+		);
+	}
+	if (failed) {
+		return errorResponse(
+			sent > 0
+				? "Discord refused part of the post"
+				: "Discord refused the post",
+			502,
+			cors,
+			"DISCORD_SEND_FAILED",
+		);
+	}
+	return jsonResponse({ sent }, 200, cors);
 }
 
 // ----------------------------------------------------------------------

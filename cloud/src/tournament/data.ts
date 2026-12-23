@@ -334,6 +334,29 @@ export async function loadHasPredictions(
 	return row?.has_predictions === 1;
 }
 
+// A tournament's row in tournament_discord_config (migration 0070): where the
+// Discord bot posts and which roles it pings.
+export interface DiscordConfigRow {
+	tournament_id: string;
+	tournament_channel_id: string;
+	stream_role_id: string;
+	casters_channel_id: string;
+	casters_role_id: string;
+	last_daily_on: string | null;
+}
+
+// Null when the bot does not post for the tournament.
+export async function loadDiscordConfig(
+	env: TournamentEnv,
+	tournamentId: string,
+): Promise<DiscordConfigRow | null> {
+	return env.SHARE_DB.prepare(
+		"SELECT * FROM tournament_discord_config WHERE tournament_id = ?",
+	)
+		.bind(tournamentId)
+		.first<DiscordConfigRow>();
+}
+
 export async function loadRounds(
 	env: TournamentEnv,
 	tournamentId: string,

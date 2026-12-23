@@ -3,8 +3,10 @@
 // Sign-in is limited to members of one Discord server. The user's OAuth scope
 // stays `identify email`, so the consent screen does not change: the Worker
 // asks with the application's bot token instead. The bot is added to the
-// server once, with no permissions, and never connects to the Gateway. The
-// member lookup works with every privileged intent off.
+// server once and never connects to the Gateway. The member lookup needs no
+// permission and works with every privileged intent off. The tournament posts
+// (tournament/discord-posts.ts) need View Channel and Send Messages in the
+// channels they go to.
 //
 // Measured against Discord on 2026-12-13 (issue #486):
 //   200            the user is a member (a `pending: true` member included)
@@ -34,18 +36,20 @@ export interface GuildGateConfig {
 export type GuildMembership =
 	| { kind: "member" }
 	| { kind: "not_member" }
-	// The check did not answer. `status` is 0 when the request never landed;
-	// `code` is Discord's JSON error code when the body carried one.
-	// `retryAfterSeconds` is set on a 429.
-	| {
-			kind: "failed";
-			status: number;
-			code: number | null;
-			retryAfterSeconds: number | null;
-	  };
+	// The check did not answer.
+	| ({ kind: "failed" } & DiscordError);
+
+// Why a Discord request failed. `status` is 0 when the request never landed;
+// `code` is Discord's JSON error code when the body carried one.
+// `retryAfterSeconds` is set on a 429.
+export interface DiscordError {
+	status: number;
+	code: number | null;
+	retryAfterSeconds: number | null;
+}
 
 // The same unversioned base the OAuth URLs in auth.ts use.
-const DISCORD_API = "https://discord.com/api";
+export const DISCORD_API = "https://discord.com/api";
 const UNKNOWN_MEMBER = 10007;
 
 // The gate is on only when both values are set. Local dev and the test suite
@@ -76,20 +80,24 @@ export async function lookupGuildMembership(
 		await res.body?.cancel();
 		return { kind: "member" };
 	}
+	const error = await readDiscordError(res);
+	if (error.status === 404 && error.code === UNKNOWN_MEMBER) {
+		return { kind: "not_member" };
+	}
+	return { kind: "failed", ...error };
+}
+
+// Reads the body of a response that is not ok.
+export async function readDiscordError(res: Response): Promise<DiscordError> {
 	const body = (await res.json().catch(() => null)) as {
 		code?: unknown;
 		retry_after?: unknown;
 	} | null;
-	const code = typeof body?.code === "number" ? body.code : null;
-	if (res.status === 404 && code === UNKNOWN_MEMBER) {
-		return { kind: "not_member" };
-	}
 	const retryAfter =
 		typeof body?.retry_after === "number" ? body.retry_after : null;
 	return {
-		kind: "failed",
 		status: res.status,
-		code,
+		code: typeof body?.code === "number" ? body.code : null,
 		retryAfterSeconds: res.status === 429 ? retryAfter : null,
 	};
 }

@@ -22,6 +22,7 @@ import { isTournamentAdmin } from "./authz";
 import {
 	inheritedMatchIdsBySlot,
 	loadAdminRoster,
+	loadDiscordConfig,
 	loadHasPredictions,
 	loadMatchInTournament,
 	loadMatches,
@@ -565,6 +566,7 @@ function buildTournamentDetail(
 	viewerUserId: string | null,
 	is_viewer_admin: boolean,
 	has_predictions: boolean,
+	has_discord_config: boolean,
 ) {
 	// The per-phase totals, and the per-division swiss counts for the signup
 	// modal's "Division A (5 players)" hint.
@@ -637,6 +639,9 @@ function buildTournamentDetail(
 		// Lets the frontend show observer-upload affordances without a second
 		// round-trip. False for anonymous viewers.
 		is_viewer_admin,
+		// Whether the Discord bot posts for this tournament. Only an admin can
+		// use the answer, so only an admin is told.
+		has_discord_config: is_viewer_admin && has_discord_config,
 		// Whether the viewer is the tournament's creator. Combined with the
 		// global is_admin flag on the frontend's user object, this gates the
 		// in-app delete button (the server delete handler authorizes the same
@@ -663,12 +668,13 @@ export async function handleTournamentDetail(
 	const { session, tournament } = loaded;
 	// session is null for anonymous viewers (public reads), so
 	// isTournamentAdmin resolves false for them.
-	const [is_viewer_admin, slots, adminRoster, hasPredictions] =
+	const [is_viewer_admin, slots, adminRoster, hasPredictions, discordConfig] =
 		await Promise.all([
 			isTournamentAdmin(env, session?.data ?? null, tournament.tournament_id),
 			loadSlots(env, tournament.tournament_id),
 			loadAdminRoster(env, tournament.tournament_id),
 			loadHasPredictions(env, tournament.tournament_id),
+			loadDiscordConfig(env, tournament.tournament_id),
 		]);
 	if (setupGated(tournament) && !is_viewer_admin) {
 		return tournamentNotFound(cors);
@@ -681,6 +687,7 @@ export async function handleTournamentDetail(
 			session?.data.user_id ?? null,
 			is_viewer_admin,
 			hasPredictions,
+			discordConfig !== null,
 		),
 		200,
 		cors,
@@ -718,6 +725,7 @@ export async function handleTournamentPage(
 		matchesWithRound,
 		adminRoster,
 		hasPredictions,
+		discordConfig,
 	] = await Promise.all([
 		isTournamentAdmin(env, session?.data ?? null, tournamentId),
 		loadSlots(env, tournamentId),
@@ -725,6 +733,7 @@ export async function handleTournamentPage(
 		loadMatchesWithRound(env, tournamentId),
 		loadAdminRoster(env, tournamentId),
 		loadHasPredictions(env, tournamentId),
+		loadDiscordConfig(env, tournamentId),
 	]);
 	if (setupGated(tournament) && !isViewerAdmin) {
 		return tournamentNotFound(cors);
@@ -746,6 +755,7 @@ export async function handleTournamentPage(
 				session?.data.user_id ?? null,
 				isViewerAdmin,
 				hasPredictions,
+				discordConfig !== null,
 			),
 			standings: buildStandingsResponse(
 				tournament,
@@ -2377,7 +2387,7 @@ export async function handleGameTournamentLink(
 	);
 }
 
-function serializeMatch(
+export function serializeMatch(
 	m: MatchRow,
 	identityByUserId?: Map<string, UserIdentity>,
 	summaryByGamePlayer?: Map<string, PickSummary>,
@@ -2725,7 +2735,7 @@ interface AdminSlotIdentity {
 // slot_id → AdminSlotIdentity over the live slots, for serializeMatch: the
 // handles for an admin viewer, an empty map for everyone else. The admin check
 // is here rather than at each call site because the handles are admin-only.
-function adminSlotIdentities(
+export function adminSlotIdentities(
 	viewerIsAdmin: boolean,
 	slots: SlotRow[],
 ): Map<string, AdminSlotIdentity> {
