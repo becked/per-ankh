@@ -163,19 +163,48 @@ export function errorResponse(
 	return jsonResponse(body, status, cors);
 }
 
-// A request's body, or null when it is larger than `maxBytes`. The cap is
-// checked against the declared Content-Length before the read and against the
-// bytes read after it, because a chunked request carries no Content-Length.
-// handleCspReport makes the same two checks.
+// A stream's bytes, or null once it has produced more than `maxBytes`. The
+// read stops there, so no more than the cap is ever held.
+async function readCapped(
+	stream: ReadableStream<Uint8Array>,
+	maxBytes: number,
+): Promise<Uint8Array | null> {
+	const reader = stream.getReader();
+	const chunks: Uint8Array[] = [];
+	let totalSize = 0;
+
+	while (true) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		totalSize += value.byteLength;
+		if (totalSize > maxBytes) {
+			reader.cancel();
+			return null;
+		}
+		chunks.push(value);
+	}
+
+	const result = new Uint8Array(totalSize);
+	let offset = 0;
+	for (const chunk of chunks) {
+		result.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return result;
+}
+
+// A request's body, or null when it is larger than `maxBytes`. A declared
+// Content-Length over the cap is refused before the read. A chunked request
+// declares none, so the read itself stops at the cap.
 export async function readBodyCapped(
 	request: Request,
 	maxBytes: number,
-): Promise<ArrayBuffer | null> {
+): Promise<Uint8Array | null> {
 	if (Number(request.headers.get("Content-Length") ?? "0") > maxBytes) {
 		return null;
 	}
-	const bytes = await request.arrayBuffer();
-	return bytes.byteLength > maxBytes ? null : bytes;
+	if (!request.body) return new Uint8Array(0);
+	return readCapped(request.body, maxBytes);
 }
 
 // Parse + validate a JSON request body against a Valibot schema, returning a
@@ -498,31 +527,12 @@ export async function decompressWithLimit(
 ): Promise<Uint8Array> {
 	const ds = new DecompressionStream("gzip");
 	const writer = ds.writable.getWriter();
-	const reader = ds.readable.getReader();
 
 	writer.write(compressed);
 	writer.close();
 
-	const chunks: Uint8Array[] = [];
-	let totalSize = 0;
-
-	while (true) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		totalSize += value.byteLength;
-		if (totalSize > maxBytes) {
-			reader.cancel();
-			throw new Error("Decompressed payload too large");
-		}
-		chunks.push(value);
-	}
-
-	const result = new Uint8Array(totalSize);
-	let offset = 0;
-	for (const chunk of chunks) {
-		result.set(chunk, offset);
-		offset += chunk.byteLength;
-	}
+	const result = await readCapped(ds.readable, maxBytes);
+	if (!result) throw new Error("Decompressed payload too large");
 	return result;
 }
 

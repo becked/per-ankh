@@ -18,11 +18,11 @@ import {
 	ASK_COMMAND_NAME,
 	ASK_QUESTION_OPTION,
 } from "../../../src/discord/commands";
-import { ASK_DISABLED_KEY, ASK_TOOL_NAME } from "../../../src/query/ask";
-import { ASK_CACHE_KEY_ROOT } from "../../../src/query/ask-cache";
+import { ASK_DISABLED_KEY } from "../../../src/query/ask";
 import { QUESTIONS_BY_SOURCE_SQL } from "../../../src/query/ask-usage";
 import { bytesToHex } from "../../../src/util";
 import { seedAiUsage } from "../../helpers/ai-usage";
+import { resetAskState, toolReply } from "../../helpers/ask";
 import { expectErrorCode } from "../../helpers/assertions";
 import { makeUser, type TestUser } from "../../helpers/builders";
 import { pollUntil } from "../../helpers/poll";
@@ -76,32 +76,6 @@ afterAll(() => restoreVars());
 
 let modelCalls = 0;
 let replies: (() => unknown)[] = [];
-
-function toolReply(args: Record<string, unknown>): unknown {
-	return {
-		choices: [
-			{
-				index: 0,
-				finish_reason: "tool_calls",
-				message: {
-					role: "assistant",
-					content: null,
-					tool_calls: [
-						{
-							id: `call_${modelCalls}`,
-							type: "function",
-							function: {
-								name: ASK_TOOL_NAME,
-								arguments: JSON.stringify(args),
-							},
-						},
-					],
-				},
-			},
-		],
-		usage: { prompt_tokens: 9000, completion_tokens: 120, total_tokens: 9120 },
-	};
-}
 
 const SEATS_BY_NATION = {
 	kind: "selection",
@@ -182,10 +156,7 @@ beforeEach(async () => {
 			return Response.json({}, { status: editStatuses.shift() ?? 200 });
 		}),
 	);
-	await env.SESSIONS_KV.delete(ASK_DISABLED_KEY);
-	const cached = await env.SESSIONS_KV.list({ prefix: ASK_CACHE_KEY_ROOT });
-	for (const k of cached.keys) await env.SESSIONS_KV.delete(k.name);
-	await env.SHARE_DB.prepare(`DELETE FROM ai_usage`).run();
+	await resetAskState();
 	await env.SHARE_DB.prepare(
 		`DELETE FROM events WHERE event_type = 'discord_ask'`,
 	).run();
@@ -388,7 +359,7 @@ describe("an answered question", () => {
 		const embed = message.embeds![0];
 		expect(embed.image).toEqual({ url: "attachment://chart.png" });
 		expect(embed.description).toBe(
-			"**Which nations \\<@1\\> are played?**\nMatches played by nation\n\n" +
+			"**Which nations \\<@1> are played?**\nMatches played by nation\n\n" +
 				`[Open in Explore](${SITE}/stats/explore?source=player_summaries&dim=nation&measure=seats)`,
 		);
 		expect(file?.name).toBe("chart.png");
@@ -555,13 +526,13 @@ describe("a refusal after the deferred message", () => {
 		});
 	});
 
-	it("passes on the model's reason for an unsupported question", async () => {
+	it("passes on the model's reason for an unsupported question, escaped", async () => {
 		replies = [
-			() => toolReply({ kind: "unsupported", reason: "No weather data." }),
+			() => toolReply({ kind: "unsupported", reason: "No *weather* data." }),
 		];
 		expectDeferred(await ask("What was the weather?"));
 		expect(await expectPublicRefusal()).toBe(
-			"Explore can't answer that. No weather data.",
+			"Explore can't answer that. No \\*weather\\* data.",
 		);
 	});
 

@@ -16,9 +16,8 @@ import { DISCORD_API } from "../../../cloud/src/discord-guild";
 import { GUILD_COMMANDS } from "../../../cloud/src/discord/commands";
 import { type CommandOpts, printJson } from "../../lib/cli";
 import { err, ok } from "../../lib/format";
+import { readBotToken } from "../bot-token";
 import { cloudEnv, isLocal } from "../wrangler";
-
-const BOT_TOKEN_ENV = "DISCORD_BOT_TOKEN";
 
 export async function run(_args: string[], opts: CommandOpts): Promise<void> {
 	// `--local` resolves to the prod entry of the environment table, and
@@ -30,16 +29,8 @@ export async function run(_args: string[], opts: CommandOpts): Promise<void> {
 		process.exitCode = 1;
 		return;
 	}
-	const botToken = process.env[BOT_TOKEN_ENV];
-	if (!botToken) {
-		err(
-			`${BOT_TOKEN_ENV} is not set. Export the bot token of this ` +
-				`environment's Discord application:\n` +
-				`  export ${BOT_TOKEN_ENV}=…`,
-		);
-		process.exitCode = 1;
-		return;
-	}
+	const botToken = readBotToken();
+	if (!botToken) return;
 	const { discordApplicationId, discordGuildId } = cloudEnv();
 
 	const res = await fetch(

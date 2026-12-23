@@ -8,15 +8,11 @@
 
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import {
-	ASK_DISABLED_KEY,
-	ASK_TEMPERATURE,
-	ASK_TOOL_NAME,
-} from "../../../src/query/ask";
-import { ASK_CACHE_KEY_ROOT } from "../../../src/query/ask-cache";
+import { ASK_DISABLED_KEY, ASK_TEMPERATURE } from "../../../src/query/ask";
 import { RESERVED_QUESTION_USAGE } from "../../../src/query/ask-usage";
 import { sweepAiUsage } from "../../../src/retention";
 import { seedAiUsage } from "../../helpers/ai-usage";
+import { resetAskState, toolReply } from "../../helpers/ask";
 import { withVar } from "../../helpers/vars";
 import { makeUser, type TestUser } from "../../helpers/builders";
 import { postMultipart, request } from "../../helpers/requests";
@@ -35,37 +31,6 @@ interface ModelCall {
 
 let calls: ModelCall[] = [];
 let replies: (() => unknown)[] = [];
-
-// A chat-completions reply carrying one call of the answer tool.
-function toolReply(args: Record<string, unknown>): unknown {
-	return {
-		id: "chatcmpl-test",
-		object: "chat.completion",
-		created: 0,
-		model: "stub",
-		choices: [
-			{
-				index: 0,
-				finish_reason: "tool_calls",
-				message: {
-					role: "assistant",
-					content: null,
-					tool_calls: [
-						{
-							id: `call_${calls.length}`,
-							type: "function",
-							function: {
-								name: ASK_TOOL_NAME,
-								arguments: JSON.stringify(args),
-							},
-						},
-					],
-				},
-			},
-		],
-		usage: { prompt_tokens: 9000, completion_tokens: 120, total_tokens: 9120 },
-	};
-}
 
 let alice: TestUser;
 
@@ -97,11 +62,7 @@ beforeEach(async () => {
 			return next();
 		},
 	};
-	await env.SESSIONS_KV.delete(ASK_DISABLED_KEY);
-	// Most tests ask the same question, and each expects the model to answer it.
-	const cached = await env.SESSIONS_KV.list({ prefix: ASK_CACHE_KEY_ROOT });
-	for (const k of cached.keys) await env.SESSIONS_KV.delete(k.name);
-	await env.SHARE_DB.prepare(`DELETE FROM ai_usage`).run();
+	await resetAskState();
 });
 
 async function ask(

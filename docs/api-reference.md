@@ -807,7 +807,7 @@ The Interactions Endpoint of the environment's Discord application. Discord post
 
 ### `POST /v1/discord/interactions`
 
-Answer one Discord interaction. The one command is `/ask question:<text>`, which answers a stats question in the channel with the result [`GET /v1/query`](#get-v1query) gives for it.
+Answer one Discord interaction. `/ask question:<text>` answers a stats question in the channel with the result [`GET /v1/query`](#get-v1query) gives for it.
 
 - **Auth:** The request signature. `X-Signature-Ed25519` must be the application's Ed25519 signature over `X-Signature-Timestamp` followed by the raw body. No session is read. The asker's account is the `users` row whose `discord_id` is the invoking member's id.
 - **Body:** A Discord interaction object. The Worker reads `type`, `token`, `guild_id`, `member.user.id`, `data.name` and `data.options`.

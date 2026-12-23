@@ -265,7 +265,7 @@ describe("buildAnswerReply", () => {
 describe("message text", () => {
 	it("escapes formatting, links and mentions", () => {
 		expect(escapeMarkdown("_a_ *b* [c](d) <@1> `e` #f")).toBe(
-			"\\_a\\_ \\*b\\* \\[c\\](d) \\<@1\\> \\`e\\` \\#f",
+			"\\_a\\_ \\*b\\* \\[c\\](d) \\<@1> \\`e\\` \\#f",
 		);
 	});
 

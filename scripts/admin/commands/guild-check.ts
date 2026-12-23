@@ -17,16 +17,15 @@
 // needs the Worker to hold the token, so the count can be taken before the
 // secret is set and the gate goes live.
 
-import { err, info, warn } from "../../lib/format";
+import { info, warn } from "../../lib/format";
 import { type CommandOpts, printJson } from "../../lib/cli";
+import { readBotToken } from "../bot-token";
 import { cloudEnv, d1Query } from "../wrangler";
 import {
 	lookupGuildMembership,
 	type GuildGateConfig,
 	type GuildMembership,
 } from "../../../cloud/src/discord-guild";
-
-const BOT_TOKEN_ENV = "DISCORD_BOT_TOKEN";
 
 // The member route allows 5 requests per second per guild (issue #486). Four
 // leaves room for a sign-in arriving while this runs.
@@ -64,16 +63,8 @@ interface Tally {
 }
 
 export async function run(_args: string[], opts: CommandOpts): Promise<void> {
-	const botToken = process.env[BOT_TOKEN_ENV];
-	if (!botToken) {
-		err(
-			`${BOT_TOKEN_ENV} is not set. Export the bot token of this ` +
-				`environment's Discord application:\n` +
-				`  export ${BOT_TOKEN_ENV}=…`,
-		);
-		process.exitCode = 1;
-		return;
-	}
+	const botToken = readBotToken();
+	if (!botToken) return;
 	const config: GuildGateConfig = {
 		guildId: cloudEnv().discordGuildId,
 		botToken,

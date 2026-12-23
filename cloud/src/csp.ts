@@ -16,6 +16,7 @@
 // Cloudflare's per-Worker request limits and the 64 KB body cap).
 
 import { logEvent } from "./log";
+import { readBodyCapped } from "./util";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -86,24 +87,15 @@ function normalizeReportingApi(raw: unknown): NormalizedViolation[] {
 }
 
 export async function handleCspReport(request: Request): Promise<Response> {
-	// Defensive size check before reading the body. The body cap also
-	// limits how much an attacker can spend our log budget per request.
-	const declared = request.headers.get("content-length");
-	if (declared) {
-		const n = parseInt(declared, 10);
-		if (!Number.isNaN(n) && n > MAX_BODY_BYTES) {
-			return new Response(null, { status: 413 });
-		}
-	}
-
+	// The body cap also limits how much an attacker can spend our log budget
+	// per request.
 	let raw: string;
 	try {
-		raw = await request.text();
+		const bytes = await readBodyCapped(request, MAX_BODY_BYTES);
+		if (!bytes) return new Response(null, { status: 413 });
+		raw = new TextDecoder().decode(bytes);
 	} catch {
 		return new Response(null, { status: 400 });
-	}
-	if (raw.length > MAX_BODY_BYTES) {
-		return new Response(null, { status: 413 });
 	}
 	if (raw.length === 0) {
 		return new Response(null, { status: 204 });

@@ -510,8 +510,8 @@ function askLimits(env: QueryAskEnv): {
 	};
 }
 
-// A refused question. The HTTP handler answers it as an error response with
-// this status and code, and the Discord bot as a message with this text.
+// A refused question. Each surface answers it in its own form: an error
+// response with this status and code, or a message with this text.
 export interface AskRefusal {
 	status: number;
 	code: string;

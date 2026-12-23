@@ -25,9 +25,9 @@
 // A refusal before step 5 is a reply only the asker sees. The deferred
 // message is public, so everything after it is too: the answer, and a refusal
 // by the AI budgets, an unsupported question, an unmatched reply, a model call
-// past its deadline or a failed query. A public answer shows nothing a channel reader could not see on the
-// site: GET /v1/query answers every signed-in viewer the same, and sign-in is
-// open to every member of the server.
+// past its deadline or a failed query. A public answer shows nothing a channel
+// reader could not see on the site: GET /v1/query answers every signed-in
+// viewer the same, and sign-in is open to every member of the server.
 //
 // The route is active only when DISCORD_PUBLIC_KEY is set. Discord cannot
 // reach a local Worker, so local coverage is the test suite.
@@ -65,6 +65,7 @@ import {
 	answerRows,
 	buildAnswerReply,
 	CHART_FILENAME,
+	escapeMarkdown,
 	textMessage,
 	type DiscordMessage,
 } from "./ask-reply";
@@ -313,19 +314,25 @@ async function answerAsk(
 					: {}),
 			});
 			if (outcome.kind === "failed") {
-				return await refuse(`${ASK_UNMATCHED_LEAD} ${outcome.message}`);
+				// The message can quote the typed name and name accounts.
+				return await refuse(
+					`${ASK_UNMATCHED_LEAD} ${escapeMarkdown(outcome.message)}`,
+				);
 			}
 			answer = outcome;
 		}
 		if (answer.kind === "unsupported") {
-			return await refuse(`${ASK_UNSUPPORTED_LEAD} ${answer.reason}`);
+			// The reason is the model's own text.
+			return await refuse(
+				`${ASK_UNSUPPORTED_LEAD} ${escapeMarkdown(answer.reason)}`,
+			);
 		}
 
 		const run = await runQuery(
 			env.SHARE_DB,
 			new URLSearchParams(answer.canonical),
 		);
-		if (!run.ok) return await refuse(run.message);
+		if (!run.ok) return await refuse(escapeMarkdown(run.message));
 
 		const rosters = await loadSelectionRosters(
 			env.SHARE_DB,
