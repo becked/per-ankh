@@ -5,6 +5,18 @@ import {
 	Time,
 	type DateValue,
 } from "@internationalized/date";
+import {
+	partInstant,
+	partPlayedAt,
+	upcomingPartsAt,
+	type NumberedPartOf,
+} from "./sesh";
+
+// The part rules the Worker's Discord posts share live in sesh.ts and take the
+// time as an argument. This module is where the frontend reads them.
+export { CAST_GRACE_MS, partInstant, scheduledParts } from "./sesh";
+
+export type NumberedPart = NumberedPartOf<TournamentMatch>;
 
 // Part-aware helpers over a match's scheduled parts (migration 0029). A match
 // is one game played across one or more "parts" (sittings); each part carries
@@ -13,18 +25,6 @@ import {
 
 export function matchParts(m: TournamentMatch): TournamentMatchPart[] {
 	return m.parts ?? [];
-}
-
-// A part's scheduled instant as epoch ms, or null when it has no usable time.
-// Unscheduled (scheduled_at null) and unparseable collapse to the same answer
-// because no caller distinguishes them — both mean "this part has no time to
-// compare against". The one place that turns the stored string into a number,
-// so the time-window helpers below don't each re-derive it. Note epoch 0 is a
-// valid instant: test the result with `!= null`, never for truthiness.
-export function partInstant(part: TournamentMatchPart): number | null {
-	if (part.scheduled_at == null) return null;
-	const t = Date.parse(part.scheduled_at);
-	return Number.isNaN(t) ? null : t;
 }
 
 // A match's status for display, refining the raw match status with parts info:
@@ -172,35 +172,6 @@ export function isMatchScheduled(m: TournamentMatch): boolean {
 	return nextScheduledPart(m) != null;
 }
 
-// A part's display index within its match (1-based) and whether the match is
-// split (≥2 parts). The "(Part K)" label is shown only for split matches — a
-// single-session match reads as just "Match NNN".
-export interface NumberedPart {
-	match: TournamentMatch;
-	part: TournamentMatchPart;
-	partNumber: number; // 1-based position in the match's parts list
-	split: boolean; // true when the match has ≥2 parts
-}
-
-// Flatten a match list into its individual scheduled parts, soonest first. Each
-// entry knows its match, its 1-based part number, and whether the match is
-// split (so callers can decide whether to render the "(Part K)" suffix).
-export function scheduledParts(matches: TournamentMatch[]): NumberedPart[] {
-	const out: NumberedPart[] = [];
-	for (const match of matches) {
-		const parts = matchParts(match);
-		const split = parts.length >= 2;
-		parts.forEach((part, i) => {
-			if (part.scheduled_at == null) return;
-			out.push({ match, part, partNumber: i + 1, split });
-		});
-	}
-	out.sort((a, b) =>
-		(a.part.scheduled_at ?? "").localeCompare(b.part.scheduled_at ?? ""),
-	);
-	return out;
-}
-
 // Combine a part's independent date + time controls into the stored UTC instant
 // (ISO-8601) — the single source of truth shared by the editor's live preview
 // and the popover's save, so the two can never disagree. A date is required; a
@@ -222,76 +193,21 @@ export function partToIso(
 	return dt.toDate(tz).toISOString();
 }
 
-// The grace window the caster-facing surfaces use: a sitting stays "upcoming"
-// (and so still claimable / still listed as needing a caster) for 2h past its
-// start time, because a caster can still hop on to cast a match that began a
-// little while ago. Shared so every cast surface uses the identical window.
-export const CAST_GRACE_MS = 2 * 60 * 60 * 1000;
-
-// How long after a sitting's scheduled start it still counts as "live" for the
-// viewer-facing Live & Upcoming panel. A sitting whose start is inside this
-// window is plausibly still being broadcast, so it reads as live; once the
-// window closes the game has almost certainly finished (and its ephemeral
-// youtube/twitch `…/live` link has gone dead), so it ages out of the panel even
-// if nobody has reported the result yet. Nothing signals the end of a sitting
-// until a result is reported, so this is the only thing bounding how long a
-// finished-but-unreported match lingers as "live" — which is why it is set
-// shorter than the longest game rather than longer, and why it coincides with
-// CAST_GRACE_MS above without being the same rule. partPlayed below is the only
-// place it becomes a boundary, so every surface that asks whether a sitting is
-// still live — the part rows, and livePart for a whole-match row — gets one
-// answer, and a whole-match row names the sitting the part rows badge as live.
-export const LIVE_WINDOW_MS = 2 * 60 * 60 * 1000;
-
-// True once a sitting has aged out of LIVE_WINDOW_MS — its broadcast window
-// has closed, so the part was plausibly played to completion. The complement
-// of the live/upcoming windows above, kept beside them so every surface that
-// groups a match's past parts draws the same boundary. Defaults to the shared
-// reactive clock (nowMs), so a part slides into the played group as it ages
-// out; callers already threading a `now` (liveAndUpcoming) pass theirs in so
-// every part in one pass is classified against the same instant.
+// partPlayedAt (sesh.ts) against the shared reactive clock (nowMs), so a part
+// slides into the played group as it ages out. Callers already threading a
+// `now` (liveAndUpcoming) pass theirs in so every part in one pass is
+// classified against the same instant.
 export function partPlayed(part: TournamentMatchPart, now = nowMs()): boolean {
-	const t = partInstant(part);
-	return t != null && t <= now - LIVE_WINDOW_MS;
+	return partPlayedAt(part, now);
 }
 
-// Upcoming scheduled parts of still-pending, non-bye matches, soonest first.
-// graceMs keeps a just-started sitting visible (e.g. the cast surfaces pass
-// CAST_GRACE_MS so a match that began 20 minutes ago is still claimable); 0
-// means strictly future. The one definition of "upcoming" shared by every
-// surface that lists it, such as the sesh export, so they can't drift. Reads
-// the shared reactive clock (nowMs), like its sibling helpers here, so a
-// $derived that lists these, such as the Cast view, drops a sitting as its time
-// passes instead of waiting for the next data refetch.
+// upcomingPartsAt (sesh.ts) against the shared reactive clock (nowMs), like its
+// sibling helpers here, so a $derived that lists these, such as the Cast view,
+// drops a sitting as its time passes instead of waiting for the next data
+// refetch.
 export function upcomingScheduledParts(
 	matches: TournamentMatch[],
 	graceMs = 0,
 ): NumberedPart[] {
-	const cutoff = nowMs() - graceMs;
-	const pending = matches.filter(
-		(m) => m.status === "pending" && m.slot_b_id != null,
-	);
-	return scheduledParts(pending).filter((np) => {
-		const t = partInstant(np.part);
-		return t != null && t >= cutoff;
-	});
-}
-
-// A pending match whose every sitting has aged out (partPlayed, which owns
-// that boundary) did not finish in its last session — a finished match gets
-// its save uploaded and reported promptly, so a still-open one is between
-// sittings and owes the schedule its next part. Returns that next part's
-// number, or null when the match doesn't owe one: no sittings yet (a
-// different "to be scheduled" case), an explicitly open part (the TO already
-// added the blank sitting by hand), or a sitting still ahead or plausibly
-// live. Classifies every part against one `now` off the shared reactive
-// clock, as liveAndUpcoming does, so a match starts owing as its last sitting
-// ages out.
-export function owedPartNumber(m: TournamentMatch): number | null {
-	if (m.status !== "pending" || m.slot_b_id == null) return null;
-	const parts = matchParts(m);
-	if (parts.length === 0) return null;
-	const now = nowMs();
-	if (!parts.every((p) => partPlayed(p, now))) return null;
-	return parts.length + 1;
+	return upcomingPartsAt(matches, nowMs(), graceMs);
 }
