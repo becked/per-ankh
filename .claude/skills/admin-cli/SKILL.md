@@ -109,7 +109,7 @@ Sessions are keyed by token and not by user, so the command lists every `session
 
 ## Tournaments
 
-`./per-ankh admin tournament <sub>` — `create`, `list`, `show`, `delete`, `grant-admin`, `revoke-admin`, `seed`, `beta-grant`, `beta-revoke`, `beta-list`:
+`./per-ankh admin tournament <sub>` — `create`, `list`, `show`, `delete`, `grant-admin`, `revoke-admin`, `discord-set`, `discord-show`, `discord-clear`, `seed`, `beta-grant`, `beta-revoke`, `beta-list`:
 
 ```bash
 ./per-ankh admin tournament beta-grant <discord_id>    # Add to the tournament create-allowlist (CLI-only)
@@ -118,6 +118,8 @@ Sessions are keyed by token and not by user, so the command lists every `session
 ```
 
 Build a full local fixture (Swiss + championship via the real planner) with `./per-ankh admin --local tournament seed <slug> [name]`, flags `--qualifiers N` (default 6), `--players-per-division N` (default 8), `--fill mid-swiss|swiss-done|mid-quarterfinal|mid-championship|complete` (default `mid-championship`), `--predictions`. `mid-quarterfinal` stops partway through the Quarterfinal, so it needs at least 5 qualifiers. The Semifinal then holds only the matches whose Quarterfinal pairs are decided, so the fixture also shows a partly created round. `--predictions` writes match and champion picks for the fixture users, with every pending championship match but the last already locked, and needs a fill that reaches the championship.
+
+`discord-set <id-or-slug> --tournament-channel ID --stream-role ID --casters-channel ID --casters-role ID` switches on the Discord bot's posts for a tournament, or changes where they go (issue #548; `docs/tournament-rules.md` § Discord posts says what is posted). Every id must be digits only. In the Old World server the Stream Notifications role is `1487973518988808203` and the Casters role is `1435699490995834901`. The bot needs View Channel and Send Messages in both channels first. The next 15-minute run posts every scheduled match that has no caster, so setting this pings people within 15 minutes on a tournament that is under way. `discord-show` prints the row and `discord-clear` deletes it, which switches the posts off. `staging reclone` replaces the staging rows with prod's, whose channels the staging bot cannot post to, so set the staging channels again after one.
 
 ## Caches (KV)
 
