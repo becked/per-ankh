@@ -40,6 +40,7 @@
 	} from "$lib/tournament/sesh";
 	import CastView from "$lib/tournament/CastView.svelte";
 	import CopyButton from "$lib/tournament/CopyButton.svelte";
+	import PostToDiscordButton from "$lib/tournament/PostToDiscordButton.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
 	import { buildSlotMaps } from "$lib/tournament/slot-identity";
 	import { toast } from "$lib/ui/toast";
@@ -52,6 +53,9 @@
 
 	const user = $derived(page.data.user as UserMe | null);
 	const isAdmin = $derived(data.tournament.is_viewer_admin === true);
+	const canPostToDiscord = $derived(
+		isAdmin && data.tournament.has_discord_config,
+	);
 
 	const slotMaps = $derived(buildSlotMaps(data.standings, data.bracket));
 	const partition = $derived(partitionSchedule(data.matches));
@@ -60,7 +64,7 @@
 	// it itself. Ignored while the zone toggle sits on UTC, always 24-hour.
 	const use12Hour = $derived(clockFaceIs12Hour());
 
-	// Admin copy of the scheduling posts, for pasting into Discord by hand.
+	// Admin copy of the posts the Discord bot sends, for pasting by hand.
 	const upcomingText = () =>
 		seshPostText(upcomingPost(data.matches, slotMaps.labels, nowMs()));
 	const needsCastersText = () =>
@@ -289,7 +293,7 @@
 	class="mb-4 grid grid-cols-3 items-center gap-3 rounded-lg px-3 py-2 max-sm:grid-cols-[auto_minmax(0,1fr)]"
 	style="background-color: rgb(var(--color-surface-raised));"
 >
-	<div class="flex items-center gap-2 justify-self-start">
+	<div class="flex flex-wrap items-center gap-2 justify-self-start">
 		<h1 class="text-lg font-bold text-tan">Matches</h1>
 		{#if isAdmin}
 			<CopyButton
@@ -334,6 +338,13 @@
 					{/if}
 				{/snippet}
 			</CopyButton>
+			{#if canPostToDiscord}
+				<PostToDiscordButton
+					tournamentId={data.tournament.tournament_id}
+					kind="upcoming"
+					title="Post upcoming matches to the tournament channel"
+				/>
+			{/if}
 		{/if}
 		{#if isAdmin && view === "cast"}
 			<CopyButton
@@ -383,6 +394,13 @@
 					{/if}
 				{/snippet}
 			</CopyButton>
+			{#if canPostToDiscord}
+				<PostToDiscordButton
+					tournamentId={data.tournament.tournament_id}
+					kind="needs_casters"
+					title="Post matches needing casters to the casters channel"
+				/>
+			{/if}
 		{/if}
 	</div>
 	<!-- View toggle (Upcoming / Casts / All), centered. Calendar is its own
