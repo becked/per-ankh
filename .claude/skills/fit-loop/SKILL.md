@@ -35,14 +35,26 @@ It does not approve a push, creating or switching a branch, an amend, a rebase, 
 5. Run the checks once on the starting commit and record which ones fail:
 
    ```bash
-   npm run lint && npm run check              # frontend (repo root)
-   (cd cloud && npm run typecheck && npm test)  # cloud Worker
+   timeout -k 10 240 npm run lint && timeout -k 10 240 npm run check              # frontend (repo root)
+   (cd cloud && timeout -k 10 240 npm run typecheck && timeout -k 10 240 npm test)  # cloud Worker
    ```
 
-   Run the cloud half even when the frontend half fails. A failure in this baseline is not the loop's. Each round compares against it.
+   Run the cloud half even when the frontend half fails. A failure in this baseline is not the loop's. Each round compares against it. [Time limits](#time-limits) covers the `timeout` wrapper.
 6. Find the ordinal for the first round. Look for commits since the base whose subject says `address the <ordinal> fit review`. The first round takes the next ordinal after the latest one. With none, it is `first`.
 7. Start an empty settled list. It holds decisions the user makes during the loop. Also start an empty left list. It holds the findings that earlier rounds of this run left.
 8. Find the PR the round records go to. With a PR number, it is that PR. With no argument, run `gh pr view --json number,state`; an open PR for the current branch is the one. With no open PR, no comment is posted, and each round record goes in this session's report instead.
+
+## Time limits
+
+Every lint, type-check and test run this session makes during the loop has a time limit. A test run that never exits otherwise holds the loop until the user steps in.
+
+- Run each one in the foreground under `timeout -k 10 <seconds>`: 240 seconds for a full check, 60 seconds for a single test file. Run each half of the checks as its own Bash call, with the tool's timeout at 600000.
+- The Bash tool's timeout is not the limit. When it expires, the command moves to the background and keeps running.
+- Never start one with `run_in_background`. Never end a turn to wait for one.
+- Exit code 124 means the run hit the limit. Treat it as a failed check. Read the output for the test it names. If it names none, suspect the tests this round added or changed.
+- Change something before running a command that hit the limit again. The same command hits it again.
+
+On #547, a new test faked `setTimeout` and awaited a promise that never resolves. The Workers test runner died in the first seconds and `vitest` never exited. The session ran the same command again in the background and waited 25 minutes on it.
 
 ## Each round
 
@@ -84,6 +96,7 @@ Fix each finding that is not soft and does not have origin `main`. That includes
 - Grep for siblings of the changed pattern: other call sites, other writers and readers of the same field, other copies of the idiom. This is `pr-review` step 2, run at fix time.
 - If the fix changes a behavior or a claim, grep for the old claim in code comments (the handler's header comment first), in `docs/api-reference.md` (the endpoint's entry and the rate-limit table), in `docs/tournament-rules.md`, and in the design docs under `docs/`.
 - Check every case the changed rule covers, beyond the one the finding names. On #457, the sixth round hid a cancelled pick by treating every void pick as no pick. A forfeit is void too, so the fix also hid picks on forfeited matches.
+- If the fix adds or changes a test, run that test file alone before the next finding: `(cd cloud && timeout -k 10 60 npx vitest run <file>)`. See [Time limits](#time-limits).
 
 ### 4. Fix check
 
@@ -108,6 +121,7 @@ Run the checks from setup step 5. Fix any failure that is not in the baseline. I
 - Stage the changed files by name. Never `git add -A` or `git add .`.
 - The subject follows the branch's existing commit subjects, with `address the <ordinal> fit review`. For example, `fix(predictions): address the seventh fit review`.
 - The body has one paragraph per finding or group of related findings. Each says what was wrong and what changed. `git show -s 0ca5e036` is an example.
+- If the round deleted a test, the body names it and says why.
 - Follow the commit rules in `CLAUDE.md`. No trailers. Never `--no-verify`.
 
 ### 7. Next round
@@ -131,6 +145,7 @@ Write the body to a file outside the repository and post it with `gh pr comment 
 - Fixed, by origin: <n> pr, <n> fix.
 - Left: <n> soft, <n> main.
 - Decisions: none. Or: each decision finding and the user's answer.
+- Tests removed: none. Or: each test the round deleted, by file and name, and why.
 - ux-review: ran, skipped or failed.
 - Usage: review <calls> calls, <weighted> weighted tokens, <minutes> min. Fix check: <calls> calls, <weighted> weighted tokens, <minutes> min, or not run. This session: <calls> calls, <weighted> weighted tokens. Round: <weighted> weighted tokens.
 - Loop: continues. Or: stopped, with the reason.
