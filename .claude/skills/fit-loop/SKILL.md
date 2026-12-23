@@ -21,7 +21,7 @@ Each review round runs in a subagent that starts with no context. The reviewer i
 
 - One commit per round, on the current branch.
 - One comment per round on the PR, when there is one. See [Round record](#round-record).
-- `./per-ankh ux-review` in the first round's review subagent, when `pr-review` step 3 calls for a run and the dev server is already running. Step 3 calls for one only when the diff changes what renders and a capture shows the changed surface.
+- `./per-ankh ux-review` in the first round's review subagent, when `pr-review` step 3 calls for a run and the dev server is already running.
 - The edits that fix the round's findings.
 
 It does not approve a push, creating or switching a branch, an amend, a rebase, starting the dev server, writes to local D1, or fixing soft findings and findings already on `origin/main`. The approval ends when the loop stops. The one exception is a stop to ask for a decision: the user's answer resumes the loop.
@@ -66,7 +66,7 @@ Each round starts by noting the time with `date -u +%Y-%m-%dT%H:%M:%S`. The roun
 Spawn a `general-purpose` subagent and wait for it. Don't pass it this session's reasoning, or the findings that earlier rounds fixed or dropped. It starts from the code. Note its agent id from the spawn result. When it finishes, note its duration: `duration_ms` in the `<usage>` block of its completion notification. The round record needs both. Its prompt says:
 
 - Load the `pr-review` skill and follow its protocol in full.
-- For protocol step 3 in the first round of this run, list the frontend files in the branch's diff with `git diff --name-only <base>...HEAD -- src/ tailwind.config.js`, where `<base>` is the base ref. Run it from the repo root. If it lists none, skip step 3. Otherwise make step 3's own checks before any run. They decide whether a run is called for, and whether it takes `--page`. If they call for no run, don't run ux-review, and report the finding when step 3 describes one. If they call for a run, check the dev server first with `curl -s -o /dev/null -w '%{http_code}' http://localhost:1420`. If it answers, run ux-review as step 3 says. If it doesn't answer, skip step 3. Never start the dev server. In every later round, skip step 3: ux-review runs once per loop.
+- For protocol step 3 in the first round of this run, list the frontend files in the branch's diff with `git diff --name-only <base>...HEAD -- src/ tailwind.config.js`, where `<base>` is the base ref. Run it from the repo root. If it lists none, skip step 3. Otherwise make step 3's own checks before any run. They decide whether a run is called for, whether it takes `--page`, and whether a surface with no capture gets a finding. Report that finding whether or not a run happens. If they call for no run, don't run ux-review. If they call for a run, check the dev server first with `curl -s -o /dev/null -w '%{http_code}' http://localhost:1420`. If it answers, run ux-review as step 3 says. If it doesn't answer, make no run. Never start the dev server. In every later round, skip step 3: ux-review runs once per loop.
 - Don't run the check block in `CONTRIBUTING.md` that the PR hygiene check names, or any other lint, type-check or test run. This session runs those checks under a time limit and reports their failures.
 - The PR number, title and body, or the branch name. The base ref.
 - The SHAs and subjects of the branch's `address the <ordinal> fit review` commits. These are the fix commits that protocol step 2 reads first.
@@ -149,6 +149,7 @@ Write the body to a file outside the repository and post it with `gh pr comment 
 - Decisions: none. Or: each decision finding and the user's answer.
 - Tests removed: none. Or: each test the round deleted, by file and name, and why.
 - ux-review: ran, skipped with the reason, or failed.
+- Baseline checks: all passed. Or: each check that failed on the starting commit, by name.
 - Usage: review <calls> calls, <weighted> weighted tokens, <minutes> min. Fix check: <calls> calls, <weighted> weighted tokens, <minutes> min, or not run. This session: <calls> calls, <weighted> weighted tokens. Round: <weighted> weighted tokens.
 - Loop: continues. Or: stopped, with the reason.
 
