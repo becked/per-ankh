@@ -3,6 +3,7 @@
 //
 // A horizontal bar chart: one bar per row, in the order the query returned
 // them, with the row's label on the left and its measure value on the right.
+// One row has nothing to compare, so it gets the same panel without a bar.
 // Explore shows an answer as a table and draws no chart, so this has no site
 // counterpart to match.
 //
@@ -20,7 +21,6 @@ import {
 	lineBox,
 	rect,
 	text,
-	WEIGHT_BOLD,
 	WEIGHT_NORMAL,
 } from "../og-card/svg";
 
@@ -63,6 +63,8 @@ export function buildAskChartSvg(answerRows: readonly ChartRow[]): string {
 		2 * PAD + rows.length * ROW_HEIGHT + (rows.length - 1) * ROW_GAP;
 	// Bars share one scale, from zero to the largest value drawn.
 	const max = Math.max(0, ...rows.map((r) => r.amount ?? 0));
+	const hasBars = rows.length > 1;
+	const labelWidth = hasBars ? LABEL_WIDTH : VALUE_LEFT - COLUMN_GAP - PAD;
 	const textTop = (ROW_HEIGHT - lineBox(FONT_SIZE)) / 2;
 
 	const defs: string[] = [];
@@ -73,7 +75,7 @@ export function buildAskChartSvg(answerRows: readonly ChartRow[]): string {
 		const y = PAD + i * (ROW_HEIGHT + ROW_GAP);
 		const baseline = baselineIn(y + textTop, FONT_SIZE);
 		defs.push(
-			clipRect(`label-${i}`, PAD, y, LABEL_WIDTH, ROW_HEIGHT),
+			clipRect(`label-${i}`, PAD, y, labelWidth, ROW_HEIGHT),
 			clipRect(`value-${i}`, VALUE_LEFT, y, VALUE_WIDTH, ROW_HEIGHT),
 		);
 		body.push(
@@ -85,7 +87,7 @@ export function buildAskChartSvg(answerRows: readonly ChartRow[]): string {
 			}),
 		);
 		const amount = row.amount ?? 0;
-		if (max > 0 && amount > 0) {
+		if (hasBars && max > 0 && amount > 0) {
 			body.push(
 				rect(
 					BAR_LEFT,
@@ -103,7 +105,7 @@ export function buildAskChartSvg(answerRows: readonly ChartRow[]): string {
 			text(WIDTH - PAD, baseline, row.value, {
 				size: FONT_SIZE,
 				fill: TEXT_COLOR,
-				weight: WEIGHT_BOLD,
+				weight: WEIGHT_NORMAL,
 				anchor: "end",
 				clip: `value-${i}`,
 			}),

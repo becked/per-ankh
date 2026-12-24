@@ -71,6 +71,10 @@ const blocks = (message: DiscordMessage) => message.components![0].components;
 const blockTypes = (message: DiscordMessage): number[] =>
 	blocks(message).map((b) => b.type);
 
+const altText = (message: DiscordMessage): string | undefined =>
+	blocks(message).flatMap((b) => (b.type === 12 ? b.items : []))[0]
+		?.description;
+
 const texts = (message: DiscordMessage): string[] =>
 	blocks(message).flatMap((b) => (b.type === 10 ? [b.content] : []));
 
@@ -153,6 +157,15 @@ describe("buildAskChartSvg", () => {
 		expect(svg).toContain(">Rome<");
 		expect(svg).toContain(">Egypt<");
 		expect(svg).toContain(`>${(3000).toLocaleString()}<`);
+	});
+
+	it("draws one row's label and value with no bar", () => {
+		const svg = buildAskChartSvg(
+			answerRows(answer([NATION], nationRows(1)), players),
+		);
+		expect(bars(svg)).toBe(0);
+		expect(svg).toContain(">Rome<");
+		expect(svg).toContain(`>${(1000).toLocaleString()}<`);
 	});
 
 	it("draws a nation's bar in its own colour when nation is the only dimension", () => {
@@ -243,7 +256,16 @@ describe("buildAnswerReply", () => {
 					},
 					{
 						type: 12,
-						items: [{ media: { url: `attachment://${CHART_FILENAME}` } }],
+						items: [
+							{
+								media: { url: `attachment://${CHART_FILENAME}` },
+								description: [
+									`Rome: ${(3000).toLocaleString()}`,
+									`Egypt: ${(2000).toLocaleString()}`,
+									`Rome: ${(1000).toLocaleString()}`,
+								].join("\n"),
+							},
+						],
 					},
 					{ type: 10, content: "> -# *Seats by nation*" },
 					{
@@ -263,17 +285,32 @@ describe("buildAnswerReply", () => {
 		expect(message.allowed_mentions).toEqual({ parse: [] });
 	});
 
-	it("sends an answer with one row as text, with no attachment", async () => {
-		let rendered = 0;
-		const { message, chart } = await reply(nationRows(1), async () => {
-			rendered++;
-			return PNG;
-		});
-		expect(rendered).toBe(0);
-		expect(chart).toBeNull();
-		expect(message.attachments).toBeUndefined();
-		expect(blockTypes(message)).toEqual([10, 10, 10, 1]);
-		expect(texts(message)[1]).toBe(`Rome: **${(1000).toLocaleString()}**`);
+	it("sends an answer with one row as an image too", async () => {
+		const { message, chart } = await reply(nationRows(1));
+		expect(chart).toBe(PNG);
+		expect(message.attachments).toEqual([{ id: 0, filename: CHART_FILENAME }]);
+		expect(blockTypes(message)).toEqual([10, 12, 10, 1]);
+		expect(altText(message)).toBe(`Rome: ${(1000).toLocaleString()}`);
+	});
+
+	it("gives the alt text the rows the chart draws and no more", async () => {
+		const { message } = await reply(nationRows(CHART_MAX_ROWS + 2));
+		expect(altText(message)!.split("\n")).toHaveLength(CHART_MAX_ROWS);
+	});
+
+	it("drops whole rows from alt text over Discord's limit", async () => {
+		const label = "x".repeat(400);
+		const { message } = await buildAnswerReply(
+			{
+				question: "q",
+				described: "Matches",
+				rows: [1, 2, 3].map((n) => ({ label, value: `${n}`, amount: n })),
+				selection: "source=games&measure=matches",
+				origin: "https://site.test",
+			},
+			render,
+		);
+		expect(altText(message)).toBe(`${label}: 1\n${label}: 2`);
 	});
 
 	it("still sends the reply, with the rows as text, when the chart fails", async () => {
@@ -288,6 +325,9 @@ describe("buildAnswerReply", () => {
 		expect(blockTypes(message)).toEqual([10, 10, 10, 1]);
 		const [, rows, described] = texts(message);
 		expect(rows.split("\n")).toHaveLength(CHART_MAX_ROWS);
+		expect(rows.split("\n")[0]).toBe(
+			`Rome: ${(1000 * (CHART_MAX_ROWS + 2)).toLocaleString()}`,
+		);
 		expect(described).toBe("> -# *Seats by nation*");
 	});
 

@@ -425,16 +425,17 @@ describe("an answered question", () => {
 		expect(imageUrls(edits[1])).toEqual(["attachment://chart.png"]);
 	});
 
-	it("sends an answer with one row as text, with no attachment", async () => {
+	it("sends an answer with one row as an image", async () => {
 		replies = [() => toolReply(SEATS)];
 		expectDeferred(await ask("How many seats are there?"));
 		await waitForEdits();
 
-		const { message, file } = edits[0];
-		expect(file).toBeNull();
-		expect(message.attachments).toBeUndefined();
-		expect(imageUrls(edits[0])).toEqual([]);
-		expect(texts(edits[0])).toContain("Matches played: **2**");
+		expect(edits[0].file?.name).toBe("chart.png");
+		expect(imageUrls(edits[0])).toEqual(["attachment://chart.png"]);
+		expect(texts(edits[0])).toEqual([
+			"**How many seats are there?**",
+			"> -# *Matches played*",
+		]);
 	});
 
 	it("names a player filter's value in the selection in words", async () => {

@@ -52,6 +52,9 @@ const TEXT_MAX = 4000;
 // pass it, and its link is then sent as text.
 const BUTTON_URL_MAX = 512;
 
+// Discord's ceiling on an image's alt text.
+const ALT_TEXT_MAX = 1024;
+
 const LINK_LABEL = "Open in Explore";
 
 export const CHART_FILENAME = "chart.png";
@@ -63,7 +66,11 @@ interface TextDisplay {
 
 type ContainerChild =
 	| TextDisplay
-	| { type: typeof MEDIA_GALLERY; items: { media: { url: string } }[] }
+	| {
+			type: typeof MEDIA_GALLERY;
+			// `description` is the image's alt text.
+			items: { media: { url: string }; description: string }[];
+	  }
 	| {
 			type: typeof ACTION_ROW;
 			components: {
@@ -193,6 +200,17 @@ function fitText(parts: {
 	return { question: parts.question, rows, described, link };
 }
 
+// The chart's rows as its alt text, which Discord reads as plain text, so
+// nothing in it is escaped. Rows past the ceiling are dropped whole, so that no
+// value is cut short.
+function chartAltText(rows: readonly ChartRow[]): string {
+	const lines = rows
+		.slice(0, CHART_MAX_ROWS)
+		.map((row) => `${row.label}: ${row.value}`);
+	while (lines.join("\n").length > ALT_TEXT_MAX) lines.pop();
+	return lines.join("\n");
+}
+
 export interface AnswerReply {
 	message: DiscordMessage;
 	// The chart's PNG, attached as CHART_FILENAME. Null when the answer is sent
@@ -202,9 +220,8 @@ export interface AnswerReply {
 
 // The reply to an answered question.
 //
-// An answer of two or more rows gets the chart. One row has nothing to
-// compare, so it is sent as text. If the chart fails to render, the reply is
-// still sent, with the rows the chart would have drawn as text.
+// An answer with rows gets the chart. If the chart fails to render, the reply
+// is still sent, with the rows the chart would have drawn as text.
 export async function buildAnswerReply(
 	input: {
 		question: string;
@@ -221,7 +238,7 @@ export async function buildAnswerReply(
 ): Promise<AnswerReply> {
 	const { rows } = input;
 	let chart: Uint8Array | null = null;
-	if (rows.length > 1) {
+	if (rows.length > 0) {
 		try {
 			chart = await render(buildAskChartSvg(rows));
 		} catch (e) {
@@ -235,7 +252,7 @@ export async function buildAnswerReply(
 	} else if (!chart) {
 		rowsText = rows
 			.slice(0, CHART_MAX_ROWS)
-			.map((row) => `${escapeMarkdown(row.label)}: **${row.value}**`)
+			.map((row) => `${escapeMarkdown(row.label)}: ${row.value}`)
 			.join("\n");
 	}
 
@@ -253,7 +270,12 @@ export async function buildAnswerReply(
 	if (chart) {
 		blocks.push({
 			type: MEDIA_GALLERY,
-			items: [{ media: { url: `attachment://${CHART_FILENAME}` } }],
+			items: [
+				{
+					media: { url: `attachment://${CHART_FILENAME}` },
+					description: chartAltText(rows),
+				},
+			],
 		});
 	}
 	if (text.rows) blocks.push(textDisplay(text.rows));
