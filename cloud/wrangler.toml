@@ -606,8 +606,10 @@ DISCORD_PUBLIC_KEY = "f68474eb508604e3b4d151da0048ddc748f85b44152e47547f63de6785
 # DISCORD_BOT_TOKEN secret are both set, so an environment without the token
 # signs anyone in. A var and not a secret for the same id/credential split as
 # CLOUDFLARE_ZONE_ID; scripts/lib/environments.ts mirrors it for
-# `./per-ankh admin guild-check`. The bot must be in this server, or every
-# sign-in fails with GUILD_CHECK_FAILED.
+# the CLI commands that need it, such as `./per-ankh admin guild-check`. The
+# bot must be in this server, or every sign-in fails with GUILD_CHECK_FAILED.
+# It is also the one server whose slash commands are answered
+# (cloud/src/discord/interactions.ts). EMPTY MEANS EVERY COMMAND IS REFUSED.
 DISCORD_GUILD_ID = "703016545953251379"
 # DISCORD_BOT_TOKEN is the bot token of the Discord application above, set
 # out-of-band per environment (the staging app has its own bot). It is a

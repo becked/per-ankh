@@ -26,6 +26,9 @@ import { buildAskChartSvg, CHART_MAX_ROWS, type ChartRow } from "./ask-chart";
 // Discord's message flag for a reply only the invoking user sees.
 const EPHEMERAL = 64;
 
+// Discord's ceiling on a message's plain text.
+const CONTENT_MAX = 2000;
+
 // Discord's ceiling on an embed's description.
 const DESCRIPTION_MAX = 4096;
 
@@ -46,13 +49,15 @@ export interface DiscordMessage {
 	allowed_mentions: { parse: [] };
 }
 
-// A plain-text message: a refusal, or a notice.
+// A plain-text message: a refusal, or a notice. It can carry the model's text,
+// which has no character limit of its own, and Discord refuses a message over the
+// ceiling, so the text is cut there.
 export function textMessage(
 	content: string,
 	visibility: "ephemeral" | "public",
 ): DiscordMessage {
 	return {
-		content,
+		content: content.slice(0, CONTENT_MAX),
 		...(visibility === "ephemeral" ? { flags: EPHEMERAL } : {}),
 		allowed_mentions: { parse: [] },
 	};

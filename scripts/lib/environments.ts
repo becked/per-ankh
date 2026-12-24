@@ -35,11 +35,12 @@ export interface CloudEnv {
 	// CLOUDFLARE_PURGE_TOKEN, which the operator exports and which never
 	// appears in this file.
 	zoneId: string;
-	// The Discord server whose members may sign in (issue #486), mirroring the
-	// DISCORD_GUILD_ID var in the corresponding wrangler.toml block. The CLI
-	// needs it for `admin guild-check`, which counts existing users who are not
-	// members before the gate is switched on. Not a credential: the lookup
-	// needs DISCORD_BOT_TOKEN, which the operator exports.
+	// The Discord server whose members may sign in (issue #486) and whose slash
+	// commands the Worker answers (issue #520), mirroring the DISCORD_GUILD_ID
+	// var in the corresponding wrangler.toml block. CLI commands that call
+	// Discord need it, such as `admin guild-check`, which counts existing users
+	// who are not members before the gate is switched on. Not a credential:
+	// those calls need DISCORD_BOT_TOKEN, which the operator exports.
 	discordGuildId: string;
 	// The Discord application of this environment, mirroring the
 	// DISCORD_CLIENT_ID var in the corresponding wrangler.toml block. The CLI

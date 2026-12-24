@@ -20,7 +20,8 @@
 // 'lookupGuildMembership('` finds the callers.
 
 export interface GuildGateEnv {
-	// The server whose members may sign in. A [vars] value per environment.
+	// The server whose members may sign in, and whose slash commands are
+	// answered (discord/interactions.ts). A [vars] value per environment.
 	DISCORD_GUILD_ID?: string;
 	// The application's bot token. A per-environment secret.
 	DISCORD_BOT_TOKEN?: string;

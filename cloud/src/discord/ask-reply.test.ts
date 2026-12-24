@@ -312,6 +312,12 @@ describe("message text", () => {
 		expect(escapeMarkdown("a > b\n> c\n- d")).toBe("a > b\n\\> c\n\\- d");
 	});
 
+	it("cuts a plain-text message at Discord's limit", () => {
+		expect(textMessage("x".repeat(2001), "public").content).toBe(
+			"x".repeat(2000),
+		);
+	});
+
 	it("flags only an ephemeral message, and never allows a mention", () => {
 		expect(textMessage("x", "ephemeral")).toEqual({
 			content: "x",
