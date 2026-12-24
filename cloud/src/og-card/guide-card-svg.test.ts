@@ -1,6 +1,7 @@
 // The guide card's SVG builder. Pure, like card-svg.ts, so what is pinned here
 // is what an SVG string can get wrong that a PNG would hide: unescaped text,
-// a line that runs past its box, and a component field that went missing. The rasterizer runs in cloud/test/integration/guides/og-card.test.ts.
+// a line that runs past its box, and a component field that went missing. The
+// rasterizer runs in cloud/test/integration/guides/og-card.test.ts.
 
 import { describe, expect, it } from "vitest";
 import { buildGuideCardSvg } from "./guide-card-svg";

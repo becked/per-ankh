@@ -17,6 +17,9 @@ export type OgImage = {
 	// fields: a size that belongs to a different image is worse than no size.
 	width: number;
 	height: number;
+	// What a screen reader reads for the image. Set it when the preview shows
+	// the image without the title and description (`twitterCard` below).
+	alt?: string;
 };
 
 export type PageMeta = {

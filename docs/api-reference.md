@@ -515,7 +515,7 @@ One published guide, as its page renders it.
 - **Notes:** A taken-down or deleted guide can still be served from the shared cache for up to 60 seconds.
 
 ### `GET /v1/guides/:id/card.png`
-The guide's link-preview image — a PNG render of the home panel's guide card. The same route as [`GET /v1/games/:id/card.png`](#get-v1gamesidcardpng) for a guide: the same budget, cache policy and redirect.
+The guide's link-preview image — a PNG drawing of the guide's title, excerpt, author and first-publish date. The same route as [`GET /v1/games/:id/card.png`](#get-v1gamesidcardpng) for a guide: the same budget, cache policy and redirect.
 
 - **Auth:** Public. Serves published guides only; a draft, a taken-down guide or an unknown id is `404`.
 - **Path:** `id` (21-char).

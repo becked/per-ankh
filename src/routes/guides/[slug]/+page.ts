@@ -13,17 +13,17 @@ const DESCRIPTION_CHARS = 200;
 export const load: PageLoad = async ({ fetch, params }) => {
 	try {
 		const guide = await cloudApi.getPublicGuide(params.slug, { fetch });
+		const excerpt = guideExcerpt(guide.doc, DESCRIPTION_CHARS);
 		return {
 			guide,
 			meta: {
 				title: `${guide.title} - Per-Ankh`,
-				description:
-					guideExcerpt(guide.doc, DESCRIPTION_CHARS) ||
-					"An Old World guide on Per-Ankh.",
+				description: excerpt || "An Old World guide on Per-Ankh.",
 				image: {
 					url: guideCardImageUrl(guide.guide_id, guide.published_at),
 					width: CARD_WIDTH,
 					height: CARD_HEIGHT,
+					alt: excerpt ? `${guide.title}: ${excerpt}` : guide.title,
 				},
 				// The card draws the title and the excerpt itself.
 				twitterCard: "photo" as const,
