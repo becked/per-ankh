@@ -122,12 +122,12 @@ const MAX_BODY_BYTES = 64 * 1024;
 // kept for the edit after it. Work that reaches that limit is cancelled
 // without running answerAsk's catch, which would leave the channel on the
 // loading state.
-const ASK_ANSWER_DEADLINE_MS = 20_000;
+const ASK_ANSWER_DEADLINE_MS = 15_000;
 
 // How long one edit of the deferred message may take, its retries included.
 // Two edits, the answer's and the refusal's, have to fit in what
 // ASK_ANSWER_DEADLINE_MS leaves of the waitUntil limit.
-const EDIT_DEADLINE_MS = 4_500;
+const EDIT_DEADLINE_MS = 7_000;
 
 // The waits before each retry of an edit that got a 404. Discord creates the
 // deferred message after it has our response, and a cached answer can be ready
