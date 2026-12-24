@@ -1,5 +1,6 @@
-// `./per-ankh admin ask <status|off|on>` — the off switch for the Explore ask
-// endpoint (POST /v1/query/ask, issue #380).
+// `./per-ankh admin ask <status|off|on>` — the off switch for Explore ask
+// (issue #380). It covers every surface that takes a question, such as the
+// input on /stats/explore and the Discord bot's /ask command.
 //
 // The switch is one SESSIONS_KV key, ASK_DISABLED_KEY (cloud/src/query/ask.ts).
 // A missing key means on and a present key means off. This command writes and
@@ -66,12 +67,13 @@ function printHelp(): void {
 		[
 			"./per-ankh admin ask <subcommand>",
 			"",
-			"  status   Show whether the Explore ask input is on or off, the current",
+			"  status   Show whether Explore ask is on or off, the current",
 			"           UTC month's Workers AI spend by feature, and the spend today",
 			"           of Explore ask, the classifier and the momentum summary, and",
 			"           the questions asked this month and today by source (the site",
 			"           or the Discord bot)",
-			"  off      Switch it off: the endpoint refuses before calling the model",
+			"  off      Switch it off, on the site and in the Discord bot: every question",
+			"           is refused before the model is called",
 			"  on       Switch it back on",
 			"",
 			`The switch is the SESSIONS_KV key ${ASK_DISABLED_KEY}; no other key is`,

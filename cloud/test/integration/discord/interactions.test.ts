@@ -18,6 +18,7 @@ import {
 	ASK_COMMAND_NAME,
 	ASK_QUESTION_OPTION,
 } from "../../../src/discord/commands";
+import { loggedLines } from "../../../src/logged-lines";
 import { ASK_DISABLED_KEY } from "../../../src/query/ask";
 import { QUESTIONS_BY_SOURCE_SQL } from "../../../src/query/ask-usage";
 import { bytesToHex } from "../../../src/util";
@@ -483,8 +484,16 @@ describe("the limits a question shares with the site", () => {
 describe("a refusal before the deferred message", () => {
 	it("refuses while the off switch is set", async () => {
 		await env.SESSIONS_KV.put(ASK_DISABLED_KEY, "1");
-		const content = expectEphemeral(await ask("How many seats are there?"));
-		expect(content).toContain("switched off");
+		const log = vi.spyOn(console, "log").mockImplementation(() => {});
+		try {
+			const content = expectEphemeral(await ask("How many seats are there?"));
+			expect(content).toContain("switched off");
+			expect(
+				loggedLines(log).filter((l) => l.ask_refusal === "ASK_DISABLED"),
+			).toHaveLength(1);
+		} finally {
+			log.mockRestore();
+		}
 		expect(modelCalls).toBe(0);
 		expect(edits).toHaveLength(0);
 	});
@@ -521,9 +530,19 @@ describe("a refusal after the deferred message", () => {
 		const other = await makeUser();
 		await seedAiUsage("ask", other.userId, "start of month", 4_000_000);
 		await withVar("AI_MONTHLY_BUDGET_USD", "1", async () => {
-			expectDeferred(await ask("How many seats are there?"));
-			expect(await expectPublicRefusal()).toContain("paused until next month");
-			expect(modelCalls).toBe(0);
+			const log = vi.spyOn(console, "log").mockImplementation(() => {});
+			try {
+				expectDeferred(await ask("How many seats are there?"));
+				expect(await expectPublicRefusal()).toContain(
+					"paused until next month",
+				);
+				expect(modelCalls).toBe(0);
+				expect(
+					loggedLines(log).filter((l) => l.event === "discord_ask_refused"),
+				).toMatchObject([{ ask_refusal: "RATE_LIMIT_ASK_BUDGET" }]);
+			} finally {
+				log.mockRestore();
+			}
 		});
 	});
 

@@ -135,7 +135,7 @@ function printHelp(): void {
 			"  cache clear <stats|videos|ask|all> [--match S]",
 			"                                   Delete cached entries (never session:/oauth:)",
 			"",
-			"Explore ask (the plain-language question input):",
+			"Explore ask (plain-language questions, on the site and in the Discord bot):",
 			"  ask status | off | on            Show or flip its off switch (one SESSIONS_KV",
 			"                                   key; reaches every location within a minute)",
 			"",

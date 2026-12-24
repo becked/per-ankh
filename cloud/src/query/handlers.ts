@@ -476,8 +476,8 @@ export interface QueryAskEnv extends QueryEnv, AiLedgerEnv {
 // shared with the screenshot and guide classifiers and the momentum summary,
 // and Explore ask's daily ceiling bounds what questions take from it in a day.
 //
-// When one refuses, only the ask input stops working; the builder does not
-// spend these. The derivation is in cloud/wrangler.toml above the vars.
+// When one refuses, only asking stops working; the builder does not spend
+// these. The derivation is in cloud/wrangler.toml above the vars.
 //
 // The defaults only — read the effective values with askLimits().
 export const PER_USER_QUERY_ASKS_PER_DAY = 10;

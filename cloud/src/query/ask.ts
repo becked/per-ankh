@@ -132,11 +132,13 @@ export const ASK_TOOL_NAME = "answer";
 
 // ---------- The off switch ----------
 
-// The SESSIONS_KV key that switches the ask endpoint off. A missing key means
-// on and a present key means off, whatever its value. A KV key rather than a
-// var, because a var overridden with `wrangler secret put` reverts on the next
-// deploy, and an unrelated deploy would turn the feature back on during an
-// incident. `./per-ankh admin ask` writes this key and no other.
+// The SESSIONS_KV key that switches asking off on every surface that takes a
+// question, such as the Discord bot's /ask (checkAsk, handlers.ts). A missing
+// key means on and a present key means off, whatever its value. A KV key
+// rather than a var, because a var overridden with `wrangler secret put`
+// reverts on the next deploy, and an unrelated deploy would turn the feature
+// back on during an incident. `./per-ankh admin ask` writes this key and no
+// other.
 export const ASK_DISABLED_KEY = "query_ask:disabled";
 
 // ---------- The tool ----------

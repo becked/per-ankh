@@ -1,7 +1,7 @@
 // A draft in words. This is what the question input on /stats/explore shows
 // for a selection nobody typed a question for: a link somebody shared, or a
 // query composed in the builder. The Discord bot's /ask reply prints the same
-// sentence under the question (cloud/src/discord/), so this module keeps to
+// sentence in its footer (cloud/src/discord/), so this module keeps to
 // relative imports, as vocabulary-rosters.ts does.
 //
 // The sentence is a fixed pattern, "<measure> by <groupings>, where

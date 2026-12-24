@@ -29,7 +29,7 @@ export type TurnOrderComposition = TurnOrderCell["composition"];
 // The option value for a cell whose style the blob could not record. It is an
 // option of its own in the turn-style dropdown, and the dropdown needs a
 // string for it; no TURNSTYLE_ token is spelled this way. Its label is
-// Explore's for the same NULL (QueryResults.svelte).
+// Explore's for the same NULL (NOT_RECORDED_LABEL, $lib/query/value-labels).
 const UNKNOWN = "unknown";
 const NOT_RECORDED = "Not recorded";
 

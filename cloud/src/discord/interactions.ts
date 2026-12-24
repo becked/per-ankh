@@ -280,7 +280,11 @@ export async function handleDiscordInteraction(
 
 	const asker: Asker = { userId, ip: null, source: "discord" };
 	const gate = await checkAsk(env, question.output.question, asker);
-	if (gate.kind === "refused") return ephemeralReply(gate.refusal.message);
+	if (gate.kind === "refused") {
+		// The reply is a 200, so the code would not reach the logs otherwise.
+		setLogField("ask_refusal", gate.refusal.code);
+		return ephemeralReply(gate.refusal.message);
+	}
 
 	// The question text, verbatim, on this route's line: the exception
 	// translateAsk describes. Set here because the model call runs after the
@@ -339,7 +343,13 @@ async function buildReply(
 		answer = gate.answer;
 	} else {
 		const translated = await translateAsk(env, question, asker, gate);
-		if (!translated.ok) return refusal(translated.refusal.message);
+		if (!translated.ok) {
+			// An event line, for the reason given below.
+			logEvent("info", "discord_ask_refused", {
+				ask_refusal: translated.refusal.code,
+			});
+			return refusal(translated.refusal.message);
+		}
 		const { outcome } = translated;
 		// On an event line, because the access line was written before the
 		// model call returned. The selection's shape goes with the outcome
