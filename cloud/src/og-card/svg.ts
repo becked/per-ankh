@@ -1,5 +1,7 @@
 // SVG primitives for a drawing that carries text and is rasterized by
-// renderCardPng (raster.ts), such as the link-preview card (card-svg.ts).
+// renderCardPng (raster.ts), such as the link-preview card (card-svg.ts). A
+// change here that alters the card needs a new OG_CARD_VERSION
+// (src/lib/og-card.ts).
 //
 // Text that overflows its box is hard-clipped with a `<clipPath>` rather than
 // ellipsised, which is what lets a drawing be built with no font metrics.

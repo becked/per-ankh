@@ -1181,7 +1181,7 @@ async function downloadResponse(
 //     written; that staleness is accepted rather than fixed, since the
 //     alternative is bumping every one of a user's games on every login.
 //   - `c`, the renderer version (`$lib/og-card`), which `v` cannot cover: a
-//     deploy of a changed card-svg.ts purges nothing.
+//     deploy of a changed renderer purges nothing.
 //
 // The Worker redirects any other pair to this one, so a URL already pasted
 // into a chat keeps answering — see cloud/src/og-card/handler.ts.
