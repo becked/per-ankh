@@ -359,9 +359,10 @@ describe("an answered question", () => {
 		const embed = message.embeds![0];
 		expect(embed.image).toEqual({ url: "attachment://chart.png" });
 		expect(embed.description).toBe(
-			"**Which nations \\<@1> are played?**\nMatches played by nation\n\n" +
+			"**Which nations \\<@1> are played?**\n\n" +
 				`[Open in Explore](${SITE}/stats/explore?source=player_summaries&dim=nation&measure=seats)`,
 		);
+		expect(embed.footer).toEqual({ text: "Matches played by nation" });
 		expect(file?.name).toBe("chart.png");
 		expect([...file!.bytes.slice(0, 8)]).toEqual([
 			0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
@@ -401,7 +402,7 @@ describe("an answered question", () => {
 		expect(message.embeds![0].description).toContain("Matches played: **2**");
 	});
 
-	it("names a player filter's value in the description of the selection", async () => {
+	it("names a player filter's value in the footer", async () => {
 		replies = [
 			() =>
 				toolReply({
@@ -411,7 +412,7 @@ describe("an answered question", () => {
 		];
 		expectDeferred(await ask("How many games has Alice played?"));
 		await waitForEdits();
-		expect(edits[0].message.embeds![0].description).toContain(
+		expect(edits[0].message.embeds![0].footer?.text).toBe(
 			"Matches played, where player is Alice",
 		);
 	});

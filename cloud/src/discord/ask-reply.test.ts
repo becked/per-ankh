@@ -224,9 +224,9 @@ describe("buildAnswerReply", () => {
 		expect(message.attachments).toEqual([{ id: 0, filename: CHART_FILENAME }]);
 		const embed = message.embeds![0];
 		expect(embed.image).toEqual({ url: `attachment://${CHART_FILENAME}` });
-		expect(embed.footer).toBeUndefined();
+		expect(embed.footer).toEqual({ text: "Seats by nation" });
 		expect(embed.description).toBe(
-			"**Which nations are \\*played\\* most?**\nSeats by nation\n\n" +
+			"**Which nations are \\*played\\* most?**\n\n" +
 				"[Open in Explore](https://site.test/stats/explore?source=player_summaries&dim=nation&measure=seats)",
 		);
 		expect(message.allowed_mentions).toEqual({ parse: [] });
@@ -235,7 +235,7 @@ describe("buildAnswerReply", () => {
 	it("says how many rows the chart shows when the answer has more", async () => {
 		const { message } = await reply(nationRows(CHART_MAX_ROWS + 27));
 		expect(message.embeds![0].footer).toEqual({
-			text: `Showing ${CHART_MAX_ROWS} of ${CHART_MAX_ROWS + 27} rows`,
+			text: `Seats by nation\nShowing ${CHART_MAX_ROWS} of ${CHART_MAX_ROWS + 27} rows`,
 		});
 	});
 
@@ -270,7 +270,7 @@ describe("buildAnswerReply", () => {
 			.filter((line) => /: \*\*/.test(line));
 		expect(lines).toHaveLength(CHART_MAX_ROWS);
 		expect(embed.footer).toEqual({
-			text: `Showing ${CHART_MAX_ROWS} of ${CHART_MAX_ROWS + 2} rows`,
+			text: `Seats by nation\nShowing ${CHART_MAX_ROWS} of ${CHART_MAX_ROWS + 2} rows`,
 		});
 	});
 
@@ -282,7 +282,7 @@ describe("buildAnswerReply", () => {
 		);
 	});
 
-	it("drops the description of the selection before the link when it will not fit", async () => {
+	it("leaves out a description of the selection that does not fit the footer", async () => {
 		const { message } = await buildAnswerReply(
 			{
 				question: "q",
@@ -293,10 +293,9 @@ describe("buildAnswerReply", () => {
 			},
 			render,
 		);
-		const description = String(message.embeds![0].description);
-		expect(description.length).toBeLessThanOrEqual(4096);
-		expect(description).toContain("[Open in Explore]");
-		expect(description).not.toContain("xxx");
+		const embed = message.embeds![0];
+		expect(embed.footer).toBeUndefined();
+		expect(embed.description).toContain("[Open in Explore]");
 	});
 });
 

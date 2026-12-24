@@ -29,6 +29,11 @@ const EPHEMERAL = 64;
 // Discord's ceiling on an embed's description.
 const DESCRIPTION_MAX = 4096;
 
+// The room for the footer. Discord caps an embed's text at 6000 characters in
+// total, which is under the description's and the footer's own ceilings (2048)
+// together.
+const FOOTER_MAX = 6000 - DESCRIPTION_MAX;
+
 export const CHART_FILENAME = "chart.png";
 
 // The body of a message create or edit. `allowed_mentions` is always the
@@ -117,27 +122,31 @@ export function answerRows(
 	});
 }
 
-// The embed's description: the question, then as many of the other parts as
-// fit under Discord's ceiling. The link is kept ahead of the rows, and the
-// rows ahead of the description of the selection.
+// The embed's description: the question, then the rows and the link where
+// they fit under Discord's ceiling. The link is kept ahead of the rows.
 function fitDescription(parts: {
 	question: string;
-	described: string;
 	rows: string | null;
 	link: string;
 }): string {
 	let room = DESCRIPTION_MAX - parts.question.length;
-	const fits = (part: string | null): boolean => {
+	const fits = (part: string | null): part is string => {
 		if (part === null || part.length + 2 > room) return false;
 		room -= part.length + 2;
 		return true;
 	};
 	const link = fits(parts.link) ? [parts.link] : [];
-	const rows = parts.rows !== null && fits(parts.rows) ? [parts.rows] : [];
-	const described = fits(parts.described) ? [parts.described] : [];
-	return [[parts.question, ...described].join("\n"), ...rows, ...link].join(
-		"\n\n",
-	);
+	const rows = fits(parts.rows) ? [parts.rows] : [];
+	return [parts.question, ...rows, ...link].join("\n\n");
+}
+
+// The embed's footer: the selection in words, then the row count on its own
+// line when the answer has more rows than the reply shows. Discord prints a footer as plain
+// text, so nothing in it is escaped. A selection too long for the footer is
+// left out.
+function footerText(described: string, rowsNote: string | null): string | null {
+	const full = rowsNote ? `${described}\n${rowsNote}` : described;
+	return full.length <= FOOTER_MAX ? full : rowsNote;
 }
 
 export interface AnswerReply {
@@ -189,17 +198,18 @@ export async function buildAnswerReply(
 	const embed: Record<string, unknown> = {
 		description: fitDescription({
 			question: `**${escapeMarkdown(input.question)}**`,
-			described: escapeMarkdown(input.described),
 			rows: rowsText,
 			link: `[Open in Explore](${input.origin}/stats/explore?${input.selection})`,
 		}),
 	};
 	if (chart) embed.image = { url: `attachment://${CHART_FILENAME}` };
-	if (rows.length > shown.length) {
-		embed.footer = {
-			text: `Showing ${shown.length} of ${rows.length} rows`,
-		};
-	}
+	const footer = footerText(
+		input.described,
+		rows.length > shown.length
+			? `Showing ${shown.length} of ${rows.length} rows`
+			: null,
+	);
+	if (footer) embed.footer = { text: footer };
 	return {
 		message: {
 			embeds: [embed],
