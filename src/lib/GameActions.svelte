@@ -17,12 +17,10 @@
 	//     (ScreenshotUploadModal): a preview of the image that will be
 	//     stored, and once per account the terms, don't fit a panel hung
 	//     off a 28 px icon.
-	//   - Rename: owner-only.
 	//   - Move to collection: owner-only.
 	//   - Which nation were you: owner-only. Corrects the pick made in the
 	//     upload picker. The Worker refuses it on a tournament-linked save,
-	//     surfaced inline like the rename popover's errors rather than
-	//     second-guessed here.
+	//     surfaced inline rather than second-guessed here.
 	//   - Download: any signed-in user (owner or not). Shown to signed-out
 	//     viewers too, where a click opens the sign-in dialog without making a
 	//     request: the API rejects unauthenticated downloads.
@@ -38,6 +36,7 @@
 		type CollectionInfo,
 	} from "$lib/api-cloud";
 	import type { GameScreenshots } from "$lib/game-detail/screenshots-context.svelte";
+	import ControlTooltip from "$lib/game-detail/ControlTooltip.svelte";
 	import { signInDialog } from "$lib/auth/sign-in";
 	import ScreenshotUploadModal from "$lib/screenshots/ScreenshotUploadModal.svelte";
 	import TrashMark from "$lib/ui/TrashMark.svelte";
@@ -56,11 +55,6 @@
 		screenshots: GameScreenshots;
 		collections?: CollectionInfo[];
 		currentCollectionId?: number | null;
-		// Owner-set title (null = falls back to the save's original name) and
-		// the save's original game_name. Both feed the rename control's
-		// prefill + Reset affordance; the header's title shows the result.
-		displayName?: string | null;
-		gameName?: string | null;
 		// The save's roster and the owner's current pick, for the "which
 		// nation were you?" correction. The roster rows are a structural
 		// subset of PlayerRosterEntry ($lib/parser/types) so the detail page
@@ -82,14 +76,11 @@
 		screenshots,
 		collections = [],
 		currentCollectionId = null,
-		displayName = null,
-		gameName = null,
 		players = [],
 		uploaderPlayerIndex = null,
 	}: Props = $props();
 
-	type Popover =
-		"lock" | "rename" | "collection" | "player" | "download" | "delete";
+	type Popover = "lock" | "collection" | "player" | "download" | "delete";
 	let openPopover = $state<Popover | null>(null);
 
 	// The camera opens a modal instead, so it keeps its own flag — and
@@ -98,14 +89,10 @@
 	let screenshotOpen = $state(false);
 
 	let toggling = $state(false);
-	let renaming = $state(false);
 	let moving = $state(false);
 	let downloading = $state(false);
 	let deleting = $state(false);
 	let changingPlayer = $state(false);
-
-	let renameValue = $state("");
-	let renameError = $state<string | null>(null);
 
 	let showNewCollectionInput = $state(false);
 	let newCollectionName = $state("");
@@ -140,12 +127,6 @@
 			createError = null;
 		}
 		if (openPopover !== "player") playerError = null;
-		if (openPopover === "rename") {
-			// Prefill with the current effective title; empty Save clears the
-			// rename (null → original game_name / nation+turns derivation).
-			renameValue = displayName ?? gameName ?? "";
-			renameError = null;
-		}
 	}
 
 	function closePopover() {
@@ -153,7 +134,6 @@
 		showNewCollectionInput = false;
 		newCollectionName = "";
 		createError = null;
-		renameError = null;
 		playerError = null;
 	}
 
@@ -237,30 +217,6 @@
 		}
 	}
 
-	async function confirmRename(value: string | null) {
-		if (renaming) return;
-		renaming = true;
-		renameError = null;
-		try {
-			await cloudApi.renameGame(gameId, value);
-			await invalidateAll();
-			closePopover();
-		} catch (err) {
-			if (err instanceof ApiError && err.status === 400) {
-				renameError = err.message || "Invalid name";
-				return;
-			}
-			renameError = err instanceof Error ? err.message : "Failed to rename";
-		} finally {
-			renaming = false;
-		}
-	}
-
-	function submitRename() {
-		const trimmed = renameValue.trim();
-		confirmRename(trimmed === "" ? null : trimmed);
-	}
-
 	const DOWNLOAD_REASON = "Sign in to download this save.";
 
 	function openDownload() {
@@ -336,14 +292,14 @@
 <div class="flex items-center gap-2">
 	{#if isOwner}
 		<div class="relative">
-			<button
-				type="button"
+			<ControlTooltip
 				onclick={() => togglePopover("lock")}
 				disabled={toggling}
 				aria-pressed={isPublic}
 				aria-haspopup="dialog"
 				aria-expanded={openPopover === "lock"}
-				title={isPublic ? "Currently Public" : "Currently Private"}
+				label={isPublic ? "Currently Public" : "Currently Private"}
+				suppressed={openPopover === "lock"}
 				class="action-trigger flex items-center gap-1.5 rounded border border-tan px-2 py-1 text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-50"
 			>
 				{#if isPublic}
@@ -381,7 +337,7 @@
 					</svg>
 					<span class="text-xs">Private</span>
 				{/if}
-			</button>
+			</ControlTooltip>
 
 			{#if openPopover === "lock"}
 				<div
@@ -438,10 +394,10 @@
 				])}
 		>
 			{#snippet trigger({ props })}
-				<button
+				<ControlTooltip
 					{...props}
-					type="button"
-					title="Add a screenshot"
+					label="Add a screenshot"
+					aria-label="Add a screenshot"
 					class="rounded border border-tan p-1 text-tan transition-colors hover:border-orange hover:text-orange"
 				>
 					<svg
@@ -464,104 +420,21 @@
 							d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z"
 						/>
 					</svg>
-				</button>
+				</ControlTooltip>
 			{/snippet}
 		</ScreenshotUploadModal>
 	{/if}
 
 	{#if isOwner}
 		<div class="relative">
-			<button
-				type="button"
-				onclick={() => togglePopover("rename")}
-				disabled={renaming}
-				aria-haspopup="dialog"
-				aria-expanded={openPopover === "rename"}
-				title="Rename"
-				class="action-trigger rounded border border-tan p-1 text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-50"
-			>
-				<!-- Inline SVG pencil; no external sprite dep. -->
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					viewBox="0 0 20 20"
-					fill="currentColor"
-					class="h-3.5 w-3.5"
-					aria-hidden="true"
-				>
-					<path
-						d="M13.586 3.586a2 2 0 1 1 2.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793 4 13.172V16h2.828l7.379-7.379-2.828-2.828z"
-					/>
-				</svg>
-			</button>
-
-			{#if openPopover === "rename"}
-				<!-- svelte-ignore a11y_click_events_have_key_events -->
-				<div
-					class="action-popover absolute right-0 top-full z-50 mt-2 w-64 rounded border-2 border-black bg-blue-gray p-3 shadow-lg"
-					role="dialog"
-					tabindex="-1"
-					onclick={(e) => e.stopPropagation()}
-				>
-					<p class="mb-2 text-xs font-semibold text-tan">Rename save</p>
-					<!-- svelte-ignore a11y_autofocus -->
-					<input
-						type="text"
-						bind:value={renameValue}
-						maxlength={120}
-						placeholder={gameName ?? "Save title"}
-						autofocus
-						disabled={renaming}
-						class="w-full rounded border border-input bg-surface-raised px-2 py-1 text-sm text-tan placeholder:text-placeholder focus:border-input-focus focus:outline-none"
-						onkeydown={(e) => {
-							if (e.key === "Enter") submitRename();
-							if (e.key === "Escape") closePopover();
-						}}
-					/>
-					{#if renameError}
-						<p class="mt-1 text-[10px] text-orange">{renameError}</p>
-					{/if}
-					<div class="mt-2 flex justify-end gap-2">
-						{#if displayName != null && displayName.trim() !== ""}
-							<button
-								type="button"
-								onclick={() => confirmRename(null)}
-								disabled={renaming}
-								title="Clear the rename and fall back to the save's original title"
-								class="mr-auto rounded border border-tan px-2 py-1 text-xs text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-50"
-							>
-								Reset
-							</button>
-						{/if}
-						<button
-							type="button"
-							onclick={closePopover}
-							class="rounded border border-tan px-2 py-1 text-xs text-tan transition-colors hover:border-orange hover:text-orange"
-						>
-							Cancel
-						</button>
-						<button
-							type="button"
-							onclick={submitRename}
-							disabled={renaming}
-							class="rounded border border-orange px-2 py-1 text-xs text-orange transition-colors hover:bg-orange/10 disabled:opacity-50"
-						>
-							Save
-						</button>
-					</div>
-				</div>
-			{/if}
-		</div>
-	{/if}
-
-	{#if isOwner}
-		<div class="relative">
-			<button
-				type="button"
+			<ControlTooltip
 				onclick={() => togglePopover("collection")}
 				disabled={moving}
 				aria-haspopup="dialog"
 				aria-expanded={openPopover === "collection"}
-				title="Add to collection"
+				label="Add to collection"
+				aria-label="Add to collection"
+				suppressed={openPopover === "collection"}
 				class="action-trigger rounded border border-tan p-1 text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-50"
 			>
 				<svg
@@ -579,7 +452,7 @@
 						d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z"
 					/>
 				</svg>
-			</button>
+			</ControlTooltip>
 
 			{#if openPopover === "collection"}
 				<!--
@@ -692,13 +565,14 @@
 
 	{#if isOwner && humanPlayers.length > 0}
 		<div class="relative">
-			<button
-				type="button"
+			<ControlTooltip
 				onclick={() => togglePopover("player")}
 				disabled={changingPlayer}
 				aria-haspopup="dialog"
 				aria-expanded={openPopover === "player"}
-				title="Change your nation"
+				label="Change your nation"
+				aria-label="Change your nation"
+				suppressed={openPopover === "player"}
 				class="action-trigger rounded border border-tan p-1 text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-50"
 			>
 				<!-- Inline SVG person; every icon in this row depicts its action. -->
@@ -717,7 +591,7 @@
 						d="M17.982 18.725A7.488 7.488 0 0012 15.75a7.488 7.488 0 00-5.982 2.975m11.964 0a9 9 0 10-11.964 0m11.964 0A8.966 8.966 0 0112 21a8.966 8.966 0 01-5.982-2.275M15 9.75a3 3 0 11-6 0 3 3 0 016 0z"
 					/>
 				</svg>
-			</button>
+			</ControlTooltip>
 
 			{#if openPopover === "player"}
 				<!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -777,13 +651,14 @@
 	{/if}
 
 	<div class="relative">
-		<button
-			type="button"
+		<ControlTooltip
 			onclick={openDownload}
 			disabled={downloading}
 			aria-haspopup="dialog"
 			aria-expanded={openPopover === "download"}
-			title="Download"
+			label="Download"
+			aria-label="Download"
+			suppressed={openPopover === "download"}
 			class="action-trigger rounded border border-tan p-1 text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-50"
 		>
 			{#if downloading}
@@ -825,7 +700,7 @@
 					/>
 				</svg>
 			{/if}
-		</button>
+		</ControlTooltip>
 
 		{#if openPopover === "download"}
 			<div
@@ -855,13 +730,14 @@
 
 	{#if isOwner}
 		<div class="relative">
-			<button
-				type="button"
+			<ControlTooltip
 				onclick={() => togglePopover("delete")}
 				disabled={deleting}
 				aria-haspopup="dialog"
 				aria-expanded={openPopover === "delete"}
-				title="Delete"
+				label="Delete"
+				aria-label="Delete"
+				suppressed={openPopover === "delete"}
 				class="action-trigger rounded border p-1 transition-colors disabled:opacity-50 {openPopover ===
 				'delete'
 					? 'border-red-400 text-red-400'
@@ -892,7 +768,7 @@
 				{:else}
 					<TrashMark />
 				{/if}
-			</button>
+			</ControlTooltip>
 
 			{#if openPopover === "delete"}
 				<div

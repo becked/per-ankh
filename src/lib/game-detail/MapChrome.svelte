@@ -17,6 +17,7 @@
 		nationName,
 		turnCount,
 	} from "$lib/utils/formatting";
+	import ControlTooltip from "./ControlTooltip.svelte";
 	import SpriteIcon from "./SpriteIcon.svelte";
 	import MapYieldStrip from "./MapYieldStrip.svelte";
 	import MapTurnControls from "./MapTurnControls.svelte";
@@ -216,28 +217,18 @@
 				class="pointer-events-auto flex h-8 items-center gap-0.5 px-1.5 {CHROME_PANEL_CLASS}"
 			>
 				{#each GAME_TABS as tab (tab.id)}
-					<Tooltip.Root>
-						<Tooltip.Trigger
-							class="flex cursor-pointer rounded p-1 transition-colors hover:bg-tan/15"
-							onclick={() => onOpenTab(tab.id)}
-						>
-							<SpriteIcon
-								category={tab.icon.category}
-								value={tab.icon.value}
-								size={16}
-								alt={tab.label}
-							/>
-						</Tooltip.Trigger>
-						<Tooltip.Portal>
-							<Tooltip.Content
-								side="bottom"
-								sideOffset={6}
-								class="z-50 px-2 py-1 text-xs font-bold text-bright {CHROME_PANEL_CLASS}"
-							>
-								{tab.label}
-							</Tooltip.Content>
-						</Tooltip.Portal>
-					</Tooltip.Root>
+					<ControlTooltip
+						label={tab.label}
+						class="flex cursor-pointer rounded p-1 transition-colors hover:bg-tan/15"
+						onclick={() => onOpenTab(tab.id)}
+					>
+						<SpriteIcon
+							category={tab.icon.category}
+							value={tab.icon.value}
+							size={16}
+							alt={tab.label}
+						/>
+					</ControlTooltip>
 				{/each}
 			</div>
 		</Tooltip.Provider>

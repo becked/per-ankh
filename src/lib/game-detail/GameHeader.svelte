@@ -6,6 +6,7 @@
 	// banners. Each page mounts its own; the visibility state the lock
 	// binds to and the screenshot list the camera adds to both come from the
 	// [id] layout (see visibility-context, screenshots-context).
+	import { Tooltip } from "bits-ui";
 	import { page } from "$app/state";
 	import { resolve } from "$app/paths";
 	import type {
@@ -27,6 +28,7 @@
 	} from "$lib/ui/classes";
 	import ReparseButton from "$lib/ReparseButton.svelte";
 	import GameActions from "$lib/GameActions.svelte";
+	import GameRename from "$lib/GameRename.svelte";
 	import { getGameScreenshots } from "./screenshots-context.svelte";
 	import { getGameVisibility } from "./visibility-context.svelte";
 
@@ -124,7 +126,8 @@
 	});
 </script>
 
-<!-- One row: the title on the left, with the uploader line under it and,
+<!-- One row: the title on the left, with the owner's rename pencil beside
+     it, the uploader line under it and,
      on a tournament game, the tournament badge under that; the view toggle
      in the middle; the action cluster and save date on the right. The
      toggle and the cluster sit level with the title's line, which is the
@@ -140,66 +143,74 @@
      GameSkeleton (src/routes/games/[id]/GameSkeleton.svelte) draws this row
      while a navigation to a game is pending. Update it when its layout
      changes. -->
-<div
-	class="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2 lg:grid lg:grid-cols-[1fr_auto_1fr]"
->
-	<div class="flex min-w-0 flex-col items-start gap-1">
-		<div class="flex min-h-8 items-center">
-			<h1 class={PAGE_TITLE_CLASS}>{gameTitle}</h1>
-		</div>
-		<div class="flex max-w-full text-sm">
-			<ProfileLink
-				userId={game.user_id ?? null}
-				slug={game.user_slug ?? null}
-				class="inline-flex min-w-0 items-center gap-2 text-tan hover:text-orange"
-			>
-				<PlayerAvatar avatarUrl={game.user_avatar_url ?? null} size={16} />
-				<span class="truncate">{game.user_display_name}</span>
-			</ProfileLink>
-		</div>
-		{#if tournamentLink}
-			<a
-				href={resolve("/tournaments/[slug]", {
-					slug: tournamentLink.tournament.slug,
-				})}
-				class="{PILL_CLASS} max-w-full truncate bg-amber-700/40 leading-4 text-tan transition-colors hover:text-orange"
-			>
-				{tournamentLink.tournament.name}
-			</a>
-		{/if}
-	</div>
-
-	<SegmentedNav
-		items={viewTabs}
-		activeIndex={activeViewIndex}
-		ariaLabel="Game views"
-	/>
-
+<Tooltip.Provider delayDuration={200} disableHoverableContent>
 	<div
-		class="flex min-h-8 flex-shrink-0 items-center gap-4 lg:justify-self-end"
+		class="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2 lg:grid lg:grid-cols-[1fr_auto_1fr]"
 	>
-		<!--
+		<div class="flex min-w-0 flex-col items-start gap-1">
+			<!-- `relative` anchors GameRename's popover below lg. -->
+			<div class="relative flex min-h-8 max-w-full items-center gap-1">
+				<h1 class="{PAGE_TITLE_CLASS} min-w-0">{gameTitle}</h1>
+				{#if isOwner}
+					<GameRename
+						{gameId}
+						displayName={game.display_name ?? null}
+						gameName={game.game_details.game_name ?? null}
+					/>
+				{/if}
+			</div>
+			<div class="flex max-w-full text-sm">
+				<ProfileLink
+					userId={game.user_id ?? null}
+					slug={game.user_slug ?? null}
+					class="inline-flex min-w-0 items-center gap-2 text-tan hover:text-orange"
+				>
+					<PlayerAvatar avatarUrl={game.user_avatar_url ?? null} size={16} />
+					<span class="truncate">{game.user_display_name}</span>
+				</ProfileLink>
+			</div>
+			{#if tournamentLink}
+				<a
+					href={resolve("/tournaments/[slug]", {
+						slug: tournamentLink.tournament.slug,
+					})}
+					class="{PILL_CLASS} max-w-full truncate bg-amber-700/40 leading-4 text-tan transition-colors hover:text-orange"
+				>
+					{tournamentLink.tournament.name}
+				</a>
+			{/if}
+		</div>
+
+		<SegmentedNav
+			items={viewTabs}
+			activeIndex={activeViewIndex}
+			ariaLabel="Game views"
+		/>
+
+		<div
+			class="flex min-h-8 flex-shrink-0 items-center gap-4 lg:justify-self-end"
+		>
+			<!--
 			currentCollectionId is omitted: with the sidebar gone we no
 			longer load the games list here, so the "already in this
 			collection" checkmark is unavailable. The move action still
 			works; the Games-tab row menu shows the indicator instead.
 		-->
-		<GameActions
-			{gameId}
-			{isOwner}
-			bind:isPublic={visibility.isPublic}
-			{screenshots}
-			{collections}
-			displayName={game.display_name ?? null}
-			gameName={game.game_details.game_name ?? null}
-			players={game.player_roster}
-			uploaderPlayerIndex={game.uploader_player_index ?? null}
-		/>
-		<p class="whitespace-nowrap text-sm text-gray-200">
-			{formatDate(game.game_details.save_date)}
-		</p>
+			<GameActions
+				{gameId}
+				{isOwner}
+				bind:isPublic={visibility.isPublic}
+				{screenshots}
+				{collections}
+				players={game.player_roster}
+				uploaderPlayerIndex={game.uploader_player_index ?? null}
+			/>
+			<p class="whitespace-nowrap text-sm text-gray-200">
+				{formatDate(game.game_details.save_date)}
+			</p>
+		</div>
 	</div>
-</div>
+</Tooltip.Provider>
 
 {#if challengeLink}
 	<div class="{SUNKEN_TRAY_CLASS} gap-3">
