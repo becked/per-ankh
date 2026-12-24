@@ -49,9 +49,9 @@ export type PageKey =
 //                     game, because the walked one is random and almost never
 //                     has a screenshot. Null when no local game does, which
 //                     drops that view from the bundle.
-//   articleSlug         the published article the article page is captured on. Null
+//   articleSlug       the published article the article page is captured on. Null
 //                     when local D1 has none, which drops that page.
-//   ownArticleId        the signed-in user's most recently edited article, which
+//   ownArticleId      the signed-in user's most recently edited article, which
 //                     the editor is captured on. Null when they have none,
 //                     which drops the editor.
 //   challengeNumber   the challenge the challenge page is captured on. Null

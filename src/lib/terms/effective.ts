@@ -17,7 +17,7 @@
 export const TERMS_EFFECTIVE_AT = "2026-11-29T00:00:00Z";
 
 // Whether an acceptance instant (ISO, from GET /v1/auth/me) covers the current
-// rules text.
+// rules.
 export function acceptsCurrentTerms(acceptedAt: string | null): boolean {
 	return (
 		acceptedAt != null &&

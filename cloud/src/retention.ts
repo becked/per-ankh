@@ -336,8 +336,8 @@ export async function sweepAiUsage(db: D1Database): Promise<number> {
 	return result.meta.changes;
 }
 
-// The `article_publishes` table (migration 0059): one row per publish attempt
-// that passes the caps. Its longest reader is the 30-day new-article cap
+// The `article_publishes` table (migrations 0059 and 0070): one row per publish
+// attempt that passes the caps. Its longest reader is the 30-day new-article cap
 // (articles/handlers.ts). 35 days keeps a few days of margin.
 export const ARTICLE_PUBLISHES_RETENTION = "-35 days";
 
