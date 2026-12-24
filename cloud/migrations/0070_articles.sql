@@ -6,9 +6,11 @@
 -- definitions with them, so no table is rebuilt. An index keeps its old name,
 -- and SQLite cannot rename one, so each is dropped and created again.
 --
--- Image keys keep the `guides/` root in SCREENSHOT_BUCKET
--- (ARTICLE_IMAGE_KEY_ROOT, src/lib/articles/public-urls.ts), so `r2_key` and
--- the image addresses inside the stored documents do not change.
+-- `r2_key` values and the image addresses inside stored documents are not
+-- rewritten, and new images go under `articles/` (ARTICLE_IMAGE_KEY_ROOT,
+-- src/lib/articles/public-urls.ts). Production held no guide images on
+-- 2026-12-24. An image stored under `guides/` before this runs would need its
+-- object copied and its article's documents rewritten.
 
 ALTER TABLE guides RENAME TO articles;
 ALTER TABLE guide_images RENAME TO article_images;

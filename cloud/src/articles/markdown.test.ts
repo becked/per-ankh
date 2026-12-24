@@ -17,7 +17,7 @@ import { articleMarkdown } from "../../../src/lib/articles/markdown";
 // the article page renders the same document, except where the header of
 // markdown.ts says what is written instead.
 
-const SRC = (id: string): string => `https://img.example/guides/g/${id}.webp`;
+const SRC = (id: string): string => `https://img.example/articles/g/${id}.webp`;
 
 function imagePath(src: string): string {
 	const id = /\/([^/]+)\.webp$/.exec(src)?.[1];

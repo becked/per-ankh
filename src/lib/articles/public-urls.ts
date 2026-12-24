@@ -15,12 +15,7 @@ import { screenshotObjectUrl } from "../screenshots/public-urls";
 
 // Article images share SCREENSHOT_BUCKET with game screenshots, under their own
 // root, so the game-delete path's prefix listing never reaches them.
-//
-// The root keeps the name articles were first stored under. The key is part of
-// the image's public address, and every stored document holds that address as
-// the image's `src`, so a new root would mean copying each object and rewriting
-// each document.
-export const ARTICLE_IMAGE_KEY_ROOT = "guides/";
+export const ARTICLE_IMAGE_KEY_ROOT = "articles/";
 
 export function articleImagePrefix(articleId: string): string {
 	return `${ARTICLE_IMAGE_KEY_ROOT}${articleId}/`;

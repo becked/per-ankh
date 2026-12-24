@@ -1,6 +1,6 @@
 // Where an article's images live and how they are removed (issue #401).
 //
-// The bytes are in SCREENSHOT_BUCKET under guides/{article_id}/, served from the
+// The bytes are in SCREENSHOT_BUCKET under articles/{article_id}/, served from the
 // same public image host as game screenshots. The key layout and the address
 // are src/lib/articles/public-urls.ts, which the admin CLI reads too.
 //

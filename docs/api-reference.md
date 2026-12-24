@@ -456,7 +456,7 @@ Attach a screenshot to a public game, screened by a classifier before anything i
 Local-only image server for screenshots and article images.
 
 - **Auth:** Local only. `404 NOT_FOUND` unless `DEV_LOGIN` is set **and** the request is not HTTPS, the same gate as [`GET /v1/auth/dev/login`](#get-v1authdevlogin).
-- **Path:** the R2 object key, optionally preceded by a thumbnail's `cdn-cgi/image/<options>/` segment. Only keys under the `screenshots/` and `guides/` (article images) prefixes.
+- **Path:** the R2 object key, optionally preceded by a thumbnail's `cdn-cgi/image/<options>/` segment. Only keys under the `screenshots/` and `articles/` prefixes.
 - **Response:** the object's bytes, `Content-Type` from its R2 metadata, `Cache-Control: no-store`.
 - **Errors:** `404 NOT_FOUND` (gate closed, key outside both prefixes, or no such object).
 - **Notes:** A thumbnail URL gets the original bytes. The transformation options are ignored.
@@ -490,7 +490,7 @@ The same endpoints answer under `guides` in place of `articles` for one release 
 
 An article has two document slots. Autosave writes the **working** copy and is never classified. Publishing runs the text gate over the working copy and, if it passes, copies that text to the **published** slot. A refused publish of changes leaves the published version live. Documents are Tiptap JSON. The stored document drops every attribute the API does not use, including a link's `target`, `rel` and `class`, an image's `alt` and `title`, and a table cell's `colwidth`, `align`, `colspan` and `rowspan`.
 
-Allowed content: paragraphs, headings (levels 2 and 3), bullet and ordered lists, blockquotes, horizontal rules, hard breaks, images and tables; bold, italic and links. A table is `table` > `tableRow` > `tableCell`, every row with the same number of cells; a cell holds paragraphs only, and its `colspan` and `rowspan` must be 1 when present. The first row is the header, by position. A link `href` must be `http` or `https`. An image `src` must be `{SCREENSHOT_BASE_URL}/guides/{article_id}/{image_id}.webp` and name an image row of that article. Limits: title ≤ 100 characters, text ≤ 30,000 characters (text nodes only), 20 images per article, 10 unpublished drafts per account, nesting ≤ 24 levels, autosave body ≤ 1 MiB.
+Allowed content: paragraphs, headings (levels 2 and 3), bullet and ordered lists, blockquotes, horizontal rules, hard breaks, images and tables; bold, italic and links. A table is `table` > `tableRow` > `tableCell`, every row with the same number of cells; a cell holds paragraphs only, and its `colspan` and `rowspan` must be 1 when present. The first row is the header, by position. A link `href` must be `http` or `https`. An image `src` must be `{SCREENSHOT_BASE_URL}/articles/{article_id}/{image_id}.webp` and name an image row of that article. Limits: title ≤ 100 characters, text ≤ 30,000 characters (text nodes only), 20 images per article, 10 unpublished drafts per account, nesting ≤ 24 levels, autosave body ≤ 1 MiB.
 
 ### `POST /v1/articles`
 Start a draft with an empty working copy.
