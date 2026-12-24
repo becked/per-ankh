@@ -13,6 +13,7 @@ import {
 	answerRows,
 	buildAnswerReply,
 	CHART_FILENAME,
+	type DiscordMessage,
 	escapeMarkdown,
 	textMessage,
 } from "./ask-reply";
@@ -63,6 +64,15 @@ const reply = (rows: QueryAnswer["rows"], renderer = render) =>
 		},
 		renderer,
 	);
+
+// The blocks inside the message's container.
+const blocks = (message: DiscordMessage) => message.components![0].components;
+
+const blockTypes = (message: DiscordMessage): number[] =>
+	blocks(message).map((b) => b.type);
+
+const texts = (message: DiscordMessage): string[] =>
+	blocks(message).flatMap((b) => (b.type === 10 ? [b.content] : []));
 
 describe("answerRows", () => {
 	it("names a value and formats the measure as the Explore table does", () => {
@@ -218,25 +228,39 @@ describe("buildAskChartSvg", () => {
 });
 
 describe("buildAnswerReply", () => {
-	it("attaches the chart and points the embed's image at it", async () => {
+	it("sends the question, the chart, the selection in words and the link, in that order", async () => {
 		const { message, chart } = await reply(nationRows(3));
 		expect(chart).toBe(PNG);
 		expect(message.attachments).toEqual([{ id: 0, filename: CHART_FILENAME }]);
-		const embed = message.embeds![0];
-		expect(embed.image).toEqual({ url: `attachment://${CHART_FILENAME}` });
-		expect(embed.footer).toEqual({ text: "Seats by nation" });
-		expect(embed.description).toBe(
-			"**Which nations are \\*played\\* most?**\n\n" +
-				"[Open in Explore](https://site.test/stats/explore?source=player_summaries&dim=nation&measure=seats)",
-		);
+		expect(message.flags).toBe(1 << 15);
+		expect(message.components).toEqual([
+			{
+				type: 17,
+				components: [
+					{
+						type: 10,
+						content: "**Which nations are \\*played\\* most?**",
+					},
+					{
+						type: 12,
+						items: [{ media: { url: `attachment://${CHART_FILENAME}` } }],
+					},
+					{ type: 10, content: "*Seats by nation*" },
+					{
+						type: 1,
+						components: [
+							{
+								type: 2,
+								style: 5,
+								label: "Open in Explore",
+								url: "https://site.test/stats/explore?source=player_summaries&dim=nation&measure=seats",
+							},
+						],
+					},
+				],
+			},
+		]);
 		expect(message.allowed_mentions).toEqual({ parse: [] });
-	});
-
-	it("says how many rows the chart shows when the answer has more", async () => {
-		const { message } = await reply(nationRows(CHART_MAX_ROWS + 27));
-		expect(message.embeds![0].footer).toEqual({
-			text: `Seats by nation\nShowing ${CHART_MAX_ROWS} of ${CHART_MAX_ROWS + 27} rows`,
-		});
 	});
 
 	it("sends an answer with one row as text, with no attachment", async () => {
@@ -248,10 +272,8 @@ describe("buildAnswerReply", () => {
 		expect(rendered).toBe(0);
 		expect(chart).toBeNull();
 		expect(message.attachments).toBeUndefined();
-		expect(message.embeds![0].image).toBeUndefined();
-		expect(message.embeds![0].description).toContain(
-			`Rome: **${(1000).toLocaleString()}**`,
-		);
+		expect(blockTypes(message)).toEqual([10, 10, 10, 1]);
+		expect(texts(message)[1]).toBe(`Rome: **${(1000).toLocaleString()}**`);
 	});
 
 	it("still sends the reply, with the rows as text, when the chart fails", async () => {
@@ -263,26 +285,19 @@ describe("buildAnswerReply", () => {
 		);
 		expect(chart).toBeNull();
 		expect(message.attachments).toBeUndefined();
-		const embed = message.embeds![0];
-		expect(embed.image).toBeUndefined();
-		const lines = String(embed.description)
-			.split("\n")
-			.filter((line) => /: \*\*/.test(line));
-		expect(lines).toHaveLength(CHART_MAX_ROWS);
-		expect(embed.footer).toEqual({
-			text: `Seats by nation\nShowing ${CHART_MAX_ROWS} of ${CHART_MAX_ROWS + 2} rows`,
-		});
+		expect(blockTypes(message)).toEqual([10, 10, 10, 1]);
+		const [, rows, described] = texts(message);
+		expect(rows.split("\n")).toHaveLength(CHART_MAX_ROWS);
+		expect(described).toBe("*Seats by nation*");
 	});
 
 	it("says so when the answer has no rows", async () => {
 		const { message, chart } = await reply([]);
 		expect(chart).toBeNull();
-		expect(message.embeds![0].description).toContain(
-			"No games match this question.",
-		);
+		expect(texts(message)[1]).toBe("No games match this question.");
 	});
 
-	it("leaves out a description of the selection that does not fit the footer", async () => {
+	it("leaves out a description of the selection that does not fit", async () => {
 		const { message } = await buildAnswerReply(
 			{
 				question: "q",
@@ -293,9 +308,40 @@ describe("buildAnswerReply", () => {
 			},
 			render,
 		);
-		const embed = message.embeds![0];
-		expect(embed.footer).toBeUndefined();
-		expect(embed.description).toContain("[Open in Explore]");
+		expect(texts(message)).toEqual(["**q**", "No games match this question."]);
+		expect(blockTypes(message)).toEqual([10, 10, 1]);
+	});
+
+	it("escapes a name in the description of the selection", async () => {
+		const { message } = await buildAnswerReply(
+			{
+				question: "q",
+				described: "Seats, where player is *a_b*",
+				rows: [],
+				selection: "source=games&measure=matches",
+				origin: "https://site.test",
+			},
+			render,
+		);
+		expect(texts(message)[2]).toBe("*Seats, where player is \\*a\\_b\\**");
+	});
+
+	it("sends the link as text when its URL is too long for a button", async () => {
+		const selection = `source=games&measure=matches&f=${"x".repeat(512)}`;
+		const { message } = await buildAnswerReply(
+			{
+				question: "q",
+				described: "Matches",
+				rows: [],
+				selection,
+				origin: "https://site.test",
+			},
+			render,
+		);
+		expect(blockTypes(message)).toEqual([10, 10, 10, 10]);
+		expect(texts(message)[3]).toBe(
+			`[Open in Explore](https://site.test/stats/explore?${selection})`,
+		);
 	});
 });
 

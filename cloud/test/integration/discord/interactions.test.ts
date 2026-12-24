@@ -93,16 +93,21 @@ const SEATS = {
 
 // ---------- Discord's webhook ----------
 
+// A block inside the answer's container. Which fields it has depends on its
+// type.
+interface Block {
+	type: number;
+	content?: string;
+	items?: { media: { url: string } }[];
+	components?: { label: string; url: string }[];
+}
+
 interface Edit {
 	token: string;
 	message: {
 		content?: string;
 		flags?: number;
-		embeds?: {
-			description?: string;
-			image?: { url: string };
-			footer?: { text: string };
-		}[];
+		components?: { type: number; components: Block[] }[];
 		attachments?: { id: number; filename: string }[];
 		allowed_mentions?: unknown;
 	};
@@ -111,6 +116,15 @@ interface Edit {
 }
 
 let edits: Edit[] = [];
+
+const blocks = (edit: Edit): Block[] => edit.message.components![0].components;
+
+const texts = (edit: Edit): string[] =>
+	blocks(edit).flatMap((b) => b.content ?? []);
+
+const imageUrls = (edit: Edit): string[] =>
+	blocks(edit).flatMap((b) => b.items?.map((i) => i.media.url) ?? []);
+
 // The status Discord answers each edit with, in order. 200 once it runs out.
 let editStatuses: number[] = [];
 
@@ -262,7 +276,7 @@ async function expectPublicRefusal(): Promise<string> {
 	const { message, file } = edits[0];
 	expect(file).toBeNull();
 	expect(message.flags).toBeUndefined();
-	expect(message.embeds).toBeUndefined();
+	expect(message.components).toBeUndefined();
 	expect(message.allowed_mentions).toEqual({ parse: [] });
 	return message.content!;
 }
@@ -364,23 +378,28 @@ describe("who may ask", () => {
 });
 
 describe("an answered question", () => {
-	it("defers, then edits the message with the embed and the attached chart", async () => {
+	it("defers, then edits the message with the answer and the attached chart", async () => {
 		replies = [() => toolReply(SEATS_BY_NATION)];
 		expectDeferred(await ask("Which nations <@1> are played?"));
 		await waitForEdits();
 
 		const { token, message, file } = edits[0];
 		expect(token).toBe(`token-${tokens}`);
-		expect(message.flags).toBeUndefined();
+		expect(message.content).toBeUndefined();
+		expect(message.flags).toBe(1 << 15);
 		expect(message.allowed_mentions).toEqual({ parse: [] });
 		expect(message.attachments).toEqual([{ id: 0, filename: "chart.png" }]);
-		const embed = message.embeds![0];
-		expect(embed.image).toEqual({ url: "attachment://chart.png" });
-		expect(embed.description).toBe(
-			"**Which nations \\<@1> are played?**\n\n" +
-				`[Open in Explore](${SITE}/stats/explore?source=player_summaries&dim=nation&measure=seats)`,
-		);
-		expect(embed.footer).toEqual({ text: "Matches played by nation" });
+		expect(imageUrls(edits[0])).toEqual(["attachment://chart.png"]);
+		expect(texts(edits[0])).toEqual([
+			"**Which nations \\<@1> are played?**",
+			"*Matches played by nation*",
+		]);
+		expect(blocks(edits[0]).at(-1)?.components).toMatchObject([
+			{
+				label: "Open in Explore",
+				url: `${SITE}/stats/explore?source=player_summaries&dim=nation&measure=seats`,
+			},
+		]);
 		expect(file?.name).toBe("chart.png");
 		expect([...file!.bytes.slice(0, 8)]).toEqual([
 			0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
@@ -403,9 +422,7 @@ describe("an answered question", () => {
 
 		expect(modelCalls).toBe(1);
 		expect(await ledger()).toHaveLength(1);
-		expect(edits[1].message.embeds![0].image).toEqual({
-			url: "attachment://chart.png",
-		});
+		expect(imageUrls(edits[1])).toEqual(["attachment://chart.png"]);
 	});
 
 	it("sends an answer with one row as text, with no attachment", async () => {
@@ -416,11 +433,11 @@ describe("an answered question", () => {
 		const { message, file } = edits[0];
 		expect(file).toBeNull();
 		expect(message.attachments).toBeUndefined();
-		expect(message.embeds![0].image).toBeUndefined();
-		expect(message.embeds![0].description).toContain("Matches played: **2**");
+		expect(imageUrls(edits[0])).toEqual([]);
+		expect(texts(edits[0])).toContain("Matches played: **2**");
 	});
 
-	it("names a player filter's value in the footer", async () => {
+	it("names a player filter's value in the selection in words", async () => {
 		replies = [
 			() =>
 				toolReply({
@@ -430,8 +447,8 @@ describe("an answered question", () => {
 		];
 		expectDeferred(await ask("How many games has Alice played?"));
 		await waitForEdits();
-		expect(edits[0].message.embeds![0].footer?.text).toBe(
-			"Matches played, where player is Alice",
+		expect(texts(edits[0])).toContain(
+			"*Matches played, where player is Alice*",
 		);
 	});
 });
@@ -626,7 +643,7 @@ describe("a refusal after the deferred message", () => {
 			(env as unknown as { SHARE_DB: unknown }).SHARE_DB = db;
 		}
 		expect(edits[1].message.content).toBe("Query failed");
-		expect(edits[1].message.embeds).toBeUndefined();
+		expect(edits[1].message.components).toBeUndefined();
 	});
 
 	it("retries the answer while Discord has not created the message", async () => {
@@ -634,7 +651,7 @@ describe("a refusal after the deferred message", () => {
 		editStatuses = [404, 404];
 		expectDeferred(await ask("How many seats are there?"));
 		await waitForEdits(3);
-		for (const { message } of edits) expect(message.embeds).toHaveLength(1);
+		for (const { message } of edits) expect(message.components).toHaveLength(1);
 	});
 
 	it("gives up on an answer that keeps getting a 404", async () => {
@@ -643,7 +660,7 @@ describe("a refusal after the deferred message", () => {
 		expectDeferred(await ask("How many seats are there?"));
 		await waitForEdits(6);
 		for (const { message } of edits.slice(0, 5)) {
-			expect(message.embeds).toHaveLength(1);
+			expect(message.components).toHaveLength(1);
 		}
 		expect(edits[5].message.content).toContain("unavailable right now");
 	}, 15_000);
@@ -653,7 +670,7 @@ describe("a refusal after the deferred message", () => {
 		editStatuses = [400];
 		expectDeferred(await ask("How many seats are there?"));
 		await waitForEdits(2);
-		expect(edits[0].message.embeds).toHaveLength(1);
+		expect(edits[0].message.components).toHaveLength(1);
 		expect(edits[1].message.content).toContain("unavailable right now");
 	});
 });

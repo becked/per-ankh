@@ -2,9 +2,10 @@
 // for an answer and for a refusal. Pure apart from the chart render, which the
 // caller passes in.
 //
-// An answer is one embed: the question as asked, the question as the model
-// read it (describeDraft, the sentence the Explore input shows), a chart of
-// the top rows, and a link to the full table on Explore. Labels and number
+// An answer is one container of Discord's message components: the question as
+// asked, a chart of the top rows, the question as the model read it
+// (describeDraft, the sentence the Explore input shows), and a link to the full
+// table on Explore. Labels and number
 // formats are the Explore table's own (src/lib/query/value-labels.ts).
 
 import {
@@ -28,24 +29,61 @@ import { buildAskChartSvg, CHART_MAX_ROWS, type ChartRow } from "./ask-chart";
 // Discord's message flag for a reply only the invoking user sees.
 const EPHEMERAL = 64;
 
+// Discord's message flag for a message built from components. Discord refuses
+// `content` and `embeds` on a message that has it, and the flag can't be taken
+// off again.
+const IS_COMPONENTS_V2 = 1 << 15;
+
+// Discord's component type numbers, and the button style that opens a URL.
+const ACTION_ROW = 1;
+const BUTTON = 2;
+const TEXT_DISPLAY = 10;
+const MEDIA_GALLERY = 12;
+const CONTAINER = 17;
+const LINK_STYLE = 5;
+
 // Discord's ceiling on a message's plain text.
 const CONTENT_MAX = 2000;
 
-// Discord's ceiling on an embed's description.
-const DESCRIPTION_MAX = 4096;
+// Discord's ceiling on the text of all of a message's text components together.
+const TEXT_MAX = 4000;
 
-// The room for the footer. Discord caps an embed's text at 6000 characters in
-// total, which is under the description's and the footer's own ceilings (2048)
-// together.
-const FOOTER_MAX = 6000 - DESCRIPTION_MAX;
+// Discord's ceiling on a button's URL. A selection with many filter values can
+// pass it, and its link is then sent as text.
+const BUTTON_URL_MAX = 512;
+
+const LINK_LABEL = "Open in Explore";
 
 export const CHART_FILENAME = "chart.png";
+
+interface TextDisplay {
+	type: typeof TEXT_DISPLAY;
+	content: string;
+}
+
+type ContainerChild =
+	| TextDisplay
+	| { type: typeof MEDIA_GALLERY; items: { media: { url: string } }[] }
+	| {
+			type: typeof ACTION_ROW;
+			components: {
+				type: typeof BUTTON;
+				style: typeof LINK_STYLE;
+				label: string;
+				url: string;
+			}[];
+	  };
+
+const textDisplay = (content: string): TextDisplay => ({
+	type: TEXT_DISPLAY,
+	content,
+});
 
 // The body of a message create or edit. `allowed_mentions` is always the
 // empty parse list, so no text the bot sends can ping a user or a role.
 export interface DiscordMessage {
 	content?: string;
-	embeds?: Record<string, unknown>[];
+	components?: { type: typeof CONTAINER; components: ContainerChild[] }[];
 	flags?: number;
 	attachments?: { id: number; filename: string }[];
 	allowed_mentions: { parse: [] };
@@ -129,31 +167,30 @@ export function answerRows(
 	});
 }
 
-// The embed's description: the question, then the rows and the link where
-// they fit under Discord's ceiling. The link is kept ahead of the rows.
-function fitDescription(parts: {
+// The message's text parts in the order they are sent, less any that does not
+// fit under Discord's ceiling. Room goes to the link first, then the rows,
+// then the selection in words.
+function fitText(parts: {
 	question: string;
 	rows: string | null;
-	link: string;
-}): string {
-	let room = DESCRIPTION_MAX - parts.question.length;
-	const fits = (part: string | null): part is string => {
-		if (part === null || part.length + 2 > room) return false;
-		room -= part.length + 2;
-		return true;
+	described: string;
+	link: string | null;
+}): {
+	question: string;
+	rows: string | null;
+	described: string | null;
+	link: string | null;
+} {
+	let room = TEXT_MAX - parts.question.length;
+	const fit = (part: string | null): string | null => {
+		if (part === null || part.length > room) return null;
+		room -= part.length;
+		return part;
 	};
-	const link = fits(parts.link) ? [parts.link] : [];
-	const rows = fits(parts.rows) ? [parts.rows] : [];
-	return [parts.question, ...rows, ...link].join("\n\n");
-}
-
-// The embed's footer: the selection in words, then the row count on its own
-// line when the answer has more rows than the reply shows. Discord prints a
-// footer as plain text, so nothing in it is escaped. A selection too long for
-// the footer is left out.
-function footerText(described: string, rowsNote: string | null): string | null {
-	const full = rowsNote ? `${described}\n${rowsNote}` : described;
-	return full.length <= FOOTER_MAX ? full : rowsNote;
+	const link = fit(parts.link);
+	const rows = fit(parts.rows);
+	const described = fit(parts.described);
+	return { question: parts.question, rows, described, link };
 }
 
 export interface AnswerReply {
@@ -192,34 +229,45 @@ export async function buildAnswerReply(
 		}
 	}
 
-	const shown = rows.slice(0, CHART_MAX_ROWS);
 	let rowsText: string | null = null;
 	if (rows.length === 0) {
 		rowsText = NO_ROWS_MESSAGE;
 	} else if (!chart) {
-		rowsText = shown
+		rowsText = rows
+			.slice(0, CHART_MAX_ROWS)
 			.map((row) => `${escapeMarkdown(row.label)}: **${row.value}**`)
 			.join("\n");
 	}
 
-	const embed: Record<string, unknown> = {
-		description: fitDescription({
-			question: `**${escapeMarkdown(input.question)}**`,
-			rows: rowsText,
-			link: `[Open in Explore](${input.origin}/stats/explore?${input.selection})`,
-		}),
-	};
-	if (chart) embed.image = { url: `attachment://${CHART_FILENAME}` };
-	const footer = footerText(
-		input.described,
-		rows.length > shown.length
-			? `Showing ${shown.length} of ${rows.length} rows`
-			: null,
-	);
-	if (footer) embed.footer = { text: footer };
+	const url = `${input.origin}/stats/explore?${input.selection}`;
+	const buttonFits = url.length <= BUTTON_URL_MAX;
+	const text = fitText({
+		question: `**${escapeMarkdown(input.question)}**`,
+		rows: rowsText,
+		described: `*${escapeMarkdown(input.described)}*`,
+		link: buttonFits ? null : `[${LINK_LABEL}](${url})`,
+	});
+
+	const blocks: ContainerChild[] = [textDisplay(text.question)];
+	if (chart) {
+		blocks.push({
+			type: MEDIA_GALLERY,
+			items: [{ media: { url: `attachment://${CHART_FILENAME}` } }],
+		});
+	}
+	if (text.rows) blocks.push(textDisplay(text.rows));
+	if (text.described) blocks.push(textDisplay(text.described));
+	if (text.link) blocks.push(textDisplay(text.link));
+	if (buttonFits) {
+		blocks.push({
+			type: ACTION_ROW,
+			components: [{ type: BUTTON, style: LINK_STYLE, label: LINK_LABEL, url }],
+		});
+	}
 	return {
 		message: {
-			embeds: [embed],
+			flags: IS_COMPONENTS_V2,
+			components: [{ type: CONTAINER, components: blocks }],
 			...(chart ? { attachments: [{ id: 0, filename: CHART_FILENAME }] } : {}),
 			allowed_mentions: { parse: [] },
 		},

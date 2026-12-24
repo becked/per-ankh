@@ -410,7 +410,7 @@ async function buildReply(
 
 // Edit the deferred message through the interaction's webhook, which needs no
 // bot token and no channel permission. With a chart the request is
-// multipart, so it can carry the file the embed's image points at. A 404 is
+// multipart, so it can carry the file the media gallery points at. A 404 is
 // retried (EDIT_RETRY_WAITS_MS), and any other refusal throws at once.
 async function editOriginal(
 	env: DiscordInteractionsEnv,
