@@ -5,9 +5,9 @@
      the account page's terms section, which adds whether and when it was
      accepted.
 
-     When this text changes, TERMS_EFFECTIVE_AT ($lib/terms/effective) moves
+     When the rules change, TERMS_EFFECTIVE_AT ($lib/terms/effective) moves
      in the same deploy, and every account accepts again before its next
-     upload or publish.
+     upload or publish. An edit that only rewords them leaves it alone.
 
      The framing is not here: "uploading constitutes agreement" is false on a
      settings page, and a date is meaningless beside a picker. Each surface

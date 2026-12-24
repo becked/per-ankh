@@ -1,5 +1,5 @@
 // The rules acceptance end to end (cloud/src/terms.ts): the accept endpoint,
-// the field on /v1/auth/me, and re-acceptance when the rules text changes.
+// the field on /v1/auth/me, and re-acceptance when the rules change.
 //
 // A rules change is simulated by backdating an acceptance to before
 // TERMS_EFFECTIVE_AT, which is what an acceptance of the previous text looks

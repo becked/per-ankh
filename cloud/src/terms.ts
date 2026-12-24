@@ -2,9 +2,9 @@
 // #289 and #401).
 //
 // `users.terms_accepted_at` is when the account last accepted the rules text.
-// TERMS_EFFECTIVE_AT (src/lib/terms/effective.ts) is when the current text took
-// effect. An acceptance older than that instant is an agreement to an earlier
-// text, so the gate refuses it and the client shows the rules again.
+// TERMS_EFFECTIVE_AT (src/lib/terms/effective.ts) is when the current rules
+// took effect. An acceptance older than that instant is an agreement to earlier
+// rules, so the gate refuses it and the client shows the rules again.
 //
 // Every writer that requires it calls termsGate first, before anything that
 // costs a classifier call. `git grep -n 'termsGate('` finds them.
