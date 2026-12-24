@@ -23,12 +23,10 @@
 //      the edit of the deferred message.
 //
 // A refusal before step 5 is a reply only the asker sees. The deferred
-// message is public, so everything after it is too: the answer, and a refusal
-// by the AI budgets, an unsupported question, an unmatched reply, a failed
-// query or an answer past its deadline. A public answer shows nothing a
-// channel reader could not see on the site: GET /v1/query answers every
-// signed-in viewer the same, and sign-in is open to every member of the
-// server.
+// message is public, so everything after it is too, the answer and any refusal.
+// A public answer shows nothing a channel reader could not see on the site:
+// GET /v1/query answers every signed-in viewer the same, and sign-in is open
+// to every member of the server.
 //
 // The route is active only when DISCORD_PUBLIC_KEY is set. Discord cannot
 // reach a local Worker, so local coverage is the test suite.

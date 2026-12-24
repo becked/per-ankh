@@ -49,6 +49,7 @@ import {
 	ASK_SESSION_AFFINITY,
 	askQuestion,
 	rosterVocabulary,
+	type RosterVocabulary,
 	type AskOutcome,
 } from "./ask";
 import { compileQuery, type ResultColumn } from "./compile";
@@ -270,10 +271,18 @@ export async function handleQueryCatalog(
 	);
 }
 
-// The rosters a selection's filters name their values in: the accounts for a
-// `player` or `duel_opponent` filter, the tournaments for a `tournament` one.
-// A selection with neither reads nothing. A failed read is logged and leaves
-// that roster out, so the values read as their ids.
+const ROSTER_LOADERS: Record<
+	RosterVocabulary,
+	(db: QueryableD1) => Promise<CatalogRosterOption[]>
+> = {
+	player: loadPlayerRoster,
+	tournament: loadTournamentRoster,
+};
+
+// The rosters a selection's filters name their values in, one per vocabulary
+// that rosterVocabulary gives. A selection with no such filter reads nothing.
+// A failed read is logged and leaves that roster empty, so the values read as
+// their ids.
 export async function loadSelectionRosters(
 	db: QueryableD1,
 	selection: QuerySelection,
@@ -285,10 +294,7 @@ export async function loadSelectionRosters(
 		const vocabulary = spec ? rosterVocabulary(spec) : null;
 		if (!vocabulary || Object.hasOwn(rosters, vocabulary)) continue;
 		try {
-			rosters[vocabulary] =
-				vocabulary === "player"
-					? await loadPlayerRoster(db)
-					: await loadTournamentRoster(db);
+			rosters[vocabulary] = await ROSTER_LOADERS[vocabulary](db);
 		} catch (err) {
 			logError("query_selection_roster_failed", err, { vocabulary });
 			rosters[vocabulary] = [];
@@ -684,10 +690,7 @@ export async function translateAsk(
 						ai.run(ASK_MODEL, inputs, {
 							extraHeaders: { "x-session-affinity": ASK_SESSION_AFFINITY },
 						}),
-					loadRoster: (vocabulary) =>
-						vocabulary === "player"
-							? loadPlayerRoster(env.SHARE_DB)
-							: loadTournamentRoster(env.SHARE_DB),
+					loadRoster: (vocabulary) => ROSTER_LOADERS[vocabulary](env.SHARE_DB),
 					today: gate.today,
 				});
 				return { value, usage: settledUsage(value.usage) };

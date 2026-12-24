@@ -322,10 +322,10 @@ export async function sweepSecurityEvents(db: D1Database): Promise<number> {
 }
 
 // The `ai_usage` table (cloud/src/ai-usage.ts): one row per Explore ask
-// question or classifier call, the ask rows with the asker's IP. Its longest
-// reader is the monthly AI budget, which sums the current calendar month, at
-// most 31 days back. 35 keeps a few days of margin and no more, because of the
-// IP addresses.
+// question or classifier call. A question asked on the site carries the asker's
+// IP. The table's longest reader is the monthly AI budget, which sums the
+// current calendar month, at most 31 days back. 35 keeps a few days of margin
+// and no more, because of the IP addresses.
 export const AI_USAGE_RETENTION = "-35 days";
 
 export async function sweepAiUsage(db: D1Database): Promise<number> {
