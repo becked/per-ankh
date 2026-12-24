@@ -119,6 +119,12 @@ async function checkRequiredSecrets(env: CloudEnv): Promise<CheckResult> {
 // and all of them are baked into the deployed bundle. Returns the file:line
 // pointers so the operator can fix them.
 const SECRET_NAME_RE = /_(SECRET|KEY|TOKEN|PASSWORD|PRIVATE)$/i;
+// Names the pattern matches that are not credentials. DISCORD_PUBLIC_KEY is
+// the key Discord publishes for verifying its interaction signatures
+// (cloud/src/discord/verify.ts). It is a var so that `secrets.parity` covers
+// it, as it does CLOUDFLARE_ZONE_ID. `secrets.leak` exempts the same names
+// from its generic pattern.
+const PUBLIC_VAR_NAMES = new Set(["DISCORD_PUBLIC_KEY"]);
 const VARS_SECTION_RE = /^\[(?:env\.[^.\]]+\.)?vars\]$/;
 
 async function scanWranglerVars(path: string): Promise<string[]> {
@@ -141,7 +147,7 @@ async function scanWranglerVars(path: string): Promise<string[]> {
 		}
 		if (!inVars) continue;
 		const m = trimmed.match(/^(\w+)\s*=/);
-		if (m && SECRET_NAME_RE.test(m[1])) {
+		if (m && SECRET_NAME_RE.test(m[1]) && !PUBLIC_VAR_NAMES.has(m[1])) {
 			offenders.push(`${path}:${i + 1}: ${m[1]}`);
 		}
 	}
@@ -310,28 +316,31 @@ export async function checkVarsParity(): Promise<CheckResult> {
 	};
 }
 
-// Leak-scan patterns. Each entry: { name, regex }. Hits become details.
+// Leak-scan patterns. Hits become details. Each regex is global, so the scan
+// can pass over an exempt match and still read the rest of the file. A pattern
+// that matches an assignment captures the assigned name as `key`, which
+// PUBLIC_VAR_NAMES can exempt.
 const LEAK_PATTERNS: { name: string; re: RegExp }[] = [
-	{ name: "AWS access key", re: /\bAKIA[0-9A-Z]{16}\b/ },
+	{ name: "AWS access key", re: /\bAKIA[0-9A-Z]{16}\b/g },
 	{
 		name: "GitHub PAT",
-		re: /\bgh[pousr]_[A-Za-z0-9]{36,}\b/,
+		re: /\bgh[pousr]_[A-Za-z0-9]{36,}\b/g,
 	},
 	{
 		name: "Stripe live key",
-		re: /\b(sk|pk|rk)_live_[A-Za-z0-9]{20,}\b/,
+		re: /\b(sk|pk|rk)_live_[A-Za-z0-9]{20,}\b/g,
 	},
 	{
 		name: "Slack token",
-		re: /\bxox[abposr]-[A-Za-z0-9-]{10,}\b/,
+		re: /\bxox[abposr]-[A-Za-z0-9-]{10,}\b/g,
 	},
 	{
 		name: "Discord bot token",
-		re: /\b[MN][A-Za-z\d]{23}\.[\w-]{6}\.[\w-]{27}\b/,
+		re: /\b[MN][A-Za-z\d]{23}\.[\w-]{6}\.[\w-]{27}\b/g,
 	},
 	{
 		name: "Google API key",
-		re: /\bAIza[0-9A-Za-z_-]{35}\b/,
+		re: /\bAIza[0-9A-Za-z_-]{35}\b/g,
 	},
 	{
 		name: "Generic high-entropy assigned to *_SECRET/_KEY/_TOKEN",
@@ -339,7 +348,7 @@ const LEAK_PATTERNS: { name: string; re: RegExp }[] = [
 		// with a >=30-char base64ish value. A value of only capitals, digits
 		// and underscores is an identifier such as an Old World TEXT_* key,
 		// not a credential, so the lookahead skips it.
-		re: /\b\w*_(SECRET|KEY|TOKEN|PASSWORD)\b\s*[:=]\s*["'`](?![A-Z0-9_]+["'`])([A-Za-z0-9_\-+/=]{30,})["'`]/,
+		re: /\b(?<key>\w*_(?:SECRET|KEY|TOKEN|PASSWORD))\b\s*[:=]\s*["'`](?![A-Z0-9_]+["'`])([A-Za-z0-9_\-+/=]{30,})["'`]/g,
 	},
 ];
 
@@ -367,7 +376,8 @@ const BINARY_EXTS = new Set([
 	"db",
 ]);
 
-async function checkLeakScan(): Promise<CheckResult> {
+// Exported for standalone verification — pure file inspection, no wrangler.
+export async function checkLeakScan(): Promise<CheckResult> {
 	const ls = await runCaptured("git", ["ls-files", "-z"], { cwd: REPO_ROOT });
 	if (ls.code !== 0) {
 		return {
@@ -396,7 +406,9 @@ async function checkLeakScan(): Promise<CheckResult> {
 		// Cheap binary detection — if the file has a null byte, skip.
 		if (text.indexOf("\0") !== -1) continue;
 		for (const { name, re } of LEAK_PATTERNS) {
-			const m = text.match(re);
+			const m = [...text.matchAll(re)].find(
+				(hit) => !PUBLIC_VAR_NAMES.has(hit.groups?.key ?? ""),
+			);
 			if (m) {
 				const lineIdx = text.slice(0, m.index ?? 0).split("\n").length;
 				const sample = m[0].slice(0, 40);

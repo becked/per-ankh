@@ -87,6 +87,12 @@ Nothing to do — just spot-check the portal still lists both before deploy.
 
 Background, in case it ever needs revisiting: the redirect URI is supplied by the frontend at request time (`handleDiscordStart` in `cloud/src/auth.ts`), and Discord rejects URIs not on its allowlist.
 
+**The bot's slash commands (issue #520)** need three settings on each environment's Discord application, in this order:
+
+1. Put the application's public key ("Public Key" on its General Information page) in `DISCORD_PUBLIC_KEY` in that environment's vars in `cloud/wrangler.toml`. It is not a credential. While it is empty, the route answers `404`.
+2. Deploy the Worker. Then set the application's Interactions Endpoint URL, on the same page, to `https://api.per-ankh.app/v1/discord/interactions` (`https://api-staging.per-ankh.app/v1/discord/interactions` for staging). Discord sends a signed `PING` when the URL is saved and refuses a URL that doesn't answer it, so the Worker has to be live first.
+3. Run `DISCORD_BOT_TOKEN=… ./per-ankh admin discord-commands` (add `--staging` for staging) to register the commands on the server. Run it again when `GUILD_COMMANDS` (`cloud/src/discord/commands.ts`) changes.
+
 ### 3.4. Content-hashed atlas + sprite paths
 
 Archived: §3.4 is in [`archive/cloud-deploy-cutover.md`](./archive/cloud-deploy-cutover.md), the May 2026 cutover record.
@@ -517,7 +523,7 @@ All commands from `cloud/` unless noted. Each authenticates via `wrangler login`
 
    Attach `img.staging.per-ankh.app`, the staging `SCREENSHOT_BASE_URL`, to the screenshots bucket as an R2 custom domain. The security-events database is §3.9. Workers AI needs no resource, because it is account-level. The `[env.staging.ai]` binding must still be declared, because wrangler does not inherit bindings into named envs.
 
-2. **Register the staging Discord application** at <https://discord.com/developers/applications> with OAuth2 redirect `https://staging.per-ankh.app/auth/callback`. Put its client ID in `DISCORD_CLIENT_ID` in `[env.staging.vars]`, then:
+2. **Register the staging Discord application** at <https://discord.com/developers/applications> with OAuth2 redirect `https://staging.per-ankh.app/auth/callback`. Put its client ID in `DISCORD_CLIENT_ID` and its public key in `DISCORD_PUBLIC_KEY` in `[env.staging.vars]`, then:
 
    ```bash
    npx wrangler secret put DISCORD_CLIENT_SECRET --env staging
@@ -551,7 +557,7 @@ All commands from `cloud/` unless noted. Each authenticates via `wrangler login`
    ./per-ankh staging deploy   # migrations → worker → frontend → smoke
    ```
 
-   The deploy applies all pending migrations itself (they're listed in the confirm summary); `npm run migrate:staging` exists for standalone use but isn't a required pre-step. Then log in once via the staging Discord app. Tournament *creation* is the one surviving beta gate — grant it only if needed: `./per-ankh admin --staging tournament beta-grant <discord_id>`.
+   The deploy applies all pending migrations itself (they're listed in the confirm summary); `npm run migrate:staging` exists for standalone use but isn't a required pre-step. Then log in once via the staging Discord app. Set up the bot's slash commands with steps 2 and 3 in §3.3. Tournament *creation* is the one surviving beta gate — grant it only if needed: `./per-ankh admin --staging tournament beta-grant <discord_id>`.
 
 ### 9.2 Notes
 

@@ -12,6 +12,7 @@ import { SETUP_VALUE_ORDER } from "$lib/generated/setup-value-order";
 import { VICTORY_ORDERING } from "$lib/generated/victory-ordering";
 import { YIELD_COLORS } from "$lib/generated/yield-colors";
 import { setupValueName } from "$lib/map-settings";
+import { NOT_RECORDED_LABEL } from "$lib/query/copy";
 import type { SelectOption } from "$lib/ui/types";
 import {
 	escapeHtml,
@@ -29,9 +30,8 @@ export type TurnOrderComposition = TurnOrderCell["composition"];
 // The option value for a cell whose style the blob could not record. It is an
 // option of its own in the turn-style dropdown, and the dropdown needs a
 // string for it; no TURNSTYLE_ token is spelled this way. Its label is
-// Explore's for the same NULL (QueryResults.svelte).
+// Explore's for the same NULL.
 const UNKNOWN = "unknown";
-const NOT_RECORDED = "Not recorded";
 
 // The dropdown's every-style option. It has a value of its own rather than
 // Select's placeholderValue, because the trigger dims the placeholder as if
@@ -81,7 +81,10 @@ export function turnStyleOptions(
 		.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
 		.map((key) => ({
 			value: key,
-			label: key === UNKNOWN ? NOT_RECORDED : setupValueName(key, "TURNSTYLE_"),
+			label:
+				key === UNKNOWN
+					? NOT_RECORDED_LABEL
+					: setupValueName(key, "TURNSTYLE_"),
 		}));
 	return [ALL_STYLES, ...styles];
 }

@@ -1,4 +1,5 @@
-// The answer cache for POST /v1/query/ask, in SESSIONS_KV.
+// The answer cache for Explore questions, in SESSIONS_KV. Every surface that
+// takes a question shares it, such as POST /v1/query/ask.
 //
 // A question asked again on the same day is answered from here, with no model
 // call, so it counts against none of the ask limits. The key is a hash of the

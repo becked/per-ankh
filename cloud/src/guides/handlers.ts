@@ -628,6 +628,7 @@ export async function handlePublishGuide(
 				feature: "guide_text",
 				userId,
 				ip: null,
+				source: null,
 				reserved: inputOnlyUsage(clefReservedInputTokens(clefRequest)),
 			},
 			async (ai) => {

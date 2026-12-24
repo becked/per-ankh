@@ -3,7 +3,7 @@
 // keys and the Explore ask off switch (see cloud/src/stats/cache.ts,
 // cloud/src/video/cache.ts and cloud/src/query/ask-cache.ts), so KINDS below
 // is the safety boundary: no combination of flags can reach an auth key and
-// sign every user out, or switch the ask input back on.
+// sign every user out, or switch Explore ask back on.
 //
 // This clears *every* schema version of a prefix, not just the current one —
 // invalidateStatsCache in the Worker walks only `stats:v{BUNDLE_SCHEMA_VERSION}`,

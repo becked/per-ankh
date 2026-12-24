@@ -66,6 +66,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - If the question can't be answered, one line appears under the box. The builder still works.
 - A page opened from a link shows that query written out as a sentence in the box. If you type over it, your text stays.
 - You must be signed in. If your session has expired, you go to sign-in and come back to the same page.
+- Members of the Old World Discord server can also ask with the bot's `/per-ankh ask` command. The bot answers in the channel with a chart, the selection in words and a link to the query in Explore. The asker needs a Per-Ankh account.
 
 ### What the server does (`POST /v1/query/ask`)
 
@@ -78,28 +79,31 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - If a check fails, the model gets one retry with the error message. A second failure returns a 422.
 - If the model says Explore can't answer the question, the user sees that reason.
 - The browser then goes to the query URL, and the normal `GET /v1/query` answers it.
+- A `/per-ankh ask` question goes through the same steps, and the Worker then runs the query itself. [`POST /v1/discord/interactions`](api-reference.md#post-v1discordinteractions) describes the route.
 
 ### Cache
 
 - The same question on the same UTC day is answered from KV with no model call. Case and spacing are ignored.
-- A cached answer doesn't count against the limits.
+- The site and the bot share the cache.
+- A cached answer doesn't count against the limits below, except the hourly limit on `/per-ankh ask` commands.
 - Failures are not cached, because a name that matched nobody might match later that day.
 
 ### Limits
 
-These are checked in this order, before any model call.
+These are checked in this order, before any model call. A question asked through the bot counts against the same limits as one asked on the site, except where noted.
 
+- 30 `/per-ankh ask` commands per account per hour. This one applies to the bot only and counts cached answers too.
 - 10 questions per account per 24 hours.
-- 60 per IP address per hour.
+- 60 per IP address per hour. This one applies to the site only.
 - 300 in total per hour.
-- A $10 budget per calendar month, shared with the screenshot and guide classifiers and the momentum summary: their spend counts against it, and when it is spent the question input pauses until the month turns. Each question is first charged at its worst-case cost, then corrected to the real token count once it finishes.
-- A 50-cent budget per UTC day, for questions only. When it is spent the question input pauses until the next UTC day, and the classifiers and the momentum summary keep working.
+- A $10 budget per calendar month, shared with the screenshot and guide classifiers and the momentum summary: their spend counts against it, and when it is spent asking pauses, on the site and in the bot, until the month turns. Each question is first charged at its worst-case cost, then corrected to the real token count once it finishes.
+- A 50-cent budget per UTC day, for questions only. When it is spent asking pauses, on the site and in the bot, until the next UTC day, and the classifiers and the momentum summary keep working.
 - Every question that reaches the model is logged in the `ai_usage` table. Rows older than 35 days are deleted by the nightly cleanup.
 
 ### Admin controls
 
-- `./per-ankh admin ask off|on` turns the feature off or on. When it's off, cached answers are refused too.
-- `./per-ankh admin ask status` shows whether it's on, this month's Workers AI spend and call count by feature, and today's spend for Explore ask, the classifier and the momentum summary.
+- `./per-ankh admin ask off|on` turns the feature off or on, on the site and in the bot. When it's off, cached answers are refused too.
+- `./per-ankh admin ask status` shows whether it's on, this month's Workers AI spend and call count by feature, today's spend for Explore ask, the classifier and the momentum summary, and this month's and today's question counts by source (the site or the bot).
 - `./per-ankh admin cache clear ask` clears the cached answers.
 
 ### Other notes

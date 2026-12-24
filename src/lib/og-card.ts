@@ -10,10 +10,11 @@
 // `GET /v1/games/:id/card.png` is stored for a day at the edge and a year in
 // the browser (cloud/src/og-card/handler.ts), and a Worker deploy purges
 // neither. `updated_at` moves when the *game* changes; nothing moves when the
-// *renderer* changes, so without this a card drawn by an older
-// cloud/src/og-card/card-svg.ts keeps being served — for a day to everyone,
-// and for a year to whoever already has it. Bump it whenever that file changes
-// what a card looks like. Nothing in circulation breaks: the handler answers a
+// *renderer* changes, so without this a card drawn by an older renderer keeps
+// being served — for a day to everyone, and for a year to whoever already has
+// it. Bump it whenever a change alters what a card looks like, in
+// cloud/src/og-card/card-svg.ts or in a module it draws with, such as svg.ts
+// beside it. Nothing in circulation breaks: the handler answers a
 // superseded URL with a redirect to the current one, and Discord's own CDN
 // holds the picture it already unfurled either way.
 //

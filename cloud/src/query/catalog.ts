@@ -727,7 +727,7 @@ const PLAYER_MEASURES: CatalogMeasure[] = [
 		// `wins` over `seats` for the same rows, so a row's rate is those two
 		// measures divided. A percentage rather than a fraction because the
 		// results table prints a non-integer to one decimal place
-		// (formatMeasure, src/lib/query/QueryResults.svelte), which would show
+		// (formatMeasure, src/lib/query/value-labels.ts), which would show
 		// 0.42 as 0.4. Both counts are DISTINCT on the seat key, so a match
 		// uploaded twice is one seat in each and the rate needs no
 		// one-upload-per-match narrowing. The ask prompt names it as the one

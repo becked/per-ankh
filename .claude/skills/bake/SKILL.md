@@ -241,6 +241,8 @@ Hashed paths get `Cache-Control: immutable, max-age=1y` via `_headers` at the re
 
 A re-bake that changes what the map picture draws reaches no stored map picture by itself. Examples are a change to `cloud/src/generated/map-picture-art.ts` or to the colours in `src/lib/generated/civilization-colors.ts`. Each game's picture is stored once and keyed on the game's `updated_at` and `MAP_PICTURE_VERSION` (`src/lib/map-picture.ts`), so bump that constant in the same change.
 
+The link-preview card works the same way. A stored card is keyed on the game's `updated_at` and `OG_CARD_VERSION` (`src/lib/og-card.ts`). When a re-bake changes what the card draws, bump that constant in the same change. Examples are a change to `cloud/src/generated/card-fonts.ts` or to the nation colours in `src/lib/generated/civilization-colors.ts`.
+
 `zType`s present in saves but absent from `Reference/XML/` silently won't render until Reference is updated. The bake logs any `zType → zIconName` whose target is missing and falls those `zType`s back to a generic city sprite.
 
 Visually inspect the `Map` tab in the dev server after re-baking. Bakes are deterministic: re-running with no source changes should produce byte-identical generated TS modules (`git diff src/lib/generated/` shows nothing).

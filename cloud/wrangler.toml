@@ -391,13 +391,13 @@ ASK_DAILY_BUDGET_CENTS = "50"
 MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS = "50"
 
 # === Explore ask limits ===
-# Limits on POST /v1/query/ask (issue #380), on the same lever and with the
+# Limits on questions in plain language (issue #380), on the same lever and with the
 # same override caveat as the ceilings above. All of them count QUESTIONS that
 # reach the model, as the `ask` rows in ai_usage (cloud/src/query/
 # ask-usage.ts): the retry after a failed check is part of its question, and a
 # question answered from the answer cache (cloud/src/query/ask-cache.ts) makes
 # no call and is not counted. None is shared with AD_HOC_QUERY_PER_HOUR, so a
-# spent one stops the question input and leaves the builder working.
+# spent one stops asking and leaves the builder working.
 #
 # Costs, from the eval (npm run eval:ask) on the shipped model, effort and
 # temperature: Flash with no reasoning, at temperature 0. One call reads ~9,750
@@ -421,6 +421,14 @@ PER_IP_QUERY_ASKS_PER_HOUR = "60"
 # spent: at this rate, 50 cents lasts ~32 minutes with nothing cached, ~8
 # minutes if every question ran at worst case.
 GLOBAL_QUERY_ASKS_PER_HOUR = "300"
+# Per account, /per-ankh ask commands to the Discord bot in the last hour
+# (POST /v1/discord/interactions, issue #520), counted as `discord_ask`
+# events. The limits above apply to a question asked through the bot too,
+# except the per-IP one: every interaction arrives from Discord's servers. This
+# one covers what they leave open there. A question answered from the answer
+# cache skips them, and each /per-ankh ask still runs a query, draws a chart and
+# posts to the channel.
+PER_USER_DISCORD_ASKS_PER_HOUR = "30"
 
 # === Public /players read limit ===
 # Per-IP hourly ceiling on GET /v1/stats/players (the played-games
@@ -570,9 +578,20 @@ CLOUDFLARE_ZONE_ID = "bc571c481d1346e551d7ab169b325a9f"
 # auth requires Access-Control-Allow-Credentials: true, which forbids the
 # wildcard origin, so we echo the request Origin if it's in this list.
 ALLOWED_ORIGINS = "https://per-ankh.app,http://localhost:1420"
+# The site this environment's Worker serves, for a link the Worker writes
+# into a message it sends (the Discord bot's replies). ALLOWED_ORIGINS is a
+# list, so it cannot say which entry is the site.
+FRONTEND_ORIGIN = "https://per-ankh.app"
 # Discord OAuth client ID. Public per spec §5; kept here for parity with secret.
 # Replace with the value from https://discord.com/developers/applications.
 DISCORD_CLIENT_ID = "1500901451034263604"
+# The same application's public key: "Public Key" on its General Information
+# page, 64 hex characters. Discord signs each slash command it posts to
+# /v1/discord/interactions, and the Worker verifies the signature with this
+# (cloud/src/discord/verify.ts). Not a credential, so it is a var, and the
+# `secrets.vars` preflight exempts this one name from its _KEY rule.
+# EMPTY MEANS THE ROUTE IS OFF: it answers 404 and the bot's commands fail.
+DISCORD_PUBLIC_KEY = "f68474eb508604e3b4d151da0048ddc748f85b44152e47547f63de67852b2f79"
 # DISCORD_CLIENT_SECRET is set out-of-band:
 #   npx wrangler secret put DISCORD_CLIENT_SECRET
 # CLOUDFLARE_PURGE_TOKEN is another required secret (`secrets.required`
@@ -587,8 +606,10 @@ DISCORD_CLIENT_ID = "1500901451034263604"
 # DISCORD_BOT_TOKEN secret are both set, so an environment without the token
 # signs anyone in. A var and not a secret for the same id/credential split as
 # CLOUDFLARE_ZONE_ID; scripts/lib/environments.ts mirrors it for
-# `./per-ankh admin guild-check`. The bot must be in this server, or every
-# sign-in fails with GUILD_CHECK_FAILED.
+# the CLI commands that need it, such as `./per-ankh admin guild-check`. The
+# bot must be in this server, or every sign-in fails with GUILD_CHECK_FAILED.
+# It is also the one server whose slash commands are answered
+# (cloud/src/discord/interactions.ts). EMPTY MEANS EVERY COMMAND IS REFUSED.
 DISCORD_GUILD_ID = "703016545953251379"
 # DISCORD_BOT_TOKEN is the bot token of the Discord application above, set
 # out-of-band per environment (the staging app has its own bot). It is a
@@ -733,6 +754,7 @@ MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS = "50"
 PER_USER_QUERY_ASKS_PER_DAY = "10"
 PER_IP_QUERY_ASKS_PER_HOUR = "60"
 GLOBAL_QUERY_ASKS_PER_HOUR = "300"
+PER_USER_DISCORD_ASKS_PER_HOUR = "30"
 SEASON_VIEW_PER_HOUR = "600"
 HOME_SUMMARY_VIEW_PER_HOUR = "600"
 CHALLENGE_VIEW_PER_HOUR = "600"
@@ -756,8 +778,11 @@ SCREENSHOT_BASE_URL = "https://img.staging.per-ankh.app"
 # the top-level block for why it is a var and not a secret.
 CLOUDFLARE_ZONE_ID = "bc571c481d1346e551d7ab169b325a9f"
 ALLOWED_ORIGINS = "https://staging.per-ankh.app"
+FRONTEND_ORIGIN = "https://staging.per-ankh.app"
 # Separate staging Discord OAuth app — paste its client ID:
 DISCORD_CLIENT_ID = "1512545079493922927"
+# The staging application's public key. See the top-level block.
+DISCORD_PUBLIC_KEY = "aba43980648d3f081d6b262f5e182088f5ce3aacddfea4022b42579a6421ac0e"
 # The private test server the staging bot is in, not the Old World server.
 DISCORD_GUILD_ID = "1581858526521729198"
 # Distinct cookie name so staging logins can't clobber the prod session

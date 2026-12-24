@@ -49,9 +49,11 @@ declare global {
 			// integration/tournament/video-archive.test.ts).
 			YOUTUBE_API_KEY?: string;
 			// The Old World Discord gate (cloud/src/discord-guild.ts). The guild
-			// id arrives from the top-level [vars] block; the bot token is a
-			// secret and is never bound here, so the gate is off unless a test
-			// sets it (integration/auth/guild-gate.test.ts).
+			// id is also the server whose slash commands are answered
+			// (cloud/src/discord/interactions.ts). It arrives from the top-level
+			// [vars] block; the bot token is a secret and is never bound here, so
+			// the gate is off unless a test sets it
+			// (integration/auth/guild-gate.test.ts).
 			DISCORD_GUILD_ID?: string;
 			DISCORD_BOT_TOKEN?: string;
 		}

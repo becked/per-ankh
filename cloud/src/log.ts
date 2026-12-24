@@ -221,6 +221,10 @@ export function setLogField(key: string, value: unknown): void {
 	if (ctx) ctx.fields[key] = value;
 }
 
+export function setLogFields(fields: Record<string, unknown>): void {
+	for (const [key, value] of Object.entries(fields)) setLogField(key, value);
+}
+
 // Open a timing window for one D1 round trip and return its closer, which
 // the query wrapper calls when the statement settles (instrumentD1 in
 // d1.ts). The count lands immediately, the interval only on close — see

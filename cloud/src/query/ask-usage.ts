@@ -9,7 +9,31 @@
 // the replies reported.
 
 import { ASK_MAX_ATTEMPTS, ASK_MAX_OUTPUT_TOKENS } from "./ask";
-import type { AiUsage } from "../ai-usage";
+import { sinceWindowStart, type AiUsage, type UsageWindow } from "../ai-usage";
+
+function questionsBySourceSql(window: UsageWindow): string {
+	return `SELECT source, COUNT(*) AS questions
+FROM ai_usage
+WHERE feature = 'ask' AND ${sinceWindowStart(window)}
+GROUP BY source
+ORDER BY source`;
+}
+
+// Questions per `source` since the start of the current UTC month or day.
+// SQL strings, as USAGE_SINCE_SQL is (cloud/src/ai-usage.ts), because
+// `./per-ankh admin ask status` runs them through wrangler. No limit or
+// budget reads the column: a question counts the same wherever it was asked.
+export const QUESTIONS_BY_SOURCE_SQL: Record<UsageWindow, string> = {
+	month: questionsBySourceSql("month"),
+	day: questionsBySourceSql("day"),
+};
+
+export interface QuestionSourceRow {
+	// Null on a row written between the migration that added the column and
+	// the deploy of the Worker that fills it.
+	source: string | null;
+	questions: number;
+}
 
 // What one call is charged when its usage is unknown: before it runs, after it
 // threw, or when its reply reported no input tokens. The eval measured ~9,750

@@ -42,7 +42,7 @@ import { escapeHtml } from "../utils/formatting";
 // Characters that start inline structure wherever they are: emphasis, code
 // spans, links, autolinks and raw HTML, GFM strikethrough and tables, and a
 // heading's closing #s.
-const INLINE_SPECIAL = /[\\`*_[\]<~|#]/g;
+export const INLINE_SPECIAL = /[\\`*_[\]<~|#]/g;
 
 // An ampersand only matters where it starts an entity.
 const ENTITY_START = /&(?=#?[A-Za-z0-9]+;)/g;
@@ -54,7 +54,7 @@ function escapeText(text: string): string {
 // A block marker at the start of a line: a blockquote, a bullet, a setext
 // underline or thematic break, or an ordered-list number. The other markers
 // (#, *, _, ` and ~) are escaped wherever they are.
-function escapeLineStart(text: string): string {
+export function escapeLineStart(text: string): string {
 	return text.replace(/^[>+=-]/, "\\$&").replace(/^(\d{1,9})([.)])/, "$1\\$2");
 }
 

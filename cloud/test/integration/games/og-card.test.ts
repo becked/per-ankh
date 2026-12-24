@@ -171,7 +171,7 @@ describe("GET /v1/games/:id/card.png", () => {
 
 	it("redirects a right `v` with the renderer version missing", async () => {
 		// `c` is the half `updated_at` cannot cover: a deploy that changed
-		// card-svg.ts moves no game row and purges no edge entry.
+		// the renderer moves no game row and purges no edge entry.
 		const gameId = await seedPublicGameWithChart();
 		const v = encodeURIComponent(await updatedAt(gameId));
 		const res = await SELF.fetch(

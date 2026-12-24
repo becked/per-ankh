@@ -133,6 +133,10 @@ export const RETENTION_BUCKETS: readonly RetentionBucket[] = [
 			// og_card_view reason: the picture is an image a page embeds, not
 			// the page. Metadata-free.
 			"map_picture_view",
+			// The Discord bot's /per-ankh ask commands (discord/interactions.ts): one
+			// per command from an account, read only by the per-account hourly limit.
+			// Metadata-free.
+			"discord_ask",
 		],
 	},
 	{
@@ -318,10 +322,10 @@ export async function sweepSecurityEvents(db: D1Database): Promise<number> {
 }
 
 // The `ai_usage` table (cloud/src/ai-usage.ts): one row per Explore ask
-// question or classifier call, the ask rows with the asker's IP. Its longest
-// reader is the monthly AI budget, which sums the current calendar month, at
-// most 31 days back. 35 keeps a few days of margin and no more, because of the
-// IP addresses.
+// question or classifier call. A question asked on the site carries the asker's
+// IP. The table's longest reader is the monthly AI budget, which sums the
+// current calendar month, at most 31 days back. 35 keeps a few days of margin
+// and no more, because of the IP addresses.
 export const AI_USAGE_RETENTION = "-35 days";
 
 export async function sweepAiUsage(db: D1Database): Promise<number> {

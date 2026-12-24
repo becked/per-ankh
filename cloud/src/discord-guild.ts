@@ -20,7 +20,8 @@
 // 'lookupGuildMembership('` finds the callers.
 
 export interface GuildGateEnv {
-	// The server whose members may sign in. A [vars] value per environment.
+	// The server whose members may sign in, and whose slash commands are
+	// answered (discord/interactions.ts). A [vars] value per environment.
 	DISCORD_GUILD_ID?: string;
 	// The application's bot token. A per-environment secret.
 	DISCORD_BOT_TOKEN?: string;
@@ -45,7 +46,7 @@ export type GuildMembership =
 	  };
 
 // The same unversioned base the OAuth URLs in auth.ts use.
-const DISCORD_API = "https://discord.com/api";
+export const DISCORD_API = "https://discord.com/api";
 const UNKNOWN_MEMBER = 10007;
 
 // The gate is on only when both values are set. Local dev and the test suite

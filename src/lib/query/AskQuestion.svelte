@@ -18,6 +18,7 @@
 	import { ApiError, cloudApi, UnauthorizedError } from "$lib/api-cloud";
 	import { signInDialog } from "$lib/auth/sign-in";
 	import { ASK_BTN, INPUT_CLASS } from "$lib/ui/classes";
+	import { ASK_UNMATCHED_LEAD, ASK_UNSUPPORTED_LEAD } from "./copy";
 	import { ASK_QUESTION_MAX } from "./limits";
 
 	// The selection on screen in words (describeDraft), or "" when nothing
@@ -67,9 +68,9 @@
 			case "RATE_LIMIT_ASK_DAILY":
 				return `${err.message}. ${BUILDER_WORKS}`;
 			case "ASK_UNSUPPORTED":
-				return `Explore can't answer that. ${err.message}`;
+				return `${ASK_UNSUPPORTED_LEAD} ${err.message}`;
 			case "ASK_UNMATCHED":
-				return `Couldn't turn that into a query. ${err.message}`;
+				return `${ASK_UNMATCHED_LEAD} ${err.message}`;
 			default:
 				return err.message;
 		}

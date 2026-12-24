@@ -21,7 +21,7 @@ Each review round runs in a subagent that starts with no context. The reviewer i
 
 - One commit per round, on the current branch.
 - One comment per round on the PR, when there is one. See [Round record](#round-record).
-- `./per-ankh ux-review` in the first round's review subagent, run as `pr-review` step 3 says, when the branch's diff touches `src/` or `tailwind.config.js` and the dev server is already running.
+- `./per-ankh ux-review` in the first round's review subagent, when `pr-review` step 3 calls for a run and the dev server is already running.
 - The edits that fix the round's findings.
 
 It does not approve a push, creating or switching a branch, an amend, a rebase, starting the dev server, writes to local D1, or fixing soft findings and findings already on `origin/main`. The approval ends when the loop stops. The one exception is a stop to ask for a decision: the user's answer resumes the loop.
@@ -35,14 +35,27 @@ It does not approve a push, creating or switching a branch, an amend, a rebase, 
 5. Run the checks once on the starting commit and record which ones fail:
 
    ```bash
-   npm run lint && npm run check              # frontend (repo root)
-   (cd cloud && npm run typecheck && npm test)  # cloud Worker
+   timeout -k 10 240 npm run lint && timeout -k 10 240 npm run check              # frontend (repo root)
+   (cd cloud && timeout -k 10 240 npm run typecheck && timeout -k 10 240 npm test)  # cloud Worker
    ```
 
-   Run the cloud half even when the frontend half fails. A failure in this baseline is not the loop's. Each round compares against it.
+   Run the cloud half even when the frontend half fails. A failure in this baseline is not the loop's. Each round compares against it. [Time limits](#time-limits) covers the `timeout` wrapper.
 6. Find the ordinal for the first round. Look for commits since the base whose subject says `address the <ordinal> fit review`. The first round takes the next ordinal after the latest one. With none, it is `first`.
 7. Start an empty settled list. It holds decisions the user makes during the loop. Also start an empty left list. It holds the findings that earlier rounds of this run left.
 8. Find the PR the round records go to. With a PR number, it is that PR. With no argument, run `gh pr view --json number,state`; an open PR for the current branch is the one. With no open PR, no comment is posted, and each round record goes in this session's report instead.
+
+## Time limits
+
+Every lint, type-check and test run this session makes during the loop has a time limit. A test run that never exits otherwise holds the loop until the user steps in.
+
+- Run each one in the foreground under `timeout -k 10 <seconds>`: 240 seconds for a full check, 60 seconds for a single test file. Run each half of the checks as its own Bash call, with the tool's timeout at 600000.
+- The Bash tool's timeout is not the limit. When it expires, the command moves to the background and keeps running.
+- Never start one with `run_in_background`. Never end a turn to wait for one.
+- The review and fix-check subagents run none. Their prompts say so, because a subagent's run has no limit and this session waits on the subagent.
+- Exit code 124 means the run hit the limit. Exit code 137 means it hit the limit, did not exit on the first signal and was killed 10 seconds later. Treat either as a failed check. Read the output for the test it names. If it names none, suspect the tests this round added or changed.
+- Change something before running a command that hit the limit again. The same command hits it again.
+
+On #547, a new test faked `setTimeout` and awaited a promise that never resolves. The Workers test runner died in the first seconds and `vitest` never exited. The session ran the same command again in the background and waited 25 minutes on it.
 
 ## Each round
 
@@ -53,7 +66,8 @@ Each round starts by noting the time with `date -u +%Y-%m-%dT%H:%M:%S`. The roun
 Spawn a `general-purpose` subagent and wait for it. Don't pass it this session's reasoning, or the findings that earlier rounds fixed or dropped. It starts from the code. Note its agent id from the spawn result. When it finishes, note its duration: `duration_ms` in the `<usage>` block of its completion notification. The round record needs both. Its prompt says:
 
 - Load the `pr-review` skill and follow its protocol in full.
-- For protocol step 3 in the first round of this run, list the frontend files in the branch's diff with `git diff --name-only <base>...HEAD -- src/ tailwind.config.js`, where `<base>` is the base ref. Run it from the repo root. If it lists none, skip step 3. Otherwise check the dev server with `curl -s -o /dev/null -w '%{http_code}' http://localhost:1420`. If it answers, run ux-review as step 3 says. If it doesn't answer, skip step 3. Never start the dev server. In every later round, skip step 3: ux-review runs once per loop.
+- For protocol step 3 in the first round of this run, list the frontend files in the branch's diff with `git diff --name-only <base>...HEAD -- src/ tailwind.config.js`, where `<base>` is the base ref. Run it from the repo root. If it lists none, skip step 3. Otherwise make step 3's own checks before any run. They decide whether a run is called for, whether it takes `--page`, and whether a surface with no capture gets a finding. Report that finding whether or not a run happens. If they call for no run, don't run ux-review. If they call for a run, check the dev server first with `curl -s -o /dev/null -w '%{http_code}' http://localhost:1420`. If it answers, run ux-review as step 3 says. If it doesn't answer, make no run. Never start the dev server. In every later round, skip step 3: ux-review runs once per loop.
+- Don't run the check block in `CONTRIBUTING.md` that the PR hygiene check names, or any other lint, type-check or test run. This session runs those checks under a time limit and reports their failures.
 - The PR number, title and body, or the branch name. The base ref.
 - The SHAs and subjects of the branch's `address the <ordinal> fit review` commits. These are the fix commits that protocol step 2 reads first.
 - The settled list, as decisions the user has made. Don't raise them again.
@@ -69,7 +83,7 @@ Each finding in the output has:
 - `decision: yes` or `decision: no`. A finding is a decision when its fix picks between user-visible behaviors, replaces or deletes a working mechanism, or changes the rendering approach. A finding whose fix matches an existing pattern, or follows a `CLAUDE.md` rule, is not. Extracting copies into one helper under rule 6 is not a decision.
 - Full sentences: the problem, the evidence, then what to do.
 
-The output ends with the page keys ux-review ran and the surfaces each run captured. If ux-review was skipped, it ends with "ux-review skipped: no frontend files in the diff", "ux-review skipped: dev server not running" or "ux-review skipped: ran in the first round". If a run exited non-zero, it ends with "ux-review failed:", the page key and the error.
+The output ends with the page keys ux-review ran and the surfaces each run captured. If ux-review was skipped, it ends with "ux-review skipped: no frontend files in the diff", "ux-review skipped: no rendered change in the diff", "ux-review skipped: no capture shows the changed surface", "ux-review skipped: dev server not running" or "ux-review skipped: ran in the first round". If a run exited non-zero, it ends with "ux-review failed:", the page key and the error.
 
 ### 2. Triage
 
@@ -84,6 +98,7 @@ Fix each finding that is not soft and does not have origin `main`. That includes
 - Grep for siblings of the changed pattern: other call sites, other writers and readers of the same field, other copies of the idiom. This is `pr-review` step 2, run at fix time.
 - If the fix changes a behavior or a claim, grep for the old claim in code comments (the handler's header comment first), in `docs/api-reference.md` (the endpoint's entry and the rate-limit table), in `docs/tournament-rules.md`, and in the design docs under `docs/`.
 - Check every case the changed rule covers, beyond the one the finding names. On #457, the sixth round hid a cancelled pick by treating every void pick as no pick. A forfeit is void too, so the fix also hid picks on forfeited matches.
+- If the fix adds or changes a test, run that test file alone before the next finding: `(cd cloud && timeout -k 10 60 npx vitest run <file>)`. See [Time limits](#time-limits).
 
 ### 4. Fix check
 
@@ -94,7 +109,7 @@ Spawn a second `general-purpose` subagent and wait for it. Note its agent id and
 - Review only the uncommitted changes: `git diff`, plus untracked files from `git status --porcelain`.
 - Which finding each change addresses.
 - For each change, look for siblings left unchanged, docs and comments that still state the old behavior, and other cases of the same rule that the change breaks.
-- Read only. No ux-review.
+- Read only. No ux-review. No lint, type-check or test runs.
 - The output format from step 1.
 
 Verify its findings and fix them in this round, with the same triage rules. Don't run the fix check twice in one round. No review covers these fixes, because the loop stops after this round.
@@ -108,6 +123,7 @@ Run the checks from setup step 5. Fix any failure that is not in the baseline. I
 - Stage the changed files by name. Never `git add -A` or `git add .`.
 - The subject follows the branch's existing commit subjects, with `address the <ordinal> fit review`. For example, `fix(predictions): address the seventh fit review`.
 - The body has one paragraph per finding or group of related findings. Each says what was wrong and what changed. `git show -s 0ca5e036` is an example.
+- If the round deleted a test, the body names it and says why.
 - Follow the commit rules in `CLAUDE.md`. No trailers. Never `--no-verify`.
 
 ### 7. Next round
@@ -131,7 +147,9 @@ Write the body to a file outside the repository and post it with `gh pr comment 
 - Fixed, by origin: <n> pr, <n> fix.
 - Left: <n> soft, <n> main.
 - Decisions: none. Or: each decision finding and the user's answer.
-- ux-review: ran, skipped or failed.
+- Tests removed: none. Or: each test the round deleted, by file and name, and why.
+- ux-review: ran, skipped with the reason, or failed.
+- Baseline checks: all passed. Or: each check that failed on the starting commit, by name.
 - Usage: review <calls> calls, <weighted> weighted tokens, <minutes> min. Fix check: <calls> calls, <weighted> weighted tokens, <minutes> min, or not run. This session: <calls> calls, <weighted> weighted tokens. Round: <weighted> weighted tokens.
 - Loop: continues. Or: stopped, with the reason.
 
@@ -171,5 +189,5 @@ Post the [round record](#round-record) for the round that ended the loop, unless
 - Every finding left during the run, from the left list and the last round, as a worklist: soft findings, comment-only and PR-body findings, and findings with origin `main`. Each item has `file:line`, the problem and the suggested fix.
 - The dropped findings, and why each was dropped.
 - Baseline check failures, by name.
-- Whether ux-review ran, was skipped or failed in each round.
+- Whether ux-review ran, was skipped and why, or failed in each round.
 - The link to each round's comment, or that none was posted and why.

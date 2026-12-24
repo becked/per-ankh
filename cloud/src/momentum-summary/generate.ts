@@ -35,6 +35,7 @@ import {
 	type AiUsage,
 	type MeteredResult,
 } from "../ai-usage";
+import { DeadlineError, withDeadline } from "../deadline";
 import { MOMENTUM_MODEL_VERSION } from "../generated/momentum";
 import { logError, logEvent } from "../log";
 import {
@@ -61,23 +62,6 @@ import {
 
 export interface MomentumSummaryEnv extends AiLedgerEnv {
 	SESSIONS_KV: KVNamespace;
-}
-
-class DeadlineError extends Error {
-	constructor() {
-		super(`no reply within ${SUMMARY_CALL_DEADLINE_MS} ms`);
-		this.name = "DeadlineError";
-	}
-}
-
-function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
-	let timer: ReturnType<typeof setTimeout> | null = null;
-	const deadline = new Promise<never>((_, reject) => {
-		timer = setTimeout(() => reject(new DeadlineError()), ms);
-	});
-	return Promise.race([work, deadline]).finally(() => {
-		if (timer != null) clearTimeout(timer);
-	});
 }
 
 export interface SummaryGame {
@@ -142,7 +126,13 @@ async function attempt(
 	try {
 		metered = await runMetered(
 			env,
-			{ feature: "momentum_summary", userId, ip: null, reserved },
+			{
+				feature: "momentum_summary",
+				userId,
+				ip: null,
+				source: null,
+				reserved,
+			},
 			async (ai) => {
 				const outcome = await withDeadline(
 					writeSummary(input, {

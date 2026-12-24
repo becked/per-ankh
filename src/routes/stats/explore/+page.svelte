@@ -27,6 +27,7 @@
 	import Panel from "$lib/ui/Panel.svelte";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import AskQuestion from "$lib/query/AskQuestion.svelte";
+	import { NO_ROWS_MESSAGE } from "$lib/query/copy";
 	import { describeDraft } from "$lib/query/describe";
 	import QueryBuilder from "$lib/query/QueryBuilder.svelte";
 	import QueryResults from "$lib/query/QueryResults.svelte";
@@ -116,7 +117,7 @@
 									<p
 										class="flex-1 text-center text-sm italic text-tan opacity-60"
 									>
-										No games match this question.
+										{NO_ROWS_MESSAGE}
 									</p>
 								</div>
 							{/if}
