@@ -1,7 +1,7 @@
 <script lang="ts" generics="R extends string">
 	// The report form a viewer fills in on someone else's content: a question,
 	// one radio row per reason, the error line, and Send / Cancel. The
-	// screenshot lightbox and the guide page both render it. The caller owns
+	// screenshot lightbox and the article page both render it. The caller owns
 	// the state and the request, because each sends to its own endpoint and
 	// answers a lapsed session its own way.
 	//

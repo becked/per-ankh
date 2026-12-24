@@ -118,7 +118,7 @@ export async function makeSiteAdmin(opts?: {
 	});
 }
 
-// Accept the screenshot and guide terms, which every upload and publish
+// Accept the screenshot and article terms, which every upload and publish
 // requires (cloud/src/terms.ts).
 export async function acceptTerms(user: TestUser): Promise<void> {
 	await expectOk(

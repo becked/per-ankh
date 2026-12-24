@@ -6,7 +6,7 @@ import {
 	spendUsd,
 	type UsageRow,
 } from "./ai-usage";
-import { buildGuideClefRequest } from "./guides/clef";
+import { buildArticleClefRequest } from "./articles/clef";
 import { RESERVED_QUESTION_USAGE } from "./query/ask-usage";
 import { buildClefRequest, clefReservedInputTokens } from "./screenshots/clef";
 import { sourceFiles } from "./source-files";
@@ -65,8 +65,8 @@ describe("spendUsd", () => {
 	const rows = [
 		row("ask", 1_000_000),
 		row("screenshot", 1_000_000),
-		row("guide_image", 1_000_000),
-		row("guide_text", 1_000_000),
+		row("article_image", 1_000_000),
+		row("article_text", 1_000_000),
 	];
 
 	it("sums every feature at its own model's price", () => {
@@ -101,8 +101,8 @@ describe("dailyCeilingFeatures", () => {
 		expect(dailyCeilingFeatures("ask")).toEqual(["ask"]);
 		expect(CLASSIFIER_FEATURES).toEqual([
 			"screenshot",
-			"guide_image",
-			"guide_text",
+			"article_image",
+			"article_text",
 		]);
 		expect(dailyCeilingFeatures("momentum_summary")).toEqual([
 			"momentum_summary",
@@ -121,14 +121,14 @@ describe("clefReservedInputTokens", () => {
 		);
 	});
 
-	it("grows with the guide's text, a token per byte", () => {
-		const empty = clefReservedInputTokens(buildGuideClefRequest(""));
+	it("grows with the article's text, a token per byte", () => {
+		const empty = clefReservedInputTokens(buildArticleClefRequest(""));
 		expect(
-			clefReservedInputTokens(buildGuideClefRequest("a".repeat(500))),
+			clefReservedInputTokens(buildArticleClefRequest("a".repeat(500))),
 		).toBe(empty + 500);
 		// Three UTF-8 bytes per character, where the string's length says one.
 		expect(
-			clefReservedInputTokens(buildGuideClefRequest("石".repeat(500))),
+			clefReservedInputTokens(buildArticleClefRequest("石".repeat(500))),
 		).toBe(empty + 1500);
 	});
 });

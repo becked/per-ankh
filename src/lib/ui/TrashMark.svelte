@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The delete glyph, a trash can. One path for CopyMark's reason: the game
-	// page's Delete (GameActions) drew it inline, and the guide page's Take
+	// page's Delete (GameActions) drew it inline, and the article page's Take
 	// down needed the same picture.
 	//
 	// Sized by the caller (`class`), coloured by `currentColor`, and decorative:

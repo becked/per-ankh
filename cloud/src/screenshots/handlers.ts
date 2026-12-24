@@ -206,14 +206,14 @@ const MAX_PIXELS = Math.floor(CLEF_MAX_DECODED_BYTES / 4);
 
 // One upload's image, read once, measured from its own container, and
 // classified. Shared by every image upload that stores the same variant
-// behind the same request and the same bands, such as the guide image upload
-// (guides/handlers.ts).
+// behind the same request and the same bands, such as the article image upload
+// (articles/handlers.ts).
 //
 // `charge` is the caller's too: which feature the call is charged to in the AI
 // ledger, and whose account made it.
 //
 // The long-edge floor is the caller's. A screenshot passes MIN_LONG_EDGE
-// because the strip tile and the thumbnail upscale whatever is stored. A guide
+// because the strip tile and the thumbnail upscale whatever is stored. An article
 // image passes null because the article renders it at its own size.
 //
 // The bytes are read once. Everything downstream — the dimensions, the
@@ -234,7 +234,7 @@ export interface ScreenedImage {
 export async function screenImagePart(
 	env: AiLedgerEnv,
 	charge: {
-		feature: Extract<AiFeature, "screenshot" | "guide_image">;
+		feature: Extract<AiFeature, "screenshot" | "article_image">;
 		userId: string;
 	},
 	imagePart: unknown,

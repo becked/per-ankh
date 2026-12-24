@@ -6,7 +6,7 @@
 	//
 	// z-[92]/[93] is one step above the confirm dialog (z-[90]/[91]), which is
 	// above the page's popovers and the screenshot upload modal (z-[80]). A 401
-	// handler can open this over either one. GuideEditor's autosave timer keeps
+	// handler can open this over either one. ArticleEditor's autosave timer keeps
 	// running while its delete confirm is open, so an autosave 401 opens this
 	// dialog on top of that one. bits-ui gives Escape, outside clicks and focus
 	// to the dialog opened last, and this layer puts that dialog on top.

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { HEALTH_WINDOW_HOURS } from "./admin-health";
 import {
 	KEEP_FOREVER,
-	GUIDE_PUBLISHES_RETENTION,
+	ARTICLE_PUBLISHES_RETENTION,
 	AI_USAGE_RETENTION,
 	RETENTION_BUCKETS,
 	SECURITY_EVENTS_RETENTION,
@@ -101,8 +101,8 @@ describe("retention windows", () => {
 		);
 	});
 
-	it("guide_publishes keeps the 30 days the new-guide cap reads", () => {
-		expect(GUIDE_PUBLISHES_RETENTION).toMatch(WINDOW_SHAPE);
-		expect(windowInHours(GUIDE_PUBLISHES_RETENTION)).toBeGreaterThan(30 * 24);
+	it("article_publishes keeps the 30 days the new-article cap reads", () => {
+		expect(ARTICLE_PUBLISHES_RETENTION).toMatch(WINDOW_SHAPE);
+		expect(windowInHours(ARTICLE_PUBLISHES_RETENTION)).toBeGreaterThan(30 * 24);
 	});
 });

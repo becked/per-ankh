@@ -1,5 +1,5 @@
 // The statistics both Clef threshold evals set their thresholds with (npm run
-// eval:screenshots and npm run eval:guides).
+// eval:screenshots and npm run eval:articles).
 //
 // A threshold sits at the extreme a legitimate class reached, moved by a
 // margin. Each eval decides which extreme and which direction; the arithmetic

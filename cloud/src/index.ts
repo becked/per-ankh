@@ -11,8 +11,8 @@
 // Besides `fetch`, the Worker exports a `scheduled` handler running four
 // jobs, dispatched by cron pattern (crons in wrangler.toml): the nightly
 // events-retention sweep (policy in retention.ts) followed by the
-// opponent-recommendation rebuild (ratings/rebuild.ts) and the guide image
-// sweep (guides/sweep.ts), the public /stats
+// opponent-recommendation rebuild (ratings/rebuild.ts) and the article image
+// sweep (articles/sweep.ts), the public /stats
 // bundle precompute, one pattern per slice, and the hourly warm that rebuilds
 // any missing unfaceted /stats bundle (both in stats/precompute.ts).
 
@@ -38,7 +38,7 @@ import {
 import {
 	RETENTION_CRON,
 	sweepEvents,
-	sweepGuidePublishes,
+	sweepArticlePublishes,
 	sweepAiUsage,
 	sweepSecurityEvents,
 } from "./retention";
@@ -69,7 +69,7 @@ import {
 	handleGameUpload,
 } from "./games";
 import type { GamesEnv } from "./games";
-import { handleGameCard, handleGuideCard } from "./og-card/handler";
+import { handleGameCard, handleArticleCard } from "./og-card/handler";
 import { handleGameMapPicture } from "./map-picture/handler";
 import { handleMomentumSummaryStatus } from "./momentum-summary/handler";
 import { handleUserAchievements } from "./achievements";
@@ -98,26 +98,27 @@ import {
 import type { ScreenshotsEnv } from "./screenshots/handlers";
 import type { ScreenshotModerationEnv } from "./screenshots/moderation";
 import {
-	handleCreateGuide,
-	handleDeleteGuide,
-	handleExportGuide,
-	handleGetOwnGuide,
-	handleGuideImageUpload,
-	handleHomeGuides,
-	handleMyGuides,
-	handlePublicGuide,
-	handlePublishGuide,
-	handleSaveGuide,
-	handleUserGuides,
-} from "./guides/handlers";
-import type { GuidesEnv } from "./guides/handlers";
+	handleCreateArticle,
+	handleDeleteArticle,
+	handleExportArticle,
+	handleGetOwnArticle,
+	handleArticleImageUpload,
+	handleHomeArticles,
+	handleMyArticles,
+	handlePublicArticle,
+	handlePublishArticle,
+	handleSaveArticle,
+	handleUserArticles,
+} from "./articles/handlers";
+import type { ArticlesEnv } from "./articles/handlers";
 import {
-	handleAdminListGuides,
-	handleGuideModerate,
-	handleGuideReport,
-} from "./guides/moderation";
-import type { GuideModerationEnv } from "./guides/moderation";
-import { sweepGuideImages } from "./guides/sweep";
+	handleAdminListArticles,
+	handleArticleModerate,
+	handleArticleReport,
+} from "./articles/moderation";
+import type { ArticleModerationEnv } from "./articles/moderation";
+import { serveLegacyArticlePaths } from "./articles/legacy-paths";
+import { sweepArticleImages } from "./articles/sweep";
 import { handleAcceptTerms } from "./terms";
 import { handleCollectionCreate, handleCollectionsList } from "./collections";
 import type { CollectionsEnv } from "./collections";
@@ -261,8 +262,8 @@ interface Env
 		FeaturedVideosEnv,
 		ScreenshotsEnv,
 		ScreenshotModerationEnv,
-		GuidesEnv,
-		GuideModerationEnv,
+		ArticlesEnv,
+		ArticleModerationEnv,
 		GlobalStatsEnv,
 		QueryAskEnv,
 		DiscordInteractionsEnv,
@@ -725,23 +726,23 @@ const ROUTES: RouteSpec[] = [
 		handler: (r, e, m) => handleScreenshotReport(m![1], m![2], r, e),
 	},
 
-	// User guides (cloud/src/guides/). The author's draft, autosave, publish,
-	// delete, image upload and export, nested under the guide; two of the
+	// User articles (cloud/src/articles/). The author's draft, autosave, publish,
+	// delete, image upload and export, nested under the article; two of the
 	// three public reads, which are viewer-independent and shared-cacheable;
 	// the link-preview image; and the viewer's report. The third public read,
-	// one author's guides, sits with the profile reads under
-	// /v1/users/:user_id. The admin end is under /v1/admin/guides.
+	// one author's articles, sits with the profile reads under
+	// /v1/users/:user_id. The admin end is under /v1/admin/articles.
 	{
 		method: "POST",
-		match: { kind: "path", path: "/v1/guides" },
-		route: "POST /v1/guides",
-		handler: (r, e) => handleCreateGuide(r, e),
+		match: { kind: "path", path: "/v1/articles" },
+		route: "POST /v1/articles",
+		handler: (r, e) => handleCreateArticle(r, e),
 	},
 	{
 		method: "GET",
-		match: { kind: "path", path: "/v1/guides" },
-		route: "GET /v1/guides",
-		handler: (r, e) => handleHomeGuides(r, e),
+		match: { kind: "path", path: "/v1/articles" },
+		route: "GET /v1/articles",
+		handler: (r, e) => handleHomeArticles(r, e),
 		// The home panel. Reads no session, so every caller gets one body.
 		sharedCache: true,
 	},
@@ -749,26 +750,26 @@ const ROUTES: RouteSpec[] = [
 		method: "GET",
 		match: {
 			kind: "regex",
-			regex: /^\/v1\/guides\/by-slug\/([a-z0-9][a-z0-9-]{0,79})$/,
+			regex: /^\/v1\/articles\/by-slug\/([a-z0-9][a-z0-9-]{0,79})$/,
 		},
-		route: "GET /v1/guides/by-slug/:slug",
-		handler: (r, e, m) => handlePublicGuide(m![1], r, e),
-		// The guide page. A published guide is the same document for every
+		route: "GET /v1/articles/by-slug/:slug",
+		handler: (r, e, m) => handlePublicArticle(m![1], r, e),
+		// The article page. A published article is the same document for every
 		// reader. The session is read only to answer the author uncached, and
 		// `Vary: Cookie` keeps that answer out of the shared key.
 		sharedCache: true,
 	},
 	{
-		// The guide's link-preview image, the game card's route for a guide
+		// The article's link-preview image, the game card's route for an article
 		// (og-card/handler.ts): `?v=<published_at>&c=<renderer version>`, a
 		// day-long entry, and a redirect for every other pair.
 		method: "GET",
 		match: {
 			kind: "regex",
-			regex: /^\/v1\/guides\/([A-Za-z0-9_-]{21})\/card\.png$/,
+			regex: /^\/v1\/articles\/([A-Za-z0-9_-]{21})\/card\.png$/,
 		},
-		route: "GET /v1/guides/:id/card.png",
-		handler: (r, e, m) => handleGuideCard(m![1], r, e),
+		route: "GET /v1/articles/:id/card.png",
+		handler: (r, e, m) => handleArticleCard(m![1], r, e),
 		// Not staleTolerant, unlike the game card: its one SHARE_DB query
 		// would be the session's first, which `first-primary` runs on the
 		// primary anyway (d1.ts), so the flag would move nothing.
@@ -780,57 +781,57 @@ const ROUTES: RouteSpec[] = [
 	},
 	{
 		method: "GET",
-		match: { kind: "regex", regex: /^\/v1\/guides\/([A-Za-z0-9_-]{21})$/ },
-		route: "GET /v1/guides/:id",
-		handler: (r, e, m) => handleGetOwnGuide(m![1], r, e),
+		match: { kind: "regex", regex: /^\/v1\/articles\/([A-Za-z0-9_-]{21})$/ },
+		route: "GET /v1/articles/:id",
+		handler: (r, e, m) => handleGetOwnArticle(m![1], r, e),
 	},
 	{
 		method: "PATCH",
-		match: { kind: "regex", regex: /^\/v1\/guides\/([A-Za-z0-9_-]{21})$/ },
-		route: "PATCH /v1/guides/:id",
-		handler: (r, e, m) => handleSaveGuide(m![1], r, e),
+		match: { kind: "regex", regex: /^\/v1\/articles\/([A-Za-z0-9_-]{21})$/ },
+		route: "PATCH /v1/articles/:id",
+		handler: (r, e, m) => handleSaveArticle(m![1], r, e),
 	},
 	{
 		method: "DELETE",
-		match: { kind: "regex", regex: /^\/v1\/guides\/([A-Za-z0-9_-]{21})$/ },
-		route: "DELETE /v1/guides/:id",
-		handler: (r, e, m) => handleDeleteGuide(m![1], r, e),
+		match: { kind: "regex", regex: /^\/v1\/articles\/([A-Za-z0-9_-]{21})$/ },
+		route: "DELETE /v1/articles/:id",
+		handler: (r, e, m) => handleDeleteArticle(m![1], r, e),
 	},
 	{
 		method: "POST",
 		match: {
 			kind: "regex",
-			regex: /^\/v1\/guides\/([A-Za-z0-9_-]{21})\/publish$/,
+			regex: /^\/v1\/articles\/([A-Za-z0-9_-]{21})\/publish$/,
 		},
-		route: "POST /v1/guides/:id/publish",
-		handler: (r, e, m) => handlePublishGuide(m![1], r, e),
+		route: "POST /v1/articles/:id/publish",
+		handler: (r, e, m) => handlePublishArticle(m![1], r, e),
 	},
 	{
 		method: "POST",
 		match: {
 			kind: "regex",
-			regex: /^\/v1\/guides\/([A-Za-z0-9_-]{21})\/images$/,
+			regex: /^\/v1\/articles\/([A-Za-z0-9_-]{21})\/images$/,
 		},
-		route: "POST /v1/guides/:id/images",
-		handler: (r, e, m) => handleGuideImageUpload(m![1], r, e),
+		route: "POST /v1/articles/:id/images",
+		handler: (r, e, m) => handleArticleImageUpload(m![1], r, e),
 	},
 	{
 		method: "GET",
 		match: {
 			kind: "regex",
-			regex: /^\/v1\/guides\/([A-Za-z0-9_-]{21})\/export$/,
+			regex: /^\/v1\/articles\/([A-Za-z0-9_-]{21})\/export$/,
 		},
-		route: "GET /v1/guides/:id/export",
-		handler: (r, e, m) => handleExportGuide(m![1], r, e),
+		route: "GET /v1/articles/:id/export",
+		handler: (r, e, m) => handleExportArticle(m![1], r, e),
 	},
 	{
 		method: "POST",
 		match: {
 			kind: "regex",
-			regex: /^\/v1\/guides\/([A-Za-z0-9_-]{21})\/report$/,
+			regex: /^\/v1\/articles\/([A-Za-z0-9_-]{21})\/report$/,
 		},
-		route: "POST /v1/guides/:id/report",
-		handler: (r, e, m) => handleGuideReport(m![1], r, e),
+		route: "POST /v1/articles/:id/report",
+		handler: (r, e, m) => handleArticleReport(m![1], r, e),
 	},
 
 	// Local-only image server. In production no Worker is in the image path at
@@ -940,22 +941,22 @@ const ROUTES: RouteSpec[] = [
 		handler: (r, e, m) => handleScreenshotModerate(m![1], r, e),
 	},
 
-	// Site-admin: the guide report queue and the decisions taken on it. Same
+	// Site-admin: the article report queue and the decisions taken on it. Same
 	// gate as the screenshot queue — 404 to everyone else.
 	{
 		method: "GET",
-		match: { kind: "path", path: "/v1/admin/guides" },
-		route: "GET /v1/admin/guides",
-		handler: (r, e) => handleAdminListGuides(r, e),
+		match: { kind: "path", path: "/v1/admin/articles" },
+		route: "GET /v1/admin/articles",
+		handler: (r, e) => handleAdminListArticles(r, e),
 	},
 	{
 		method: "POST",
 		match: {
 			kind: "regex",
-			regex: /^\/v1\/admin\/guides\/([A-Za-z0-9_-]{21})\/moderate$/,
+			regex: /^\/v1\/admin\/articles\/([A-Za-z0-9_-]{21})\/moderate$/,
 		},
-		route: "POST /v1/admin/guides/:id/moderate",
-		handler: (r, e, m) => handleGuideModerate(m![1], r, e),
+		route: "POST /v1/admin/articles/:id/moderate",
+		handler: (r, e, m) => handleArticleModerate(m![1], r, e),
 	},
 
 	// Site-admin: run the opponent-recommendation rebuild now instead of
@@ -1022,7 +1023,7 @@ const ROUTES: RouteSpec[] = [
 		handler: (r, e) => handleReleaseSlug(r, e),
 	},
 
-	// The rules acceptance screenshot uploads and guide publishing require
+	// The rules acceptance screenshot uploads and article publishing require
 	// (cloud/src/terms.ts). An agreement to a text rather than a preference,
 	// so it is its own route and not a field on POST /v1/auth/settings.
 	{
@@ -1031,12 +1032,12 @@ const ROUTES: RouteSpec[] = [
 		route: "POST /v1/users/me/terms",
 		handler: (r, e) => handleAcceptTerms(r, e),
 	},
-	// The signed-in author's guides, drafts included (guides/handlers.ts).
+	// The signed-in author's articles, drafts included (articles/handlers.ts).
 	{
 		method: "GET",
-		match: { kind: "path", path: "/v1/users/me/guides" },
-		route: "GET /v1/users/me/guides",
-		handler: (r, e) => handleMyGuides(r, e),
+		match: { kind: "path", path: "/v1/users/me/articles" },
+		route: "GET /v1/users/me/articles",
+		handler: (r, e) => handleMyArticles(r, e),
 	},
 
 	// CSP violation reports — unauthenticated; the browser POSTs here
@@ -1633,19 +1634,19 @@ const ROUTES: RouteSpec[] = [
 		route: "GET /v1/users/:user_id/screenshots",
 		handler: (r, e, m) => handleUserScreenshots(m![1], r, e),
 	},
-	// One author's published guides — the profile "Guides" tab's lazy payload
-	// for a visitor (guides/handlers.ts). The author's own tab reads
-	// /v1/users/me/guides, registered further down, which the 21-char user_id
+	// One author's published articles — the profile "Articles" tab's lazy payload
+	// for a visitor (articles/handlers.ts). The author's own tab reads
+	// /v1/users/me/articles, registered further down, which the 21-char user_id
 	// can't collide with.
 	{
 		method: "GET",
 		match: {
 			kind: "regex",
-			regex: /^\/v1\/users\/([A-Za-z0-9_-]{21})\/guides$/,
+			regex: /^\/v1\/users\/([A-Za-z0-9_-]{21})\/articles$/,
 		},
-		route: "GET /v1/users/:user_id/guides",
-		handler: (r, e, m) => handleUserGuides(m![1], r, e),
-		// Reads no session: a published guide list is the same for every
+		route: "GET /v1/users/:user_id/articles",
+		handler: (r, e, m) => handleUserArticles(m![1], r, e),
+		// Reads no session: a published article list is the same for every
 		// reader.
 		sharedCache: true,
 	},
@@ -2115,7 +2116,9 @@ export default {
 					const headers = cloudCorsHeaders(env, request);
 					response = new Response(null, { status: 204, headers });
 				} else {
-					response = await dispatch(req, env, ctx);
+					response = await serveLegacyArticlePaths(req, (r) =>
+						dispatch(r, env, ctx),
+					);
 				}
 			} catch (err) {
 				// Top-level safety net. Any uncaught throw becomes a 500 with
@@ -2291,13 +2294,13 @@ export default {
 			// Safety-floor age-out for the Skiff drain table (separate DB).
 			const securityDeleted = await sweepSecurityEvents(env.SECURITY_DB);
 			const aiUsageDeleted = await sweepAiUsage(env.SHARE_DB);
-			const guidePublishesDeleted = await sweepGuidePublishes(env.SHARE_DB);
+			const articlePublishesDeleted = await sweepArticlePublishes(env.SHARE_DB);
 			logEvent("info", "retention_sweep_completed", {
 				deleted: result.deleted,
 				unknown_types: result.unknownTypes,
 				security_events_deleted: securityDeleted,
 				ai_usage_deleted: aiUsageDeleted,
-				guide_publishes_deleted: guidePublishesDeleted,
+				article_publishes_deleted: articlePublishesDeleted,
 			});
 		} catch (err) {
 			logError("retention_sweep_failed", err);
@@ -2325,14 +2328,14 @@ export default {
 			throw err;
 		}
 
-		// Delete guide images no document references (guides/sweep.ts). Last,
+		// Delete article images no document references (articles/sweep.ts). Last,
 		// so a failing sweep cannot cost the site its retention pass or its
 		// ratings, and rethrown for the same reason those are.
 		try {
-			const swept = await sweepGuideImages(env);
-			logEvent("info", "guide_image_sweep_completed", { deleted: swept });
+			const swept = await sweepArticleImages(env);
+			logEvent("info", "article_image_sweep_completed", { deleted: swept });
 		} catch (err) {
-			logError("guide_image_sweep_failed", err);
+			logError("article_image_sweep_failed", err);
 			throw err;
 		}
 	},

@@ -28,7 +28,7 @@ import { earnedRowsSql } from "./achievements";
 import { buildAvatarUrl } from "./auth";
 import { countEventsSince } from "./games";
 import { buildUserScopeWhere, noChallengeRunsSql } from "./games-scope";
-import { PUBLISHED_WHERE } from "./guides/handlers";
+import { PUBLISHED_WHERE } from "./articles/handlers";
 import { displayNameSql } from "./identity";
 import { logError } from "./log";
 import { UserSearchQuerySchema } from "./schemas/tournament";
@@ -475,7 +475,7 @@ async function buildUserProfile(
 		channelsRes,
 		participationRow,
 		screenshotsRow,
-		guidesRow,
+		articlesRow,
 		achievementsRow,
 	] = await Promise.all([
 		env.SHARE_DB.prepare(
@@ -579,21 +579,21 @@ async function buildUserProfile(
 		)
 			.bind(userId, session?.data.user_id ?? null)
 			.first<{ has_screenshots: number }>(),
-		// Does this user have a published guide — the Guides tab's trigger for
+		// Does this user have a published article — the Articles tab's trigger for
 		// a visitor. The owner gets the tab whatever this says, because it is
-		// where they start a guide (profile-load.ts), so unlike
+		// where they start an article (profile-load.ts), so unlike
 		// has_screenshots it does not vary by viewer: PUBLISHED_WHERE is the
-		// rule GET /v1/users/:id/guides applies, shared so the flag can't
-		// disagree with that payload. Index-backed on idx_guides_user (0059),
+		// rule GET /v1/users/:id/articles applies, shared so the flag can't
+		// disagree with that payload. Index-backed on idx_articles_user (0070),
 		// and an EXISTS for the screenshot flag's reason.
 		env.SHARE_DB.prepare(
 			`SELECT EXISTS (
-			          SELECT 1 FROM guides g
+			          SELECT 1 FROM articles g
 			          WHERE g.user_id = ? AND ${PUBLISHED_WHERE}
-			        ) AS has_guides`,
+			        ) AS has_articles`,
 		)
 			.bind(userId)
-			.first<{ has_guides: number }>(),
+			.first<{ has_articles: number }>(),
 		// Has this user earned an achievement in a game THIS VIEWER can see —
 		// the Achievements tab's trigger, with the rows themselves loading
 		// lazily via GET /v1/users/:id/achievements when the tab opens. That
@@ -639,7 +639,11 @@ async function buildUserProfile(
 		channels: channelsRes.results ?? [],
 		tournament_participant: (participationRow?.participates ?? 0) === 1,
 		has_screenshots: (screenshotsRow?.has_screenshots ?? 0) === 1,
-		has_guides: (guidesRow?.has_guides ?? 0) === 1,
+		has_articles: (articlesRow?.has_articles ?? 0) === 1,
+		// The same flag under its old name, for the frontend build that reads it.
+		// Goes with articles/legacy-paths.ts, which cannot rename it: this path
+		// has no `guides` in it.
+		has_guides: (articlesRow?.has_articles ?? 0) === 1,
 		has_achievements: (achievementsRow?.has_achievements ?? 0) === 1,
 	};
 }

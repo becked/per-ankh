@@ -11,7 +11,7 @@
 import {
 	escapeLineStart,
 	INLINE_SPECIAL,
-} from "../../../src/lib/guides/markdown";
+} from "../../../src/lib/articles/markdown";
 import {
 	NO_ROWS_MESSAGE,
 	NOT_RECORDED_LABEL,
@@ -112,8 +112,8 @@ export function textMessage(
 
 // Text from a question, a save or the model, with the characters Discord
 // reads as formatting, a masked link, a spoiler or a `<@id>` mention escaped.
-// The inline set and the line-start markers are the ones the guide export
-// escapes for CommonMark (src/lib/guides/markdown.ts). A bare URL still
+// The inline set and the line-start markers are the ones the article export
+// escapes for CommonMark (src/lib/articles/markdown.ts). A bare URL still
 // becomes a link, and `@everyone` is stopped by allowed_mentions, not here.
 // The model's text can span lines, so each line's start is escaped.
 export function escapeMarkdown(value: string): string {

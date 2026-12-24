@@ -1,9 +1,9 @@
 // The rules acceptance end to end (cloud/src/terms.ts): the accept endpoint,
-// the field on /v1/auth/me, and re-acceptance when the rules text changes.
+// the field on /v1/auth/me, and re-acceptance when the rules change.
 //
 // A rules change is simulated by backdating an acceptance to before
-// TERMS_EFFECTIVE_AT, which is what an acceptance of the previous text looks
-// like once the constant moves.
+// TERMS_EFFECTIVE_AT, which is what an acceptance of the previous rules
+// looks like once the constant moves.
 
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -25,7 +25,7 @@ function accept(user: TestUser): Promise<Response> {
 	});
 }
 
-// An acceptance of an earlier rules text: well before TERMS_EFFECTIVE_AT.
+// An acceptance of earlier rules: well before TERMS_EFFECTIVE_AT.
 async function backdateAcceptance(user: TestUser): Promise<void> {
 	await env.SHARE_DB.prepare(
 		"UPDATE users SET terms_accepted_at = '2020-01-01 00:00:00' WHERE user_id = ?",
@@ -50,7 +50,7 @@ describe("POST /v1/users/me/terms", () => {
 		expect(second.terms_accepted_at).toBe(first.terms_accepted_at);
 	});
 
-	it("replaces an acceptance of an earlier rules text", async () => {
+	it("replaces an acceptance of earlier rules", async () => {
 		const user = await makeUser();
 		await expectOk(await accept(user));
 		await backdateAcceptance(user);
@@ -99,7 +99,7 @@ describe("GET /v1/auth/me terms_accepted_at", () => {
 });
 
 describe("re-acceptance after a rules change", () => {
-	it("refuses a screenshot upload until the current text is accepted", async () => {
+	it("refuses a screenshot upload until the current rules are accepted", async () => {
 		// No AI stub: the refusal comes before the classifier, so a request
 		// that got past it would fail on the missing binding instead.
 		const user = await makeUser();

@@ -231,7 +231,7 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 	// of the anon_read budget. Same rule as every sibling loader, via
 	// rethrowRateLimit.
 	//
-	// The three video feeds, the curated screenshot strip and the guides panel
+	// The three video feeds, the curated screenshot strip and the articles panel
 	// are deliberately outside the read budgets and answer 200 by construction —
 	// each handler swallows its own upstream failures to an empty list — so
 	// there is no 429 for them to re-throw. The strip's read is the one screenshot read with no
@@ -254,7 +254,7 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 		tournamentVideos,
 		featuredVideos,
 		featuredScreenshots,
-		guides,
+		articles,
 		featured,
 		seasonBoard,
 		homeSummary,
@@ -268,7 +268,7 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 		cloudApi.getTournamentVideos({ fetch }).catch(() => []),
 		cloudApi.getFeaturedVideos({ fetch }).catch(() => []),
 		cloudApi.getFeaturedScreenshots({ fetch }).catch(() => []),
-		cloudApi.getHomeGuides({ fetch }).catch(() => []),
+		cloudApi.getHomeArticles({ fetch }).catch(() => []),
 		loadFeaturedTournament(fetch),
 		cloudApi
 			.getPlayerLeaderboard({ fetch, since: season.since, until: season.until })
@@ -302,7 +302,7 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 		// second cap to disagree with its LIMIT.
 		screenshots: featuredScreenshots,
 		// Featured first, then newest, ordered and capped by the Worker.
-		guides,
+		articles,
 		// Featured videos lead the strip; the rest follow newest-first. Capped
 		// after the promotion, so the strip still carries a full twelve.
 		videos: featuredFirst(featuredVideos, merged).slice(0, VIDEO_STRIP_SIZE),

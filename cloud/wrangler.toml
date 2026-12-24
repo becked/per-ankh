@@ -351,7 +351,7 @@ AD_HOC_QUERY_PER_HOUR = "300"
 # up, so no per-account limit bounds spend; these do.
 #
 # The monthly budget, in whole USD over the UTC calendar month, summed over
-# every feature: Explore ask, screenshot uploads, guide image uploads, guide
+# every feature: Explore ask, screenshot uploads, article image uploads, article
 # publishing and momentum summaries. One pool, so whichever feature spends it,
 # all five refuse until the month turns. The invoice runs from the 5th, so one
 # invoice can hold the end of one month's budget and the start of the next: at
@@ -364,8 +364,8 @@ AI_MONTHLY_BUDGET_USD = "10"
 # one day. Clef is $0.24 per M input tokens. The per-call costs below are
 # estimates, not measurements. An image call is ~$0.0004: the 1,024-token
 # image cap plus the request's ~2,800 bytes of text at about four bytes a
-# token (cloud/src/screenshots/clef.ts). So 50 cents is ~1,250 images. A guide
-# publish for a 30,000-character guide is ~$0.002: its request is ~33,000
+# token (cloud/src/screenshots/clef.ts). So 50 cents is ~1,250 images. An article
+# publish for a 30,000-character article is ~$0.002: its request is ~33,000
 # bytes of text at the same rate. So 50 cents is ~250 publishes.
 CLASSIFIER_DAILY_BUDGET_CENTS = "50"
 # Explore ask's daily ceiling, in whole cents over the UTC calendar day, summed
@@ -524,28 +524,28 @@ SCREENSHOT_VIEW_PER_HOUR = "600"
 # record and are KEEP_FOREVER (cloud/src/retention.ts), so a row per refused
 # attempt would accumulate in a list nothing prunes.
 PER_USER_SCREENSHOT_REPORTS_PER_HOUR = "20"
-# Guide caps (issue #401, cloud/src/guides/). Starting values, expected to
+# Article caps (issue #401, cloud/src/articles/). Starting values, expected to
 # change, which is why they are vars rather than code. The first two count
 # first publishes that landed, the third publishes of changes that landed. The
 # fourth counts every publish attempt that passes the caps, including the ones
 # the AI budget, a classifier error or the gate then refuses. It is what bounds
 # classifier spend on an author retrying refused text, the job
 # PER_USER_SCREENSHOTS_PER_HOUR does for images.
-NEW_GUIDES_PER_DAY = "1"
-NEW_GUIDES_PER_30_DAYS = "5"
-GUIDE_UPDATES_PER_DAY = "10"
-GUIDE_PUBLISH_ATTEMPTS_PER_HOUR = "20"
-# Guide image upload attempts that pass the terms, ownership and cap checks,
+NEW_ARTICLES_PER_DAY = "1"
+NEW_ARTICLES_PER_30_DAYS = "5"
+ARTICLE_UPDATES_PER_DAY = "10"
+ARTICLE_PUBLISH_ATTEMPTS_PER_HOUR = "20"
+# Article image upload attempts that pass the terms, ownership and cap checks,
 # per account per hour. Its own
 # counter rather than a share of PER_USER_SCREENSHOTS_PER_HOUR, because one
-# guide holds up to 20 images.
-PER_USER_GUIDE_IMAGES_PER_HOUR = "40"
-# Guide reports per account per hour, charged on success, for the reasons
+# article holds up to 20 images.
+PER_USER_ARTICLE_IMAGES_PER_HOUR = "40"
+# Article reports per account per hour, charged on success, for the reasons
 # PER_USER_SCREENSHOT_REPORTS_PER_HOUR gives.
-PER_USER_GUIDE_REPORTS_PER_HOUR = "20"
-# Guide exports (issue #447) per account per hour. Each reads every image the
-# guide references out of R2, up to 20.
-GUIDE_EXPORTS_PER_HOUR = "30"
+PER_USER_ARTICLE_REPORTS_PER_HOUR = "20"
+# Article exports (issue #447) per account per hour. Each reads every image the
+# article references out of R2, up to 20.
+ARTICLE_EXPORTS_PER_HOUR = "30"
 # Public base of the R2 custom domain in front of SCREENSHOT_BUCKET. The Worker
 # builds screenshot URLs from this plus the object key, so the host is config
 # and the key layout is code. Must stay in step with the hostnames in the
@@ -765,13 +765,13 @@ MOMENTUM_SUMMARY_VIEW_PER_HOUR = "600"
 PER_USER_SCREENSHOTS_PER_HOUR = "20"
 SCREENSHOT_VIEW_PER_HOUR = "600"
 PER_USER_SCREENSHOT_REPORTS_PER_HOUR = "20"
-NEW_GUIDES_PER_DAY = "1"
-NEW_GUIDES_PER_30_DAYS = "5"
-GUIDE_UPDATES_PER_DAY = "10"
-GUIDE_PUBLISH_ATTEMPTS_PER_HOUR = "20"
-PER_USER_GUIDE_IMAGES_PER_HOUR = "40"
-PER_USER_GUIDE_REPORTS_PER_HOUR = "20"
-GUIDE_EXPORTS_PER_HOUR = "30"
+NEW_ARTICLES_PER_DAY = "1"
+NEW_ARTICLES_PER_30_DAYS = "5"
+ARTICLE_UPDATES_PER_DAY = "10"
+ARTICLE_PUBLISH_ATTEMPTS_PER_HOUR = "20"
+PER_USER_ARTICLE_IMAGES_PER_HOUR = "40"
+PER_USER_ARTICLE_REPORTS_PER_HOUR = "20"
+ARTICLE_EXPORTS_PER_HOUR = "30"
 SCREENSHOT_BASE_URL = "https://img.staging.per-ankh.app"
 # Same zone as prod — img.staging.per-ankh.app is a hostname in per-ankh.app,
 # which is why one purge token covers both, and why this is the same id. See

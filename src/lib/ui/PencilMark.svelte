@@ -2,7 +2,7 @@
 	// The edit glyph, a pencil over a square. One path for CopyMark's reason:
 	// it was hand-pasted into the match popover's map and result controls,
 	// and its substitute control and SlotUsernameCell drew a different pencil
-	// for the same kind of edit. Also the guide page's Edit link.
+	// for the same kind of edit. Also the article page's Edit link.
 	//
 	// Sized by the caller (`class`), coloured by `currentColor`, and decorative:
 	// every call site is a control that already names itself.

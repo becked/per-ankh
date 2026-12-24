@@ -66,9 +66,8 @@
 	const termsAccepted = $derived(
 		formatLongDate(data.user.terms_accepted_at, "UTC"),
 	);
-	// Whether that acceptance covers the current rules text. An older one is
-	// an agreement to an earlier text, and the next upload or publish asks
-	// again.
+	// Whether that acceptance covers the current rules. An older one is an
+	// agreement to earlier rules, and the next upload or publish asks again.
 	const termsCurrent = $derived(
 		acceptsCurrentTerms(data.user.terms_accepted_at),
 	);
@@ -508,10 +507,10 @@
 						{/if}
 					</div>
 
-					<!-- The rules for screenshots and guides: the agreement the upload
+					<!-- The rules for screenshots and articles: the agreement the upload
 					     and publish endpoints gate on. Here because an account
 					     otherwise has no way to re-read it, or to see whether it has
-					     agreed to the current text — the agreement is collected by the
+					     agreed to the current rules — the agreement is collected by the
 					     uploader and the editor off a 403, which is a moment rather
 					     than a surface. Display only: no Agree button, because
 					     accepting early changes nothing about a later upload (the
@@ -523,7 +522,7 @@
 						style="background-color: rgb(var(--color-surface-raised));"
 					>
 						<div class="text-sm font-bold text-tan">
-							Rules for screenshots and guides
+							Rules for screenshots and articles
 						</div>
 						<div class="mt-2">
 							<Terms />

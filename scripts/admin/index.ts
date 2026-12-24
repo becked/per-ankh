@@ -115,7 +115,7 @@ function printHelp(): void {
 			"  sign-out <user_id>               End every session a user has; their account",
 			"                                   and games stay, and their next sign-in is",
 			"                                   checked",
-			"  nuke-user <user_id> [reason]     Delete user, their games, guides, and R2 blobs",
+			"  nuke-user <user_id> [reason]     Delete user, their games, articles, and R2 blobs",
 			"",
 			"Tournaments:",
 			"  tournament create <slug> <name> --maps M1,M2,...",

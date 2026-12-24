@@ -47,7 +47,7 @@ const CLEF_MAX_IMAGE_TOKENS = 1024;
 // byte of the request's text, plus the cap for each image. A token spans at
 // least one byte, and English text runs near four bytes a token, so the bound
 // leaves room for whatever framing Clef adds around the request. Taken from
-// the request itself because a guide's size is not bounded by GUIDE_TEXT_MAX:
+// the request itself because an article's size is not bounded by ARTICLE_TEXT_MAX:
 // that counts typed characters, and link URLs are flattened into the
 // classified text on top of it.
 export function clefReservedInputTokens(
@@ -265,7 +265,7 @@ function clefEnvelope(
 }
 
 // The noul answers for `ids`, narrowed the way readClefAnswers narrows them.
-// The guide text gate (cloud/src/guides/clef.ts) asks nouls only, and reads
+// The article text gate (cloud/src/articles/clef.ts) asks nouls only, and reads
 // its answers through this.
 export function readNoulAnswers(
 	result: unknown,

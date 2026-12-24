@@ -81,11 +81,11 @@ test-data/saves/*
 test-data/screenshots/*
 !test-data/screenshots/README.md
 
-# Guide text classifier eval corpus (issue #401). Other people's guides and
+# Article text classifier eval corpus (issue #401). Other people's articles and
 # deliberately offensive text, none of it ours to redistribute. Local-only: the
 # eval's output is the thresholds table, not the text.
-test-data/guides/*
-!test-data/guides/README.md
+test-data/articles/*
+!test-data/articles/README.md
 
 # Cross-OS screenshot runs (`./per-ankh screenshot capture`, and the CI
 # artifacts `gh run download` unpacks). Download-and-discard. Leading slash

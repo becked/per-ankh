@@ -16,7 +16,7 @@
 		syncFeatured,
 	} from "$lib/featured-videos.svelte";
 	import ScreenshotModerationTable from "$lib/screenshots/ScreenshotModerationTable.svelte";
-	import GuideModerationTable from "$lib/guides/GuideModerationTable.svelte";
+	import ArticleModerationTable from "$lib/articles/ArticleModerationTable.svelte";
 	import AdminHealthTables from "$lib/AdminHealthTables.svelte";
 	import Select from "$lib/ui/Select.svelte";
 	import { toast } from "$lib/ui/toast";
@@ -178,8 +178,8 @@
 				<Tabs.Trigger value="screenshots" class={TAB_TRIGGER_CLASS}
 					>Screenshots</Tabs.Trigger
 				>
-				<Tabs.Trigger value="guides" class={TAB_TRIGGER_CLASS}
-					>Guides</Tabs.Trigger
+				<Tabs.Trigger value="articles" class={TAB_TRIGGER_CLASS}
+					>Articles</Tabs.Trigger
 				>
 				<Tabs.Trigger value="health" class={TAB_TRIGGER_CLASS}
 					>Health</Tabs.Trigger
@@ -384,8 +384,8 @@
 				<ScreenshotModerationTable screenshots={data.screenshots} />
 			</Tabs.Content>
 
-			<Tabs.Content value="guides">
-				<GuideModerationTable guides={data.guides} />
+			<Tabs.Content value="articles">
+				<ArticleModerationTable articles={data.articles} />
 			</Tabs.Content>
 
 			<Tabs.Content value="health">

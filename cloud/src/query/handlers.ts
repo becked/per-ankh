@@ -490,7 +490,7 @@ export interface QueryAskEnv extends QueryEnv, AiLedgerEnv {
 //
 // None of them bounds total spend: Discord accounts are free and IPs rotate.
 // The AI budgets do (cloud/src/ai-usage.ts): the monthly one is one pool
-// shared with the screenshot and guide classifiers and the momentum summary,
+// shared with the screenshot and article classifiers and the momentum summary,
 // and Explore ask's daily ceiling bounds what questions take from it in a day.
 //
 // When one refuses, only asking stops working; the builder does not spend

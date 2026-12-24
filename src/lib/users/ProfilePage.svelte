@@ -18,7 +18,7 @@
 	import UserTournamentsTab from "$lib/tournament/UserTournamentsTab.svelte";
 	import AchievementsTab from "$lib/users/AchievementsTab.svelte";
 	import GamesTable from "$lib/users/GamesTable.svelte";
-	import GuidesTab from "$lib/users/GuidesTab.svelte";
+	import ArticlesTab from "$lib/users/ArticlesTab.svelte";
 	import OverviewTab from "$lib/users/OverviewTab.svelte";
 	import ScopeRow from "$lib/users/ScopeRow.svelte";
 	import ScreenshotsTab from "$lib/users/ScreenshotsTab.svelte";
@@ -263,9 +263,9 @@
 									>{PROFILE_TAB_LABELS.screenshots}</Tabs.Trigger
 								>
 							{/if}
-							{#if data.hasGuides}
-								<Tabs.Trigger value="guides" class={TAB_TRIGGER_CLASS}
-									>{PROFILE_TAB_LABELS.guides}</Tabs.Trigger
+							{#if data.hasArticles}
+								<Tabs.Trigger value="articles" class={TAB_TRIGGER_CLASS}
+									>{PROFILE_TAB_LABELS.articles}</Tabs.Trigger
 								>
 							{/if}
 							<Tabs.Trigger value="stats" class={TAB_TRIGGER_CLASS}
@@ -339,14 +339,14 @@
 							</Tabs.Content>
 						{/if}
 
-						{#if data.hasGuides}
-							<Tabs.Content value="guides">
+						{#if data.hasArticles}
+							<Tabs.Content value="articles">
 								<!-- Payload loads lazily with the tab (mirrors Videos), so
 								     both lists are empty until then. -->
-								<GuidesTab
+								<ArticlesTab
 									isOwner={data.isOwner}
-									myGuides={data.myGuides}
-									guides={data.guides}
+									myArticles={data.myArticles}
+									articles={data.articles}
 								/>
 							</Tabs.Content>
 						{/if}

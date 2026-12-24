@@ -16,7 +16,7 @@
 // current UTC month for every feature, which is what the monthly budget sums,
 // and the current UTC day for Explore ask, for the classifier features and for
 // the momentum summary, which is what each daily ceiling sums. Explore ask
-// shares the monthly budget with the screenshot and guide classifiers and the
+// shares the monthly budget with the screenshot and article classifiers and the
 // momentum summary, so its own spend alone does not say whether it is about to
 // pause.
 //

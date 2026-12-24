@@ -1,20 +1,20 @@
 // The facts about the link-preview cards that both packages have to agree on:
 // the renderer version, the query string that carries it, and the pixel size.
-// The Worker renders the cards (cloud/src/og-card/) and the game and guide
+// The Worker renders the cards (cloud/src/og-card/) and the game and article
 // pages declare them to crawlers, so each of these is read from here by both.
 //
 // ── Renderer version ──
 //
 // The second segment of a card's cache key, beside the game's `updated_at` or
-// the guide's `published_at`.
+// the article's `published_at`.
 //
-// `GET /v1/games/:id/card.png` and `GET /v1/guides/:id/card.png` are stored for
+// `GET /v1/games/:id/card.png` and `GET /v1/articles/:id/card.png` are stored for
 // a day at the edge and a year in the browser (cloud/src/og-card/handler.ts),
 // and a Worker deploy purges neither. The row's version moves when the *game*
-// or *guide* changes; nothing moves when the *renderer* changes, so without
+// or *article* changes; nothing moves when the *renderer* changes, so without
 // this a card drawn by an older renderer keeps being served — for a day to
 // everyone, and for a year to whoever already has it. Bump it whenever a
-// change alters what a card looks like, in card-svg.ts or guide-card-svg.ts
+// change alters what a card looks like, in card-svg.ts or article-card-svg.ts
 // (cloud/src/og-card/) or in a module they draw with, such as svg.ts beside
 // them. One version covers both cards, so a bump for one re-renders the
 // other's too, once per URL. Nothing in circulation breaks: the handler
@@ -40,7 +40,7 @@ export function cardSearch(version: string): string {
 
 // ── Pixel size ──
 //
-// What card-svg.ts and guide-card-svg.ts draw on, and what the game and guide
+// What card-svg.ts and article-card-svg.ts draw on, and what the game and article
 // pages declare to crawlers as og:image:width / og:image:height. Fixed for
 // every card — the Worker renders one canvas size, and a game with nothing to
 // chart centres its rows inside it rather than coming out shorter, which is

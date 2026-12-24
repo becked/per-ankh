@@ -1,10 +1,10 @@
-// The rules acceptance that uploading screenshots and guides requires (issues
+// The rules acceptance that uploading screenshots and articles requires (issues
 // #289 and #401).
 //
 // `users.terms_accepted_at` is when the account last accepted the rules text.
-// TERMS_EFFECTIVE_AT (src/lib/terms/effective.ts) is when the current text took
-// effect. An acceptance older than that instant is an agreement to an earlier
-// text, so the gate refuses it and the client shows the rules again.
+// TERMS_EFFECTIVE_AT (src/lib/terms/effective.ts) is when the current rules
+// took effect. An acceptance older than that instant is an agreement to earlier
+// rules, so the gate refuses it and the client shows the rules again.
 //
 // Every writer that requires it calls termsGate first, before anything that
 // costs a classifier call. `git grep -n 'termsGate('` finds them.
@@ -32,7 +32,7 @@ export interface TermsEnv extends SessionEnv {
 // one format.
 const CURRENT_TERMS_WHERE = "terms_accepted_at >= datetime(?)";
 
-// The refusal, or null when the account has accepted the current text.
+// The refusal, or null when the account has accepted the current rules.
 //
 // The security tee classifies by status, so this 403 would otherwise be teed
 // to Skiff as `auth_fail`. It is the designed first step of a first upload or
@@ -64,14 +64,14 @@ interface TermsRow {
 
 // POST /v1/users/me/terms — accept the current rules text.
 //
-// Idempotent per text: an acceptance that already covers the current text
-// keeps its timestamp, so a second POST returns the first one. An acceptance
-// of an earlier text is replaced with now. What the column records is when the
-// account agreed to the text in force, and a re-POST is not a second
-// agreement.
+// Idempotent until the rules change: an acceptance that already covers the
+// current rules keeps its timestamp, so a second POST returns the first one.
+// An acceptance of earlier rules is replaced with now. What the column records
+// is when the account agreed to the rules in force, and a re-POST is not a
+// second agreement.
 //
 // No endpoint revokes an acceptance, because removing the uploaded screenshots
-// or guides is the reversible act.
+// or articles is the reversible act.
 export async function handleAcceptTerms(
 	request: Request,
 	env: TermsEnv,
