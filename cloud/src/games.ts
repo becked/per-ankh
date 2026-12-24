@@ -310,9 +310,9 @@ export const RATE_LIMITED_EVENT_TYPES = [
 	"screenshot_upload_attempt",
 	"screenshot_view",
 	"screenshot_report",
-	"guide_image_upload_attempt",
-	"guide_export",
-	"guide_report",
+	"article_image_upload_attempt",
+	"article_export",
+	"article_report",
 	"og_card_view",
 	"momentum_summary_view",
 	"game_list_view",
@@ -4371,7 +4371,7 @@ async function streamZipFromR2(
 // (not in the global CORS helper) so cross-origin JS in the browser can read
 // Content-Disposition to pick the filename. A caller can pass its own
 // `cacheControl`. A caller that writes its archive as the response streams,
-// such as the guide export, has no size to send as Content-Length.
+// such as the article export, has no size to send as Content-Length.
 export function zipResponse(
 	zip: { body: ReadableStream | Uint8Array; size?: number },
 	filename: string,

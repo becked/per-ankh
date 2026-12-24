@@ -12,7 +12,7 @@ import { RATE_LIMITED_EVENT_TYPES } from "./games";
 // RATE_LIMITED_EVENT_TYPES, or `ai_usage` for the limits that read the
 // `ai_usage` table. Adding an event type fails this until the table has a row
 // for it. Adding a daily AI ceiling fails it until the spend row names the
-// ceiling's var. The guide publish caps and the slug rename cooldown count
+// ceiling's var. The article publish caps and the slug rename cooldown count
 // other tables, so this does not check them.
 
 const DOC_PATH = new URL("../../docs/api-reference.md", import.meta.url);

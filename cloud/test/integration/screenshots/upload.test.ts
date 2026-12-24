@@ -456,7 +456,7 @@ describe("the AI budget", () => {
 		const { user, gameId } = await readyUser();
 		// Another classifier feature's spend counts. 5M Clef input tokens at
 		// $0.24/M: $1.20 against the 50-cent default.
-		await withAiSpend("guide_text", "start of day", 5_000_000, async () => {
+		await withAiSpend("article_text", "start of day", 5_000_000, async () => {
 			await expectErrorCode(await upload(user, gameId), {
 				status: 429,
 				code: "RATE_LIMIT_CLASSIFIER_DAILY",

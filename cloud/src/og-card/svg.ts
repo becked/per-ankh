@@ -1,11 +1,11 @@
 // SVG primitives for a drawing that carries text and is rasterized by
 // renderCardPng (raster.ts), such as a link-preview card (card-svg.ts,
-// guide-card-svg.ts), and the palette and date pill the cards share. A change
+// article-card-svg.ts), and the palette and date pill the cards share. A change
 // here that alters a card needs a new OG_CARD_VERSION (src/lib/og-card.ts).
 //
 // These need no font metrics. A drawing either hard-clips text that overflows
 // its box with a `<clipPath>`, as card-svg.ts does, or breaks it into lines
-// with wrap.ts, as guide-card-svg.ts does.
+// with wrap.ts, as article-card-svg.ts does.
 
 import { escapeHtml } from "../../../src/lib/utils/formatting";
 import { CARD_FONT_FAMILY } from "../generated/card-fonts";
@@ -39,10 +39,10 @@ export const SURFACE = "#2a2622"; // --color-surface, a stat tile
 export const SURFACE_SUNKEN = "#241f1b"; // --color-surface-sunken, the chart box
 export const TEXT_BRIGHT = "#dbdee3"; // --color-bright, a tile's value
 export const TEXT_LABEL = "#9ca3af"; // text-gray-400, a tile's label or an excerpt
-export const TEXT_GRAY_200 = "#eeeeee"; // --color-gray-200, a guide's title
+export const TEXT_GRAY_200 = "#eeeeee"; // --color-gray-200, an article's title
 export const TEXT_WHITE = "#ffffff"; // text-white, the uploader
-export const TEXT_TAN = "#d2b48c"; // --color-tan, a game's title or a guide's author
-export const ORANGE = "#ffa500"; // --color-orange, the guide card's rule
+export const TEXT_TAN = "#d2b48c"; // --color-tan, a game's title or an article's author
+export const ORANGE = "#ffa500"; // --color-orange, the article card's rule
 const PILL_FILL = "#b45309"; // bg-amber-700, at the 40% opacity below
 const PILL_FILL_OPACITY = 0.4;
 const PILL_TEXT = "#fcd34d"; // text-amber-300

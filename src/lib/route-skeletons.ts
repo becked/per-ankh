@@ -26,6 +26,8 @@ const ROUTE_SKELETONS: Record<RouteId, SkeletonKey> = {
 	"/challenges": "generic",
 	"/challenges/new": "generic",
 	"/challenges/[number]": "generic",
+	"/articles/[slug]": "generic",
+	"/articles/edit/[id]": "generic",
 	"/guides/[slug]": "generic",
 	"/guides/edit/[id]": "generic",
 	"/players": "generic",
@@ -37,6 +39,8 @@ const ROUTE_SKELETONS: Record<RouteId, SkeletonKey> = {
 	// RouteId also names the directories that only hold child routes. No
 	// navigation lands on one.
 	"/auth": "generic",
+	"/articles": "generic",
+	"/articles/edit": "generic",
 	"/guides": "generic",
 	"/guides/edit": "generic",
 	"/share": "generic",

@@ -22,12 +22,12 @@ import { seedGame } from "../../helpers/games";
 import { buildSaveZip } from "../../helpers/save-blob";
 import {
 	author,
-	createGuide,
+	createArticle,
 	installClefStub,
-	saveGuide,
-	uploadGuideImage,
-	writtenGuide,
-} from "../guides/helpers";
+	saveArticle,
+	uploadArticleImage,
+	writtenArticle,
+} from "../articles/helpers";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
@@ -201,46 +201,52 @@ describe("blob_cache on the access log", () => {
 		expect(line.blob_cache).toBeUndefined();
 	});
 
-	it("marks a guide export that reads its images as the ZIP streams", async () => {
-		// guideZipStream reads each image after emitAccessLog has fired, so the
+	it("marks an article export that reads its images as the ZIP streams", async () => {
+		// articleZipStream reads each image after emitAccessLog has fired, so the
 		// line logs r2_ms 0, as the owner's save download does.
 		installClefStub();
 		const user = await author();
-		const guide = await createGuide(user, "Pics");
+		const article = await createArticle(user, "Pics");
 		const { image } = await expectOk<{ image: { url: string } }>(
-			await uploadGuideImage(user, guide.guide_id),
+			await uploadArticleImage(user, article.article_id),
 		);
 		await expectOk(
-			await saveGuide(user, guide.guide_id, {
+			await saveArticle(user, article.article_id, {
 				title: "Pics",
 				doc: {
 					type: "doc",
 					content: [{ type: "image", attrs: { src: image.url } }],
 				},
-				rev: guide.rev,
+				rev: article.rev,
 			}),
 		);
 
 		const { response, line } = await accessLog(() =>
-			request.get({ path: `/v1/guides/${guide.guide_id}/export`, as: user }),
+			request.get({
+				path: `/v1/articles/${article.article_id}/export`,
+				as: user,
+			}),
 		);
 		expect(response.status).toBe(200);
 		await response.arrayBuffer();
-		expect(line.route).toBe("GET /v1/guides/:id/export");
+		expect(line.route).toBe("GET /v1/articles/:id/export");
 		expect(line.r2_op).toBe("streamed");
 		expect(line.r2_ms).toBe(0);
 	});
 
-	it("leaves the streamed mark off a guide export with no image", async () => {
+	it("leaves the streamed mark off an article export with no image", async () => {
 		const user = await makeUser();
-		const { guide } = await writtenGuide(user);
+		const { article } = await writtenArticle(user);
 
 		const { response, line } = await accessLog(() =>
-			request.get({ path: `/v1/guides/${guide.guide_id}/export`, as: user }),
+			request.get({
+				path: `/v1/articles/${article.article_id}/export`,
+				as: user,
+			}),
 		);
 		expect(response.status).toBe(200);
 		await response.arrayBuffer();
-		expect(line.route).toBe("GET /v1/guides/:id/export");
+		expect(line.route).toBe("GET /v1/articles/:id/export");
 		expect(line.r2_op).toBeUndefined();
 	});
 });

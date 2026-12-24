@@ -1,6 +1,6 @@
 // When the current rules text took effect (issue #401).
 //
-// One rules text covers screenshot uploads and guide publishing
+// One rules text covers screenshot uploads and article publishing
 // (src/lib/terms/Terms.svelte). An account whose acceptance is older than this
 // instant has agreed to an earlier text, so the upload and publish endpoints
 // refuse it with 403 TERMS_NOT_ACCEPTED until it accepts again.
@@ -11,7 +11,7 @@
 //
 // Shared because the Worker gates on it (cloud/src/terms.ts) and the account
 // page states whether the account's acceptance is current. No browser APIs.
-export const TERMS_EFFECTIVE_AT = "2026-11-29T00:00:00Z";
+export const TERMS_EFFECTIVE_AT = "2026-12-24T00:00:00Z";
 
 // Whether an acceptance instant (ISO, from GET /v1/auth/me) covers the current
 // rules text.

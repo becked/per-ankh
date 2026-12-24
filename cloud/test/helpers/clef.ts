@@ -18,7 +18,7 @@ export const CLEAN_IMAGE: Record<string, number> = {
 };
 
 // One `noul` answer per question id, the form every Clef question but the
-// screenshot score takes. The guide text gate's stub answers with this alone.
+// screenshot score takes. The article text gate's stub answers with this alone.
 export function noulAnswers(
 	nouls: Record<string, number>,
 ): Record<string, unknown> {

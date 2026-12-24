@@ -31,7 +31,7 @@
 // Worker (`loadSystemFonts: false`) and renders blank — the same set the
 // browser would hand to its platform fallback.
 //
-// THE WORDMARK. The guide card (cloud/src/og-card/guide-card-svg.ts) draws
+// THE WORDMARK. The article card (cloud/src/og-card/article-card-svg.ts) draws
 // the header's "𓉑 Per Ankh" (src/lib/ui/Wordmark.svelte). Its hieroglyph is
 // outside Inter, and the browser draws it from NotoSansEgyptianHieroglyphs-Regular,
 // the face src/app.css declares for that block. Rather than a third face in
@@ -42,7 +42,7 @@
 // measured here too. Like the date pill's width (og-card/svg.ts),
 // that is the width of a fixed string, measured once rather than per card.
 //
-// THE ADVANCES. The guide card breaks a title and an excerpt into lines, which
+// THE ADVANCES. The article card breaks a title and an excerpt into lines, which
 // needs the width of text it has not seen. resvg can measure a string only by
 // parsing a document that holds it, so each face's advance per codepoint is
 // baked here and the card adds them up (og-card/wrap.ts). The sum leaves out
@@ -219,7 +219,7 @@ async function main(): Promise<void> {
 		lines.push("");
 	}
 	lines.push(
-		`// The header's wordmark for the guide card: U+${WORDMARK_GLYPH.toString(16).toUpperCase()} from`,
+		`// The header's wordmark for the article card: U+${WORDMARK_GLYPH.toString(16).toUpperCase()} from`,
 	);
 	lines.push(
 		"// NotoSansEgyptianHieroglyphs-Regular as a path in its own units, y up, origin",

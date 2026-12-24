@@ -16,8 +16,8 @@ import {
 	mapPictureTransformedUrl,
 } from "$lib/map-picture";
 import type { ScreenshotReportReason } from "$lib/screenshots/report-reasons";
-import type { GuideDoc } from "$lib/guides/content";
-import type { GuideReportReason } from "$lib/guides/report-reasons";
+import type { ArticleDoc } from "$lib/articles/content";
+import type { ArticleReportReason } from "$lib/articles/report-reasons";
 import {
 	DEFAULT_GLOBAL_PERIOD,
 	DEFAULT_GLOBAL_SLICE,
@@ -180,10 +180,10 @@ export interface UserProfile {
 	// trigger, the role `channels` plays for Videos. The shots themselves load
 	// lazily via GET /v1/users/:id/screenshots when the tab opens.
 	has_screenshots: boolean;
-	// Whether this user has a published guide — the Guides tab's trigger for a
+	// Whether this user has a published article — the Articles tab's trigger for a
 	// visitor. The owner gets the tab regardless, since it is where they start
-	// a guide. The list loads lazily via GET /v1/users/:id/guides.
-	has_guides: boolean;
+	// an article. The list loads lazily via GET /v1/users/:id/articles.
+	has_articles: boolean;
 	// Whether this user earned an achievement in any game the viewer can see —
 	// the Achievements tab's trigger. Read over the "all" scope, so it does not
 	// move with the scope row. The rows load lazily via
@@ -238,7 +238,7 @@ export interface UserMe {
 	// has. Read by the account page's terms section, which compares it with
 	// TERMS_EFFECTIVE_AT ($lib/terms/effective) to say whether the acceptance
 	// covers the current text. Not a gate anywhere on the client: the uploader
-	// and the guide editor prompt off the endpoints' 403 TERMS_NOT_ACCEPTED,
+	// and the article editor prompt off the endpoints' 403 TERMS_NOT_ACCEPTED,
 	// so the agreement is collected by the surface that can act on it.
 	terms_accepted_at: string | null;
 }
@@ -808,20 +808,20 @@ export interface ScreenshotModerationLists {
 	featured: ModerationScreenshot[];
 }
 
-// ---------- Guides (issue #401) ----------
+// ---------- Articles (issue #401) ----------
 
-// Who wrote a guide, joined live, so a rename follows.
-export interface GuideAuthor {
+// Who wrote an article, joined live, so a rename follows.
+export interface ArticleAuthor {
 	user_id: string;
 	display_name: string;
 	slug: string | null;
 	avatar_url: string;
 }
 
-// One of the signed-in author's guides, as their list and the editor read it.
+// One of the signed-in author's articles, as their list and the editor read it.
 // `title` and `rev` are the working copy's. `published` is null for a draft.
-export interface OwnGuideSummary {
-	guide_id: string;
+export interface OwnArticleSummary {
+	article_id: string;
 	// Set at first publish, then fixed. Null for a draft.
 	slug: string | null;
 	title: string;
@@ -832,69 +832,69 @@ export interface OwnGuideSummary {
 		published_at: string;
 		first_published_at: string;
 	} | null;
-	// True for a draft, and for a published guide edited since it was
+	// True for a draft, and for a published article edited since it was
 	// published.
 	has_unpublished_changes: boolean;
 }
 
 // One row of the author's own list: the summary plus its card's excerpt. A
-// published guide's excerpt is the published copy's; a draft's is the working
+// published article's excerpt is the published copy's; a draft's is the working
 // copy's.
-export interface OwnGuideListItem extends OwnGuideSummary {
+export interface OwnArticleListItem extends OwnArticleSummary {
 	excerpt: string;
 }
 
 // The editor's load: the summary plus the working document.
-export interface OwnGuide extends OwnGuideSummary {
-	doc: GuideDoc;
+export interface OwnArticle extends OwnArticleSummary {
+	doc: ArticleDoc;
 }
 
-// A published guide, as its page renders it.
-export interface PublicGuide {
-	guide_id: string;
+// A published article, as its page renders it.
+export interface PublicArticle {
+	article_id: string;
 	slug: string;
 	title: string;
-	doc: GuideDoc;
+	doc: ArticleDoc;
 	published_at: string;
 	first_published_at: string;
 	// Whether it leads the home panel. For the site admin's control on the
 	// page; every viewer is sent it.
 	featured: boolean;
-	author: GuideAuthor;
+	author: ArticleAuthor;
 }
 
-// One row of the Guides tab a visitor sees on an author's profile.
-export interface ProfileGuide {
-	guide_id: string;
+// One row of the Articles tab a visitor sees on an author's profile.
+export interface ProfileArticle {
+	article_id: string;
 	slug: string;
 	title: string;
 	excerpt: string;
 	first_published_at: string;
 }
 
-// One card of the home page's guides panel.
-export interface HomeGuide {
-	guide_id: string;
+// One card of the home page's articles panel.
+export interface HomeArticle {
+	article_id: string;
 	slug: string;
 	title: string;
 	excerpt: string;
 	first_published_at: string;
 	featured: boolean;
-	author: GuideAuthor;
+	author: ArticleAuthor;
 }
 
-// The 201 from POST /v1/guides/:id/images: the stored image and the address
+// The 201 from POST /v1/articles/:id/images: the stored image and the address
 // the editor inserts as the image node's `src`.
-export interface UploadedGuideImage {
+export interface UploadedArticleImage {
 	image_id: string;
 	url: string;
 	width: number;
 	height: number;
 }
 
-// One open report on a guide, as the admin queue reads it. `reason` is one of
-// GUIDE_REPORT_REASONS, typed as string for the reason ScreenshotReport gives.
-export interface GuideReport {
+// One open report on an article, as the admin queue reads it. `reason` is one of
+// ARTICLE_REPORT_REASONS, typed as string for the reason ScreenshotReport gives.
+export interface ArticleReport {
 	reason: string;
 	created_at: string;
 	reporter: {
@@ -904,8 +904,8 @@ export interface GuideReport {
 	};
 }
 
-export interface ModerationGuide {
-	guide_id: string;
+export interface ModerationArticle {
+	article_id: string;
 	slug: string;
 	title: string;
 	published_at: string;
@@ -916,19 +916,19 @@ export interface ModerationGuide {
 		display_name: string | null;
 		slug: string | null;
 	};
-	reports: GuideReport[];
+	reports: ArticleReport[];
 }
 
-// The guide moderation tab: published guides with an open report, oldest
+// The article moderation tab: published articles with an open report, oldest
 // report first, and the featured set, newest star first.
-export interface GuideModerationLists {
-	queue: ModerationGuide[];
-	featured: ModerationGuide[];
+export interface ArticleModerationLists {
+	queue: ModerationArticle[];
+	featured: ModerationArticle[];
 }
 
-// The decisions POST /v1/admin/guides/:id/moderate takes. `takedown` is
-// terminal: it deletes the guide's images and closes the row.
-export type GuideModerationAction =
+// The decisions POST /v1/admin/articles/:id/moderate takes. `takedown` is
+// terminal: it deletes the article's images and closes the row.
+export type ArticleModerationAction =
 	"takedown" | "star" | "unstar" | "resolve_reports";
 
 // The decisions POST /v1/admin/screenshots/:id/moderate takes. `takedown` and
@@ -1139,7 +1139,7 @@ function globalStatsQuery(
 // A ZIP download as `{ blob, filename }`, the filename taken from
 // Content-Disposition. RFC 6266: prefer filename*=UTF-8'' over plain
 // filename when both are present so non-ASCII game names land correctly.
-// Shared by the ZIP downloads, such as the guide export.
+// Shared by the ZIP downloads, such as the article export.
 async function downloadResponse(
 	res: Response,
 	fallbackFilename: string,
@@ -1189,17 +1189,17 @@ export function gameCardImageUrl(gameId: string, version: string): string {
 	return `${API_BASE}/games/${gameId}/card.png?${cardSearch(version)}`;
 }
 
-// The link-preview image for one published guide — what the guide page's
-// `og:image` points at (src/routes/guides/[slug]/+page.ts). Beside
+// The link-preview image for one published article — what the article page's
+// `og:image` points at (src/routes/articles/[slug]/+page.ts). Beside
 // gameCardImageUrl for the same reason, and versioned the same way, with the
-// guide's `published_at` as `v`: every publish moves it, and a publish is the
+// article's `published_at` as `v`: every publish moves it, and a publish is the
 // only way the title or excerpt can change. The author's display name
 // moves neither, as the uploader's does not for a game.
-export function guideCardImageUrl(
-	guideId: string,
+export function articleCardImageUrl(
+	articleId: string,
 	publishedAt: string,
 ): string {
-	return `${API_BASE}/guides/${guideId}/card.png?${cardSearch(publishedAt)}`;
+	return `${API_BASE}/articles/${articleId}/card.png?${cardSearch(publishedAt)}`;
 }
 
 // A game's map picture, as a page shows it: through the one transformation
@@ -1832,8 +1832,8 @@ export const cloudApi = {
 		);
 	},
 
-	// Accept the current rules text, which screenshot uploads, guide image
-	// uploads and guide publishing refuse without (403 TERMS_NOT_ACCEPTED).
+	// Accept the current rules text, which screenshot uploads, article image
+	// uploads and article publishing refuse without (403 TERMS_NOT_ACCEPTED).
 	// Idempotent per text: a second call returns the original acceptance,
 	// since a re-POST is not a second agreement. An acceptance of an earlier
 	// text is replaced. There is no revoke — removing the content is the
@@ -1845,43 +1845,43 @@ export const cloudApi = {
 			opts,
 		),
 
-	// --- Guides (issue #401) ---
+	// --- Articles (issue #401) ---
 
-	// A new draft with an empty working copy. 409 GUIDE_DRAFT_LIMIT past the
+	// A new draft with an empty working copy. 409 ARTICLE_DRAFT_LIMIT past the
 	// unpublished-drafts cap.
-	createGuide: async (
+	createArticle: async (
 		title: string,
 		opts?: CallOpts,
-	): Promise<{ guide: OwnGuide }> =>
-		postJson<{ guide: OwnGuide }>("/guides", { title }, opts),
+	): Promise<{ article: OwnArticle }> =>
+		postJson<{ article: OwnArticle }>("/articles", { title }, opts),
 
-	// The author's own guide, for the editor. 404 for anyone else's.
-	getOwnGuide: async (
-		guideId: string,
+	// The author's own article, for the editor. 404 for anyone else's.
+	getOwnArticle: async (
+		articleId: string,
 		opts?: CallOpts,
-	): Promise<{ guide: OwnGuide }> => {
-		const res = await request(`/guides/${guideId}`, opts);
-		return res.json() as Promise<{ guide: OwnGuide }>;
+	): Promise<{ article: OwnArticle }> => {
+		const res = await request(`/articles/${articleId}`, opts);
+		return res.json() as Promise<{ article: OwnArticle }>;
 	},
 
-	// The signed-in author's guides, drafts included, most recently edited
+	// The signed-in author's articles, drafts included, most recently edited
 	// first.
-	getMyGuides: async (opts?: CallOpts): Promise<OwnGuideListItem[]> => {
-		const res = await request("/users/me/guides", opts);
-		return (await (res.json() as Promise<{ guides: OwnGuideListItem[] }>))
-			.guides;
+	getMyArticles: async (opts?: CallOpts): Promise<OwnArticleListItem[]> => {
+		const res = await request("/users/me/articles", opts);
+		return (await (res.json() as Promise<{ articles: OwnArticleListItem[] }>))
+			.articles;
 	},
 
 	// Autosave the working copy. `rev` is the revision the edit was made from;
 	// 409 STALE_DRAFT means another tab saved since. The editor then stops
 	// saving and asks the author to reload, rather than overwrite it. Not
 	// classified.
-	saveGuide: async (
-		guideId: string,
+	saveArticle: async (
+		articleId: string,
 		body: { title: string; doc: unknown; rev: number },
 		opts?: CallOpts,
 	): Promise<{ rev: number; updated_at: string }> => {
-		const res = await request(`/guides/${guideId}`, {
+		const res = await request(`/articles/${articleId}`, {
 			...opts,
 			method: "PATCH",
 			headers: { "Content-Type": "application/json" },
@@ -1890,94 +1890,100 @@ export const cloudApi = {
 		return res.json() as Promise<{ rev: number; updated_at: string }>;
 	},
 
-	// Run the text gate and publish the working copy. 422 GUIDE_REJECTED
+	// Run the text gate and publish the working copy. 422 ARTICLE_REJECTED
 	// carries `{ questions }` and a message naming what tripped, written to be
 	// shown; the published version, if any, stays live. 403
 	// TERMS_NOT_ACCEPTED is the terms prompt, as on a screenshot upload. A
-	// published guide always has its slug: the publish sets it if unset.
-	publishGuide: async (
-		guideId: string,
+	// published article always has its slug: the publish sets it if unset.
+	publishArticle: async (
+		articleId: string,
 		rev: number,
 		opts?: CallOpts,
-	): Promise<{ guide: OwnGuide & { slug: string } }> =>
-		postJson<{ guide: OwnGuide & { slug: string } }>(
-			`/guides/${guideId}/publish`,
+	): Promise<{ article: OwnArticle & { slug: string } }> =>
+		postJson<{ article: OwnArticle & { slug: string } }>(
+			`/articles/${articleId}/publish`,
 			{ rev },
 			opts,
 		),
 
-	// Delete one of the caller's guides, published or not, with its images.
-	deleteGuide: async (guideId: string, opts?: CallOpts): Promise<void> => {
-		await request(`/guides/${guideId}`, { ...opts, method: "DELETE" });
+	// Delete one of the caller's articles, published or not, with its images.
+	deleteArticle: async (articleId: string, opts?: CallOpts): Promise<void> => {
+		await request(`/articles/${articleId}`, { ...opts, method: "DELETE" });
 	},
 
-	// The author's copy of their guide (issue #447): a ZIP of the working copy
+	// The author's copy of their article (issue #447): a ZIP of the working copy
 	// as Markdown, beside the images it references. 404 for anyone else's,
-	// 429 RATE_LIMIT_GUIDE_EXPORT past the hourly ceiling.
-	exportGuide: async (
-		guideId: string,
+	// 429 RATE_LIMIT_ARTICLE_EXPORT past the hourly ceiling.
+	exportArticle: async (
+		articleId: string,
 		opts?: CallOpts,
 	): Promise<{ blob: Blob; filename: string }> => {
-		const res = await request(`/guides/${guideId}/export`, opts);
-		return downloadResponse(res, "guide.zip");
+		const res = await request(`/articles/${articleId}/export`, opts);
+		return downloadResponse(res, "article.zip");
 	},
 
-	// Upload an image into a guide. Multipart, an `image` part carrying the
+	// Upload an image into an article. Multipart, an `image` part carrying the
 	// stored WebP variant ($lib/screenshots/downscale), so don't set
 	// Content-Type. Screened like a game screenshot; only an accept is stored.
-	uploadGuideImage: async (
-		guideId: string,
+	uploadArticleImage: async (
+		articleId: string,
 		formData: FormData,
 		opts?: CallOpts,
-	): Promise<{ image: UploadedGuideImage }> => {
-		const res = await request(`/guides/${guideId}/images`, {
+	): Promise<{ image: UploadedArticleImage }> => {
+		const res = await request(`/articles/${articleId}/images`, {
 			...opts,
 			method: "POST",
 			body: formData,
 		});
-		return res.json() as Promise<{ image: UploadedGuideImage }>;
+		return res.json() as Promise<{ image: UploadedArticleImage }>;
 	},
 
-	// A published guide by its slug. Public and edge-cached for a minute,
+	// A published article by its slug. Public and edge-cached for a minute,
 	// except for its author, whose read is never cached.
-	getPublicGuide: async (
+	getPublicArticle: async (
 		slug: string,
 		opts?: CallOpts,
-	): Promise<PublicGuide> => {
+	): Promise<PublicArticle> => {
 		const res = await request(
-			`/guides/by-slug/${encodeURIComponent(slug)}`,
+			`/articles/by-slug/${encodeURIComponent(slug)}`,
 			opts,
 		);
-		return (await (res.json() as Promise<{ guide: PublicGuide }>)).guide;
+		return (await (res.json() as Promise<{ article: PublicArticle }>)).article;
 	},
 
-	// One author's published guides, newest first publish first, for the
-	// Guides tab on their profile. Public and edge-cached.
-	getUserGuides: async (
+	// One author's published articles, newest first publish first, for the
+	// Articles tab on their profile. Public and edge-cached.
+	getUserArticles: async (
 		userId: string,
 		opts?: CallOpts,
-	): Promise<ProfileGuide[]> => {
-		const res = await request(`/users/${userId}/guides`, opts);
-		return (await (res.json() as Promise<{ guides: ProfileGuide[] }>)).guides;
+	): Promise<ProfileArticle[]> => {
+		const res = await request(`/users/${userId}/articles`, opts);
+		return (await (res.json() as Promise<{ articles: ProfileArticle[] }>))
+			.articles;
 	},
 
-	// The home panel: featured guides first, then the newest. Public and
+	// The home panel: featured articles first, then the newest. Public and
 	// edge-cached; answers an empty list rather than an error when the read
 	// fails.
-	getHomeGuides: async (opts?: CallOpts): Promise<HomeGuide[]> => {
-		const res = await request("/guides", opts);
-		return (await (res.json() as Promise<{ guides: HomeGuide[] }>)).guides;
+	getHomeArticles: async (opts?: CallOpts): Promise<HomeArticle[]> => {
+		const res = await request("/articles", opts);
+		return (await (res.json() as Promise<{ articles: HomeArticle[] }>))
+			.articles;
 	},
 
-	// Report a published guide. Signed-in only; 409 OWN_GUIDE on the caller's
+	// Report a published article. Signed-in only; 409 OWN_ARTICLE on the caller's
 	// own. The answer does not say whether the report was filed, corrected or
 	// dropped, for the reason reportScreenshot gives.
-	reportGuide: async (
-		guideId: string,
-		reason: GuideReportReason,
+	reportArticle: async (
+		articleId: string,
+		reason: ArticleReportReason,
 		opts?: CallOpts,
 	): Promise<void> => {
-		await postJson<{ ok: true }>(`/guides/${guideId}/report`, { reason }, opts);
+		await postJson<{ ok: true }>(
+			`/articles/${articleId}/report`,
+			{ reason },
+			opts,
+		);
 	},
 
 	// --- Admin (site-admin only; non-admin requests get 404) ---
@@ -2046,22 +2052,24 @@ export const cloudApi = {
 		return res.json() as Promise<{ reindexed: boolean }>;
 	},
 
-	// --- Guide moderation (site admin) ---
+	// --- Article moderation (site admin) ---
 
-	adminListGuides: async (opts?: CallOpts): Promise<GuideModerationLists> => {
-		const res = await request("/admin/guides", opts);
-		return res.json() as Promise<GuideModerationLists>;
+	adminListArticles: async (
+		opts?: CallOpts,
+	): Promise<ArticleModerationLists> => {
+		const res = await request("/admin/articles", opts);
+		return res.json() as Promise<ArticleModerationLists>;
 	},
 
-	// One decision on one guide. `takedown` is terminal, so the caller
+	// One decision on one article. `takedown` is terminal, so the caller
 	// confirms first.
-	adminModerateGuide: async (
-		guideId: string,
-		action: GuideModerationAction,
+	adminModerateArticle: async (
+		articleId: string,
+		action: ArticleModerationAction,
 		opts?: CallOpts,
 	): Promise<void> => {
 		await postJson<{ ok: true }>(
-			`/admin/guides/${guideId}/moderate`,
+			`/admin/articles/${articleId}/moderate`,
 			{ action },
 			opts,
 		);

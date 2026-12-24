@@ -8,7 +8,7 @@ export const PROFILE_TAB_LABELS = {
 	tournaments: "Tournaments",
 	videos: "Videos",
 	screenshots: "Screenshots",
-	guides: "Guides",
+	articles: "Articles",
 	stats: "Stats",
 	achievements: "Achievements",
 	suggested: "Suggested",

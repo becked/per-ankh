@@ -154,8 +154,8 @@ export async function deleteGameScreenshots(
 
 // Every object under one prefix of SCREENSHOT_BUCKET, out of the bucket and
 // out of the edge. `urlsFor` names an object's cached addresses. Shared by
-// every delete under a root in this bucket, such as the guide images
-// (guides/storage.ts), which live under their own root.
+// every delete under a root in this bucket, such as the article images
+// (articles/storage.ts), which live under their own root.
 export async function deleteObjectsUnderPrefix(
 	env: ScreenshotStorageEnv,
 	prefix: string,

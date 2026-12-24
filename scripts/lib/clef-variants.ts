@@ -1,6 +1,6 @@
 // The two Clef variants the classifier evals compare, and the call that runs a
 // request on one (npm run eval:screenshots and npm run
-// eval:guides).
+// eval:articles).
 //
 // The variant lives in two places in a request: the model path and the body's
 // required `model` field, which matches ^\s*(clef|clef-flash)\s*$. A swap moves

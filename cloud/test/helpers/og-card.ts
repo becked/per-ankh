@@ -1,5 +1,5 @@
 // Fixtures shared by the two link-preview card tests
-// (integration/games/og-card.test.ts and integration/guides/og-card.test.ts).
+// (integration/games/og-card.test.ts and integration/articles/og-card.test.ts).
 
 import { env } from "cloudflare:test";
 import { expect } from "vitest";

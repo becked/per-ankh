@@ -9,8 +9,8 @@ export const PRIMARY_BTN =
 	"rounded bg-surface-raised px-4 py-2 text-sm font-bold text-tan transition-colors hover:bg-surface-raised-hover disabled:cursor-not-allowed disabled:opacity-50";
 
 // PRIMARY_BTN on the sunken step, for a surface whose own background is
-// PRIMARY_BTN's raised one and would show no fill: the profile Guides tab's
-// New guide.
+// PRIMARY_BTN's raised one and would show no fill: the profile Articles tab's
+// New article.
 export const PRIMARY_SUNKEN_BTN =
 	"rounded bg-surface-sunken px-4 py-2 text-sm font-bold text-tan transition-colors hover:bg-surface-sunken-hover disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -25,7 +25,7 @@ export const DESTRUCTIVE_BTN =
 
 // PRIMARY_BTN's shape filled with --color-brown, the colour the confirm
 // dialog's destructive action uses: an irreversible action in a button group
-// with a PRIMARY_BTN, at the same size. The guide editor's Delete, in the
+// with a PRIMARY_BTN, at the same size. The article editor's Delete, in the
 // group with Publish.
 export const DESTRUCTIVE_FILLED_BTN =
 	"rounded bg-brown px-4 py-2 text-sm font-bold text-tan transition-colors hover:bg-brown/80 disabled:cursor-not-allowed disabled:opacity-50";
@@ -68,7 +68,7 @@ export const ROW_QUIET_ACTION_BTN =
 	"cursor-pointer rounded border border-black bg-surface px-2 py-0.5 text-xs font-bold text-tan hover:bg-tan-hover disabled:cursor-not-allowed disabled:opacity-50";
 
 // The heading of a sunken panel on a profile tab that holds more than one: the
-// Tournaments tab's Matches and Casts, and the Guides tab's Drafts and
+// Tournaments tab's Matches and Casts, and the Articles tab's Drafts and
 // Published.
 export const PROFILE_PANEL_HEADING_CLASS =
 	"mb-3 text-sm font-bold uppercase tracking-wide text-tan";

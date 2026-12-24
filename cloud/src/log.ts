@@ -114,7 +114,7 @@ export interface StorageTiming {
 	// challenge-map download, reads the archive whole inside the Worker
 	// (readZipDownload in games.ts), so that read is in the sum.
 	//
-	// A guide export (GET /v1/guides/:id/export) is outside it for the same
+	// An article export (GET /v1/articles/:id/export) is outside it for the same
 	// reason. Its ZIP is written as the response streams, and each image is
 	// read from R2 then, after emitAccessLog has fired. An export holding an
 	// image carries r2_op "streamed" too.
@@ -399,7 +399,7 @@ export function emitAccessLog(response: Response): void {
 		d1_events_ms: Math.round(d1EventsMs),
 		d1_events_queries: ctx.timing.d1EventsQueries,
 		// Reads, writes and deletes that finish inside the Worker — the
-		// streamed save downloads and the guide export log 0 here and say so
+		// streamed save downloads and the article export log 0 here and say so
 		// with r2_op. See StorageTiming.r2Ms.
 		r2_ms: Math.round(ctx.timing.r2Ms),
 		user_id: ctx.user_id,

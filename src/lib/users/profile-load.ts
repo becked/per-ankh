@@ -57,7 +57,9 @@ export async function buildProfilePage(args: {
 	const { fetch, url, profile, collectionsRes, bundle, isOwner, scope } = args;
 	const targetUserId = profile.user_id;
 
-	const tabRaw = url.searchParams.get("tab");
+	// "guides" is what the Articles tab was called, and old links carry it.
+	const tabParam = url.searchParams.get("tab");
+	const tabRaw = tabParam === "guides" ? "articles" : tabParam;
 
 	// Which tabs exist at all. All five are profile-level facts, so they also
 	// decide where a visitor lands, not just what renders — hence read before
@@ -72,9 +74,9 @@ export async function buildProfilePage(args: {
 	// plays still gets the tab.
 	const isTournamentParticipant = profile.tournament_participant;
 	// The owner always gets the tab, empty or not, because it is where they
-	// start a guide and find their drafts. A visitor gets it once there is a
-	// published guide to read.
-	const hasGuides = isOwner || profile.has_guides;
+	// start an article and find their drafts. A visitor gets it once there is a
+	// published article to read.
+	const hasArticles = isOwner || profile.has_articles;
 	// The flag reads the "all" scope, which every other scope is a subset of,
 	// so the tab doesn't come and go with the scope row. A scope that earned
 	// nothing still opens it, on the tab's own empty state.
@@ -98,7 +100,7 @@ export async function buildProfilePage(args: {
 	// "tournaments" when that tab exists.
 	if (tab === "videos" && !hasChannels) tab = defaultTab;
 	if (tab === "screenshots" && !hasScreenshots) tab = defaultTab;
-	if (tab === "guides" && !hasGuides) tab = defaultTab;
+	if (tab === "articles" && !hasArticles) tab = defaultTab;
 	if (tab === "tournaments" && !isTournamentParticipant) tab = defaultTab;
 	if (tab === "achievements" && !hasAchievements) tab = defaultTab;
 	// ?tab=suggested on someone else's profile — a shared link, or a guess —
@@ -139,15 +141,15 @@ export async function buildProfilePage(args: {
 			? await cloudApi.getUserScreenshots(targetUserId, { fetch })
 			: [];
 
-	// And for the guides. The owner reads their own list, drafts included
-	// (GET /v1/users/me/guides); a visitor reads the published ones. Only one
+	// And for the articles. The owner reads their own list, drafts included
+	// (GET /v1/users/me/articles); a visitor reads the published ones. Only one
 	// of the two is ever fetched.
-	const [myGuides, guides] = await Promise.all([
-		tab === "guides" && isOwner
-			? cloudApi.getMyGuides({ fetch })
+	const [myArticles, articles] = await Promise.all([
+		tab === "articles" && isOwner
+			? cloudApi.getMyArticles({ fetch })
 			: Promise.resolve([]),
-		tab === "guides" && !isOwner
-			? cloudApi.getUserGuides(targetUserId, { fetch })
+		tab === "articles" && !isOwner
+			? cloudApi.getUserArticles(targetUserId, { fetch })
 			: Promise.resolve([]),
 	]);
 
@@ -208,9 +210,9 @@ export async function buildProfilePage(args: {
 		myFeaturedVideos,
 		hasScreenshots,
 		screenshots,
-		hasGuides,
-		myGuides,
-		guides,
+		hasArticles,
+		myArticles,
+		articles,
 		isTournamentParticipant,
 		tournamentRecord,
 		hasAchievements,

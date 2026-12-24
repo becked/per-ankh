@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The report glyph, a flag. A component so the guide page's Report button
+	// The report glyph, a flag. A component so the article page's Report button
 	// sits in its icon row as PencilMark, StarMark and TrashMark do, rather
 	// than as the one inline SVG there.
 	//

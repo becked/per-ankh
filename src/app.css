@@ -325,74 +325,74 @@ body {
 }
 
 /*
- * A guide's body (issue #401). One set of rules for the editor's ProseMirror
- * surface and for the page that renders the published guide
- * ($lib/guides/GuideContent.svelte), so an author sees the page they are
+ * An article's body (issue #401). One set of rules for the editor's ProseMirror
+ * surface and for the page that renders the published article
+ * ($lib/articles/ArticleContent.svelte), so an author sees the page they are
  * writing. Both emit plain semantic tags under this class; Tailwind's
  * preflight strips those tags' default styles, which is why each one is set
  * here.
  */
-.guide-prose {
+.article-prose {
 	color: rgb(var(--color-gray-200));
 	font-size: 15px;
 	line-height: 1.65;
 }
-.guide-prose > * + * {
+.article-prose > * + * {
 	margin-top: 0.85em;
 }
-.guide-prose h2 {
+.article-prose h2 {
 	margin-top: 1.6em;
 	font-size: 1.25rem;
 	font-weight: 700;
 	line-height: 1.3;
 	color: rgb(var(--color-tan));
 }
-.guide-prose h3 {
+.article-prose h3 {
 	margin-top: 1.3em;
 	font-size: 1.05rem;
 	font-weight: 700;
 	line-height: 1.35;
 	color: rgb(var(--color-tan));
 }
-.guide-prose ul {
+.article-prose ul {
 	list-style-type: disc;
 	padding-left: 1.5em;
 }
-.guide-prose ol {
+.article-prose ol {
 	list-style-type: decimal;
 	padding-left: 1.5em;
 }
-.guide-prose li > * + *,
-.guide-prose blockquote > * + *,
-.guide-prose :is(th, td) > * + * {
+.article-prose li > * + *,
+.article-prose blockquote > * + *,
+.article-prose :is(th, td) > * + * {
 	margin-top: 0.35em;
 }
-.guide-prose li + li {
+.article-prose li + li {
 	margin-top: 0.25em;
 }
-.guide-prose blockquote {
+.article-prose blockquote {
 	border-left: 3px solid rgb(var(--color-tan) / 0.4);
 	padding-left: 1em;
 	color: rgb(var(--color-tan));
 }
-.guide-prose hr {
+.article-prose hr {
 	border: 0;
 	border-top: 1px solid rgb(var(--color-tan) / 0.3);
 	margin-top: 1.5em;
 	margin-bottom: 1.5em;
 }
-.guide-prose a {
+.article-prose a {
 	color: rgb(var(--color-orange));
 	text-decoration: underline;
 	text-underline-offset: 2px;
 }
-.guide-prose strong {
+.article-prose strong {
 	font-weight: 700;
 }
-.guide-prose em {
+.article-prose em {
 	font-style: italic;
 }
-.guide-prose img {
+.article-prose img {
 	max-width: 100%;
 	height: auto;
 	border-radius: 4px;
@@ -404,20 +404,20 @@ body {
  * the page, and plain cells in the editor, which has no header cell node, so
  * the header is styled by position.
  */
-.guide-prose .tableWrapper {
+.article-prose .tableWrapper {
 	overflow-x: auto;
 }
-.guide-prose table {
+.article-prose table {
 	width: 100%;
 	border-collapse: collapse;
 }
-.guide-prose :is(th, td) {
+.article-prose :is(th, td) {
 	border: 1px solid rgb(var(--color-tan) / 0.3);
 	padding: 0.35em 0.6em;
 	text-align: left;
 	vertical-align: top;
 }
-.guide-prose tr:first-child > :is(th, td) {
+.article-prose tr:first-child > :is(th, td) {
 	font-weight: 700;
 	color: rgb(var(--color-tan));
 	background-color: rgb(var(--color-surface));
@@ -429,7 +429,7 @@ body {
  * on a selected image, and the cells of a selection dragged across a table.
  * The published page has none of them.
  */
-.guide-prose [data-resize-handle] {
+.article-prose [data-resize-handle] {
 	width: 10px;
 	height: 10px;
 	margin: -5px;
@@ -438,26 +438,26 @@ body {
 	opacity: 0;
 	transition: opacity 120ms ease;
 }
-.guide-prose [data-resize-wrapper]:hover [data-resize-handle],
-.guide-prose .ProseMirror-selectednode [data-resize-handle] {
+.article-prose [data-resize-wrapper]:hover [data-resize-handle],
+.article-prose .ProseMirror-selectednode [data-resize-handle] {
 	opacity: 1;
 }
-.guide-prose [data-resize-handle="top-left"],
-.guide-prose [data-resize-handle="bottom-right"] {
+.article-prose [data-resize-handle="top-left"],
+.article-prose [data-resize-handle="bottom-right"] {
 	cursor: nwse-resize;
 }
-.guide-prose [data-resize-handle="top-right"],
-.guide-prose [data-resize-handle="bottom-left"] {
+.article-prose [data-resize-handle="top-right"],
+.article-prose [data-resize-handle="bottom-left"] {
 	cursor: nesw-resize;
 }
-.guide-prose .ProseMirror-selectednode img {
+.article-prose .ProseMirror-selectednode img {
 	outline: 2px solid rgb(var(--color-orange));
 }
 /* An overlay rather than a background, which the header row's would hide. */
-.guide-prose .selectedCell {
+.article-prose .selectedCell {
 	position: relative;
 }
-.guide-prose .selectedCell::after {
+.article-prose .selectedCell::after {
 	content: "";
 	position: absolute;
 	inset: 0;
@@ -466,14 +466,14 @@ body {
 }
 
 /*
- * Printing a guide from its editor (issue #447): the editor's Print, or the
+ * Printing an article from its editor (issue #447): the editor's Print, or the
  * browser's own print while the editor is open. Scoped to a page that holds a
- * .guide-print element, so every other page prints as it did.
+ * .article-print element, so every other page prints as it did.
  *
  * The app is a fixed-height viewport with its own scroll panes (html and body
  * are overflow: hidden, and a route scrolls an inner div), which clips a
  * printout to its first page. So every element on the way down to
- * .guide-print gives up its height, scrolling and frame, and every element
+ * .article-print gives up its height, scrolling and frame, and every element
  * beside that path is hidden, such as the header, the editor's title row
  * and toolbar, and the dialog and toast hosts.
  *
@@ -482,8 +482,8 @@ body {
  * paper. A link's address follows its text, since paper can't be clicked.
  */
 @media print {
-	:root:has(.guide-print),
-	:root:has(.guide-print) :has(.guide-print) {
+	:root:has(.article-print),
+	:root:has(.article-print) :has(.article-print) {
 		display: block;
 		height: auto;
 		min-height: 0;
@@ -495,55 +495,55 @@ body {
 		border: 0;
 		background: none;
 	}
-	:root:has(.guide-print)
-		:has(.guide-print)
-		> :not(:has(.guide-print), .guide-print) {
+	:root:has(.article-print)
+		:has(.article-print)
+		> :not(:has(.article-print), .article-print) {
 		display: none;
 	}
-	.guide-print {
+	.article-print {
 		color: rgb(var(--color-black));
 	}
-	.guide-print .guide-prose {
+	.article-print .article-prose {
 		min-height: 0;
 		padding: 0;
 		border-radius: 0;
 		background: none;
 		color: inherit;
 	}
-	.guide-print .guide-prose :is(h2, h3, blockquote, a) {
+	.article-print .article-prose :is(h2, h3, blockquote, a) {
 		color: inherit;
 	}
-	.guide-print .guide-prose :is(blockquote, hr, th, td) {
+	.article-print .article-prose :is(blockquote, hr, th, td) {
 		border-color: rgb(var(--color-black) / 0.3);
 	}
-	.guide-print .guide-prose tr:first-child > :is(th, td) {
+	.article-print .article-prose tr:first-child > :is(th, td) {
 		color: inherit;
 		background: none;
 	}
-	.guide-print .guide-prose .tableWrapper {
+	.article-print .article-prose .tableWrapper {
 		overflow: visible;
 	}
-	.guide-print .guide-prose tr {
+	.article-print .article-prose tr {
 		break-inside: avoid;
 	}
-	.guide-print .guide-prose :is(h2, h3) {
+	.article-print .article-prose :is(h2, h3) {
 		break-after: avoid;
 		break-inside: avoid;
 	}
-	.guide-print .guide-prose :is(img, [data-resize-container]) {
+	.article-print .article-prose :is(img, [data-resize-container]) {
 		break-inside: avoid;
 	}
-	.guide-print .guide-prose a[href]::after {
+	.article-print .article-prose a[href]::after {
 		content: " (" attr(href) ")";
 		overflow-wrap: anywhere;
 	}
-	.guide-print [data-resize-handle] {
+	.article-print [data-resize-handle] {
 		display: none;
 	}
-	.guide-print .ProseMirror-selectednode img {
+	.article-print .ProseMirror-selectednode img {
 		outline: none;
 	}
-	.guide-print .selectedCell::after {
+	.article-print .selectedCell::after {
 		display: none;
 	}
 }

@@ -14,9 +14,9 @@
 // The frontend Worker would have to ask for the payload over HTTP, and
 // pinning *it* would drag static-asset serving to ENAM.
 //
-// GET /v1/guides/:id/card.png is the same route for one published guide,
-// what the guide page's `og:image` points at (src/routes/guides/[slug]/
-// +page.ts), versioned by the guide's `published_at`. Every publish moves it,
+// GET /v1/articles/:id/card.png is the same route for one published article,
+// what the article page's `og:image` points at (src/routes/articles/[slug]/
+// +page.ts), versioned by the article's `published_at`. Every publish moves it,
 // and a publish is the only way the title or excerpt can change. The
 // author's display name moves neither, as the uploader's does not for a game.
 // The two share the read budget, the cache policy and the canonical-URL rule
@@ -36,7 +36,7 @@ import {
 	type GamesEnv,
 	type PublicGameCardRow,
 } from "../games";
-import { readPublicGuideCard } from "../guides/handlers";
+import { readPublicArticleCard } from "../articles/handlers";
 import {
 	ceilingFrom,
 	enforceReadRateLimit,
@@ -45,10 +45,10 @@ import {
 import { cloudCorsHeaders, errorResponse } from "../util";
 import { canonicalRedirect, pngResponse } from "../versioned-image";
 import { buildCardSvg } from "./card-svg";
-import { buildGuideCardSvg } from "./guide-card-svg";
+import { buildArticleCardSvg } from "./article-card-svg";
 import { renderCardPng } from "./raster";
 
-// What the guide card's handler reads. The game card's GamesEnv carries all
+// What the article card's handler reads. The game card's GamesEnv carries all
 // of it.
 export interface CardEnv extends EventsEnv {
 	SHARE_DB: QueryableD1;
@@ -61,7 +61,7 @@ export interface CardEnv extends EventsEnv {
 // whatever fetched a URL someone pasted into a chat. Pooling them would let a
 // link going around a Discord server decide when the game pages start
 // refusing, and vice versa — the same argument tournament/limits.ts makes.
-// The game and guide cards share it: both are that second population, and
+// The game and article cards share it: both are that second population, and
 // one card is one render whichever kind it is.
 // Set high for the same reason SCREENSHOT_VIEW_PER_HOUR is: one card is one
 // request, it is behind a long shared-cache TTL, and when the budget does
@@ -102,16 +102,16 @@ const CARD_BUDGET: ReadBudget = {
 // available here: every public game has a card, so the refusal would be a ban
 // on going private.
 //
-// A guide's card has the same window. A takedown (guides/moderation.ts) or
-// the author's delete (handleDeleteGuide) closes the row, and the card stored
-// under the guide's last `published_at` keeps answering. Both paths purge the
-// guide's images, but through the zone's purge API (screenshots/purge.ts), and
+// An article's card has the same window. A takedown (articles/moderation.ts) or
+// the author's delete (handleDeleteArticle) closes the row, and the card stored
+// under the article's last `published_at` keeps answering. Both paths purge the
+// article's images, but through the zone's purge API (screenshots/purge.ts), and
 // Cloudflare's Workers Cache docs say no zone-level purge reaches what Workers
 // Cache stores, which is where these entries are.
 //
 // So the edge TTL is what bounds it, and a day is the window a withdrawn card
 // is still served for. The cost is a re-render — ~60 ms, and five SELECTs for
-// a game or one for a guide — once per cache key per day per cache tier that
+// a game or one for an article — once per cache key per day per cache tier that
 // asks for it. It also caps forced re-renders: the scraper-UA exemption
 // (read-budget.ts) is unmetered, so a caller claiming to be Discordbot can
 // spend one render per canonical URL per day per tier and no more.
@@ -202,8 +202,8 @@ export async function handleGameCard(
 	return pngResponse(png, CARD_CACHE_CONTROL, cors);
 }
 
-export async function handleGuideCard(
-	guideId: string,
+export async function handleArticleCard(
+	articleId: string,
 	request: Request,
 	env: CardEnv,
 ): Promise<Response> {
@@ -212,9 +212,9 @@ export async function handleGuideCard(
 	const limited = await spendCardBudget(env, request, cors);
 	if (limited) return limited;
 
-	// The public reads' rule (PUBLISHED_WHERE): a draft or a taken-down guide
-	// has no card, and is answered 404 as the guide page's read answers it.
-	const row = await readPublicGuideCard(env.SHARE_DB, guideId);
+	// The public reads' rule (PUBLISHED_WHERE): a draft or a taken-down article
+	// has no card, and is answered 404 as the article page's read answers it.
+	const row = await readPublicArticleCard(env.SHARE_DB, articleId);
 	if (!row) return errorResponse("Not found", 404, cors, "NOT_FOUND");
 
 	// Only the canonical query string is rendered, for handleGameCard's reasons.
@@ -225,7 +225,7 @@ export async function handleGuideCard(
 	);
 	if (redirect) return redirect;
 
-	const png = await renderCardPng(buildGuideCardSvg(row));
+	const png = await renderCardPng(buildArticleCardSvg(row));
 
 	return pngResponse(png, CARD_CACHE_CONTROL, cors);
 }

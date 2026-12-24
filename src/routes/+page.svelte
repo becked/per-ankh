@@ -6,7 +6,7 @@
 	import RecentSaveCard from "$lib/RecentSaveCard.svelte";
 	import FeaturedScreenshotStrip from "$lib/screenshots/FeaturedScreenshotStrip.svelte";
 	import FeaturedTournamentPanel from "$lib/home/FeaturedTournamentPanel.svelte";
-	import GuidesPanel from "$lib/home/GuidesPanel.svelte";
+	import ArticlesPanel from "$lib/home/ArticlesPanel.svelte";
 	import CommunityToolsPanel from "$lib/home/CommunityToolsPanel.svelte";
 	import HomeStatsPanel from "$lib/home/HomeStatsPanel.svelte";
 	import SeasonStandingsPanel from "$lib/home/SeasonStandingsPanel.svelte";
@@ -42,15 +42,15 @@
 		};
 	});
 
-	// The discovery grid's right column holds the guides above the videos. The
-	// guides are empty until one is published. The videos are empty until a
+	// The discovery grid's right column holds the articles above the videos. The
+	// articles are empty until one is published. The videos are empty until a
 	// creator or a tournament playlist has recent uploads, and on a cold feed
 	// cache. Each drops out on its own. With either present the column takes
 	// half the row and the games feed keeps its cards in one column; with both
 	// empty the feed spans the row on its own and the cards go two-up.
-	const hasGuides = $derived(data.guides.length > 0);
+	const hasArticles = $derived(data.articles.length > 0);
 	const hasVideos = $derived(data.videos.length > 0);
-	const hasRightColumn = $derived(hasGuides || hasVideos);
+	const hasRightColumn = $derived(hasArticles || hasVideos);
 
 	// The curated strip is empty until an admin stars something, and a starred
 	// screenshot can stop being one (a takedown clears the star), so the panel
@@ -311,13 +311,13 @@
 			{/if}
 
 			<!--
-			Discovery grid (desktop): recent saves (left) → guides, then videos
+			Discovery grid (desktop): recent saves (left) → articles, then videos
 			(right). A column with no content drops out and its neighbour widens.
 			Each panel is a titled Panel, the same chrome the hero row uses.
 		-->
 			<!--
 				On mobile the grid stacks in DOM order; `order` utilities lift the
-				guides and videos above the long games feed there, while
+				articles and videos above the long games feed there, while
 				`lg:order-*` restores the desktop left→right arrangement.
 			-->
 			<div class="grid gap-4 lg:grid-cols-2">
@@ -333,14 +333,14 @@
 				taller) games column, so it ends after its last card. Each panel is
 				omitted entirely when empty rather than leaving a gap.
 
-				Guides: featured first, then the newest. Videos: creator uploads and
+				Articles: featured first, then the newest. Videos: creator uploads and
 				tournament-playlist uploads merged into one strip (the component
 				handles the responsive grid).
 				-->
 				{#if hasRightColumn}
 					<div class="order-1 flex flex-col gap-4 self-start lg:order-2">
-						{#if hasGuides}
-							<GuidesPanel guides={data.guides} />
+						{#if hasArticles}
+							<ArticlesPanel articles={data.articles} />
 						{/if}
 						{#if hasVideos}
 							<Panel title="Recent Videos">

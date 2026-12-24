@@ -508,7 +508,7 @@
 						{/if}
 					</div>
 
-					<!-- The rules for screenshots and guides: the agreement the upload
+					<!-- The rules for screenshots and articles: the agreement the upload
 					     and publish endpoints gate on. Here because an account
 					     otherwise has no way to re-read it, or to see whether it has
 					     agreed to the current text — the agreement is collected by the
@@ -523,7 +523,7 @@
 						style="background-color: rgb(var(--color-surface-raised));"
 					>
 						<div class="text-sm font-bold text-tan">
-							Rules for screenshots and guides
+							Rules for screenshots and articles
 						</div>
 						<div class="mt-2">
 							<Terms />

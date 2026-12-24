@@ -1,4 +1,4 @@
-// The rules acceptance that uploading screenshots and guides requires (issues
+// The rules acceptance that uploading screenshots and articles requires (issues
 // #289 and #401).
 //
 // `users.terms_accepted_at` is when the account last accepted the rules text.
@@ -71,7 +71,7 @@ interface TermsRow {
 // agreement.
 //
 // No endpoint revokes an acceptance, because removing the uploaded screenshots
-// or guides is the reversible act.
+// or articles is the reversible act.
 export async function handleAcceptTerms(
 	request: Request,
 	env: TermsEnv,

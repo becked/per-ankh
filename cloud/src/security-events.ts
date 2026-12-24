@@ -35,7 +35,7 @@ export const SECURITY_REASONS = [
 ] as const;
 
 // `terms_gate` is the same "not derivable here" case as `signup`, from the
-// other direction. The screenshot upload, guide image upload and guide publish
+// other direction. The screenshot upload, article image upload and article publish
 // endpoints answer 403 TERMS_NOT_ACCEPTED until an account has accepted the
 // current rules (cloud/src/terms.ts), which the status rule below would
 // classify as `auth_fail` — and it fires on every account's first upload and

@@ -14,7 +14,7 @@
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"eval:screenshots": "tsx scripts/eval-screenshot-classifier.ts",
-		"eval:guides": "tsx scripts/eval-guide-classifier.ts",
+		"eval:articles": "tsx scripts/eval-article-classifier.ts",
 		"eval:ask": "tsx scripts/eval-query-ask.ts",
 		"eval:momentum-summary": "tsx scripts/eval-momentum-summary.ts",
 		"bake:terrain-3d": "tsx scripts/bake-terrain-3d.ts",

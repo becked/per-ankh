@@ -14,7 +14,7 @@ import {
 	sqlStr,
 } from "../wrangler";
 import { deleteGames } from "./games";
-import { deleteUserGuides } from "./guides";
+import { deleteUserArticles } from "./articles";
 import { confirmNuke, confirmYesNo } from "../../lib/confirm";
 import { info, ok } from "../../lib/format";
 import { type CommandOpts, parseFlags, printJson } from "../../lib/cli";
@@ -118,7 +118,7 @@ export async function runSignOut(
 //
 // Any new table that FK-references users(user_id) has to be cleared before the
 // user delete below, or nuke-user starts failing for everyone who appears in
-// it. The guide tables are cleared by deleteUserGuides (./guides.ts).
+// it. The article tables are cleared by deleteUserArticles (./articles.ts).
 
 export async function runNukeUser(
 	argv: string[],
@@ -152,8 +152,8 @@ export async function runNukeUser(
 			`NUKE USER: ${user.display_name} (${userId})\n` +
 				`  1. Delete ${gameCount} game(s) + their R2 objects and\n` +
 				`     any screenshots (objects + edge cache)\n` +
-				`  2. Delete their guides + guide images (objects + edge cache), and their\n` +
-				`     reports on other guides\n` +
+				`  2. Delete their articles + article images (objects + edge cache), and their\n` +
+				`     reports on other articles\n` +
 				`  3. Clear tournament references (admin grants, own beta grant, and cast\n` +
 				`     appearances removed; slot claims, reported-by, and granted-by nulled)\n` +
 				`  4. Delete the user record + collections + online_ids\n` +
@@ -171,7 +171,7 @@ export async function runNukeUser(
 		info("User has no games.");
 	}
 
-	await deleteUserGuides(userId);
+	await deleteUserArticles(userId);
 
 	// Clear non-cascading tournament references before the user delete (see the
 	// header comment). Null the nullable references to preserve tournament

@@ -16,8 +16,8 @@
 //   Anonymous  — the signed-out surface, walked on these routes: / , /games,
 //                /games/[id] (every tab), /games/[id]/map,
 //                /games/[id]/screenshots, /users/[user_id] (its tabs, plus
-//                Screenshots and Guides on a profile that has them),
-//                /guides/[slug], /players. A gated route answers 401 with the
+//                Screenshots and Articles on a profile that has them),
+//                /articles/[slug], /players. A gated route answers 401 with the
 //                sign-in card in place of the page. /challenges,
 //                /challenges/[number] and /tournaments/guide are not gated,
 //                and the signed-in pass captures them.
@@ -26,10 +26,10 @@
 //                local user (the local ADMIN_DISCORD_ID user by default, so
 //                the gated surfaces stay captured however the random game's
 //                ownership falls). Unlocks the authenticated surface: / ,
-//                /users/[user_id] (owner, Guides included), /account, /games,
+//                /users/[user_id] (owner, Articles included), /account, /games,
 //                /games/[id] and /games/[id]/map (owner only when that user
-//                owns the game picked), /games/[id]/screenshots, /guides/[slug],
-//                /guides/edit/[id] (when that user has a guide),
+//                owns the game picked), /games/[id]/screenshots, /articles/[slug],
+//                /articles/edit/[id] (when that user has an article),
 //                /challenges, /challenges/[number] (when local D1 has a
 //                challenge), /stats, /stats/explore, /players, /tournaments,
 //                /tournaments/[slug] (Overview, Matches, Stats, and Videos
@@ -63,7 +63,7 @@
 //      --game-id / --user-id / --auth-user-id. The screenshots view needs a
 //      second such game that also holds a screenshot, which is discovered the
 //      same way and simply absent from the bundle when local D1 has none. The
-//      guide page needs a published guide, and is absent the same way.
+//      article page needs a published article, and is absent the same way.
 
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -80,13 +80,13 @@ import {
 	deleteLocalSession,
 	discoverChallengeNumber,
 	discoverGame,
-	discoverGuide,
+	discoverArticle,
 	discoverScreenshotGame,
 	discoverTournamentSlug,
 	lookupAdminUserId,
 	lookupAuthUser,
 	lookupGameOwner,
-	lookupOwnGuideId,
+	lookupOwnArticleId,
 	mintLocalSession,
 	sessionCookie,
 } from "./discover";
@@ -217,14 +217,14 @@ export async function main(argv: string[]): Promise<void> {
 		info("Discovering a public game whose blob is present in local R2…");
 	}
 	info("Looking for a public game that holds a screenshot…");
-	info("Looking for a published guide…");
+	info("Looking for a published article…");
 	info("Looking for a challenge…");
 	const [
 		game,
 		adminUserId,
 		tournamentSlug,
 		screenshotGame,
-		guide,
+		article,
 		challengeNumber,
 	] = await Promise.all([
 		gameIdArg
@@ -239,7 +239,7 @@ export async function main(argv: string[]): Promise<void> {
 		// random and almost never has a screenshot, so that view would
 		// otherwise be captured empty every run.
 		discoverScreenshotGame(),
-		discoverGuide(),
+		discoverArticle(),
 		discoverChallengeNumber(),
 	]);
 	const gameId = game.game_id;
@@ -254,9 +254,9 @@ export async function main(argv: string[]): Promise<void> {
 	// tournament beta gate from nearly every bundle. Falls back to the
 	// profile user where the checkout has no local admin.
 	const authUserId = authUserIdArg ?? adminUserId ?? userId;
-	const [{ discordUsername, isAdmin }, ownGuideId] = await Promise.all([
+	const [{ discordUsername, isAdmin }, ownArticleId] = await Promise.all([
 		lookupAuthUser(authUserId),
-		lookupOwnGuideId(authUserId),
+		lookupOwnArticleId(authUserId),
 	]);
 	const ids: ReviewIds = {
 		gameId,
@@ -264,13 +264,13 @@ export async function main(argv: string[]): Promise<void> {
 		authUserId,
 		authLabel: discordUsername || null,
 		screenshotGameId: screenshotGame?.game_id ?? null,
-		guideSlug: guide?.slug ?? null,
-		ownGuideId,
+		articleSlug: article?.slug ?? null,
+		ownArticleId,
 		challengeNumber,
 	};
 	const ownsGame = authUserId === gameOwnerId;
 	const ownsScreenshotGame = screenshotGame?.user_id === authUserId;
-	const ownsGuide = guide?.user_id === authUserId;
+	const ownsArticle = article?.user_id === authUserId;
 	info(
 		`game_id=${gameId}  user_id=${userId}  auth_user_id=${authUserId}` +
 			` (${discordUsername}${isAdmin ? ", admin" : ""}` +
@@ -286,12 +286,12 @@ export async function main(argv: string[]): Promise<void> {
 			: "No local game holds a visible screenshot — screenshots view skipped.",
 	);
 	info(
-		(guide
-			? `guide page on /guides/${guide.slug}${ownsGuide ? " (owned)" : ""}`
-			: "No published guide in local D1 — guide page skipped.") +
-			(ownGuideId
-				? `; editor on guide_id=${ownGuideId}`
-				: "; the signed-in user has no guide — editor skipped."),
+		(article
+			? `article page on /articles/${article.slug}${ownsArticle ? " (owned)" : ""}`
+			: "No published article in local D1 — article page skipped.") +
+			(ownArticleId
+				? `; editor on article_id=${ownArticleId}`
+				: "; the signed-in user has no article — editor skipped."),
 	);
 	info(
 		challengeNumber != null
@@ -363,7 +363,7 @@ export async function main(argv: string[]): Promise<void> {
 							tournamentSlug,
 							ownsGame,
 							ownsScreenshotGame,
-							ownsGuide,
+							ownsArticle,
 						});
 			await ctx.close();
 			return recs;
@@ -376,7 +376,7 @@ export async function main(argv: string[]): Promise<void> {
 	// A run with no shot and no note has nothing to show, and writing it would
 	// report success. A scoped run captures no screens when the run skips its
 	// page: local D1 has no subject for it (a tournament, a challenge, a
-	// screenshot game, a guide, an own guide), or the signed-in user is not
+	// screenshot game, an article, an own article), or the signed-in user is not
 	// the local admin. It also has no shot when every capture fails, as when
 	// the Worker answers 429. A full run always holds the redirect routes'
 	// note, so this check never stops one.

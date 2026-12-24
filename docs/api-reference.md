@@ -13,13 +13,13 @@ Two tests check this doc against the code. `cloud/src/routes-doc.test.ts` checks
 - [Conventions](#conventions) — base URL, auth tiers, error envelope, identifiers, rate limits, CORS, caching, PII
 - [Authentication](#authentication--v1auth) — `/v1/auth/*`
 - [Games](#games--v1games) — `/v1/games/*`
-- [Guides](#guides--v1guides) — `/v1/guides/*`
+- [Articles](#articles--v1articles) — `/v1/articles/*`
 - [Collections](#collections--v1collections) — `/v1/collections`
 - [Users & profiles](#users--profiles) — `/v1/users/*` (public)
 - [Global stats](#global-stats--v1stats) — `/v1/stats`
 - [Ad-hoc queries](#ad-hoc-queries--v1query) — `/v1/query`
 - [Discord bot](#discord-bot--v1discordinteractions) — `/v1/discord/interactions`
-- [Account](#account) — `/v1/users/me/online-ids`, profile URL, rules acceptance, your guides, settings
+- [Account](#account) — `/v1/users/me/online-ids`, profile URL, rules acceptance, your articles, settings
 - [Tournaments — reads](#tournaments--reads)
 - [Tournaments — lifecycle & configuration](#tournaments--lifecycle--configuration)
 - [Tournaments — slots](#tournaments--slots)
@@ -32,7 +32,7 @@ Two tests check this doc against the code. `cloud/src/routes-doc.test.ts` checks
 - [Site admin: games](#site-admin-games--v1admingames) — `/v1/admin/games/*`
 - [Site admin: featured videos](#site-admin-featured-videos--v1adminfeatured-videos) — `/v1/admin/featured-videos*`
 - [Site admin: screenshot moderation](#site-admin-screenshot-moderation--v1adminscreenshots) — `/v1/admin/screenshots*`
-- [Site admin: guide moderation](#site-admin-guide-moderation--v1adminguides) — `/v1/admin/guides*`
+- [Site admin: article moderation](#site-admin-article-moderation--v1adminarticles) — `/v1/admin/articles*`
 - [Site admin: ratings](#site-admin-ratings--v1adminratingsrebuild) — `/v1/admin/ratings/rebuild`
 - [Site admin: health](#site-admin-health--v1adminhealth) — `/v1/admin/health`
 - [Diagnostics](#diagnostics) — `/v1/csp-report`
@@ -93,7 +93,7 @@ At first login the Worker derives one from the effective display name. A user wh
 
 ### Rate limiting
 
-Limits count recent requests per user, per IP or globally. Most count rows of the `events` table over the last 60 minutes. The `ai_usage` limits count the `ai_usage` table: the question limits over the last 24 hours or 60 minutes, and the spend budgets over the UTC calendar day or month. The guide publish caps count the `guide_publishes` table, and the slug rename cooldown reads the time of the user's last change. These two are not in the table. The Errors lines of [`POST /v1/guides/:id/publish`](#post-v1guidesidpublish) and [`POST /v1/users/me/slug`](#post-v1usersmeslug) give them. Over a limit → `429` with an endpoint-specific `code`, listed on each endpoint's Errors line. [`POST /v1/discord/interactions`](#post-v1discordinteractions) is the exception: it answers `200` with a message.
+Limits count recent requests per user, per IP or globally. Most count rows of the `events` table over the last 60 minutes. The `ai_usage` limits count the `ai_usage` table: the question limits over the last 24 hours or 60 minutes, and the spend budgets over the UTC calendar day or month. The article publish caps count the `article_publishes` table, and the slug rename cooldown reads the time of the user's last change. These two are not in the table. The Errors lines of [`POST /v1/articles/:id/publish`](#post-v1articlesidpublish) and [`POST /v1/users/me/slug`](#post-v1usersmeslug) give them. Over a limit → `429` with an endpoint-specific `code`, listed on each endpoint's Errors line. [`POST /v1/discord/interactions`](#post-v1discordinteractions) is the exception: it answers `200` with a message.
 
 Per IP means the visitor's address. When `per-ankh.app` server-renders a page, its requests count against the visitor's address as well. The frontend Worker forwards that address, authenticated with the `SSR_TRUSTED_KEY` shared secret. Unless both Workers have the secret, nothing is forwarded.
 
@@ -109,7 +109,7 @@ A var can be overridden with `wrangler secret put` without a redeploy, until the
 | `download` | 50 / hr per user, 100 / hr per IP | constants `PER_USER_DOWNLOADS_PER_HOUR`, `PER_IP_DOWNLOADS_PER_HOUR` | `GET /v1/games/:id/download`, `GET /v1/challenges/:number/map` |
 | `anon_read` | 200 reads / hr per IP | constant `ANON_READS_PER_HOUR` | `GET /v1/games/:id` (non-owner), `GET /v1/games/public-recent`, `GET /v1/games/browse` (signed out) |
 | `game_list_view` | 300 reads / hr per user | constant `GAME_LIST_VIEW_PER_USER_PER_HOUR` | `GET /v1/games/browse` (signed in) |
-| `og_card_view` | 600 reads / hr per IP | var `OG_CARD_VIEW_PER_HOUR` | `GET /v1/games/:id/card.png`, `GET /v1/guides/:id/card.png` |
+| `og_card_view` | 600 reads / hr per IP | var `OG_CARD_VIEW_PER_HOUR` | `GET /v1/games/:id/card.png`, `GET /v1/articles/:id/card.png` |
 | `map_picture_view` | 600 reads / hr per IP | var `MAP_PICTURE_VIEW_PER_HOUR` | `GET /v1/games/:id/map.png` |
 | `momentum_summary_view` | 600 reads / hr per IP | var `MOMENTUM_SUMMARY_VIEW_PER_HOUR` | `GET /v1/games/:id/momentum-summary` |
 | `tournament_link_view` | 600 reads / hr per IP | var `TOURNAMENT_LINK_VIEW_PER_HOUR` | `GET /v1/games/:id/tournament-link` |
@@ -117,16 +117,16 @@ A var can be overridden with `wrangler secret put` without a redeploy, until the
 | `screenshot_view` | 600 reads / hr per IP | var `SCREENSHOT_VIEW_PER_HOUR` | `GET /v1/games/:id/screenshots`, `GET /v1/users/:user_id/screenshots` |
 | `screenshot_upload_attempt` | 20 / hr per user, counting every request that passes the terms, ownership, visibility and cap checks | var `PER_USER_SCREENSHOTS_PER_HOUR` | `POST /v1/games/:id/screenshots` |
 | `screenshot_report` | 20 / hr per user, counting reports that were filed or corrected | var `PER_USER_SCREENSHOT_REPORTS_PER_HOUR` | `POST /v1/games/:id/screenshots/:screenshot_id/report` |
-| `guide_image_upload_attempt` | 40 / hr per user, counting every request that passes the terms, ownership and cap checks | var `PER_USER_GUIDE_IMAGES_PER_HOUR` | `POST /v1/guides/:id/images` |
-| `guide_export` | 30 / hr per user | var `GUIDE_EXPORTS_PER_HOUR` | `GET /v1/guides/:id/export` |
-| `guide_report` | 20 / hr per user, counting reports that were filed or corrected | var `PER_USER_GUIDE_REPORTS_PER_HOUR` | `POST /v1/guides/:id/report` |
+| `article_image_upload_attempt` | 40 / hr per user, counting every request that passes the terms, ownership and cap checks | var `PER_USER_ARTICLE_IMAGES_PER_HOUR` | `POST /v1/articles/:id/images` |
+| `article_export` | 30 / hr per user | var `ARTICLE_EXPORTS_PER_HOUR` | `GET /v1/articles/:id/export` |
+| `article_report` | 20 / hr per user, counting reports that were filed or corrected | var `PER_USER_ARTICLE_REPORTS_PER_HOUR` | `POST /v1/articles/:id/report` |
 | `global_stats_view` | 600 reads / hr per IP | var `GLOBAL_STATS_VIEW_PER_HOUR` | `GET /v1/stats`, `GET /v1/stats/records` |
 | `season_view` | 600 reads / hr per IP | var `SEASON_VIEW_PER_HOUR` | `GET /v1/stats/players` |
 | `home_summary_view` | 600 reads / hr per IP | var `HOME_SUMMARY_VIEW_PER_HOUR` | `GET /v1/home-summary` |
 | `ad_hoc_query_view` | 300 reads / hr per IP | var `AD_HOC_QUERY_PER_HOUR` | `GET /v1/query`, `GET /v1/query/catalog` |
 | `ai_usage` (questions) | 10 / 24 hr per user, 60 / hr per IP, 300 / hr global, counting questions that reach the model | vars `PER_USER_QUERY_ASKS_PER_DAY`, `PER_IP_QUERY_ASKS_PER_HOUR`, `GLOBAL_QUERY_ASKS_PER_HOUR` | `POST /v1/query/ask`; `POST /v1/discord/interactions` (per user and global only) |
 | `discord_ask` | 30 / hr per user, counting `/per-ankh ask` commands from a Discord user who has an account | var `PER_USER_DISCORD_ASKS_PER_HOUR` | `POST /v1/discord/interactions` |
-| `ai_usage` (spend) | $10 / UTC month over every AI feature; $0.50 / UTC day each over Explore ask, over the three classifier features, and over the momentum summary; when either budget refuses the momentum summary, the attempt is skipped and the game read is unaffected | vars `AI_MONTHLY_BUDGET_USD` (whole USD), `ASK_DAILY_BUDGET_CENTS`, `CLASSIFIER_DAILY_BUDGET_CENTS`, `MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS` (whole cents) | `POST /v1/query/ask` and `POST /v1/discord/interactions`; the classifier features `POST /v1/games/:id/screenshots`, `POST /v1/guides/:id/images`, `POST /v1/guides/:id/publish`; and the momentum summary attempt a signed-in `GET /v1/games/:id` starts |
+| `ai_usage` (spend) | $10 / UTC month over every AI feature; $0.50 / UTC day each over Explore ask, over the three classifier features, and over the momentum summary; when either budget refuses the momentum summary, the attempt is skipped and the game read is unaffected | vars `AI_MONTHLY_BUDGET_USD` (whole USD), `ASK_DAILY_BUDGET_CENTS`, `CLASSIFIER_DAILY_BUDGET_CENTS`, `MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS` (whole cents) | `POST /v1/query/ask` and `POST /v1/discord/interactions`; the classifier features `POST /v1/games/:id/screenshots`, `POST /v1/articles/:id/images`, `POST /v1/articles/:id/publish`; and the momentum summary attempt a signed-in `GET /v1/games/:id` starts |
 | `user_search` | 60 / hr per user, counting searches whose `q` has 2+ characters | constant `USER_SEARCH_PER_USER_PER_HOUR` | `GET /v1/users/search` |
 | `user_search_public` | 300 / hr per user, counting searches whose `q` has 2+ characters | constant `PUBLIC_USER_SEARCH_PER_USER_PER_HOUR` | `GET /v1/users/public-search` |
 | `slug_claim_attempt` | 15 / hr per user, counting attempts | constant `SLUG_CLAIM_ATTEMPTS_PER_USER_PER_HOUR` | `POST /v1/users/me/slug`, `DELETE /v1/users/me/slug` |
@@ -155,7 +155,7 @@ Every response is `Cache-Control: private, no-store` except the ones below. The 
 | `GET /v1/games/public-recent` | `public, max-age=300, s-maxage=60` |
 | `GET /v1/games/browse` | `list=everyone`: `public, max-age=300, s-maxage=60`; `list=yours` and `list=both`: `private, no-store` |
 | `GET /v1/games/:id` | non-owner: `public, max-age=3600, s-maxage=60`; owner: `private, no-store`; both with `Vary: Cookie, Origin` |
-| `GET /v1/games/:id/card.png`, `GET /v1/guides/:id/card.png` | `public, max-age=31536000, s-maxage=86400`; the `302` to the canonical query string is `public, max-age=3600, s-maxage=3600` |
+| `GET /v1/games/:id/card.png`, `GET /v1/articles/:id/card.png` | `public, max-age=31536000, s-maxage=86400`; the `302` to the canonical query string is `public, max-age=3600, s-maxage=3600` |
 | `GET /v1/games/:id/map.png` | `public, max-age=31536000, s-maxage=86400`; the `302` to the canonical query string is `public, max-age=3600, s-maxage=3600` |
 | `GET /v1/stats`, `GET /v1/stats/records` | `public, max-age=0, s-maxage=60` |
 | `GET /v1/stats/players` | `public, max-age=300, s-maxage=60` |
@@ -164,10 +164,10 @@ Every response is `Cache-Control: private, no-store` except the ones below. The 
 | `GET /v1/home-summary` | `public, max-age=0, s-maxage=60` |
 | `GET /v1/creator-videos`, `GET /v1/tournament-videos`, `GET /v1/featured-videos` | `public, max-age=0, s-maxage=60` |
 | `GET /v1/featured-screenshots` | `public, max-age=0, s-maxage=60` |
-| `GET /v1/guides`, `GET /v1/users/:user_id/guides` | `public, max-age=0, s-maxage=60` |
-| `GET /v1/guides/by-slug/:slug` | non-author: `public, max-age=0, s-maxage=60`; author: `private, no-store`; both with `Vary: Cookie, Origin` |
+| `GET /v1/articles`, `GET /v1/users/:user_id/articles` | `public, max-age=0, s-maxage=60` |
+| `GET /v1/articles/by-slug/:slug` | non-author: `public, max-age=0, s-maxage=60`; author: `private, no-store`; both with `Vary: Cookie, Origin` |
 
-Downloads and exports set their own directive: `private, max-age=300` for the save and challenge-map ZIPs, `private, max-age=0` for the admin download, `private, no-store` for the tournament CSV export and the guide export.
+Downloads and exports set their own directive: `private, max-age=300` for the save and challenge-map ZIPs, `private, max-age=0` for the admin download, `private, no-store` for the tournament CSV export and the article export.
 
 ### PII
 
@@ -453,10 +453,10 @@ Attach a screenshot to a public game, screened by a classifier before anything i
 - **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED` (accept the current rules with [`POST /v1/users/me/terms`](#post-v1usersmeterms)), `404 NOT_FOUND`, `409` (`GAME_NOT_PUBLIC`, `GAME_SCREENSHOT_LIMIT` 5 per game, `ACCOUNT_SCREENSHOT_LIMIT` 100 per account; `in_review` screenshots count toward both, taken-down ones do not), `429 RATE_LIMIT_SCREENSHOT_UPLOAD` (`screenshot_upload_attempt`, 20 / hr per user; counts every request that passes the terms, ownership, visibility and cap checks, including those the image checks or the classifier then refuse), `400` (`INVALID_FORM`, `MISSING_IMAGE`, `EMPTY_IMAGE`, `INVALID_IMAGE`, `IMAGE_TOO_SMALL`, `INVALID_CAPTION`), `413 IMAGE_TOO_LARGE`, `422 SCREENSHOT_REJECTED` (carries `{ questions: string[] }`, the classifier questions that refused it), `429 RATE_LIMIT_AI_BUDGET` or `RATE_LIMIT_CLASSIFIER_DAILY` (the `ai_usage` spend limits, see [Rate limiting](#rate-limiting)), `503 CLASSIFIER_UNAVAILABLE` (the classifier or the AI ledger failed, or the answer was unreadable; nothing is stored), `500` (`R2_FAILED`, `D1_FAILED`).
 
 ### `GET /v1/dev/images/:key`
-Local-only image server for screenshots and guide images.
+Local-only image server for screenshots and article images.
 
 - **Auth:** Local only. `404 NOT_FOUND` unless `DEV_LOGIN` is set **and** the request is not HTTPS, the same gate as [`GET /v1/auth/dev/login`](#get-v1authdevlogin).
-- **Path:** the R2 object key, optionally preceded by a thumbnail's `cdn-cgi/image/<options>/` segment. Only keys under the `screenshots/` and `guides/` prefixes.
+- **Path:** the R2 object key, optionally preceded by a thumbnail's `cdn-cgi/image/<options>/` segment. Only keys under the `screenshots/` and `guides/` (article images) prefixes.
 - **Response:** the object's bytes, `Content-Type` from its R2 metadata, `Cache-Control: no-store`.
 - **Errors:** `404 NOT_FOUND` (gate closed, key outside both prefixes, or no such object).
 - **Notes:** A thumbnail URL gets the original bytes. The transformation options are ignored.
@@ -482,114 +482,116 @@ Report a screenshot to the admin moderation queue.
 
 ---
 
-## Guides — `/v1/guides/*`
+## Articles — `/v1/articles/*`
 
-User guides (issue #401): formatted text with inline screenshots, written by any signed-in user and published publicly after an automatic text gate. Handlers in `cloud/src/guides/`; schema in migration `0059`.
+User articles (issue #401): formatted text with inline screenshots, written by any signed-in user and published publicly after an automatic text gate. Handlers in `cloud/src/articles/`; schema in migrations `0059` and `0070`.
 
-A guide has two document slots. Autosave writes the **working** copy and is never classified. Publishing runs the text gate over the working copy and, if it passes, copies that text to the **published** slot. A refused publish of changes leaves the published version live. Documents are Tiptap JSON. The stored document drops every attribute the API does not use, including a link's `target`, `rel` and `class`, an image's `alt` and `title`, and a table cell's `colwidth`, `align`, `colspan` and `rowspan`.
+The same endpoints answer under `guides` in place of `articles` for one release (`cloud/src/articles/legacy-paths.ts`), with JSON keys `guide`, `guides` and `guide_id`.
 
-Allowed content: paragraphs, headings (levels 2 and 3), bullet and ordered lists, blockquotes, horizontal rules, hard breaks, images and tables; bold, italic and links. A table is `table` > `tableRow` > `tableCell`, every row with the same number of cells; a cell holds paragraphs only, and its `colspan` and `rowspan` must be 1 when present. The first row is the header, by position. A link `href` must be `http` or `https`. An image `src` must be `{SCREENSHOT_BASE_URL}/guides/{guide_id}/{image_id}.webp` and name an image row of that guide. Limits: title ≤ 100 characters, text ≤ 30,000 characters (text nodes only), 20 images per guide, 10 unpublished drafts per account, nesting ≤ 24 levels, autosave body ≤ 1 MiB.
+An article has two document slots. Autosave writes the **working** copy and is never classified. Publishing runs the text gate over the working copy and, if it passes, copies that text to the **published** slot. A refused publish of changes leaves the published version live. Documents are Tiptap JSON. The stored document drops every attribute the API does not use, including a link's `target`, `rel` and `class`, an image's `alt` and `title`, and a table cell's `colwidth`, `align`, `colspan` and `rowspan`.
 
-### `POST /v1/guides`
+Allowed content: paragraphs, headings (levels 2 and 3), bullet and ordered lists, blockquotes, horizontal rules, hard breaks, images and tables; bold, italic and links. A table is `table` > `tableRow` > `tableCell`, every row with the same number of cells; a cell holds paragraphs only, and its `colspan` and `rowspan` must be 1 when present. The first row is the header, by position. A link `href` must be `http` or `https`. An image `src` must be `{SCREENSHOT_BASE_URL}/guides/{article_id}/{image_id}.webp` and name an image row of that article. Limits: title ≤ 100 characters, text ≤ 30,000 characters (text nodes only), 20 images per article, 10 unpublished drafts per account, nesting ≤ 24 levels, autosave body ≤ 1 MiB.
+
+### `POST /v1/articles`
 Start a draft with an empty working copy.
 
 - **Auth:** Session.
 - **Body:** JSON `{ title? }` (trimmed, ≤ 100 characters; may be empty).
-- **Response 201:** `{ guide: OwnGuide }` — `{ guide_id, slug: null, title, rev, updated_at, doc, published: null, has_unpublished_changes: true }`.
-- **Errors:** `401 UNAUTHORIZED`, `409 GUIDE_DRAFT_LIMIT` (10 unpublished drafts), `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
+- **Response 201:** `{ article: OwnArticle }` — `{ article_id, slug: null, title, rev, updated_at, doc, published: null, has_unpublished_changes: true }`.
+- **Errors:** `401 UNAUTHORIZED`, `409 ARTICLE_DRAFT_LIMIT` (10 unpublished drafts), `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
 
-### `GET /v1/guides`
-The home page's guides panel.
+### `GET /v1/articles`
+The home page's articles panel.
 
 - **Auth:** None, and no session is read.
-- **Response 200:** `{ guides: [{ guide_id, slug, title, excerpt, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }`, at most 6. `excerpt` is the first ~180 characters of the published text, without the title, top-level headings, tables or link URLs, cut at a word. On a D1 failure the response is `200` with an empty list and `Cache-Control: private, no-store`.
-- **Notes:** Featured guides first, newest star first, then the rest by **first** publish, newest first. Republishing a guide does not change its place. No rate limit applies.
+- **Response 200:** `{ articles: [{ article_id, slug, title, excerpt, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }`, at most 6. `excerpt` is the first ~180 characters of the published text, without the title, top-level headings, tables or link URLs, cut at a word. On a D1 failure the response is `200` with an empty list and `Cache-Control: private, no-store`.
+- **Notes:** Featured articles first, newest star first, then the rest by **first** publish, newest first. Republishing an article does not change its place. No rate limit applies.
 
-### `GET /v1/guides/by-slug/:slug`
-One published guide, as its page renders it.
+### `GET /v1/articles/by-slug/:slug`
+One published article, as its page renders it.
 
 - **Auth:** None. The session is read only to tell the author apart.
 - **Path:** `slug` — set at first publish from the title and never changed after.
-- **Response 200:** `{ guide: { guide_id, slug, title, doc, published_at, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } } }`, from the published slot only. `published_at` is the `v` of the guide's [link-preview image](#get-v1guidesidcardpng). `featured` is whether a site admin has starred the guide onto the home panel. The `200` carries `Vary: Cookie, Origin` for the author and for everyone else.
+- **Response 200:** `{ article: { article_id, slug, title, doc, published_at, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } } }`, from the published slot only. `published_at` is the `v` of the article's [link-preview image](#get-v1articlesidcardpng). `featured` is whether a site admin has starred the article onto the home panel. The `200` carries `Vary: Cookie, Origin` for the author and for everyone else.
 - **Errors:** `404 NOT_FOUND` (no such slug, a draft, or taken down).
-- **Notes:** A taken-down or deleted guide can still be served from the shared cache for up to 60 seconds.
+- **Notes:** A taken-down or deleted article can still be served from the shared cache for up to 60 seconds.
 
-### `GET /v1/guides/:id/card.png`
-The guide's link-preview image — a PNG drawing of the guide's title, excerpt, author and first-publish date. The same route as [`GET /v1/games/:id/card.png`](#get-v1gamesidcardpng) for a guide: the same budget, cache policy and redirect.
+### `GET /v1/articles/:id/card.png`
+The article's link-preview image — a PNG drawing of the article's title, excerpt, author and first-publish date. The same route as [`GET /v1/games/:id/card.png`](#get-v1gamesidcardpng) for an article: the same budget, cache policy and redirect.
 
-- **Auth:** Public. Serves published guides only; a draft, a taken-down guide or an unknown id is `404`.
+- **Auth:** Public. Serves published articles only; a draft, a taken-down article or an unknown id is `404`.
 - **Path:** `id` (21-char).
-- **Query:** `v` — the guide's `published_at`, which `GET /v1/guides/by-slug/:slug` returns — and `c`, the renderer version (`OG_CARD_VERSION` in `src/lib/og-card.ts`). Every publish moves `published_at`, and a publish is the only way the title or the text can change. The author's display name moves neither, and reaches a stored card only at the next publish.
+- **Query:** `v` — the article's `published_at`, which `GET /v1/articles/by-slug/:slug` returns — and `c`, the renderer version (`OG_CARD_VERSION` in `src/lib/og-card.ts`). Every publish moves `published_at`, and a publish is the only way the title or the text can change. The author's display name moves neither, and reaches a stored card only at the next publish.
 - **Response 200:** `image/png`, 1200×630. The title on up to two lines and as much of the excerpt as fits under it, each ending in an ellipsis when there is more, above a row with the author's display name, the first-publish date and the site's wordmark. No avatar (resvg makes no network requests).
 - **Response 302:** any other query string redirects to the canonical one, `public, max-age=3600`, as on the game card.
 - **Errors:** `404 NOT_FOUND`, `429 RATE_LIMIT`.
-- **Notes:** Spends the game card's `og_card_view` bucket. Cached `public, max-age=31536000, s-maxage=86400`, so a guide that is taken down or deleted keeps its stored card for up to a day. The takedown and the delete purge the guide's images through the zone's purge API, which does not reach entries in the Worker's cache.
+- **Notes:** Spends the game card's `og_card_view` bucket. Cached `public, max-age=31536000, s-maxage=86400`, so an article that is taken down or deleted keeps its stored card for up to a day. The takedown and the delete purge the article's images through the zone's purge API, which does not reach entries in the Worker's cache.
 
-### `GET /v1/users/:user_id/guides`
-One author's published guides, newest first publish first. Drafts are listed only to their author, by [`GET /v1/users/me/guides`](#get-v1usersmeguides).
+### `GET /v1/users/:user_id/articles`
+One author's published articles, newest first publish first. Drafts are listed only to their author, by [`GET /v1/users/me/articles`](#get-v1usersmearticles).
 
 - **Auth:** None, and no session is read.
 - **Path:** `user_id` (21-char).
-- **Response 200:** `{ guides: [{ guide_id, slug, title, excerpt, first_published_at }] }` — the published slot's title, and `excerpt` as on [`GET /v1/guides`](#get-v1guides).
-- **Notes:** Every published guide is listed, with no page size. An unknown `user_id` answers `200` with an empty list. No rate limit applies.
+- **Response 200:** `{ articles: [{ article_id, slug, title, excerpt, first_published_at }] }` — the published slot's title, and `excerpt` as on [`GET /v1/articles`](#get-v1articles).
+- **Notes:** Every published article is listed, with no page size. An unknown `user_id` answers `200` with an empty list. No rate limit applies.
 
-### `GET /v1/guides/:id`
-The author's own guide, for the editor: the working copy and whether and when it is published.
+### `GET /v1/articles/:id`
+The author's own article, for the editor: the working copy and whether and when it is published.
 
-- **Auth:** Session + author. Anyone else, no such guide, or taken down → `404` (does not distinguish).
-- **Response 200:** `{ guide: OwnGuide }` — `{ guide_id, slug, title, rev, updated_at, doc, published, has_unpublished_changes }`.
+- **Auth:** Session + author. Anyone else, no such article, or taken down → `404` (does not distinguish).
+- **Response 200:** `{ article: OwnArticle }` — `{ article_id, slug, title, rev, updated_at, doc, published, has_unpublished_changes }`.
 - **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`.
 
-### `PATCH /v1/guides/:id`
+### `PATCH /v1/articles/:id`
 Autosave the working copy.
 
 - **Auth:** Session + author.
 - **Body:** JSON `{ title, doc, rev }` — `rev` is the working revision the edit was made from.
 - **Response 200:** `{ rev, updated_at }`.
-- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 STALE_DRAFT` (the working copy was saved since `rev`, from another tab or device), `400` (`INVALID_GUIDE`, `GUIDE_TOO_LONG`, `UNKNOWN_IMAGE`, `INVALID_BODY`, `INVALID_JSON`), `413 BODY_TOO_LARGE` (over 1 MiB, declared or read), `415 UNSUPPORTED_MEDIA_TYPE`.
+- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `409 STALE_DRAFT` (the working copy was saved since `rev`, from another tab or device), `400` (`INVALID_ARTICLE`, `ARTICLE_TOO_LONG`, `UNKNOWN_IMAGE`, `INVALID_BODY`, `INVALID_JSON`), `413 BODY_TOO_LARGE` (over 1 MiB, declared or read), `415 UNSUPPORTED_MEDIA_TYPE`.
 
-### `DELETE /v1/guides/:id`
-The author removes their guide, published or not. Permanent.
+### `DELETE /v1/articles/:id`
+The author removes their article, published or not. Permanent.
 
 - **Auth:** Session + author.
 - **Response 200:** `{ ok: true }`.
-- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND` (including a taken-down guide).
-- **Notes:** The guide's images are deleted with it. Its publishes still count against the author's publish caps.
+- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND` (including a taken-down article).
+- **Notes:** The article's images are deleted with it. Its publishes still count against the author's publish caps.
 
-### `POST /v1/guides/:id/publish`
+### `POST /v1/articles/:id/publish`
 Run the text gate over the working copy and, if it passes, publish it.
 
 - **Auth:** Session + author.
 - **Body:** JSON `{ rev }` — the working revision the author is looking at.
-- **Response 200:** `{ guide: OwnGuide }`, with `slug` set and `published` filled.
-- **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED`, `404 NOT_FOUND`, `409 STALE_DRAFT`, `400` (`TITLE_REQUIRED`, `EMPTY_GUIDE`, `INVALID_BODY`, `INVALID_JSON`), `415 UNSUPPORTED_MEDIA_TYPE`, `429 RATE_LIMIT_GUIDE_PUBLISH` (`GUIDE_PUBLISH_ATTEMPTS_PER_HOUR`, 20 / hr per user; counts every attempt that passes the caps, including ones the AI budget, a classifier error or the gate then refuses), `429 GUIDE_DAILY_LIMIT` (`NEW_GUIDES_PER_DAY`, 1 per 24 hours per user; counts first publishes that landed), `429 GUIDE_MONTHLY_LIMIT` (`NEW_GUIDES_PER_30_DAYS`, 5 per 30 days per user; counts first publishes that landed), `429 GUIDE_UPDATE_LIMIT` (`GUIDE_UPDATES_PER_DAY`, 10 per 24 hours per user; counts publishes of changes that landed), `422 GUIDE_REJECTED` — carries `{ questions: string[] }`, the questions that tripped, and a message naming them for the author, `429 RATE_LIMIT_AI_BUDGET` or `RATE_LIMIT_CLASSIFIER_DAILY` (the `ai_usage` spend limits, see [Rate limiting](#rate-limiting)), `503 CLASSIFIER_UNAVAILABLE`.
-- **Notes:** Checks run in this order: terms, body, the guide and its `rev`, title and text, the caps, then the classifier. The gate reads the title, the text and every link URL. Any one failing question refuses the publish. There is no review band. A classifier error answers `503` and publishes nothing. The published copy is the working copy at `rev`. An autosave that lands during the call is not published. A first publish sets `slug` from the title (`-2`…`-5`, then a random suffix, on collision; a slug of `mine`, `edit` or `new` gets `-guide` appended) and it never changes after.
+- **Response 200:** `{ article: OwnArticle }`, with `slug` set and `published` filled.
+- **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED`, `404 NOT_FOUND`, `409 STALE_DRAFT`, `400` (`TITLE_REQUIRED`, `EMPTY_ARTICLE`, `INVALID_BODY`, `INVALID_JSON`), `415 UNSUPPORTED_MEDIA_TYPE`, `429 RATE_LIMIT_ARTICLE_PUBLISH` (`ARTICLE_PUBLISH_ATTEMPTS_PER_HOUR`, 20 / hr per user; counts every attempt that passes the caps, including ones the AI budget, a classifier error or the gate then refuses), `429 ARTICLE_DAILY_LIMIT` (`NEW_ARTICLES_PER_DAY`, 1 per 24 hours per user; counts first publishes that landed), `429 ARTICLE_MONTHLY_LIMIT` (`NEW_ARTICLES_PER_30_DAYS`, 5 per 30 days per user; counts first publishes that landed), `429 ARTICLE_UPDATE_LIMIT` (`ARTICLE_UPDATES_PER_DAY`, 10 per 24 hours per user; counts publishes of changes that landed), `422 ARTICLE_REJECTED` — carries `{ questions: string[] }`, the questions that tripped, and a message naming them for the author, `429 RATE_LIMIT_AI_BUDGET` or `RATE_LIMIT_CLASSIFIER_DAILY` (the `ai_usage` spend limits, see [Rate limiting](#rate-limiting)), `503 CLASSIFIER_UNAVAILABLE`.
+- **Notes:** Checks run in this order: terms, body, the article and its `rev`, title and text, the caps, then the classifier. The gate reads the title, the text and every link URL. Any one failing question refuses the publish. There is no review band. A classifier error answers `503` and publishes nothing. The published copy is the working copy at `rev`. An autosave that lands during the call is not published. A first publish sets `slug` from the title (`-2`…`-5`, then a random suffix, on collision; a slug of `mine`, `edit` or `new` gets `-article` appended) and it never changes after.
 
-### `POST /v1/guides/:id/images`
-Upload an image into a guide.
+### `POST /v1/articles/:id/images`
+Upload an image into an article.
 
 - **Auth:** Session + author.
 - **Body:** `multipart/form-data` — `image`, the stored WebP variant game screenshots use (≤ 4 MiB, ≤ 2,097,152 px). There is no minimum size.
 - **Response 201:** `{ image: { image_id, url, width, height } }`. `url` is the value an image node's `src` takes.
-- **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED`, `404 NOT_FOUND`, `409 GUIDE_IMAGE_LIMIT` (20 per guide), `429 RATE_LIMIT_GUIDE_IMAGE_UPLOAD` (`guide_image_upload_attempt`, 40 / hr per user; counts every request that passes the terms, ownership and cap checks, including those the image checks or the classifier then refuse), `400` (`INVALID_FORM`, `MISSING_IMAGE`, `EMPTY_IMAGE`, `INVALID_IMAGE`), `413 IMAGE_TOO_LARGE`, `422 GUIDE_IMAGE_REJECTED` — carries `{ questions }`, `429 RATE_LIMIT_AI_BUDGET` or `RATE_LIMIT_CLASSIFIER_DAILY` (the `ai_usage` spend limits, see [Rate limiting](#rate-limiting)), `503 CLASSIFIER_UNAVAILABLE`, `500` (`R2_FAILED`, `D1_FAILED`).
+- **Errors:** `401 UNAUTHORIZED`, `403 TERMS_NOT_ACCEPTED`, `404 NOT_FOUND`, `409 ARTICLE_IMAGE_LIMIT` (20 per article), `429 RATE_LIMIT_ARTICLE_IMAGE_UPLOAD` (`article_image_upload_attempt`, 40 / hr per user; counts every request that passes the terms, ownership and cap checks, including those the image checks or the classifier then refuse), `400` (`INVALID_FORM`, `MISSING_IMAGE`, `EMPTY_IMAGE`, `INVALID_IMAGE`), `413 IMAGE_TOO_LARGE`, `422 ARTICLE_IMAGE_REJECTED` — carries `{ questions }`, `429 RATE_LIMIT_AI_BUDGET` or `RATE_LIMIT_CLASSIFIER_DAILY` (the `ai_usage` spend limits, see [Rate limiting](#rate-limiting)), `503 CLASSIFIER_UNAVAILABLE`, `500` (`R2_FAILED`, `D1_FAILED`).
 - **Notes:** The image is screened by the screenshot classifier. Only an accepted image is stored. An image in the classifier's review band is refused with `422`. The 20-image cap counts stored images, including one the author has removed from the text. A nightly sweep deletes an image that is over a day old and that neither the working nor the published copy references, which frees its slot.
 
-### `GET /v1/guides/:id/export`
-The author's own copy of their guide (issue #447): the working copy as Markdown, with its images.
+### `GET /v1/articles/:id/export`
+The author's own copy of their article (issue #447): the working copy as Markdown, with its images.
 
-- **Auth:** Session + author. Anyone else, no such guide, or taken down → `404` (does not distinguish), as on [`GET /v1/guides/:id`](#get-v1guidesid).
-- **Response 200:** `application/zip`, `Content-Disposition: attachment` naming `<slug>.zip` (a draft: its title's slug, or `guide`), `Access-Control-Expose-Headers: Content-Disposition`. The ZIP holds `<slug>.md` and the images the working copy references as `images/<image_id>.webp`, linked from the Markdown by relative path.
-- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `429 RATE_LIMIT_GUIDE_EXPORT` (`guide_export`, 30 / hr per user).
-- **Notes:** No `rev` is sent, so a tab that another tab has saved past exports the newer text. The Markdown is written by `src/lib/guides/markdown.ts`, whose header lists what Markdown cannot hold and what is written instead (a resized image is an `<img>` tag, an ordered list's marker type is dropped, empty paragraphs are dropped, a table is a GFM table). An image whose object is missing from the bucket is left out of the ZIP, and the Markdown still links it. An image read that fails after the response has started ends the body with an error. The status stays `200`.
+- **Auth:** Session + author. Anyone else, no such article, or taken down → `404` (does not distinguish), as on [`GET /v1/articles/:id`](#get-v1articlesid).
+- **Response 200:** `application/zip`, `Content-Disposition: attachment` naming `<slug>.zip` (a draft: its title's slug, or `article`), `Access-Control-Expose-Headers: Content-Disposition`. The ZIP holds `<slug>.md` and the images the working copy references as `images/<image_id>.webp`, linked from the Markdown by relative path.
+- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND`, `429 RATE_LIMIT_ARTICLE_EXPORT` (`article_export`, 30 / hr per user).
+- **Notes:** No `rev` is sent, so a tab that another tab has saved past exports the newer text. The Markdown is written by `src/lib/articles/markdown.ts`, whose header lists what Markdown cannot hold and what is written instead (a resized image is an `<img>` tag, an ordered list's marker type is dropped, empty paragraphs are dropped, a table is a GFM table). An image whose object is missing from the bucket is left out of the ZIP, and the Markdown still links it. An image read that fails after the response has started ends the body with an error. The status stays `200`.
 
-### `POST /v1/guides/:id/report`
-A signed-in viewer reports a published guide.
+### `POST /v1/articles/:id/report`
+A signed-in viewer reports a published article.
 
 - **Auth:** Session.
-- **Body:** JSON `{ reason }`, one of `not_old_world`, `profanity`, `abuse`, `sexual_content`, `advertising`, `personal_information`, `other` (`src/lib/guides/report-reasons.ts`).
+- **Body:** JSON `{ reason }`, one of `not_old_world`, `profanity`, `abuse`, `sexual_content`, `advertising`, `personal_information`, `other` (`src/lib/articles/report-reasons.ts`).
 - **Response 200:** `{ ok: true }`.
-- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND` (no such guide, a draft, or taken down), `409 OWN_GUIDE`, `429 RATE_LIMIT_GUIDE_REPORT` (`guide_report`, 20 / hr per user; counts reports that were filed or corrected), `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
-- **Notes:** One open report per reporter per guide. A repeat while it is open corrects the reason. A repeat after an admin resolved it does nothing. The response is the same in every case.
+- **Errors:** `401 UNAUTHORIZED`, `404 NOT_FOUND` (no such article, a draft, or taken down), `409 OWN_ARTICLE`, `429 RATE_LIMIT_ARTICLE_REPORT` (`article_report`, 20 / hr per user; counts reports that were filed or corrected), `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
+- **Notes:** One open report per reporter per article. A repeat while it is open corrects the reason. A repeat after an admin resolved it does nothing. The response is the same in every case.
 
 ---
 
@@ -637,13 +639,13 @@ Public profile + all-time summary.
 
 - **Auth:** Public (owner extras) — the owner's summary includes private games; others/anon see public-only.
 - **Path:** `user_id` (21-char).
-- **Response 200:** `{ user_id, display_name, avatar_url, slug: string|null, summary: { total_games, win_rate: number|null, favorite_nation: string|null, favorite_day_of_week: number|null }, channels: { platform, channel_url }[], tournament_participant: boolean, has_screenshots: boolean, has_guides: boolean, has_achievements: boolean }`.
+- **Response 200:** `{ user_id, display_name, avatar_url, slug: string|null, summary: { total_games, win_rate: number|null, favorite_nation: string|null, favorite_day_of_week: number|null }, channels: { platform, channel_url }[], tournament_participant: boolean, has_screenshots: boolean, has_articles: boolean, has_achievements: boolean }`.
   - `slug` is the user's profile URL (`/u/<slug>`), null when they have none — see [Profile slugs](#profile-slugs).
   - `summary` is all-time over every save except challenge runs. `favorite_day_of_week` is 0 (Sunday) to 6, from `save_date`.
   - `channels` are the user's linked video/stream channels.
   - `tournament_participant` is true when the user has a match attributable to them (the rule `GET /v1/users/:user_id/tournaments` uses: report-time snapshot for a decided match, live slot per side otherwise, byes excluded) **or** has cast a match.
   - `has_screenshots` is true when **this viewer** can see at least one of the user's screenshots, by the rule [`GET /v1/users/:user_id/screenshots`](#get-v1usersuser_idscreenshots) applies. An upload held for review counts for its uploader only.
-  - `has_guides` is true when the user has a published guide, by the rule [`GET /v1/users/:user_id/guides`](#get-v1usersuser_idguides) applies. It does not vary by viewer.
+  - `has_articles` is true when the user has a published article, by the rule [`GET /v1/users/:user_id/articles`](#get-v1usersuser_idarticles) applies. It does not vary by viewer.
   - `has_achievements` is true when the uploader's seat earned an achievement in a game **this viewer** can see. Which games the viewer can see follows the rule [`GET /v1/users/:user_id/achievements`](#get-v1usersuser_idachievements) applies under the `all` scope.
 - **Errors:** `404 NOT_FOUND`.
 
@@ -868,7 +870,7 @@ Release the caller's profile URL, leaving them on the `/users/<user_id>` permali
 - **Notes:** Not subject to the rename cooldown. A release that removes a slug starts the cooldown for the next POST. The released name is immediately claimable by anyone, so an old `/u/<name>` link can resolve to a different person.
 
 ### `POST /v1/users/me/terms`
-Accept the current rules text for screenshots and guides. `POST /v1/games/:id/screenshots`, `POST /v1/guides/:id/images` and `POST /v1/guides/:id/publish` refuse with `403 TERMS_NOT_ACCEPTED` until it is done.
+Accept the current rules text for screenshots and articles. `POST /v1/games/:id/screenshots`, `POST /v1/articles/:id/images` and `POST /v1/articles/:id/publish` refuse with `403 TERMS_NOT_ACCEPTED` until it is done.
 
 - **Auth:** Session.
 - **Body:** JSON `{ accepted: true }`.
@@ -876,13 +878,13 @@ Accept the current rules text for screenshots and guides. `POST /v1/games/:id/sc
 - **Errors:** `401 UNAUTHORIZED`, `415 UNSUPPORTED_MEDIA_TYPE`, `400 INVALID_JSON`, `400 INVALID_BODY` (including `accepted: false`), `404 NOT_FOUND` (no `users` row behind a live session).
 - **Notes:** An acceptance older than `TERMS_EFFECTIVE_AT` (`src/lib/terms/effective.ts`) does not count: the three gates refuse it, and this endpoint replaces it with now. An acceptance that covers the current text is kept, so a repeat POST returns the original timestamp. No endpoint revokes an acceptance.
 
-### `GET /v1/users/me/guides`
-The signed-in author's guides, drafts and published, most recently edited first.
+### `GET /v1/users/me/articles`
+The signed-in author's articles, drafts and published, most recently edited first.
 
 - **Auth:** Session.
-- **Response 200:** `{ guides: [{ guide_id, slug, title, rev, updated_at, published: { title, published_at, first_published_at } | null, has_unpublished_changes, excerpt }] }` — `title` and `rev` are the working copy's; `published` is null for a draft. `excerpt` is built as on [`GET /v1/guides`](#get-v1guides), from the published copy for a published guide and from the working copy for a draft.
+- **Response 200:** `{ articles: [{ article_id, slug, title, rev, updated_at, published: { title, published_at, first_published_at } | null, has_unpublished_changes, excerpt }] }` — `title` and `rev` are the working copy's; `published` is null for a draft. `excerpt` is built as on [`GET /v1/articles`](#get-v1articles), from the published copy for a published article and from the working copy for a draft.
 - **Errors:** `401 UNAUTHORIZED`.
-- **Notes:** A taken-down guide is not listed. Every other guide is listed, with no page size.
+- **Notes:** A taken-down article is not listed. Every other article is listed, with no page size.
 
 _(Account settings live at [`POST /v1/auth/settings`](#post-v1authsettings).)_
 
@@ -1491,29 +1493,29 @@ One decision on one screenshot.
   - **`star`/`unstar`** add or remove the screenshot's star. The home strip shows the six most recently starred screenshots. A re-star keeps the original star time.
   - **`resolve_reports`** means the reports were read and the image stays up.
 
-## Site admin: guide moderation — `/v1/admin/guides*`
+## Site admin: article moderation — `/v1/admin/articles*`
 
 All **Site admin**. Non-admins receive `404 NOT_FOUND`.
 
-### `GET /v1/admin/guides`
-The guides with an open report, and the featured guides.
+### `GET /v1/admin/articles`
+The articles with an open report, and the featured articles.
 
 - **Auth:** Session + **site admin**.
-- **Response 200:** `{ queue: ModerationGuide[], featured: ModerationGuide[] }`, each row `{ guide_id, slug, title, published_at, first_published_at, featured, author: { user_id, display_name, slug }, reports: [{ reason, created_at, reporter: { user_id, display_name, slug } }] }`.
+- **Response 200:** `{ queue: ModerationArticle[], featured: ModerationArticle[] }`, each row `{ article_id, slug, title, published_at, first_published_at, featured, author: { user_id, display_name, slug }, reports: [{ reason, created_at, reporter: { user_id, display_name, slug } }] }`.
 - **Errors:** `404 NOT_FOUND`.
-- **Notes:** `queue` is published guides with an open report, oldest report first; `featured` is the home panel's featured set, newest star first. A featured guide with an open report is in both. `reports` lists a guide's open reports, oldest first.
+- **Notes:** `queue` is published articles with an open report, oldest report first; `featured` is the home panel's featured set, newest star first. A featured article with an open report is in both. `reports` lists an article's open reports, oldest first.
 
-### `POST /v1/admin/guides/:id/moderate`
-One decision on one guide.
+### `POST /v1/admin/articles/:id/moderate`
+One decision on one article.
 
 - **Auth:** Session + **site admin**.
 - **Body:** JSON `{ action }`, one of `takedown`, `star`, `unstar`, `resolve_reports`.
 - **Response 200:** `{ ok: true }`.
-- **Errors:** `404 NOT_FOUND` (non-admin, or no such guide), `409 GUIDE_NOT_PUBLISHED` (`star` on a draft or a taken-down guide), `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
+- **Errors:** `404 NOT_FOUND` (non-admin, or no such article), `409 ARTICLE_NOT_PUBLISHED` (`star` on a draft or a taken-down article), `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
 - **Notes:**
-  - **`takedown`** removes the guide from every read, its author's included. It clears the star, deletes the guide's images and purges them from the cache, and resolves the open reports. It is not reversible. Repeating it deletes and purges the images again.
-  - **`star`** adds a published guide to the home panel's featured guides. Starring a guide that is already starred does not change its place. **`unstar`** removes the guide from the featured guides.
-  - **`resolve_reports`** resolves the open reports and leaves the guide up.
+  - **`takedown`** removes the article from every read, its author's included. It clears the star, deletes the article's images and purges them from the cache, and resolves the open reports. It is not reversible. Repeating it deletes and purges the images again.
+  - **`star`** adds a published article to the home panel's featured articles. Starring an article that is already starred does not change its place. **`unstar`** removes the article from the featured articles.
+  - **`resolve_reports`** resolves the open reports and leaves the article up.
 
 ## Site admin: ratings — `/v1/admin/ratings/rebuild`
 

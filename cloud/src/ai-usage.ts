@@ -64,7 +64,7 @@ export function inputOnlyUsage(inputTokens: number): AiUsage {
 }
 
 // The features that call the Clef classifier.
-type ClassifierFeature = "screenshot" | "guide_image" | "guide_text";
+type ClassifierFeature = "screenshot" | "article_image" | "article_text";
 
 // The `feature` column's values. Each is one call site.
 export type AiFeature = "ask" | ClassifierFeature | "momentum_summary";
@@ -80,8 +80,8 @@ const CLEF_PRICES: AiPrices = {
 const FEATURE_PRICES: Record<AiFeature, AiPrices> = {
 	ask: ASK_PRICES,
 	screenshot: CLEF_PRICES,
-	guide_image: CLEF_PRICES,
-	guide_text: CLEF_PRICES,
+	article_image: CLEF_PRICES,
+	article_text: CLEF_PRICES,
 	momentum_summary: SUMMARY_PRICES,
 };
 
@@ -114,8 +114,8 @@ export type DailyCeiling = (typeof DAILY_CEILINGS)[number];
 const DAILY_CEILING: Record<AiFeature, DailyCeiling> = {
 	ask: "ask",
 	screenshot: "classifier",
-	guide_image: "classifier",
-	guide_text: "classifier",
+	article_image: "classifier",
+	article_text: "classifier",
 	momentum_summary: "momentum_summary",
 };
 
@@ -390,8 +390,8 @@ export async function runMetered<T>(
 // The name a classifier refusal gives the thing being screened.
 const CLASSIFIER_SUBJECT: Record<ClassifierFeature, string> = {
 	screenshot: "Screenshot",
-	guide_image: "Image",
-	guide_text: "Guide",
+	article_image: "Image",
+	article_text: "Article",
 };
 
 // What a classifier path answers when a budget refuses it. Its own codes, so

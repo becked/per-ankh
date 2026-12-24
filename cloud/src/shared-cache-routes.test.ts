@@ -47,9 +47,9 @@ const REVIEWED: Record<string, string> = {
 	// exempt from it anyway.
 	"GET /v1/games/:id/card.png": "no session read",
 	"GET /v1/games/:id/map.png": "no session read",
-	// The guide's link-preview image, the same route on a guide: no session,
+	// The article's link-preview image, the same route on an article: no session,
 	// and PUBLISHED_WHERE is the whole visibility rule.
-	"GET /v1/guides/:id/card.png": "no session read",
+	"GET /v1/articles/:id/card.png": "no session read",
 	// The exception to the rule rather than an instance of it: two bodies on
 	// one URL, separated by `Vary: Cookie, Origin`. The cookie-less key can
 	// only ever hold the stripOnlineIds variant, and the owner's body is
@@ -81,18 +81,19 @@ const REVIEWED: Record<string, string> = {
 	// above it, and ordered `featured_at DESC, rowid DESC` so the body a
 	// stored entry holds is the one the origin would have built.
 	"GET /v1/featured-screenshots": "no session read",
-	// The home panel's guide list and one author's guides on their profile.
+	// The home panel's article list and one author's articles on their profile.
 	// Neither reads a session: the panel is ordered `featured_at`, then
 	// `first_published_at`, then rowid, and the author's list
 	// `first_published_at`, then rowid, so a stored entry holds the body the
 	// origin would have built.
-	"GET /v1/guides": "no session read",
-	"GET /v1/users/:user_id/guides": "no session read",
-	// The guide page. One body for every reader. The session is read only to
+	"GET /v1/articles": "no session read",
+	"GET /v1/users/:user_id/articles": "no session read",
+	// The article page. One body for every reader. The session is read only to
 	// send the author `private, no-store`, so a publish lands them on what they
 	// published; `Vary: Cookie, Origin` keeps the author's request off the
 	// entry other readers fill.
-	"GET /v1/guides/by-slug/:slug": "one body, author uncached via Vary: Cookie",
+	"GET /v1/articles/by-slug/:slug":
+		"one body, author uncached via Vary: Cookie",
 };
 
 // Every source site that hands a client a shared-cache directive, by file.
@@ -100,7 +101,7 @@ const REVIEWED: Record<string, string> = {
 // routes a reviewer cleared, and this says no *handler* started serving
 // `public` without one. Counts, not routes, because the mapping isn't 1:1 in
 // either direction: one site can serve several routes, such as
-// `globalStatsResponse` or the guides' `publicHeaders`, and each versioned
+// `globalStatsResponse` or the articles' `publicHeaders`, and each versioned
 // image route has two sites — its image, and the shared redirect to its
 // canonical URL.
 const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
@@ -112,7 +113,7 @@ const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
 	"games.ts": 2,
 	// handleGameBrowse's everyone list.
 	"games-browse.ts": 1,
-	// CARD_CACHE_CONTROL, shared by handleGameCard and handleGuideCard.
+	// CARD_CACHE_CONTROL, shared by handleGameCard and handleArticleCard.
 	"og-card/handler.ts": 1,
 	// handleGameMapPicture's picture.
 	"map-picture/handler.ts": 1,
@@ -121,9 +122,9 @@ const PUBLIC_DIRECTIVE_SITES: Record<string, number> = {
 	"versioned-image.ts": 1,
 	// handleFeaturedScreenshots.
 	"screenshots/handlers.ts": 1,
-	// publicHeaders, shared by handlePublicGuide, handleHomeGuides and
-	// handleUserGuides.
-	"guides/handlers.ts": 1,
+	// publicHeaders, shared by handlePublicArticle, handleHomeArticles and
+	// handleUserArticles.
+	"articles/handlers.ts": 1,
 	// globalStatsResponse (both /stats reads), handlePlayerLeaderboard,
 	// handleHomeSummary.
 	"stats/handlers.ts": 3,

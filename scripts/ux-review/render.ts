@@ -22,8 +22,8 @@ export const PAGE_LABELS: Record<PageKey, string> = {
 	"game-screenshots": "Screenshots view",
 	"user-profile": "User profile",
 	account: "Account",
-	guide: "Guide",
-	"guide-editor": "Guide editor",
+	article: "Article",
+	"article-editor": "Article editor",
 	challenges: "Challenge Maps",
 	challenge: "Challenge",
 	stats: "Global Stats",
@@ -53,8 +53,8 @@ export function renderReadme({ meta, screens }: Bundle): string {
 			(meta.ids.screenshotGameId
 				? ` · screenshots view on game \`${meta.ids.screenshotGameId}\``
 				: "") +
-			(meta.ids.guideSlug
-				? ` · guide page on \`/guides/${meta.ids.guideSlug}\``
+			(meta.ids.articleSlug
+				? ` · article page on \`/articles/${meta.ids.articleSlug}\``
 				: "") +
 			(meta.ids.challengeNumber != null
 				? ` · challenge page on \`/challenges/${meta.ids.challengeNumber}\``

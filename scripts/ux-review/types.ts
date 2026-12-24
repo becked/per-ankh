@@ -26,8 +26,8 @@ export type PageKey =
 	| "game-screenshots"
 	| "user-profile"
 	| "account"
-	| "guide"
-	| "guide-editor"
+	| "article"
+	| "article-editor"
 	| "challenges"
 	| "challenge"
 	| "stats"
@@ -49,9 +49,9 @@ export type PageKey =
 //                     game, because the walked one is random and almost never
 //                     has a screenshot. Null when no local game does, which
 //                     drops that view from the bundle.
-//   guideSlug         the published guide the guide page is captured on. Null
+//   articleSlug         the published article the article page is captured on. Null
 //                     when local D1 has none, which drops that page.
-//   ownGuideId        the signed-in user's most recently edited guide, which
+//   ownArticleId        the signed-in user's most recently edited article, which
 //                     the editor is captured on. Null when they have none,
 //                     which drops the editor.
 //   challengeNumber   the challenge the challenge page is captured on. Null
@@ -62,8 +62,8 @@ export interface ReviewIds {
 	authUserId: string;
 	authLabel: string | null;
 	screenshotGameId: string | null;
-	guideSlug: string | null;
-	ownGuideId: string | null;
+	articleSlug: string | null;
+	ownArticleId: string | null;
 	challengeNumber: number | null;
 }
 
