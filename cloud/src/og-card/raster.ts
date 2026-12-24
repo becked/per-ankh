@@ -3,8 +3,9 @@
 // A link-preview crawler will not take an SVG: Discord's `og:image` accepts
 // png/jpg/webp/gif/avif and nothing else, and Cloudflare's image
 // transformations deliver SVG untransformed rather than rasterizing it. So
-// the card is built as SVG (card-svg.ts) and turned into bytes here. The map
-// picture (../map-picture/) is built and rasterized the same way.
+// the card is built as SVG (card-svg.ts) and turned into bytes here. Every
+// other picture the Worker draws, such as the map picture (../map-picture/),
+// is built and rasterized the same way.
 //
 // resvg is wasm, imported as a module so workerd compiles it at deploy time
 // rather than at the first request. `initWasm` runs once per isolate, behind
@@ -69,7 +70,10 @@ function initOnce(): Promise<void> {
 	return ready;
 }
 
-/** Rasterize a card SVG to PNG bytes at its own intrinsic size. */
+/**
+ * Rasterize an SVG that carries text, such as the link-preview card
+ * (card-svg.ts), to PNG bytes at its own intrinsic size.
+ */
 export async function renderCardPng(svg: string): Promise<Uint8Array> {
 	return rasterize(svg, {
 		loadSystemFonts: false,

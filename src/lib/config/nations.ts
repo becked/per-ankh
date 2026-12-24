@@ -12,6 +12,8 @@
  *
  * The Worker's map picture draws its borders and city markers in these
  * colours, so a change to them bumps MAP_PICTURE_VERSION ($lib/map-picture).
+ * The link-preview card draws its chart in the nation colours, so a change to
+ * those bumps OG_CARD_VERSION ($lib/og-card) too.
  */
 
 import {

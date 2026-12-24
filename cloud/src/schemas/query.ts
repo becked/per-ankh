@@ -2,11 +2,12 @@
 
 import * as v from "valibot";
 
-// The ceiling is shared with the ask input's own maxlength, so it lives in a
+// Every input that takes a question sets the same ceiling, so it lives in a
 // module both sides read, as the screenshot caption's does.
 import { ASK_QUESTION_MAX } from "../../../src/lib/query/limits";
 
-// POST /v1/query/ask — one question in plain language.
+// One question in plain language, on every route that takes one, such as
+// POST /v1/query/ask.
 export const AskQuestionSchema = v.object({
 	question: v.pipe(
 		v.string(),
