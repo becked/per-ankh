@@ -1,6 +1,6 @@
-// What the Discord bot's /ask command sends (issue #520): the messages for an
-// answer and for a refusal. Pure apart from the chart render, which the caller
-// passes in.
+// What the Discord bot's /per-ankh ask command sends (issue #520): the messages
+// for an answer and for a refusal. Pure apart from the chart render, which the
+// caller passes in.
 //
 // An answer is one embed: the question as asked, the question as the model
 // read it (describeDraft, the sentence the Explore input shows), a chart of

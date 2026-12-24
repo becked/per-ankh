@@ -1,4 +1,5 @@
-// The chart in the Discord bot's /ask reply, as an SVG string (issue #520).
+// The chart in the Discord bot's /per-ankh ask reply, as an SVG string (issue
+// #520).
 //
 // A horizontal bar chart: one bar per row, in the order the query returned
 // them, with the row's label on the left and its measure value on the right.

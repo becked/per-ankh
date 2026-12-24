@@ -1,6 +1,6 @@
-// The /ask reply: the rows as the chart and the text print them, the chart's
-// SVG, and the message around it. The render is passed in, so nothing here
-// reaches the wasm rasterizer. The route test in
+// The /per-ankh ask reply: the rows as the chart and the text print them, the
+// chart's SVG, and the message around it. The render is passed in, so nothing
+// here reaches the wasm rasterizer. The route test in
 // cloud/test/integration/discord/ renders a real PNG.
 
 import { describe, expect, it } from "vitest";
