@@ -582,6 +582,25 @@ describe("a refusal after the deferred message", () => {
 		expect(edits[1].message.embeds).toBeUndefined();
 	});
 
+	it("retries the answer while Discord has not created the message", async () => {
+		replies = [() => toolReply(SEATS)];
+		editStatuses = [404, 404];
+		expectDeferred(await ask("How many seats are there?"));
+		await waitForEdits(3);
+		for (const { message } of edits) expect(message.embeds).toHaveLength(1);
+	});
+
+	it("gives up on an answer that keeps getting a 404", async () => {
+		replies = [() => toolReply(SEATS)];
+		editStatuses = [404, 404, 404, 404, 404];
+		expectDeferred(await ask("How many seats are there?"));
+		await waitForEdits(6);
+		for (const { message } of edits.slice(0, 5)) {
+			expect(message.embeds).toHaveLength(1);
+		}
+		expect(edits[5].message.content).toContain("unavailable right now");
+	}, 15_000);
+
 	it("edits the message with a refusal when Discord refuses the answer", async () => {
 		replies = [() => toolReply(SEATS)];
 		editStatuses = [400];

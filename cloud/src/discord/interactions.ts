@@ -124,6 +124,16 @@ const MAX_BODY_BYTES = 64 * 1024;
 // loading state.
 const ASK_ANSWER_DEADLINE_MS = 20_000;
 
+// How long one edit of the deferred message may take, its retries included.
+// Two edits, the answer's and the refusal's, have to fit in what
+// ASK_ANSWER_DEADLINE_MS leaves of the waitUntil limit.
+const EDIT_DEADLINE_MS = 4_500;
+
+// The waits before each retry of an edit that got a 404. Discord creates the
+// deferred message after it has our response, and a cached answer can be ready
+// before that.
+const EDIT_RETRY_WAITS_MS = [250, 500, 1_000, 1_500];
+
 // Discord's InteractionType and InteractionCallbackType.
 const PING = 1;
 const APPLICATION_COMMAND = 2;
@@ -379,7 +389,8 @@ async function buildReply(
 
 // Edit the deferred message through the interaction's webhook, which needs no
 // bot token and no channel permission. With a chart the request is
-// multipart, so it can carry the file the embed's image points at.
+// multipart, so it can carry the file the embed's image points at. A 404 is
+// retried (EDIT_RETRY_WAITS_MS), and any other refusal throws at once.
 async function editOriginal(
 	env: DiscordInteractionsEnv,
 	token: string,
@@ -403,12 +414,25 @@ async function editOriginal(
 			body: JSON.stringify(message),
 		};
 	}
-	const res = await fetch(
-		`${DISCORD_API}/webhooks/${env.DISCORD_CLIENT_ID}/${token}/messages/@original`,
-		init,
-	);
-	await res.body?.cancel();
-	if (!res.ok) {
-		throw new Error(`Discord answered ${res.status} to the message edit`);
+	const signal = AbortSignal.timeout(EDIT_DEADLINE_MS);
+	for (let attempt = 0; ; attempt++) {
+		const res = await fetch(
+			`${DISCORD_API}/webhooks/${env.DISCORD_CLIENT_ID}/${token}/messages/@original`,
+			{ ...init, signal },
+		);
+		if (res.ok) {
+			await res.body?.cancel();
+			return;
+		}
+		const body = (await res.json().catch(() => null)) as {
+			code?: unknown;
+		} | null;
+		if (res.status !== 404 || attempt >= EDIT_RETRY_WAITS_MS.length) {
+			const code = typeof body?.code === "number" ? body.code : "none";
+			throw new Error(
+				`Discord answered ${res.status} (code ${code}) to the message edit`,
+			);
+		}
+		await scheduler.wait(EDIT_RETRY_WAITS_MS[attempt], { signal });
 	}
 }
