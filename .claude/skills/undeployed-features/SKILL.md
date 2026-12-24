@@ -40,27 +40,47 @@ Report what users will notice after the next production deploy. Change nothing, 
 
 - Include anything a visitor, player, caster, tournament admin or Discord user can see or do differently. That includes changed numbers, renamed things, moved controls, changed limits and fixed bugs.
 - Leave out refactors, tests, docs, skills, dependency updates, logging, and changes only the site operator sees.
-- If a feature needs a manual step after the deploy before it works, such as a setting in another service or an admin command, say so under that feature. Look for a "Rollout" or "Deploy" section in the PR body.
+- If a feature won't work until someone does a manual step, such as a setting in another service or an admin command, name the step in one bullet under that feature. Look for a "Rollout" or "Deploy" section in the PR body. Leave out other deploy notes, such as pre-deploy checks and brief errors during the deploy.
 
 ## Write
 
 - Start with one sentence that gives the date of the last deploy tag and says that you went by the tag and did not check the live site.
 - Group short bullets under bold headers. Name each header for the part of the site, such as **Explore** or **Game page**. Put the biggest change first.
-- One fact per bullet, in a full sentence with ordinary words. Say what the user sees or can do.
+- Use one to four bullets per feature and one or two short sentences per bullet. The whole list should take under a minute to read.
+- Use full sentences with ordinary words. Say what changed. Leave out how it works, edge cases, and anything that stays the same.
 - Use the names the UI shows. Give an example where it helps, such as a question someone can now ask.
 - Leave out PR numbers, commit hashes, file names, and names from the code. A command appears only if someone has to type it.
-- Give limits that a user would run into, such as "network duels only".
+- Give a limit only if most people using the feature will run into it, such as "network duels only".
 - If something was renamed, give the old name once.
 - If nothing user-facing is waiting, say that in one sentence.
 - Stop after the last group. Don't add a recap, a priority, or an offer to deploy.
 
 ## Example
 
+Match this length and level of detail.
+
 > These are in `main` but not in the last deploy tag, from December 22. I went by the tag and did not check the live site.
+>
+> **Discord**
+> - You can type `/per-ankh ask` and a stats question in the Discord server.
+> - The bot replies in the channel with a chart of up to 10 rows and a button that opens the result in Explore.
+> - The person asking needs a Per-Ankh account.
+> - This won't work from the deploy alone. You also need to set the Interactions Endpoint URL in Discord and run `./per-ankh admin discord-commands`.
+>
+> **Articles (was Guides)**
+> - Guides are now called articles across the site. Old guide links redirect to the new addresses.
+> - An article link shared in Discord shows its own image with the title, excerpt, author and date.
+> - Article excerpts no longer include headings or tables.
 >
 > **Explore**
 > - There is a new "Duel opponent" filter and grouping. It covers network duels only.
-> - You can ask questions such as "Who has beaten A?".
+> - You can ask questions such as "What is A's record against B?" or "Who has beaten A?".
+> - More games are credited to the right player, so some player counts will change.
 >
 > **Tournament stats, Casters tab**
-> - The leaderboard now counts only casts that have started. Upcoming casts no longer count.
+> - There is a new "Casts by week" heatmap below the leaderboard.
+> - The leaderboard now counts only casts that have started. Upcoming casts and casts with no time no longer count.
+>
+> **Game page**
+> - The rename pencil is now next to the game's name.
+> - The header buttons have restyled tooltips that match the map's.
