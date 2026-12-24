@@ -227,6 +227,12 @@ export const GrantAdminSchema = v.object({
 	user_id: v.pipe(v.string(), v.regex(nanoid21Regex)),
 });
 
+// POST /v1/tournaments/:slug/discord-posts body: which of the Discord bot's
+// daily posts to send now.
+export const PostToDiscordSchema = v.object({
+	kind: v.picklist(["upcoming", "needs_casters"]),
+});
+
 export const BulkCreateSlotsSchema = v.pipe(
 	v.array(
 		v.object({

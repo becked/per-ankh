@@ -99,6 +99,12 @@ export async function run(argv: string[], opts: CommandOpts): Promise<void> {
 			return runRevokeAdmin(rest, opts);
 		case "delete":
 			return runDelete(rest, opts);
+		case "discord-set":
+			return runDiscordSet(rest, opts);
+		case "discord-show":
+			return runDiscordShow(rest, opts);
+		case "discord-clear":
+			return runDiscordClear(rest, opts);
 		case "beta-grant":
 			return runBetaGrant(rest, opts);
 		case "beta-revoke":
@@ -140,6 +146,17 @@ function printHelp(): void {
 			"                          Revoke per-tournament admin",
 			"  delete <id>             Delete tournament + all slots/rounds/matches",
 			"                          (Type 'delete' to confirm. Cascades.)",
+			"",
+			"Discord posts (where the bot posts upcoming matches and calls for casters):",
+			"  discord-set <id-or-slug> --tournament-channel ID --stream-role ID",
+			"              --casters-channel ID --casters-role ID",
+			"                          Switch the posts on, or change where they go.",
+			"                          The next 15-minute run posts every scheduled",
+			"                          match that has no caster.",
+			"  discord-show <id-or-slug>",
+			"                          Show where the bot posts.",
+			"  discord-clear <id-or-slug>",
+			"                          Switch the posts off.",
 			"",
 			"Beta allowlist (private beta gate on every tournament endpoint):",
 			"  beta-grant <id> [--note N]",
@@ -300,6 +317,10 @@ async function runSeed(argv: string[], opts: CommandOpts): Promise<void> {
 		// FK cascade, so an orphan row would outlive its match and could block the
 		// fixture-user delete below.
 		`DELETE FROM tournament_match_casters WHERE match_id IN (SELECT match_id FROM tournament_matches WHERE round_id IN (SELECT round_id FROM tournament_rounds WHERE ${childOf}))`,
+		// The Discord bot's rows (migration 0070), before the matches and the
+		// tournament they hang off.
+		`DELETE FROM tournament_match_announcements WHERE match_id IN (SELECT match_id FROM tournament_matches WHERE round_id IN (SELECT round_id FROM tournament_rounds WHERE ${childOf}))`,
+		`DELETE FROM tournament_discord_config WHERE ${childOf}`,
 		// Predictions (migration 0066) hang off matches, slots and users, so they
 		// go before all three.
 		`DELETE FROM tournament_predictions WHERE ${childOf}`,
@@ -511,12 +532,7 @@ async function runList(argv: string[], opts: CommandOpts): Promise<void> {
 	printCount(rows.length, "tournaments");
 }
 
-async function runShow(argv: string[], opts: CommandOpts): Promise<void> {
-	const { positional } = parseFlags(argv);
-	const idOrSlug = positional[0];
-	if (!idOrSlug) {
-		throw new Error("Usage: ./per-ankh admin tournament show <id-or-slug>");
-	}
+async function findTournament(idOrSlug: string): Promise<TournamentRow> {
 	const isId = /^[A-Za-z0-9_-]{21}$/.test(idOrSlug);
 	const tournament = (
 		await d1Query<TournamentRow>(`
@@ -528,6 +544,16 @@ async function runShow(argv: string[], opts: CommandOpts): Promise<void> {
 	if (!tournament) {
 		throw new Error(`Tournament not found: ${idOrSlug}`);
 	}
+	return tournament;
+}
+
+async function runShow(argv: string[], opts: CommandOpts): Promise<void> {
+	const { positional } = parseFlags(argv);
+	const idOrSlug = positional[0];
+	if (!idOrSlug) {
+		throw new Error("Usage: ./per-ankh admin tournament show <id-or-slug>");
+	}
+	const tournament = await findTournament(idOrSlug);
 	const admins = await d1Query<AdminRow>(`
 		SELECT u.user_id, u.display_name, u.discord_id, a.granted_at
 		FROM tournament_admins a
@@ -701,6 +727,125 @@ async function runDelete(argv: string[], opts: CommandOpts): Promise<void> {
 		});
 	} else {
 		ok(`Deleted tournament: ${tournament.name} (${tournamentId})`);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Discord posts (cloud/src/tournament/discord-posts.ts)
+// ---------------------------------------------------------------------------
+
+interface DiscordConfigRow {
+	tournament_channel_id: string;
+	stream_role_id: string;
+	casters_channel_id: string;
+	casters_role_id: string;
+	last_daily_on: string | null;
+}
+
+// One of discord-set's four ids. All are required, and all are snowflakes.
+function flagSnowflake(
+	flags: Record<string, string | true>,
+	name: string,
+): string {
+	const id = flagString(flags, name);
+	if (id === undefined || !/^\d+$/.test(id)) {
+		throw new Error(`--${name} takes a Discord id (digits only)`);
+	}
+	return id;
+}
+
+async function runDiscordSet(argv: string[], opts: CommandOpts): Promise<void> {
+	const { positional, flags } = parseFlags(argv);
+	const idOrSlug = positional[0];
+	if (!idOrSlug) {
+		throw new Error(
+			"Usage: ./per-ankh admin tournament discord-set <id-or-slug> --tournament-channel ID --stream-role ID --casters-channel ID --casters-role ID",
+		);
+	}
+	const tournamentChannel = flagSnowflake(flags, "tournament-channel");
+	const streamRole = flagSnowflake(flags, "stream-role");
+	const castersChannel = flagSnowflake(flags, "casters-channel");
+	const castersRole = flagSnowflake(flags, "casters-role");
+	const tournament = await findTournament(idOrSlug);
+
+	// last_daily_on is left alone on a change, so moving the posts to another
+	// channel can't send the day's post twice.
+	await d1Exec(`
+		INSERT INTO tournament_discord_config
+		  (tournament_id, tournament_channel_id, stream_role_id, casters_channel_id, casters_role_id)
+		VALUES (${sqlStr(tournament.tournament_id)}, ${sqlStr(tournamentChannel)}, ${sqlStr(streamRole)}, ${sqlStr(castersChannel)}, ${sqlStr(castersRole)})
+		ON CONFLICT (tournament_id) DO UPDATE SET
+		  tournament_channel_id = excluded.tournament_channel_id,
+		  stream_role_id = excluded.stream_role_id,
+		  casters_channel_id = excluded.casters_channel_id,
+		  casters_role_id = excluded.casters_role_id
+	`);
+	if (opts.json) {
+		printJson({
+			tournament_id: tournament.tournament_id,
+			tournament_channel_id: tournamentChannel,
+			stream_role_id: streamRole,
+			casters_channel_id: castersChannel,
+			casters_role_id: castersRole,
+		});
+	} else {
+		ok(`Discord posts set for ${tournament.name}`);
+	}
+}
+
+async function runDiscordShow(
+	argv: string[],
+	opts: CommandOpts,
+): Promise<void> {
+	const { positional } = parseFlags(argv);
+	const idOrSlug = positional[0];
+	if (!idOrSlug) {
+		throw new Error(
+			"Usage: ./per-ankh admin tournament discord-show <id-or-slug>",
+		);
+	}
+	const tournament = await findTournament(idOrSlug);
+	const config = (
+		await d1Query<DiscordConfigRow>(
+			`SELECT * FROM tournament_discord_config WHERE tournament_id = ${sqlStr(tournament.tournament_id)}`,
+		)
+	)[0];
+	if (opts.json) {
+		printJson(config ?? null);
+		return;
+	}
+	if (!config) {
+		info(`No Discord posts set for ${tournament.name}.`);
+		return;
+	}
+	printDetail(`Discord posts: ${tournament.name}`, [
+		["tournament channel", config.tournament_channel_id],
+		["stream role", config.stream_role_id],
+		["casters channel", config.casters_channel_id],
+		["casters role", config.casters_role_id],
+		["last daily run (UTC)", emdash(config.last_daily_on)],
+	]);
+}
+
+async function runDiscordClear(
+	argv: string[],
+	opts: CommandOpts,
+): Promise<void> {
+	const { positional } = parseFlags(argv);
+	const idOrSlug = positional[0];
+	if (!idOrSlug) {
+		throw new Error(
+			"Usage: ./per-ankh admin tournament discord-clear <id-or-slug>",
+		);
+	}
+	const tournament = await findTournament(idOrSlug);
+	await d1Exec(
+		`DELETE FROM tournament_discord_config WHERE tournament_id = ${sqlStr(tournament.tournament_id)}`,
+	);
+	if (opts.json) {
+		printJson({ tournament_id: tournament.tournament_id, cleared: true });
+	} else {
+		ok(`Discord posts cleared for ${tournament.name}`);
 	}
 }
 

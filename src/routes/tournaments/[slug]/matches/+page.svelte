@@ -7,13 +7,7 @@
 	import { fade } from "svelte/transition";
 	import { goto, invalidateAll } from "$app/navigation";
 	import { page } from "$app/state";
-	import {
-		ApiError,
-		cloudApi,
-		type TournamentMatch,
-		type TournamentMatchPart,
-		type UserMe,
-	} from "$lib/api-cloud";
+	import { ApiError, cloudApi, type UserMe } from "$lib/api-cloud";
 	import CollapsibleSearch from "$lib/CollapsibleSearch.svelte";
 	import MatchDetailPopover, {
 		pointerAnchor,
@@ -37,19 +31,16 @@
 		liveAndUpcoming,
 	} from "$lib/tournament/schedule";
 	import { getZoneClock } from "$lib/tournament/zone-context.svelte";
-	import {
-		matchParts,
-		matchDisplayStatus,
-		owedPartNumber,
-		partInstant,
-		upcomingScheduledParts,
-		CAST_GRACE_MS,
-		type NumberedPart,
-	} from "$lib/tournament/parts";
+	import type { NumberedPart } from "$lib/tournament/parts";
 	import { nowMs } from "$lib/stores/now.svelte";
-	import { seshMatchLine, seshVersus } from "$lib/tournament/sesh";
+	import {
+		needsCastersPost,
+		seshPostText,
+		upcomingPost,
+	} from "$lib/tournament/sesh";
 	import CastView from "$lib/tournament/CastView.svelte";
 	import CopyButton from "$lib/tournament/CopyButton.svelte";
+	import PostToDiscordButton from "$lib/tournament/PostToDiscordButton.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
 	import { buildSlotMaps } from "$lib/tournament/slot-identity";
 	import { toast } from "$lib/ui/toast";
@@ -62,6 +53,9 @@
 
 	const user = $derived(page.data.user as UserMe | null);
 	const isAdmin = $derived(data.tournament.is_viewer_admin === true);
+	const canPostToDiscord = $derived(
+		isAdmin && data.tournament.has_discord_config,
+	);
 
 	const slotMaps = $derived(buildSlotMaps(data.standings, data.bracket));
 	const partition = $derived(partitionSchedule(data.matches));
@@ -70,114 +64,11 @@
 	// it itself. Ignored while the zone toggle sits on UTC, always 24-hour.
 	const use12Hour = $derived(clockFaceIs12Hour());
 
-	// Admin "sesh.fyi"-style copy of upcoming (scheduled, still-pending) matches,
-	// soonest first, with Discord timestamps — paste into a Discord scheduling /
-	// announcement post. `<t:UNIX:F>` renders the full local date; `<t:UNIX:R>`
-	// the relative "in X hours/days". A split match contributes one line per
-	// scheduled part, tagged "(Part N)"; single-session matches read as just
-	// "Match NNN". Each "all"-scope line also carries its caster status —
-	// "[cast by X]" (with any stream links) or "[needs a caster]" — so the post
-	// doubles as a watch-and-recruit announcement.
-	function seshText(scope: "all" | "needs-casters" = "all"): string {
-		const vs = (m: TournamentMatch) => seshVersus(m, slotMaps.labels);
-
-		// Caster status suffix for a scheduled part in the "all" post: the
-		// streamer (first caster) and any co-casters, plus their stream links, or
-		// "[needs a caster]" when nobody's signed up. Stream URLs are wrapped in
-		// <> so Discord suppresses the giant link-preview embeds — a column of
-		// them would be unreadable.
-		const casterTag = (part: TournamentMatchPart) => {
-			if (part.casters.length === 0) return " [needs a caster]";
-			const names = part.casters.map((c) => c.display_name ?? c.name ?? "?");
-			const [streamer, ...co] = names;
-			const by = co.length ? `${streamer} with ${co.join(", ")}` : streamer;
-			const links = part.streams.map((s) => `<${s.url}>`).join(" ");
-			return ` [cast by ${by}]${links ? ` ${links}` : ""}`;
-		};
-
-		// The "all" (sesh) scope lists only parts still ahead — a forward-looking
-		// schedule post shouldn't name a sitting whose time has passed, so no
-		// grace. The needs-casters scope (the Cast tab's copy) instead mirrors the
-		// tab exactly: same "no caster signed up" rule AND the same CAST_GRACE_MS
-		// window, so a just-started casterless sitting the tab still flags as
-		// needing a caster also shows up in the copied recruit list.
-		const scheduled = upcomingScheduledParts(
-			data.matches,
-			scope === "needs-casters" ? CAST_GRACE_MS : 0,
-		)
-			.filter(({ part }) => scope === "all" || part.casters.length === 0)
-			.map(({ match, part, partNumber, split }) => {
-				// The needs-casters scope is already filtered to casterless parts,
-				// so the "[needs a caster]" tag there would just be noise.
-				const tag = scope === "all" ? casterTag(part) : "";
-				return (
-					seshMatchLine({
-						matchNumber: match.match_number,
-						versus: vs(match),
-						partNumber,
-						split,
-						scheduledAt: part.scheduled_at,
-					}) + tag
-				);
-			});
-		if (scope === "needs-casters") {
-			return (
-				"Matches needing casters\n\n" +
-				(scheduled.length ? scheduled.join("\n") : "(none — all covered)")
-			);
-		}
-		// "To be scheduled" = matches still owing a time: never scheduled at
-		// all; carrying a part without one yet (a split match heading into
-		// "Part 2, time TBD" — see #91); or still pending after every sitting
-		// aged out — the game didn't finish in its last session (a finished
-		// match gets reported promptly), so it owes a next sitting without the
-		// TO having to add a blank part by hand. A match with a sitting still
-		// ahead or plausibly live doesn't belong here. The part tag mirrors the
-		// "Upcoming" lines: shown for any split match, including the synthetic
-		// next part (it is by definition part 2+).
-		const unscheduled = data.matches
-			.filter((m) => m.status === "pending" && m.slot_b_id != null)
-			.sort((a, b) => (a.match_number ?? 0) - (b.match_number ?? 0))
-			.flatMap((m) => {
-				// Every line in this block is the same match with no time, so only
-				// the part tag varies — bind the match once rather than repeating it
-				// per branch.
-				const line = (partNumber: number, split: boolean) =>
-					seshMatchLine({
-						matchNumber: m.match_number,
-						versus: vs(m),
-						partNumber,
-						split,
-					});
-				const parts = matchParts(m);
-				if (parts.length === 0) {
-					return matchDisplayStatus(m) === "unscheduled"
-						? [line(1, false)]
-						: [];
-				}
-				const split = parts.length >= 2;
-				// An open part is one with no usable time — partInstant's answer, not
-				// a raw null check, so a part carrying an unparseable time lands here
-				// instead of falling through both this branch and owedPartNumber
-				// (which reads the same helper) and vanishing from the post.
-				const open = parts
-					.map((part, i) => ({ part, partNumber: i + 1 }))
-					.filter(({ part }) => partInstant(part) == null)
-					.map(({ partNumber }) => line(partNumber, split));
-				if (open.length > 0) return open;
-				const next = owedPartNumber(m);
-				return next != null ? [line(next, true)] : [];
-			});
-
-		const blocks = [
-			"Upcoming matches\n\n" +
-				(scheduled.length ? scheduled.join("\n") : "(none scheduled)"),
-		];
-		if (unscheduled.length) {
-			blocks.push("To be scheduled\n\n" + unscheduled.join("\n"));
-		}
-		return blocks.join("\n\n");
-	}
+	// Admin copy of the posts the Discord bot sends, for pasting by hand.
+	const upcomingText = () =>
+		seshPostText(upcomingPost(data.matches, slotMaps.labels, nowMs()));
+	const needsCastersText = () =>
+		seshPostText(needsCastersPost(data.matches, slotMaps.labels, nowMs()));
 
 	// View control. The view is deep-linkable via ?view= (defaults stay out of the
 	// URL; state changes replace, not push, history). The active clock comes from
@@ -402,11 +293,11 @@
 	class="mb-4 grid grid-cols-3 items-center gap-3 rounded-lg px-3 py-2 max-sm:grid-cols-[auto_minmax(0,1fr)]"
 	style="background-color: rgb(var(--color-surface-raised));"
 >
-	<div class="flex items-center gap-2 justify-self-start">
+	<div class="flex flex-wrap items-center gap-2 justify-self-start">
 		<h1 class="text-lg font-bold text-tan">Matches</h1>
 		{#if isAdmin}
 			<CopyButton
-				text={seshText}
+				text={upcomingText}
 				label="Copy upcoming (sesh)"
 				title="Copy upcoming scheduled matches (soonest first) with Discord timestamps and caster status, for a sesh.fyi / Discord post"
 				class="inline-flex items-center justify-center rounded border border-surface p-1 text-tan transition-colors hover:bg-surface-hover hover:text-orange"
@@ -447,10 +338,17 @@
 					{/if}
 				{/snippet}
 			</CopyButton>
+			{#if canPostToDiscord}
+				<PostToDiscordButton
+					tournamentId={data.tournament.tournament_id}
+					kind="upcoming"
+					title="Post upcoming matches to the tournament channel"
+				/>
+			{/if}
 		{/if}
 		{#if isAdmin && view === "cast"}
 			<CopyButton
-				text={() => seshText("needs-casters")}
+				text={needsCastersText}
 				label="Copy matches needing casters"
 				title="Copy upcoming matches that still need a caster (soonest first) with Discord timestamps"
 				class="inline-flex items-center justify-center rounded border border-surface p-1 text-tan transition-colors hover:bg-surface-hover hover:text-orange"
@@ -496,6 +394,13 @@
 					{/if}
 				{/snippet}
 			</CopyButton>
+			{#if canPostToDiscord}
+				<PostToDiscordButton
+					tournamentId={data.tournament.tournament_id}
+					kind="needs_casters"
+					title="Post matches needing casters to the casters channel"
+				/>
+			{/if}
 		{/if}
 	</div>
 	<!-- View toggle (Upcoming / Casts / All), centered. Calendar is its own

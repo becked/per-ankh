@@ -257,6 +257,29 @@ Selection is seeded by a deterministic PRNG, per round in Swiss and in champions
 
 ---
 
+## Discord posts
+
+**Rule:** The Per-Ankh bot posts a tournament's upcoming matches to its tournament channel and its calls for casters to its casters channel. Every post pings a role and the players of each match it lists.
+
+- *In code:* `discord-posts.ts` (jobs, sending), `src/lib/tournament/sesh.ts` (the text, shared with the copy buttons on the Matches page); tables `tournament_discord_config` and `tournament_match_announcements` (migration 0070).
+
+| Post | Channel | When | Role pinged | Lists |
+|---|---|---|---|---|
+| Upcoming matches | Tournament | Daily, 05:07 UTC | Stream Notifications | Every part still ahead, with its casters, then the matches with no time yet |
+| Matches needing casters | Casters | Daily, 05:07 UTC | Casters | Every upcoming part with no caster, including one that started less than 2 hours ago |
+| Newly scheduled matches needing casters | Casters | Every 15 minutes | Casters | Future parts with no caster that this post has not listed at that time |
+| Newly scheduled matches | Tournament | Every 15 minutes | Stream Notifications | Parts that start before the next daily post and that no tournament-channel post has listed at that time |
+
+- **Nothing to list, nothing posted.** The daily "Upcoming matches" needs at least one part still ahead; matches with no time yet are not enough on their own.
+- **Rescheduling:** a part that moves to a new time is announced again. A part moved back to a time it was already announced at is not.
+- **Casters:** a part that gets a caster before the next 15-minute run is never called out. A part that loses its only caster is called out only if it was not before at that time. Otherwise the daily post covers it.
+- **Phases:** the scheduled posts run in `swiss` and `championship` only.
+- **Failures:** a failed 15-minute post is tried again at the next run. A failed daily post is not, but its parts that start before the next daily post go out in the next 15-minute post.
+- **By hand:** a tournament admin can send either daily post at any time with "Post to Discord" on the Matches page. It does not replace the day's post.
+- **Who sets it up:** the site admin, with `./per-ankh admin tournament discord-set`. A tournament that has not been set up gets no posts and shows no buttons. The first run after setup posts every scheduled part that has no caster.
+
+---
+
 ## Scheduling, export & limits (operational)
 
 - **Scheduling metadata** is a per-match list of **parts** (sittings), each with its own `scheduled_at`, an ordered caster list (first = streamer, the rest co-casters), and VOD links (`parts` JSON column, migration 0029). While a match is **pending**, an admin or either participant can replace the whole list; once it's **decided** (complete/forfeit) editing is **admin-only** — the parts become an archive (VODs, caster credits) that a participant shouldn't be able to wipe. Byes are never editable. Writes carry the `parts_rev` the editor loaded and 409 on conflict, so concurrent edits can't silently erase each other (`handlePatchMatchSchedule`). The write is also conditioned on the prediction lock it read, so it can't replace the lock a revert to pending set (see Championship predictions). It's display-only and not phase-locked.

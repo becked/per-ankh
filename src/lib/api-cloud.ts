@@ -2984,6 +2984,22 @@ export const cloudApi = {
 		);
 	},
 
+	// Send one of the Discord bot's daily posts now. Admin only. `sent` is the
+	// number of messages it took, 0 when there is nothing to post.
+	postToDiscord: async (
+		tournamentId: string,
+		kind: DiscordPostKind,
+		opts?: CallOpts,
+	): Promise<{ sent: number }> => {
+		const res = await request(`/tournaments/${tournamentId}/discord-posts`, {
+			...opts,
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ kind }),
+		});
+		return res.json() as Promise<{ sent: number }>;
+	},
+
 	// Replace the scheduled parts of a match. Pending matches: admin or either
 	// participant; decided matches (attach streams after the game): admin only.
 	// Replace-all: send the full ordered parts list. Each caster's user_id
@@ -3307,6 +3323,9 @@ export interface TournamentDetail {
 		swiss_seed: number;
 	} | null;
 	is_viewer_admin: boolean;
+	// Whether the Discord bot posts for this tournament. Told to admin viewers
+	// only, false for everyone else. Gates the "Post to Discord" buttons.
+	has_discord_config: boolean;
 	// True iff the viewer is the tournament's creator. Combined with the global
 	// user.is_admin flag, gates the in-app delete control.
 	is_viewer_creator: boolean;
@@ -3325,6 +3344,9 @@ export interface TournamentDetail {
 	created_at: string;
 	updated_at: string;
 }
+
+// Mirrors cloud/src/schemas/tournament.ts:PostToDiscordSchema.
+export type DiscordPostKind = "upcoming" | "needs_casters";
 
 // Mirrors cloud/src/schemas/tournament.ts:PatchTournamentSchema. Narrower
 // than Partial<TournamentDetail> on purpose: PATCH only accepts

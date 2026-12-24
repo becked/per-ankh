@@ -3,7 +3,7 @@
 // bracket matches use a slot_a_id of null (TBD feeder cell) — the helpers
 // resolve that to a null label/avatar before any snapshot lookup.
 
-interface MatchDisplayNameLike {
+export interface MatchDisplayNameLike {
 	status: "pending" | "complete" | "forfeit" | "bye";
 	slot_a_id: string | null;
 	slot_b_id: string | null;

@@ -231,7 +231,7 @@ binding = "SESSIONS_KV"
 id = "b7029ad65b8f410b84b4b55623b25e56"
 preview_id = "e4725d2a3a324ec98580f6d6cae1f209"
 
-# Cron triggers. Four jobs, dispatched by exact pattern in the `scheduled`
+# Cron triggers, dispatched by exact pattern in the `scheduled`
 # handler (src/index.ts) with no fallback — a pattern listed here and matched
 # by none of them there logs and does nothing.
 #
@@ -260,11 +260,18 @@ preview_id = "e4725d2a3a324ec98580f6d6cae1f209"
 #             is four KV reads an hour instead of ~5,400 D1 queries a day
 #             overwriting entries that were already correct. Hourly and not
 #             tighter for the same CPU-tier reason as above.
+#   7 5       the tournaments' daily Discord posts (DISCORD_DAILY_CRON in
+#             src/tournament/discord-posts.ts). Just after midnight Eastern
+#             Standard Time.
+#   */15 *    the Discord posts for newly scheduled matches
+#             (DISCORD_NEW_PARTS_CRON, same module). On the 30-second CPU tier.
+#             A few D1 queries per configured tournament, and nothing is sent
+#             when nothing is new.
 #
-# The five daily patterns are off-peak UTC for the player base and deliberately
-# off the hour boundary; the warm runs at :37, clear of both.
+# The sweep and precompute patterns are off-peak UTC for the player base and
+# deliberately off the hour boundary; the warm runs at :37, clear of both.
 [triggers]
-crons = ["47 3 * * *", "17 4 * * *", "17 5 * * *", "17 6 * * *", "17 7 * * *", "37 * * * *"]
+crons = ["47 3 * * *", "17 4 * * *", "17 5 * * *", "17 6 * * *", "17 7 * * *", "37 * * * *", "7 5 * * *", "*/15 * * * *"]
 
 [vars]
 # === Cloud rewrite upload limits ===
@@ -617,6 +624,7 @@ DISCORD_GUILD_ID = "703016545953251379"
 # committed here a Worker without it would deploy ungated:
 #   npx wrangler secret put DISCORD_BOT_TOKEN
 #   npx wrangler secret put DISCORD_BOT_TOKEN --env staging
+# The tournaments' Discord posts are sent with it too. Without it they are off.
 # YOUTUBE_API_KEY (also a secret, set out-of-band) has two uses, both in
 # cloud/src/video/youtube.ts: resolving an @handle / legacy /user/ channel URL
 # to its channel id when a user links a YouTube channel, and correcting the
@@ -665,7 +673,7 @@ SESSION_COOKIE_NAME = "session"
 #     attach api.per-ankh.app to the staging worker.
 #   - triggers IS inherited — the [env.staging.triggers] block below replaces
 #     the inherited list wholesale, so staging runs the /stats precompute and
-#     not the retention sweep.
+#     the Discord posts, and not the retention sweep.
 #   - observability IS inherited, nested tables included — staging gets the
 #     same hot windows and exports to the same OTLP destinations (logs and
 #     traces alike) with no duplicate keys here. Exported records carry the
@@ -691,9 +699,10 @@ routes = [{ pattern = "api-staging.per-ankh.app", custom_domain = true }]
 # and warm both run here so the cron path is exercised before prod; the
 # retention sweep is left out because staging D1 is recloned from prod and an
 # independent sweep there would skew prod/staging diffs. Neither stats job has
-# that problem — both only read D1, and write to staging's own KV.
+# that problem — both only read D1, and write to staging's own KV. The Discord
+# posts run here for the same rehearsal, through the staging bot.
 [env.staging.triggers]
-crons = ["17 4 * * *", "17 5 * * *", "17 6 * * *", "17 7 * * *", "37 * * * *"]
+crons = ["17 4 * * *", "17 5 * * *", "17 6 * * *", "17 7 * * *", "37 * * * *", "7 5 * * *", "*/15 * * * *"]
 
 [[env.staging.r2_buckets]]
 binding = "SHARE_BUCKET"
