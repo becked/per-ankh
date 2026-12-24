@@ -1741,10 +1741,10 @@ const ROUTES: RouteSpec[] = [
 	},
 	// The Discord application's Interactions Endpoint (issue #520): Discord
 	// posts each slash command here, signed with the application's key, and
-	// the handler answers /ask with the result Explore gives. No session: the
-	// signature is the gate, and the asker's account is found by Discord id.
-	// Active only when DISCORD_PUBLIC_KEY is set. Passes ctx, because the
-	// model call, the query and the chart run after the deferred response.
+	// the handler answers /per-ankh ask with the result Explore gives. No
+	// session: the signature is the gate, and the asker's account is found by
+	// Discord id. Active only when DISCORD_PUBLIC_KEY is set. Passes ctx, because
+	// the model call, the query and the chart run after the deferred response.
 	// Not shared-cacheable: a POST. No CORS headers: Discord calls it from its
 	// servers.
 	{

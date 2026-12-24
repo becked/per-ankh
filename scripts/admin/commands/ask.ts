@@ -1,6 +1,6 @@
 // `./per-ankh admin ask <status|off|on>` — the off switch for Explore ask
 // (issue #380). It covers every surface that takes a question, such as the
-// input on /stats/explore and the Discord bot's /ask command.
+// input on /stats/explore and the Discord bot's /per-ankh ask command.
 //
 // The switch is one SESSIONS_KV key, ASK_DISABLED_KEY (cloud/src/query/ask.ts).
 // A missing key means on and a present key means off. This command writes and
@@ -21,7 +21,8 @@
 // pause.
 //
 // It also shows how many questions were asked this month and today on the
-// site and through the Discord bot's /ask command (the `source` column).
+// site and through the Discord bot's /per-ankh ask command (the `source`
+// column).
 
 import { ASK_DISABLED_KEY } from "../../../cloud/src/query/ask";
 import {

@@ -15,8 +15,9 @@ import {
 	vi,
 } from "vitest";
 import {
-	ASK_COMMAND_NAME,
 	ASK_QUESTION_OPTION,
+	ASK_SUBCOMMAND_NAME,
+	COMMAND_NAME,
 } from "../../../src/discord/commands";
 import { loggedLines } from "../../../src/logged-lines";
 import { ASK_DISABLED_KEY } from "../../../src/query/ask";
@@ -209,6 +210,7 @@ function askCommand(
 	question: string,
 	discordId: string,
 	guildId: string = GUILD_ID,
+	subcommand: string = ASK_SUBCOMMAND_NAME,
 ): Record<string, unknown> {
 	return {
 		type: 2,
@@ -216,8 +218,13 @@ function askCommand(
 		guild_id: guildId,
 		member: { user: { id: discordId } },
 		data: {
-			name: ASK_COMMAND_NAME,
-			options: [{ name: ASK_QUESTION_OPTION, value: question }],
+			name: COMMAND_NAME,
+			options: [
+				{
+					name: subcommand,
+					options: [{ name: ASK_QUESTION_OPTION, value: question }],
+				},
+			],
 		},
 	};
 }
@@ -326,6 +333,16 @@ describe("who may ask", () => {
 			askCommand("How many seats?", alice.discordId, "5200000000000000099"),
 		);
 		expectEphemeral(await res.json<InteractionResponse>());
+		expect(modelCalls).toBe(0);
+		expect(await askEvents(alice.userId)).toBe(0);
+	});
+
+	it("refuses an unknown subcommand", async () => {
+		const res = await signed(
+			askCommand("How many seats?", alice.discordId, GUILD_ID, "other"),
+		);
+		const content = expectEphemeral(await res.json<InteractionResponse>());
+		expect(content).toBe("Unknown command.");
 		expect(modelCalls).toBe(0);
 		expect(await askEvents(alice.userId)).toBe(0);
 	});

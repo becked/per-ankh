@@ -421,13 +421,13 @@ PER_IP_QUERY_ASKS_PER_HOUR = "60"
 # spent: at this rate, 50 cents lasts ~32 minutes with nothing cached, ~8
 # minutes if every question ran at worst case.
 GLOBAL_QUERY_ASKS_PER_HOUR = "300"
-# Per account, /ask commands to the Discord bot in the last hour
+# Per account, /per-ankh ask commands to the Discord bot in the last hour
 # (POST /v1/discord/interactions, issue #520), counted as `discord_ask`
 # events. The limits above apply to a question asked through the bot too,
 # except the per-IP one: every interaction arrives from Discord's servers. This
 # one covers what they leave open there. A question answered from the answer
-# cache skips them, and each /ask still runs a query, draws a chart and posts
-# to the channel.
+# cache skips them, and each /per-ankh ask still runs a query, draws a chart and
+# posts to the channel.
 PER_USER_DISCORD_ASKS_PER_HOUR = "30"
 
 # === Public /players read limit ===

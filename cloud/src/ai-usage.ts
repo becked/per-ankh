@@ -309,7 +309,7 @@ async function settle(
 }
 
 // The `source` column's values: the site's ask input, or the Discord bot's
-// /ask command.
+// /per-ankh ask command.
 export type AskSource = "site" | "discord";
 
 export interface AiCharge {

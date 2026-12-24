@@ -66,7 +66,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - If the question can't be answered, one line appears under the box. The builder still works.
 - A page opened from a link shows that query written out as a sentence in the box. If you type over it, your text stays.
 - You must be signed in. If your session has expired, you go to sign-in and come back to the same page.
-- Members of the Old World Discord server can also ask with the bot's `/ask` command. The bot answers in the channel with a chart, the selection in words and a link to the query in Explore. The asker needs a Per-Ankh account.
+- Members of the Old World Discord server can also ask with the bot's `/per-ankh ask` command. The bot answers in the channel with a chart, the selection in words and a link to the query in Explore. The asker needs a Per-Ankh account.
 
 ### What the server does (`POST /v1/query/ask`)
 
@@ -79,20 +79,20 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - If a check fails, the model gets one retry with the error message. A second failure returns a 422.
 - If the model says Explore can't answer the question, the user sees that reason.
 - The browser then goes to the query URL, and the normal `GET /v1/query` answers it.
-- A `/ask` question goes through the same steps, and the Worker then runs the query itself. [`POST /v1/discord/interactions`](api-reference.md#post-v1discordinteractions) describes the route.
+- A `/per-ankh ask` question goes through the same steps, and the Worker then runs the query itself. [`POST /v1/discord/interactions`](api-reference.md#post-v1discordinteractions) describes the route.
 
 ### Cache
 
 - The same question on the same UTC day is answered from KV with no model call. Case and spacing are ignored.
 - The site and the bot share the cache.
-- A cached answer doesn't count against the limits below, except the hourly limit on `/ask` commands.
+- A cached answer doesn't count against the limits below, except the hourly limit on `/per-ankh ask` commands.
 - Failures are not cached, because a name that matched nobody might match later that day.
 
 ### Limits
 
 These are checked in this order, before any model call. A question asked through the bot counts against the same limits as one asked on the site, except where noted.
 
-- 30 `/ask` commands per account per hour. This one applies to the bot only and counts cached answers too.
+- 30 `/per-ankh ask` commands per account per hour. This one applies to the bot only and counts cached answers too.
 - 10 questions per account per 24 hours.
 - 60 per IP address per hour. This one applies to the site only.
 - 300 in total per hour.

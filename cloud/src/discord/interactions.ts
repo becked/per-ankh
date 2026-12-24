@@ -2,13 +2,12 @@
 // Endpoint (issue #520). Discord posts each slash command here; the bot never
 // connects to the Gateway.
 //
-// The /ask command answers a stats question in the channel with the result
-// Explore gives for it on /stats/explore. The question is charged
-// to the asker's Per-Ankh account, against the limits and AI budgets a
-// question asked on the site spends (checkAsk and translateAsk,
-// query/handlers.ts).
+// The /per-ankh ask command answers a stats question in the channel with the
+// result Explore gives for it on /stats/explore. The question is charged to the
+// asker's Per-Ankh account, against the limits and AI budgets a question asked
+// on the site spends (checkAsk and translateAsk, query/handlers.ts).
 //
-// The path of an /ask:
+// The path of a /per-ankh ask:
 //   1. Verify the signature (verify.ts). A failure is a 401. Answer a PING.
 //   2. Refuse an interaction from any server but DISCORD_GUILD_ID.
 //   3. Find the account by the invoking user's Discord id. There is no
@@ -69,7 +68,11 @@ import {
 	type AnswerReply,
 	type DiscordMessage,
 } from "./ask-reply";
-import { ASK_COMMAND_NAME, ASK_QUESTION_OPTION } from "./commands";
+import {
+	ASK_QUESTION_OPTION,
+	ASK_SUBCOMMAND_NAME,
+	COMMAND_NAME,
+} from "./commands";
 import {
 	SIGNATURE_HEADER,
 	TIMESTAMP_HEADER,
@@ -90,12 +93,12 @@ export interface DiscordInteractionsEnv extends QueryAskEnv {
 	PER_USER_DISCORD_ASKS_PER_HOUR?: string;
 }
 
-// Per account, /ask commands in the last hour, counted as `discord_ask`
-// events. On the site, a query run is limited per IP (AD_HOC_QUERY_PER_HOUR)
-// and served from the edge cache. Here every request comes from Discord's
-// servers, and a cached ask answer skips the ask limits, so without this
-// nothing would limit how often one account runs a query, draws a chart and
-// posts to the channel.
+// Per account, /per-ankh ask commands in the last hour, counted as
+// `discord_ask` events. On the site, a query run is limited per IP
+// (AD_HOC_QUERY_PER_HOUR) and served from the edge cache. Here every request
+// comes from Discord's servers, and a cached ask answer skips the ask limits,
+// so without this nothing would limit how often one account runs a query, draws
+// a chart and posts to the channel.
 //
 // The default only — read the effective value with discordAsksPerHour().
 export const PER_USER_DISCORD_ASKS_PER_HOUR = 30;
@@ -232,7 +235,9 @@ export async function handleDiscordInteraction(
 			"This command is not available in this server.",
 		);
 	}
-	if (data.name !== ASK_COMMAND_NAME) {
+	// Discord sends the one invoked subcommand as the first option.
+	const subcommand = data.options?.[0];
+	if (data.name !== COMMAND_NAME || subcommand?.name !== ASK_SUBCOMMAND_NAME) {
 		return ephemeralRefusal("UNKNOWN_COMMAND", "Unknown command.");
 	}
 
@@ -253,7 +258,8 @@ export async function handleDiscordInteraction(
 	// Discord enforces the option's max_length, and the site's own schema
 	// checks it again here.
 	const question = v.safeParse(AskQuestionSchema, {
-		question: data.options?.find((o) => o.name === ASK_QUESTION_OPTION)?.value,
+		question: subcommand.options?.find((o) => o.name === ASK_QUESTION_OPTION)
+			?.value,
 	});
 	if (!question.success) {
 		return ephemeralRefusal("INVALID_BODY", question.issues[0].message);

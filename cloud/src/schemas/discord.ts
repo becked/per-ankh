@@ -17,8 +17,16 @@ export const InteractionSchema = v.object({
 	data: v.optional(
 		v.object({
 			name: v.string(),
+			// The invoked subcommand, whose own options carry the values.
 			options: v.optional(
-				v.array(v.object({ name: v.string(), value: v.unknown() })),
+				v.array(
+					v.object({
+						name: v.string(),
+						options: v.optional(
+							v.array(v.object({ name: v.string(), value: v.unknown() })),
+						),
+					}),
+				),
 			),
 		}),
 	),

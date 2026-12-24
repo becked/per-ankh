@@ -133,9 +133,9 @@ export const RETENTION_BUCKETS: readonly RetentionBucket[] = [
 			// og_card_view reason: the picture is an image a page embeds, not
 			// the page. Metadata-free.
 			"map_picture_view",
-			// The Discord bot's /ask commands (discord/interactions.ts): one
-			// per command from an account, read only by the per-account
-			// hourly limit. Metadata-free.
+			// The Discord bot's /per-ankh ask commands (discord/interactions.ts): one
+			// per command from an account, read only by the per-account hourly limit.
+			// Metadata-free.
 			"discord_ask",
 		],
 	},
