@@ -93,7 +93,7 @@ At first login the Worker derives one from the effective display name. A user wh
 
 ### Rate limiting
 
-Limits count recent requests per user, per IP or globally. Most count rows of the `events` table over the last 60 minutes. The `ai_usage` limits count the `ai_usage` table: the question limits over the last 24 hours or 60 minutes, and the spend budgets over the UTC calendar day or month. The guide publish caps count the `guide_publishes` table, and the slug rename cooldown reads the time of the user's last change. These two are not in the table. The Errors lines of [`POST /v1/guides/:id/publish`](#post-v1guidesidpublish) and [`POST /v1/users/me/slug`](#post-v1usersmeslug) give them. Over a limit → `429` with an endpoint-specific `code`, listed on each endpoint's Errors line.
+Limits count recent requests per user, per IP or globally. Most count rows of the `events` table over the last 60 minutes. The `ai_usage` limits count the `ai_usage` table: the question limits over the last 24 hours or 60 minutes, and the spend budgets over the UTC calendar day or month. The guide publish caps count the `guide_publishes` table, and the slug rename cooldown reads the time of the user's last change. These two are not in the table. The Errors lines of [`POST /v1/guides/:id/publish`](#post-v1guidesidpublish) and [`POST /v1/users/me/slug`](#post-v1usersmeslug) give them. Over a limit → `429` with an endpoint-specific `code`, listed on each endpoint's Errors line. [`POST /v1/discord/interactions`](#post-v1discordinteractions) is the exception: it answers `200` with a message.
 
 Per IP means the visitor's address. When `per-ankh.app` server-renders a page, its requests count against the visitor's address as well. The frontend Worker forwards that address, authenticated with the `SSR_TRUSTED_KEY` shared secret. Unless both Workers have the secret, nothing is forwarded.
 
@@ -142,7 +142,7 @@ A var can be overridden with `wrangler secret put` without a redeploy, until the
 
 ### CORS
 
-All paths use credentialed CORS. The Worker echoes the request `Origin` when it is in `ALLOWED_ORIGINS` (production: `https://per-ankh.app`, `http://localhost:1420`). This lets the browser send the session cookie from `per-ankh.app` to `api.per-ankh.app`. Browsers enforce CORS; a non-browser client is unaffected.
+Paths that a browser calls use credentialed CORS. The Worker echoes the request `Origin` when it is in `ALLOWED_ORIGINS` (production: `https://per-ankh.app`, `http://localhost:1420`). This lets the browser send the session cookie from `per-ankh.app` to `api.per-ankh.app`. Browsers enforce CORS; a non-browser client is unaffected.
 
 ### Caching
 

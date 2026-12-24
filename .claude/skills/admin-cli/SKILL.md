@@ -6,7 +6,7 @@ description: >-
   Explore ask and the momentum summaries — or run the local-only dev helpers
   (dev-login, tournament seed). Use when the user asks to look up a user/game,
   check stats or events, moderate/block/nuke shares, grant tournament
-  beta/admin, switch the Explore ask input or the momentum summaries off or on
+  beta/admin, switch Explore ask or the momentum summaries off or on
   or check their month's spend, list failed momentum summaries, seed a local
   fixture, or mint a local dev session. NOT for writing app code.
 metadata:
@@ -127,7 +127,7 @@ Build a full local fixture (Swiss + championship via the real planner) with `./p
 
 ## Caches (KV)
 
-`./per-ankh admin cache list [--kind stats|videos|ask] [--match S] [--limit N]` and `./per-ankh admin cache clear <stats|videos|ask|all> [--match S]` inspect and drop the KV caches: stats bundles (`cloud/src/stats/cache.ts`), YouTube feeds (`cloud/src/video/cache.ts`) and Explore ask answers (`cloud/src/query/ask-cache.ts`). They share the `SESSIONS_KV` namespace with `session:`/`oauth:` keys and the ask off switch. The command's prefix allowlist is what keeps those unreachable, so no flag combination can sign users out or switch the ask input back on.
+`./per-ankh admin cache list [--kind stats|videos|ask] [--match S] [--limit N]` and `./per-ankh admin cache clear <stats|videos|ask|all> [--match S]` inspect and drop the KV caches: stats bundles (`cloud/src/stats/cache.ts`), YouTube feeds (`cloud/src/video/cache.ts`) and Explore ask answers (`cloud/src/query/ask-cache.ts`). They share the `SESSIONS_KV` namespace with `session:`/`oauth:` keys and the ask off switch. The command's prefix allowlist is what keeps those unreachable, so no flag combination can sign users out or switch Explore ask back on.
 
 ```bash
 ./per-ankh admin cache list --kind stats --match ':user:abc123:'   # One user's bundles

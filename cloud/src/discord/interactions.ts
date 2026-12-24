@@ -145,8 +145,10 @@ const DEFERRED_CHANNEL_MESSAGE = 5;
 // headers.
 const NO_CORS: Record<string, string> = {};
 
-// A reply only the invoking user sees.
-function ephemeralReply(content: string): Response {
+// A refusal only the invoking user sees. It is a 200, so its code goes on the
+// access line here, where errorResponse would have put it.
+function ephemeralRefusal(code: string, content: string): Response {
+	setLogField("ask_refusal", code);
 	return jsonResponse(
 		{ type: CHANNEL_MESSAGE, data: textMessage(content, "ephemeral") },
 		200,
@@ -227,10 +229,13 @@ export async function handleDiscordInteraction(
 	// The command is registered on one server. An interaction from anywhere
 	// else is refused, and so is every interaction when no server is set.
 	if (!env.DISCORD_GUILD_ID || interaction.guild_id !== env.DISCORD_GUILD_ID) {
-		return ephemeralReply("This command is not available in this server.");
+		return ephemeralRefusal(
+			"WRONG_GUILD",
+			"This command is not available in this server.",
+		);
 	}
 	if (data.name !== ASK_COMMAND_NAME) {
-		return ephemeralReply("Unknown command.");
+		return ephemeralRefusal("UNKNOWN_COMMAND", "Unknown command.");
 	}
 
 	const account = await env.SHARE_DB.prepare(
@@ -239,7 +244,8 @@ export async function handleDiscordInteraction(
 		.bind(discordUserId)
 		.first<{ user_id: string }>();
 	if (!account) {
-		return ephemeralReply(
+		return ephemeralRefusal(
+			"NO_ACCOUNT",
 			`Sign in at ${env.FRONTEND_ORIGIN} first, then ask again.`,
 		);
 	}
@@ -252,7 +258,7 @@ export async function handleDiscordInteraction(
 		question: data.options?.find((o) => o.name === ASK_QUESTION_OPTION)?.value,
 	});
 	if (!question.success) {
-		return ephemeralReply(question.issues[0].message);
+		return ephemeralRefusal("INVALID_BODY", question.issues[0].message);
 	}
 
 	// Counted before any other work and recorded fire-and-forget, in the order
@@ -262,7 +268,8 @@ export async function handleDiscordInteraction(
 		(await countEventsSince(env.EVENTS_DB, "discord_ask", "user_id", userId)) >=
 		perHour
 	) {
-		return ephemeralReply(
+		return ephemeralRefusal(
+			"RATE_LIMIT_DISCORD_ASK",
 			`You've asked ${perHour} questions here in the last hour — try again later`,
 		);
 	}
@@ -281,9 +288,7 @@ export async function handleDiscordInteraction(
 	const asker: Asker = { userId, ip: null, source: "discord" };
 	const gate = await checkAsk(env, question.output.question, asker);
 	if (gate.kind === "refused") {
-		// The reply is a 200, so the code would not reach the logs otherwise.
-		setLogField("ask_refusal", gate.refusal.code);
-		return ephemeralReply(gate.refusal.message);
+		return ephemeralRefusal(gate.refusal.code, gate.refusal.message);
 	}
 
 	// The question text, verbatim, on this route's line: the exception
@@ -334,21 +339,19 @@ async function buildReply(
 	asker: Asker,
 	gate: Exclude<AskGate, { kind: "refused" }>,
 ): Promise<AnswerReply> {
-	const refusal = (content: string): AnswerReply => ({
-		message: textMessage(content, "public"),
-		chart: null,
-	});
+	// The code goes on an event line, because the access line can be
+	// written before this runs.
+	const refusal = (code: string, content: string): AnswerReply => {
+		logEvent("info", "discord_ask_refused", { ask_refusal: code });
+		return { message: textMessage(content, "public"), chart: null };
+	};
 	let answer: CachedAnswer;
 	if (gate.kind === "cached") {
 		answer = gate.answer;
 	} else {
 		const translated = await translateAsk(env, question, asker, gate);
 		if (!translated.ok) {
-			// An event line, for the reason given below.
-			logEvent("info", "discord_ask_refused", {
-				ask_refusal: translated.refusal.code,
-			});
-			return refusal(translated.refusal.message);
+			return refusal(translated.refusal.code, translated.refusal.message);
 		}
 		const { outcome } = translated;
 		// On an event line, because the access line was written before the
@@ -364,6 +367,7 @@ async function buildReply(
 		if (outcome.kind === "failed") {
 			// The message can quote the typed name and name accounts.
 			return refusal(
+				"ASK_UNMATCHED",
 				`${ASK_UNMATCHED_LEAD} ${escapeMarkdown(outcome.message)}`,
 			);
 		}
@@ -371,14 +375,17 @@ async function buildReply(
 	}
 	if (answer.kind === "unsupported") {
 		// The reason is the model's own text.
-		return refusal(`${ASK_UNSUPPORTED_LEAD} ${escapeMarkdown(answer.reason)}`);
+		return refusal(
+			"ASK_UNSUPPORTED",
+			`${ASK_UNSUPPORTED_LEAD} ${escapeMarkdown(answer.reason)}`,
+		);
 	}
 
 	const run = await runQuery(
 		env.SHARE_DB,
 		new URLSearchParams(answer.canonical),
 	);
-	if (!run.ok) return refusal(escapeMarkdown(run.message));
+	if (!run.ok) return refusal(run.code, escapeMarkdown(run.message));
 
 	const rosters = await loadSelectionRosters(
 		env.SHARE_DB,

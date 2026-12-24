@@ -516,8 +516,18 @@ describe("a refusal before the deferred message", () => {
 			// The event is recorded without being awaited.
 			await pollUntil(async () => (await askEvents(alice.userId)) === 1);
 
-			const content = expectEphemeral(await ask("How many seats are there?"));
-			expect(content).toContain("in the last hour");
+			const log = vi.spyOn(console, "log").mockImplementation(() => {});
+			try {
+				const content = expectEphemeral(await ask("How many seats are there?"));
+				expect(content).toContain("in the last hour");
+				expect(
+					loggedLines(log).filter(
+						(l) => l.ask_refusal === "RATE_LIMIT_DISCORD_ASK",
+					),
+				).toHaveLength(1);
+			} finally {
+				log.mockRestore();
+			}
 			expect(edits).toHaveLength(1);
 			expect(await askEvents(alice.userId)).toBe(1);
 		});

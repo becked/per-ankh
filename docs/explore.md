@@ -96,8 +96,8 @@ These are checked in this order, before any model call. A question asked through
 - 10 questions per account per 24 hours.
 - 60 per IP address per hour. This one applies to the site only.
 - 300 in total per hour.
-- A $10 budget per calendar month, shared with the screenshot and guide classifiers and the momentum summary: their spend counts against it, and when it is spent the question input pauses until the month turns. Each question is first charged at its worst-case cost, then corrected to the real token count once it finishes.
-- A 50-cent budget per UTC day, for questions only. When it is spent the question input pauses until the next UTC day, and the classifiers and the momentum summary keep working.
+- A $10 budget per calendar month, shared with the screenshot and guide classifiers and the momentum summary: their spend counts against it, and when it is spent asking pauses, on the site and in the bot, until the month turns. Each question is first charged at its worst-case cost, then corrected to the real token count once it finishes.
+- A 50-cent budget per UTC day, for questions only. When it is spent asking pauses, on the site and in the bot, until the next UTC day, and the classifiers and the momentum summary keep working.
 - Every question that reaches the model is logged in the `ai_usage` table. Rows older than 35 days are deleted by the nightly cleanup.
 
 ### Admin controls

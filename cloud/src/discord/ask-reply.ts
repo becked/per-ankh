@@ -59,11 +59,11 @@ export function textMessage(
 }
 
 // Text from a question, a save or the model, with the characters Discord
-// reads as formatting, a link, a mention or a spoiler escaped. Each of those
-// starts with a character the guide export escapes for CommonMark
-// (src/lib/guides/markdown.ts), so the inline set and the line-start markers
-// are that module's. The model's text can span lines, so each line's start is
-// escaped.
+// reads as formatting, a masked link, a spoiler or a `<@id>` mention escaped.
+// The inline set and the line-start markers are the ones the guide export
+// escapes for CommonMark (src/lib/guides/markdown.ts). A bare URL still
+// becomes a link, and `@everyone` is stopped by allowed_mentions, not here.
+// The model's text can span lines, so each line's start is escaped.
 export function escapeMarkdown(value: string): string {
 	return value
 		.replace(INLINE_SPECIAL, "\\$&")
