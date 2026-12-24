@@ -510,7 +510,7 @@
 					<!-- The rules for screenshots and articles: the agreement the upload
 					     and publish endpoints gate on. Here because an account
 					     otherwise has no way to re-read it, or to see whether it has
-					     agreed to the current text — the agreement is collected by the
+					     agreed to the current rules — the agreement is collected by the
 					     uploader and the editor off a 403, which is a moment rather
 					     than a surface. Display only: no Agree button, because
 					     accepting early changes nothing about a later upload (the

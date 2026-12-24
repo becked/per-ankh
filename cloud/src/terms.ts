@@ -32,7 +32,7 @@ export interface TermsEnv extends SessionEnv {
 // one format.
 const CURRENT_TERMS_WHERE = "terms_accepted_at >= datetime(?)";
 
-// The refusal, or null when the account has accepted the current text.
+// The refusal, or null when the account has accepted the current rules.
 //
 // The security tee classifies by status, so this 403 would otherwise be teed
 // to Skiff as `auth_fail`. It is the designed first step of a first upload or

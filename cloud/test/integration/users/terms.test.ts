@@ -2,8 +2,8 @@
 // the field on /v1/auth/me, and re-acceptance when the rules change.
 //
 // A rules change is simulated by backdating an acceptance to before
-// TERMS_EFFECTIVE_AT, which is what an acceptance of the previous text looks
-// like once the constant moves.
+// TERMS_EFFECTIVE_AT, which is what an acceptance of the previous rules
+// looks like once the constant moves.
 
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -99,7 +99,7 @@ describe("GET /v1/auth/me terms_accepted_at", () => {
 });
 
 describe("re-acceptance after a rules change", () => {
-	it("refuses a screenshot upload until the current text is accepted", async () => {
+	it("refuses a screenshot upload until the current rules are accepted", async () => {
 		// No AI stub: the refusal comes before the classifier, so a request
 		// that got past it would fail on the missing binding instead.
 		const user = await makeUser();

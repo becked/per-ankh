@@ -237,7 +237,7 @@ export interface UserMe {
 	// ISO instant the account last accepted the rules text, null if it never
 	// has. Read by the account page's terms section, which compares it with
 	// TERMS_EFFECTIVE_AT ($lib/terms/effective) to say whether the acceptance
-	// covers the current text. Not a gate anywhere on the client: the uploader
+	// covers the current rules. Not a gate anywhere on the client: the uploader
 	// and the article editor prompt off the endpoints' 403 TERMS_NOT_ACCEPTED,
 	// so the agreement is collected by the surface that can act on it.
 	terms_accepted_at: string | null;
