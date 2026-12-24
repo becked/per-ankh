@@ -76,14 +76,20 @@ export function answerRows(
 ): ChartRow[] {
 	const dimensions = answer.columns
 		.filter((c) => c.role === "dimension")
-		.map((column) => ({
-			column,
+		.map((column) => {
+			const vocabulary = source.dimensions.find(
+				(d) => d.key === column.key,
+			)?.vocabulary;
 			// An identity column's name arrives on the row, so no served roster
 			// is needed here.
-			vocab: rosterFor(
-				source.dimensions.find((d) => d.key === column.key)?.vocabulary,
-			),
-		}));
+			return { column, vocabulary, vocab: rosterFor(vocabulary) };
+		});
+	// With a second dimension a nation has several rows, and its colour would
+	// not tell them apart.
+	const nationKey =
+		dimensions.length === 1 && dimensions[0].vocabulary === "nation"
+			? dimensions[0].column.key
+			: null;
 	const measure = answer.columns.find((c) => c.role === "measure");
 	return answer.rows.map((row) => {
 		const raw = measure ? row[measure.key] : null;
@@ -104,6 +110,9 @@ export function answerRows(
 							.join(" · "),
 			value: formatMeasure(raw),
 			amount: amount !== null && Number.isFinite(amount) ? amount : null,
+			...(nationKey === null
+				? {}
+				: { nation: row[nationKey] as string | null }),
 		};
 	});
 }

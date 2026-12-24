@@ -4,6 +4,8 @@
 // cloud/test/integration/discord/ renders a real PNG.
 
 import { describe, expect, it } from "vitest";
+import { getSeriesColor } from "../../../src/lib/config/charts";
+import { getNationChartColor } from "../../../src/lib/config/nations";
 import { sourceByKey } from "../query/catalog";
 import type { QueryAnswer } from "../query/handlers";
 import { buildAskChartSvg, CHART_MAX_ROWS } from "./ask-chart";
@@ -75,8 +77,18 @@ describe("answerRows", () => {
 			players,
 		);
 		expect(rows).toEqual([
-			{ label: "Rome", value: (1234).toLocaleString(), amount: 1234 },
-			{ label: "Egypt", value: "41.3", amount: 41.26 },
+			{
+				label: "Rome",
+				value: (1234).toLocaleString(),
+				amount: 1234,
+				nation: "NATION_ROME",
+			},
+			{
+				label: "Egypt",
+				value: "41.3",
+				amount: 41.26,
+				nation: "NATION_EGYPT",
+			},
 		]);
 	});
 
@@ -131,6 +143,32 @@ describe("buildAskChartSvg", () => {
 		expect(svg).toContain(">Rome<");
 		expect(svg).toContain(">Egypt<");
 		expect(svg).toContain(`>${(3000).toLocaleString()}<`);
+	});
+
+	it("draws a nation's bar in its own colour when nation is the only dimension", () => {
+		const svg = buildAskChartSvg(
+			answerRows(answer([NATION], nationRows(2)), players),
+		);
+		expect(svg).toContain(getNationChartColor("NATION_ROME", 0));
+		expect(svg).toContain(getNationChartColor("NATION_EGYPT", 1));
+	});
+
+	it("colours the bars by position when there is a second dimension", () => {
+		const svg = buildAskChartSvg(
+			answerRows(
+				answer(
+					[NATION, { key: "player", type: "identity" }],
+					[
+						{ nation: "NATION_ROME", player: "Alice", value: 2 },
+						{ nation: "NATION_ROME", player: "Bob", value: 1 },
+					],
+				),
+				players,
+			),
+		);
+		expect(svg).toContain(getSeriesColor(0));
+		expect(svg).toContain(getSeriesColor(1));
+		expect(svg).not.toContain(getNationChartColor("NATION_ROME", 0));
 	});
 
 	it("draws the first rows of a longer answer", () => {

@@ -12,6 +12,7 @@
 // other codepoints draws nothing. The reply's Explore link shows the name.
 
 import { CHART_THEME, getSeriesColor } from "../../../src/lib/config/charts";
+import { getNationChartColor } from "../../../src/lib/config/nations";
 import {
 	baselineIn,
 	clipRect,
@@ -29,6 +30,9 @@ export interface ChartRow {
 	value: string;
 	// The measure as a number, for the bar's length. Null draws no bar.
 	amount: number | null;
+	// The nation the row stands for, which colours its bar. Set only when the
+	// answer has one row per nation. Null is the row with no recorded nation.
+	nation?: string | null;
 }
 
 // The chart shows the first rows of an answer and no more.
@@ -87,7 +91,9 @@ export function buildAskChartSvg(answerRows: readonly ChartRow[]): string {
 					y + (ROW_HEIGHT - BAR_HEIGHT) / 2,
 					(amount / max) * BAR_WIDTH,
 					BAR_HEIGHT,
-					getSeriesColor(i),
+					row.nation === undefined
+						? getSeriesColor(i)
+						: getNationChartColor(row.nation, i),
 					BAR_RADIUS,
 				),
 			);
