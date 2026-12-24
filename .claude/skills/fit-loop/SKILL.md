@@ -28,10 +28,12 @@ It does not approve a push, creating or switching a branch, an amend, a rebase, 
 
 ## Setup
 
-1. The argument is a PR number. With no argument, review the current branch against `origin/main`.
+The base remote is `upstream` when `git remote` lists it, and `origin` otherwise. In a contributor's fork clone, `origin` is their fork, and its `main` can be stale. `<remote>` below is the base remote. Where this skill says `origin/main`, read `<remote>/main`.
+
+1. The argument is a PR number. With no argument, review the current branch against `<remote>/main`.
 2. Check that `git status --porcelain` is empty. If it isn't, stop and list the dirty files. The loop's commits must hold only its own fixes.
-3. With a PR number, run `gh pr view <n> --json number,title,body,baseRefName,headRefName,headRefOid`. Check that HEAD is the PR head or descends from it: `git merge-base --is-ancestor <headRefOid> HEAD`. If it isn't, stop and name the branch to check out. Don't check it out.
-4. Run `git fetch origin`. The base is `origin/<baseRefName>`, or `origin/main` with no PR.
+3. With a PR number, run `gh pr view <n> --repo becked/per-ankh --json number,title,body,baseRefName,headRefName,headRefOid`. Check that HEAD is the PR head or descends from it: `git merge-base --is-ancestor <headRefOid> HEAD`. If it isn't, stop and name the branch to check out. Don't check it out.
+4. Run `git fetch <remote>`. The base is `<remote>/<baseRefName>`, or `<remote>/main` with no PR.
 5. Run the checks once on the starting commit and record which ones fail:
 
    ```bash
@@ -68,7 +70,7 @@ Spawn a `general-purpose` subagent and wait for it. Don't pass it this session's
 - Load the `pr-review` skill and follow its protocol in full.
 - For protocol step 3 in the first round of this run, list the frontend files in the branch's diff with `git diff --name-only <base>...HEAD -- src/ tailwind.config.js`, where `<base>` is the base ref. Run it from the repo root. If it lists none, skip step 3. Otherwise make step 3's own checks before any run. They decide whether a run is called for, whether it takes `--page`, and whether a surface with no capture gets a finding. Report that finding whether or not a run happens. If they call for no run, don't run ux-review. If they call for a run, check the dev server first with `curl -s -o /dev/null -w '%{http_code}' http://localhost:1420`. If it answers, run ux-review as step 3 says. If it doesn't answer, make no run. Never start the dev server. In every later round, skip step 3: ux-review runs once per loop.
 - Don't run the check block in `CONTRIBUTING.md` that the PR hygiene check names, or any other lint, type-check or test run. This session runs those checks under a time limit and reports their failures.
-- The PR number, title and body, or the branch name. The base ref.
+- The PR number, title and body, or the branch name. The base ref. When the base remote is `upstream`, also say that `origin/main` in `pr-review` means `upstream/main`.
 - The SHAs and subjects of the branch's `address the <ordinal> fit review` commits. These are the fix commits that protocol step 2 reads first.
 - The settled list, as decisions the user has made. Don't raise them again.
 - The left list, as findings already known. Each item has `file:line`, the origin, the soft label and the problem. Don't raise them again.
@@ -136,7 +138,7 @@ Each round ends with one comment on the PR. It records what the commits don't: t
 
 Post it when the round ends: in step 7, after the step 6 commit, or at the stop for a round that ends the loop. A stop to ask for a decision posts nothing. That round's record is posted when the round ends after the user's answer, and its Decisions line gives the answer. If the answer ends the loop, post the record then, with the Loop line "stopped, the user ended the loop at a decision".
 
-Write the body to a file outside the repository and post it with `gh pr comment <n> --body-file <file>`. Never edit or delete an earlier comment. If the post fails, say so in the round report and go on.
+Write the body to a file outside the repository and post it with `gh pr comment <n> --repo becked/per-ankh --body-file <file>`. Never edit or delete an earlier comment. If the post fails, say so in the round report and go on.
 
 ```markdown
 ## Fit review, round <n> (<ordinal>)
