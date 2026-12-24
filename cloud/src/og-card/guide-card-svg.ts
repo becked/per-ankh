@@ -10,7 +10,7 @@
 //     page's og:description carries the excerpt under the image.
 //   - No avatar. It is a remote cdn.discordapp.com URL, and resvg makes no
 //     network requests.
-//   - The header's wordmark (CloudHeader.svelte) sits above the title.
+//   - The header's wordmark (Wordmark.svelte) sits above the title.
 //     Nothing else on a guide card says which site it is from.
 //
 // The title is one line, clipped at the card's right padding. A title too long

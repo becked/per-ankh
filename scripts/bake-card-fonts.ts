@@ -32,8 +32,8 @@
 // browser would hand to its platform fallback.
 //
 // THE WORDMARK. The guide card (cloud/src/og-card/guide-card-svg.ts) draws
-// the header's "𓉑 Per Ankh" (CloudHeader.svelte). Its hieroglyph is outside
-// Inter, and the browser draws it from NotoSansEgyptianHieroglyphs-Regular,
+// the header's "𓉑 Per Ankh" (src/lib/ui/Wordmark.svelte). Its hieroglyph is
+// outside Inter, and the browser draws it from NotoSansEgyptianHieroglyphs-Regular,
 // the face src/app.css declares for that block. Rather than a third face in
 // every render, the one glyph is baked as an outline: an SVG path in the
 // face's own units, which the card scales and flips onto its baseline. The
@@ -71,7 +71,7 @@ const WORDMARK_WOFF2 = resolve(
 );
 const OUTPUT_TS = resolve(REPO_ROOT, "cloud/src/generated/card-fonts.ts");
 
-// CloudHeader.svelte's wordmark: the hieroglyph, a space, then the name.
+// Wordmark.svelte's text: the hieroglyph, a space, then the name.
 const WORDMARK_GLYPH = 0x13251;
 const WORDMARK_TEXT = "Per Ankh";
 
