@@ -109,7 +109,7 @@ A var can be overridden with `wrangler secret put` without a redeploy, until the
 | `download` | 50 / hr per user, 100 / hr per IP | constants `PER_USER_DOWNLOADS_PER_HOUR`, `PER_IP_DOWNLOADS_PER_HOUR` | `GET /v1/games/:id/download`, `GET /v1/challenges/:number/map` |
 | `anon_read` | 200 reads / hr per IP | constant `ANON_READS_PER_HOUR` | `GET /v1/games/:id` (non-owner), `GET /v1/games/public-recent`, `GET /v1/games/browse` (signed out) |
 | `game_list_view` | 300 reads / hr per user | constant `GAME_LIST_VIEW_PER_USER_PER_HOUR` | `GET /v1/games/browse` (signed in) |
-| `og_card_view` | 600 reads / hr per IP | var `OG_CARD_VIEW_PER_HOUR` | `GET /v1/games/:id/card.png` |
+| `og_card_view` | 600 reads / hr per IP | var `OG_CARD_VIEW_PER_HOUR` | `GET /v1/games/:id/card.png`, `GET /v1/guides/:id/card.png` |
 | `map_picture_view` | 600 reads / hr per IP | var `MAP_PICTURE_VIEW_PER_HOUR` | `GET /v1/games/:id/map.png` |
 | `momentum_summary_view` | 600 reads / hr per IP | var `MOMENTUM_SUMMARY_VIEW_PER_HOUR` | `GET /v1/games/:id/momentum-summary` |
 | `tournament_link_view` | 600 reads / hr per IP | var `TOURNAMENT_LINK_VIEW_PER_HOUR` | `GET /v1/games/:id/tournament-link` |
@@ -155,7 +155,7 @@ Every response is `Cache-Control: private, no-store` except the ones below. The 
 | `GET /v1/games/public-recent` | `public, max-age=300, s-maxage=60` |
 | `GET /v1/games/browse` | `list=everyone`: `public, max-age=300, s-maxage=60`; `list=yours` and `list=both`: `private, no-store` |
 | `GET /v1/games/:id` | non-owner: `public, max-age=3600, s-maxage=60`; owner: `private, no-store`; both with `Vary: Cookie, Origin` |
-| `GET /v1/games/:id/card.png` | `public, max-age=31536000, s-maxage=86400`; the `302` to the canonical query string is `public, max-age=3600, s-maxage=3600` |
+| `GET /v1/games/:id/card.png`, `GET /v1/guides/:id/card.png` | `public, max-age=31536000, s-maxage=86400`; the `302` to the canonical query string is `public, max-age=3600, s-maxage=3600` |
 | `GET /v1/games/:id/map.png` | `public, max-age=31536000, s-maxage=86400`; the `302` to the canonical query string is `public, max-age=3600, s-maxage=3600` |
 | `GET /v1/stats`, `GET /v1/stats/records` | `public, max-age=0, s-maxage=60` |
 | `GET /v1/stats/players` | `public, max-age=300, s-maxage=60` |
@@ -502,7 +502,7 @@ Start a draft with an empty working copy.
 The home page's guides panel.
 
 - **Auth:** None, and no session is read.
-- **Response 200:** `{ guides: [{ guide_id, slug, title, excerpt, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }`, at most 6. `excerpt` is the first ~180 characters of the published text, without the title or link URLs, cut at a word. On a D1 failure the response is `200` with an empty list and `Cache-Control: private, no-store`.
+- **Response 200:** `{ guides: [{ guide_id, slug, title, excerpt, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }`, at most 6. `excerpt` is the first ~180 characters of the published text, without the title, top-level headings, tables or link URLs, cut at a word. On a D1 failure the response is `200` with an empty list and `Cache-Control: private, no-store`.
 - **Notes:** Featured guides first, newest star first, then the rest by **first** publish, newest first. Republishing a guide does not change its place. No rate limit applies.
 
 ### `GET /v1/guides/by-slug/:slug`
@@ -510,9 +510,20 @@ One published guide, as its page renders it.
 
 - **Auth:** None. The session is read only to tell the author apart.
 - **Path:** `slug` — set at first publish from the title and never changed after.
-- **Response 200:** `{ guide: { guide_id, slug, title, doc, published_at, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } } }`, from the published slot only. `featured` is whether a site admin has starred the guide onto the home panel. The `200` carries `Vary: Cookie, Origin` for the author and for everyone else.
+- **Response 200:** `{ guide: { guide_id, slug, title, doc, published_at, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } } }`, from the published slot only. `published_at` is the `v` of the guide's [link-preview image](#get-v1guidesidcardpng). `featured` is whether a site admin has starred the guide onto the home panel. The `200` carries `Vary: Cookie, Origin` for the author and for everyone else.
 - **Errors:** `404 NOT_FOUND` (no such slug, a draft, or taken down).
 - **Notes:** A taken-down or deleted guide can still be served from the shared cache for up to 60 seconds.
+
+### `GET /v1/guides/:id/card.png`
+The guide's link-preview image — a PNG drawing of the guide's title, excerpt, author and first-publish date. The same route as [`GET /v1/games/:id/card.png`](#get-v1gamesidcardpng) for a guide: the same budget, cache policy and redirect.
+
+- **Auth:** Public. Serves published guides only; a draft, a taken-down guide or an unknown id is `404`.
+- **Path:** `id` (21-char).
+- **Query:** `v` — the guide's `published_at`, which `GET /v1/guides/by-slug/:slug` returns — and `c`, the renderer version (`OG_CARD_VERSION` in `src/lib/og-card.ts`). Every publish moves `published_at`, and a publish is the only way the title or the text can change. The author's display name moves neither, and reaches a stored card only at the next publish.
+- **Response 200:** `image/png`, 1200×630. The title on up to two lines and as much of the excerpt as fits under it, each ending in an ellipsis when there is more, above a row with the author's display name, the first-publish date and the site's wordmark. No avatar (resvg makes no network requests).
+- **Response 302:** any other query string redirects to the canonical one, `public, max-age=3600`, as on the game card.
+- **Errors:** `404 NOT_FOUND`, `429 RATE_LIMIT`.
+- **Notes:** Spends the game card's `og_card_view` bucket. Cached `public, max-age=31536000, s-maxage=86400`, so a guide that is taken down or deleted keeps its stored card for up to a day. The takedown and the delete purge the guide's images through the zone's purge API, which does not reach entries in the Worker's cache.
 
 ### `GET /v1/users/:user_id/guides`
 One author's published guides, newest first publish first. Drafts are listed only to their author, by [`GET /v1/users/me/guides`](#get-v1usersmeguides).

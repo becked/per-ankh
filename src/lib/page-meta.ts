@@ -17,6 +17,9 @@ export type OgImage = {
 	// fields: a size that belongs to a different image is worse than no size.
 	width: number;
 	height: number;
+	// What a screen reader reads for the image. Set it when the preview shows
+	// the image without the title and description (`twitterCard` below).
+	alt?: string;
 };
 
 export type PageMeta = {
@@ -24,6 +27,10 @@ export type PageMeta = {
 	description: string;
 	// Falls back to DEFAULT_OG_IMAGE in the layout when omitted.
 	image?: OgImage;
+	// `photo` makes Discord show the image alone, without the title and
+	// description, for a page whose image already carries both. The layout
+	// falls back to `summary_large_image`, which shows the text above it.
+	twitterCard?: "photo";
 };
 
 export const DEFAULT_META: PageMeta = {

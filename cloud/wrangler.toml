@@ -467,12 +467,12 @@ CHALLENGE_VIEW_PER_HOUR = "600"
 CHALLENGE_LINK_VIEW_PER_HOUR = "600"
 
 # === Link-preview card limit ===
-# Per-IP hourly ceiling on GET /v1/games/:id/card.png (cloud/src/og-card/),
+# Per-IP hourly ceiling on the link-preview card routes (cloud/src/og-card/),
 # on the same lever as the read ceilings above. Its own budget rather than a
 # share of anon_read because the populations differ: this meters whatever
 # fetched a link someone pasted into a chat, anon_read meters people reading
-# the game page. On the shared budget a link going round a busy server would
-# decide when the game pages start refusing.
+# the pages. On the shared budget a link going round a busy server would
+# decide when the pages start refusing.
 OG_CARD_VIEW_PER_HOUR = "600"
 
 # === Map picture limit ===

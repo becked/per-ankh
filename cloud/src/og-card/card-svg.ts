@@ -19,9 +19,9 @@
 //
 // Geometry is computed, not laid out: the card is a fixed 1200×630 with two
 // rows of five equal tiles, so every coordinate falls out of the constants
-// below. Text that overflows its box is hard-clipped with a `<clipPath>`
-// rather than ellipsised, which is what lets the whole thing be built with no
-// font metrics at all.
+// below. Text that overflows its box is hard-clipped rather than ellipsised
+// (svg.ts), which is what lets the whole thing be built with no font metrics
+// at all.
 
 import {
 	formatDate,
@@ -43,12 +43,20 @@ import type { PublicGameCard, PublicGameCardPlayer } from "../games";
 import {
 	baselineIn,
 	clipRect,
+	datePill,
+	datePillWidth,
 	lineBox,
 	rect,
 	round,
+	SURFACE,
+	SURFACE_RAISED,
+	SURFACE_SUNKEN,
 	text,
+	TEXT_BRIGHT,
+	TEXT_LABEL,
+	TEXT_TAN,
+	TEXT_WHITE,
 	WEIGHT_BOLD,
-	WEIGHT_NORMAL,
 } from "./svg";
 
 // ─── Canvas ───────────────────────────────────────────────────────────────
@@ -79,22 +87,7 @@ const TITLE_SIZE = 18 * SCALE; // text-lg
 const PILL_SIZE = 12 * SCALE; // text-xs
 const LABEL_GAP = 2 * SCALE; // mb-0.5 between a tile's label and its value
 
-// ─── Colours ──────────────────────────────────────────────────────────────
-
-// The card's surfaces and text, mirroring the CSS variables in src/app.css
-// (which is the source of truth) and Tailwind's own `gray-400`. Hex rather
-// than `rgb(var(--color-…))` for the same reason the chart theme is hex: this
-// paints to a raster with no stylesheet to resolve a variable against.
-const SURFACE_RAISED = "#35302b"; // --color-surface-raised, the card itself
-const SURFACE = "#2a2622"; // --color-surface, a stat tile
-const SURFACE_SUNKEN = "#241f1b"; // --color-surface-sunken, the chart box
-const TEXT_BRIGHT = "#dbdee3"; // --color-bright, a tile's value
-const TEXT_LABEL = "#9ca3af"; // text-gray-400, a tile's label
-const TEXT_WHITE = "#ffffff"; // text-white, the uploader
-const TEXT_TAN = "#d2b48c"; // --color-tan, the game title
-const PILL_FILL = "#b45309"; // bg-amber-700, at the 40% opacity below
-const PILL_FILL_OPACITY = 0.4;
-const PILL_TEXT = "#fcd34d"; // text-amber-300
+// ─── Chart style ──────────────────────────────────────────────────────────
 
 // Area fill under the momentum line, matching the component's areaStyle.
 const MOMENTUM_FILL_OPACITY = 0.25;
@@ -378,43 +371,14 @@ export function buildCardSvg(game: PublicGameCard): string {
 		}),
 	);
 
-	// The date chip. Fixed width rather than shrink-wrapped: `formatDate`
-	// returns `YYYY-MM-DD` or "Unknown" and nothing else, so one width holds
-	// every card — and sizing it to the string is the one thing on this card
-	// that would need a text measurement.
-	//
-	// The one constant below not derived from the component's spacing × SCALE,
-	// so it is derived from the string instead: in the baked 400 face, the
-	// widest ten characters `formatDate` can return ("4" is the widest digit)
-	// advance 146.1px at PILL_SIZE, and "Unknown" 107.6px. 150 is the next
-	// round number above the worst case.
+	// The date chip (svg.ts), vertically centred on the title line.
 	const pillText =
 		game.save_date && formatDate(game.save_date) !== "Unknown"
 			? formatDate(game.save_date)
 			: formatDate(game.created_at);
-	const pillHeight = lineBox(PILL_SIZE);
-	const pillWidth = 150;
-	const pillX = CARD_WIDTH - CARD_PAD - pillWidth;
-	const pillY = top + Math.round((titleLine - pillHeight) / 2);
-	body.push(
-		rect(
-			pillX,
-			pillY,
-			pillWidth,
-			pillHeight,
-			PILL_FILL,
-			TILE_RADIUS,
-			PILL_FILL_OPACITY,
-		),
-	);
-	body.push(
-		text(pillX + pillWidth / 2, baselineIn(pillY, PILL_SIZE), pillText, {
-			size: PILL_SIZE,
-			fill: PILL_TEXT,
-			weight: WEIGHT_NORMAL,
-			anchor: "middle",
-		}),
-	);
+	const pillX = CARD_WIDTH - CARD_PAD - datePillWidth(PILL_SIZE);
+	const pillY = top + Math.round((titleLine - lineBox(PILL_SIZE)) / 2);
+	body.push(datePill(pillX, pillY, PILL_SIZE, pillText));
 
 	// Stat tiles: two rows of five equal columns.
 	const tileWidth = (contentWidth - 4 * TILE_GAP) / 5;

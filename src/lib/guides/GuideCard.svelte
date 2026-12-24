@@ -17,7 +17,8 @@
 	// every guide there is that one user's. With an author, the date pill sits
 	// across from the author under the title. Without one, the pill sits alone
 	// above the title, right-aligned, as on VideoCard's profile cards. The
-	// excerpt is empty for a guide with no text, only images.
+	// excerpt is empty for a guide with no text outside its headings and
+	// tables.
 	//
 	// A draft, on its author's own tab, has no page and no publish date. Its
 	// card opens the editor, and the date pill reads "Draft".

@@ -149,16 +149,25 @@
 	     rather than a thumbnail. -->
 	<meta property="og:image:width" content={String(ogImage.width)} />
 	<meta property="og:image:height" content={String(ogImage.height)} />
+	{#if ogImage.alt}
+		<meta property="og:image:alt" content={ogImage.alt} />
+	{/if}
 	<meta property="og:url" content={ogUrl} />
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content="Per-Ankh" />
 	<!-- Discord's embed accent stripe, and the browser-chrome tint on mobile.
 	     One value for the whole app — see THEME_COLOR. -->
 	<meta name="theme-color" content={THEME_COLOR} />
-	<meta name="twitter:card" content="summary_large_image" />
+	<meta
+		name="twitter:card"
+		content={meta.twitterCard ?? "summary_large_image"}
+	/>
 	<meta name="twitter:title" content={meta.title} />
 	<meta name="twitter:description" content={meta.description} />
 	<meta name="twitter:image" content={ogImage.url} />
+	{#if ogImage.alt}
+		<meta name="twitter:image:alt" content={ogImage.alt} />
+	{/if}
 </svelte:head>
 
 {#if showCloudHeader}

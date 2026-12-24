@@ -40,7 +40,7 @@ export async function drawCards(
 		for (const card of cards) {
 			// One full-screen layer on the page background, the card's content
 			// centred in a column. The wordmark is a clone of the header's, so a
-			// change to it in CloudHeader.svelte reaches the card.
+			// change to it in Wordmark.svelte reaches the card.
 			await page.evaluate(
 				({ id, wordmark, title, subtitle, scale }) => {
 					document.getElementById(id)?.remove();

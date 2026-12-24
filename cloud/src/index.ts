@@ -69,7 +69,7 @@ import {
 	handleGameUpload,
 } from "./games";
 import type { GamesEnv } from "./games";
-import { handleGameCard } from "./og-card/handler";
+import { handleGameCard, handleGuideCard } from "./og-card/handler";
 import { handleGameMapPicture } from "./map-picture/handler";
 import { handleMomentumSummaryStatus } from "./momentum-summary/handler";
 import { handleUserAchievements } from "./achievements";
@@ -728,9 +728,9 @@ const ROUTES: RouteSpec[] = [
 	// User guides (cloud/src/guides/). The author's draft, autosave, publish,
 	// delete, image upload and export, nested under the guide; two of the
 	// three public reads, which are viewer-independent and shared-cacheable;
-	// and the viewer's report. The third public read, one author's guides,
-	// sits with the profile reads under /v1/users/:user_id. The admin end is
-	// under /v1/admin/guides.
+	// the link-preview image; and the viewer's report. The third public read,
+	// one author's guides, sits with the profile reads under
+	// /v1/users/:user_id. The admin end is under /v1/admin/guides.
 	{
 		method: "POST",
 		match: { kind: "path", path: "/v1/guides" },
@@ -756,6 +756,26 @@ const ROUTES: RouteSpec[] = [
 		// The guide page. A published guide is the same document for every
 		// reader. The session is read only to answer the author uncached, and
 		// `Vary: Cookie` keeps that answer out of the shared key.
+		sharedCache: true,
+	},
+	{
+		// The guide's link-preview image, the game card's route for a guide
+		// (og-card/handler.ts): `?v=<published_at>&c=<renderer version>`, a
+		// day-long entry, and a redirect for every other pair.
+		method: "GET",
+		match: {
+			kind: "regex",
+			regex: /^\/v1\/guides\/([A-Za-z0-9_-]{21})\/card\.png$/,
+		},
+		route: "GET /v1/guides/:id/card.png",
+		handler: (r, e, m) => handleGuideCard(m![1], r, e),
+		// Not staleTolerant, unlike the game card: its one SHARE_DB query
+		// would be the session's first, which `first-primary` runs on the
+		// primary anyway (d1.ts), so the flag would move nothing.
+		//
+		// Reads no session, and PUBLISHED_WHERE is the whole visibility rule,
+		// so every caller gets the same bytes. A hit skips the read budget, as
+		// on the game card.
 		sharedCache: true,
 	},
 	{
