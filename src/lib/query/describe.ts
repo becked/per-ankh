@@ -1,8 +1,8 @@
 // A draft in words. This is what the question input on /stats/explore shows
 // for a selection nobody typed a question for: a link somebody shared, or a
 // query composed in the builder. The Discord bot's /per-ankh ask reply prints
-// the same sentence in its footer (cloud/src/discord/), so this module keeps to
-// relative imports, as vocabulary-rosters.ts does.
+// the same sentence below its chart (cloud/src/discord/), so this module keeps
+// to relative imports, as vocabulary-rosters.ts does.
 //
 // The sentence is a fixed pattern, "<measure> by <groupings>, where
 // <filters>", rather than a question in a person's words. One pattern reads

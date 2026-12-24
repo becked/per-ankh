@@ -15,6 +15,7 @@
 
 import { CHART_THEME, getSeriesColor } from "../../../src/lib/config/charts";
 import { getNationChartColor } from "../../../src/lib/config/nations";
+import { CARD_WIDTH } from "../../../src/lib/og-card";
 import {
 	baselineIn,
 	clipRect,
@@ -39,8 +40,8 @@ export interface ChartRow {
 // The chart shows the first rows of an answer and no more.
 export const CHART_MAX_ROWS = 10;
 
-// The link-preview card's width, the size Discord lays a large image out at.
-const WIDTH = 1200;
+// The chart is as wide as the link-preview card (CARD_WIDTH), the size Discord
+// lays a large image out at.
 const PAD = 32;
 const ROW_HEIGHT = 44;
 const ROW_GAP = 12;
@@ -52,8 +53,8 @@ const BAR_RADIUS = 4;
 const FONT_SIZE = 28;
 
 const BAR_LEFT = PAD + LABEL_WIDTH + COLUMN_GAP;
-const BAR_WIDTH = WIDTH - PAD - VALUE_WIDTH - COLUMN_GAP - BAR_LEFT;
-const VALUE_LEFT = WIDTH - PAD - VALUE_WIDTH;
+const BAR_WIDTH = CARD_WIDTH - PAD - VALUE_WIDTH - COLUMN_GAP - BAR_LEFT;
+const VALUE_LEFT = CARD_WIDTH - PAD - VALUE_WIDTH;
 
 const TEXT_COLOR = CHART_THEME.textStyle.color;
 
@@ -69,7 +70,7 @@ export function buildAskChartSvg(answerRows: readonly ChartRow[]): string {
 
 	const defs: string[] = [];
 	const body: string[] = [
-		rect(0, 0, WIDTH, height, CHART_THEME.backgroundColor),
+		rect(0, 0, CARD_WIDTH, height, CHART_THEME.backgroundColor),
 	];
 	rows.forEach((row, i) => {
 		const y = PAD + i * (ROW_HEIGHT + ROW_GAP);
@@ -102,7 +103,7 @@ export function buildAskChartSvg(answerRows: readonly ChartRow[]): string {
 			);
 		}
 		body.push(
-			text(WIDTH - PAD, baseline, row.value, {
+			text(CARD_WIDTH - PAD, baseline, row.value, {
 				size: FONT_SIZE,
 				fill: TEXT_COLOR,
 				weight: WEIGHT_NORMAL,
@@ -113,7 +114,7 @@ export function buildAskChartSvg(answerRows: readonly ChartRow[]): string {
 	});
 
 	return (
-		`<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}">` +
+		`<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${height}" viewBox="0 0 ${CARD_WIDTH} ${height}">` +
 		`<defs>${defs.join("")}</defs>` +
 		body.join("") +
 		`</svg>`
