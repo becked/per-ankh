@@ -137,7 +137,11 @@ const HOME_GUIDES = 6;
 // profile's Guides tab.
 const EXCERPT_CHARS = 180;
 
-// That excerpt, from a stored document.
+// The excerpt a link-preview card draws. More than its lines hold, so the card
+// decides where it ends (og-card/guide-card-svg.ts).
+const CARD_IMAGE_EXCERPT_CHARS = 400;
+
+// The guide card's excerpt, from a stored document.
 function cardExcerpt(doc: string): string {
 	return guideExcerpt(JSON.parse(doc) as GuideDoc, EXCERPT_CHARS);
 }
@@ -1219,6 +1223,7 @@ export interface PublicGuideCard {
 	title: string;
 	author_name: string;
 	first_published_at: string;
+	excerpt: string;
 }
 
 // One guide's card, with the `published_at` its URL is versioned by
@@ -1226,13 +1231,13 @@ export interface PublicGuideCard {
 // taken-down one: the card goes to whoever holds its URL, so it follows the
 // public reads' rule. `published_at` is formatted as handlePublicGuide sends
 // it, which is the value the guide page builds the URL from.
-export function readPublicGuideCard(
+export async function readPublicGuideCard(
 	db: QueryableD1,
 	guideId: string,
 ): Promise<(PublicGuideCard & { published_at: string }) | null> {
-	return db
+	const row = await db
 		.prepare(
-			`SELECT g.published_title AS title,
+			`SELECT g.published_title AS title, g.published_doc,
 			        ${displayNameSql("u")} AS author_name,
 			        ${isoInstantSql("g.first_published_at")} AS first_published_at,
 			        ${isoInstantSql("g.published_at")} AS published_at
@@ -1241,7 +1246,21 @@ export function readPublicGuideCard(
 			 WHERE g.guide_id = ? AND ${PUBLISHED_WHERE}`,
 		)
 		.bind(guideId)
-		.first<PublicGuideCard & { published_at: string }>();
+		.first<
+			Omit<PublicGuideCard, "excerpt"> & {
+				published_at: string;
+				published_doc: string;
+			}
+		>();
+	if (!row) return null;
+	const { published_doc, ...card } = row;
+	return {
+		...card,
+		excerpt: guideExcerpt(
+			JSON.parse(published_doc) as GuideDoc,
+			CARD_IMAGE_EXCERPT_CHARS,
+		),
+	};
 }
 
 interface HomeGuideRow extends AuthorColumns {

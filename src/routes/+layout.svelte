@@ -155,7 +155,10 @@
 	<!-- Discord's embed accent stripe, and the browser-chrome tint on mobile.
 	     One value for the whole app — see THEME_COLOR. -->
 	<meta name="theme-color" content={THEME_COLOR} />
-	<meta name="twitter:card" content="summary_large_image" />
+	<meta
+		name="twitter:card"
+		content={meta.twitterCard ?? "summary_large_image"}
+	/>
 	<meta name="twitter:title" content={meta.title} />
 	<meta name="twitter:description" content={meta.description} />
 	<meta name="twitter:image" content={ogImage.url} />

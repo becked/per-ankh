@@ -24,6 +24,10 @@ export type PageMeta = {
 	description: string;
 	// Falls back to DEFAULT_OG_IMAGE in the layout when omitted.
 	image?: OgImage;
+	// `photo` makes Discord show the image alone, without the title and
+	// description, for a page whose image already carries both. The layout
+	// falls back to `summary_large_image`, which shows the text above it.
+	twitterCard?: "photo";
 };
 
 export const DEFAULT_META: PageMeta = {

@@ -502,7 +502,7 @@ Start a draft with an empty working copy.
 The home page's guides panel.
 
 - **Auth:** None, and no session is read.
-- **Response 200:** `{ guides: [{ guide_id, slug, title, excerpt, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }`, at most 6. `excerpt` is the first ~180 characters of the published text, without the title, top-level headings or link URLs, cut at a word. On a D1 failure the response is `200` with an empty list and `Cache-Control: private, no-store`.
+- **Response 200:** `{ guides: [{ guide_id, slug, title, excerpt, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }`, at most 6. `excerpt` is the first ~180 characters of the published text, without the title, top-level headings, tables or link URLs, cut at a word. On a D1 failure the response is `200` with an empty list and `Cache-Control: private, no-store`.
 - **Notes:** Featured guides first, newest star first, then the rest by **first** publish, newest first. Republishing a guide does not change its place. No rate limit applies.
 
 ### `GET /v1/guides/by-slug/:slug`
@@ -519,8 +519,8 @@ The guide's link-preview image — a PNG render of the home panel's guide card. 
 
 - **Auth:** Public. Serves published guides only; a draft, a taken-down guide or an unknown id is `404`.
 - **Path:** `id` (21-char).
-- **Query:** `v` — the guide's `published_at`, which `GET /v1/guides/by-slug/:slug` returns — and `c`, the renderer version (`OG_CARD_VERSION` in `src/lib/og-card.ts`). Every publish moves `published_at`, and a publish is the only way the title can change. The author's display name moves neither, and reaches a stored card only at the next publish.
-- **Response 200:** `image/png`, 1200×630. The title on one line, clipped at the card's edge rather than ellipsised, the author's display name and the first-publish date, under the site's wordmark. No excerpt (it would need line breaking, and the card is built without text widths) and no avatar (resvg makes no network requests).
+- **Query:** `v` — the guide's `published_at`, which `GET /v1/guides/by-slug/:slug` returns — and `c`, the renderer version (`OG_CARD_VERSION` in `src/lib/og-card.ts`). Every publish moves `published_at`, and a publish is the only way the title or the text can change. The author's display name moves neither, and reaches a stored card only at the next publish.
+- **Response 200:** `image/png`, 1200×630. The title on up to two lines and as much of the excerpt as fits under it, each ending in an ellipsis when there is more, above a row with the author's display name, the first-publish date and the site's wordmark. No avatar (resvg makes no network requests).
 - **Response 302:** any other query string redirects to the canonical one, `public, max-age=3600`, as on the game card.
 - **Errors:** `404 NOT_FOUND`, `429 RATE_LIMIT`.
 - **Notes:** Spends the game card's `og_card_view` bucket. Cached `public, max-age=31536000, s-maxage=86400`, so a guide that is taken down or deleted keeps its stored card for up to a day. The takedown and the delete purge the guide's images through the zone's purge API, which does not reach entries in the Worker's cache.

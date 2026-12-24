@@ -3,8 +3,9 @@
 // guide-card-svg.ts), and the palette and date pill the cards share. A change
 // here that alters a card needs a new OG_CARD_VERSION (src/lib/og-card.ts).
 //
-// Text that overflows its box is hard-clipped with a `<clipPath>` rather than
-// ellipsised, which is what lets a drawing be built with no font metrics.
+// These need no font metrics. A drawing either hard-clips text that overflows
+// its box with a `<clipPath>`, as card-svg.ts does, or breaks it into lines
+// with wrap.ts, as guide-card-svg.ts does.
 
 import { escapeHtml } from "../../../src/lib/utils/formatting";
 import { CARD_FONT_FAMILY } from "../generated/card-fonts";
@@ -15,9 +16,7 @@ export const WEIGHT_BOLD = 700;
 
 // Line box and baseline, in ems. Inter's ascender is 0.969em and its
 // descender 0.241em, so a line is 1.21em tall and its baseline sits 0.8 of the
-// way down. Stated here rather than measured per string: nothing built on
-// these needs the width of a string it is given, which is what hard-clipping
-// buys.
+// way down.
 const LINE_HEIGHT = 1.21;
 const BASELINE = 0.8;
 
@@ -39,11 +38,11 @@ export const SURFACE_RAISED = "#35302b"; // --color-surface-raised, the card its
 export const SURFACE = "#2a2622"; // --color-surface, a stat tile
 export const SURFACE_SUNKEN = "#241f1b"; // --color-surface-sunken, the chart box
 export const TEXT_BRIGHT = "#dbdee3"; // --color-bright, a tile's value
-export const TEXT_LABEL = "#9ca3af"; // text-gray-400, a tile's label
+export const TEXT_LABEL = "#9ca3af"; // text-gray-400, a tile's label or an excerpt
 export const TEXT_GRAY_200 = "#eeeeee"; // --color-gray-200, a guide's title
 export const TEXT_WHITE = "#ffffff"; // text-white, the uploader
-export const TEXT_TAN = "#d2b48c"; // --color-tan, the game title
-export const ORANGE = "#ffa500"; // --color-orange, the rule under the wordmark
+export const TEXT_TAN = "#d2b48c"; // --color-tan, a game's title or a guide's author
+export const ORANGE = "#ffa500"; // --color-orange, the guide card's rule
 const PILL_FILL = "#b45309"; // bg-amber-700, at the 40% opacity below
 const PILL_FILL_OPACITY = 0.4;
 const PILL_TEXT = "#fcd34d"; // text-amber-300
@@ -110,16 +109,14 @@ export function text(
 
 // ─── Date pill ────────────────────────────────────────────────────────────
 
-// The date chip both components put at the right of their header row:
+// The date chip both components carry:
 // `rounded bg-amber-700/40 text-xs text-amber-300`. Its corner radius is a
 // third of its type size, as `rounded` (4px) is of `text-xs` (12px).
 //
 // Fixed width rather than shrink-wrapped: `formatDate` returns `YYYY-MM-DD`
-// or "Unknown" and nothing else, so one width holds every card, and sizing it
-// to the string is the one thing on either card that would need a text
-// measurement. The width is derived from the string instead: in the baked 400
-// face, the widest ten characters `formatDate` can return ("4" is the widest
-// digit) advance 6.09em, and "Unknown" 4.47em. 6.25em is the next round
+// or "Unknown" and nothing else, so one width holds every card. In the baked
+// 400 face, the widest ten characters `formatDate` can return ("4" is the
+// widest digit) advance 6.09em, and "Unknown" 4.47em. 6.25em is the next round
 // number above the worst case.
 const DATE_PILL_WIDTH_EM = 6.25;
 

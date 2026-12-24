@@ -1,7 +1,6 @@
 // The guide card's SVG builder. Pure, like card-svg.ts, so what is pinned here
 // is what an SVG string can get wrong that a PNG would hide: unescaped text,
-// a string that is not clipped to its box, and a component field that went
-// missing. The rasterizer runs in cloud/test/integration/guides/og-card.test.ts.
+// a line that runs past its box, and a component field that went missing. The rasterizer runs in cloud/test/integration/guides/og-card.test.ts.
 
 import { describe, expect, it } from "vitest";
 import { buildGuideCardSvg } from "./guide-card-svg";
@@ -14,6 +13,7 @@ function guide(over: Partial<PublicGuideCard> = {}): PublicGuideCard {
 		title: "Turn Timer Reference",
 		author_name: "becked",
 		first_published_at: "2026-12-12T19:48:00.000Z",
+		excerpt: "Settle on the river.",
 		...over,
 	};
 }
@@ -34,11 +34,12 @@ describe("buildGuideCardSvg", () => {
 		expect(svg).toContain(`viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}"`);
 	});
 
-	it("draws the component's title, author and first-publish date", () => {
+	it("draws the component's title, author, first-publish date and excerpt", () => {
 		const svg = buildGuideCardSvg(guide());
 		textElement(svg, "Turn Timer Reference");
 		textElement(svg, "becked");
 		textElement(svg, "2026-12-12");
+		textElement(svg, "Settle on the river.");
 	});
 
 	it("draws the header's wordmark", () => {
@@ -47,16 +48,31 @@ describe("buildGuideCardSvg", () => {
 		textElement(svg, CARD_WORDMARK.text);
 	});
 
-	it("clips the title and the author to their boxes", () => {
-		// The one-line title is the design: a title too long for the line is
-		// cut at the card's padding rather than running off the canvas.
+	it("ends a title, an excerpt and an author that are too long with an ellipsis", () => {
+		const words = (word: string) => Array(100).fill(word).join(" ");
 		const svg = buildGuideCardSvg(
-			guide({ title: "A".repeat(100), author_name: "B".repeat(64) }),
+			guide({
+				title: words("title"),
+				excerpt: words("excerpt"),
+				author_name: words("author"),
+			}),
 		);
-		expect(textElement(svg, "A{100}")).toContain('clip-path="url(#title)"');
-		expect(textElement(svg, "B{64}")).toContain('clip-path="url(#author)"');
-		expect(svg).toContain('<clipPath id="title">');
-		expect(svg).toContain('<clipPath id="author">');
+		const lines = (word: string) =>
+			svg.match(new RegExp(`>${word}[^<]*</text>`, "g")) ?? [];
+		expect(lines("title")).toHaveLength(2);
+		// Two title lines leave room for five of the excerpt.
+		expect(lines("excerpt")).toHaveLength(5);
+		expect(lines("author")).toHaveLength(1);
+		for (const word of ["title", "excerpt", "author"]) {
+			expect(lines(word).at(-1)).toMatch(/…<\/text>$/);
+		}
+	});
+
+	it("gives the excerpt the line a short title leaves", () => {
+		const svg = buildGuideCardSvg(
+			guide({ excerpt: Array(100).fill("excerpt").join(" ") }),
+		);
+		expect(svg.match(/>excerpt[^<]*<\/text>/g)).toHaveLength(6);
 	});
 
 	it("escapes the author's text", () => {

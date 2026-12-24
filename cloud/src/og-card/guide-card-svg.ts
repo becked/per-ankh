@@ -1,27 +1,14 @@
 // The guide link-preview card, as an SVG string.
 //
-// A second rendering of `src/lib/guides/GuideCard.svelte`, the home panel's
-// guide card, the way card-svg.ts is of RecentSaveCard: the same raised card,
-// the same title, the same author and date row, in the same colours. Three
-// things differ from the component:
+// It carries what `src/lib/guides/GuideCard.svelte`, the home panel's guide
+// card, carries: the title, the author, the first-publish date and the
+// excerpt, in the same colours. The layout is its own. The component is a
+// small card in a list, and this one fills a 1200×630 canvas that a chat shows
+// at about a third of that size. So the title and excerpt take the top, and
+// the author, date and wordmark share a row under a rule at the bottom.
 //
-//   - No excerpt. The component clamps it to three lines, and breaking a line
-//     needs the width of the text, which neither card measures (svg.ts). The
-//     page's og:description carries the excerpt under the image.
-//   - No avatar. It is a remote cdn.discordapp.com URL, and resvg makes no
-//     network requests.
-//   - The header's wordmark (Wordmark.svelte) sits above the title.
-//     Nothing else on a guide card says which site it is from.
-//
-// The title is one line, clipped at the card's right padding. A title too long
-// for it loses its tail mid-glyph, with no ellipsis: an ellipsis needs to know
-// where the line ends.
-//
-// Everything below is `<value in GuideCard.svelte> × 3`, where card-svg.ts
-// doubles its component. The game card fills the canvas with ten tiles and a
-// chart, and this one has two lines of text, so its type can be larger. At × 3
-// the title line is 23.5em wide, which holds about 48 characters of English:
-// the baked 700 face averages 0.49em a character over a sentence of it.
+// There is no avatar. It is a remote cdn.discordapp.com URL, and resvg makes no
+// network requests.
 
 import { formatDate } from "../../../src/lib/utils/formatting";
 import { CARD_HEIGHT, CARD_WIDTH } from "../../../src/lib/og-card";
@@ -29,7 +16,6 @@ import { CARD_WORDMARK } from "../generated/card-fonts";
 import type { PublicGuideCard } from "../guides/handlers";
 import {
 	baselineIn,
-	clipRect,
 	datePill,
 	datePillWidth,
 	lineBox,
@@ -39,57 +25,78 @@ import {
 	SURFACE_RAISED,
 	text,
 	TEXT_GRAY_200,
+	TEXT_LABEL,
 	TEXT_TAN,
 	WEIGHT_BOLD,
 	WEIGHT_NORMAL,
 } from "./svg";
+import { textWidth, wrapText, type TextStyle } from "./wrap";
 
-const SCALE = 3;
-const CARD_PAD = 12 * SCALE; // p-3
-const CARD_RADIUS = 8 * SCALE; // rounded-lg
-const TITLE_SIZE = 16 * SCALE; // the title's text-base
-const META_SIZE = 12 * SCALE; // the author row's text-xs
-const META_GAP = 4 * SCALE; // mt-1 above the author row
-const AUTHOR_GAP = 8 * SCALE; // gap-2 between the author and the date
+const PAD = 56;
+const CONTENT_WIDTH = CARD_WIDTH - 2 * PAD;
 
-// The wordmark is the header's, set at the author row's size: it says where
-// the card is from, and the title is what the card is about. The header sets
-// it `text-3xl` (30px) with `pb-1` and a `border-b-2` rule, so those two scale
-// by the same factor as the type.
-const WORDMARK_SIZE = META_SIZE;
-const WORDMARK_SCALE = WORDMARK_SIZE / 30;
-const WORDMARK_RULE_GAP = 4 * WORDMARK_SCALE; // pb-1
-const WORDMARK_RULE = 2 * WORDMARK_SCALE; // border-b-2
+const TITLE: TextStyle = { size: 54, weight: WEIGHT_BOLD };
+const TITLE_LINE = 62;
+const TITLE_MAX_LINES = 2;
 
-// The header's "𓉑 Per Ankh", top-left. The hieroglyph is a baked outline
-// (CARD_WORDMARK, from bake-card-fonts.ts), placed on the line's baseline and
-// flipped from the font's y-up units. The orange rule spans the wordmark's
-// width, which the baker measures: like the date pill's (svg.ts), it is the
-// width of a fixed string, so the card measures nothing.
+const EXCERPT: TextStyle = { size: 38, weight: WEIGHT_NORMAL };
+const EXCERPT_LINE = 53;
+const EXCERPT_GAP = 22;
+
+// The bottom row: the author, the date pill and the wordmark.
+const META: TextStyle = { size: 36, weight: WEIGHT_NORMAL };
+const META_GAP = 24;
+const META_TOP = CARD_HEIGHT - PAD + 8 - lineBox(META.size);
+
+const RULE_HEIGHT = 2;
+const RULE_TOP = META_TOP - 24;
+
+// The least space between the excerpt's last line and the rule.
+const RULE_GAP = 24;
+
+// Added around the wordmark's hieroglyph, in its font's units. Its face has one
+// weight, which is much thinner than the 700 of the name beside it.
+const GLYPH_STROKE = 22;
+
+const WORDMARK_GLYPH_SCALE = META.size / CARD_WORDMARK.glyphUnitsPerEm;
+const WORDMARK_TEXT_OFFSET =
+	CARD_WORDMARK.glyphAdvance * WORDMARK_GLYPH_SCALE +
+	CARD_WORDMARK.spaceEm * META.size;
+const WORDMARK_WIDTH = WORDMARK_TEXT_OFFSET + CARD_WORDMARK.textEm * META.size;
+
+// The header's "𓉑 Per Ankh" (Wordmark.svelte). The hieroglyph is a baked
+// outline (CARD_WORDMARK, from bake-card-fonts.ts), placed on the line's
+// baseline and flipped from the font's y-up units.
 function wordmark(x: number, top: number): string {
-	const baseline = baselineIn(top, WORDMARK_SIZE);
-	const glyphScale = WORDMARK_SIZE / CARD_WORDMARK.glyphUnitsPerEm;
-	const textX =
-		x +
-		CARD_WORDMARK.glyphAdvance * glyphScale +
-		CARD_WORDMARK.spaceEm * WORDMARK_SIZE;
-	const width = textX + CARD_WORDMARK.textEm * WORDMARK_SIZE - x;
+	const baseline = baselineIn(top, META.size);
 	return (
 		`<path d="${CARD_WORDMARK.glyphPath}" fill="${TEXT_GRAY_200}"` +
-		` transform="translate(${round(x)} ${round(baseline)}) scale(${glyphScale} ${-glyphScale})"/>` +
-		text(textX, baseline, CARD_WORDMARK.text, {
-			size: WORDMARK_SIZE,
+		` stroke="${TEXT_GRAY_200}" stroke-width="${GLYPH_STROKE}"` +
+		` transform="translate(${round(x)} ${round(baseline)}) scale(${WORDMARK_GLYPH_SCALE} ${-WORDMARK_GLYPH_SCALE})"/>` +
+		text(x + WORDMARK_TEXT_OFFSET, baseline, CARD_WORDMARK.text, {
+			size: META.size,
 			fill: TEXT_GRAY_200,
 			weight: WEIGHT_BOLD,
-		}) +
-		rect(
-			x,
-			top + lineBox(WORDMARK_SIZE) + WORDMARK_RULE_GAP,
-			width,
-			WORDMARK_RULE,
-			ORANGE,
-		)
+		})
 	);
+}
+
+// Lines of one style, the first line's box starting at `top`.
+function textLines(
+	lines: string[],
+	top: number,
+	lineHeight: number,
+	style: TextStyle,
+	fill: string,
+): string {
+	return lines
+		.map((line, i) =>
+			text(PAD, baselineIn(top + i * lineHeight, style.size), line, {
+				...style,
+				fill,
+			}),
+		)
+		.join("");
 }
 
 /**
@@ -99,45 +106,43 @@ function wordmark(x: number, top: number): string {
  * turns it into the bytes the route serves.
  */
 export function buildGuideCardSvg(guide: PublicGuideCard): string {
-	const contentWidth = CARD_WIDTH - 2 * CARD_PAD;
-	const titleLine = lineBox(TITLE_SIZE);
-	const metaLine = lineBox(META_SIZE);
+	const title = wrapText(guide.title, TITLE, CONTENT_WIDTH, TITLE_MAX_LINES);
+	const titleTop = PAD - 8;
 
-	// The title and the author row, centred on the canvas, as card-svg.ts
-	// centres its rows when it has no chart below them.
-	const top = Math.round((CARD_HEIGHT - (titleLine + META_GAP + metaLine)) / 2);
-	const metaTop = top + titleLine + META_GAP;
+	// The excerpt takes the lines the title leaves above the rule.
+	const excerptTop = titleTop + title.length * TITLE_LINE + EXCERPT_GAP;
+	const excerpt = wrapText(
+		guide.excerpt,
+		EXCERPT,
+		CONTENT_WIDTH,
+		Math.floor((RULE_TOP - RULE_GAP - excerptTop) / EXCERPT_LINE),
+	);
 
-	// The date at the right of the author row, as the component's `ml-auto`
-	// pill is. The author takes the rest of the row, and clips short of it.
-	const pillX = CARD_WIDTH - CARD_PAD - datePillWidth(META_SIZE);
-	const authorWidth = pillX - AUTHOR_GAP - CARD_PAD;
-
-	const defs =
-		clipRect("title", CARD_PAD, top, contentWidth, titleLine) +
-		clipRect("author", CARD_PAD, metaTop, authorWidth, metaLine);
+	const wordmarkX = CARD_WIDTH - PAD - WORDMARK_WIDTH;
+	const pillWidth = datePillWidth(META.size);
+	const [author = ""] = wrapText(
+		guide.author_name,
+		META,
+		wordmarkX - PAD - pillWidth - 2 * META_GAP,
+		1,
+	);
+	const pillX = PAD + textWidth(author, META) + META_GAP;
 
 	const body = [
-		rect(0, 0, CARD_WIDTH, CARD_HEIGHT, SURFACE_RAISED, CARD_RADIUS),
-		wordmark(CARD_PAD, CARD_PAD),
-		text(CARD_PAD, baselineIn(top, TITLE_SIZE), guide.title, {
-			size: TITLE_SIZE,
-			fill: TEXT_GRAY_200,
-			weight: WEIGHT_BOLD,
-			clip: "title",
-		}),
-		text(CARD_PAD, baselineIn(metaTop, META_SIZE), guide.author_name, {
-			size: META_SIZE,
+		rect(0, 0, CARD_WIDTH, CARD_HEIGHT, SURFACE_RAISED),
+		textLines(title, titleTop, TITLE_LINE, TITLE, TEXT_GRAY_200),
+		textLines(excerpt, excerptTop, EXCERPT_LINE, EXCERPT, TEXT_LABEL),
+		rect(PAD, RULE_TOP, CONTENT_WIDTH, RULE_HEIGHT, ORANGE),
+		text(PAD, baselineIn(META_TOP, META.size), author, {
+			...META,
 			fill: TEXT_TAN,
-			weight: WEIGHT_NORMAL,
-			clip: "author",
 		}),
-		datePill(pillX, metaTop, META_SIZE, formatDate(guide.first_published_at)),
+		datePill(pillX, META_TOP, META.size, formatDate(guide.first_published_at)),
+		wordmark(wordmarkX, META_TOP),
 	];
 
 	return (
 		`<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}">` +
-		`<defs>${defs}</defs>` +
 		body.join("") +
 		`</svg>`
 	);

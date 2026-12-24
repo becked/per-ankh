@@ -17,7 +17,7 @@
 // GET /v1/guides/:id/card.png is the same route for one published guide,
 // what the guide page's `og:image` points at (src/routes/guides/[slug]/
 // +page.ts), versioned by the guide's `published_at`. Every publish moves it,
-// and a publish is the only way the title the card draws can change. The
+// and a publish is the only way the title or excerpt can change. The
 // author's display name moves neither, as the uploader's does not for a game.
 // The two share the read budget, the cache policy and the canonical-URL rule
 // below; they differ only in the row they read and the SVG they draw.

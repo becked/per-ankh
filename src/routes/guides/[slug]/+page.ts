@@ -4,9 +4,9 @@ import { guideExcerpt } from "$lib/guides/flatten";
 import { CARD_HEIGHT, CARD_WIDTH } from "$lib/og-card";
 import type { PageLoad } from "./$types";
 
-// A published guide, server-rendered so a shared link unfurls with its title,
-// its opening text and its own card: the Worker's render of the home panel's
-// guide card (cloud/src/og-card/), versioned on `published_at` so a republish
+// A published guide, server-rendered so a shared link unfurls with its own
+// card: the Worker's drawing of its title and opening text
+// (cloud/src/og-card/), versioned on `published_at` so a republish
 // is a new URL. Public and edge-cached, except for the author's own read.
 const DESCRIPTION_CHARS = 200;
 
@@ -25,6 +25,8 @@ export const load: PageLoad = async ({ fetch, params }) => {
 					width: CARD_WIDTH,
 					height: CARD_HEIGHT,
 				},
+				// The card draws the title and the excerpt itself.
+				twitterCard: "photo" as const,
 			},
 		};
 	} catch (err) {

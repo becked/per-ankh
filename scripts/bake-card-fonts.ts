@@ -37,10 +37,16 @@
 // the face src/app.css declares for that block. Rather than a third face in
 // every render, the one glyph is baked as an outline: an SVG path in the
 // face's own units, which the card scales and flips onto its baseline. The
-// card also needs the wordmark's width, for the orange rule under it, so the
-// glyph's advance, and those of the space after it and "Per Ankh" in the 700
-// face, are measured here too. Like the date pill's width (og-card/svg.ts),
+// card also needs the wordmark's width, to right-align it, so the glyph's
+// advance, and those of the space after it and "Per Ankh" in the 700 face, are
+// measured here too. Like the date pill's width (og-card/svg.ts),
 // that is the width of a fixed string, measured once rather than per card.
+//
+// THE ADVANCES. The guide card breaks a title and an excerpt into lines, which
+// needs the width of text it has not seen. resvg can measure a string only by
+// parsing a document that holds it, so each face's advance per codepoint is
+// baked here and the card adds them up (og-card/wrap.ts). The sum leaves out
+// kerning.
 //
 // OUTPUT: cloud/src/generated/card-fonts.ts (checked in, self-contained).
 // Base64 rather than two .ttf files: the Worker reads them as bytes at module
@@ -80,6 +86,9 @@ const WORDMARK_TEXT = "Per Ankh";
 const OPTICAL_SIZE = 14;
 const WEIGHTS = [400, 700] as const;
 
+// Inter's units per em, which the baked advances are in.
+const ADVANCE_UNITS_PER_EM = 2048;
+
 function base64(bytes: Uint8Array): string {
 	return Buffer.from(bytes).toString("base64");
 }
@@ -104,6 +113,27 @@ function advanceEm(
 	text: string,
 ): number {
 	return font.layout(text).advanceWidth / font.unitsPerEm;
+}
+
+// Each codepoint's advance in one baked face, in the face's own units, and that
+// of `.notdef`, which resvg advances by for a codepoint the face lacks.
+function faceAdvances(
+	bytes: Uint8Array,
+	codepoints: number[],
+): { notdef: number; advances: number[] } {
+	const font = fontkit.create(Buffer.from(bytes));
+	if (!("glyphForCodePoint" in font)) {
+		throw new Error("bake-card-fonts: a baked face is a font collection");
+	}
+	if (font.unitsPerEm !== ADVANCE_UNITS_PER_EM) {
+		throw new Error(
+			`bake-card-fonts: expected ${ADVANCE_UNITS_PER_EM} units per em, got ${font.unitsPerEm}`,
+		);
+	}
+	return {
+		notdef: font.getGlyph(0).advanceWidth,
+		advances: codepoints.map((cp) => font.glyphForCodePoint(cp).advanceWidth),
+	};
 }
 
 interface Wordmark {
@@ -200,6 +230,27 @@ async function main(): Promise<void> {
 	lines.push("// face, of the space after it and of the name.");
 	lines.push(
 		`export const CARD_WORDMARK = ${JSON.stringify(wordmark)} as const;`,
+	);
+	lines.push("");
+
+	const codepoints = Array.from(chars, (c) => c.codePointAt(0)!);
+	lines.push(
+		"// Each codepoint's advance in the two faces, in units of the em, by its",
+	);
+	lines.push(
+		"// position in `codepoints`, and the advance of a codepoint not in it.",
+	);
+	lines.push("// For breaking text into lines (og-card/wrap.ts).");
+	lines.push(
+		"interface FaceAdvances { notdef: number; advances: readonly number[] }",
+	);
+	lines.push(
+		`export const CARD_FONT_ADVANCES: { unitsPerEm: number; codepoints: readonly number[]; 400: FaceAdvances; 700: FaceAdvances } = { unitsPerEm: ${ADVANCE_UNITS_PER_EM}, codepoints: ${JSON.stringify(codepoints)}, ${instances
+			.map(
+				(i) =>
+					`${i.weight}: ${JSON.stringify(faceAdvances(i.bytes, codepoints))}`,
+			)
+			.join(", ")} };`,
 	);
 	lines.push("");
 

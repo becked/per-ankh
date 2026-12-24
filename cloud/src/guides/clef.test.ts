@@ -142,7 +142,7 @@ describe("guideExcerpt", () => {
 		expect(guideExcerpt(doc, 18)).toBe("Read the wiki…");
 	});
 
-	it("puts a dot between a table's rows", () => {
+	it("leaves out tables, inside a quote too", () => {
 		const cell = (text: string) => ({
 			type: "tableCell" as const,
 			content: [
@@ -152,22 +152,22 @@ describe("guideExcerpt", () => {
 				},
 			],
 		});
+		const table = {
+			type: "table" as const,
+			content: [
+				{ type: "tableRow" as const, content: [cell("Turn"), cell("Build")] },
+				{ type: "tableRow" as const, content: [cell("1"), cell("Scout")] },
+			],
+		};
 		const withTable: GuideDoc = {
 			type: "doc",
 			content: [
-				{
-					type: "table",
-					content: [
-						{ type: "tableRow", content: [cell("Turn"), cell("Build")] },
-						{ type: "tableRow", content: [cell("1"), cell("Scout")] },
-					],
-				},
+				table,
+				{ type: "blockquote", content: [table] },
 				{ type: "paragraph", content: [{ type: "text", text: "After." }] },
 			],
 		};
-		expect(guideExcerpt(withTable, 200)).toBe(
-			"Turn | Build · 1 | Scout After.",
-		);
+		expect(guideExcerpt(withTable, 200)).toBe("After.");
 	});
 });
 
