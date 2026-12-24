@@ -182,6 +182,29 @@ async function loadPlayerRoster(
 	}));
 }
 
+const ROSTER_LOADERS: Record<
+	RosterVocabulary,
+	(db: QueryableD1) => Promise<CatalogRosterOption[]>
+> = {
+	player: loadPlayerRoster,
+	tournament: loadTournamentRoster,
+};
+
+// A roster that only names values. A failed read is logged as `failureEvent`
+// and gives an empty roster, so the caller still answers.
+async function loadRosterOrEmpty(
+	db: QueryableD1,
+	vocabulary: RosterVocabulary,
+	failureEvent: string,
+): Promise<CatalogRosterOption[]> {
+	try {
+		return await ROSTER_LOADERS[vocabulary](db);
+	} catch (err) {
+		logError(failureEvent, err, { vocabulary });
+		return [];
+	}
+}
+
 // The question's *shape* as log fields, never its values: a filter on
 // `player_name` carries a player's name, and PII does not go in a log field.
 // The shape is what makes read cost per question measurable, which is the
@@ -249,35 +272,24 @@ export async function handleQueryCatalog(
 	);
 	if (limited) return limited;
 
-	let tournaments: CatalogRosterOption[] = [];
-	let players: CatalogRosterOption[] = [];
-	try {
-		tournaments = await loadTournamentRoster(env.SHARE_DB);
-	} catch (err) {
-		logError("query_catalog_roster_failed", err);
-	}
-	try {
-		players = await loadPlayerRoster(env.SHARE_DB);
-	} catch (err) {
-		logError("query_catalog_player_roster_failed", err);
-	}
+	const rosters: Record<RosterVocabulary, CatalogRosterOption[]> = {
+		tournament: await loadRosterOrEmpty(
+			env.SHARE_DB,
+			"tournament",
+			"query_catalog_roster_failed",
+		),
+		player: await loadRosterOrEmpty(
+			env.SHARE_DB,
+			"player",
+			"query_catalog_player_roster_failed",
+		),
+	};
 	return queryResponse(
-		serializeCatalog({
-			tournament: tournaments,
-			player: players,
-		}) as unknown as Record<string, unknown>,
+		serializeCatalog(rosters) as unknown as Record<string, unknown>,
 		cors,
 		"public, max-age=0, s-maxage=300",
 	);
 }
-
-const ROSTER_LOADERS: Record<
-	RosterVocabulary,
-	(db: QueryableD1) => Promise<CatalogRosterOption[]>
-> = {
-	player: loadPlayerRoster,
-	tournament: loadTournamentRoster,
-};
 
 // The rosters a selection's filters name their values in, one per vocabulary
 // that rosterVocabulary gives. A selection with no such filter reads nothing.
@@ -293,12 +305,11 @@ export async function loadSelectionRosters(
 		const spec = source.filters.find((f) => f.key === filter.key);
 		const vocabulary = spec ? rosterVocabulary(spec) : null;
 		if (!vocabulary || Object.hasOwn(rosters, vocabulary)) continue;
-		try {
-			rosters[vocabulary] = await ROSTER_LOADERS[vocabulary](db);
-		} catch (err) {
-			logError("query_selection_roster_failed", err, { vocabulary });
-			rosters[vocabulary] = [];
-		}
+		rosters[vocabulary] = await loadRosterOrEmpty(
+			db,
+			vocabulary,
+			"query_selection_roster_failed",
+		);
 	}
 	return rosters;
 }
