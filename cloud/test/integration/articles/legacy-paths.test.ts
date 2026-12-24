@@ -67,6 +67,20 @@ describe("the guides paths", () => {
 		}
 	});
 
+	it("leave the profile sending the flag the old build reads", async () => {
+		const user = await author();
+		const flag = async (): Promise<boolean> =>
+			(
+				await expectOk<{ has_guides: boolean }>(
+					await request.get({ path: `/v1/users/${user.userId}` }),
+				)
+			).has_guides;
+		expect(await flag()).toBe(false);
+		const { article, rev } = await writtenArticle(user);
+		await expectOk(await publishArticle(user, article.article_id, rev));
+		expect(await flag()).toBe(true);
+	});
+
 	it("do not match a longer path", async () => {
 		expect((await request.get({ path: "/v1/guidesx" })).status).toBe(404);
 	});

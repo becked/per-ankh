@@ -25,7 +25,7 @@ function accept(user: TestUser): Promise<Response> {
 	});
 }
 
-// An acceptance of an earlier rules text: well before TERMS_EFFECTIVE_AT.
+// An acceptance of earlier rules: well before TERMS_EFFECTIVE_AT.
 async function backdateAcceptance(user: TestUser): Promise<void> {
 	await env.SHARE_DB.prepare(
 		"UPDATE users SET terms_accepted_at = '2020-01-01 00:00:00' WHERE user_id = ?",
@@ -50,7 +50,7 @@ describe("POST /v1/users/me/terms", () => {
 		expect(second.terms_accepted_at).toBe(first.terms_accepted_at);
 	});
 
-	it("replaces an acceptance of an earlier rules text", async () => {
+	it("replaces an acceptance of earlier rules", async () => {
 		const user = await makeUser();
 		await expectOk(await accept(user));
 		await backdateAcceptance(user);

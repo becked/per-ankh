@@ -64,11 +64,11 @@ interface TermsRow {
 
 // POST /v1/users/me/terms — accept the current rules text.
 //
-// Idempotent per text: an acceptance that already covers the current text
-// keeps its timestamp, so a second POST returns the first one. An acceptance
-// of an earlier text is replaced with now. What the column records is when the
-// account agreed to the text in force, and a re-POST is not a second
-// agreement.
+// Idempotent until the rules change: an acceptance that already covers the
+// current rules keeps its timestamp, so a second POST returns the first one.
+// An acceptance of earlier rules is replaced with now. What the column records
+// is when the account agreed to the rules in force, and a re-POST is not a
+// second agreement.
 //
 // No endpoint revokes an acceptance, because removing the uploaded screenshots
 // or articles is the reversible act.

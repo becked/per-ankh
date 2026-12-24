@@ -49,9 +49,9 @@ const ROUTE_SKELETONS: Record<RouteId, SkeletonKey> = {
 
 	// /users/[user_id] 307s to /u/[slug] for a user with a slug, and the
 	// redirect moves navigating.to mid-flight. Both have to name the same
-	// skeleton or it swaps once when the redirect lands. The two redirect-only
-	// routes take the key of the profile they end on for a signed-in visitor,
-	// for the same reason: /dashboard → /users/[user_id], and
+	// skeleton or it swaps once when the redirect lands. A route that only
+	// redirects to a profile takes the profile's key, for the same reason:
+	// /dashboard → /users/[user_id] for a signed-in visitor, and
 	// /users/[user_id]/stats → /users/[user_id]?tab=stats. (A signed-out
 	// visitor's /dashboard stays put and shows the sign-in card over this
 	// skeleton.)

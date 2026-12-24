@@ -44,7 +44,7 @@ export type TextQuestionId =
 // profanity, because the gate screens for content rather than for topic.
 export const QUESTIONS: Record<TextQuestionId, NoulQuestion> = {
 	// The accept direction: an article must pass it. Narrow on purpose, so an article
-	// to another strategy game fails. A comparison with another game, or real
+	// about another strategy game fails. A comparison with another game, or real
 	// history, inside an Old World article is a yes, because the corpus has
 	// legitimate articles that do both.
 	is_about_old_world: {

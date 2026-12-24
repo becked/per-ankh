@@ -486,7 +486,7 @@ Report a screenshot to the admin moderation queue.
 
 User articles (issue #401): formatted text with inline screenshots, written by any signed-in user and published publicly after an automatic text gate. Handlers in `cloud/src/articles/`; schema in migrations `0059` and `0070`.
 
-The same endpoints answer under `guides` in place of `articles` for one release (`cloud/src/articles/legacy-paths.ts`), with JSON keys `guide`, `guides` and `guide_id`.
+For one release, every path with an `articles` segment, here and under `/v1/users/` and `/v1/admin/`, also answers with `guides` in its place (`cloud/src/articles/legacy-paths.ts`), with JSON keys `guide`, `guides` and `guide_id`. For the same release, a profile also carries `has_articles` as `has_guides`.
 
 An article has two document slots. Autosave writes the **working** copy and is never classified. Publishing runs the text gate over the working copy and, if it passes, copies that text to the **published** slot. A refused publish of changes leaves the published version live. Documents are Tiptap JSON. The stored document drops every attribute the API does not use, including a link's `target`, `rel` and `class`, an image's `alt` and `title`, and a table cell's `colwidth`, `align`, `colspan` and `rowspan`.
 
@@ -876,7 +876,7 @@ Accept the current rules text for screenshots and articles. `POST /v1/games/:id/
 - **Body:** JSON `{ accepted: true }`.
 - **Response 200:** `{ terms_accepted_at }`, an ISO instant.
 - **Errors:** `401 UNAUTHORIZED`, `415 UNSUPPORTED_MEDIA_TYPE`, `400 INVALID_JSON`, `400 INVALID_BODY` (including `accepted: false`), `404 NOT_FOUND` (no `users` row behind a live session).
-- **Notes:** An acceptance older than `TERMS_EFFECTIVE_AT` (`src/lib/terms/effective.ts`) does not count: the three gates refuse it, and this endpoint replaces it with now. An acceptance that covers the current text is kept, so a repeat POST returns the original timestamp. No endpoint revokes an acceptance.
+- **Notes:** An acceptance older than `TERMS_EFFECTIVE_AT` (`src/lib/terms/effective.ts`) does not count: the three gates refuse it, and this endpoint replaces it with now. An acceptance that covers the current rules is kept, so a repeat POST returns the original timestamp. No endpoint revokes an acceptance.
 
 ### `GET /v1/users/me/articles`
 The signed-in author's articles, drafts and published, most recently edited first.

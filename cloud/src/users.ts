@@ -640,6 +640,10 @@ async function buildUserProfile(
 		tournament_participant: (participationRow?.participates ?? 0) === 1,
 		has_screenshots: (screenshotsRow?.has_screenshots ?? 0) === 1,
 		has_articles: (articlesRow?.has_articles ?? 0) === 1,
+		// The same flag under its old name, for the frontend build that reads it.
+		// Goes with articles/legacy-paths.ts, which cannot rename it: this path
+		// has no `guides` in it.
+		has_guides: (articlesRow?.has_articles ?? 0) === 1,
 		has_achievements: (achievementsRow?.has_achievements ?? 0) === 1,
 	};
 }

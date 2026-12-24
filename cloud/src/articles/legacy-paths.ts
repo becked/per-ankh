@@ -7,8 +7,10 @@
 // render without the `guides` list.
 //
 // So a request for an old path is served by the article route, and a JSON answer
-// goes back with the keys the old build reads. Delete this module and its call
-// in index.ts in the release after the rename.
+// goes back with the keys the old build reads. The profile's `has_guides` flag
+// is the one old key on a path that did not change, so users.ts sends it.
+// Delete this module, its call in index.ts and that flag in the release after
+// the rename.
 
 const LEGACY_PATH = /^(\/v1\/(?:admin\/|users\/[^/]+\/)?)guides(?=\/|$)/;
 

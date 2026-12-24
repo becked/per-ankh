@@ -66,9 +66,8 @@
 	const termsAccepted = $derived(
 		formatLongDate(data.user.terms_accepted_at, "UTC"),
 	);
-	// Whether that acceptance covers the current rules text. An older one is
-	// an agreement to an earlier text, and the next upload or publish asks
-	// again.
+	// Whether that acceptance covers the current rules. An older one is an
+	// agreement to earlier rules, and the next upload or publish asks again.
 	const termsCurrent = $derived(
 		acceptsCurrentTerms(data.user.terms_accepted_at),
 	);
