@@ -26,11 +26,8 @@
 	} from "$lib/ui/classes";
 	import type { CatalogSource, QueryCatalog, QueryResult } from "./types";
 	import ValueIcon from "./ValueIcon.svelte";
-	import {
-		formatMeasure,
-		NOT_RECORDED_LABEL,
-		valueLabel,
-	} from "./value-labels";
+	import { NOT_RECORDED_LABEL } from "./copy";
+	import { formatMeasure, valueLabel } from "./value-labels";
 	import { vocabularyFor } from "./vocabularies";
 
 	// `rosters` is the half of the vocabulary the Worker serves — a

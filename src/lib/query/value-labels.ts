@@ -52,10 +52,6 @@ export function rosterFor(
 	};
 }
 
-// The label for a row whose value the save does not record, where the
-// column's vocabulary has no `nullLabel` of its own.
-export const NOT_RECORDED_LABEL = "Not recorded";
-
 /**
  * The label for one value of a column — the game's own name where the column
  * has a vocabulary, the zType formatted where it is a zType without one, and

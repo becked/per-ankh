@@ -11,10 +11,12 @@ import {
 	escapeLineStart,
 	INLINE_SPECIAL,
 } from "../../../src/lib/guides/markdown";
-import { NO_ROWS_MESSAGE } from "../../../src/lib/query/copy";
+import {
+	NO_ROWS_MESSAGE,
+	NOT_RECORDED_LABEL,
+} from "../../../src/lib/query/copy";
 import {
 	formatMeasure,
-	NOT_RECORDED_LABEL,
 	rosterFor,
 	valueLabel,
 } from "../../../src/lib/query/value-labels";
@@ -146,9 +148,9 @@ function fitDescription(parts: {
 }
 
 // The embed's footer: the selection in words, then the row count on its own
-// line when the answer has more rows than the reply shows. Discord prints a footer as plain
-// text, so nothing in it is escaped. A selection too long for the footer is
-// left out.
+// line when the answer has more rows than the reply shows. Discord prints a
+// footer as plain text, so nothing in it is escaped. A selection too long for
+// the footer is left out.
 function footerText(described: string, rowsNote: string | null): string | null {
 	const full = rowsNote ? `${described}\n${rowsNote}` : described;
 	return full.length <= FOOTER_MAX ? full : rowsNote;

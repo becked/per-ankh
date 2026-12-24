@@ -12,3 +12,7 @@ export const ASK_UNMATCHED_LEAD = "Couldn't turn that into a query.";
 
 // An answer with no rows.
 export const NO_ROWS_MESSAGE = "No games match this question.";
+
+// The label for a row whose value the save does not record, where the
+// column's vocabulary has no `nullLabel` of its own.
+export const NOT_RECORDED_LABEL = "Not recorded";
