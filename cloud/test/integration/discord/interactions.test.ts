@@ -392,7 +392,7 @@ describe("an answered question", () => {
 		expect(imageUrls(edits[0])).toEqual(["attachment://chart.png"]);
 		expect(texts(edits[0])).toEqual([
 			"**Which nations \\<@1> are played?**",
-			"*Matches played by nation*",
+			"> -# *Matches played by nation*",
 		]);
 		expect(blocks(edits[0]).at(-1)?.components).toMatchObject([
 			{
@@ -448,7 +448,7 @@ describe("an answered question", () => {
 		expectDeferred(await ask("How many games has Alice played?"));
 		await waitForEdits();
 		expect(texts(edits[0])).toContain(
-			"*Matches played, where player is Alice*",
+			"> -# *Matches played, where player is Alice*",
 		);
 	});
 });

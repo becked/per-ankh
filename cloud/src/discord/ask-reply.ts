@@ -244,7 +244,8 @@ export async function buildAnswerReply(
 	const text = fitText({
 		question: `**${escapeMarkdown(input.question)}**`,
 		rows: rowsText,
-		described: `*${escapeMarkdown(input.described)}*`,
+		// A block quote, which is how Discord indents text, in its small size.
+		described: `> -# *${escapeMarkdown(input.described)}*`,
 		link: buttonFits ? null : `[${LINK_LABEL}](${url})`,
 	});
 

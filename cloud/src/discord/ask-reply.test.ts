@@ -245,7 +245,7 @@ describe("buildAnswerReply", () => {
 						type: 12,
 						items: [{ media: { url: `attachment://${CHART_FILENAME}` } }],
 					},
-					{ type: 10, content: "*Seats by nation*" },
+					{ type: 10, content: "> -# *Seats by nation*" },
 					{
 						type: 1,
 						components: [
@@ -288,7 +288,7 @@ describe("buildAnswerReply", () => {
 		expect(blockTypes(message)).toEqual([10, 10, 10, 1]);
 		const [, rows, described] = texts(message);
 		expect(rows.split("\n")).toHaveLength(CHART_MAX_ROWS);
-		expect(described).toBe("*Seats by nation*");
+		expect(described).toBe("> -# *Seats by nation*");
 	});
 
 	it("says so when the answer has no rows", async () => {
@@ -323,7 +323,7 @@ describe("buildAnswerReply", () => {
 			},
 			render,
 		);
-		expect(texts(message)[2]).toBe("*Seats, where player is \\*a\\_b\\**");
+		expect(texts(message)[2]).toBe("> -# *Seats, where player is \\*a\\_b\\**");
 	});
 
 	it("sends the link as text when its URL is too long for a button", async () => {
