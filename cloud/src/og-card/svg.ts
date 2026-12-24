@@ -81,6 +81,10 @@ export function clipRect(
 	return `<clipPath id="${id}"><rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}"/></clipPath>`;
 }
 
+// The characters XML 1.0 forbids even when escaped. resvg refuses the whole
+// document over one, and a title a user typed or pasted can hold one.
+const XML_FORBIDDEN = /[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g;
+
 type Anchor = "start" | "middle" | "end";
 
 export function text(
@@ -100,7 +104,7 @@ export function text(
 	return (
 		`<text x="${round(x)}" y="${round(baseline)}" font-family="${CARD_FONT_FAMILY}"` +
 		` font-size="${opts.size}" font-weight="${opts.weight}" fill="${opts.fill}"` +
-		` text-anchor="${anchor}"${clip}>${escapeHtml(value)}</text>`
+		` text-anchor="${anchor}"${clip}>${escapeHtml(value.replace(XML_FORBIDDEN, ""))}</text>`
 	);
 }
 

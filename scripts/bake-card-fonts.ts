@@ -1,8 +1,8 @@
-// Bake the two static Inter instances the OG card's rasterizer needs, from
+// Bake the two static Inter instances the OG cards' rasterizer needs, from
 // the same variable WOFF2 the app serves.
 //
 // SOURCE: static/fonts/InterVariable-latin-opsz.woff2 — the face src/app.css
-// declares for the whole UI, and the one the card is a render of. Checked in,
+// declares for the whole UI, and the one the cards are renders of. Checked in,
 // so this baker needs neither a pinacotheca checkout nor Reference/XML.
 //
 // WHY A BAKE AND NOT THE WOFF2 ITSELF: resvg takes font bytes through
@@ -14,9 +14,9 @@
 // writes the pinned weight into OS/2 usWeightClass, which is what lets resvg
 // pick between the two from `font-weight`.
 //
-// THE TWO WEIGHTS are the two the card draws: 400 for the save-date chip and
-// 700 for everything else (RecentSaveCard.svelte — every other string in it is
-// `font-bold`).
+// THE TWO WEIGHTS are the two the cards draw, after their components: 700 for
+// a string that is `font-bold` there, and 400 for one that is not, such as the
+// date pill.
 //
 // `opsz` is pinned at its own default, 14. Inter's optical-size axis starts
 // there and Chrome drives it from font-size, so the browser renders the card's

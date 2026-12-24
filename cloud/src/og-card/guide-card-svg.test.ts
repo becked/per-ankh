@@ -66,4 +66,12 @@ describe("buildGuideCardSvg", () => {
 		expect(svg).not.toContain("<script>");
 		expect(svg).toContain("Rome &lt;script&gt; &amp; you");
 	});
+
+	it("drops the characters XML forbids, which would fail the render", () => {
+		const svg = buildGuideCardSvg(
+			guide({ title: "Turn\u0001 Timers\uffff", author_name: "bec\u001fked" }),
+		);
+		textElement(svg, "Turn Timers");
+		textElement(svg, "becked");
+	});
 });
