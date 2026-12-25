@@ -3,6 +3,7 @@
 	import { resolve } from "$app/paths";
 	import DiscordLoginButton from "$lib/DiscordLoginButton.svelte";
 	import DiscordMark from "$lib/ui/DiscordMark.svelte";
+	import ProfileLink from "$lib/ProfileLink.svelte";
 	import RecentSaveCard from "$lib/RecentSaveCard.svelte";
 	import FeaturedGameBand from "$lib/games/FeaturedGameBand.svelte";
 	import { gameBand, matchBand } from "$lib/games/featured-band";
@@ -238,121 +239,136 @@
 			<div class="flex flex-col gap-4">
 				<!--
 			The call to action, on one narrow full-width row: the pitch on the left,
-			the sign-in button on the right, stacking on mobile. Only a signed-out
-			visitor gets the band. A signed-in visitor already knows what the site
-			is, and the header's nav links to /games and to /stats.
+			the action on the right, stacking on mobile. Both viewers get the band.
+			Only the action differs: sign in, or a link to your own profile.
 			-->
-				{#if !user}
-					<section
-						class="flex flex-col gap-3 rounded-lg px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6"
-						style="background-color: rgb(var(--color-surface-raised));"
-					>
-						<!--
+				<section
+					class="flex flex-col gap-3 rounded-lg px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6"
+					style="background-color: rgb(var(--color-surface-raised));"
+				>
+					<!--
 					Pitch + pills travel together as the left cluster, a fixed `sm:gap-8`
 					apart, so the pills read as part of the pitch instead of floating in
 					the middle. All the row's slack lands between this cluster and the
 					action (the section's `justify-between`), which keeps the pitch→pills
 					spacing identical at every window width.
 					-->
-						<div
-							class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-8"
-						>
-							<div class="min-w-0">
-								<h1 class="text-xl font-bold text-gray-200 sm:text-2xl">
-									Parse, analyze and share your Old World games
-								</h1>
-								<p class="mt-1 text-sm text-tan opacity-90">
-									Upload save files and explore every detail of your games. Sign
-									in with Discord to get started.
-								</p>
-							</div>
+					<div
+						class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-8"
+					>
+						<div class="min-w-0">
+							<h1 class="text-xl font-bold text-gray-200 sm:text-2xl">
+								Parse, analyze and share your Old World games
+							</h1>
+							<p class="mt-1 text-sm text-tan opacity-90">
+								Upload save files and explore every detail of your games.{#if !user}
+									Sign in with Discord to get started.{/if}
+							</p>
+						</div>
 
-							<!--
+						<!--
 						The three feature pills. A vertical list at this size: the band is a
 						third the height of the panel they used to sit in as a wrapping row,
 						and stacked they fill it instead of forcing it taller.
 						-->
-							<div
-								class="flex shrink-0 flex-col gap-1 text-xs font-semibold text-tan"
-							>
-								<span class="flex items-center gap-1.5">
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										class="h-3.5 w-3.5 text-orange"
-										fill="none"
-										viewBox="0 0 24 24"
-										stroke="currentColor"
-										stroke-width="2"
-										aria-hidden="true"
-									>
-										<path
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.281m5.94 2.28l-2.28 5.941"
-										/>
-									</svg>
-									Interactive charts
-								</span>
-								<span class="flex items-center gap-1.5">
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										class="h-3.5 w-3.5 text-orange"
-										fill="none"
-										viewBox="0 0 24 24"
-										stroke="currentColor"
-										stroke-width="2"
-										aria-hidden="true"
-									>
-										<path
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"
-										/>
-										<path
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"
-										/>
-									</svg>
-									Explorable map
-								</span>
-								<span class="flex items-center gap-1.5">
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										class="h-3.5 w-3.5 text-orange"
-										fill="none"
-										viewBox="0 0 24 24"
-										stroke="currentColor"
-										stroke-width="2"
-										aria-hidden="true"
-									>
-										<path
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z"
-										/>
-									</svg>
-									Share saves
-								</span>
-							</div>
+						<div
+							class="flex shrink-0 flex-col gap-1 text-xs font-semibold text-tan"
+						>
+							<span class="flex items-center gap-1.5">
+								<svg
+									xmlns="http://www.w3.org/2000/svg"
+									class="h-3.5 w-3.5 text-orange"
+									fill="none"
+									viewBox="0 0 24 24"
+									stroke="currentColor"
+									stroke-width="2"
+									aria-hidden="true"
+								>
+									<path
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.281m5.94 2.28l-2.28 5.941"
+									/>
+								</svg>
+								Interactive charts
+							</span>
+							<span class="flex items-center gap-1.5">
+								<svg
+									xmlns="http://www.w3.org/2000/svg"
+									class="h-3.5 w-3.5 text-orange"
+									fill="none"
+									viewBox="0 0 24 24"
+									stroke="currentColor"
+									stroke-width="2"
+									aria-hidden="true"
+								>
+									<path
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"
+									/>
+									<path
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"
+									/>
+								</svg>
+								Explorable map
+							</span>
+							<span class="flex items-center gap-1.5">
+								<svg
+									xmlns="http://www.w3.org/2000/svg"
+									class="h-3.5 w-3.5 text-orange"
+									fill="none"
+									viewBox="0 0 24 24"
+									stroke="currentColor"
+									stroke-width="2"
+									aria-hidden="true"
+								>
+									<path
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z"
+									/>
+								</svg>
+								Share saves
+							</span>
 						</div>
+					</div>
 
-						<!--
-					The action: the same button the header's Sign in is, sized as a call
+					<!--
+					The action. Signed in, the profile link carries the avatar the header
+					shows. Signed out, it is the header's Sign in button, sized as a call
 					to action.
 					-->
-						<div
-							class="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-auto"
-						>
+					<div
+						class="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-auto"
+					>
+						{#if user}
+							<ProfileLink
+								userId={user.user_id}
+								slug={user.slug}
+								class="inline-flex items-center gap-2 rounded-md bg-[#292623] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:text-orange"
+							>
+								<img
+									src={user.avatar_url}
+									alt=""
+									class="h-6 w-6 rounded-full border border-black"
+									width="24"
+									height="24"
+								/>
+								Your Profile
+							</ProfileLink>
+						{:else}
 							<DiscordLoginButton
 								label="Sign in with Discord"
 								class={DISCORD_SIGN_IN_BTN}
 							>
 								<DiscordMark class="h-5 w-5" />
 							</DiscordLoginButton>
-						</div>
-					</section>
-				{/if}
+						{/if}
+					</div>
+				</section>
 
 				{#if phone}
 					{@render yourNextMatch()}
@@ -377,12 +393,12 @@
 					{/if}
 					<div class="grid items-start gap-4 lg:grid-cols-2">
 						<div class="flex min-w-0 flex-col gap-4">
-							{@render waitingForYou()}
+							{@render season()}
 							{@render yourLatestGames()}
 							{@render recentGames()}
 						</div>
 						<div class="flex min-w-0 flex-col gap-4">
-							{@render season()}
+							{@render waitingForYou()}
 							{#if !latestBesideTournament}
 								{@render featuredTournament()}
 							{/if}

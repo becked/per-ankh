@@ -1,5 +1,5 @@
-// Home, served to everyone. Signed in, it leads with the viewer's own next
-// match and latest save; signed out, with the pitch and the tournament.
+// Home, served to everyone. The pitch leads. Below it, a signed-in viewer gets
+// their own next match and latest save, and a signed-out one the tournament.
 import { redirect } from "@sveltejs/kit";
 import { cloudApi } from "$lib/api-cloud";
 import type {
