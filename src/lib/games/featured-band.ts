@@ -9,7 +9,7 @@ import {
 	matchSlotNation,
 	matchSlotOutcome,
 } from "$lib/tournament/match-occupant";
-import { formatEnum, turnCount } from "$lib/utils/formatting";
+import { formatEnum, seatLabel, turnCount } from "$lib/utils/formatting";
 
 export interface BandSide {
 	key: string;
@@ -69,7 +69,7 @@ export function gameBand(game: PublicRecentGame): BandContent {
 				? winnerFirst(
 						cardPlayerOrder(game.players).map((p) => ({
 							key: String(p.player_index),
-							name: p.player_name,
+							name: seatLabel(p),
 							nation: p.nation,
 							won: p.is_winner,
 							...(p.is_uploader ? { avatarUrl: game.uploader_avatar_url } : {}),
@@ -79,7 +79,7 @@ export function gameBand(game: PublicRecentGame): BandContent {
 		details: present([
 			game.victory_type ? formatEnum(game.victory_type, "VICTORY_") : null,
 			mapScriptLabel(game.map_class),
-			game.total_turns != null ? turnCount(game.total_turns) : null,
+			turnCount(game.total_turns),
 		]),
 	};
 }

@@ -25,7 +25,7 @@
 		TOGGLE_ITEM_CLASS,
 	} from "$lib/ui/classes";
 	import CountRow from "$lib/ui/CountRow.svelte";
-	import { formatRecordValue, recordHolderLabel } from "$lib/utils/formatting";
+	import { formatRecordValue, seatLabel } from "$lib/utils/formatting";
 	import { YIELD_SERIES } from "./charts/yields";
 	import type { RecordsBundle } from "./types";
 
@@ -122,9 +122,10 @@
 		playerIndex: number,
 	): { nation: string | null; label: string } {
 		const seat = payload?.recordGames[gameId]?.seats[playerIndex];
+		const nation = seat?.nation ?? null;
 		return {
-			nation: seat?.nation ?? null,
-			label: recordHolderLabel(seat?.name, seat?.nation),
+			nation,
+			label: seatLabel({ player_name: seat?.name ?? null, nation }),
 		};
 	}
 

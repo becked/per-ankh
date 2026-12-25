@@ -18,7 +18,7 @@ import {
 	formatArchetype,
 	formatPercent,
 	formatRecordValue,
-	recordHolderLabel,
+	seatLabel,
 } from "$lib/utils/formatting";
 
 // One row of a home stats list.
@@ -136,7 +136,7 @@ export function homeRecordRows(records: readonly HomeRecord[]): RecordRow[] {
 				yieldIcon: icon,
 				gameId: record.game_id,
 				nation: record.nation,
-				holder: recordHolderLabel(record.name, record.nation),
+				holder: seatLabel({ player_name: record.name, nation: record.nation }),
 				value: formatRecordValue(record.value),
 			},
 		];
