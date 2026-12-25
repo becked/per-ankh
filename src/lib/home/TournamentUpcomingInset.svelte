@@ -70,47 +70,51 @@
 	</span>
 {/snippet}
 
-{#if rows.length > 0}
-	<ul class="flex flex-col gap-3" aria-label="Live and upcoming matches">
-		{#each rows as { sitting, live } (sitting.match.match_id + ":" + sitting.partNumber)}
-			<li>
-				<!-- The box of the latest save's band beside it (FeaturedGameBand),
-				     with smaller text. -->
-				<PanelInset
-					overArt
-					class="flex items-center justify-between gap-3 py-1"
-				>
-					<div class="min-w-0">
-						<p
-							class="flex items-center gap-x-2 text-sm font-bold text-gray-200"
-						>
-							{@render player(sitting.match, "a")}
-							<span class="shrink-0 text-xs font-semibold text-tan">vs</span>
-							{@render player(sitting.match, "b")}
-						</p>
-						<p class="text-xs text-tan">{details(sitting)}</p>
-					</div>
-					{#if live}
-						<span class="shrink-0 {PILL_CLASS} bg-orange/15 text-orange"
-							>Live</span
-						>
-					{:else}
-						<span class="shrink-0 text-right text-xs text-tan">
-							{formatScheduledInZone(
-								sitting.part.scheduled_at,
-								clockZone(),
-								clockFaceIs12Hour(),
-							)}
-						</span>
-					{/if}
-				</PanelInset>
-			</li>
-		{/each}
-	</ul>
-{:else}
-	<p
-		class="text-sm text-tan [text-shadow:0_1px_3px_rgb(var(--color-black)/0.9)]"
-	>
-		No matches scheduled right now.
-	</p>
-{/if}
+<!-- As tall as MAX_ROWS rows, however many there are, so the panel keeps its
+     height when a sitting starts or ends. -->
+<div class="flex min-h-[9.75rem] flex-col justify-center">
+	{#if rows.length > 0}
+		<ul class="flex flex-col gap-3" aria-label="Live and upcoming matches">
+			{#each rows as { sitting, live } (sitting.match.match_id + ":" + sitting.partNumber)}
+				<li>
+					<!-- The box of the latest save's band beside it (FeaturedGameBand),
+					     with smaller text. -->
+					<PanelInset
+						overArt
+						class="flex items-center justify-between gap-3 py-1"
+					>
+						<div class="min-w-0">
+							<p
+								class="flex items-center gap-x-2 text-sm font-bold text-gray-200"
+							>
+								{@render player(sitting.match, "a")}
+								<span class="shrink-0 text-xs font-semibold text-tan">vs</span>
+								{@render player(sitting.match, "b")}
+							</p>
+							<p class="text-xs text-tan">{details(sitting)}</p>
+						</div>
+						{#if live}
+							<span class="shrink-0 {PILL_CLASS} bg-orange/15 text-orange"
+								>Live</span
+							>
+						{:else}
+							<span class="shrink-0 text-right text-xs text-tan">
+								{formatScheduledInZone(
+									sitting.part.scheduled_at,
+									clockZone(),
+									clockFaceIs12Hour(),
+								)}
+							</span>
+						{/if}
+					</PanelInset>
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<p
+			class="text-sm text-tan [text-shadow:0_1px_3px_rgb(var(--color-black)/0.9)]"
+		>
+			No matches scheduled right now.
+		</p>
+	{/if}
+</div>

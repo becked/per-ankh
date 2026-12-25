@@ -157,8 +157,13 @@
 {/snippet}
 
 {#snippet featuredTournament()}
-	{#if data.featured}
-		<FeaturedTournamentPanel {...data.featured} />
+	{#if tournament}
+		<FeaturedTournamentPanel
+			tournament={tournament.tournament}
+			bracket={tournament.bracket}
+			matches={tournament.matches}
+			slots={tournament.slots}
+		/>
 	{/if}
 {/snippet}
 
@@ -261,8 +266,9 @@
 								Parse, analyze and share your Old World games
 							</h1>
 							<p class="mt-1 text-sm text-tan opacity-90">
-								Upload save files and explore every detail of your games.{#if !user}
-									Sign in with Discord to get started.{/if}
+								Upload save files and explore every detail of your games.{user
+									? ""
+									: " Sign in with Discord to get started."}
 							</p>
 						</div>
 
@@ -348,7 +354,7 @@
 							<ProfileLink
 								userId={user.user_id}
 								slug={user.slug}
-								class="inline-flex items-center gap-2 rounded-md bg-[#292623] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:text-orange"
+								class="inline-flex items-center gap-2 rounded-md bg-surface px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:text-orange"
 							>
 								<img
 									src={user.avatar_url}

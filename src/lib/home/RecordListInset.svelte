@@ -12,20 +12,24 @@
 <ol class="flex flex-col gap-1">
 	{#each rows as row (row.key)}
 		<li class="flex items-center gap-2 text-sm">
-			<SpriteIcon
-				category="yields"
-				value={row.yieldIcon}
-				size={14}
-				alt={row.label}
-			/>
+			<span class="flex w-3.5 flex-none">
+				<SpriteIcon
+					category="yields"
+					value={row.yieldIcon}
+					size={14}
+					alt={row.label}
+				/>
+			</span>
 			<span class="-ml-1 w-16 shrink-0 text-tan">{row.label}</span>
 			<a
 				href={resolve("/games/[id]", { id: row.gameId })}
 				class="flex min-w-0 flex-1 items-center gap-1.5 text-gray-200 transition-colors hover:text-orange {COARSE_TAP_TARGET}"
 			>
-				{#if row.nation}
-					<SpriteIcon category="crests" value={row.nation} size={14} alt="" />
-				{/if}
+				<span class="flex w-3.5 flex-none">
+					{#if row.nation}
+						<SpriteIcon category="crests" value={row.nation} size={14} alt="" />
+					{/if}
+				</span>
 				<span class="truncate">{row.holder}</span>
 			</a>
 			<span class="shrink-0 tabular-nums text-bright">{row.value}</span>

@@ -15,8 +15,8 @@
 //
 // Each corpus carries two payloads built in one pass and cached under two keys
 // (stats/cache.ts). The records are their own endpoint because they are
-// ~60-70 KB gzipped on a 154 KB bundle and only the Records tab reads them, so
-// a surface pays for them when that tab opens rather than on every load.
+// ~60-70 KB gzipped on a 154 KB bundle, so a surface pays for them when its
+// Records tab opens rather than on every load.
 
 import { CURRENT_PARSER_VERSION } from "../schemas/game";
 import { sessionFromRequest } from "../session";

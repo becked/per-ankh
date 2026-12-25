@@ -92,11 +92,12 @@ export function tournamentViewPerHour(env: {
 // That tournament_view slot is the exception this file's rule warns about,
 // taken with its eyes open: home rides the tournament pages' budget, which is
 // exactly the coupling the paragraph above argues against. What makes it
-// acceptable is the arithmetic rather than a change of principle — 2400 home
-// loads an hour per IP, more headroom than anon_read's 200 leaves the same
-// page — and naming the exception here is cheaper than leaving the doctrine
-// claiming something untrue. A signed-in home load during the championship
-// spends a second slot, on the predictions read.
+// acceptable is the arithmetic rather than a change of principle — at two
+// slots a load, the most home spends, 1200 loads an hour per IP, more headroom
+// than anon_read's 200 leaves the same page — and naming the exception here is
+// cheaper than leaving the doctrine claiming something untrue. A signed-in
+// home load during the championship spends a second slot, on the predictions
+// read.
 //
 // The /games band is a second exception of the same kind. Its latest-game
 // read spends one slot on each load of /games, and every control change

@@ -4,29 +4,24 @@
 	import { resolve } from "$app/paths";
 	import type {
 		BracketResponse,
-		StandingsResponse,
 		TournamentDetail,
 		TournamentMatch,
 	} from "$lib/api-cloud";
-	import { buildSlotMaps } from "$lib/tournament/slot-identity";
+	import type { SlotMaps } from "$lib/tournament/slot-identity";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import TournamentUpcomingInset from "./TournamentUpcomingInset.svelte";
 
 	let {
 		tournament,
-		standings,
 		bracket,
 		matches,
+		slots,
 	}: {
 		tournament: TournamentDetail;
-		standings: StandingsResponse;
 		bracket: BracketResponse;
 		matches: TournamentMatch[];
+		slots: SlotMaps;
 	} = $props();
-
-	// The standings list the Swiss slots only. A pending championship match's
-	// sides are championship slots, which only the bracket names.
-	const slots = $derived(buildSlotMaps(standings, bracket));
 </script>
 
 <!-- The picture fills the band, as the map does in the latest save's band beside
