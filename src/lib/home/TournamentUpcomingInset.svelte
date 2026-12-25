@@ -84,7 +84,10 @@
      height when a sitting starts or ends. -->
 <div class="flex min-h-[9.75rem] flex-col justify-center">
 	{#if rows.length > 0}
-		<ul class="flex flex-col gap-3" aria-label="Live and upcoming matches">
+		<ul
+			class="mx-auto flex w-full max-w-md flex-col gap-3"
+			aria-label="Live and upcoming matches"
+		>
 			{#each rows as { sitting, live } (sitting.match.match_id + ":" + sitting.partNumber)}
 				<li>
 					<!-- The box of the latest save's band beside it (FeaturedGameBand),

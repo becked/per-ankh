@@ -127,7 +127,12 @@
 	const maxRows = $derived(groups.length > 1 ? COLUMN_ROWS : COLUMN_ROWS * 2);
 </script>
 
-<div class="grid gap-3 {groups.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}">
+<!-- Two groups share the panel's spare width equally: left, between and right. -->
+<div
+	class="grid gap-3 {groups.length > 1
+		? 'grid-cols-[repeat(2,minmax(0,13.5rem))] justify-evenly'
+		: 'mx-auto w-full max-w-md grid-cols-1'}"
+>
 	{#each groups as group, i (i)}
 		<PanelInset overArt label={group.label} class="min-w-0">
 			<ol

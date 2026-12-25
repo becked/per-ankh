@@ -38,10 +38,10 @@
 	class="relative flex flex-col justify-center overflow-hidden rounded-lg bg-surface transition duration-150 hover:shadow-lg"
 >
 	<img
-		src="/tournament-clouds.webp"
+		src="/tournament-title.webp"
 		alt=""
-		width="1684"
-		height="1014"
+		width="1280"
+		height="720"
 		class="absolute inset-0 h-full w-full object-cover object-top"
 	/>
 	<a
@@ -59,7 +59,7 @@
 				{tournament.name}
 			</h2>
 		</PanelInset>
-		<div class="mx-auto w-full max-w-md">
+		<div>
 			<TournamentUpcomingInset
 				{matches}
 				{bracket}
