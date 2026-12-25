@@ -5,10 +5,7 @@
 	import type { BracketResponse } from "$lib/api-cloud";
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
-	import {
-		championshipProgress,
-		type SlotProgress,
-	} from "./championship-progress";
+	import { championshipStandings } from "./championship-progress";
 	import PlayerAvatar from "./PlayerAvatar.svelte";
 
 	let {
@@ -32,54 +29,25 @@
 		isChampion: boolean;
 	}
 
-	const rows = $derived.by((): Row[] => {
-		const slots = bracket.slots;
-		if (slots.length === 0) return [];
-
-		// Total rounds the full bracket spans (e.g. 5–8 players → 3 rounds). Used
-		// to recognize a final-round win as the championship rather than just
-		// "advance to the next round".
-		const totalRounds =
-			slots.length >= 2 ? Math.ceil(Math.log2(slots.length)) : 1;
-
-		const progress = championshipProgress(bracket.rounds);
-
-		// The player's current round: a pending match means they're playing that
-		// round now; a win advances them to the next round (lastRound + 1) even
-		// before it's been generated; a loss freezes the round they went out in;
-		// a final-round win is the championship once the tournament completes.
-		function roundCell(p: SlotProgress | undefined): string {
-			if (!p) return "1";
-			if (p.outcome === "lost") return `Eliminated R${p.lastRound}`;
-			if (p.outcome === "won") {
-				if (isComplete && p.lastRound >= totalRounds) return "Champion";
-				return String(p.lastRound + 1);
-			}
-			return String(p.lastRound);
-		}
-
-		return slots
-			.slice()
-			.sort(
-				(a, b) =>
-					(a.championship_seed ?? Infinity) - (b.championship_seed ?? Infinity),
-			)
-			.map((s): Row => {
-				const p = progress.get(s.slot_id);
-				return {
-					slot_id: s.slot_id,
-					seed: s.championship_seed,
-					name: s.display_name ?? `seed ${s.championship_seed ?? "?"}`,
-					userId: s.user_id,
-					slug: s.slug,
-					avatarUrl: s.avatar_url,
-					round: roundCell(p),
-					eliminated: p?.outcome === "lost",
-					isChampion:
-						isComplete && p?.outcome === "won" && p.lastRound >= totalRounds,
-				};
-			});
-	});
+	const rows = $derived(
+		championshipStandings(bracket.slots, bracket.rounds, isComplete).map(
+			({ slot: s, round, eliminated, isChampion }): Row => ({
+				slot_id: s.slot_id,
+				seed: s.championship_seed,
+				name: s.display_name ?? `seed ${s.championship_seed ?? "?"}`,
+				userId: s.user_id,
+				slug: s.slug,
+				avatarUrl: s.avatar_url,
+				round: isChampion
+					? "Champion"
+					: eliminated
+						? `Eliminated R${round}`
+						: String(round),
+				eliminated,
+				isChampion,
+			}),
+		),
+	);
 </script>
 
 <section

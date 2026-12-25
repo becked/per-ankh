@@ -1,11 +1,15 @@
 <script lang="ts">
 	// The featured tournament's sittings, live ones first, then soonest, in
 	// its home panel. A match split across days contributes one row per
-	// sitting.
+	// sitting. With no sitting to show, the standings take their place.
 	//
 	// The times are in the viewer's own clock (pa_zone and pa_clock), which the
 	// tournament pages' toggles write. Home only reads it.
-	import type { BracketResponse, TournamentMatch } from "$lib/api-cloud";
+	import type {
+		BracketResponse,
+		StandingsResponse,
+		TournamentMatch,
+	} from "$lib/api-cloud";
 	import { clockFaceIs12Hour } from "$lib/stores/clock-face.svelte";
 	import { nowMs } from "$lib/stores/now.svelte";
 	import { clockZone } from "$lib/stores/zone-preference.svelte";
@@ -21,14 +25,20 @@
 	import { PILL_CLASS } from "$lib/ui/classes";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import { formatScheduledInZone } from "$lib/utils/formatting";
+	import TournamentStandingsInset from "./TournamentStandingsInset.svelte";
 
 	let {
 		matches,
 		bracket,
+		standings,
+		isComplete,
 		slots,
 	}: {
 		matches: TournamentMatch[];
 		bracket: BracketResponse;
+		standings: StandingsResponse;
+		// Whether the tournament is over, which is when it has a champion.
+		isComplete: boolean;
 		slots: SlotMaps;
 	} = $props();
 
@@ -111,10 +121,6 @@
 			{/each}
 		</ul>
 	{:else}
-		<p
-			class="text-sm text-tan [text-shadow:0_1px_3px_rgb(var(--color-black)/0.9)]"
-		>
-			No matches scheduled right now.
-		</p>
+		<TournamentStandingsInset {standings} {bracket} {isComplete} />
 	{/if}
 </div>

@@ -161,6 +161,7 @@
 		<FeaturedTournamentPanel
 			tournament={tournament.tournament}
 			bracket={tournament.bracket}
+			standings={tournament.standings}
 			matches={tournament.matches}
 			slots={tournament.slots}
 		/>

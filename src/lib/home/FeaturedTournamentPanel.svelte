@@ -1,9 +1,10 @@
 <script lang="ts">
-	// The featured tournament on home: its live and upcoming matches, over the
-	// tournament picture.
+	// The featured tournament on home: its live and upcoming matches, or its
+	// standings when there are none, over the tournament picture.
 	import { resolve } from "$app/paths";
 	import type {
 		BracketResponse,
+		StandingsResponse,
 		TournamentDetail,
 		TournamentMatch,
 	} from "$lib/api-cloud";
@@ -14,11 +15,13 @@
 	let {
 		tournament,
 		bracket,
+		standings,
 		matches,
 		slots,
 	}: {
 		tournament: TournamentDetail;
 		bracket: BracketResponse;
+		standings: StandingsResponse;
 		matches: TournamentMatch[];
 		slots: SlotMaps;
 	} = $props();
@@ -57,7 +60,13 @@
 			</h2>
 		</PanelInset>
 		<div class="mx-auto w-full max-w-md">
-			<TournamentUpcomingInset {matches} {bracket} {slots} />
+			<TournamentUpcomingInset
+				{matches}
+				{bracket}
+				{standings}
+				isComplete={tournament.status === "complete"}
+				{slots}
+			/>
 		</div>
 	</div>
 </section>
