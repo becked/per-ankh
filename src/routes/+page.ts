@@ -258,7 +258,9 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 		cloudApi
 			.getPlayerLeaderboard({ fetch, since: season.since, until: season.until })
 			.catch(() => ({ players: [] })),
-		cloudApi.getHomeSummary({ fetch }).catch(() => ({ summary: null })),
+		cloudApi
+			.getHomeSummary({ fetch })
+			.catch(() => ({ summary: null, records: null })),
 		// All-time games and win rate, which the season board can't answer — and
 		// the one read on this page that spends no budget at all
 		// (GET /v1/users/:user_id neither gates nor counts). Skipped for an
@@ -299,6 +301,7 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 			? yourSeason(seasonBoard.players, user, profile?.summary ?? null)
 			: null,
 		homeSummary: homeSummary.summary,
+		homeRecords: homeSummary.records,
 		// The curated strip, already capped and ordered by the Worker — a star is
 		// the whole selection here, so there is nothing to merge or re-sort and no
 		// second cap to disagree with its LIMIT.

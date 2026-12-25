@@ -8,13 +8,17 @@
 // StatListInset, and because a list has nowhere to hover, both numbers a bar
 // splits between its length and its tooltip are in the row itself.
 
-import type { HomeStatsSummary } from "$lib/api-cloud";
+import type { HomeRecord, HomeStatsSummary } from "$lib/api-cloud";
 import { familyCrestKey, type SpriteCategory } from "$lib/game-detail/helpers";
 import { fmtClass, fmtNation } from "$lib/stats/charts/helpers";
+import { YIELD_COLORS } from "$lib/generated/yield-colors";
+import { YIELD_SERIES } from "$lib/stats/charts/yields";
 import {
 	archetypeSpriteKey,
 	formatArchetype,
 	formatPercent,
+	formatRecordValue,
+	recordHolderLabel,
 } from "$lib/utils/formatting";
 
 // One row of a home stats list.
@@ -43,9 +47,9 @@ const HOME_STAT_ROWS = 7;
 // where the whole distribution lives.
 //
 // It is also what every list puts in its headline column, so the three read
-// as one board: the games count is the bold number the list is ordered by, and
+// as one board: the games count is the bright number the list is ordered by, and
 // the percentage beside it — a share of the slice for nations, a win rate for
-// the other two — is the dim one. A list whose bold column was a rate would be
+// the other two — is the dim one. A list whose bright column was a rate would be
 // a numbered list counting down by something the reader can't see.
 function topByGames<R extends { games: number }>(rows: readonly R[]): R[] {
 	return [...rows].sort((a, b) => b.games - a.games).slice(0, HOME_STAT_ROWS);
@@ -105,4 +109,36 @@ export function homeArchetypeRows(summary: HomeStatsSummary): StatListRow[] {
 		value: `${r.games}`,
 		sub: formatPercent(r.rate),
 	}));
+}
+
+// --- Records at T60 -------------------------------------------------
+// One row per yield, in the Records tab's order.
+export interface RecordRow {
+	key: string;
+	label: string;
+	yieldIcon: string;
+	gameId: string;
+	nation: string | null;
+	holder: string;
+	value: string;
+}
+
+export function homeRecordRows(records: readonly HomeRecord[]): RecordRow[] {
+	return YIELD_SERIES.flatMap(({ key, label }) => {
+		const record = records.find((r) => r.series === key);
+		// GDP and military power aren't yields, so the game has no icon for them.
+		const icon = `YIELD_${label.toUpperCase()}`;
+		if (!record || !(icon in YIELD_COLORS)) return [];
+		return [
+			{
+				key,
+				label,
+				yieldIcon: icon,
+				gameId: record.game_id,
+				nation: record.nation,
+				holder: recordHolderLabel(record.name, record.nation),
+				value: formatRecordValue(record.value),
+			},
+		];
+	}).slice(0, HOME_STAT_ROWS);
 }

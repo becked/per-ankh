@@ -1222,3 +1222,21 @@ export function deathReasonLabel(reason: string): string {
 		"",
 	);
 }
+
+/** A record board's value: whole from 1,000 up, one decimal below it. */
+export function formatRecordValue(v: number): string {
+	return Math.abs(v) >= 1000
+		? Math.round(v).toLocaleString("en-US")
+		: (Math.round(v * 10) / 10).toString();
+}
+
+/**
+ * Who holds a record: the save's handle, else the nation. By truthiness,
+ * because a single-player save records the human seat's name as "", not null.
+ */
+export function recordHolderLabel(
+	name: string | null | undefined,
+	nation: string | null | undefined,
+): string {
+	return name || (nation ? nationName(nation) : "?");
+}

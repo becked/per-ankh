@@ -20,6 +20,7 @@
 		homeArchetypeRows,
 		homeCapitalFamilyRows,
 		homeNationPickRateRows,
+		homeRecordRows,
 	} from "$lib/home/home-stats";
 	import { synthesizeChampionshipPlaceholders } from "$lib/tournament/bracket-placeholders";
 	import { matchSortInstant } from "$lib/tournament/matches-table";
@@ -38,6 +39,7 @@
 	// The stats panel's three lists, built together or not at all — the payload
 	// is one envelope, so there is no state where one of them has data. A cache
 	// miss (or a failed fetch) is `null`, and the page drops the whole panel.
+	// The records are a fourth card, for signed-in viewers.
 	const stats = $derived.by(() => {
 		const summary = data.homeSummary;
 		if (!summary) return null;
@@ -45,6 +47,7 @@
 			nationPickRate: homeNationPickRateRows(summary),
 			capitalFamily: homeCapitalFamilyRows(summary),
 			archetype: homeArchetypeRows(summary),
+			records: user ? homeRecordRows(data.homeRecords ?? []) : [],
 		};
 	});
 
@@ -214,6 +217,7 @@
 			nationPickRate={stats.nationPickRate}
 			capitalFamily={stats.capitalFamily}
 			archetype={stats.archetype}
+			records={stats.records}
 		/>
 	{/if}
 {/snippet}

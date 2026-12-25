@@ -512,8 +512,21 @@ export type HomeStatsSummary = Pick<
 // answers for all of them, so they are present together or not at all, and the
 // envelope makes any other combination unrepresentable. `summary` is null on a
 // cache miss — the home page drops the whole stats region then.
+//
+// `records` comes from a second KV entry, so it is null on its own terms.
 export interface HomeSummaryResponse {
 	summary: HomeStatsSummary | null;
+	records: HomeRecord[] | null;
+}
+
+// The seat holding a series' per-turn record at T60. `series` is a
+// YIELD_SERIES key, and `name` is the handle the save records.
+export interface HomeRecord {
+	series: string;
+	game_id: string;
+	value: number;
+	nation: string | null;
+	name: string | null;
 }
 
 // Wire shape for GET /v1/games/public-recent — the marketing home's
@@ -2317,7 +2330,7 @@ export const cloudApi = {
 	//
 	// Its own endpoint because /v1/stats is session-gated on who may spend a
 	// whole-corpus aggregation and home is anonymous; this one can only read the
-	// precomputed entry, and answers `{ summary: null }` when there isn't one.
+	// precomputed entry, and answers null when there isn't one.
 	// Each field arrives whole (bar the server's archetype floor) — the top-7
 	// row caps the panels draw are applied client-side, in $lib/home/home-stats.
 	getHomeSummary: async (opts?: CallOpts): Promise<HomeSummaryResponse> => {

@@ -25,7 +25,7 @@
 		TOGGLE_ITEM_CLASS,
 	} from "$lib/ui/classes";
 	import CountRow from "$lib/ui/CountRow.svelte";
-	import { nationName } from "$lib/utils/formatting";
+	import { formatRecordValue, recordHolderLabel } from "$lib/utils/formatting";
 	import { YIELD_SERIES } from "./charts/yields";
 	import type { RecordsBundle } from "./types";
 
@@ -116,10 +116,7 @@
 		when.startsWith("t") ? Number(when.slice(1)) : null,
 	);
 
-	// The seat that set the record. The save's handle when it has one, else the
-	// nation — the same fallback RecentSaveCard's winner label makes, and by
-	// truthiness for the same reason: a single-player save records the human
-	// seat's player_name as "", not null, so `??` would print an empty row.
+	// The seat that set the record.
 	function holder(
 		gameId: string,
 		playerIndex: number,
@@ -127,7 +124,7 @@
 		const seat = payload?.recordGames[gameId]?.seats[playerIndex];
 		return {
 			nation: seat?.nation ?? null,
-			label: seat?.name || (seat?.nation ? nationName(seat.nation) : "?"),
+			label: recordHolderLabel(seat?.name, seat?.nation),
 		};
 	}
 
@@ -153,11 +150,6 @@
 	const cards = $derived(
 		YIELD_SERIES.map(card).filter((c) => c.rows.length > 0),
 	);
-
-	const fmt = (v: number): string =>
-		Math.abs(v) >= 1000
-			? Math.round(v).toLocaleString("en-US")
-			: (Math.round(v * 10) / 10).toString();
 </script>
 
 {#if failed}
@@ -280,7 +272,7 @@
 										>
 									{/if}
 									<span class="text-right font-bold tabular-nums text-tan"
-										>{fmt(row.value)}</span
+										>{formatRecordValue(row.value)}</span
 									>
 								</li>
 							{/each}

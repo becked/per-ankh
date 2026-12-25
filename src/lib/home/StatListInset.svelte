@@ -13,7 +13,7 @@
 	// The icon box is sized here rather than by the sprite, so a row whose art
 	// is missing from the manifest (SpriteIcon renders nothing then) keeps the
 	// same label inset as the rows around it.
-	const ICON_SIZE = 18;
+	const ICON_SIZE = 14;
 </script>
 
 {#if rows.length === 0}
@@ -37,7 +37,7 @@
 						/>
 					{/if}
 				</span>
-				<span class="min-w-0 flex-1 truncate text-tan">{row.label}</span>
+				<span class="-ml-1 min-w-0 flex-1 truncate text-tan">{row.label}</span>
 				<!-- Both numbers ride fixed-width tabular columns rather than sizing
 				     to their own text. Shrink-wrapped, a three-digit count pushed the
 				     percentage beside it a digit further left than a two-digit one
@@ -48,8 +48,7 @@
 					class="w-9 shrink-0 text-right text-xs tabular-nums text-tan opacity-70"
 					>{row.sub}</span
 				>
-				<span
-					class="w-10 shrink-0 text-right font-bold tabular-nums text-bright"
+				<span class="w-10 shrink-0 text-right tabular-nums text-bright"
 					>{row.value}</span
 				>
 			</li>

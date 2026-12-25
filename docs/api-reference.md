@@ -759,10 +759,10 @@ The record boards over the same selection.
 
 ### `GET /v1/home-summary`
 
-The bundle fields the home page's stats panels draw, over the unfaceted `duel` slice — a trimmed, public projection of the entry [`GET /v1/stats`](#get-v1stats) serves signed-in visitors by default.
+The bundle fields and T60 records the home page's stats panels draw, over the unfaceted `duel` slice — a trimmed, public projection of the entries [`GET /v1/stats`](#get-v1stats) and `GET /v1/stats/records` serve signed-in visitors by default.
 
 - **Auth:** Public.
-- **Response 200:** `{ summary: HomeStatsSummary | null }`. `summary` carries `nationWinRate`, `capitalFamilyWinRate` and `startingArchetypeWinRate`, and nothing else. The three are present together, or `summary` is `null`. It is `null` when no cached entry exists; this endpoint never builds one. Each field is the bundle's field whole, except that `startingArchetypeWinRate` keeps only rows of at least 50 games (`HOME_ARCHETYPE_MIN_GAMES`).
+- **Response 200:** `{ summary: HomeStatsSummary | null, records: HomeRecord[] | null }`. `records` has the top row of each per-turn series' T60 board: `series`, `game_id`, `value`, and the holder's `nation` and `name` (the handle the save records). It comes from its own cached entry, and is `null` when that entry doesn't exist. `summary` carries `nationWinRate`, `capitalFamilyWinRate` and `startingArchetypeWinRate`, and nothing else. The three are present together, or `summary` is `null`. It is `null` when no cached entry exists; this endpoint never builds one. Each field is the bundle's field whole, except that `startingArchetypeWinRate` keeps only rows of at least 50 games (`HOME_ARCHETYPE_MIN_GAMES`).
 - **Errors:** `429 RATE_LIMIT_HOME_SUMMARY` (`home_summary_view`, 600 reads / hr per IP).
 
 ---
