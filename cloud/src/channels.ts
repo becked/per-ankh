@@ -21,6 +21,7 @@
 // provider with no change here.
 
 import * as v from "valibot";
+import { videoKey } from "../../src/lib/video-key";
 import { buildAvatarUrl } from "./auth";
 import {
 	FEATURED_SNAPSHOT_COLUMNS,
@@ -336,13 +337,6 @@ async function selectUserFeaturedVideos(
 		slug: row.slug,
 		avatar_url: buildAvatarUrl(row.discord_id, row.avatar_hash),
 	}));
-}
-
-// The identity of a video wherever it is keyed — the (platform, video_id) pair
-// the caches, the stored rows' primary keys and the frontend's list keys all
-// use.
-function videoKey(video: Video): string {
-	return `${video.platform}:${video.id}`;
 }
 
 // The Videos tab's order: the owner's featured videos first, then the rest of

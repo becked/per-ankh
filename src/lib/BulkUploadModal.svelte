@@ -721,9 +721,7 @@
 								<p class="mt-3 text-xs text-gray-400">
 									{slotBLabel ?? "Slot B"} played as:
 									<span class="text-tan">
-										{slotBHuman?.player_name ||
-											nationName(slotBHuman?.nation ?? null) ||
-											"—"}
+										{slotBHuman ? seatLabel(slotBHuman) : "—"}
 									</span>
 									<span class="opacity-60">(auto-inferred)</span>
 								</p>

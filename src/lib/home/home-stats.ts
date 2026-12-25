@@ -11,7 +11,6 @@
 import type { HomeRecord, HomeStatsSummary } from "$lib/api-cloud";
 import { familyCrestKey, type SpriteCategory } from "$lib/game-detail/helpers";
 import { fmtClass, fmtNation } from "$lib/stats/charts/helpers";
-import { YIELD_COLORS } from "$lib/generated/yield-colors";
 import { YIELD_SERIES } from "$lib/stats/charts/yields";
 import {
 	archetypeSpriteKey,
@@ -112,7 +111,7 @@ export function homeArchetypeRows(summary: HomeStatsSummary): StatListRow[] {
 }
 
 // --- Records at T60 -------------------------------------------------
-// One row per yield, in the Records tab's order.
+// One row per yield, in the Records tab's order, up to HOME_STAT_ROWS.
 export interface RecordRow {
 	key: string;
 	label: string;
@@ -124,16 +123,15 @@ export interface RecordRow {
 }
 
 export function homeRecordRows(records: readonly HomeRecord[]): RecordRow[] {
-	return YIELD_SERIES.flatMap(({ key, label }) => {
+	return YIELD_SERIES.flatMap(({ key, label, zType }) => {
 		const record = records.find((r) => r.series === key);
-		// GDP and military power aren't yields, so the game has no icon for them.
-		const icon = `YIELD_${label.toUpperCase()}`;
-		if (!record || !(icon in YIELD_COLORS)) return [];
+		// A series that isn't a yield has no icon in the game.
+		if (!record || zType === null) return [];
 		return [
 			{
 				key,
 				label,
-				yieldIcon: icon,
+				yieldIcon: zType,
 				gameId: record.game_id,
 				nation: record.nation,
 				holder: seatLabel({ player_name: record.name, nation: record.nation }),
