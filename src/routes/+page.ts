@@ -36,6 +36,8 @@ import type { PageLoad } from "./$types";
 const SEASON_STANDINGS_ROWS = 8;
 
 const RECENT_GAMES = 6;
+// Fewer signed in, where the viewer's own latest games sit above them.
+const RECENT_GAMES_SIGNED_IN = 3;
 const YOUR_LATEST_GAMES = 3;
 const SUGGESTED_OPPONENTS = 2;
 
@@ -285,7 +287,10 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 	]);
 
 	return {
-		recentGames: recentRes.games.slice(0, RECENT_GAMES),
+		recentGames: recentRes.games.slice(
+			0,
+			user ? RECENT_GAMES_SIGNED_IN : RECENT_GAMES,
+		),
 		yourGames,
 		predictions,
 		opponents,
