@@ -15,9 +15,9 @@
 //
 // Each corpus stores two payloads: the chart bundle at the key above, and the
 // records at that same key with a ":records" segment appended. They are built
-// together (one pass over the corpus) and stored apart, because only one tab of
-// one surface reads the records and they are ~60-70 KB gzipped on top of a
-// 154 KB bundle. The payload segment goes last rather than beside the version
+// together (one pass over the corpus) and stored apart, because the records
+// are ~60-70 KB gzipped on top of a 154 KB bundle and most requests don't need
+// them. The payload segment goes last rather than beside the version
 // so the two suffixes stay disjoint — getStaleGlobalCached matches on a key's
 // tail, and a marker in front of `global:` would have the bundle's walk find a
 // records entry. Everything ahead of it is shared, so both payloads expire on

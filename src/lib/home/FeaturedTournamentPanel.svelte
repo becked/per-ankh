@@ -1,118 +1,63 @@
 <script lang="ts">
-	// The home hero's left tile: the current major tournament, live.
-	//
-	// The banner was the whole panel until now, with the event's name baked into
-	// the still (the animation's opening title card) and the image re-cut every
-	// season. The art is the tile's backdrop instead, and the event's name is the
-	// panel's own heading, so a new event needs no new art — and the still gives
-	// up the height the two insets need by sitting behind them rather than above
-	// them.
-	//
-	// The insets answer the two questions a visitor has about a running event:
-	// who is winning, and when is the next game. Both are read-only previews —
-	// nothing in them is separately clickable, which is what lets the whole tile
-	// be one link to the tournament.
+	// The featured tournament on home: its live and upcoming matches, over the
+	// tournament picture.
 	import { resolve } from "$app/paths";
 	import type {
 		BracketResponse,
-		StandingsResponse,
 		TournamentDetail,
 		TournamentMatch,
 	} from "$lib/api-cloud";
-	import { rankChampionship } from "$lib/tournament/championship-progress";
-	import { buildSlotMaps } from "$lib/tournament/slot-identity";
-	import Panel from "$lib/ui/Panel.svelte";
+	import type { SlotMaps } from "$lib/tournament/slot-identity";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
-	import TournamentStandingsInset from "./TournamentStandingsInset.svelte";
 	import TournamentUpcomingInset from "./TournamentUpcomingInset.svelte";
 
 	let {
 		tournament,
-		standings,
 		bracket,
 		matches,
+		slots,
 	}: {
 		tournament: TournamentDetail;
-		standings: StandingsResponse;
 		bracket: BracketResponse;
 		matches: TournamentMatch[];
+		slots: SlotMaps;
 	} = $props();
-
-	// Leaders shown in the standings inset. Three, not the top five: the insets
-	// are sized to leave the lower half of the tile as picture, and the podium is
-	// the part of a standings a glance is actually after.
-	const STANDINGS_ROWS = 3;
-
-	const href = $derived(
-		resolve("/tournaments/[slug]", { slug: tournament.slug }),
-	);
-
-	// From the championship on, the ranking is the bracket's: the Swiss one stops
-	// changing at the transition. combined_qualifier_ranking is present once the
-	// tournament is past setup; during setup there is no ranking to show and the
-	// inset says so.
-	const inChampionship = $derived(
-		tournament.status === "championship" || tournament.status === "complete",
-	);
-	const leaders = $derived(
-		(inChampionship
-			? rankChampionship(bracket)
-			: (standings.combined_qualifier_ranking ?? [])
-		).slice(0, STANDINGS_ROWS),
-	);
-
-	// The standings list the Swiss slots only. A pending championship match's
-	// sides are championship slots, which only the bracket names.
-	const slots = $derived(buildSlotMaps(standings, bracket));
 </script>
 
-<!-- eslint-disable svelte/no-navigation-without-resolve -- href is a resolve() result; not traceable through the local var -->
-<a {href} class="group block h-full">
-	<!-- `isolate` plus `-z-10` on the art is what lets the still sit behind the
-	     panel's own heading as well as the insets: negative-z children paint
-	     above the section's background but below its in-flow content, and the
-	     isolation keeps them from escaping behind the page. The scrim, not the
-	     art, is what guarantees contrast — every cut of the still is re-lit
-	     differently and the text can't depend on which one is in place. -->
-	<Panel
-		title={tournament.name}
-		class="relative isolate flex h-full flex-col overflow-hidden"
+<!-- The picture fills the band, as the map does in the latest save's band beside
+     it (FeaturedGameBand), and the whole band opens the tournament. The picture
+     is cropped from the bottom, because its peaks are at the top.
+
+     The inner box sets the height: in proportion to the width up to 24rem, and
+     more when the matches need it, such as on a phone. The section can stretch
+     past it to match its neighbour. -->
+<section
+	class="relative flex flex-col justify-center overflow-hidden rounded-lg bg-surface transition duration-150 hover:shadow-lg"
+>
+	<img
+		src="/tournament-clouds.webp"
+		alt=""
+		width="1684"
+		height="1014"
+		class="absolute inset-0 h-full w-full object-cover object-top"
+	/>
+	<a
+		href={resolve("/tournaments/[slug]", { slug: tournament.slug })}
+		class="absolute inset-0 z-10 rounded-lg"
+		aria-label={tournament.name}
+	></a>
+	<!-- Equal rows above and below the matches put them in the middle of the
+	     picture, with the name in the top one. -->
+	<div
+		class="relative grid aspect-[1280/485] max-h-96 w-full grow grid-cols-1 grid-rows-[1fr_auto_1fr] gap-y-3 px-5 py-4"
 	>
-		<img
-			src="/tournament-hero.webp"
-			alt=""
-			width="654"
-			height="345"
-			class="absolute inset-0 -z-10 h-full w-full object-cover"
-		/>
-		<div
-			class="absolute inset-0 -z-10 bg-black/70 transition-colors group-hover:bg-black/60"
-		></div>
-
-		<!-- The insets take PanelInset's `overArt` variant, for the reason that
-		     prop gives. The grid is deliberately not stretched to the panel: the
-		     tile keeps the season boards' height, `mt-auto` drops the insets to
-		     its foot, and what they leave over is the art.
-
-		     Both boxes are a FIXED height rather than content-height, which is what
-		     stops the tile reshaping itself under the reader. Upcoming's row count
-		     is a function of the clock — the SSR paint splits live from upcoming
-		     against a `now` captured when the Worker isolate loaded now.svelte.ts,
-		     hydration re-splits against the browser's, and the 30s tick moves a
-		     sitting across the boundary after that — so a content-sized box grew
-		     and shrank on its own. 102px is two Upcoming rows exactly: `p-2` (16)
-		     + the label (15 + `mb-1`) + two two-line rows (31.5 each) + their
-		     `gap-1`. Standings' three rows sit inside the same box with room over,
-		     and `overflow-hidden` is the partner to the fixed height — nothing can
-		     spill past it if a time string wraps at the narrowest column. -->
-		<div class="mt-auto grid gap-2 sm:grid-cols-2">
-			<PanelInset label="Standings" overArt class="h-[102px] overflow-hidden">
-				<TournamentStandingsInset rows={leaders} />
-			</PanelInset>
-			<PanelInset label="Upcoming" overArt class="h-[102px] overflow-hidden">
-				<TournamentUpcomingInset {matches} {slots} />
-			</PanelInset>
+		<PanelInset overArt class="w-fit self-start">
+			<h2 class="text-[11px] font-bold uppercase tracking-wide text-tan">
+				{tournament.name}
+			</h2>
+		</PanelInset>
+		<div class="mx-auto w-full max-w-md">
+			<TournamentUpcomingInset {matches} {bracket} {slots} />
 		</div>
-	</Panel>
-</a>
-<!-- eslint-enable svelte/no-navigation-without-resolve -->
+	</div>
+</section>

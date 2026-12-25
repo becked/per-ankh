@@ -1067,7 +1067,7 @@ async function loadPlaylistUploaders(
 
 // --- Cross-tournament home feed -------------------------------------------
 //
-// The home page's video strip is one merged list: the creator feed
+// The home page's Videos and articles panel merges the creator feed
 // (GET /v1/creator-videos — the newest uploads across every user's linked
 // channels) interleaved with this one, the newest uploads across every
 // tournament's admin-set playlist. Each endpoint owns its own half; the page
@@ -1080,10 +1080,10 @@ async function loadPlaylistUploaders(
 // request costs one D1 read plus a handful of mostly-warm KV reads, never a live
 // YouTube fetch per playlist.
 
-// Display cap — the home strip's twelve cards, matching the creator feed's
-// MAX_CREATOR_FEED_VIDEOS. Capping each source at the strip size is enough: the
-// newest twelve of the two merged are always among each source's own newest
-// twelve. Move this with the other two caps or the strip starves.
+// Display cap, matching the creator feed's MAX_CREATOR_FEED_VIDEOS. The home
+// panel shows FEED_ROWS of the merged list (src/lib/home/feed.ts), and the newest
+// of the merged list are always among each source's own newest, so each cap has
+// to be at least that many.
 const MAX_TOURNAMENT_FEED_VIDEOS = 12;
 
 // Merge per-playlist lists into the home feed: newest-first across every

@@ -15,8 +15,8 @@
 //
 // Each corpus carries two payloads built in one pass and cached under two keys
 // (stats/cache.ts). The records are their own endpoint because they are
-// ~60-70 KB gzipped on a 154 KB bundle and only the Records tab reads them, so
-// a surface pays for them when that tab opens rather than on every load.
+// ~60-70 KB gzipped on a 154 KB bundle, so a surface pays for them when its
+// Records tab opens rather than on every load.
 
 import { CURRENT_PARSER_VERSION } from "../schemas/game";
 import { sessionFromRequest } from "../session";
@@ -844,7 +844,8 @@ export async function handlePlayerLeaderboard(
 // ─── GET /v1/home-summary — the home page's stats panels ─────────────
 //
 // A small public projection of the precomputed global `duel` bundle: the three
-// fields the home page's stats panels draw.
+// fields the home page's stats panels draw, and the top row of each T60 record
+// board.
 //
 // Its own endpoint rather than an anonymous door onto /v1/stats. The session
 // gate above is not about what the bytes contain — it is about who may spend a
@@ -871,17 +872,46 @@ export const HOME_ARCHETYPE_MIN_GAMES = 50;
 // The wire shape: the bundle's own three fields and nothing beside them. Not
 // even meta — the corpus size and the parser version are things the full
 // bundle carries for a consumer that branches on them, and no home panel does.
-//
-// The envelope below is what makes the set atomic. One KV entry answers for
-// all three, so they are present together or not at all, and a single nullable
-// `summary` makes any other combination unrepresentable.
 export type HomeStatsSummary = Pick<
 	ChartBundleCore,
 	"nationWinRate" | "capitalFamilyWinRate" | "startingArchetypeWinRate"
 >;
 
+// The envelope is what makes the summary's fields atomic. One KV entry answers
+// for all of them, so they are present together or not at all, and a single
+// nullable `summary` makes any other combination unrepresentable.
+//
+// `records` is a second KV entry, so it is null on its own terms.
 export interface HomeSummaryResponse {
 	summary: HomeStatsSummary | null;
+	records: HomeRecord[] | null;
+}
+
+// The seat holding a series' per-turn record at T60. `name` is the handle the
+// save records.
+export interface HomeRecord {
+	series: string;
+	game_id: string;
+	value: number;
+	nation: string | null;
+	name: string | null;
+}
+
+export function homeRecordsFrom(bundle: RecordsBundle): HomeRecord[] {
+	return Object.entries(bundle.records).flatMap(([series, boards]) => {
+		const top = boards.t60?.[0];
+		if (!top || series.endsWith(":cum")) return [];
+		const seat = bundle.recordGames[top.game_id]?.seats[top.player_index];
+		return [
+			{
+				series,
+				game_id: top.game_id,
+				value: top.value,
+				nation: seat?.nation ?? null,
+				name: seat?.name ?? null,
+			},
+		];
+	});
 }
 
 // Each field ships whole apart from the archetype floor. The row caps the
@@ -951,14 +981,14 @@ export interface HomeSummaryEnv extends StatsCacheEnv, EventsEnv {
 	HOME_SUMMARY_VIEW_PER_HOUR?: string;
 }
 
-// GET /v1/home-summary — the three bundle fields the home page's stats panels
-// draw, over the unfaceted `duel` slice (the /stats default, and ~94% of the
+// GET /v1/home-summary — the three bundle fields and the T60 records the home
+// page's stats panels draw, over the unfaceted `duel` slice (the /stats default, and ~94% of the
 // corpus).
 //
 // Three ways to answer, and only the first two exist here — /v1/stats' step 3,
 // computing the bundle in the request, is the one this endpoint refuses:
 //
-//   1. The current entry. The steady state, and a single KV read. The nightly
+//   1. The current entry. The steady state, and one KV read per payload. The nightly
 //      precompute writes one per slice and the hourly warm (STATS_WARM_CRON)
 //      rebuilds the four unfaceted bundles a version bump orphaned — and this
 //      reads the same entry the signed-in /stats default view does, so it is
@@ -968,7 +998,7 @@ export interface HomeSummaryEnv extends StatsCacheEnv, EventsEnv {
 //      that fixes it runs at :37 — so without this, home loses its whole stats
 //      region for up to an hour while /v1/stats, which does reach across, keeps
 //      serving. Same asymmetry the two pages had no reason to have.
-//   3. Absent both, `{ summary: null }` and the page drops the stats region
+//   3. Absent both, `summary: null` and the page drops the stats region
 //      rather than rendering three empty boxes.
 //
 // Unlike /v1/stats, nothing is kicked off behind the stale answer: rebuilding
@@ -1011,12 +1041,17 @@ export async function handleHomeSummary(
 		period: DEFAULT_GLOBAL_PERIOD,
 		parser_version: CURRENT_PARSER_VERSION,
 	};
-	const bundle =
-		(await getCached<ChartBundleCore>(env, cacheKey)) ??
-		(await getStaleGlobalCached<ChartBundleCore>(env, cacheKey));
+	const read = async <T>(payload: StatsPayload): Promise<T | null> =>
+		(await getCached<T>(env, cacheKey, payload)) ??
+		(await getStaleGlobalCached<T>(env, cacheKey, payload));
+	const [bundle, records] = await Promise.all([
+		read<ChartBundleCore>("bundle"),
+		read<RecordsBundle>("records"),
+	]);
 
 	const body: HomeSummaryResponse = {
 		summary: bundle ? homeSummaryFrom(bundle) : null,
+		records: records ? homeRecordsFrom(records) : null,
 	};
 	return new Response(JSON.stringify(body), {
 		status: 200,

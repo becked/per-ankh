@@ -1,20 +1,23 @@
-// The home stats panel's three lists, cut from the trimmed /v1/home-summary
+// The home stats panel's lists, cut from the trimmed /v1/home-summary
 // payload (the unfaceted `duel` slice — the /stats default, and the great
 // majority of the corpus).
 //
 // Rows, not bars. /stats draws these categories as horizontal bars; here each
-// list is the width of the season standings panel above it, where a bar's
-// label gutter alone would take most of that. So each builder returns rows for
-// StatListInset, and because a list has nowhere to hover, both numbers a bar
-// splits between its length and its tooltip are in the row itself.
+// list is a narrow column, where a bar's label gutter alone would take most of
+// the width. So each builder returns rows, and because a list has nowhere to
+// hover, both numbers a bar splits between its length and its tooltip are in
+// the row itself. The records have one number each.
 
-import type { HomeStatsSummary } from "$lib/api-cloud";
+import type { HomeRecord, HomeStatsSummary } from "$lib/api-cloud";
 import { familyCrestKey, type SpriteCategory } from "$lib/game-detail/helpers";
 import { fmtClass, fmtNation } from "$lib/stats/charts/helpers";
+import { YIELD_SERIES } from "$lib/stats/charts/yields";
 import {
 	archetypeSpriteKey,
 	formatArchetype,
 	formatPercent,
+	formatRecordValue,
+	seatLabel,
 } from "$lib/utils/formatting";
 
 // One row of a home stats list.
@@ -42,10 +45,10 @@ const HOME_STAT_ROWS = 7;
 // that a high-rate thin-sample category doesn't reach the home page; /stats is
 // where the whole distribution lives.
 //
-// It is also what every list puts in its headline column, so the three read
-// as one board: the games count is the bold number the list is ordered by, and
-// the percentage beside it — a share of the slice for nations, a win rate for
-// the other two — is the dim one. A list whose bold column was a rate would be
+// It is also what these lists put in their headline column, so they read as
+// one board: the games count is the bright number the list is ordered by, and
+// the percentage beside it — a share of the slice for nations, a win rate
+// otherwise — is the dim one. A list whose bright column was a rate would be
 // a numbered list counting down by something the reader can't see.
 function topByGames<R extends { games: number }>(rows: readonly R[]): R[] {
 	return [...rows].sort((a, b) => b.games - a.games).slice(0, HOME_STAT_ROWS);
@@ -105,4 +108,35 @@ export function homeArchetypeRows(summary: HomeStatsSummary): StatListRow[] {
 		value: `${r.games}`,
 		sub: formatPercent(r.rate),
 	}));
+}
+
+// --- Records at T60 -------------------------------------------------
+// One row per yield, in the Records tab's order, up to HOME_STAT_ROWS.
+export interface RecordRow {
+	key: string;
+	label: string;
+	yieldIcon: string;
+	gameId: string;
+	nation: string | null;
+	holder: string;
+	value: string;
+}
+
+export function homeRecordRows(records: readonly HomeRecord[]): RecordRow[] {
+	return YIELD_SERIES.flatMap(({ key, label, zType }) => {
+		const record = records.find((r) => r.series === key);
+		// A series that isn't a yield has no icon in the game.
+		if (!record || zType === null) return [];
+		return [
+			{
+				key,
+				label,
+				yieldIcon: zType,
+				gameId: record.game_id,
+				nation: record.nation,
+				holder: seatLabel({ player_name: record.name, nation: record.nation }),
+				value: formatRecordValue(record.value),
+			},
+		];
+	}).slice(0, HOME_STAT_ROWS);
 }

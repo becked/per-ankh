@@ -108,7 +108,7 @@ A var can be overridden with `wrangler secret put` without a redeploy, until the
 | `uploader_change` | 20 / hr per user, counting changes that are applied | constant `PER_USER_UPLOADER_CHANGE_PER_HOUR` | `PATCH /v1/games/:id` with `uploader_player_index` |
 | `download` | 50 / hr per user, 100 / hr per IP | constants `PER_USER_DOWNLOADS_PER_HOUR`, `PER_IP_DOWNLOADS_PER_HOUR` | `GET /v1/games/:id/download`, `GET /v1/challenges/:number/map` |
 | `anon_read` | 200 reads / hr per IP | constant `ANON_READS_PER_HOUR` | `GET /v1/games/:id` (non-owner), `GET /v1/games/public-recent`, `GET /v1/games/browse` (signed out) |
-| `game_list_view` | 300 reads / hr per user | constant `GAME_LIST_VIEW_PER_USER_PER_HOUR` | `GET /v1/games/browse` (signed in) |
+| `game_list_view` | 300 reads / hr per user | constant `GAME_LIST_VIEW_PER_USER_PER_HOUR` | `GET /v1/games/browse` (signed in), `GET /v1/users/me/latest-public-game` |
 | `og_card_view` | 600 reads / hr per IP | var `OG_CARD_VIEW_PER_HOUR` | `GET /v1/games/:id/card.png`, `GET /v1/articles/:id/card.png` |
 | `map_picture_view` | 600 reads / hr per IP | var `MAP_PICTURE_VIEW_PER_HOUR` | `GET /v1/games/:id/map.png` |
 | `momentum_summary_view` | 600 reads / hr per IP | var `MOMENTUM_SUMMARY_VIEW_PER_HOUR` | `GET /v1/games/:id/momentum-summary` |
@@ -501,10 +501,10 @@ Start a draft with an empty working copy.
 - **Errors:** `401 UNAUTHORIZED`, `409 ARTICLE_DRAFT_LIMIT` (10 unpublished drafts), `400 INVALID_BODY` / `INVALID_JSON`, `415 UNSUPPORTED_MEDIA_TYPE`.
 
 ### `GET /v1/articles`
-The home page's articles panel.
+The articles in the home page's Videos and articles panel.
 
 - **Auth:** None, and no session is read.
-- **Response 200:** `{ articles: [{ article_id, slug, title, excerpt, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }`, at most 6. `excerpt` is the first ~180 characters of the published text, without the title, top-level headings, tables or link URLs, cut at a word. On a D1 failure the response is `200` with an empty list and `Cache-Control: private, no-store`.
+- **Response 200:** `{ articles: [{ article_id, slug, title, image_url: string|null, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }`, at most 8. `image_url` is the address of the first image in the published document that belongs to the article, as stored (up to 1600 px), or null when there is none. On a D1 failure the response is `200` with an empty list and `Cache-Control: private, no-store`.
 - **Notes:** Featured articles first, newest star first, then the rest by **first** publish, newest first. Republishing an article does not change its place. No rate limit applies.
 
 ### `GET /v1/articles/by-slug/:slug`
@@ -532,7 +532,7 @@ One author's published articles, newest first publish first. Drafts are listed o
 
 - **Auth:** None, and no session is read.
 - **Path:** `user_id` (21-char).
-- **Response 200:** `{ articles: [{ article_id, slug, title, excerpt, first_published_at }] }` — the published slot's title, and `excerpt` as on [`GET /v1/articles`](#get-v1articles).
+- **Response 200:** `{ articles: [{ article_id, slug, title, excerpt, first_published_at }] }` — `title` is the published slot's. `excerpt` is the first ~180 characters of the published text, without the title, top-level headings, tables or link URLs, cut at a word.
 - **Notes:** Every published article is listed, with no page size. An unknown `user_id` answers `200` with an empty list. No rate limit applies.
 
 ### `GET /v1/articles/:id`
@@ -759,10 +759,10 @@ The record boards over the same selection.
 
 ### `GET /v1/home-summary`
 
-The bundle fields the home page's stats panels draw, over the unfaceted `duel` slice — a trimmed, public projection of the entry [`GET /v1/stats`](#get-v1stats) serves signed-in visitors by default.
+The bundle fields and T60 records the home page's stats panels draw, over the unfaceted `duel` slice — a trimmed, public projection of the entries [`GET /v1/stats`](#get-v1stats) and `GET /v1/stats/records` serve signed-in visitors by default.
 
 - **Auth:** Public.
-- **Response 200:** `{ summary: HomeStatsSummary | null }`. `summary` carries `nationWinRate`, `capitalFamilyWinRate` and `startingArchetypeWinRate`, and nothing else. The three are present together, or `summary` is `null`. It is `null` when no cached entry exists; this endpoint never builds one. Each field is the bundle's field whole, except that `startingArchetypeWinRate` keeps only rows of at least 50 games (`HOME_ARCHETYPE_MIN_GAMES`).
+- **Response 200:** `{ summary: HomeStatsSummary | null, records: HomeRecord[] | null }`. `records` has the top row of each per-turn series' T60 board: `series`, `game_id`, `value`, and the holder's `nation` and `name` (the handle the save records). It comes from its own cached entry, and is `null` when that entry doesn't exist. `summary` carries `nationWinRate`, `capitalFamilyWinRate` and `startingArchetypeWinRate`, and nothing else. The three are present together, or `summary` is `null`. It is `null` when no cached entry exists; this endpoint never builds one. Each field is the bundle's field whole, except that `startingArchetypeWinRate` keeps only rows of at least 50 games (`HOME_ARCHETYPE_MIN_GAMES`).
 - **Errors:** `429 RATE_LIMIT_HOME_SUMMARY` (`home_summary_view`, 600 reads / hr per IP).
 
 ---
@@ -882,9 +882,16 @@ Accept the current rules text for screenshots and articles. `POST /v1/games/:id/
 The signed-in author's articles, drafts and published, most recently edited first.
 
 - **Auth:** Session.
-- **Response 200:** `{ articles: [{ article_id, slug, title, rev, updated_at, published: { title, published_at, first_published_at } | null, has_unpublished_changes, excerpt }] }` — `title` and `rev` are the working copy's; `published` is null for a draft. `excerpt` is built as on [`GET /v1/articles`](#get-v1articles), from the published copy for a published article and from the working copy for a draft.
+- **Response 200:** `{ articles: [{ article_id, slug, title, rev, updated_at, published: { title, published_at, first_published_at } | null, has_unpublished_changes, excerpt }] }` — `title` and `rev` are the working copy's; `published` is null for a draft. `excerpt` is built as on [`GET /v1/users/:user_id/articles`](#get-v1usersuser_idarticles), from the published copy for a published article and from the working copy for a draft.
 - **Errors:** `401 UNAUTHORIZED`.
 - **Notes:** A taken-down article is not listed. Every other article is listed, with no page size.
+
+### `GET /v1/users/me/latest-public-game`
+The caller's newest public game, such as the one the home page's Your latest save shows.
+
+- **Auth:** Session.
+- **Response 200:** `{ latest: { game: PublicRecentGame, map_version } | null }`. `game` is the `GET /v1/games/public-recent` card shape. `map_version` is the game's `updated_at`, the `v` of [`GET /v1/games/:id/map.png`](#get-v1gamesidmappng). Challenge runs are left out, and the order is that of [`GET /v1/games/public-recent`](#get-v1gamespublic-recent). `latest` is null for a caller with no such game.
+- **Errors:** `401 UNAUTHORIZED`, `429 RATE_LIMIT_GAME_LIST` (`game_list_view`, 300 reads / hr per user, shared with [`GET /v1/games/browse`](#get-v1gamesbrowse)).
 
 _(Account settings live at [`POST /v1/auth/settings`](#post-v1authsettings).)_
 

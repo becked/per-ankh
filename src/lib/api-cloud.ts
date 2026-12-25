@@ -91,7 +91,7 @@ export interface RecentVideo {
 
 // A video plus the creator whose linked channel published it, so a surface can
 // attribute the upload and link to the uploader's profile. What both
-// channel-backed feeds return: the cross-creator home strip
+// channel-backed feeds return: the cross-creator home feed
 // (GET /v1/creator-videos) and one profile's uploads
 // (GET /v1/users/:id/videos), which carries it even though that tab renders
 // the credit suppressed.
@@ -494,8 +494,8 @@ const PLAYERS_SHAPE_VERSION = Math.max(
 	...Object.keys(PLAYERS_SHAPE_CHANGELOG).map(Number),
 );
 
-// Wire shape for GET /v1/home-summary — the three bundle fields the home page's
-// stats panels draw, and nothing beside them. A projection of ChartBundleCore
+// The `summary` of GET /v1/home-summary — the bundle fields the home page's
+// stats lists draw, and nothing beside them. A projection of ChartBundleCore
 // rather than a shape of its own, so a field can't drift from the bundle it is
 // cut out of.
 //
@@ -512,8 +512,21 @@ export type HomeStatsSummary = Pick<
 // answers for all of them, so they are present together or not at all, and the
 // envelope makes any other combination unrepresentable. `summary` is null on a
 // cache miss — the home page drops the whole stats region then.
+//
+// `records` comes from a second KV entry, so it is null on its own terms.
 export interface HomeSummaryResponse {
 	summary: HomeStatsSummary | null;
+	records: HomeRecord[] | null;
+}
+
+// The seat holding a series' per-turn record at T60. `series` is a
+// YIELD_SERIES key, and `name` is the handle the save records.
+export interface HomeRecord {
+	series: string;
+	game_id: string;
+	value: number;
+	nation: string | null;
+	name: string | null;
 }
 
 // Wire shape for GET /v1/games/public-recent — the marketing home's
@@ -619,6 +632,16 @@ export interface TournamentLatestGame {
 
 export interface TournamentLatestGameResponse {
 	latest: TournamentLatestGame | null;
+}
+
+// Wire shape for GET /v1/users/me/latest-public-game: the viewer's newest
+// public game, challenge runs left out. `latest` is null when they have none.
+export interface MyLatestPublicGameResponse {
+	latest: {
+		game: PublicRecentGame;
+		// The game's `updated_at`, for gameMapPictureUrl.
+		map_version: string;
+	} | null;
 }
 
 // Worker response for POST /v1/games. First-time uploads get 201 with the
@@ -872,12 +895,14 @@ export interface ProfileArticle {
 	first_published_at: string;
 }
 
-// One card of the home page's articles panel.
+// One article of the home page's Videos and articles panel.
 export interface HomeArticle {
 	article_id: string;
 	slug: string;
 	title: string;
-	excerpt: string;
+	// The first image in the published document, as stored. Null when it has
+	// none.
+	image_url: string | null;
 	first_published_at: string;
 	featured: boolean;
 	author: ArticleAuthor;
@@ -1487,8 +1512,8 @@ export const cloudApi = {
 	},
 
 	// Cross-creator home feed: newest uploads across all users' linked channels,
-	// merged newest-first. Public read; feeds the home page's "Latest from
-	// creators" strip.
+	// merged newest-first. Public read; feeds the home page's Videos
+	// and articles panel.
 	getCreatorVideos: async (opts?: CallOpts): Promise<CreatorVideo[]> => {
 		const res = await request("/creator-videos", opts);
 		return (await (res.json() as Promise<{ videos: CreatorVideo[] }>)).videos;
@@ -1496,7 +1521,7 @@ export const cloudApi = {
 
 	// Cross-tournament home feed: newest uploads across every visible
 	// tournament's admin-set playlist, merged newest-first. Public read; the home
-	// load interleaves these with the creator feed into one strip. Same
+	// load merges these with the creator feed into one list. Same
 	// three-way-attributed entries as a tournament's own Videos tab.
 	getTournamentVideos: async (opts?: CallOpts): Promise<TournamentVideo[]> => {
 		const res = await request("/tournament-videos", opts);
@@ -1506,7 +1531,7 @@ export const cloudApi = {
 
 	// The site-admin featured set, newest video first. Public read — the curation
 	// is admin-only, the result isn't; the home page puts the set at the front of
-	// its video strip.
+	// its Videos and articles panel.
 	getFeaturedVideos: async (opts?: CallOpts): Promise<FeaturedVideo[]> => {
 		const res = await request("/featured-videos", opts);
 		return (await (res.json() as Promise<{ videos: FeaturedVideo[] }>)).videos;
@@ -2304,7 +2329,7 @@ export const cloudApi = {
 	//
 	// Its own endpoint because /v1/stats is session-gated on who may spend a
 	// whole-corpus aggregation and home is anonymous; this one can only read the
-	// precomputed entry, and answers `{ summary: null }` when there isn't one.
+	// precomputed entry, and answers null when there isn't one.
 	// Each field arrives whole (bar the server's archetype floor) — the top-7
 	// row caps the panels draw are applied client-side, in $lib/home/home-stats.
 	getHomeSummary: async (opts?: CallOpts): Promise<HomeSummaryResponse> => {
@@ -2344,6 +2369,14 @@ export const cloudApi = {
 			signal: opts.signal,
 		});
 		return res.json() as Promise<GamesBrowseResponse>;
+	},
+
+	// The signed-in viewer's newest public game.
+	getMyLatestPublicGame: async (
+		opts?: CallOpts,
+	): Promise<MyLatestPublicGameResponse> => {
+		const res = await request("/users/me/latest-public-game", opts);
+		return res.json() as Promise<MyLatestPublicGameResponse>;
 	},
 
 	// Public site-wide leaderboard of games PLAYED per user, by category —

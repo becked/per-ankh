@@ -25,7 +25,7 @@ metadata:
 ./per-ankh admin user <user_id>              # Detail (games, collections, online_ids)
 ./per-ankh admin add-channel <user_id> <url|@handle>   # Link a creator's YouTube channel to a user (resolves + upserts)
 ./per-ankh admin remove-channel <user_id> <platform>  # Unlink a user's channel
-./per-ankh admin list-channels [--limit N]            # All linked creator channels (roster for the home strip)
+./per-ankh admin list-channels [--limit N]            # All linked creator channels (roster for home's Videos and articles panel)
 ./per-ankh admin games [--limit N] [--user U]
 ./per-ankh admin events [--type T] [--user U]
 ./per-ankh admin online-ids check            # Flag links that credit seats to the wrong account

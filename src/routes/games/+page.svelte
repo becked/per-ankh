@@ -9,6 +9,7 @@
 	import RecentSaveCard from "$lib/RecentSaveCard.svelte";
 	import SearchInput from "$lib/SearchInput.svelte";
 	import FeaturedGameBand from "$lib/games/FeaturedGameBand.svelte";
+	import { matchBand } from "$lib/games/featured-band";
 	import PageLayout from "$lib/ui/PageLayout.svelte";
 	import Panel from "$lib/ui/Panel.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
@@ -74,7 +75,13 @@
 	<div bind:this={scroller} class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
 		<PageLayout track="full">
 			{#if data.featured}
-				<FeaturedGameBand latest={data.featured} />
+				<FeaturedGameBand
+					heading="Latest tournament game"
+					{...matchBand(data.featured)}
+					game={data.featured.game}
+					mapVersion={data.featured.map_version}
+					class="mb-4"
+				/>
 			{/if}
 
 			<Panel title="Games">

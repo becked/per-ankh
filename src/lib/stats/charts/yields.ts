@@ -35,9 +35,9 @@ import {
 //
 // `key` is the bundle's series key (a game_player_turn column name), which is
 // a different vocabulary from the game's YIELD_* tokens — this table is where
-// the two meet. Military Power is the one series with no YIELD_* token at all:
-// it is a derived stat, not a yield, so it borrows the combat rating's colour
-// (see src/lib/generated/yield-colors.ts).
+// the two meet. `zType` is that token, and null for a series that isn't one of
+// the game's yields, such as Military Power, which borrows the combat rating's
+// colour (see src/lib/generated/yield-colors.ts).
 //
 // `cumulative` says what this series' cumulative column means, and is the one
 // place that fact lives: the Records card reads its badge from here, and the
@@ -54,6 +54,7 @@ import {
 export const YIELD_SERIES = [
 	{
 		key: "science_per_turn",
+		zType: "YIELD_SCIENCE",
 		label: "Science",
 		color: YIELD_COLORS.YIELD_SCIENCE,
 		cumulative: "produced",
@@ -66,96 +67,112 @@ export const YIELD_SERIES = [
 	// the save reports, so it is lifetime output and never a stockpile.
 	{
 		key: "gdp_per_turn",
+		zType: null,
 		label: "GDP",
 		color: GDP_COLOR,
 		cumulative: "produced",
 	},
 	{
 		key: "money_per_turn",
+		zType: "YIELD_MONEY",
 		label: "Money",
 		color: YIELD_COLORS.YIELD_MONEY,
 		cumulative: "held",
 	},
 	{
 		key: "training_per_turn",
+		zType: "YIELD_TRAINING",
 		label: "Training",
 		color: YIELD_COLORS.YIELD_TRAINING,
 		cumulative: "held",
 	},
 	{
 		key: "civics_per_turn",
+		zType: "YIELD_CIVICS",
 		label: "Civics",
 		color: YIELD_COLORS.YIELD_CIVICS,
 		cumulative: "held",
 	},
 	{
 		key: "culture_per_turn",
+		zType: "YIELD_CULTURE",
 		label: "Culture",
 		color: YIELD_COLORS.YIELD_CULTURE,
 		cumulative: "produced",
 	},
 	{
 		key: "orders_per_turn",
+		zType: "YIELD_ORDERS",
 		label: "Orders",
 		color: YIELD_COLORS.YIELD_ORDERS,
 		cumulative: "produced",
 	},
 	{
 		key: "food_per_turn",
+		zType: "YIELD_FOOD",
 		label: "Food",
 		color: YIELD_COLORS.YIELD_FOOD,
 		cumulative: "held",
 	},
 	{
 		key: "growth_per_turn",
+		zType: "YIELD_GROWTH",
 		label: "Growth",
 		color: YIELD_COLORS.YIELD_GROWTH,
 		cumulative: "produced",
 	},
 	{
 		key: "happiness_per_turn",
+		zType: "YIELD_HAPPINESS",
 		label: "Happiness",
 		color: YIELD_COLORS.YIELD_HAPPINESS,
 		cumulative: "held",
 	},
 	{
 		key: "discontent_per_turn",
+		zType: "YIELD_DISCONTENT",
 		label: "Discontent",
 		color: YIELD_COLORS.YIELD_DISCONTENT,
 		cumulative: "held",
 	},
 	{
 		key: "iron_per_turn",
+		zType: "YIELD_IRON",
 		label: "Iron",
 		color: YIELD_COLORS.YIELD_IRON,
 		cumulative: "held",
 	},
 	{
 		key: "stone_per_turn",
+		zType: "YIELD_STONE",
 		label: "Stone",
 		color: YIELD_COLORS.YIELD_STONE,
 		cumulative: "held",
 	},
 	{
 		key: "wood_per_turn",
+		zType: "YIELD_WOOD",
 		label: "Wood",
 		color: YIELD_COLORS.YIELD_WOOD,
 		cumulative: "held",
 	},
 	{
 		key: "maintenance_per_turn",
+		zType: "YIELD_MAINTENANCE",
 		label: "Maintenance",
 		color: YIELD_COLORS.YIELD_MAINTENANCE,
 		cumulative: "held",
 	},
 	{
 		key: "military_power",
+		zType: null,
 		label: "Military Power",
 		color: MILITARY_POWER_COLOR,
 		cumulative: null,
 	},
 	{
 		key: "legitimacy",
+		zType: "YIELD_LEGITIMACY",
 		label: "Legitimacy",
 		color: YIELD_COLORS.YIELD_LEGITIMACY,
 		cumulative: null,

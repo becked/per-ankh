@@ -1,8 +1,7 @@
 <script lang="ts">
 	// This user's featured videos first, then recent uploads merged across their
 	// linked channels (newest first within each half) — rendered as a grid of
-	// discovery-style VideoCards, the same card the home "Latest from creators"
-	// feed uses, so the two surfaces read as one family. The order is the
+	// discovery-style VideoCards. The order is the
 	// Worker's, not this component's: it ships that way from
 	// GET /v1/users/:id/videos, so a signed-out visitor sees the owner's picks
 	// at the top too.
@@ -13,7 +12,7 @@
 	// owner's pin is keyed on. The grid sits in a recessed (sunken) panel so the
 	// raised cards read as a well within the tab. Data comes from the page load.
 	import VideoCard from "$lib/VideoCard.svelte";
-	import { videoKey } from "$lib/featured-videos.svelte";
+	import { videoKey } from "$lib/video-key";
 	import type { CreatorVideo } from "$lib/api-cloud";
 
 	// `isOwner` is this tab's own viewer check, and the only surface that passes

@@ -202,8 +202,7 @@
 >
 	<!--
 		Left: hieroglyph wordmark. Always routes to / — the home page is the
-		public discovery surface (tournament + video hero, recent saves, videos)
-		served to signed-in and signed-out viewers alike. Other links in the
+		front door, served to signed-in and signed-out viewers alike. Other links in the
 		header take a signed-in user to their own profile.
 	-->
 	<Wordmark />

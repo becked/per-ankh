@@ -1,8 +1,7 @@
 <script lang="ts">
 	// The recessed box inside a Panel: the step below the panel's `surface`
 	// that a list or a preview sits in, so a panel reads as a tray with things
-	// on it rather than one flat box. The home page's insets all use this one,
-	// such as the featured tile's Upcoming.
+	// on it rather than one flat box.
 	//
 	// The label is the inset's own heading — `h3`, under the panel's `h2` — and
 	// it is optional: an inset that is its panel's only child is already named
@@ -26,26 +25,18 @@
 		// Optional control at the right end of the heading row — the button that
 		// adds a row to the inset's own list, kept out of the list it adds to.
 		action?: Snippet;
-		// Nearly opaque rather than opaque, for an inset sitting on a tile's
-		// backdrop art: the art is the tile's backdrop, not a texture behind the
-		// inset's rows, and at any less the still's lit half fights the text in
-		// front of it. What shows the picture is the space around the inset, not
-		// what bleeds through it. `"light"` is 80% rather than 90%, for art meant
-		// to show through the inset as well, such as the map picture behind the
-		// featured band on /games. A prop rather than a `bg-` class from the
-		// caller, because two `bg-surface-deep` rules resolve by stylesheet order
-		// and not by the order they are written in the attribute.
-		overArt?: boolean | "light";
+		// For an inset over a picture: 80% opaque, so the picture shows through
+		// it, such as the map behind the band on /games. A prop rather than a
+		// `bg-` class from the caller, because two `bg-surface-deep` rules resolve
+		// by stylesheet order and not by the order they are written in the
+		// attribute.
+		overArt?: boolean;
 		class?: string;
 		children: Snippet;
 	} = $props();
 
 	const background = $derived(
-		overArt === "light"
-			? "bg-surface-deep/80"
-			: overArt
-				? "bg-surface-deep/90"
-				: "bg-surface-deep",
+		overArt ? "bg-surface-deep/80" : "bg-surface-deep",
 	);
 </script>
 

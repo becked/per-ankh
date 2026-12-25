@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { HOME_ARCHETYPE_MIN_GAMES, homeSummaryFrom } from "./handlers";
+import {
+	HOME_ARCHETYPE_MIN_GAMES,
+	homeRecordsFrom,
+	homeSummaryFrom,
+} from "./handlers";
 import type { ChartBundleCore } from "./types";
 
 // A bundle carrying one row in each of the fields home reads, and something in
@@ -201,6 +205,48 @@ describe("the home summary trim", () => {
 		const summary = homeSummaryFrom(b);
 		expect(summary.nationWinRate).toEqual(b.nationWinRate);
 		expect(summary.capitalFamilyWinRate).toEqual(b.capitalFamilyWinRate);
+	});
+});
+
+describe("the home records", () => {
+	it("keeps the top T60 row of each per-turn series, with its holder", () => {
+		const row = (player_index: number, value: number) => ({
+			game_id: "g1",
+			player_index,
+			turn: 60,
+			value,
+		});
+		expect(
+			homeRecordsFrom({
+				records: {
+					science_per_turn: {
+						peak: [row(0, 900)],
+						t60: [row(1, 210), row(0, 180)],
+					},
+					"science_per_turn:cum": { t60: [row(0, 5000)] },
+					// Nobody reached T60 with this one.
+					money_per_turn: { peak: [row(0, 400)], t60: [] },
+				},
+				recordGames: {
+					g1: {
+						turns: 90,
+						seats: {
+							0: { nation: "NATION_ROME", name: "Ann" },
+							1: { nation: "NATION_GREECE", name: "Bo" },
+						},
+					},
+				},
+				recordCounts: { peak: 2, t60: 2 },
+			}),
+		).toEqual([
+			{
+				series: "science_per_turn",
+				game_id: "g1",
+				value: 210,
+				nation: "NATION_GREECE",
+				name: "Bo",
+			},
+		]);
 	});
 });
 

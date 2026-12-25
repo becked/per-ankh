@@ -1,10 +1,10 @@
 <script lang="ts">
-	// The signed-in viewer's own line on the season board, beside the board
-	// itself — read from the same fetch, so the two panels can't disagree.
+	// The signed-in viewer's own line on the season board, beside the board in
+	// SeasonPanel — read from the same fetch, so the two can't disagree.
 	//
 	// Designed around the zero-games state, which is the ordinary one: a season
 	// runs three months, so most signed-in visitors have no games in the one that
-	// just started, and this panel is there to make the first game look close. It
+	// just started, and this is there to make the first game look close. It
 	// never renders as an apology — it leads with the viewer's own name and
 	// title, and shows what the next rung of the cognomen ladder costs and how
 	// far along the bar you already are.
@@ -14,7 +14,6 @@
 	// into src/routes. `+page.ts` does that derivation and hands the results
 	// across as values.
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
-	import Panel from "$lib/ui/Panel.svelte";
 	import { formatDate, formatPercent, plural } from "$lib/utils/formatting";
 
 	let {
@@ -83,7 +82,7 @@
 	]);
 </script>
 
-<Panel title="Your season" class="flex h-full flex-col">
+<div>
 	<div class="rounded-lg bg-surface-raised p-3">
 		<div class="flex items-center gap-3">
 			<div class="min-w-0 flex-1">
@@ -129,17 +128,14 @@
 		</p>
 	</div>
 
-	<!-- The panel is as tall as the season board beside it, and `mt-auto` spends
-	     that slack above the list rather than below it, so the last row sits on
-	     the panel's foot. -->
-	<dl class="mt-auto pt-3">
+	<dl class="mt-3 rounded-lg bg-surface-raised px-3 py-1">
 		{#each rows as row (row.label)}
 			<div
-				class="flex items-center justify-between gap-3 border-t border-border-subtle py-2 first:border-t-0"
+				class="flex items-center justify-between gap-3 border-t border-input py-2 first:border-t-0"
 			>
 				<dt class="text-sm text-tan">{row.label}</dt>
-				<dd class="text-sm font-bold text-bright">{row.value}</dd>
+				<dd class="text-sm text-bright">{row.value}</dd>
 			</div>
 		{/each}
 	</dl>
-</Panel>
+</div>

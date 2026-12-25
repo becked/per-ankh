@@ -151,6 +151,47 @@ describe("GET /v1/home-summary answers", () => {
 		]);
 	});
 
+	it("serves the T60 records from their own entry", async () => {
+		const key = cacheKeyToString(
+			{
+				kind: "global",
+				slice: "duel",
+				nations: [],
+				period: "all",
+				parser_version: CURRENT_PARSER_VERSION,
+			},
+			"records",
+		);
+		await putBundle(
+			key,
+			JSON.stringify({
+				records: {
+					science_per_turn: {
+						t60: [{ game_id: "g1", player_index: 0, turn: 60, value: 210 }],
+					},
+				},
+				recordGames: {
+					g1: {
+						turns: 90,
+						seats: { 0: { nation: "NATION_ROME", name: "Ann" } },
+					},
+				},
+				recordCounts: { t60: 1 },
+			}),
+		);
+		const body = await summary("203.0.113.66");
+		await env.SESSIONS_KV.delete(key);
+		expect(body.records).toEqual([
+			{
+				series: "science_per_turn",
+				game_id: "g1",
+				value: 210,
+				nation: "NATION_ROME",
+				name: "Ann",
+			},
+		]);
+	});
+
 	it("floors the archetype rows server-side", async () => {
 		// The frontend never sees the thin row, which is the point of putting
 		// the floor here rather than in the panel: home can't render an
@@ -190,7 +231,7 @@ describe("GET /v1/home-summary answers", () => {
 		await env.SESSIONS_KV.delete(key);
 
 		const body = await summary("203.0.113.62");
-		expect(body).toEqual({ summary: null });
+		expect(body).toEqual({ summary: null, records: null });
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect(await env.SESSIONS_KV.get(key)).toBeNull();
 	});

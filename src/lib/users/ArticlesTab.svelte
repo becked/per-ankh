@@ -1,5 +1,5 @@
 <script lang="ts">
-	// One user's articles, on the home panel's ArticleCard. A visitor sees the
+	// One user's articles, as ArticleCards. A visitor sees the
 	// published articles, newest first publish first. The owner sees the same
 	// list with "New article" above it, and their drafts, most recently edited
 	// first, in a panel of their own above the published ones. A draft's card

@@ -1,14 +1,10 @@
 <script lang="ts">
 	// One ranked list inside the home stats panel.
 	//
-	// The row is TournamentStandingsInset's — rank, icon, name, number — for the
-	// reason the standings inset uses it: the lists sit three across, and a
-	// horizontal bar would spend its 140px label gutter on most of that width
-	// before the first pixel of plot. A list has nowhere to hover, so the second
-	// number a bar keeps in its tooltip rides in the row beside the first.
-	//
-	// The box around it and its label are PanelInset's, the same box the
-	// featured tile's two previews sit in; this is only the list inside.
+	// Rank, icon, name, number: each list is a narrow column, and a horizontal
+	// bar would spend its 140px label gutter on most of that width before the
+	// first pixel of plot. A list has nowhere to hover, so the second number a bar keeps
+	// in its tooltip rides in the row beside the first.
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import type { StatListRow } from "$lib/home/home-stats";
 
@@ -17,7 +13,7 @@
 	// The icon box is sized here rather than by the sprite, so a row whose art
 	// is missing from the manifest (SpriteIcon renders nothing then) keeps the
 	// same label inset as the rows around it.
-	const ICON_SIZE = 18;
+	const ICON_SIZE = 14;
 </script>
 
 {#if rows.length === 0}
@@ -41,7 +37,7 @@
 						/>
 					{/if}
 				</span>
-				<span class="min-w-0 flex-1 truncate text-tan">{row.label}</span>
+				<span class="-ml-1 min-w-0 flex-1 truncate text-tan">{row.label}</span>
 				<!-- Both numbers ride fixed-width tabular columns rather than sizing
 				     to their own text. Shrink-wrapped, a three-digit count pushed the
 				     percentage beside it a digit further left than a two-digit one
@@ -52,8 +48,7 @@
 					class="w-9 shrink-0 text-right text-xs tabular-nums text-tan opacity-70"
 					>{row.sub}</span
 				>
-				<span
-					class="w-10 shrink-0 text-right font-bold tabular-nums text-bright"
+				<span class="w-10 shrink-0 text-right tabular-nums text-bright"
 					>{row.value}</span
 				>
 			</li>

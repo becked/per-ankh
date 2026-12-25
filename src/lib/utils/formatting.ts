@@ -84,8 +84,9 @@ export function civilizationName(
 }
 
 /**
- * How a human seat is labelled in a player picker: the in-game leader name,
- * falling back to the nation for a save that recorded none.
+ * How a seat is labelled: the player name the save records, falling back to
+ * the nation for a save that recorded none. By truthiness, because a
+ * single-player save records the human seat's name as "", not null.
  *
  * Shared by every surface that labels a seat, such as the upload picker
  * (BulkUploadModal), since they label the same seats of the same save and
@@ -100,7 +101,7 @@ export function civilizationName(
  * placeholder.
  */
 export function seatLabel(seat: {
-	player_name: string;
+	player_name: string | null;
 	nation: string | null;
 }): string {
 	return seat.player_name || nationName(seat.nation);
@@ -1221,4 +1222,11 @@ export function deathReasonLabel(reason: string): string {
 		reason.replace(/^TEXT_(TRAIT_)?/, "").replace(/_(F|M)$/, ""),
 		"",
 	);
+}
+
+/** A record board's value: whole from 1,000 up, one decimal below it. */
+export function formatRecordValue(v: number): string {
+	return Math.abs(v) >= 1000
+		? Math.round(v).toLocaleString("en-US")
+		: (Math.round(v * 10) / 10).toString();
 }
