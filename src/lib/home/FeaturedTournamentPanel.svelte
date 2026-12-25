@@ -29,7 +29,8 @@
 
 <!-- The picture fills the band, as the map does in the latest save's band beside
      it (FeaturedGameBand), and the whole band opens the tournament. The picture
-     is cropped from the bottom, because its peaks are at the top.
+     is cropped from the bottom, which keeps its emblem and "Old World" title in
+     view.
 
      The inner box sets the height: in proportion to the width up to 24rem, and
      more when the matches need it, such as on a phone. The section can stretch
