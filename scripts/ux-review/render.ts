@@ -94,7 +94,10 @@ export function renderReadme({ meta, screens }: Bundle): string {
 					"home feeds empty, so the Videos and articles panel and the " +
 					"Screenshots panel drop. In `Cold start`, Recent games also " +
 					"shows its empty-state copy. The live feed never shows these " +
-					"layouts.\n"
+					"layouts.\n" +
+					"- Viewer states of signed-in home: the `Next match` shot gives the " +
+					"signed-in user a pending match, and the `No games` shot gives " +
+					"them no games, so the upload prompt shows, except on a phone.\n"
 				: ""),
 	);
 	lines.push(

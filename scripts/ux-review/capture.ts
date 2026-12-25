@@ -13,6 +13,7 @@
 
 import type { Page } from "playwright";
 
+import type { TournamentPage } from "../../src/lib/api-cloud";
 import { settle, shootFullLength } from "../lib/page-capture";
 import type {
 	Breakpoint,
@@ -152,30 +153,74 @@ const REDIRECT_ROUTES = [
 // the Recent games panel swaps in its empty-state copy. Live
 // local feeds never produce any of that, so we stub the endpoints backing
 // them.
-const COLD_HOME_FEEDS: Record<string, unknown> = {
+const COLD_HOME_FEEDS: HomeState["stubs"] = {
 	"**/v1/creator-videos*": { videos: [] },
 	"**/v1/tournament-videos*": { videos: [] },
 	"**/v1/featured-videos*": { videos: [] },
 	"**/v1/featured-screenshots*": { screenshots: [] },
 	"**/v1/articles*": { articles: [] },
 };
-const COLD_GAME_FEED: Record<string, unknown> = {
+const COLD_GAME_FEED: HomeState["stubs"] = {
 	"**/v1/games/public-recent*": { games: [] },
 };
 
-// Cold variants of home, in capture order. `stubs` maps a URL glob to the
-// JSON body its route handler answers with.
-interface ColdState {
+// The Worker's answer to a request, changed for the signed-in user.
+type Rewrite = (real: unknown, authUserId: string) => unknown;
+
+// Variants of home, in capture order. `stubs` maps a URL glob to the JSON body
+// its route handler answers with, or to a Rewrite of the real one.
+interface HomeState {
 	key: string;
 	title: string;
-	stubs: Record<string, unknown>;
+	stubs: Record<string, object | Rewrite>;
 }
-const HOME_COLD_STATES: ColdState[] = [
+const HOME_COLD_STATES: HomeState[] = [
 	{ key: "cold-feed", title: "Cold feed", stubs: COLD_HOME_FEEDS },
 	{
 		key: "cold-start",
 		title: "Cold start",
 		stubs: { ...COLD_HOME_FEEDS, ...COLD_GAME_FEED },
+	},
+];
+
+// Gives the signed-in user a seat in one of the tournament's matches and makes
+// that match pending, so home shows their next match whoever they are and
+// however far the tournament has got.
+const seatInPendingMatch: Rewrite = (real, authUserId) => {
+	const page = real as TournamentPage;
+	const twoSided = page.matches.filter((m) => m.slot_b_id !== null);
+	const match = twoSided.find((m) => m.status === "pending") ?? twoSided.at(-1);
+	if (!match) return page;
+	match.status = "pending";
+	match.winner_slot_id = null;
+	match.slot_a_user_id = authUserId;
+	const seats = [
+		...page.standings.divisions.A.standings,
+		...page.standings.divisions.B.standings,
+		...page.bracket.slots,
+	];
+	for (const seat of seats) {
+		if (seat.slot_id === match.slot_a_id) seat.user_id = authUserId;
+		else if (seat.user_id === authUserId) seat.user_id = null;
+	}
+	return page;
+};
+
+// What home shows a signed-in viewer in a state the local user may not be in.
+const HOME_VIEWER_STATES: HomeState[] = [
+	{
+		key: "next-match",
+		title: "Next match",
+		stubs: { "**/v1/tournaments/*/page*": seatInPendingMatch },
+	},
+	{
+		// The upload prompt. A phone doesn't show it.
+		key: "no-games",
+		title: "No games",
+		stubs: {
+			"**/v1/users/me/latest-public-game*": { latest: null },
+			"**/v1/games/browse*": { games: [], total: 0, page_size: 20 },
+		},
 	},
 ];
 
@@ -249,7 +294,7 @@ async function captureSingle(
 	return { ...rec, ...outcome };
 }
 
-// Home, with one or more of its feeds stubbed empty. Yields one record.
+// Home, with one or more of its reads stubbed. Yields one record.
 //
 // SSR is on (src/routes/+layout.ts), so a fresh goto("/") runs +page.ts on the
 // SvelteKit server and its fetches never touch the browser — out of reach of
@@ -257,20 +302,20 @@ async function captureSingle(
 // then click the header wordmark: that client-side navigation re-runs the same
 // load in the browser, where the handlers do apply. Same component off the same
 // data shape, so the render matches what a cold SSR load would produce.
-async function captureHomeCold(
+async function captureHomeState(
 	page: Page,
 	baseUrl: string,
 	pass: Pass,
 	ids: ReviewIds,
-	coldState: ColdState,
+	homeState: HomeState,
 	authState: string,
 ): Promise<CaptureRecord> {
 	const spec = {
 		pass,
 		page: "home" as const,
-		id: `${pass}__home__${coldState.key}`,
-		tab: coldState.title,
-		title: coldState.title,
+		id: `${pass}__home__${homeState.key}`,
+		tab: homeState.title,
+		title: homeState.title,
 		route: "/",
 		state: authState,
 	};
@@ -285,11 +330,18 @@ async function captureHomeCold(
 		// stubs below never apply and the shot is a duplicate of warm home.
 		await settle(page);
 
-		const patterns = Object.keys(coldState.stubs);
+		const patterns = Object.keys(homeState.stubs);
 		for (const pattern of patterns) {
-			const body = coldState.stubs[pattern];
-			await page.route(pattern, (route) =>
-				route.fulfill({
+			const stub = homeState.stubs[pattern];
+			await page.route(pattern, async (route) => {
+				const body =
+					typeof stub === "function"
+						? (stub as Rewrite)(
+								await (await route.fetch()).json(),
+								ids.authUserId,
+							)
+						: stub;
+				await route.fulfill({
 					status: 200,
 					contentType: "application/json",
 					// The client calls the Worker cross-origin with
@@ -303,8 +355,8 @@ async function captureHomeCold(
 						"access-control-allow-credentials": "true",
 					},
 					body: JSON.stringify(body),
-				}),
-			);
+				});
+			});
 		}
 
 		try {
@@ -744,7 +796,14 @@ export async function captureAnon(
 		);
 		for (const coldState of HOME_COLD_STATES) {
 			recs.push(
-				await captureHomeCold(page, baseUrl, "anon", ids, coldState, "visitor"),
+				await captureHomeState(
+					page,
+					baseUrl,
+					"anon",
+					ids,
+					coldState,
+					"visitor",
+				),
 			);
 		}
 	}
@@ -847,14 +906,14 @@ export async function captureAuth(
 				errorHint: "Home failed",
 			}),
 		);
-		for (const coldState of HOME_COLD_STATES) {
+		for (const homeState of [...HOME_COLD_STATES, ...HOME_VIEWER_STATES]) {
 			recs.push(
-				await captureHomeCold(
+				await captureHomeState(
 					page,
 					baseUrl,
 					"auth",
 					ids,
-					coldState,
+					homeState,
 					"signed in",
 				),
 			);
