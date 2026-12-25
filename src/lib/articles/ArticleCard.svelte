@@ -6,8 +6,8 @@
 </script>
 
 <script lang="ts">
-	// One article as a discovery card, shared by the article lists, such as the home
-	// Articles panel (ArticlesPanel), the way VideoCard serves the video feeds.
+	// One article as a discovery card, shared by the article lists, such as a
+	// profile's Articles tab, the way VideoCard serves the video feeds.
 	//
 	// A raised card like RecentSaveCard and VideoCard: an article is an item to
 	// open, like a game or a video. A stretched link opens the article from

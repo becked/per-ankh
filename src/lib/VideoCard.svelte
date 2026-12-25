@@ -1,6 +1,6 @@
 <script lang="ts">
 	// A single video rendered in the discovery-card style of the video feeds,
-	// such as the home creator feed (CreatorVideos). Mirrors RecentSaveCard's
+	// such as a profile's Videos tab. Mirrors RecentSaveCard's
 	// header so videos read as the same visual family as the game cards: an
 	// attribution/date row on top, the title on its own line, then the
 	// thumbnail as the media below. The whole card is a stretched link out to
@@ -16,7 +16,7 @@
 	// The admin star is on every card, because featuring is site-wide. The
 	// owner's pin is not: it promotes a video within its uploader's own Videos
 	// tab, which is the only surface that renders that order, so it takes a
-	// prop — a card on the home strip or a tournament's page is somebody's video
+	// prop — a card on a tournament's page is somebody's video
 	// too, and a pin there would promote it somewhere the viewer isn't looking.
 	import type {
 		CreatorVideo,

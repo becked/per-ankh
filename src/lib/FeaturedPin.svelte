@@ -6,7 +6,7 @@
 	//
 	// A pin rather than FeaturedStar's star, because the two can sit on the same
 	// card — an admin looking at their own profile — and curate different
-	// things: the star the site's home strip, this the owner's own tab. The
+	// things: the star the home page's list, this the owner's own tab. The
 	// button under both is one component; the glyph is what differs.
 	//
 	// Renders nothing unless the signed-in viewer is the video's uploader, so a

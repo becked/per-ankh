@@ -1,14 +1,10 @@
 <script lang="ts">
 	// One ranked list inside the home stats panel.
 	//
-	// The row is TournamentStandingsInset's — rank, icon, name, number — for the
-	// reason the standings inset uses it: the lists sit three across, and a
-	// horizontal bar would spend its 140px label gutter on most of that width
-	// before the first pixel of plot. A list has nowhere to hover, so the second
-	// number a bar keeps in its tooltip rides in the row beside the first.
-	//
-	// The box around it and its label are PanelInset's, the same box the
-	// featured tile's two previews sit in; this is only the list inside.
+	// Rank, icon, name, number: the lists sit three across, and a horizontal bar
+	// would spend its 140px label gutter on most of that width before the first
+	// pixel of plot. A list has nowhere to hover, so the second number a bar keeps
+	// in its tooltip rides in the row beside the first.
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import type { StatListRow } from "$lib/home/home-stats";
 

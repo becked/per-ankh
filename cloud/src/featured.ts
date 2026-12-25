@@ -1,6 +1,6 @@
 // Site-admin "featured videos" — the curated set, stored in D1.
 //
-// Every other video surface (the home creator strip, a profile's Videos tab, a
+// Every other video surface (the home page's Videos and articles panel, a profile's Videos tab, a
 // tournament's playlist) reads live from the platform and caches in KV; nothing
 // is persisted. Featuring can't work that way: a featured video ages out of the
 // source feed, so the row carries a SNAPSHOT of the fields the platform owns
@@ -38,8 +38,7 @@ export interface FeaturedVideosEnv
 	extends SessionEnv, AdminAuthEnv, PublicFeaturedVideosEnv {}
 
 // Display cap on the public feed, matching the two sibling video feeds
-// (MAX_CREATOR_FEED_VIDEOS / MAX_TOURNAMENT_FEED_VIDEOS) and the home page's
-// VIDEO_STRIP_SIZE. The admin list stays uncapped — the Featured tab manages
+// (MAX_CREATOR_FEED_VIDEOS / MAX_TOURNAMENT_FEED_VIDEOS). The admin list stays uncapped — the Featured tab manages
 // the whole set, so it has to see all of it.
 const MAX_FEATURED_FEED_VIDEOS = 12;
 
@@ -177,8 +176,8 @@ export async function handleListFeaturedVideos(
 }
 
 // GET /v1/featured-videos — the public feed, newest video first and capped.
-// The home page puts it at the front of its video strip, ahead of the creator
-// and tournament feeds, so a star promotes a video within that strip.
+// The home page puts it at the front of its Videos and articles panel, so a
+// star promotes a video within that list.
 //
 // Public because it serves nothing new: the profile Videos tabs, the creator
 // strip and the tournament playlists already serve the same videos and the

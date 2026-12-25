@@ -95,11 +95,13 @@ export function tournamentViewPerHour(env: {
 // acceptable is the arithmetic rather than a change of principle — 2400 home
 // loads an hour per IP, more headroom than anon_read's 200 leaves the same
 // page — and naming the exception here is cheaper than leaving the doctrine
-// claiming something untrue.
+// claiming something untrue. A signed-in home load during the championship
+// spends a second slot, on the predictions read.
 //
 // The /games band is a second exception of the same kind. Its latest-game
 // read spends one slot on each load of /games, and every control change
-// there is a load.
+// there is a load. A signed-out home load makes the same read, so it spends
+// two slots in all.
 //
 // 600 is one read per page load, so 600 loads. The view ceiling is 2400 for
 // the same one read per tournament page; see TOURNAMENT_VIEW_PER_HOUR for why

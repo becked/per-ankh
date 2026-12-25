@@ -13,7 +13,7 @@
 	// so a removal here — which flips that same set — drops the row without a
 	// re-fetch, and puts it back if the write fails.
 	import type { FeaturedVideo } from "$lib/api-cloud";
-	import { videoKey } from "$lib/featured-videos.svelte";
+	import { videoKey } from "$lib/video-key";
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import { COARSE_TAP_TARGET, ROW_ACTION_BTN } from "$lib/ui/classes";
 	import { formatDate, platformLabel } from "$lib/utils/formatting";

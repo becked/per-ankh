@@ -23,6 +23,9 @@
 // Cache: `everyone` is the same body for every caller, so it is stored at the
 // edge like home's feed. `yours` and `both` depend on the session and answer
 // `private, no-store`.
+//
+// GET /v1/users/me/latest-public-game is here too: the caller's newest public
+// game, as the same card. It spends the same per-account budget.
 
 import type { EventsEnv, QueryableD1 } from "./d1";
 import {
@@ -60,7 +63,8 @@ export interface GamesBrowseEnv extends SessionEnv, EventsEnv {
 const GAMES_BROWSE_PAGE_SIZE = 20;
 
 // Per-account hourly ceiling on signed-in reads. Every signed-in read spends
-// it, such as a /games page load or a header search. The number is the players
+// it, such as a /games page load or a header search. A signed-in home load
+// spends two: its games list and its latest public game. The number is the players
 // search's (PUBLIC_USER_SEARCH_PER_USER_PER_HOUR), but the two budgets do not
 // run out together: the players search spends nothing below two characters,
 // and page loads spend this one too. Once it is spent, /games answers 429 and
@@ -282,4 +286,41 @@ export async function handleGameBrowse(
 			Vary: "Origin",
 		},
 	});
+}
+
+// GET /v1/users/me/latest-public-game — the signed-in viewer's newest public
+// game, challenge runs left out, in the order of home's feed. `map_version` is
+// the game's `updated_at`, the version its map picture URL carries
+// ($lib/map-picture). `latest` is null for a viewer with no such game.
+//
+// Its own read because the card shape carries neither a game's visibility nor
+// its map version.
+export async function handleMyLatestPublicGame(
+	request: Request,
+	env: GamesBrowseEnv,
+): Promise<Response> {
+	const cors = cloudCorsHeaders(env, request);
+	const session = await sessionFromRequest(env, request);
+	if (!session) {
+		return errorResponse("Unauthorized", 401, cors, "UNAUTHORIZED");
+	}
+	const userId = session.data.user_id;
+	const limited = await spendAccountBudget(env, userId, cors);
+	if (limited) return limited;
+
+	const row = await env.SHARE_DB.prepare(
+		`${publicGameCardSelectSql(["g.updated_at"])}
+		 WHERE g.user_id = ? AND g.is_public = 1 AND ${noChallengeRunsSql("g")}
+		 ORDER BY ${gameListOrderSql("date_desc", { prefix: "g." })}
+		 LIMIT 1`,
+	)
+		.bind(userId)
+		.first<PublicGameCardRow & { updated_at: string }>();
+	if (!row) return jsonResponse({ latest: null }, 200, cors);
+	const [game] = await assemblePublicGameCards(env.SHARE_DB, [row]);
+	return jsonResponse(
+		{ latest: { game, map_version: row.updated_at } },
+		200,
+		cors,
+	);
 }

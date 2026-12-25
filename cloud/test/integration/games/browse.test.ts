@@ -1,4 +1,4 @@
-// GET /v1/games/browse — the games list across uploaders: which games each
+// GET /v1/games/browse and GET /v1/users/me/latest-public-game — the games list across uploaders: which games each
 // list holds, the search rule, the filters, the sort and pages, both budgets
 // and the cache posture.
 //
@@ -103,6 +103,26 @@ function tag(): string {
 	return `t${nanoid(10).replace(/[-_]/g, "x").toLowerCase()}`;
 }
 
+// Makes a game a challenge run.
+async function submitToChallenge(
+	owner: TestUser,
+	gameId: string,
+): Promise<void> {
+	const t = tag();
+	await env.SHARE_DB.prepare(
+		`INSERT INTO challenges (challenge_id, number, title, created_by, closes_at, setup, objectives, criteria, map_r2_key, map_file_hash, map_size_bytes)
+		 VALUES (?, ?, 'Browse fixture', ?, datetime('now', '+30 days'), '{}', '[]', '[]', 'challenges/x/map.zip', 'hash', 1)`,
+	)
+		.bind(`ch_${t}`, Math.floor(Math.random() * 1e9), owner.userId)
+		.run();
+	await env.SHARE_DB.prepare(
+		`INSERT INTO challenge_submissions (submission_id, challenge_id, game_id, user_id, score_turn, verdict)
+		 VALUES (?, ?, ?, ?, 50, '{}')`,
+	)
+		.bind(`sub_${t}`, `ch_${t}`, gameId, owner.userId)
+		.run();
+}
+
 describe("the lists", () => {
 	it("everyone holds public games only, without challenge runs", async () => {
 		const owner = await makeUser();
@@ -110,18 +130,7 @@ describe("the lists", () => {
 		const shown = await seed(owner, { gameName: `${t} a` });
 		await seed(owner, { gameName: `${t} b`, isPublic: false });
 		const run = await seed(owner, { gameName: `${t} c` });
-		await env.SHARE_DB.prepare(
-			`INSERT INTO challenges (challenge_id, number, title, created_by, closes_at, setup, objectives, criteria, map_r2_key, map_file_hash, map_size_bytes)
-			 VALUES (?, ?, 'Browse fixture', ?, datetime('now', '+30 days'), '{}', '[]', '[]', 'challenges/x/map.zip', 'hash', 1)`,
-		)
-			.bind(`ch_${t}`, Math.floor(Math.random() * 1e9), owner.userId)
-			.run();
-		await env.SHARE_DB.prepare(
-			`INSERT INTO challenge_submissions (submission_id, challenge_id, game_id, user_id, score_turn, verdict)
-			 VALUES (?, ?, ?, ?, 50, '{}')`,
-		)
-			.bind(`sub_${t}`, `ch_${t}`, run, owner.userId)
-			.run();
+		await submitToChallenge(owner, run);
 
 		expect(await ids(`q=${t}`)).toEqual([shown]);
 		// The owner's own view of the everyone list is the same list.
@@ -430,5 +439,80 @@ describe("the cache posture", () => {
 		expect((await browse("list=both", user)).headers.get("Cache-Control")).toBe(
 			"private, no-store",
 		);
+	});
+});
+
+describe("GET /v1/users/me/latest-public-game", () => {
+	const PATH = "/v1/users/me/latest-public-game";
+
+	interface LatestBody {
+		latest: { game: { game_id: string }; map_version: string } | null;
+	}
+
+	async function latest(as: TestUser): Promise<LatestBody["latest"]> {
+		return (await expectOk<LatestBody>(await request.get({ path: PATH, as })))
+			.latest;
+	}
+
+	it("refuses a signed-out caller", async () => {
+		await expectErrorCode(await request.get({ path: PATH }), {
+			status: 401,
+			code: "UNAUTHORIZED",
+		});
+	});
+
+	it("is null without a public game", async () => {
+		const user = await makeUser();
+		expect(await latest(user)).toBeNull();
+		await seed(user, { isPublic: false });
+		expect(await latest(user)).toBeNull();
+	});
+
+	it("skips a newer private game, challenge run and another user's game", async () => {
+		const user = await makeUser();
+		const other = await makeUser();
+		await seed(user, { saveDate: "2026-06-01" });
+		const shown = await seed(user, { saveDate: "2026-06-02" });
+		await seed(user, { saveDate: "2026-06-03", isPublic: false });
+		const run = await seed(user, { saveDate: "2026-06-04" });
+		await submitToChallenge(user, run);
+		await seed(other, { saveDate: "2026-06-05" });
+
+		const res = await request.get({ path: PATH, as: user });
+		expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+		const body = await expectOk<LatestBody>(res);
+		const row = await env.SHARE_DB.prepare(
+			"SELECT updated_at FROM games WHERE game_id = ?",
+		)
+			.bind(shown)
+			.first<{ updated_at: string }>();
+		expect(body.latest?.game.game_id).toBe(shown);
+		expect(body.latest?.map_version).toBe(row?.updated_at);
+	});
+
+	it("spends game_list_view", async () => {
+		const user = await makeUser();
+		await latest(user);
+		const spent = async () =>
+			(
+				await env.SHARE_DB.prepare(
+					`SELECT COUNT(*) AS n FROM events WHERE event_type = 'game_list_view' AND user_id = ?`,
+				)
+					.bind(user.userId)
+					.first<{ n: number }>()
+			)?.n ?? 0;
+		// The insert is fire-and-forget, so it may land after the response.
+		await pollUntil(async () => (await spent()) >= 1);
+		expect(await spent()).toBe(1);
+
+		await seedUserEvents(
+			"game_list_view",
+			user.userId,
+			GAME_LIST_VIEW_PER_USER_PER_HOUR,
+		);
+		await expectErrorCode(await request.get({ path: PATH, as: user }), {
+			status: 429,
+			code: "RATE_LIMIT_GAME_LIST",
+		});
 	});
 });

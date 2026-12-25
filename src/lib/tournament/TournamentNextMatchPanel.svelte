@@ -22,6 +22,7 @@
 		pickColumns,
 		toMatchRows,
 	} from "$lib/tournament/matches-table";
+	import { pickNextMatch } from "$lib/tournament/next-match";
 	import type { ScheduleZone } from "$lib/tournament/schedule";
 	import type { Measurable } from "$lib/ui/types";
 
@@ -75,58 +76,17 @@
 		onSubstitute,
 	}: Props = $props();
 
-	// Every slot the viewer occupies, by value-matching their account against the
-	// live slot→user map. `viewer_slot` on the tournament payload can't serve
-	// here: its query is swiss-only, and the championship transition mints a NEW
-	// slot_id per bracket seat, so it never equals a championship match's
-	// slot_a/b_id. buildSlotMaps already unions swiss standings with the bracket
-	// slots, so deriving the set from it covers both phases with no API change.
-	const mySlotIds = $derived(
-		new Set<string>(
-			user === null
-				? []
-				: Object.entries(slotUserIds)
-						.filter(([, userId]) => userId === user.user_id)
-						.map(([slotId]) => slotId),
+	// Deliberately NOT routed through liveAndUpcoming: that resolves through
+	// scheduledParts, which drops every part with no scheduled_at — precisely
+	// the match a player is here to schedule.
+	const nextMatch = $derived(
+		pickNextMatch(
+			[...matches, ...placeholders],
+			slotUserIds,
+			user?.user_id ?? null,
+			matchSortInstant,
 		),
 	);
-
-	// The instant a candidate sorts by: its next sitting, or (for a match already
-	// under way) when it started — the shared rule the tables sort by. Unscheduled
-	// matches have none and sort last, which is where they belong even though
-	// they're the reason this panel exists: a scheduled game comes first.
-	function instantKey(m: TournamentMatch): number {
-		const iso = matchSortInstant(m);
-		return iso ? Date.parse(iso) : Infinity;
-	}
-
-	// Your next match. Deliberately NOT routed through liveAndUpcoming: that
-	// resolves through scheduledParts, which drops every part with no
-	// scheduled_at — precisely the match a player is here to schedule.
-	// Placeholders join the candidates so an advanced player still sees the seat
-	// they're waiting on; ties break on match_number (the catch-up game a
-	// reinstated player can be given alongside their round match).
-	const nextMatch = $derived.by((): TournamentMatch | null => {
-		if (mySlotIds.size === 0) return null;
-		const mine = [...matches, ...placeholders].filter(
-			(m) =>
-				m.status === "pending" &&
-				(mySlotIds.has(m.slot_a_id) ||
-					(m.slot_b_id !== null && mySlotIds.has(m.slot_b_id))),
-		);
-		mine.sort((a, b) => {
-			// Compared rather than subtracted: both keys can be Infinity, and
-			// Infinity - Infinity is NaN, which would make the sort incoherent.
-			const ai = instantKey(a);
-			const bi = instantKey(b);
-			if (ai !== bi) return ai < bi ? -1 : 1;
-			const an = a.match_number ?? Infinity;
-			const bn = b.match_number ?? Infinity;
-			if (an !== bn) return an < bn ? -1 : 1;
-			return 0;
-		});
-		return mine[0] ?? null;
-	});
 
 	const rows = $derived(nextMatch ? toMatchRows([nextMatch]) : []);
 	const columns = pickColumns(["time", "matchup", "broadcast", "actions"]);

@@ -145,7 +145,7 @@ import {
 } from "./tournament/public";
 import type { TournamentPublicEnv } from "./tournament/public";
 import { handleTournamentExport } from "./tournament/export";
-import { handleGameBrowse } from "./games-browse";
+import { handleGameBrowse, handleMyLatestPublicGame } from "./games-browse";
 import {
 	handleCastMatchPart,
 	handleDismissBanner,
@@ -1039,6 +1039,12 @@ const ROUTES: RouteSpec[] = [
 		route: "GET /v1/users/me/articles",
 		handler: (r, e) => handleMyArticles(r, e),
 	},
+	{
+		method: "GET",
+		match: { kind: "path", path: "/v1/users/me/latest-public-game" },
+		route: "GET /v1/users/me/latest-public-game",
+		handler: (r, e) => handleMyLatestPublicGame(r, e),
+	},
 
 	// CSP violation reports — unauthenticated; the browser POSTs here
 	// directly when the page's CSP triggers. See cloud/src/csp.ts.
@@ -1791,8 +1797,8 @@ const ROUTES: RouteSpec[] = [
 		sharedCache: true,
 	},
 	// Cross-creator home feed — newest uploads across all users' linked
-	// channels, merged newest-first for the home page's "Latest from creators"
-	// strip. One pre-assembled KV entry (SWR); passes ctx for background refresh.
+	// channels, merged newest-first for the home page's Videos and
+	// articles panel. One pre-assembled KV entry (SWR); passes ctx for background refresh.
 	{
 		method: "GET",
 		match: { kind: "path", path: "/v1/creator-videos" },

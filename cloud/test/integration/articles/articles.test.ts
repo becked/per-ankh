@@ -1009,6 +1009,43 @@ describe("GET /v1/articles", () => {
 		expect(articles.some((g) => g.title === "Unpublished draft")).toBe(false);
 		expect(articles[0].excerpt).toBe("Settle on the river.");
 	});
+
+	it("carries the first image of the published document, or null", async () => {
+		const user = await author();
+		// A second author: a user can publish one new article a day.
+		const plain = await publishedArticle(await author(), "No pictures");
+		const draft = await createArticle(user, "Pictures");
+		const upload = async (): Promise<string> =>
+			(
+				await expectOk<{ image: { url: string } }>(
+					await uploadArticleImage(user, draft.article_id),
+				)
+			).image.url;
+		const [first, second] = [await upload(), await upload()];
+		const { rev } = await expectOk<{ rev: number }>(
+			await saveArticle(user, draft.article_id, {
+				title: "Pictures",
+				doc: {
+					type: "doc",
+					content: [
+						...paragraphDoc("Settle on the river.").content,
+						{ type: "image", attrs: { src: first } },
+						{ type: "image", attrs: { src: second } },
+					],
+				},
+				rev: draft.rev,
+			}),
+		);
+		await expectOk(await publishArticle(user, draft.article_id, rev));
+
+		const { articles } = await expectOk<{
+			articles: { article_id: string; image_url: string | null }[];
+		}>(await request.get({ path: "/v1/articles" }));
+		const imageOf = (id: string) =>
+			articles.find((g) => g.article_id === id)?.image_url;
+		expect(imageOf(draft.article_id)).toBe(first);
+		expect(imageOf(plain.article_id)).toBeNull();
+	});
 });
 
 describe("GET /v1/users/me/articles", () => {

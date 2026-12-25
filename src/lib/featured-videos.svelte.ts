@@ -1,8 +1,8 @@
 // Which videos are featured, as client state — in two scopes.
 //
 // The site-admin set is one app-wide fact, and the star that toggles it rides
-// on VideoCard — a component unrelated surfaces render, such as the home strip
-// and a profile's Videos tab. Holding the set per-card
+// on lists unrelated surfaces render, such as the home page's Videos and
+// articles panel and a profile's Videos tab. Holding the set per-card
 // would leave the same video starred on one surface and not another after a
 // toggle, and `page.data` can't hold it because an optimistic flip has to be
 // writable and survive until the next load. So it lives here: one reactive set
@@ -29,12 +29,7 @@ import {
 	type TournamentVideo,
 } from "$lib/api-cloud";
 import { toast } from "$lib/ui/toast";
-
-// The identity of a video everywhere it's rendered — the same key the card
-// grids use for their `{#each}` and the Worker's composite primary keys.
-export function videoKey(video: { platform: string; id: string }): string {
-	return `${video.platform}:${video.id}`;
-}
+import { videoKey } from "$lib/video-key";
 
 const adminKeys = new SvelteSet<string>();
 const myKeys = new SvelteSet<string>();

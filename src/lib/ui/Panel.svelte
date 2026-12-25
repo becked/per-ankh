@@ -7,13 +7,18 @@
 	// the grid item wherever it's used. A recessed box inside one is PanelInset,
 	// which is where a heading glyph lives now.
 	import type { Snippet } from "svelte";
+	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
 
 	let {
 		title,
+		link,
 		class: className = "",
 		children,
 	}: {
 		title: string;
+		// A link at the right end of the title row, to the page that holds the
+		// whole of what the panel shows. `href` is a resolve() result.
+		link?: { label: string; href: string };
 		class?: string;
 		children: Snippet;
 	} = $props();
@@ -22,6 +27,19 @@
 <!-- PanelSkeleton ($lib/ui/PanelSkeleton.svelte) draws this card in the route
      skeletons. Update it when this layout changes. -->
 <section class="rounded-lg bg-surface p-3 {className}">
-	<h2 class="mb-3 text-base font-bold text-tan">{title}</h2>
+	{#if link}
+		<div class="mb-3 flex items-baseline justify-between gap-3">
+			<h2 class="min-w-0 text-base font-bold text-tan">{title}</h2>
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves it -->
+			<a
+				href={link.href}
+				class="shrink-0 text-sm font-semibold text-orange hover:underline {COARSE_TAP_TARGET}"
+				>{link.label}</a
+			>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</div>
+	{:else}
+		<h2 class="mb-3 text-base font-bold text-tan">{title}</h2>
+	{/if}
 	{@render children()}
 </section>

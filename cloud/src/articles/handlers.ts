@@ -52,7 +52,10 @@ import {
 } from "../schemas/article";
 import { clefReservedInputTokens } from "../screenshots/clef";
 import { screenImagePart } from "../screenshots/handlers";
-import type { ScreenshotStorageEnv } from "../screenshots/storage";
+import type {
+	ScreenshotStorageEnv,
+	ScreenshotUrlEnv,
+} from "../screenshots/storage";
 import { sessionFromRequest, type SessionEnv } from "../session";
 import { termsGate } from "../terms";
 import type { EventsEnv, QueryableD1 } from "../d1";
@@ -137,8 +140,10 @@ function cap(
 // make the JSON parse itself the cost.
 const SAVE_BODY_MAX_BYTES = 1024 * 1024;
 
-// How many articles the home panel carries. Featured ones fill it first.
-const HOME_ARTICLES = 6;
+// How many articles the home panel carries. Featured ones fill it first. At
+// least FEED_ROWS (src/lib/home/feed.ts), so the panel's Articles filter can
+// fill the list.
+const HOME_ARTICLES = 8;
 
 // The excerpt an article card shows under its title, on the home panel and a
 // profile's Articles tab.
@@ -851,6 +856,17 @@ function articleImageIdOf(prefix: string): (src: string) => string | null {
 	return (src) => pattern.exec(src)?.[1] ?? null;
 }
 
+// The address of the first image in a document that belongs to the article, or
+// null when it has none.
+function firstArticleImage(
+	env: ScreenshotUrlEnv,
+	articleId: string,
+	doc: ArticleDoc,
+): string | null {
+	const imageIdOf = articleImageIdOf(articleImageSrcPrefix(env, articleId));
+	return articleImageSources(doc).find((src) => imageIdOf(src) != null) ?? null;
+}
+
 // The ids of the images a document shows, each once.
 function articleImageIds(
 	doc: ArticleDoc,
@@ -1120,7 +1136,7 @@ export async function handleArticleImageUpload(
 // the profile list need no session either. Narrow on purpose, the shape
 // handleFeaturedScreenshots takes: the env type says a session read would
 // break the shared cache in front of those routes.
-export interface PublicArticlesEnv {
+export interface PublicArticlesEnv extends ScreenshotUrlEnv {
 	SHARE_DB: QueryableD1;
 	ALLOWED_ORIGINS: string;
 }
@@ -1329,15 +1345,19 @@ export async function handleHomeArticles(
 		)
 			.bind(HOME_ARTICLES)
 			.all<HomeArticleRow>();
-		articles = (rows.results ?? []).map((row) => ({
-			article_id: row.article_id,
-			slug: row.slug,
-			title: row.published_title,
-			excerpt: cardExcerpt(row.published_doc),
-			first_published_at: row.first_published_at,
-			featured: row.featured_at != null,
-			author: serializeAuthor(row),
-		}));
+		articles = (rows.results ?? []).map((row) => {
+			const doc = JSON.parse(row.published_doc) as ArticleDoc;
+			return {
+				article_id: row.article_id,
+				slug: row.slug,
+				title: row.published_title,
+				excerpt: articleExcerpt(doc, EXCERPT_CHARS),
+				image_url: firstArticleImage(env, row.article_id, doc),
+				first_published_at: row.first_published_at,
+				featured: row.featured_at != null,
+				author: serializeAuthor(row),
+			};
+		});
 	} catch (e) {
 		logError("home_articles_fetch_failed", e);
 		failed = true;

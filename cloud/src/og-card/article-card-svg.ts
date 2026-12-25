@@ -1,6 +1,6 @@
 // The article link-preview card, as an SVG string.
 //
-// It carries what `src/lib/articles/ArticleCard.svelte`, the home panel's article
+// It carries what `src/lib/articles/ArticleCard.svelte`, the app's own article
 // card, carries: the title, the author, the first-publish date and the
 // excerpt, in the same colours. The layout is its own. The component is a
 // small card in a list, and this one fills a 1200×630 canvas that a chat shows

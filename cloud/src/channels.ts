@@ -202,7 +202,7 @@ export async function handleDeleteChannel(
 // Both public reads below are the same thing at two widths: linked channels
 // joined to their owner, each channel's recent uploads fetched (KV-cached,
 // SWR) and tagged with that owner. One profile's channels for the Videos tab,
-// every creator's for the home strip.
+// every creator's for the home feed.
 //
 // Every video carries its uploader even where the surface won't render the
 // credit, because attribution has to survive being copied off the card: the
@@ -349,7 +349,7 @@ function videoKey(video: Video): string {
 // the live feed, each half newest-first. Pure, so the ordering has a unit test
 // rather than only an integration one.
 //
-// Server-side, unlike the home strip's own featuredFirst (src/routes/+page.ts),
+// Server-side, unlike the home panel's own order (src/lib/home/feed.ts),
 // which runs in the page load against the public featured set
 // (GET /v1/featured-videos). This order is part of what the public read
 // answers, so an anonymous visitor sees the owner's picks at the top of the tab.
@@ -393,7 +393,7 @@ export async function handleUserVideos(
 	// The cap applies after the promotion, so featuring costs the tab nothing
 	// but reorders it. The featured set is uncapped by design (migration 0051),
 	// which means a user who features more than this fills the tab with their
-	// own picks — their call, and the same trade the home strip makes.
+	// own picks — their call, and the same trade the home feed makes.
 	const videos = featuredFirst(
 		featured,
 		// Newest first across all platforms.
@@ -579,12 +579,13 @@ export async function handleUnfeatureMyVideo(
 // handleCreatorVideos) sheds repeated origin hits without holding stale
 // membership.
 
-// Display cap — the home strip's twelve cards. The strip merges this feed with
-// the tournament-playlist one (GET /v1/tournament-videos, capped to match), so
-// all three caps — both feeds' and the page's VIDEO_STRIP_SIZE — move together.
+// Display cap. The home page's Videos and articles panel merges this feed with
+// the tournament-playlist one (GET /v1/tournament-videos, capped to match) and
+// shows FEED_ROWS of the result (src/lib/home/feed.ts), so each cap has to be at
+// least that many.
 const MAX_CREATOR_FEED_VIDEOS = 12;
 
-// The home strip is an Old World feed, not a general creator feed: a linked
+// The home feed is an Old World feed, not a general creator feed: a linked
 // channel usually covers several games, so an upload only belongs here if it
 // names Old World in its title. Deliberately a strict case-insensitive
 // substring rather than a looser alias match ("OW", event names): what reaches

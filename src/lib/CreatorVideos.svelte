@@ -12,7 +12,7 @@
 	// section element, its header and the parent grid's placement; this is just
 	// the card grid.
 	import VideoCard from "$lib/VideoCard.svelte";
-	import { videoKey } from "$lib/featured-videos.svelte";
+	import { videoKey } from "$lib/video-key";
 	import type { TournamentVideo } from "$lib/api-cloud";
 
 	let { videos }: { videos: TournamentVideo[] } = $props();

@@ -1,13 +1,10 @@
-// Marketing landing + discovery feed — served to everyone, signed in or
-// out. Loads the most recent shared saves (anonymous endpoint) plus the
-// video feeds. Signed-in users see the same page, minus the sign-in
-// call to action.
+// Home, served to everyone. Signed in, it leads with the viewer's own next
+// match and latest save; signed out, with the pitch and the tournament.
 import { redirect } from "@sveltejs/kit";
 import { cloudApi } from "$lib/api-cloud";
 import type {
 	BracketResponse,
-	CreatorVideo,
-	FeaturedVideo,
+	HomeArticle,
 	PlayedGamesRow,
 	StandingsResponse,
 	TournamentDetail,
@@ -15,8 +12,12 @@ import type {
 	TournamentVideo,
 	UserMe,
 } from "$lib/api-cloud";
-import { videoKey } from "$lib/featured-videos.svelte";
+import { buildFeed } from "$lib/home/feed";
 import { FEATURED_TOURNAMENT_SLUG } from "$lib/tournament/featured";
+import {
+	openPredictions,
+	type OpenPredictions,
+} from "$lib/tournament/open-predictions";
 import { cognomenName } from "$lib/utils/formatting";
 import { rethrowRateLimit } from "$lib/utils/load-errors";
 import { safeNext } from "$lib/utils/safe-next";
@@ -34,6 +35,10 @@ import type { PageLoad } from "./$types";
 // board without turning a home panel into /players.
 const SEASON_STANDINGS_ROWS = 8;
 
+const RECENT_GAMES = 6;
+const YOUR_LATEST_GAMES = 3;
+const SUGGESTED_OPPONENTS = 2;
+
 export interface FeaturedTournament {
 	tournament: TournamentDetail;
 	standings: StandingsResponse;
@@ -47,10 +52,9 @@ export interface FeaturedTournament {
 // parameter choosing parts, so home and the layout ask for the same response
 // (issue #364). One read on the tournament_view budget — home is a spender of
 // it, which is the exception cloud/src/tournament/limits.ts names. The bracket
-// names the championship slots, which the standings don't list, and the
-// Standings inset ranks its rounds from the championship on.
+// names the championship slots, which the standings don't list.
 //
-// The match list goes to the Upcoming inset whole, as the overview's
+// The match list goes to the page whole, as the overview's
 // TournamentUpNextPanel gets it: liveAndUpcoming keeps the pending matches
 // through partitionSchedule, the one definition of what the schedule holds.
 // The home page carries the page read's whole body in its server-rendered
@@ -59,8 +63,8 @@ export interface FeaturedTournament {
 // returns. Issue #364 takes that cost for one URL shared with the layout.
 //
 // Best-effort. A tournament that 404s (renamed, deleted, not yet created) and a
-// worker hiccup are the same answer here — the panel is absent and the row
-// closes up — so nothing is gained by distinguishing them.
+// worker hiccup are the same answer here — its panels are absent and the
+// layout closes up — so nothing is gained by distinguishing them.
 async function loadFeaturedTournament(
 	fetch: typeof globalThis.fetch,
 ): Promise<FeaturedTournament | null> {
@@ -138,69 +142,45 @@ function yourSeason(
 	};
 }
 
-// Cards in the home video strip. Each feed already arrives capped at this size
-// from the Worker (MAX_CREATOR_FEED_VIDEOS / MAX_TOURNAMENT_FEED_VIDEOS), so
-// the newest twelve of the two merged are always among them — and all three
-// caps move together. Applied after the featured ones are moved to the front,
-// so a star costs the strip nothing but reorders it.
-const VIDEO_STRIP_SIZE = 12;
-
-// One list, two sources: creator uploads (every user's linked channels, which
-// the Worker narrows to titles naming Old World) interleaved with the uploads on
-// every visible tournament's playlist (unfiltered — a tournament's own admins
-// curated them). Newest first across both, uncapped — the caller caps.
-//
-// A video can legitimately be in both feeds — a caster who linked their channel,
-// whose VOD an admin then added to the playlist — and two entries sharing a
-// platform+id crash the strip's keyed {#each} with each_key_duplicate, so the
-// first occurrence wins. Creators lead the concat because their entries always
-// carry Per-Ankh identity, where a playlist entry only does when its uploader
-// linked that channel.
-// Newest first. The platforms hand us ISO-8601 instants, whose lexicographic
-// order is chronological, so the strings compare directly.
-function byNewest(a: TournamentVideo, b: TournamentVideo): number {
-	return a.published_at < b.published_at ? 1 : -1;
+// The championship matches the viewer can still predict and hasn't. Predictions
+// open with the championship, so any other status makes no read. Null when
+// there is none, and when the read fails.
+async function loadOpenPredictions(
+	fetch: typeof globalThis.fetch,
+	featured: FeaturedTournament | null,
+): Promise<OpenPredictions | null> {
+	if (featured?.tournament.status !== "championship") return null;
+	try {
+		const { matches } = await cloudApi.getTournamentPredictions(
+			FEATURED_TOURNAMENT_SLUG,
+			{ fetch },
+		);
+		const open = openPredictions(matches, featured.matches);
+		return open.count > 0 ? open : null;
+	} catch {
+		return null;
+	}
 }
 
-function mergeVideoFeeds(
-	creatorVideos: CreatorVideo[],
-	tournamentVideos: TournamentVideo[],
-): TournamentVideo[] {
-	const seen = new Set<string>();
-	return [...creatorVideos, ...tournamentVideos]
-		.filter((v) => {
-			const key = videoKey(v);
-			if (seen.has(key)) return false;
-			seen.add(key);
-			return true;
-		})
-		.sort(byNewest);
-}
-
-// The strip, featured first: a star promotes a video to the front of the feed
-// rather than into a tile of its own, which is what it bought until now (the
-// hero beside the stats lists). Newest-first still holds within each half.
+// The viewer's latest public save, their newest games, and whether they have
+// any at all.
 //
-// The featured snapshots are what render, not the feeds' own copies of them. A
-// featured video outlives the feed it came from — a channel's RSS returns ~15
-// entries — so the snapshot is the entry that is always there, and dropping the
-// feed copy is also what keeps one video from rendering twice and crashing the
-// keyed {#each} with each_key_duplicate.
-//
-// Featured leads the parameters as well as the list, which is the signature the
-// Worker's own featuredFirst takes (cloud/src/channels.ts, for the profile
-// Videos tab). The two can't share an implementation across that boundary, and
-// their list types are structurally close enough that a swapped call would
-// typecheck, so the order is what keeps one from being read for the other.
-function featuredFirst(
-	featured: FeaturedVideo[],
-	merged: TournamentVideo[],
-): TournamentVideo[] {
-	const keys = new Set(featured.map(videoKey));
-	return [
-		...[...featured].sort(byNewest),
-		...merged.filter((v) => !keys.has(videoKey(v))),
-	];
+// The band and the upload prompt need both reads: without the list, a viewer
+// with no public game can't be told from one with no games. So either one
+// failing leaves out both.
+async function loadYourGames(fetch: typeof globalThis.fetch) {
+	const [latestRes, list] = await Promise.all([
+		cloudApi.getMyLatestPublicGame({ fetch }).catch(() => null),
+		cloudApi.browseGames({ fetch, list: "yours" }).catch(() => null),
+	]);
+	const latest = latestRes && list ? latestRes.latest : null;
+	return {
+		latest,
+		hasNoGames: latestRes !== null && list?.total === 0,
+		games: (list?.games ?? [])
+			.filter((g) => g.game_id !== latest?.game.game_id)
+			.slice(0, YOUR_LATEST_GAMES),
+	};
 }
 
 export const load: PageLoad = async ({ fetch, parent, url }) => {
@@ -231,7 +211,7 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 	// of the anon_read budget. Same rule as every sibling loader, via
 	// rethrowRateLimit.
 	//
-	// The three video feeds, the curated screenshot strip and the articles panel
+	// The three video feeds, the curated screenshot strip and the articles read
 	// are deliberately outside the read budgets and answer 200 by construction —
 	// each handler swallows its own upstream failures to an empty list — so
 	// there is no 429 for them to re-throw. The strip's read is the one screenshot read with no
@@ -240,7 +220,7 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 	//
 	// The season board is the asymmetry worth naming: /players re-throws its own
 	// 429 because a spent budget there means the archive walk that spent it, and
-	// the page has nothing else to show. Here it is one panel of eight, and
+	// the page has nothing else to show. Here it is one panel of many, and
 	// blanking the landing page over it would be the wrong trade — home swallows
 	// it and drops the panel, like every other feed on the page bar the one
 	// above.
@@ -248,6 +228,7 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 	// the last entry is today's and no deploy rolls a season over.
 	const seasons = allSeasons();
 	const season = seasons[seasons.length - 1];
+	const featuredPromise = loadFeaturedTournament(fetch);
 	const [
 		recentRes,
 		creatorVideos,
@@ -259,6 +240,10 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 		seasonBoard,
 		homeSummary,
 		profile,
+		yourGames,
+		predictions,
+		opponents,
+		latestTournamentGame,
 	] = await Promise.all([
 		cloudApi.listPublicRecent({ fetch }).catch((err: unknown) => {
 			rethrowRateLimit(err);
@@ -268,8 +253,8 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 		cloudApi.getTournamentVideos({ fetch }).catch(() => []),
 		cloudApi.getFeaturedVideos({ fetch }).catch(() => []),
 		cloudApi.getFeaturedScreenshots({ fetch }).catch(() => []),
-		cloudApi.getHomeArticles({ fetch }).catch(() => []),
-		loadFeaturedTournament(fetch),
+		cloudApi.getHomeArticles({ fetch }).catch((): HomeArticle[] => []),
+		featuredPromise,
 		cloudApi
 			.getPlayerLeaderboard({ fetch, since: season.since, until: season.until })
 			.catch(() => ({ players: [] })),
@@ -281,12 +266,29 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 		user
 			? cloudApi.getUserProfile(user.user_id, { fetch }).catch(() => null)
 			: null,
+		user ? loadYourGames(fetch) : null,
+		user ? featuredPromise.then((f) => loadOpenPredictions(fetch, f)) : null,
+		user
+			? cloudApi.getMyOpponents({ fetch }).then(
+					(res) => res.opponents.slice(0, SUGGESTED_OPPONENTS),
+					() => [],
+				)
+			: [],
+		// Signed out, the band /games leads with takes the latest save's place.
+		user
+			? null
+			: cloudApi
+					.getTournamentLatestGame(FEATURED_TOURNAMENT_SLUG, { fetch })
+					.then((res) => res.latest)
+					.catch(() => null),
 	]);
 
-	const merged = mergeVideoFeeds(creatorVideos, tournamentVideos);
-
 	return {
-		recentGames: recentRes.games,
+		recentGames: recentRes.games.slice(0, RECENT_GAMES),
+		yourGames,
+		predictions,
+		opponents,
+		latestTournamentGame,
 		featured,
 		// The season standings panel and "Your season" read the same board: the
 		// panel takes the top rows, the viewer's own line is looked up across the
@@ -301,10 +303,11 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 		// the whole selection here, so there is nothing to merge or re-sort and no
 		// second cap to disagree with its LIMIT.
 		screenshots: featuredScreenshots,
-		// Featured first, then newest, ordered and capped by the Worker.
-		articles,
-		// Featured videos lead the strip; the rest follow newest-first. Capped
-		// after the promotion, so the strip still carries a full twelve.
-		videos: featuredFirst(featuredVideos, merged).slice(0, VIDEO_STRIP_SIZE),
+		feed: buildFeed<TournamentVideo, HomeArticle>({
+			featuredVideos,
+			creatorVideos,
+			tournamentVideos,
+			articles,
+		}),
 	};
 };

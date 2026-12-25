@@ -1,76 +1,58 @@
 <script lang="ts">
-	// The band at the top of /games: the featured tournament's latest game.
-	// The Worker picks it (GET /v1/tournaments/:id/latest-game). Over the band:
-	// the two players, each with their crest and Discord avatar and named in
-	// their nation's colour, the winner first behind the achievement icon, then
-	// the round, the map script and the turn count. Below them, the game's
-	// momentum chart.
+	// One game as a full-width band, such as the featured tournament's latest
+	// game at the top of /games and the viewer's latest save on home.
+	//
+	// Over the band: the two players, each with their crest and named in their
+	// nation's colour, the winner first behind the achievement icon, then a line
+	// of details. A game with no two sides to name shows its title. Below them,
+	// the game's momentum chart, when it has one. $lib/games/featured-band builds
+	// `sides` and `details` from each payload.
 	// The game's map picture lies under all of it, and the text and the chart
-	// each sit in PanelInset's `overArt="light"` box, so the map shows through
-	// them too. The whole band opens the game, as a game card does
-	// (RecentSaveCard.svelte).
+	// each sit in PanelInset's `overArt` box, so the map shows through them too.
+	// The whole band opens the game, as a game card does (RecentSaveCard.svelte).
 	// GamesSkeleton.svelte (src/routes/games/) copies its outline, so a change
 	// to it belongs there too.
 	import { resolve } from "$app/paths";
 	import Chart from "$lib/Chart.svelte";
 	import { getCivilizationColor } from "$lib/config";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
-	import { gameMapPictureUrl, type TournamentLatestGame } from "$lib/api-cloud";
-	import { mapScriptLabel } from "$lib/map-settings";
+	import type { BandSide } from "$lib/games/featured-band";
+	import { gameMapPictureUrl, type PublicRecentGame } from "$lib/api-cloud";
 	import {
 		momentumSides,
 		momentumSparklineOption,
 	} from "$lib/momentum-sparkline";
-	import { matchBracketLabel } from "$lib/tournament/bracket-label";
-	import {
-		matchSlotAvatarUrl,
-		matchSlotDisplayName,
-		matchSlotNation,
-		matchSlotOutcome,
-	} from "$lib/tournament/match-occupant";
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
-	import { nationName } from "$lib/utils/formatting";
+	import { formatStoredGameTitle, nationName } from "$lib/utils/formatting";
 
-	let { latest }: { latest: TournamentLatestGame } = $props();
+	let {
+		heading,
+		sides,
+		details,
+		game,
+		mapVersion,
+		class: className = "",
+	}: {
+		heading: string;
+		sides: BandSide[];
+		details: string[];
+		game: PublicRecentGame;
+		// The game's `updated_at`, for gameMapPictureUrl.
+		mapVersion: string;
+		class?: string;
+	} = $props();
 
-	const match = $derived(latest.match);
-	const game = $derived(latest.game);
-
-	// Winner first. A completed match always names one.
-	const sides = $derived.by(() => {
-		const both = (["a", "b"] as const).map((side) => ({
-			side,
-			name: matchSlotDisplayName(match, side, {}) ?? "Unknown",
-			avatarUrl: matchSlotAvatarUrl(match, side, {}),
-			nation: matchSlotNation(match, side),
-			won: matchSlotOutcome(match, side) === "won",
-		}));
-		return both[1].won ? [both[1], both[0]] : both;
-	});
-
-	const details = $derived(
-		[
-			[
-				matchBracketLabel(latest.tournament, match),
-				match.round_number != null ? `Round ${match.round_number}` : "",
-			]
-				.filter(Boolean)
-				.join(" · "),
-			mapScriptLabel(match.map_script ?? game.map_class),
-			`${game.total_turns} turns`,
-		].filter((d): d is string => Boolean(d)),
-	);
-
+	const title = $derived(formatStoredGameTitle(game));
 	const momentum = $derived(momentumSides(game.players));
 </script>
 
 <section
-	class="relative mb-4 overflow-hidden rounded-lg bg-surface transition duration-150 hover:shadow-lg"
+	class="relative flex flex-col overflow-hidden rounded-lg bg-surface transition duration-150 hover:shadow-lg {className}"
 >
 	<!-- The whole map, cropped to the band. -->
 	<img
-		src={gameMapPictureUrl(game.game_id, latest.map_version)}
+		src={gameMapPictureUrl(game.game_id, mapVersion)}
 		alt=""
 		decoding="async"
 		class="absolute inset-0 h-full w-full object-cover"
@@ -82,19 +64,21 @@
 	<a
 		href={resolve("/games/[id]", { id: game.game_id })}
 		class="absolute inset-0 z-10 rounded-lg"
-		aria-label={sides.map((s) => s.name).join(" vs ")}
+		aria-label={sides.length > 0
+			? sides.map((s) => s.name).join(" vs ")
+			: title}
 	></a>
 
 	<div class="relative px-5 py-4">
-		<PanelInset overArt="light" class="w-fit">
+		<PanelInset overArt class="w-fit">
 			<h2 class="text-[11px] font-bold uppercase tracking-wide text-tan">
-				Latest tournament game
+				{heading}
 			</h2>
 
 			<div
 				class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-bold text-gray-200"
 			>
-				{#each sides as s, i (s.side)}
+				{#each sides as s, i (s.key)}
 					{#if i === 1}
 						<span class="text-sm font-semibold text-tan">vs</span>
 					{/if}
@@ -117,7 +101,9 @@
 								/>
 							{/if}
 						</span>
-						<PlayerAvatar avatarUrl={s.avatarUrl} size={16} />
+						{#if s.avatarUrl !== undefined}
+							<PlayerAvatar avatarUrl={s.avatarUrl} size={16} />
+						{/if}
 						<span
 							style:color={s.nation
 								? getCivilizationColor(s.nation)
@@ -126,6 +112,8 @@
 							{s.name}
 						</span>
 					</span>
+				{:else}
+					{title}
 				{/each}
 			</div>
 
@@ -134,8 +122,10 @@
 	</div>
 
 	{#if momentum}
-		<div class="relative px-5 pb-3 pt-2">
-			<PanelInset overArt="light">
+		<!-- `mt-auto` keeps the chart at the foot of a band stretched to the height
+		     of the panel beside it, with the map showing between. -->
+		<div class="relative mt-auto px-5 pb-3 pt-2">
+			<PanelInset overArt>
 				<Chart option={momentumSparklineOption(momentum)} height="96px" />
 			</PanelInset>
 		</div>

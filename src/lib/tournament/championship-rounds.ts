@@ -30,6 +30,18 @@ export function roundTitle(roundNumber: number, totalRounds: number): string {
 	return `Round ${roundNumber}`;
 }
 
+// A match's round as a label: a championship round by its place in the bracket
+// ("Semifinal"), a Swiss round by its number. Null for a match with no round.
+export function matchRoundLabel(
+	match: Pick<TournamentMatch, "phase" | "round_number">,
+	bracket: BracketResponse,
+): string | null {
+	if (match.round_number == null) return null;
+	return match.phase === "championship"
+		? roundTitle(match.round_number, championshipRounds(bracket).length)
+		: `Round ${match.round_number}`;
+}
+
 // A match in the bracket model: either a real DB match or a synthesized
 // placeholder standing in for a match that has no row yet.
 export type BracketMatch = {
