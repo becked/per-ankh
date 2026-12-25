@@ -1000,14 +1000,12 @@ describe("GET /v1/articles", () => {
 				article_id: string;
 				title: string;
 				featured: boolean;
-				excerpt: string;
 			}[];
 		};
 		expect(articles[0].article_id).toBe(older.article_id);
 		expect(articles[0].featured).toBe(true);
 		expect(articles.some((g) => g.article_id === newer.article_id)).toBe(true);
 		expect(articles.some((g) => g.title === "Unpublished draft")).toBe(false);
-		expect(articles[0].excerpt).toBe("Settle on the river.");
 	});
 
 	it("carries the first image of the published document, or null", async () => {

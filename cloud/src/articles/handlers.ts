@@ -145,8 +145,8 @@ const SAVE_BODY_MAX_BYTES = 1024 * 1024;
 // fill the list.
 const HOME_ARTICLES = 8;
 
-// The excerpt an article card shows under its title, on the home panel and a
-// profile's Articles tab.
+// The excerpt an article card shows under its title, on a profile's Articles
+// tab.
 const EXCERPT_CHARS = 180;
 
 // The excerpt a link-preview card draws. More than its lines hold, so the card
@@ -1351,7 +1351,6 @@ export async function handleHomeArticles(
 				article_id: row.article_id,
 				slug: row.slug,
 				title: row.published_title,
-				excerpt: articleExcerpt(doc, EXCERPT_CHARS),
 				image_url: firstArticleImage(env, row.article_id, doc),
 				first_published_at: row.first_published_at,
 				featured: row.featured_at != null,

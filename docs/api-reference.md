@@ -504,7 +504,7 @@ Start a draft with an empty working copy.
 The articles in the home page's Videos and articles panel.
 
 - **Auth:** None, and no session is read.
-- **Response 200:** `{ articles: [{ article_id, slug, title, excerpt, image_url: string|null, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }`, at most 8. `image_url` is the address of the first image in the published document that belongs to the article, as stored (up to 1600 px), or null when there is none. `excerpt` is the first ~180 characters of the published text, without the title, top-level headings, tables or link URLs, cut at a word. On a D1 failure the response is `200` with an empty list and `Cache-Control: private, no-store`.
+- **Response 200:** `{ articles: [{ article_id, slug, title, image_url: string|null, first_published_at, featured, author: { user_id, display_name, slug, avatar_url } }] }`, at most 8. `image_url` is the address of the first image in the published document that belongs to the article, as stored (up to 1600 px), or null when there is none. On a D1 failure the response is `200` with an empty list and `Cache-Control: private, no-store`.
 - **Notes:** Featured articles first, newest star first, then the rest by **first** publish, newest first. Republishing an article does not change its place. No rate limit applies.
 
 ### `GET /v1/articles/by-slug/:slug`
@@ -532,7 +532,7 @@ One author's published articles, newest first publish first. Drafts are listed o
 
 - **Auth:** None, and no session is read.
 - **Path:** `user_id` (21-char).
-- **Response 200:** `{ articles: [{ article_id, slug, title, excerpt, first_published_at }] }` — the published slot's title, and `excerpt` as on [`GET /v1/articles`](#get-v1articles).
+- **Response 200:** `{ articles: [{ article_id, slug, title, excerpt, first_published_at }] }` — `title` is the published slot's. `excerpt` is the first ~180 characters of the published text, without the title, top-level headings, tables or link URLs, cut at a word.
 - **Notes:** Every published article is listed, with no page size. An unknown `user_id` answers `200` with an empty list. No rate limit applies.
 
 ### `GET /v1/articles/:id`
@@ -882,7 +882,7 @@ Accept the current rules text for screenshots and articles. `POST /v1/games/:id/
 The signed-in author's articles, drafts and published, most recently edited first.
 
 - **Auth:** Session.
-- **Response 200:** `{ articles: [{ article_id, slug, title, rev, updated_at, published: { title, published_at, first_published_at } | null, has_unpublished_changes, excerpt }] }` — `title` and `rev` are the working copy's; `published` is null for a draft. `excerpt` is built as on [`GET /v1/articles`](#get-v1articles), from the published copy for a published article and from the working copy for a draft.
+- **Response 200:** `{ articles: [{ article_id, slug, title, rev, updated_at, published: { title, published_at, first_published_at } | null, has_unpublished_changes, excerpt }] }` — `title` and `rev` are the working copy's; `published` is null for a draft. `excerpt` is built as on [`GET /v1/users/:user_id/articles`](#get-v1usersuser_idarticles), from the published copy for a published article and from the working copy for a draft.
 - **Errors:** `401 UNAUTHORIZED`.
 - **Notes:** A taken-down article is not listed. Every other article is listed, with no page size.
 

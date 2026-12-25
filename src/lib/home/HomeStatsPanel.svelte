@@ -61,11 +61,13 @@
 	<h3
 		class="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-200"
 	>
-		<SpriteIcon
-			category={icon.category}
-			value={icon.value}
-			size={LABEL_ICON_SIZE}
-		/>
+		<span class="flex w-3.5 flex-none">
+			<SpriteIcon
+				category={icon.category}
+				value={icon.value}
+				size={LABEL_ICON_SIZE}
+			/>
+		</span>
 		{label}
 	</h3>
 {/snippet}

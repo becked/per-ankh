@@ -64,7 +64,9 @@
 			matchSortInstant(match),
 			clockZone(),
 			clockFaceIs12Hour(),
-		) || "Not scheduled",
+		) ||
+			// The match list's wording (MatchTable), which has the reason.
+			(match.is_placeholder ? "Awaiting prior round" : "Not scheduled"),
 	);
 	const details = $derived(
 		[tournament.name, matchRoundLabel(match, bracket), mapLabel, time].filter(

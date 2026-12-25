@@ -900,7 +900,6 @@ export interface HomeArticle {
 	article_id: string;
 	slug: string;
 	title: string;
-	excerpt: string;
 	// The first image in the published document, as stored. Null when it has
 	// none.
 	image_url: string | null;
