@@ -59,14 +59,12 @@
 				{tournament.name}
 			</h2>
 		</PanelInset>
-		<div>
-			<TournamentUpcomingInset
-				{matches}
-				{bracket}
-				{standings}
-				isComplete={tournament.status === "complete"}
-				{slots}
-			/>
-		</div>
+		<TournamentUpcomingInset
+			{matches}
+			{bracket}
+			{standings}
+			isComplete={tournament.status === "complete"}
+			{slots}
+		/>
 	</div>
 </section>
