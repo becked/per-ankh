@@ -494,8 +494,8 @@ const PLAYERS_SHAPE_VERSION = Math.max(
 	...Object.keys(PLAYERS_SHAPE_CHANGELOG).map(Number),
 );
 
-// Wire shape for GET /v1/home-summary — the three bundle fields the home page's
-// stats panels draw, and nothing beside them. A projection of ChartBundleCore
+// The `summary` of GET /v1/home-summary — the bundle fields the home page's
+// stats lists draw, and nothing beside them. A projection of ChartBundleCore
 // rather than a shape of its own, so a field can't drift from the bundle it is
 // cut out of.
 //

@@ -19,7 +19,7 @@
 	];
 </script>
 
-<Panel title="Community Tools">
+<Panel title="Community tools">
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- external sites, not app routes; rel guards tabnabbing + referrer leakage -->
 	<ul class="flex flex-wrap gap-2">
 		{#each APPS as app (app.href)}

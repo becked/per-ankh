@@ -872,15 +872,14 @@ export const HOME_ARCHETYPE_MIN_GAMES = 50;
 // The wire shape: the bundle's own three fields and nothing beside them. Not
 // even meta — the corpus size and the parser version are things the full
 // bundle carries for a consumer that branches on them, and no home panel does.
-//
-// The envelope below is what makes the set atomic. One KV entry answers for
-// all three, so they are present together or not at all, and a single nullable
-// `summary` makes any other combination unrepresentable.
 export type HomeStatsSummary = Pick<
 	ChartBundleCore,
 	"nationWinRate" | "capitalFamilyWinRate" | "startingArchetypeWinRate"
 >;
 
+// The envelope is what makes the summary's fields atomic. One KV entry answers
+// for all of them, so they are present together or not at all, and a single
+// nullable `summary` makes any other combination unrepresentable.
 //
 // `records` is a second KV entry, so it is null on its own terms.
 export interface HomeSummaryResponse {

@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The signed-in viewer's next match in the featured tournament, as one slim
-	// row at the top of home. The page picks the match (pickNextMatch), as the
+	// row under home's pitch. The page picks the match (pickNextMatch), as the
 	// tournament page's own Your Next Match panel does.
 	import { resolve } from "$app/paths";
 	import type {

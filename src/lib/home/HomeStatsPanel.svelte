@@ -72,7 +72,7 @@
 	</h3>
 {/snippet}
 
-<Panel title="Global Stats">
+<Panel title="Global stats">
 	<!-- The columns follow the panel's own width, because it fills the page in
 	     one layout and half of it in another. A card needs about 16rem: the
 	     row's fixed rank and number columns take most of anything narrower. -->

@@ -103,8 +103,8 @@ function cognomenProgress(games: number): CognomenProgress {
 	};
 }
 
-// The signed-in viewer's own season, read off the board the panel beside it
-// renders — one fetch, two panels.
+// The signed-in viewer's own season, read off the board the season panel's
+// standings show — one fetch for both parts of the panel.
 export interface YourSeason {
 	// The viewer's own name and avatar, carried across so the panel can lead
 	// with them. Read from the session rather than the board row, which a
@@ -204,7 +204,7 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 	// blank the home page. Failures fall through to empty — the section
 	// just shows its empty-state copy.
 	//
-	// A spent read budget is the exception, on the one fetch that has one. The
+	// A spent read budget is the exception, on the recent games read only. Its
 	// empty state reads as "nothing has been shared lately", which is a different
 	// and wrong answer to "you've made too many requests" — and it hides the
 	// thing an operator most needs to see, since this page is the busiest reader
@@ -218,12 +218,11 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 	// budget, because it is viewer-independent and therefore edge-cacheable,
 	// where the galleries are neither.
 	//
-	// The season board is the asymmetry worth naming: /players re-throws its own
-	// 429 because a spent budget there means the archive walk that spent it, and
-	// the page has nothing else to show. Here it is one panel of many, and
-	// blanking the landing page over it would be the wrong trade — home swallows
-	// it and drops the panel, like every other feed on the page bar the one
-	// above.
+	// Every other budgeted read drops its panel instead. The season board is the
+	// asymmetry worth naming: /players re-throws its own 429 because a spent
+	// budget there means the archive walk that spent it, and the page has nothing
+	// else to show. Here it is one panel of many, and blanking the landing page
+	// over it would be the wrong trade.
 	// The season in progress — allSeasons() grows by itself as time passes, so
 	// the last entry is today's and no deploy rolls a season over.
 	const seasons = allSeasons();

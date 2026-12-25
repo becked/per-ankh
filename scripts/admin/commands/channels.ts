@@ -276,8 +276,8 @@ interface ChannelListRow {
 }
 
 // `./per-ankh admin list-channels [--limit N]` — every linked creator channel
-// across all users (the roster that feeds the home "Latest from creators"
-// strip), most-recently-updated first. A single user's channels also show under
+// across all users (the roster that feeds the home page's Videos and articles
+// panel), most-recently-updated first. A single user's channels also show under
 // `./per-ankh admin user <id>`.
 export async function runListChannels(
 	argv: string[],

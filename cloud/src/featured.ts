@@ -180,7 +180,7 @@ export async function handleListFeaturedVideos(
 // star promotes a video within that list.
 //
 // Public because it serves nothing new: the profile Videos tabs, the creator
-// strip and the tournament playlists already serve the same videos and the
+// feed and the tournament playlists already serve the same videos and the
 // same uploader identity to anyone. Read straight from D1 with no KV layer,
 // because the set is a small curated table and there is no platform fan-out to
 // cache.

@@ -1,9 +1,9 @@
 <script lang="ts">
 	// One ranked list inside the home stats panel.
 	//
-	// Rank, icon, name, number: the lists sit three across, and a horizontal bar
-	// would spend its 140px label gutter on most of that width before the first
-	// pixel of plot. A list has nowhere to hover, so the second number a bar keeps
+	// Rank, icon, name, number: each list is a narrow column, and a horizontal
+	// bar would spend its 140px label gutter on most of that width before the
+	// first pixel of plot. A list has nowhere to hover, so the second number a bar keeps
 	// in its tooltip rides in the row beside the first.
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import type { StatListRow } from "$lib/home/home-stats";

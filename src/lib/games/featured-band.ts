@@ -9,7 +9,12 @@ import {
 	matchSlotNation,
 	matchSlotOutcome,
 } from "$lib/tournament/match-occupant";
-import { formatEnum, seatLabel, turnCount } from "$lib/utils/formatting";
+import {
+	formatEnum,
+	savedGameName,
+	seatLabel,
+	turnCount,
+} from "$lib/utils/formatting";
 
 export interface BandSide {
 	key: string;
@@ -63,23 +68,25 @@ export function matchBand({
 // A game on its own, with its seats for the players. Only the uploader's seat
 // has an account behind it, so only that one has an avatar.
 export function gameBand(game: PublicRecentGame): BandContent {
+	const duel = game.players.length === 2;
+	// An unnamed game's title already gives its turns (formatStoredGameTitle).
+	const turnsInTitle = !duel && savedGameName(game) === null;
 	return {
-		sides:
-			game.players.length === 2
-				? winnerFirst(
-						cardPlayerOrder(game.players).map((p) => ({
-							key: String(p.player_index),
-							name: seatLabel(p),
-							nation: p.nation,
-							won: p.is_winner,
-							...(p.is_uploader ? { avatarUrl: game.uploader_avatar_url } : {}),
-						})),
-					)
-				: [],
+		sides: duel
+			? winnerFirst(
+					cardPlayerOrder(game.players).map((p) => ({
+						key: String(p.player_index),
+						name: seatLabel(p),
+						nation: p.nation,
+						won: p.is_winner,
+						...(p.is_uploader ? { avatarUrl: game.uploader_avatar_url } : {}),
+					})),
+				)
+			: [],
 		details: present([
 			game.victory_type ? formatEnum(game.victory_type, "VICTORY_") : null,
 			mapScriptLabel(game.map_class),
-			turnCount(game.total_turns),
+			turnsInTitle ? null : turnCount(game.total_turns),
 		]),
 	};
 }

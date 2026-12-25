@@ -1780,13 +1780,13 @@ const ROUTES: RouteSpec[] = [
 		route: "POST /v1/discord/interactions",
 		handler: (r, e, _m, ctx) => handleDiscordInteraction(r, e, ctx),
 	},
-	// The home page's stats panels — the three bundle fields they draw, over the
-	// unfaceted `duel` slice. Public where /v1/stats is session-gated, because
-	// it can only *read* the precomputed entry: a miss answers
-	// `{ summary: null }` and the page drops the region, so an anonymous caller
-	// never gets to trigger a whole-corpus build. Its own per-IP budget
-	// (HOME_SUMMARY_VIEW_PER_HOUR), not a share of the anon_read the same page
-	// load already spends on the discovery feed.
+	// The home page's stats panels — the bundle fields they draw and the top T60
+	// records, over the unfaceted `duel` slice. Public where /v1/stats is
+	// session-gated, because it can only *read* the precomputed entries: a miss
+	// answers null for its field and the page drops what it would have drawn, so
+	// an anonymous caller never gets to trigger a whole-corpus build. Its own
+	// per-IP budget (HOME_SUMMARY_VIEW_PER_HOUR), not a share of the anon_read
+	// the same page load already spends on the discovery feed.
 	{
 		method: "GET",
 		match: { kind: "path", path: "/v1/home-summary" },
