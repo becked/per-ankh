@@ -5,7 +5,7 @@
 	// Over the band: the two players, each with their crest and named in their
 	// nation's colour, the winner first behind the achievement icon, then a line
 	// of details. A game with no two sides to name shows its title. Below them,
-	// the game's momentum chart, when it has one. $lib/games/featured-band builds
+	// the game's sparkline, when it has one. $lib/games/featured-band builds
 	// `sides` and `details` from each payload.
 	// The game's map picture lies under all of it, and the text and the chart
 	// each sit in PanelInset's `overArt` box, so the map shows through them too.
@@ -18,10 +18,7 @@
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import type { BandSide } from "$lib/games/featured-band";
 	import { gameMapPictureUrl, type PublicRecentGame } from "$lib/api-cloud";
-	import {
-		momentumSides,
-		momentumSparklineOption,
-	} from "$lib/momentum-sparkline";
+	import { gameSparklineOption } from "$lib/game-sparkline";
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import { formatStoredGameTitle, nationName } from "$lib/utils/formatting";
@@ -44,7 +41,7 @@
 	} = $props();
 
 	const title = $derived(formatStoredGameTitle(game));
-	const momentum = $derived(momentumSides(game.players));
+	const sparkline = $derived(gameSparklineOption(game));
 </script>
 
 <section
@@ -59,7 +56,7 @@
 	/>
 
 	<!-- Stretched-link overlay: the whole band navigates to the game. It covers
-	     the momentum chart too, so the chart's tooltip doesn't show here, as on
+	     the sparkline too, so the chart's tooltip doesn't show here, as on
 	     the game cards. -->
 	<a
 		href={resolve("/games/[id]", { id: game.game_id })}
@@ -121,12 +118,12 @@
 		</PanelInset>
 	</div>
 
-	{#if momentum}
+	{#if sparkline}
 		<!-- `mt-auto` keeps the chart at the foot of a band stretched to the height
 		     of the panel beside it, with the map showing between. -->
 		<div class="relative mt-auto px-5 pb-3 pt-2">
 			<PanelInset overArt>
-				<Chart option={momentumSparklineOption(momentum)} height="96px" />
+				<Chart option={sparkline} height="96px" />
 			</PanelInset>
 		</div>
 	{/if}

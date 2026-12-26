@@ -13,11 +13,7 @@
 	} from "$lib/utils/formatting";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
 	import { cardPlayerOrder } from "$lib/card-player-order";
-	import {
-		momentumSides,
-		momentumSparklineOption,
-	} from "$lib/momentum-sparkline";
-	import { vpSparklineOption } from "$lib/vp-sparkline";
+	import { gameSparklineOption } from "$lib/game-sparkline";
 	import { winnerTileLabel } from "$lib/winning-team";
 	import {
 		mapScriptLabel,
@@ -61,34 +57,7 @@
 	// a team win makes it more than a format.
 	const winnerLabel = $derived(winnerTileLabel(game));
 
-	// Momentum takes over for duels: both humans carry a fitted per-turn win
-	// probability, so the sparkline shows who was winning rather than raw VP.
-	// Anything without it (FFA, unknown winner, not yet reindexed) falls back
-	// to the VP sparkline below.
-	const momentum = $derived(momentumSides(game.players));
-	const hasMomentum = $derived(momentum !== null);
-
-	const momentumOption = $derived(momentumSparklineOption(momentum ?? []));
-
-	const sparklineOption = $derived(
-		vpSparklineOption(
-			orderedPlayers.map((p) => ({
-				playerName: p.player_name,
-				nation: p.nation,
-				points: p.vp_series.map((pt): [number, number] => [pt.turn, pt.vp]),
-				// `final_points` is this seat's end-state total, written at upload
-				// (derive-player-summary.ts). The card has no blob to recompute from,
-				// so a game uploaded before that recomputation shipped keeps the
-				// recorded sample here until an operator reparse.
-				endStateTotal: p.final_points,
-			})),
-			game.total_turns,
-		),
-	);
-
-	const hasSparkline = $derived(
-		orderedPlayers.some((p) => p.vp_series.length > 0),
-	);
+	const sparkline = $derived(gameSparklineOption(game));
 
 	// MP = >1 human seat. Counting all players reads as MP for every save
 	// once AI is in the roster (which it is, for the sparkline).
@@ -304,19 +273,15 @@
 		</div>
 	{/if}
 
-	{#if hasMomentum || hasSparkline}
+	{#if sparkline}
 		<!-- Dark chart background matches CHART_THEME.backgroundColor used
 		     by the game-detail charts, so this sparkline reads as the same
-		     visual family. Momentum (who was winning) for duels; VP fallback
-		     for everything else. -->
+		     visual family. -->
 		<div
 			class="rounded p-1"
 			style="background-color: rgb(var(--color-surface-sunken));"
 		>
-			<Chart
-				option={hasMomentum ? momentumOption : sparklineOption}
-				height="60px"
-			/>
+			<Chart option={sparkline} height="60px" />
 		</div>
 	{/if}
 </div>
