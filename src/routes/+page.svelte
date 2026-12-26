@@ -313,8 +313,8 @@
 
 					<!--
 					The action. Signed in, the profile link carries the avatar the header
-					shows. Signed out, it is the header's Sign in button, sized as a call
-					to action.
+					shows. Signed out, it is the header menu's Sign in, sized as a call to
+					action.
 					-->
 					<div
 						class="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-auto"
