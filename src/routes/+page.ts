@@ -35,10 +35,8 @@ import type { PageLoad } from "./$types";
 // board without turning a home panel into /players.
 const SEASON_STANDINGS_ROWS = 8;
 
+// Cards in the Recent games panel, for either of its lists.
 const RECENT_GAMES = 6;
-// Fewer signed in, where the viewer's own latest games sit above them.
-const RECENT_GAMES_SIGNED_IN = 3;
-const YOUR_LATEST_GAMES = 3;
 const SUGGESTED_OPPONENTS = 2;
 
 export interface FeaturedTournament {
@@ -181,7 +179,7 @@ async function loadYourGames(fetch: typeof globalThis.fetch) {
 		hasNoGames: latestRes !== null && list?.total === 0,
 		games: (list?.games ?? [])
 			.filter((g) => g.game_id !== latest?.game.game_id)
-			.slice(0, YOUR_LATEST_GAMES),
+			.slice(0, RECENT_GAMES),
 	};
 }
 
@@ -287,10 +285,7 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 	]);
 
 	return {
-		recentGames: recentRes.games.slice(
-			0,
-			user ? RECENT_GAMES_SIGNED_IN : RECENT_GAMES,
-		),
+		recentGames: recentRes.games.slice(0, RECENT_GAMES),
 		yourGames,
 		predictions,
 		opponents,

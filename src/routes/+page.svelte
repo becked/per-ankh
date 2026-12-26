@@ -1,10 +1,8 @@
 <script lang="ts">
 	import { page } from "$app/state";
-	import { resolve } from "$app/paths";
 	import DiscordLoginButton from "$lib/DiscordLoginButton.svelte";
 	import DiscordMark from "$lib/ui/DiscordMark.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
-	import RecentSaveCard from "$lib/RecentSaveCard.svelte";
 	import FeaturedGameBand from "$lib/games/FeaturedGameBand.svelte";
 	import { gameBand, matchBand } from "$lib/games/featured-band";
 	import FeaturedScreenshotStrip from "$lib/screenshots/FeaturedScreenshotStrip.svelte";
@@ -13,6 +11,7 @@
 	import FeedPanel from "$lib/home/FeedPanel.svelte";
 	import HomeStatsPanel from "$lib/home/HomeStatsPanel.svelte";
 	import NextMatchPanel from "$lib/home/NextMatchPanel.svelte";
+	import RecentGamesPanel from "$lib/home/RecentGamesPanel.svelte";
 	import SeasonPanel from "$lib/home/SeasonPanel.svelte";
 	import UploadPrompt from "$lib/home/UploadPrompt.svelte";
 	import WaitingPanel from "$lib/home/WaitingPanel.svelte";
@@ -128,24 +127,6 @@
 	{/if}
 {/snippet}
 
-{#snippet yourLatestGames()}
-	{#if data.yourGames && data.yourGames.games.length > 0}
-		<Panel
-			title="Your latest games"
-			link={{
-				label: "All your games",
-				href: `${resolve("/games")}?list=yours`,
-			}}
-		>
-			<div class="grid grid-cols-1 gap-3">
-				{#each data.yourGames.games as game (game.game_id)}
-					<RecentSaveCard {game} />
-				{/each}
-			</div>
-		</Panel>
-	{/if}
-{/snippet}
-
 {#snippet waitingForYou()}
 	{#if user && (data.predictions || data.opponents.length > 0)}
 		<WaitingPanel
@@ -193,23 +174,10 @@
 {/snippet}
 
 {#snippet recentGames()}
-	<Panel
-		title="Recent games"
-		link={{ label: "All games", href: resolve("/games") }}
-	>
-		{#if data.recentGames.length === 0}
-			<p class="text-sm text-tan opacity-70">
-				No public saves yet. Be the first — upload a save and toggle visibility
-				to public.
-			</p>
-		{:else}
-			<div class="grid grid-cols-1 gap-3">
-				{#each data.recentGames as game (game.game_id)}
-					<RecentSaveCard {game} />
-				{/each}
-			</div>
-		{/if}
-	</Panel>
+	<RecentGamesPanel
+		yours={data.yourGames?.games ?? []}
+		everyone={data.recentGames}
+	/>
 {/snippet}
 
 {#snippet videosAndArticles()}
@@ -383,10 +351,14 @@
 					{@render latestTournamentGame()}
 					{@render waitingForYou()}
 					{@render featuredTournament()}
-					{@render yourLatestGames()}
+					{#if user}
+						{@render recentGames()}
+					{/if}
 					{@render season()}
 					{@render videosAndArticles()}
-					{@render recentGames()}
+					{#if !user}
+						{@render recentGames()}
+					{/if}
 					{@render globalStats()}
 				{:else if user}
 					{@render yourNextMatch()}
@@ -401,7 +373,6 @@
 					<div class="grid items-start gap-4 lg:grid-cols-2">
 						<div class="flex min-w-0 flex-col gap-4">
 							{@render season()}
-							{@render yourLatestGames()}
 							{@render recentGames()}
 						</div>
 						<div class="flex min-w-0 flex-col gap-4">
