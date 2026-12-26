@@ -7,14 +7,15 @@
 	import { gameBand, matchBand } from "$lib/games/featured-band";
 	import FeaturedScreenshotStrip from "$lib/screenshots/FeaturedScreenshotStrip.svelte";
 	import CommunityToolsPanel from "$lib/home/CommunityToolsPanel.svelte";
-	import FeaturedTournamentPanel from "$lib/home/FeaturedTournamentPanel.svelte";
 	import FeedPanel from "$lib/home/FeedPanel.svelte";
 	import HomeStatsPanel from "$lib/home/HomeStatsPanel.svelte";
-	import NextMatchPanel from "$lib/home/NextMatchPanel.svelte";
+	import LiveUpcomingList from "$lib/home/LiveUpcomingList.svelte";
+	import NextMatchRow from "$lib/home/NextMatchRow.svelte";
+	import PredictionsRow from "$lib/home/PredictionsRow.svelte";
 	import RecentGamesPanel from "$lib/home/RecentGamesPanel.svelte";
 	import SeasonPanel from "$lib/home/SeasonPanel.svelte";
+	import SuggestedOpponentsPanel from "$lib/home/SuggestedOpponentsPanel.svelte";
 	import UploadPrompt from "$lib/home/UploadPrompt.svelte";
-	import WaitingPanel from "$lib/home/WaitingPanel.svelte";
 	import YourSeason from "$lib/home/YourSeason.svelte";
 	import {
 		homeArchetypeRows,
@@ -22,9 +23,11 @@
 		homeNationPickRateRows,
 		homeRecordRows,
 	} from "$lib/home/home-stats";
+	import { nowMs } from "$lib/stores/now.svelte";
 	import { synthesizeChampionshipPlaceholders } from "$lib/tournament/bracket-placeholders";
 	import { matchSortInstant } from "$lib/tournament/matches-table";
 	import { pickNextMatch } from "$lib/tournament/next-match";
+	import { liveAndUpcoming } from "$lib/tournament/schedule";
 	import { buildSlotMaps } from "$lib/tournament/slot-identity";
 	import { DISCORD_SIGN_IN_BTN } from "$lib/ui/classes";
 	import Panel from "$lib/ui/Panel.svelte";
@@ -74,13 +77,23 @@
 			: null,
 	);
 
-	const phone = $derived(phoneLayout.current);
+	const MAX_SITTINGS = 3;
 
-	// Signed in on desktop, the tournament sits beside the latest save. With no
-	// band to sit beside, it goes in the right column.
-	const latestBesideTournament = $derived(
-		data.yourGames?.latest != null && data.featured != null,
-	);
+	// The callout's live and upcoming sittings, live ones first. The viewer's
+	// next match has its own row there. Reactive via nowMs(): a
+	// sitting crosses upcoming → live → gone without a refetch.
+	const sittings = $derived.by(() => {
+		if (!tournament) return [];
+		const { live, upcoming } = liveAndUpcoming(tournament.matches, nowMs());
+		return [
+			...live.map((sitting) => ({ sitting, live: true })),
+			...upcoming.map((sitting) => ({ sitting, live: false })),
+		]
+			.filter((s) => s.sitting.match.match_id !== nextMatch?.match_id)
+			.slice(0, MAX_SITTINGS);
+	});
+
+	const phone = $derived(phoneLayout.current);
 </script>
 
 <!--
@@ -89,15 +102,36 @@
 	nothing, and its neighbour takes the room.
 -->
 
-{#snippet yourNextMatch()}
-	{#if tournament && nextMatch && user}
-		<NextMatchPanel
-			tournament={tournament.tournament}
-			match={nextMatch}
-			bracket={tournament.bracket}
-			slots={tournament.slots}
-			{user}
-		/>
+<!-- The tournament, a row each: the viewer's next match, the matches they can
+     still predict, then live and upcoming ones. Signed out, only the last. -->
+{#snippet callout()}
+	{#if tournament && (nextMatch || data.predictions || sittings.length > 0)}
+		<section class="divide-y divide-black rounded-lg bg-surface">
+			{#if nextMatch && user}
+				<NextMatchRow
+					tournament={tournament.tournament}
+					match={nextMatch}
+					bracket={tournament.bracket}
+					slots={tournament.slots}
+					{user}
+				/>
+			{/if}
+			{#if data.predictions}
+				<PredictionsRow
+					predictions={data.predictions}
+					slots={tournament.slots}
+				/>
+			{/if}
+			{#if sittings.length > 0}
+				<LiveUpcomingList
+					tournament={tournament.tournament}
+					bracket={tournament.bracket}
+					{sittings}
+					slots={tournament.slots}
+					sideBySide={user != null}
+				/>
+			{/if}
+		</section>
 	{/if}
 {/snippet}
 
@@ -127,25 +161,9 @@
 	{/if}
 {/snippet}
 
-{#snippet waitingForYou()}
-	{#if user && (data.predictions || data.opponents.length > 0)}
-		<WaitingPanel
-			predictions={data.predictions}
-			opponents={data.opponents}
-			{user}
-		/>
-	{/if}
-{/snippet}
-
-{#snippet featuredTournament()}
-	{#if tournament}
-		<FeaturedTournamentPanel
-			tournament={tournament.tournament}
-			bracket={tournament.bracket}
-			standings={tournament.standings}
-			matches={tournament.matches}
-			slots={tournament.slots}
-		/>
+{#snippet suggestedOpponents()}
+	{#if user && data.opponents.length > 0}
+		<SuggestedOpponentsPanel opponents={data.opponents} {user} />
 	{/if}
 {/snippet}
 
@@ -346,11 +364,14 @@
 				</section>
 
 				{#if phone}
-					{@render yourNextMatch()}
-					{@render yourLatestSave()}
-					{@render latestTournamentGame()}
-					{@render waitingForYou()}
-					{@render featuredTournament()}
+					{#if user}
+						{@render callout()}
+						{@render yourLatestSave()}
+					{:else}
+						{@render latestTournamentGame()}
+						{@render callout()}
+					{/if}
+					{@render suggestedOpponents()}
 					{#if user}
 						{@render recentGames()}
 					{/if}
@@ -361,39 +382,30 @@
 					{/if}
 					{@render globalStats()}
 				{:else if user}
-					{@render yourNextMatch()}
-					{#if latestBesideTournament}
-						<div class="grid gap-4 lg:grid-cols-2">
-							{@render yourLatestSave()}
-							{@render featuredTournament()}
-						</div>
-					{:else}
-						{@render yourLatestSave()}
-					{/if}
+					{@render callout()}
+					{@render yourLatestSave()}
 					<div class="grid items-start gap-4 lg:grid-cols-2">
 						<div class="flex min-w-0 flex-col gap-4">
 							{@render season()}
 							{@render recentGames()}
 						</div>
 						<div class="flex min-w-0 flex-col gap-4">
-							{@render waitingForYou()}
-							{#if !latestBesideTournament}
-								{@render featuredTournament()}
-							{/if}
+							{@render suggestedOpponents()}
 							<CommunityToolsPanel />
 							{@render globalStats()}
 							{@render videosAndArticles()}
 						</div>
 					</div>
 				{:else}
-					{#if data.latestTournamentGame || data.featured}
+					{#if data.latestTournamentGame || sittings.length > 0}
 						<div
-							class="grid gap-4 {data.latestTournamentGame && data.featured
+							class="grid gap-4 {data.latestTournamentGame &&
+							sittings.length > 0
 								? 'lg:grid-cols-2'
 								: ''}"
 						>
 							{@render latestTournamentGame()}
-							{@render featuredTournament()}
+							{@render callout()}
 						</div>
 					{/if}
 					{@render globalStats()}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The signed-in viewer's next match in the featured tournament, as one slim
-	// row under home's pitch. The page picks the match (pickNextMatch), as the
+	// row in home's callout. The page picks the match (pickNextMatch), as the
 	// tournament page's own Your Next Match panel does.
 	import { resolve } from "$app/paths";
 	import type {
@@ -18,6 +18,7 @@
 		poolEntryById,
 	} from "$lib/tournament/map-script-options";
 	import {
+		matchSlotAvatarUrl,
 		matchSlotDisplayName,
 		matchSlotUserId,
 	} from "$lib/tournament/match-occupant";
@@ -26,9 +27,10 @@
 		rowCanSchedule,
 		toMatchRows,
 	} from "$lib/tournament/matches-table";
+	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import SchedulePopover from "$lib/tournament/SchedulePopover.svelte";
 	import type { SlotMaps } from "$lib/tournament/slot-identity";
-	import { SECONDARY_BTN } from "$lib/ui/classes";
+	import { ICON_LABEL_BTN } from "$lib/ui/classes";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
 	import { formatScheduledInZone } from "$lib/utils/formatting";
 
@@ -50,7 +52,7 @@
 		matchSlotUserId(match, "a", slots.userIds) === user.user_id ? "b" : "a",
 	);
 	const opponent = $derived(
-		matchSlotDisplayName(match, opponentSide, slots.labels) ?? "TBD",
+		matchSlotDisplayName(match, opponentSide, slots.labels),
 	);
 
 	const mapLabel = $derived.by(() => {
@@ -81,8 +83,8 @@
 	);
 </script>
 
-<section
-	class="flex flex-col gap-3 rounded-lg bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+<div
+	class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-end sm:justify-between"
 >
 	<a
 		href="{resolve('/tournaments/[slug]', {
@@ -90,8 +92,19 @@
 		})}?match={encodeURIComponent(match.match_id)}"
 		class="group min-w-0"
 	>
-		<h2 class="text-base font-bold text-gray-200 group-hover:text-orange">
-			Your next match: {opponent}
+		<h2
+			class="flex flex-wrap items-center gap-x-1.5 text-base font-bold text-gray-200 group-hover:text-orange"
+		>
+			Your next tournament match:
+			<span class="flex min-w-0 items-center gap-1">
+				{#if opponent}
+					<PlayerAvatar
+						avatarUrl={matchSlotAvatarUrl(match, opponentSide, slots.avatars)}
+						size={16}
+					/>
+				{/if}
+				<span class="truncate">{opponent ?? "TBD"}</span>
+			</span>
 		</h2>
 		<p class="mt-0.5 text-sm text-tan">{details.join(" · ")}</p>
 	</a>
@@ -102,8 +115,25 @@
 			{/if}
 			<!-- Uploading isn't offered on a phone (#454). -->
 			{#if !phoneLayout.current}
-				<a href={resolve("/upload")} class={SECONDARY_BTN}>Upload save</a>
+				<a href={resolve("/upload")} class={ICON_LABEL_BTN}>
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						class="h-3.5 w-3.5"
+						fill="none"
+						viewBox="0 0 24 24"
+						stroke="currentColor"
+						stroke-width="2"
+						aria-hidden="true"
+					>
+						<path
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4"
+						/>
+					</svg>
+					Upload save
+				</a>
 			{/if}
 		</div>
 	{/if}
-</section>
+</div>

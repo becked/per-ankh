@@ -13,18 +13,22 @@ interface MatchLike {
 	parts: readonly { scheduled_at: string | null }[];
 }
 
-export interface OpenPredictions {
-	count: number;
-	// When the first of them locks, which is the start of its earliest
-	// scheduled part. Null when none is scheduled.
-	firstLockAt: string | null;
+// When a match locks: the start of its earliest scheduled part. Infinity when
+// none is scheduled, so it sorts last.
+function lockInstant(match: MatchLike): number {
+	return Math.min(
+		...match.parts.map((p) =>
+			p.scheduled_at === null ? Infinity : Date.parse(p.scheduled_at),
+		),
+	);
 }
 
-// A void pick counts as none: its matchup changed, so it has to be made again.
-export function openPredictions(
+// Soonest lock first, then the unscheduled ones. A void pick counts as none:
+// its matchup changed, so it has to be made again.
+export function openPredictions<M extends MatchLike>(
 	predictions: readonly PredictionLike[],
-	matches: readonly MatchLike[],
-): OpenPredictions {
+	matches: readonly M[],
+): M[] {
 	const open = new Set(
 		predictions
 			.filter(
@@ -33,10 +37,13 @@ export function openPredictions(
 			)
 			.map((p) => p.match_id),
 	);
-	const starts = matches
+	return matches
 		.filter((m) => open.has(m.match_id))
-		.flatMap((m) => m.parts.map((p) => p.scheduled_at))
-		.filter((at) => at !== null)
-		.sort((a, b) => Date.parse(a) - Date.parse(b));
-	return { count: open.size, firstLockAt: starts[0] ?? null };
+		.map((match) => ({ match, at: lockInstant(match) }))
+		.sort((a, b) => {
+			// Compared rather than subtracted: Infinity - Infinity is NaN.
+			if (a.at !== b.at) return a.at < b.at ? -1 : 1;
+			return 0;
+		})
+		.map(({ match }) => match);
 }

@@ -14,17 +14,13 @@
 	import { nowMs } from "$lib/stores/now.svelte";
 	import { clockZone } from "$lib/stores/zone-preference.svelte";
 	import { matchRoundLabel } from "$lib/tournament/championship-rounds";
-	import {
-		matchSlotAvatarUrl,
-		matchSlotDisplayName,
-	} from "$lib/tournament/match-occupant";
 	import type { NumberedPart } from "$lib/tournament/parts";
-	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import { liveAndUpcoming } from "$lib/tournament/schedule";
 	import type { SlotMaps } from "$lib/tournament/slot-identity";
 	import { PILL_CLASS } from "$lib/ui/classes";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import { formatScheduledInZone } from "$lib/utils/formatting";
+	import MatchupNames from "./MatchupNames.svelte";
 	import TournamentStandingsInset from "./TournamentStandingsInset.svelte";
 
 	let {
@@ -68,18 +64,6 @@
 	}
 </script>
 
-{#snippet player(match: TournamentMatch, side: "a" | "b")}
-	<span class="flex min-w-0 items-center gap-1">
-		<PlayerAvatar
-			avatarUrl={matchSlotAvatarUrl(match, side, slots.avatars)}
-			size={12}
-		/>
-		<span class="truncate"
-			>{matchSlotDisplayName(match, side, slots.labels) ?? "TBD"}</span
-		>
-	</span>
-{/snippet}
-
 <!-- As tall as MAX_ROWS rows, however many there are, so the panel keeps its
      height when a sitting starts or ends. -->
 <div class="flex min-h-[9.75rem] flex-col justify-center">
@@ -90,7 +74,7 @@
 		>
 			{#each rows as { sitting, live } (sitting.match.match_id + ":" + sitting.partNumber)}
 				<li>
-					<!-- The box of the latest save's band beside it (FeaturedGameBand),
+					<!-- The box of the latest game's band beside it (FeaturedGameBand),
 					     with smaller text. -->
 					<PanelInset
 						overArt
@@ -100,9 +84,7 @@
 							<p
 								class="flex items-center gap-x-2 text-sm font-bold text-gray-200"
 							>
-								{@render player(sitting.match, "a")}
-								<span class="shrink-0 text-xs font-semibold text-tan">vs</span>
-								{@render player(sitting.match, "b")}
+								<MatchupNames match={sitting.match} {slots} />
 							</p>
 							<p class="text-xs text-tan">{details(sitting)}</p>
 						</div>

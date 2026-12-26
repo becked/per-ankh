@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The featured tournament on home: its live and upcoming matches, or its
+	// The featured tournament on home, signed out: its live and upcoming matches, or its
 	// standings when there are none, over the tournament picture.
 	import { resolve } from "$app/paths";
 	import type {
@@ -27,7 +27,7 @@
 	} = $props();
 </script>
 
-<!-- The picture fills the band, as the map does in the latest save's band beside
+<!-- The picture fills the band, as the map does in the latest game's band beside
      it (FeaturedGameBand), and the whole band opens the tournament. The picture
      is cropped from the bottom, which keeps its emblem and "Old World" title in
      view.

@@ -11,31 +11,38 @@ const match = (match_id: string, ...times: (string | null)[]) => ({
 	parts: times.map((scheduled_at) => ({ scheduled_at })),
 });
 
+const ids = (open: ReturnType<typeof openPredictions>) =>
+	open.map((m) => m.match_id);
+
 describe("openPredictions", () => {
-	it("counts pickable matches with no pick or a void one", () => {
+	it("lists pickable matches with no pick or a void one", () => {
 		expect(
-			openPredictions(
-				[
-					prediction("none"),
-					prediction("void", true, "void"),
-					prediction("picked", true, "open"),
-					prediction("locked", false),
-				],
-				[],
+			ids(
+				openPredictions(
+					[
+						prediction("none"),
+						prediction("void", true, "void"),
+						prediction("picked", true, "open"),
+						prediction("locked", false),
+					],
+					[match("none"), match("void"), match("picked"), match("locked")],
+				),
 			),
-		).toEqual({ count: 2, firstLockAt: null });
+		).toEqual(["none", "void"]);
 	});
 
-	it("gives the earliest part among the open matches only", () => {
+	it("orders by earliest part, unscheduled last", () => {
 		expect(
-			openPredictions(
-				[prediction("a"), prediction("b"), prediction("picked", true, "open")],
-				[
-					match("a", "2026-06-05T00:00:00Z", "2026-06-03T00:00:00Z"),
-					match("b", null, "2026-06-04T00:00:00Z"),
-					match("picked", "2026-06-01T00:00:00Z"),
-				],
+			ids(
+				openPredictions(
+					[prediction("unscheduled"), prediction("late"), prediction("soon")],
+					[
+						match("unscheduled", null),
+						match("late", null, "2026-06-04T00:00:00Z"),
+						match("soon", "2026-06-05T00:00:00Z", "2026-06-03T00:00:00Z"),
+					],
+				),
 			),
-		).toEqual({ count: 2, firstLockAt: "2026-06-03T00:00:00Z" });
+		).toEqual(["soon", "late", "unscheduled"]);
 	});
 });

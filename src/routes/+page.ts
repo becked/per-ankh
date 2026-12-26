@@ -1,5 +1,6 @@
-// Home, served to everyone. The pitch leads. Below it, a signed-in viewer gets
-// their own next match and latest save, and a signed-out one the tournament.
+// Home, served to everyone. The pitch leads. Below it comes the
+// tournament, with a signed-in viewer's own next match in it, then their latest
+// save, or the tournament's latest game signed out.
 import { redirect } from "@sveltejs/kit";
 import { cloudApi } from "$lib/api-cloud";
 import type {
@@ -14,10 +15,7 @@ import type {
 } from "$lib/api-cloud";
 import { buildFeed } from "$lib/home/feed";
 import { FEATURED_TOURNAMENT_SLUG } from "$lib/tournament/featured";
-import {
-	openPredictions,
-	type OpenPredictions,
-} from "$lib/tournament/open-predictions";
+import { openPredictions } from "$lib/tournament/open-predictions";
 import { cognomenName } from "$lib/utils/formatting";
 import { rethrowRateLimit } from "$lib/utils/load-errors";
 import { safeNext } from "$lib/utils/safe-next";
@@ -148,7 +146,7 @@ function yourSeason(
 async function loadOpenPredictions(
 	fetch: typeof globalThis.fetch,
 	featured: FeaturedTournament | null,
-): Promise<OpenPredictions | null> {
+): Promise<TournamentMatch[] | null> {
 	if (featured?.tournament.status !== "championship") return null;
 	try {
 		const { matches } = await cloudApi.getTournamentPredictions(
@@ -156,7 +154,7 @@ async function loadOpenPredictions(
 			{ fetch },
 		);
 		const open = openPredictions(matches, featured.matches);
-		return open.count > 0 ? open : null;
+		return open.length > 0 ? open : null;
 	} catch {
 		return null;
 	}
