@@ -424,6 +424,8 @@ export const SPRITE_MANIFEST: Readonly<Record<string, string>> = {
 	"icons/TURN": "/sprites/icons/TURN.7b8cdd83.png",
 	"icons/TURN_SUMMARY_AMBITION":
 		"/sprites/icons/TURN_SUMMARY_AMBITION.b41227be.png",
+	"icons/VICTORY_HIGHLIGHTED":
+		"/sprites/icons/VICTORY_HIGHLIGHTED.c8dbe902.png",
 	"icons/VICTORY_NORMAL": "/sprites/icons/VICTORY_NORMAL.5f8bfc26.png",
 	"improvements/IMPROVEMENT_ACADEMY":
 		"/sprites/improvements/IMPROVEMENT_ACADEMY.2eae6650.png",

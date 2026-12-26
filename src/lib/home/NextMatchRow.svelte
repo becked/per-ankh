@@ -31,6 +31,7 @@
 	import SchedulePopover from "$lib/tournament/SchedulePopover.svelte";
 	import type { SlotMaps } from "$lib/tournament/slot-identity";
 	import { ICON_LABEL_BTN } from "$lib/ui/classes";
+	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
 	import { formatScheduledInZone } from "$lib/utils/formatting";
 
@@ -71,9 +72,7 @@
 			(match.is_placeholder ? "Awaiting prior round" : "Not scheduled"),
 	);
 	const details = $derived(
-		[tournament.name, matchRoundLabel(match, bracket), mapLabel, time].filter(
-			Boolean,
-		),
+		[matchRoundLabel(match, bracket), mapLabel, time].filter(Boolean),
 	);
 
 	const canSchedule = $derived(
@@ -83,8 +82,9 @@
 	);
 </script>
 
-<div
-	class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-end sm:justify-between"
+<PanelInset
+	overArt
+	class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
 >
 	<a
 		href="{resolve('/tournaments/[slug]', {
@@ -92,10 +92,10 @@
 		})}?match={encodeURIComponent(match.match_id)}"
 		class="group min-w-0"
 	>
-		<h2
+		<h3
 			class="flex flex-wrap items-center gap-x-1.5 text-base font-bold text-gray-200 group-hover:text-orange"
 		>
-			Your next tournament match:
+			Your next match:
 			<span class="flex min-w-0 items-center gap-1">
 				{#if opponent}
 					<PlayerAvatar
@@ -105,7 +105,7 @@
 				{/if}
 				<span class="truncate">{opponent ?? "TBD"}</span>
 			</span>
-		</h2>
+		</h3>
 		<p class="mt-0.5 text-sm text-tan">{details.join(" · ")}</p>
 	</a>
 	{#if canSchedule || !phoneLayout.current}
@@ -136,4 +136,4 @@
 			{/if}
 		</div>
 	{/if}
-</div>
+</PanelInset>

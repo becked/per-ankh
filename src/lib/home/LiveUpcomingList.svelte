@@ -3,11 +3,7 @@
 	// under the viewer's own rows. Each one opens its match.
 	import { resolve } from "$app/paths";
 	import type { BracketResponse, TournamentDetail } from "$lib/api-cloud";
-	import {
-		HOME_ROW,
-		HOME_ROW_SUB,
-		HOME_ROW_TITLE,
-	} from "$lib/home/row-classes";
+	import { HOME_ROW_SUB, HOME_ROW_TITLE } from "$lib/home/row-classes";
 	import { clockFaceIs12Hour } from "$lib/stores/clock-face.svelte";
 	import { clockZone } from "$lib/stores/zone-preference.svelte";
 	import { matchRoundLabel } from "$lib/tournament/championship-rounds";
@@ -15,6 +11,7 @@
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import type { SlotMaps } from "$lib/tournament/slot-identity";
 	import { PILL_CLASS } from "$lib/ui/classes";
+	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import { formatScheduledInZone } from "$lib/utils/formatting";
 	import MatchupNames from "./MatchupNames.svelte";
 
@@ -50,11 +47,11 @@
 	}
 </script>
 
-<div class="min-w-0 px-4 py-3">
+<div class="min-w-0">
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- tournamentHref is resolved above -->
-	<h2 class="text-base font-bold text-gray-200">
+	<h3 class="text-base font-bold text-gray-200">
 		<a href={tournamentHref} class="hover:text-orange">Live & Upcoming</a>
-	</h2>
+	</h3>
 	<ul
 		class="mt-2 grid gap-2 {sideBySide
 			? 'lg:auto-cols-fr lg:grid-flow-col'
@@ -70,47 +67,49 @@
 					href="{tournamentHref}?match={encodeURIComponent(
 						sitting.match.match_id,
 					)}"
-					class="flex items-center justify-between gap-3 {HOME_ROW} transition duration-150 hover:shadow-lg"
+					class="block rounded-lg transition duration-150 hover:shadow-lg"
 				>
-					<div class="min-w-0">
-						<p class="flex items-center gap-x-1.5 {HOME_ROW_TITLE}">
-							<MatchupNames match={sitting.match} {slots} />
-						</p>
-						<p class="flex flex-wrap items-center gap-x-1 {HOME_ROW_SUB}">
-							{#if where}
-								<span>{where} ·</span>
-							{/if}
-							{#if casters.length > 0}
-								<span>cast by</span>
-								{#each casters as caster, i (i)}
-									<span class="flex min-w-0 items-center gap-1">
-										<PlayerAvatar avatarUrl={caster.avatar_url} size={12} />
-										<span class="truncate"
-											>{caster.display_name ?? caster.name}{i <
-											casters.length - 1
-												? ","
-												: ""}</span
-										>
-									</span>
-								{/each}
-							{:else}
-								<span>needs a caster</span>
-							{/if}
-						</p>
-					</div>
-					{#if live}
-						<span class="shrink-0 {PILL_CLASS} bg-orange/15 text-orange"
-							>Live</span
-						>
-					{:else}
-						<span class="shrink-0 text-right text-xs text-tan">
-							{formatScheduledInZone(
-								sitting.part.scheduled_at,
-								clockZone(),
-								clockFaceIs12Hour(),
-							)}
-						</span>
-					{/if}
+					<PanelInset overArt class="flex items-center justify-between gap-3">
+						<div class="min-w-0">
+							<p class="flex items-center gap-x-1.5 {HOME_ROW_TITLE}">
+								<MatchupNames match={sitting.match} {slots} />
+							</p>
+							<p class="flex flex-wrap items-center gap-x-1 {HOME_ROW_SUB}">
+								{#if where}
+									<span>{where} ·</span>
+								{/if}
+								{#if casters.length > 0}
+									<span>cast by</span>
+									{#each casters as caster, i (i)}
+										<span class="flex min-w-0 items-center gap-1">
+											<PlayerAvatar avatarUrl={caster.avatar_url} size={12} />
+											<span class="truncate"
+												>{caster.display_name ?? caster.name}{i <
+												casters.length - 1
+													? ","
+													: ""}</span
+											>
+										</span>
+									{/each}
+								{:else}
+									<span>needs a caster</span>
+								{/if}
+							</p>
+						</div>
+						{#if live}
+							<span class="shrink-0 {PILL_CLASS} bg-orange/15 text-orange"
+								>Live</span
+							>
+						{:else}
+							<span class="shrink-0 text-right text-xs text-tan">
+								{formatScheduledInZone(
+									sitting.part.scheduled_at,
+									clockZone(),
+									clockFaceIs12Hour(),
+								)}
+							</span>
+						{/if}
+					</PanelInset>
 				</a>
 			</li>
 		{/each}

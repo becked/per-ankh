@@ -15,7 +15,6 @@ import type {
 } from "$lib/api-cloud";
 import { buildFeed } from "$lib/home/feed";
 import { FEATURED_TOURNAMENT_SLUG } from "$lib/tournament/featured";
-import { openPredictions } from "$lib/tournament/open-predictions";
 import { cognomenName } from "$lib/utils/formatting";
 import { rethrowRateLimit } from "$lib/utils/load-errors";
 import { safeNext } from "$lib/utils/safe-next";
@@ -140,26 +139,6 @@ function yourSeason(
 	};
 }
 
-// The championship matches the viewer can still predict and hasn't. Predictions
-// open with the championship, so any other status makes no read. Null when
-// there is none, and when the read fails.
-async function loadOpenPredictions(
-	fetch: typeof globalThis.fetch,
-	featured: FeaturedTournament | null,
-): Promise<TournamentMatch[] | null> {
-	if (featured?.tournament.status !== "championship") return null;
-	try {
-		const { matches } = await cloudApi.getTournamentPredictions(
-			FEATURED_TOURNAMENT_SLUG,
-			{ fetch },
-		);
-		const open = openPredictions(matches, featured.matches);
-		return open.length > 0 ? open : null;
-	} catch {
-		return null;
-	}
-}
-
 // The viewer's latest public save, their newest games, and whether they have
 // any at all.
 //
@@ -225,7 +204,6 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 	// the last entry is today's and no deploy rolls a season over.
 	const seasons = allSeasons();
 	const season = seasons[seasons.length - 1];
-	const featuredPromise = loadFeaturedTournament(fetch);
 	const [
 		recentRes,
 		creatorVideos,
@@ -238,7 +216,6 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 		homeSummary,
 		profile,
 		yourGames,
-		predictions,
 		opponents,
 		latestTournamentGame,
 	] = await Promise.all([
@@ -251,7 +228,7 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 		cloudApi.getFeaturedVideos({ fetch }).catch(() => []),
 		cloudApi.getFeaturedScreenshots({ fetch }).catch(() => []),
 		cloudApi.getHomeArticles({ fetch }).catch((): HomeArticle[] => []),
-		featuredPromise,
+		loadFeaturedTournament(fetch),
 		cloudApi
 			.getPlayerLeaderboard({ fetch, since: season.since, until: season.until })
 			.catch(() => ({ players: [] })),
@@ -266,7 +243,6 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 			? cloudApi.getUserProfile(user.user_id, { fetch }).catch(() => null)
 			: null,
 		user ? loadYourGames(fetch) : null,
-		user ? featuredPromise.then((f) => loadOpenPredictions(fetch, f)) : null,
 		user
 			? cloudApi.getMyOpponents({ fetch }).then(
 					(res) => res.opponents.slice(0, SUGGESTED_OPPONENTS),
@@ -285,7 +261,6 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 	return {
 		recentGames: recentRes.games.slice(0, RECENT_GAMES),
 		yourGames,
-		predictions,
 		opponents,
 		latestTournamentGame,
 		featured,

@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import DiscordLoginButton from "$lib/DiscordLoginButton.svelte";
 	import DiscordMark from "$lib/ui/DiscordMark.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
+	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import FeaturedGameBand from "$lib/games/FeaturedGameBand.svelte";
 	import { gameBand, matchBand } from "$lib/games/featured-band";
 	import FeaturedScreenshotStrip from "$lib/screenshots/FeaturedScreenshotStrip.svelte";
@@ -11,7 +13,6 @@
 	import HomeStatsPanel from "$lib/home/HomeStatsPanel.svelte";
 	import LiveUpcomingList from "$lib/home/LiveUpcomingList.svelte";
 	import NextMatchRow from "$lib/home/NextMatchRow.svelte";
-	import PredictionsRow from "$lib/home/PredictionsRow.svelte";
 	import RecentGamesPanel from "$lib/home/RecentGamesPanel.svelte";
 	import SeasonPanel from "$lib/home/SeasonPanel.svelte";
 	import SuggestedOpponentsPanel from "$lib/home/SuggestedOpponentsPanel.svelte";
@@ -25,6 +26,7 @@
 	} from "$lib/home/home-stats";
 	import { nowMs } from "$lib/stores/now.svelte";
 	import { synthesizeChampionshipPlaceholders } from "$lib/tournament/bracket-placeholders";
+	import { FEATURED_TOURNAMENT_LABEL } from "$lib/tournament/featured";
 	import { matchSortInstant } from "$lib/tournament/matches-table";
 	import { pickNextMatch } from "$lib/tournament/next-match";
 	import { liveAndUpcoming } from "$lib/tournament/schedule";
@@ -102,11 +104,28 @@
 	nothing, and its neighbour takes the room.
 -->
 
-<!-- The tournament, a row each: the viewer's next match, the matches they can
-     still predict, then live and upcoming ones. Signed out, only the last. -->
+<!-- The tournament's panel, the viewer's next match over the live and
+     upcoming ones. Signed out, only the latter. -->
 {#snippet callout()}
-	{#if tournament && (nextMatch || data.predictions || sittings.length > 0)}
-		<section class="divide-y divide-black rounded-lg bg-surface">
+	{#if tournament && (nextMatch || sittings.length > 0)}
+		<!-- The clouds of the tournament's title picture, mirrored both ways so
+		     they repeat without a seam. -->
+		<section
+			class="flex flex-col gap-3 rounded-lg bg-surface bg-[url('/tournament-clouds.webp')] p-3"
+		>
+			<!-- Panel's title, between two laurels. -->
+			<h2 class="text-base font-bold text-tan">
+				<a
+					href={resolve("/tournaments/[slug]", {
+						slug: tournament.tournament.slug,
+					})}
+					class="inline-flex items-center gap-0.5 hover:text-orange"
+				>
+					<SpriteIcon category="icons" value="VICTORY_HIGHLIGHTED" size={24} />
+					{FEATURED_TOURNAMENT_LABEL}
+					<SpriteIcon category="icons" value="VICTORY_HIGHLIGHTED" size={24} />
+				</a>
+			</h2>
 			{#if nextMatch && user}
 				<NextMatchRow
 					tournament={tournament.tournament}
@@ -114,12 +133,6 @@
 					bracket={tournament.bracket}
 					slots={tournament.slots}
 					{user}
-				/>
-			{/if}
-			{#if data.predictions}
-				<PredictionsRow
-					predictions={data.predictions}
-					slots={tournament.slots}
 				/>
 			{/if}
 			{#if sittings.length > 0}
