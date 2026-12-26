@@ -82,21 +82,21 @@
 	);
 </script>
 
-<PanelInset
-	overArt
-	class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
->
-	<a
-		href="{resolve('/tournaments/[slug]', {
-			slug: tournament.slug,
-		})}?match={encodeURIComponent(match.match_id)}"
-		class="group min-w-0"
+<div class="min-w-0">
+	<h3 class="text-base font-bold text-gray-200">Your next match</h3>
+	<PanelInset
+		overArt
+		class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
 	>
-		<h3
-			class="flex flex-wrap items-center gap-x-1.5 text-base font-bold text-gray-200 group-hover:text-orange"
+		<a
+			href="{resolve('/tournaments/[slug]', {
+				slug: tournament.slug,
+			})}?match={encodeURIComponent(match.match_id)}"
+			class="group min-w-0"
 		>
-			Your next match:
-			<span class="flex min-w-0 items-center gap-1">
+			<p
+				class="flex min-w-0 items-center gap-1 text-base font-bold text-gray-200 group-hover:text-orange"
+			>
 				{#if opponent}
 					<PlayerAvatar
 						avatarUrl={matchSlotAvatarUrl(match, opponentSide, slots.avatars)}
@@ -104,36 +104,36 @@
 					/>
 				{/if}
 				<span class="truncate">{opponent ?? "TBD"}</span>
-			</span>
-		</h3>
-		<p class="mt-0.5 text-sm text-tan">{details.join(" · ")}</p>
-	</a>
-	{#if canSchedule || !phoneLayout.current}
-		<div class="flex shrink-0 items-center gap-2">
-			{#if canSchedule}
-				<SchedulePopover {match} {tournament} />
-			{/if}
-			<!-- Uploading isn't offered on a phone (#454). -->
-			{#if !phoneLayout.current}
-				<a href={resolve("/upload")} class={ICON_LABEL_BTN}>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						class="h-3.5 w-3.5"
-						fill="none"
-						viewBox="0 0 24 24"
-						stroke="currentColor"
-						stroke-width="2"
-						aria-hidden="true"
-					>
-						<path
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4"
-						/>
-					</svg>
-					Upload save
-				</a>
-			{/if}
-		</div>
-	{/if}
-</PanelInset>
+			</p>
+			<p class="mt-0.5 text-sm text-tan">{details.join(" · ")}</p>
+		</a>
+		{#if canSchedule || !phoneLayout.current}
+			<div class="flex shrink-0 items-center gap-2">
+				{#if canSchedule}
+					<SchedulePopover {match} {tournament} />
+				{/if}
+				<!-- Uploading isn't offered on a phone (#454). -->
+				{#if !phoneLayout.current}
+					<a href={resolve("/upload")} class={ICON_LABEL_BTN}>
+						<svg
+							xmlns="http://www.w3.org/2000/svg"
+							class="h-3.5 w-3.5"
+							fill="none"
+							viewBox="0 0 24 24"
+							stroke="currentColor"
+							stroke-width="2"
+							aria-hidden="true"
+						>
+							<path
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4"
+							/>
+						</svg>
+						Upload save
+					</a>
+				{/if}
+			</div>
+		{/if}
+	</PanelInset>
+</div>

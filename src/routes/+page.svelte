@@ -126,24 +126,27 @@
 					<SpriteIcon category="icons" value="VICTORY_HIGHLIGHTED" size={24} />
 				</a>
 			</h2>
-			{#if nextMatch && user}
-				<NextMatchRow
-					tournament={tournament.tournament}
-					match={nextMatch}
-					bracket={tournament.bracket}
-					slots={tournament.slots}
-					{user}
-				/>
-			{/if}
-			{#if sittings.length > 0}
-				<LiveUpcomingList
-					tournament={tournament.tournament}
-					bracket={tournament.bracket}
-					{sittings}
-					slots={tournament.slots}
-					sideBySide={user != null}
-				/>
-			{/if}
+			<!-- The boxes stop at a laptop's width. Past it, only the clouds grow. -->
+			<div class="mx-auto flex w-full max-w-[90rem] flex-col gap-3">
+				{#if nextMatch && user}
+					<NextMatchRow
+						tournament={tournament.tournament}
+						match={nextMatch}
+						bracket={tournament.bracket}
+						slots={tournament.slots}
+						{user}
+					/>
+				{/if}
+				{#if sittings.length > 0}
+					<LiveUpcomingList
+						tournament={tournament.tournament}
+						bracket={tournament.bracket}
+						{sittings}
+						slots={tournament.slots}
+						sideBySide={user != null}
+					/>
+				{/if}
+			</div>
 		</section>
 	{/if}
 {/snippet}
