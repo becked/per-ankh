@@ -17,12 +17,11 @@
 	import ArticleCard, {
 		type DraftArticle,
 	} from "$lib/articles/ArticleCard.svelte";
-	import { startArticle } from "$lib/articles/start-article";
+	import { ArticleStarter } from "$lib/articles/start-article.svelte";
 	import {
 		PRIMARY_SUNKEN_BTN,
 		PROFILE_PANEL_HEADING_CLASS,
 	} from "$lib/ui/classes";
-	import { toast } from "$lib/ui/toast";
 
 	let {
 		isOwner,
@@ -65,19 +64,7 @@
 			: articles,
 	);
 
-	let creating = $state(false);
-
-	// A failure toasts, as the article page's star and take-down do.
-	async function create(): Promise<void> {
-		if (creating) return;
-		creating = true;
-		try {
-			const error = await startArticle();
-			if (error) toast.error(error);
-		} finally {
-			creating = false;
-		}
-	}
+	const newArticle = new ArticleStarter();
 </script>
 
 {#if isOwner}
@@ -93,8 +80,8 @@
 		<button
 			type="button"
 			class={PRIMARY_SUNKEN_BTN}
-			disabled={creating || atDraftCap}
-			onclick={create}
+			disabled={newArticle.creating || atDraftCap}
+			onclick={newArticle.start}
 		>
 			New article
 		</button>

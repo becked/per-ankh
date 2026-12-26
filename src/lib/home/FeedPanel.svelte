@@ -7,7 +7,7 @@
 	// clicks, as on VideoCard and ArticleCard.
 	import { resolve } from "$app/paths";
 	import type { HomeArticle, TournamentVideo } from "$lib/api-cloud";
-	import { startArticle } from "$lib/articles/start-article";
+	import { ArticleStarter } from "$lib/articles/start-article.svelte";
 	import FeaturedStar from "$lib/FeaturedStar.svelte";
 	import { feedRows, type FeedFilter, type FeedItem } from "$lib/home/feed";
 	import {
@@ -19,7 +19,6 @@
 	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
 	import Panel from "$lib/ui/Panel.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
-	import { toast } from "$lib/ui/toast";
 	import { formatRelativeToNow } from "$lib/utils/formatting";
 
 	let {
@@ -45,18 +44,7 @@
 	const filter = $derived(hasBoth ? chosen : "all");
 	const rows = $derived(feedRows(items, filter));
 
-	let creating = $state(false);
-
-	async function create(): Promise<void> {
-		if (creating) return;
-		creating = true;
-		try {
-			const error = await startArticle();
-			if (error) toast.error(error);
-		} finally {
-			creating = false;
-		}
-	}
+	const newArticle = new ArticleStarter();
 
 	const AUTHOR_LINK = `relative z-20 hover:text-orange hover:underline ${COARSE_TAP_TARGET}`;
 </script>
@@ -92,7 +80,11 @@
 <Panel
 	title="Videos and articles"
 	action={signedIn
-		? { label: "New article", onclick: create, disabled: creating }
+		? {
+				label: "New article",
+				onclick: newArticle.start,
+				disabled: newArticle.creating,
+			}
 		: undefined}
 >
 	{#if hasBoth}
