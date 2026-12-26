@@ -1,5 +1,5 @@
-// Start a new draft and open it in the editor: what "New article" does on the
-// owner's Articles tab. Resolves to the message to show when no draft was made,
+// Start a new draft and open it in the editor: what "New article" does.
+// Resolves to the message to show when no draft was made,
 // or null once it has navigated away or asked a caller whose session expired
 // to sign in again. Sign-in returns to the same URL.
 

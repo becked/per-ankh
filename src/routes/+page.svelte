@@ -214,7 +214,7 @@
 
 {#snippet videosAndArticles()}
 	{#if data.feed.length > 0}
-		<FeedPanel items={data.feed} />
+		<FeedPanel items={data.feed} signedIn={user != null} />
 	{/if}
 {/snippet}
 

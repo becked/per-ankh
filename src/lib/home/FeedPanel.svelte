@@ -7,6 +7,7 @@
 	// clicks, as on VideoCard and ArticleCard.
 	import { resolve } from "$app/paths";
 	import type { HomeArticle, TournamentVideo } from "$lib/api-cloud";
+	import { startArticle } from "$lib/articles/start-article";
 	import FeaturedStar from "$lib/FeaturedStar.svelte";
 	import { feedRows, type FeedFilter, type FeedItem } from "$lib/home/feed";
 	import {
@@ -18,9 +19,17 @@
 	import { COARSE_TAP_TARGET } from "$lib/ui/classes";
 	import Panel from "$lib/ui/Panel.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
+	import { toast } from "$lib/ui/toast";
 	import { formatRelativeToNow } from "$lib/utils/formatting";
 
-	let { items }: { items: FeedItem<TournamentVideo, HomeArticle>[] } = $props();
+	let {
+		items,
+		signedIn,
+	}: {
+		items: FeedItem<TournamentVideo, HomeArticle>[];
+		// Shows "New article".
+		signedIn: boolean;
+	} = $props();
 
 	const FILTERS: { key: FeedFilter; label: string }[] = [
 		{ key: "all", label: "All" },
@@ -35,6 +44,19 @@
 	let chosen = $state<FeedFilter>("all");
 	const filter = $derived(hasBoth ? chosen : "all");
 	const rows = $derived(feedRows(items, filter));
+
+	let creating = $state(false);
+
+	async function create(): Promise<void> {
+		if (creating) return;
+		creating = true;
+		try {
+			const error = await startArticle();
+			if (error) toast.error(error);
+		} finally {
+			creating = false;
+		}
+	}
 
 	const AUTHOR_LINK = `relative z-20 hover:text-orange hover:underline ${COARSE_TAP_TARGET}`;
 </script>
@@ -67,7 +89,12 @@
 	{/if}
 {/snippet}
 
-<Panel title="Videos and articles">
+<Panel
+	title="Videos and articles"
+	action={signedIn
+		? { label: "New article", onclick: create, disabled: creating }
+		: undefined}
+>
 	{#if hasBoth}
 		<SegmentedSwitch
 			items={FILTERS}
