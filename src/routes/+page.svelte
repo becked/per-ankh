@@ -22,7 +22,6 @@
 		homeArchetypeRows,
 		homeCapitalFamilyRows,
 		homeNationPickRateRows,
-		homeRecordRows,
 	} from "$lib/home/home-stats";
 	import { nowMs } from "$lib/stores/now.svelte";
 	import { synthesizeChampionshipPlaceholders } from "$lib/tournament/bracket-placeholders";
@@ -44,7 +43,6 @@
 	// The stats panel's three lists, built together or not at all — the payload
 	// is one envelope, so there is no state where one of them has data. A cache
 	// miss (or a failed fetch) is `null`, and the page drops the whole panel.
-	// The records are a fourth card, for signed-in viewers.
 	const stats = $derived.by(() => {
 		const summary = data.homeSummary;
 		if (!summary) return null;
@@ -52,7 +50,6 @@
 			nationPickRate: homeNationPickRateRows(summary),
 			capitalFamily: homeCapitalFamilyRows(summary),
 			archetype: homeArchetypeRows(summary),
-			records: user ? homeRecordRows(data.homeRecords ?? []) : [],
 		};
 	});
 
@@ -226,7 +223,6 @@
 			nationPickRate={stats.nationPickRate}
 			capitalFamily={stats.capitalFamily}
 			archetype={stats.archetype}
-			records={stats.records}
 		/>
 	{/if}
 {/snippet}
@@ -395,8 +391,8 @@
 					{@render videosAndArticles()}
 					{#if !user}
 						{@render recentGames()}
+						{@render globalStats()}
 					{/if}
-					{@render globalStats()}
 				{:else if user}
 					{@render callout()}
 					{@render yourLatestSave()}
@@ -408,7 +404,6 @@
 						<div class="flex min-w-0 flex-col gap-4">
 							{@render suggestedOpponents()}
 							<CommunityToolsPanel />
-							{@render globalStats()}
 							{@render videosAndArticles()}
 						</div>
 					</div>

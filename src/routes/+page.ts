@@ -34,7 +34,7 @@ const SEASON_STANDINGS_ROWS = 8;
 
 // Cards in the Recent games panel, for either of its lists.
 const RECENT_GAMES = 6;
-const SUGGESTED_OPPONENTS = 2;
+const SUGGESTED_OPPONENTS = 4;
 
 export interface FeaturedTournament {
 	tournament: TournamentDetail;
@@ -232,9 +232,13 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 		cloudApi
 			.getPlayerLeaderboard({ fetch, since: season.since, until: season.until })
 			.catch(() => ({ players: [] })),
-		cloudApi
-			.getHomeSummary({ fetch })
-			.catch(() => ({ summary: null, records: null })),
+		// The global stats panel is on the signed-out page only.
+		user
+			? null
+			: cloudApi
+					.getHomeSummary({ fetch })
+					.then((res) => res.summary)
+					.catch(() => null),
 		// All-time games and win rate, which the season board can't answer — and
 		// the one read on this page that spends no budget at all
 		// (GET /v1/users/:user_id neither gates nor counts). Skipped for an
@@ -272,8 +276,7 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 		yourSeason: user
 			? yourSeason(seasonBoard.players, user, profile?.summary ?? null)
 			: null,
-		homeSummary: homeSummary.summary,
-		homeRecords: homeSummary.records,
+		homeSummary,
 		// The curated strip, already capped and ordered by the Worker — a star is
 		// the whole selection here, so there is nothing to merge or re-sort and no
 		// second cap to disagree with its LIMIT.

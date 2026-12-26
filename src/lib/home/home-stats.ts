@@ -6,18 +6,15 @@
 // list is a narrow column, where a bar's label gutter alone would take most of
 // the width. So each builder returns rows, and because a list has nowhere to
 // hover, both numbers a bar splits between its length and its tooltip are in
-// the row itself. The records have one number each.
+// the row itself.
 
-import type { HomeRecord, HomeStatsSummary } from "$lib/api-cloud";
+import type { HomeStatsSummary } from "$lib/api-cloud";
 import { familyCrestKey, type SpriteCategory } from "$lib/game-detail/helpers";
 import { fmtClass, fmtNation } from "$lib/stats/charts/helpers";
-import { YIELD_SERIES } from "$lib/stats/charts/yields";
 import {
 	archetypeSpriteKey,
 	formatArchetype,
 	formatPercent,
-	formatRecordValue,
-	seatLabel,
 } from "$lib/utils/formatting";
 
 // One row of a home stats list.
@@ -108,35 +105,4 @@ export function homeArchetypeRows(summary: HomeStatsSummary): StatListRow[] {
 		value: `${r.games}`,
 		sub: formatPercent(r.rate),
 	}));
-}
-
-// --- Records at T60 -------------------------------------------------
-// One row per yield, in the Records tab's order, up to HOME_STAT_ROWS.
-export interface RecordRow {
-	key: string;
-	label: string;
-	yieldIcon: string;
-	gameId: string;
-	nation: string | null;
-	holder: string;
-	value: string;
-}
-
-export function homeRecordRows(records: readonly HomeRecord[]): RecordRow[] {
-	return YIELD_SERIES.flatMap(({ key, label, zType }) => {
-		const record = records.find((r) => r.series === key);
-		// A series that isn't a yield has no icon in the game.
-		if (!record || zType === null) return [];
-		return [
-			{
-				key,
-				label,
-				yieldIcon: zType,
-				gameId: record.game_id,
-				nation: record.nation,
-				holder: seatLabel({ player_name: record.name, nation: record.nation }),
-				value: formatRecordValue(record.value),
-			},
-		];
-	}).slice(0, HOME_STAT_ROWS);
 }
