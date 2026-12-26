@@ -35,7 +35,10 @@
 <Panel
 	title="Waiting for you"
 	link={opponents.length > 0
-		? { label: "All opponents", href: profileHref(user, { tab: "suggested" }) }
+		? {
+				label: "Suggested opponents",
+				href: profileHref(user, { tab: "suggested" }),
+			}
 		: undefined}
 >
 	<ul class="flex flex-col gap-2">
