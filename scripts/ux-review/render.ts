@@ -93,8 +93,9 @@ export function renderReadme({ meta, screens }: Bundle): string {
 				? "- Cold-start home: the `Cold feed` / `Cold start` shots stub the " +
 					"home feeds empty, so the Videos and articles panel and the " +
 					"Screenshots panel drop. In `Cold start`, Recent games also " +
-					"shows its empty-state copy. The live feed never shows these " +
-					"layouts.\n" +
+					"shows its empty-state copy, and a signed-in viewer has no " +
+					"games, so the upload prompt shows, except on a phone. The " +
+					"live feed never shows these layouts.\n" +
 					"- Viewer states of signed-in home: the `Next match` shot gives the " +
 					"signed-in user a pending match, and the `No games` shot gives " +
 					"them no games, so the upload prompt shows, except on a phone.\n"

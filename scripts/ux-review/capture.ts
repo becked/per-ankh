@@ -150,9 +150,9 @@ const REDIRECT_ROUTES = [
 // list on failure (see +page.ts), and +page.svelte reshapes around what's
 // left: with no videos and no articles the Videos and articles panel drops;
 // with no starred screenshots the Screenshots panel drops; with no public games
-// the Recent games panel swaps in its empty-state copy. Live
-// local feeds never produce any of that, so we stub the endpoints backing
-// them.
+// and none of the viewer's own, the Recent games panel swaps in its empty-state
+// copy. Live local feeds never produce any of that, so we stub the endpoints
+// backing them.
 const COLD_HOME_FEEDS: HomeState["stubs"] = {
 	"**/v1/creator-videos*": { videos: [] },
 	"**/v1/tournament-videos*": { videos: [] },
@@ -160,8 +160,14 @@ const COLD_HOME_FEEDS: HomeState["stubs"] = {
 	"**/v1/featured-screenshots*": { screenshots: [] },
 	"**/v1/articles*": { articles: [] },
 };
+// A signed-in viewer with no games, which also brings up the upload prompt.
+const NO_OWN_GAMES: HomeState["stubs"] = {
+	"**/v1/users/me/latest-public-game*": { latest: null },
+	"**/v1/games/browse*": { games: [], total: 0, page_size: 20 },
+};
 const COLD_GAME_FEED: HomeState["stubs"] = {
 	"**/v1/games/public-recent*": { games: [] },
+	...NO_OWN_GAMES,
 };
 
 // The Worker's answer to a request, changed for the signed-in user.
@@ -217,10 +223,7 @@ const HOME_VIEWER_STATES: HomeState[] = [
 		// The upload prompt. A phone doesn't show it.
 		key: "no-games",
 		title: "No games",
-		stubs: {
-			"**/v1/users/me/latest-public-game*": { latest: null },
-			"**/v1/games/browse*": { games: [], total: 0, page_size: 20 },
-		},
+		stubs: NO_OWN_GAMES,
 	},
 ];
 

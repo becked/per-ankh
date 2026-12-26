@@ -11,8 +11,8 @@
 		yours,
 		everyone,
 	}: {
-		// Empty when signed out. With none, the panel shows everyone's games and
-		// no switch.
+		// Without the latest public save, which the band at the top of the page
+		// shows. Empty when signed out.
 		yours: PublicRecentGame[];
 		everyone: PublicRecentGame[];
 	} = $props();
@@ -24,9 +24,14 @@
 		{ key: "everyone", label: "Everyone" },
 	];
 
-	const hasYours = $derived(yours.length > 0);
+	// With games in only one of the lists, the panel shows that one and no
+	// switch.
+	const hasBoth = $derived(yours.length > 0 && everyone.length > 0);
 	let chosen = $state<GameList>("yours");
-	const list = $derived(hasYours ? chosen : "everyone");
+	const list = $derived.by((): GameList => {
+		if (hasBoth) return chosen;
+		return yours.length > 0 ? "yours" : "everyone";
+	});
 	const games = $derived(list === "yours" ? yours : everyone);
 </script>
 
@@ -36,7 +41,7 @@
 		? { label: "All your games", href: `${resolve("/games")}?list=yours` }
 		: { label: "All games", href: resolve("/games") }}
 >
-	{#if hasYours}
+	{#if hasBoth}
 		<SegmentedSwitch
 			items={LISTS}
 			value={list}
