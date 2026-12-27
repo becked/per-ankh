@@ -1,6 +1,6 @@
 <script lang="ts">
-	// The featured tournament's live and upcoming sittings, in home's callout
-	// under the viewer's own rows. Each one opens its match.
+	// The featured tournament's live and upcoming sittings, in home's
+	// tournament panel under the viewer's next match. Each one opens its match.
 	import { resolve } from "$app/paths";
 	import type { BracketResponse, TournamentDetail } from "$lib/api-cloud";
 	import { HOME_ROW_SUB, HOME_ROW_TITLE } from "$lib/home/row-classes";
@@ -27,7 +27,7 @@
 		// Live ones first, then soonest. Never empty.
 		sittings: { sitting: NumberedPart; live: boolean }[];
 		slots: SlotMaps;
-		// One row of equal boxes on a wide window, for a callout as wide as the
+		// One row of equal boxes on a wide window, for a panel as wide as the
 		// page. Stacked otherwise.
 		sideBySide: boolean;
 	} = $props();

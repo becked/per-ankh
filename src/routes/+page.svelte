@@ -79,9 +79,9 @@
 	// LiveUpcomingList reserves the height of this many rows.
 	const MAX_SITTINGS = 3;
 
-	// The callout's live and upcoming sittings, live ones first. The viewer's
-	// next match has its own row there. Reactive via nowMs(): a
-	// sitting crosses upcoming → live → gone without a refetch.
+	// The tournament panel's live and upcoming sittings, live ones first. The
+	// viewer's next match has its own row there. Reactive via nowMs(): a sitting
+	// crosses upcoming → live → gone without a refetch.
 	const sittings = $derived.by(() => {
 		if (!tournament) return [];
 		const { live, upcoming } = liveAndUpcoming(tournament.matches, nowMs());
@@ -104,7 +104,7 @@
 
 <!-- The tournament's panel, the viewer's next match over the live and
      upcoming ones. Signed out, only the latter. -->
-{#snippet callout()}
+{#snippet tournamentPanel()}
 	{#if tournament && (nextMatch || sittings.length > 0)}
 		<!-- The clouds of the tournament's title picture, mirrored both ways so
 		     they repeat without a seam. -->
@@ -390,11 +390,11 @@
 
 				{#if phone}
 					{#if user}
-						{@render callout()}
+						{@render tournamentPanel()}
 						{@render yourLatestSave()}
 					{:else}
 						{@render latestTournamentGame()}
-						{@render callout()}
+						{@render tournamentPanel()}
 					{/if}
 					{@render suggestedOpponents()}
 					{#if user}
@@ -407,7 +407,7 @@
 						{@render globalStats()}
 					{/if}
 				{:else if user}
-					{@render callout()}
+					{@render tournamentPanel()}
 					{@render yourLatestSave()}
 					<div class="grid items-start gap-4 lg:grid-cols-2">
 						<div class="flex min-w-0 flex-col gap-4">
@@ -429,7 +429,7 @@
 								: ''}"
 						>
 							{@render latestTournamentGame()}
-							{@render callout()}
+							{@render tournamentPanel()}
 						</div>
 					{/if}
 					{@render globalStats()}

@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The signed-in viewer's next match in the featured tournament, as one slim
-	// row in home's callout. The page picks the match (pickNextMatch), as the
-	// tournament page's own Your Next Match panel does.
+	// row in home's tournament panel. The page picks the match (pickNextMatch),
+	// as the tournament page's own Your Next Match panel does.
 	import { resolve } from "$app/paths";
 	import type {
 		BracketResponse,

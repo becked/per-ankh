@@ -85,10 +85,9 @@ export function tournamentViewPerHour(env: {
 // A page that lists tournaments spends it, such as /tournaments. Home does
 // NOT, and never did in the shape this comment used to claim: src/routes/
 // +page.ts spends anon_read on the discovery feed, one tournament_view slot on
-// the Featured Tournament panel (the page read), one season_view on the
-// leaderboard and then, signed out, one home_summary_view on the stats panel
-// or, signed in, two game_list_view slots on the viewer's own games — and the
-// video feeds, which
+// the tournament panel (the page read), one season_view on the leaderboard and
+// then, signed out, one home_summary_view on the stats panel or, signed in, two
+// game_list_view slots on the viewer's own games — and the video feeds, which
 // are outside the read budgets entirely.
 //
 // That tournament_view slot is the exception this file's rule warns about,
