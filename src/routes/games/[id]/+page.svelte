@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from "$app/navigation";
+	import { afterNavigate, goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import type { PageData } from "./$types";
@@ -21,13 +21,23 @@
 			goto(resolve("/games/[id]/map", { id: gameId }), { replaceState: true });
 		}
 	});
+
+	// A link from one game to another keeps this page mounted, so its scroller
+	// would hold the last game's position. A jump to the section the link names
+	// is still being held here, so it moves the page on from the top.
+	let scroller = $state<HTMLElement | null>(null);
+	afterNavigate(({ from, to }) => {
+		if (scroller && from && from.params?.id !== to?.params?.id) {
+			scroller.scrollTop = 0;
+		}
+	});
 </script>
 
 <!-- GameSkeleton (./GameSkeleton.svelte) draws this page while a navigation to
      a game's analysis view is pending. Update it when this layout changes. -->
 <div class="flex flex-1 overflow-hidden">
 	<main class="isolate flex flex-1 flex-col overflow-hidden">
-		<div class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
+		<div bind:this={scroller} class="flex-1 overflow-y-auto px-4 pb-8 pt-4">
 			<PageLayout track="full">
 				<GameHeader
 					{game}

@@ -324,7 +324,8 @@
 	</div>
 {/if}
 
-{#if listView === "pins"}
+<!-- The choice outlives the game, and the next one can have no pins. -->
+{#if blocks.pins.shows && listView === "pins"}
 	<MapPinsView {game} {players} bind:tableState={pinsTableState} />
 {:else if annotatedEventLogs.length === 0}
 	<p class="p-8 text-center italic text-tan">No event logs recorded</p>

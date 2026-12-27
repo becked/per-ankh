@@ -117,10 +117,9 @@ export const GAME_TABS: GameTabEntry[] = [
 ];
 
 // Tabs that have been renamed or folded into another, so links shared before
-// the change still land somewhere. A hash with no matching tab renders an
-// empty tab pane, and #improvements and #leaders were shareable links for as
-// long as their tabs existed. The Leaders tab's content now opens the
-// Families tab.
+// the change still land on their content. A hash with no matching tab is
+// ignored, and #improvements and #leaders were shareable links for as long as
+// their tabs existed. The Leaders tab's content now opens the Families tab.
 const RENAMED_TABS: Record<string, GameTabId> = {
 	improvements: "economy",
 	leaders: "families",

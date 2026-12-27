@@ -58,9 +58,6 @@ export class SectionScroll {
 		this.#scroller = scroller;
 		this.#bar = bar;
 		this.#sections = [...root.querySelectorAll<HTMLElement>("[data-section]")];
-		// The scroller outlives the page's sections, so it can still hold the
-		// last game's position. A jump moves it on from here.
-		scroller.scrollTop = 0;
 
 		const events = new AbortController();
 		const { signal } = events;

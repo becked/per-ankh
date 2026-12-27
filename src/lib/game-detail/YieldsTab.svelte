@@ -29,8 +29,8 @@
 		chartFilters?: Record<ChartFilterKey, Record<string, boolean>>;
 		// The yield to open at, for a host that came in through one — the map
 		// view's yield strip, whose Money slot would otherwise open the stack
-		// eight charts above the one it names. Null opens at the top, which is
-		// how the analyst view's tab pane opens.
+		// eight charts above the one it names. Null leaves the scroll
+		// alone: on the analyst view's long page, SectionScroll does it.
 		openAtYield?: string | null;
 	} = $props();
 
