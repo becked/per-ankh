@@ -1,13 +1,16 @@
 # Game Detail View (`src/lib/game-detail/`)
 
-Builds a game's two views: the analyst view at `/games/[id]` (the tab strip) and the map view at `/games/[id]/map` (the chrome over `SpriteMap`). Both mount `GameHeader` and render their tabs through `GameTab`.
+Builds a game's two views: the analyst view at `/games/[id]` (one long page, a section per tab, with the section list beside it) and the map view at `/games/[id]/map` (the chrome over `SpriteMap`). Both mount `GameHeader` and render their tabs through `GameTab`.
 
 ## Adding to the view
 
 - **Adding a yield chart:** add one entry to `YIELD_CHART_CONFIG` in `helpers.ts`, and add the new key to `ChartFilterKey` and `PLAYER_CHART_KEYS` in the same file.
-- **Adding a tab:** create `FooTab.svelte` here, add its id to `GameTabId` and an entry to `GAME_TABS` in `game-tabs.svelte.ts`, then add a loader to `LAZY_TABS` (`tab-components.svelte.ts`), a `$derived` read of it, and a branch rendering it in `GameTab.svelte`. The tab strip is built from `GAME_TABS`; the branch is guarded on the component (`tab === "foo" && FooTab`) because the chunk arrives after the pane does. `LAZY_TABS` is `satisfies Record<LazyTabId, …>`, so a new id is a type error there until the loader exists.
+- **Adding a tab:** create `FooTab.svelte` here, add its id to `GameTabId` and an entry to `GAME_TABS` in `game-tabs.svelte.ts`, then add a loader to `LAZY_TABS` (`tab-components.svelte.ts`), a `$derived` read of it, and a branch rendering it in `GameTab.svelte`. Add its entry to `TAB_BLOCKS` in `tab-blocks.ts` too, with a block per heading or an empty object. The section list, the long page and the phone's list are built from `GAME_TABS`, in its order. The branch is guarded on the component (`tab === "foo" && FooTab`) because the chunk arrives after the section does. `LAZY_TABS` is `satisfies Record<LazyTabId, …>`, so a new id is a type error there until the loader exists. `TAB_BLOCKS` is typed the same way.
+- **Adding a heading or a titled chart to a tab:** add an entry to the tab's list in `tab-blocks.ts`: its title and the rule for when a game shows it. The tab reads the title and the rule from its `blocks` prop, and puts `data-block={blocks.x.anchor}` on the element a jump should land on. The section list and Search read the same entry, so never write the title or the rule a second time. A chart behind a switch names the switch position in `view`, and the switch's position lives in `GameTabState.views`. Leave out a heading titled by a nation, religion or culture level, and a sub-heading inside a block. The rules run on page load, so `tab-blocks.ts` must not import a module that brings a generated table or a tab's component into the route bundle.
 
-Every tab but Overview loads on demand — one chunk each, fetched when the tab is first opened (#178). Overview is the exception and stays a static import in `GameTab.svelte`: it is the tab both views open on and the only one SSR renders.
+Every tab but Overview loads on demand, one chunk each (#178). On the long page (`GameSections.svelte`) a section mounts and fetches its chunk when it comes near the view or a jump goes to it, and stays mounted. Until then it holds a minimum height. Overview stays a static import in `GameTab.svelte`: the analyst view opens on it, and it is the only one SSR renders.
+
+`section-scroll.svelte.ts` owns scrolling on the long page. A jump holds its target in place while the sections near it load, and stops as soon as the reader scrolls. The hash follows the section in view through `replaceState`.
 
 ## Changes that need new backend data
 

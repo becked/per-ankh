@@ -5,6 +5,7 @@
 	import { formatEnum } from "$lib/utils/formatting";
 	import { TECH_LAWS } from "$lib/generated/science-yields";
 	import SpriteIcon from "./SpriteIcon.svelte";
+	import type { TabBlock } from "./tab-blocks";
 	import {
 		type DetailPlayer,
 		ownedByPlayer,
@@ -21,10 +22,12 @@
 	// unlocks a law pair. Hovering a shared tech turns it gold down every
 	// column, so pacing gaps on the same tech read at a glance.
 	let {
+		block,
 		players,
 		completedTechs,
 		techDiscoveryHistory,
 	}: {
+		block: TabBlock;
 		// Uploader-first ordered (the caller applies the shared rule).
 		players: DetailPlayer[];
 		completedTechs: PlayerTech[];
@@ -168,10 +171,11 @@
 {/snippet}
 
 <div
+	data-block={block.anchor}
 	class="rounded-lg p-4 lg:flex-1"
 	style="background-color: rgb(var(--color-surface));"
 >
-	<h3 class="mb-3 text-base font-bold text-tan">Techs by Turn</h3>
+	<h3 class="mb-3 text-base font-bold text-tan">{block.title}</h3>
 	<div class="overflow-x-auto">
 		<Tooltip.Provider delayDuration={200} disableHoverableContent>
 			<!-- No max-width: fill the card. Side by side, the flex-1 half already

@@ -63,6 +63,8 @@
 		yieldRateSeries,
 		type EmpireSeries,
 	} from "./economy";
+	import type { EconomyView } from "./game-tabs.svelte";
+	import type { TabBlocks } from "./tab-blocks";
 	import { IMPROVEMENT_UNLOCK_COST } from "$lib/generated/science-yields";
 	import {
 		type BuildItem,
@@ -81,6 +83,7 @@
 	} from "./helpers";
 
 	let {
+		blocks,
 		players,
 		improvementData,
 		allYields,
@@ -95,6 +98,7 @@
 		tileOwnershipHistory = [],
 		totalTurns,
 		leadPlayerId = null,
+		empireMode = $bindable<EconomyView>("gdp"),
 		tableState = $bindable<TableState>({
 			search: "",
 			sortColumn: "improvement",
@@ -102,6 +106,7 @@
 			filters: [],
 		}),
 	}: {
+		blocks: TabBlocks<"economy">;
 		players: DetailPlayer[];
 		improvementData: ImprovementData;
 		allYields: YieldHistory[];
@@ -128,6 +133,7 @@
 		totalTurns: number;
 		// The seat to lead with — resolved by `leadPlayerId` (helpers.ts).
 		leadPlayerId?: number | null;
+		empireMode?: EconomyView;
 		tableState?: TableState;
 	} = $props();
 
@@ -147,53 +153,27 @@
 	// Five views of the same question — how big is this economy — each carrying
 	// a different blind spot. GDP leads: it's the only one that puts the whole
 	// economy on a single axis.
-	type EmpireMode = "gdp" | "maintenance" | "territory" | "cities" | "workers";
-
-	const EMPIRE_MODES: { key: EmpireMode; label: string }[] = [
-		{
-			key: "gdp",
-			label: "GDP",
-		},
-		{
-			key: "maintenance",
-			label: "Maintenance",
-		},
-		{
-			key: "territory",
-			label: "Territory",
-		},
-		{
-			key: "cities",
-			label: "Cities founded",
-		},
-		{
-			key: "workers",
-			label: "Workers built",
-		},
+	const EMPIRE_MODES: EconomyView[] = [
+		"gdp",
+		"maintenance",
+		"territory",
+		"cities",
+		"workers",
 	];
 
-	let empireMode = $state<EmpireMode>("gdp");
-
-	// Territory needs the ownership history, GDP the price series and workers
-	// the ending roster; without those (legacy callers, older blobs) the view
-	// drops rather than drawing a flat line, and the $effect below moves off it.
+	// A blob without the history a view plots doesn't show its entry, and the
+	// $effect below moves off it.
 	const availableModes = $derived(
-		EMPIRE_MODES.filter((m) => {
-			if (m.key === "territory") return tileOwnershipHistory.length > 0;
-			if (m.key === "gdp") return yieldPrices.length > 0;
-			if (m.key === "workers") return units.length > 0;
-			return true;
-		}),
+		EMPIRE_MODES.filter((key) => blocks[key].shows).map((key) => ({
+			key,
+			label: blocks[key].title,
+		})),
 	);
 	$effect(() => {
 		if (!availableModes.some((m) => m.key === empireMode)) {
 			empireMode = availableModes[0]?.key ?? "cities";
 		}
 	});
-
-	const activeMode = $derived(
-		EMPIRE_MODES.find((m) => m.key === empireMode) ?? EMPIRE_MODES[0],
-	);
 
 	// Kept separate from `empireSeries` so the GDP tooltip can reach each
 	// turn's composition without every other view paying for it.
@@ -224,7 +204,7 @@
 		return workerSeries(units, orderedPlayers, totalTurns);
 	});
 
-	const AXIS_LABELS: Record<EmpireMode, string> = {
+	const AXIS_LABELS: Record<EconomyView, string> = {
 		gdp: "GDP (money/turn)",
 		maintenance: "Maintenance (money/turn)",
 		territory: "Tiles",
@@ -701,6 +681,7 @@
 </script>
 
 <div
+	data-block={blocks.gdp.anchor}
 	class="mb-4 rounded-lg p-4"
 	style="background-color: rgb(var(--color-surface));"
 >
@@ -721,7 +702,7 @@
 
 	{#if !empireChartOption}
 		<p class="p-8 text-center italic text-tan">
-			No data for {activeMode.label}
+			No data for {blocks[empireMode].title}
 		</p>
 	{:else if railGroups.length > 0}
 		<!-- Plot (Chart, not ChartContainer, so we hold the instance) with a DOM
@@ -751,14 +732,14 @@
 		<ChartContainer
 			option={empireChartOption}
 			height="400px"
-			title={activeMode.label}
+			title={blocks[empireMode].title}
 		/>
 	{/if}
 </div>
 
-{#if wealth.some((w) => w.components.length > 0)}
-	<section class="mb-6">
-		<h2 class="mb-1 text-lg font-bold text-bright">National wealth</h2>
+{#if blocks.wealth.shows}
+	<section class="mb-6" data-block={blocks.wealth.anchor}>
+		<h2 class="mb-1 text-lg font-bold text-bright">{blocks.wealth.title}</h2>
 		<!-- National wealth: the stockpiles at the final turn, priced. A snapshot,
 		     not a curve — the save records no stockpile history. -->
 		<div class="mb-4 grid gap-3 sm:grid-cols-2">
@@ -810,7 +791,12 @@
 {/if}
 
 <section class="mb-6">
-	<h2 class="mb-1 text-lg font-bold text-bright">Built</h2>
+	<h2
+		data-block={blocks.built.anchor}
+		class="mb-1 text-lg font-bold text-bright"
+	>
+		{blocks.built.title}
+	</h2>
 	<!-- Per-player ledger headline: what the workforce cost and what it bought. -->
 	<div class="mb-4 grid gap-3 sm:grid-cols-2">
 		{#each economies as eco (eco.player.playerId)}
@@ -978,6 +964,11 @@
 </section>
 
 <section class="mb-6">
-	<h2 class="mb-1 text-lg font-bold text-bright">Every improvement</h2>
+	<h2
+		data-block={blocks.improvements.anchor}
+		class="mb-1 text-lg font-bold text-bright"
+	>
+		{blocks.improvements.title}
+	</h2>
 	<ImprovementPivotTable {players} {improvementData} bind:tableState />
 </section>

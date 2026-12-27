@@ -84,8 +84,7 @@ export const PROFILE_PANEL_HEADING_CLASS =
 export const SUNKEN_TRAY_CLASS =
 	"mb-4 flex w-fit flex-wrap items-center rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
 
-// The chip bar a Tabs.List sits in. Game detail's analysis tabs, StatsView's
-// categories, the profile's tabs, the tournament stats tabs, the round bar
+// The chip bar a Tabs.List sits in: StatsView's categories, the profile's tabs, the tournament stats tabs, the round bar
 // over a tournament's bracket views on a phone (RoundPager), and /account and
 // /admin, which centre it with mx-auto. The route skeletons draw the same bar
 // while those pages load.
@@ -128,9 +127,11 @@ export const TOGGLE_ITEM_CLASS = `${TOGGLE_ITEM_SIZE_CLASS} text-tan transition-
 // mount adds its own bottom margin, gap and wrapping, and `-ml-4` where it
 // sits flush in a padded container (`toolbarFlush`). Those stay out of this
 // string because a second `mb-*` or `gap-*` competes with this one on
-// emission order rather than replacing it.
+// emission order rather than replacing it. A page with a sticky bar of its own
+// above the toolbar sets --sticky-top to clear it, as game detail's
+// GameSections does.
 export const STICKY_TOOLBAR_CLASS =
-	"sticky top-1 z-10 flex w-fit items-center rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
+	"sticky top-[var(--sticky-top,0.25rem)] z-10 flex w-fit items-center rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
 
 // A site-wide strip under the header: SteamAwardsStrip and the signed-out
 // banner ($lib/auth/SignedOutBanner.svelte). The caller adds its own gap and

@@ -13,10 +13,8 @@
 
 	// Links to the old Map tab (/games/[id]#map) land on the map view, replacing
 	// the entry rather than adding one. The view isn't mounted while the hash is
-	// #map: its own hash effect would otherwise select a "map" tab that no
-	// longer exists (an empty pane), and goto is async, so the URL still reads
-	// #map when that effect runs. Not mounting it wins without depending on
-	// effect order. page.url.hash reads "" during SSR.
+	// #map: goto is async, and until it lands the view's own effect would drop
+	// the hash for one that names a section. page.url.hash reads "" during SSR.
 	const isMapHash = $derived(page.url.hash === "#map");
 	$effect(() => {
 		if (isMapHash) {

@@ -98,16 +98,6 @@ export function pinText(ping: PingInfo): { text: string; isFallback: boolean } {
 }
 
 /**
- * Does the blob carry a pin at all — the question a surface asks before
- * offering a pin view of its own. A different claim from what `resolveMapPins`
- * answers, which is how many of them can be PLACED: a blob parsed before
- * 2.30.0 has no `pings` at all, and a game nobody pinned has an empty one.
- */
-export function hasMapPins(game: Pick<FullGameData, "pings">): boolean {
-	return (game.pings ?? []).length > 0;
-}
-
-/**
  * Every pin in the blob, placed on the grid and coloured by its seat.
  *
  * Returns null — not an empty array — for a blob that cannot answer: one

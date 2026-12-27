@@ -11,7 +11,7 @@
 // It changes only the height, so a layout picked from the width at mount
 // stays, and it restores the height after the shot.
 
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 
 import type { TournamentPage } from "../../src/lib/api-cloud";
 import { settle, shootFullLength } from "../lib/page-capture";
@@ -57,14 +57,13 @@ interface GameTab {
 
 // Game-detail tabs in nav order, mirroring GAME_TABS in
 // src/lib/game-detail/game-tabs.svelte.ts, which GameDetailView renders.
-// `label` is each tab's accessible name: its trigger's (bits-ui Tabs.Trigger
-// emits role="tab") and, on a phone, its row's and that of the dialog the row
-// opens. getByRole matches by accessible name and survives Tailwind churn.
+// `label` is each tab's accessible name: its link's in the section list and, on
+// a phone, its row's and that of the dialog the row opens. getByRole matches by
+// accessible name and survives Tailwind churn.
 // "Timeline" is commented out of GAME_TABS ("hidden pending redesign") so it's
 // omitted here.
 const GAME_TABS: GameTab[] = [
 	{ label: "Overview" },
-	{ label: "Events" },
 	{ label: "Laws" },
 	{ label: "Techs" },
 	{ label: "Orders" },
@@ -77,7 +76,12 @@ const GAME_TABS: GameTab[] = [
 	{ label: "Religion" },
 	{ label: "Specialists" },
 	{ label: "Settings" },
+	{ label: "Events" },
 ];
+
+const SECTION_LABEL = new RegExp(
+	`^\\s*(${GAME_TABS.map((t) => t.label).join("|")})\\s*$`,
+);
 
 // User-profile tabs are URL-driven (?tab=…) and the load() refetches per tab,
 // so we navigate by URL rather than clicking. In the order ProfilePage's
@@ -390,9 +394,42 @@ async function shootTab(page: Page, label: string): Promise<Outcome> {
 	return { buf: await shootFullLength(page) };
 }
 
-// One game tab on a phone, where the analysis view lists the tabs in place of
-// the tab bar. A row opens its tab full screen, in a dialog named for it. The
-// tab is shot there, and the dialog's Back button closes it for the next row.
+// The section list of the analysis view, which has a link per game tab. Below
+// Tailwind's `lg` it is in a panel that a button opens.
+function sectionList(page: Page): Locator {
+	return page
+		.getByRole("navigation", { name: "Analysis" })
+		.filter({ visible: true });
+}
+
+// The button that opens the section list where the page has no room for it.
+// It names the section in view, so it is found by what it opens.
+function sectionListButton(page: Page): Locator {
+	return page
+		.locator('main button[aria-haspopup="dialog"]')
+		.filter({ hasText: SECTION_LABEL })
+		.filter({ visible: true });
+}
+
+// One game tab of the analysis view's long page: a click on its link in the
+// section list scrolls to its section, and the shot starts there.
+async function shootSection(page: Page, label: string): Promise<Outcome> {
+	const button = sectionListButton(page);
+	if ((await button.count()) > 0) await button.click();
+	const link = sectionList(page).getByRole("link", {
+		name: label,
+		exact: true,
+	});
+	// "Orders" is also a heading under Yields, and the section's link is first.
+	const section = link.and(page.locator("[data-entry]"));
+	if ((await section.count()) === 0) return { error: "Tab not found" };
+	await section.click();
+	await settle(page);
+	return { buf: await shootFullLength(page) };
+}
+
+// One game tab on a phone, where the analysis view lists the tabs. A row opens
+// its tab full screen, in a dialog named for it. The tab is shot there, and the dialog's Back button closes it for the next row.
 async function shootPhoneTab(page: Page, label: string): Promise<Outcome> {
 	const row = page
 		.getByRole("navigation", { name: "Analysis" })
@@ -439,7 +476,7 @@ async function captureGameDetail(
 	};
 	const tabs = phone
 		? page.getByRole("navigation", { name: "Analysis" })
-		: page.getByRole("tab", { name: "Overview" });
+		: sectionList(page).or(sectionListButton(page));
 	const unavailable = await attempt(async () => {
 		const resp = await page.goto(`${baseUrl}${route}`, { waitUntil: "load" });
 		const tabsAppeared = await tabs
@@ -471,7 +508,7 @@ async function captureGameDetail(
 			tab: label,
 			title: label,
 			...(await attempt(() =>
-				phone ? shootPhoneTab(page, label) : shootTab(page, label),
+				phone ? shootPhoneTab(page, label) : shootSection(page, label),
 			)),
 		});
 	}

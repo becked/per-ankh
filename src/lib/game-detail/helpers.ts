@@ -1,3 +1,4 @@
+import type { LawAdoptionHistory } from "$lib/types/LawAdoptionHistory";
 import type { CityInfo } from "$lib/types/CityInfo";
 import type {
 	PlayerNationEntry,
@@ -157,7 +158,7 @@ export const PLAYER_CHART_KEYS: ChartFilterKey[] = [
 	"maintenance",
 ];
 
-export const YIELD_CHART_CONFIG: YieldChartConfig[] = [
+export const YIELD_CHART_CONFIG = [
 	{
 		yieldType: "YIELD_SCIENCE",
 		title: "Science",
@@ -242,7 +243,9 @@ export const YIELD_CHART_CONFIG: YieldChartConfig[] = [
 		yAxisLabel: "Maintenance",
 		filterKey: "maintenance",
 	},
-];
+] as const satisfies readonly YieldChartConfig[];
+
+export type YieldChartType = (typeof YIELD_CHART_CONFIG)[number]["yieldType"];
 
 /**
  * Whether a yield's `cumulative` is the game's own lifetime total (true) or
@@ -1161,6 +1164,57 @@ export function findByPlayer<T>(
 	});
 }
 
+/** One player's adoption of one law. */
+export type LawAdoption = {
+	player_id: number;
+	nation: string | null;
+	law: string;
+	adopted_turn: number;
+};
+
+/**
+ * One row per (player, law), including a law the player later switched away
+ * from (Epics → Exploration). A law re-adopted after a repeal keeps its
+ * earliest turn. Succession laws are already absent from the history.
+ */
+export function lawAdoptions(history: LawAdoptionHistory[]): LawAdoption[] {
+	const out: LawAdoption[] = [];
+	for (const entry of history) {
+		const firstTurn = new Map<string, number>();
+		for (const d of entry.data) {
+			if (d.law_name == null) continue;
+			const prev = firstTurn.get(d.law_name);
+			if (prev === undefined || d.turn < prev) {
+				firstTurn.set(d.law_name, d.turn);
+			}
+		}
+		for (const [law, turn] of firstTurn) {
+			out.push({
+				player_id: entry.player_id,
+				nation: entry.nation,
+				law,
+				adopted_turn: turn,
+			});
+		}
+	}
+	return out;
+}
+
+/** A player's last recorded per-turn rate of one yield. */
+export function finalYieldRate(
+	allYields: YieldHistory[],
+	player: Pick<ResolvedPlayer, "playerId" | "nation">,
+	yieldType: string,
+): number | null {
+	const series = findByPlayer(
+		allYields.filter((y) => y.yield_type === yieldType),
+		player,
+		(y) => y.player_id,
+		(y) => y.nation,
+	);
+	return series?.data.findLast((d) => d.rate != null)?.rate ?? null;
+}
+
 /**
  * One player's story rows. The story-row counterpart to {@link ownedByPlayer}
  * — same id-first shape, but the fallback is the player *name*, because a
@@ -1857,6 +1911,7 @@ export function createYieldChartOption(
 export function createLegitimacyChartOption(
 	playerHistory: PlayerHistory[],
 	players: DetailPlayer[],
+	title: string,
 	selectedPlayersState: Record<string, boolean>,
 ): ChartOption | null {
 	if (playerHistory.length === 0) return null;
@@ -1873,7 +1928,7 @@ export function createLegitimacyChartOption(
 
 	return {
 		...CHART_THEME,
-		title: { ...CHART_THEME.title, text: "Legitimacy" },
+		title: { ...CHART_THEME.title, text: title },
 		legend: {
 			show: false,
 			data: playerHistory.map(labelOf),

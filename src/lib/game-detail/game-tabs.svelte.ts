@@ -1,5 +1,6 @@
 // The tabs of a game's analysis, shared by the views that show them, such as
-// the analyst view's tab strip (/games/[id]). GameTab renders one tab by its
+// the analyst view's long page (/games/[id]), where each tab is a section.
+// GameTab renders one tab by its
 // id; this module holds the list of tabs, and the state they keep across tabs.
 import { getContext, setContext } from "svelte";
 import type { FullGameData } from "$lib/parser/types";
@@ -46,11 +47,6 @@ export const GAME_TABS: GameTabEntry[] = [
 	},
 	// Timeline tab hidden pending redesign
 	// { id: "timeline", label: "Timeline" },
-	{
-		id: "events",
-		label: "Events",
-		icon: { category: "icons", value: "REPLAY" },
-	},
 	{
 		id: "laws",
 		label: "Laws",
@@ -111,6 +107,13 @@ export const GAME_TABS: GameTabEntry[] = [
 		label: "Settings",
 		icon: { category: "icons", value: "TOOL_SETTINGS" },
 	},
+	// Last, because its log has no height limit: a section after it on the
+	// analyst view's long page would be hard to reach by scrolling.
+	{
+		id: "events",
+		label: "Events",
+		icon: { category: "icons", value: "REPLAY" },
+	},
 ];
 
 // Tabs that have been renamed or folded into another, so links shared before
@@ -128,14 +131,35 @@ export function resolveTabId(id: string): string {
 	return RENAMED_TABS[id] ?? id;
 }
 
-// The filter and table state the tabs bind: chart selections, table search and
-// sort, the Cities tab's visible columns. It has to outlive any one tab, so the
-// view hosting the tabs owns it — switching tabs, or reopening a lightbox,
-// keeps it. The host constructs one while it initialises (the effects that
+export function gameTabLabel(id: GameTabId): string {
+	return GAME_TABS.find((t) => t.id === id)?.label ?? id;
+}
+
+// The positions of the switches that swap one chart or list for another. An
+// entry in tab-blocks.ts names the position that shows its chart.
+export type TechsView = "cumulative" | "rate" | "techs";
+export type EconomyView =
+	"gdp" | "maintenance" | "territory" | "cities" | "workers";
+export type EventsView = "events" | "pins";
+export type ChartViews = {
+	techs: TechsView;
+	economy: EconomyView;
+	events: EventsView;
+};
+
+// The filter and table state the tabs bind: chart selections, switch
+// positions, table search and sort, the Cities tab's visible columns. It has
+// to outlive any one tab, so the view hosting the tabs owns it — reopening a
+// lightbox, or a phone's full-screen tab, keeps it. The host constructs one while it initialises (the effects that
 // seed the default chart selections belong to the host component) and provides
 // it via context, which is how each GameTab below it binds to it.
 export class GameTabState {
 	chartFilters = $state(createDefaultChartFilters());
+	views = $state<ChartViews>({
+		techs: "cumulative",
+		economy: "gdp",
+		events: "events",
+	});
 	tables = $state(createDefaultTableStates());
 	cityVisibleColumns = $state(createDefaultCityVisibleColumns());
 	// TimelineTab's, kept for when that tab returns (hidden pending redesign;

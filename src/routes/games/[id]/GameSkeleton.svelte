@@ -5,7 +5,6 @@
 	// navigation to a game is pending. It mirrors the pages beside it, so a
 	// change to one of their outlines belongs here too.
 	import type { RouteId } from "$app/types";
-	import TabBarSkeleton from "$lib/ui/TabBarSkeleton.svelte";
 	import PageLayout from "$lib/ui/PageLayout.svelte";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
 
@@ -52,9 +51,10 @@
 					<div class="mb-4 h-80 rounded-lg bg-surface"></div>
 				{/each}
 			{:else}
-				<!-- The analyst view: GameDetailView's summary row, then its tab
-				     bar and the tab pane's minimum height, or on a phone the list
-				     of tabs. -->
+				<!-- The analyst view: GameDetailView's summary row, then the
+				     section list beside the long page (GameSections). Below lg a
+				     button stands in for the list, and on a phone the list of tabs
+				     is the page. -->
 				<div class="mb-6 rounded-lg bg-surface p-4">
 					<div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
 						{#each Array.from({ length: 5 }, (_, i) => i) as i (i)}
@@ -71,8 +71,21 @@
 						{/each}
 					</div>
 				{:else}
-					<TabBarSkeleton />
-					<div class="h-[400px] rounded-lg bg-surface"></div>
+					<div class="lg:flex lg:items-start lg:gap-8">
+						<div class="mb-4 py-2 lg:hidden">
+							<div class="h-11 rounded-lg bg-surface-raised"></div>
+						</div>
+						<div class="hidden w-[230px] shrink-0 flex-col gap-3.5 lg:flex">
+							<div class="h-9 rounded bg-surface-sunken"></div>
+							{#each Array.from({ length: 14 }, (_, i) => i) as i (i)}
+								<div class="h-5 w-32 rounded bg-surface"></div>
+							{/each}
+						</div>
+						<div class="min-w-0 lg:flex-1">
+							<div class="mb-3 h-7 w-32 rounded bg-surface"></div>
+							<div class="h-[400px] rounded-lg bg-surface"></div>
+						</div>
+					</div>
 				{/if}
 			{/if}
 		</PageLayout>

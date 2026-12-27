@@ -1,11 +1,12 @@
 // The tab components a game's analysis loads on demand. Imported statically
-// they all land in the /games/[id] route chunk, so every visitor downloaded
-// every tab to read the one or two they open (#178) — each entry below is its
-// own chunk instead, fetched when its tab is first opened.
+// they all land in the /games/[id] route chunk, so every visitor would download
+// every tab to read a few of them (#178). Each entry below is its own chunk
+// instead, fetched when its tab first mounts: when its section of the long page
+// comes near the view, or when a view opens the tab on its own.
 //
 // Overview is deliberately absent and stays a static import in GameTab: it is
-// the tab every view opens on and the only one SSR renders, so deferring it
-// would replace a server-rendered pane with a loading state and charge a round
+// the tab the analyst view opens on and the only one SSR renders, so deferring
+// it would replace a server-rendered section with a loading state and charge a round
 // trip before the page said anything.
 import { deferred, type Deferred } from "$lib/deferred.svelte";
 import type { GameTabId } from "./game-tabs.svelte";

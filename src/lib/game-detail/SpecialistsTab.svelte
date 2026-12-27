@@ -39,9 +39,11 @@
 		levelBreakdownForPlayer,
 	} from "./specialists";
 	import BuildComparison from "./BuildComparison.svelte";
+	import type { TabBlocks } from "./tab-blocks";
 	import { specialistSortKey } from "./science-techs";
 
 	let {
+		blocks,
 		players,
 		improvementData,
 		leadPlayerId = null,
@@ -52,6 +54,7 @@
 			filters: [],
 		}),
 	}: {
+		blocks: TabBlocks<"specialists">;
 		players: DetailPlayer[];
 		improvementData: ImprovementData;
 		// The seat to lead with — resolved by `leadPlayerId` (helpers.ts).
@@ -81,10 +84,6 @@
 
 	const hasSpecialist = (imp: { specialist: string | null }) =>
 		specialistInfo(imp.specialist) != null;
-
-	const placedCount = $derived(
-		improvementData.improvements.filter(hasSpecialist).length,
-	);
 
 	// Columns are per player (mirror-match safe); filtering stays by nation.
 	// Attribution prefers owner_player_xml_id (≥2.6.0 blobs), falling back to
@@ -210,7 +209,7 @@
 		);
 		return {
 			...CHART_THEME,
-			title: { ...CHART_THEME.title, text: "Specialists by level" },
+			title: { ...CHART_THEME.title, text: blocks.byLevel.title },
 			legend: { show: true, bottom: 0, textStyle: { color: "#FFFFFF" } },
 			tooltip: { ...CHART_THEME.tooltip, axisPointer: { type: "shadow" } },
 			grid: { left: 16, right: 16, top: 56, bottom: 48, containLabel: true },
@@ -244,7 +243,7 @@
 
 	const coverageOption: ChartOption = $derived.by(() => ({
 		...CHART_THEME,
-		title: { ...CHART_THEME.title, text: "Slots filled" },
+		title: { ...CHART_THEME.title, text: blocks.slots.title },
 		legend: { show: true, bottom: 0, textStyle: { color: "#FFFFFF" } },
 		tooltip: {
 			...CHART_THEME.tooltip,
@@ -337,7 +336,7 @@
 	});
 </script>
 
-{#if placedCount === 0}
+{#if !blocks.byLevel.shows}
 	<p class="p-8 text-center italic text-tan">No specialists found</p>
 {:else}
 	<!-- Per-player headline metrics: breadth, slots filled per kind, depth. -->
@@ -397,22 +396,31 @@
 		</div>
 
 		<div class="mb-6 grid gap-4 rounded-lg bg-surface p-4 lg:grid-cols-2">
-			<ChartContainer
-				option={levelStackOption}
-				height="320px"
-				title="Specialists by level"
-			/>
-			<ChartContainer
-				option={coverageOption}
-				height="320px"
-				title="Slots filled"
-			/>
+			<div data-block={blocks.byLevel.anchor}>
+				<ChartContainer
+					option={levelStackOption}
+					height="320px"
+					title={blocks.byLevel.title}
+				/>
+			</div>
+			<div data-block={blocks.slots.anchor}>
+				<ChartContainer
+					option={coverageOption}
+					height="320px"
+					title={blocks.slots.title}
+				/>
+			</div>
 		</div>
 	{/if}
 
-	{#if matchup && comparisonPanels.length > 0}
-		<div class="mb-6 rounded-lg bg-surface p-4">
-			<h3 class="mb-3 text-base font-bold text-tan">Side by side</h3>
+	{#if blocks.sideBySide.shows && matchup}
+		<div
+			data-block={blocks.sideBySide.anchor}
+			class="mb-6 rounded-lg bg-surface p-4"
+		>
+			<h3 class="mb-3 text-base font-bold text-tan">
+				{blocks.sideBySide.title}
+			</h3>
 			<div class="grid gap-3 lg:grid-cols-2">
 				{#each comparisonPanels as panel (panel.label)}
 					<BuildComparison

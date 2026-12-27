@@ -14,13 +14,17 @@
 		createYieldChartOption,
 	} from "./helpers";
 
+	import type { TabBlocks } from "./tab-blocks";
+
 	let {
+		blocks,
 		allYields,
 		chartFilters = $bindable<Record<ChartFilterKey, Record<string, boolean>>>(
 			{} as Record<ChartFilterKey, Record<string, boolean>>,
 		),
 		openAtYield = null,
 	}: {
+		blocks: TabBlocks<"economics">;
 		allYields: YieldHistory[];
 		chartFilters?: Record<ChartFilterKey, Record<string, boolean>>;
 		// The yield to open at, for a host that came in through one — the map
@@ -91,24 +95,29 @@
 	{:else}
 		<div class={CHART_GRID_CLASS}>
 			{#each YIELD_CHART_CONFIG as config (config.yieldType)}
+				{@const block = blocks[config.yieldType]}
 				{@const chartOption = createYieldChartOption(
 					allYields,
 					config.yieldType,
-					config.title,
+					block.title,
 					config.yAxisLabel,
 					chartFilters[config.filterKey],
 					yieldMode,
 				)}
-				{#if chartOption}
+				{#if block.shows && chartOption}
 					<!-- scroll-mt clears the sticky mode toggle, which the chart
 				     scrolled to would otherwise land under: the toggle's bottom
 				     sits 62px into the scroll port, and 80 leaves it about the
 				     gap the charts keep between themselves. -->
-					<div data-yield-type={config.yieldType} class="scroll-mt-20">
+					<div
+						data-yield-type={config.yieldType}
+						data-block={block.anchor}
+						class="scroll-mt-20"
+					>
 						<ChartContainer
 							option={chartOption}
 							height="400px"
-							title={config.title}
+							title={block.title}
 						/>
 					</div>
 				{/if}

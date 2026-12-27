@@ -3,7 +3,7 @@
 	// id (game-tabs holds the list). Every view of a game that shows tabs
 	// renders them through it, such as the map view's lightboxes, so a tab
 	// needs nothing its host computes. What the tabs bind (chart selections,
-	// table sorts) belongs to the host, which provides it via context (see
+	// switch positions, table sorts) belongs to the host, which provides it via context (see
 	// GameTabState), so it outlives the tab.
 	import type { cloudApi } from "$lib/api-cloud";
 	import ChunkFallback from "$lib/ui/ChunkFallback.svelte";
@@ -13,6 +13,7 @@
 	import { turnPositions } from "$lib/turn-order";
 	import { getGameTabState, type GameTabId } from "./game-tabs.svelte";
 	import { LAZY_TABS, lazyTab } from "./tab-components.svelte";
+	import { tabBlocks } from "./tab-blocks";
 	import OverviewTab from "./OverviewTab.svelte";
 	// eslint-disable-next-line no-unused-vars -- TimelineTab pending redesign, see commented block below
 	import TimelineTab from "./TimelineTab.svelte";
@@ -145,6 +146,7 @@
 
 {#if tab === "overview"}
 	<OverviewTab
+		blocks={tabBlocks("overview", game, resolvedPlayers)}
 		{winningPlayerIds}
 		gameDetails={game.game_details}
 		eventLogs={game.event_logs}
@@ -186,18 +188,20 @@
 	-->
 {:else if tab === "events" && EventsTab}
 	<EventsTab
+		blocks={tabBlocks("events", game, resolvedPlayers)}
 		{game}
 		eventLogs={game.event_logs}
 		playerHistory={game.player_history}
 		players={resolvedPlayers}
-		{victoryPointsEnabled}
 		{victoryPoints}
 		bind:chartFilter={tabState.chartFilters.points}
+		bind:listView={tabState.views.events}
 		bind:tableState={tabState.tables.events}
 		bind:pinsTableState={tabState.tables.pins}
 	/>
 {:else if tab === "laws" && LawsTab}
 	<LawsTab
+		blocks={tabBlocks("laws", game, resolvedPlayers)}
 		players={resolvedPlayers}
 		lawAdoptionHistory={game.law_adoption_history}
 		bind:chartFilter={tabState.chartFilters.laws}
@@ -207,6 +211,7 @@
 	<!-- The final turn's tiles, always: the science breakdown decomposes the
 	     end state (#269). -->
 	<TechsTab
+		blocks={tabBlocks("techs", game, resolvedPlayers)}
 		players={resolvedPlayers}
 		techDiscoveryHistory={game.tech_discovery_history}
 		completedTechs={game.completed_techs}
@@ -226,9 +231,11 @@
 		gameOptions={game.game_details.game_options}
 		leadPlayerId={leadId}
 		bind:chartFilter={tabState.chartFilters.techs}
+		bind:chartMode={tabState.views.techs}
 	/>
 {:else if tab === "orders" && OrdersTab}
 	<OrdersTab
+		blocks={tabBlocks("orders", game, resolvedPlayers)}
 		players={resolvedPlayers}
 		allYields={game.yield_history}
 		playerHistory={game.player_history}
@@ -242,12 +249,14 @@
 	/>
 {:else if tab === "economics" && YieldsTab}
 	<YieldsTab
+		blocks={tabBlocks("economics", game, resolvedPlayers)}
 		allYields={game.yield_history}
 		{openAtYield}
 		bind:chartFilters={tabState.chartFilters}
 	/>
 {:else if tab === "military" && MilitaryTab}
 	<MilitaryTab
+		blocks={tabBlocks("military", game, resolvedPlayers)}
 		players={resolvedPlayers}
 		playerHistory={game.player_history}
 		unitsProduced={game.units_produced}
@@ -269,6 +278,7 @@
 	/>
 {:else if tab === "economy" && EconomyTab}
 	<EconomyTab
+		blocks={tabBlocks("economy", game, resolvedPlayers)}
 		players={resolvedPlayers}
 		improvementData={game.improvement_data}
 		allYields={game.yield_history}
@@ -283,6 +293,7 @@
 		tileOwnershipHistory={game.tile_ownership_history}
 		totalTurns={game.game_details.total_turns}
 		leadPlayerId={leadId}
+		bind:empireMode={tabState.views.economy}
 		bind:tableState={tabState.tables.improvements}
 	/>
 {:else if tab === "wonders" && WondersTab}
@@ -293,6 +304,7 @@
 	/>
 {:else if tab === "families" && FamiliesTab}
 	<FamiliesTab
+		blocks={tabBlocks("families", game, resolvedPlayers)}
 		players={resolvedPlayers}
 		improvementData={game.improvement_data}
 		cityStatistics={game.city_statistics}
@@ -320,6 +332,7 @@
 	/>
 {:else if tab === "specialists" && SpecialistsTab}
 	<SpecialistsTab
+		blocks={tabBlocks("specialists", game, resolvedPlayers)}
 		players={resolvedPlayers}
 		improvementData={game.improvement_data}
 		leadPlayerId={leadId}
@@ -327,6 +340,7 @@
 	/>
 {:else if tab === "settings" && SettingsTab}
 	<SettingsTab
+		blocks={tabBlocks("settings", game, resolvedPlayers)}
 		gameDetails={game.game_details}
 		players={turnOrderedPlayers}
 		{characters}
@@ -335,8 +349,8 @@
 {:else}
 	<!-- A real tab whose chunk hasn't arrived. `tab` is a GameTabId, so the
 	     only way here is a fetch still in flight or a failed one. The analyst
-	     view's pane is already floored at 400px (GameDetailView) and the map
-	     view's lightbox fills its dialog, so nothing here moves what follows. -->
+	     view's section holds a height of its own until then (GameSections) and
+	     the map view's lightbox fills its dialog. -->
 	<div class="flex min-h-[200px] items-center justify-center">
 		<ChunkFallback
 			failed={slot?.failed ?? false}

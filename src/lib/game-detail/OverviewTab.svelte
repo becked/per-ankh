@@ -26,8 +26,10 @@
 		improvementDisplayName,
 	} from "./helpers";
 	import SpriteIcon from "./SpriteIcon.svelte";
+	import type { TabBlocks } from "./tab-blocks";
 
 	let {
+		blocks,
 		gameDetails,
 		players,
 		playerHistory,
@@ -50,6 +52,7 @@
 		userDisplayName = null,
 		winningPlayerIds,
 	}: {
+		blocks: TabBlocks<"overview">;
 		gameDetails: GameDetails;
 		players: DetailPlayer[];
 		playerHistory: PlayerHistory[];
@@ -359,25 +362,30 @@
 	}
 </script>
 
-<GameMomentum
-	{players}
-	{leadPlayerId}
-	totalTurns={gameDetails.total_turns}
-	{playerHistory}
-	{allYields}
-	cities={cityStatistics.cities}
-	{tileOwnershipHistory}
-	{eventLogs}
-	{momentumSummary}
-	{momentumSummaryPending}
-/>
+{#if blocks.momentum.shows}
+	<div data-block={blocks.momentum.anchor}>
+		<GameMomentum
+			{players}
+			{leadPlayerId}
+			totalTurns={gameDetails.total_turns}
+			{playerHistory}
+			{allYields}
+			cities={cityStatistics.cities}
+			{tileOwnershipHistory}
+			{eventLogs}
+			{momentumSummary}
+			{momentumSummaryPending}
+		/>
+	</div>
+{/if}
 
 <!-- Nation cards -->
 <div
+	data-block={blocks.nations.anchor}
 	class="mb-4 rounded-lg p-4"
 	style="background-color: rgb(var(--color-surface));"
 >
-	<h3 class="mb-3 text-base font-bold text-tan">Nations</h3>
+	<h3 class="mb-3 text-base font-bold text-tan">{blocks.nations.title}</h3>
 	<div class="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
 		{#each playerOverviews as player (player.playerId)}
 			{@const borderColor = player.color}
@@ -506,10 +514,11 @@
 
 <!-- Key Metrics -->
 <div
+	data-block={blocks.metrics.anchor}
 	class="rounded-lg p-4"
 	style="background-color: rgb(var(--color-surface));"
 >
-	<h3 class="mb-3 text-base font-bold text-tan">Key Metrics</h3>
+	<h3 class="mb-3 text-base font-bold text-tan">{blocks.metrics.title}</h3>
 	{#snippet metricPanel(metric: MetricBar)}
 		<div
 			class="rounded-lg p-3"

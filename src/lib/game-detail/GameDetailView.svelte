@@ -1,12 +1,12 @@
 <script lang="ts">
-	// A game's analysis view: the summary row, then the tabs.
+	// A game's analysis view: the summary row, then the tabs as sections of one
+	// long page (GameSections).
 	//
-	// On a phone (#454) the tab bar gives way to a recap and a list: the
-	// summary row, the momentum chart of a two-human game with its written
-	// summary, then one row per tab. A row opens its tab full screen, as a
-	// shallow-routed history entry, so the browser's Back closes it.
-	import { untrack } from "svelte";
-	import { Dialog, Tabs } from "bits-ui";
+	// On a phone (#454) the page is a recap and a list: the summary row, the
+	// momentum chart of a two-human game with its written summary, then one row
+	// per tab. A row opens its tab full screen, as a shallow-routed history
+	// entry, so the browser's Back closes it.
+	import { Dialog } from "bits-ui";
 	import { pushState, replaceState } from "$app/navigation";
 	import { page } from "$app/state";
 	import type { cloudApi } from "$lib/api-cloud";
@@ -16,6 +16,7 @@
 	import { winningSeats } from "$lib/winning-team";
 	import SpriteIcon from "./SpriteIcon.svelte";
 	import GameMomentum from "./GameMomentum.svelte";
+	import GameSections from "./GameSections.svelte";
 	import GameTab from "./GameTab.svelte";
 	import { gameSeatIds, resolveGamePlayers } from "./helpers";
 	import {
@@ -25,11 +26,7 @@
 		setGameTabState,
 		type GameTabId,
 	} from "./game-tabs.svelte";
-	import {
-		SAFE_AREA_PADDING_CLASS,
-		TAB_BAR_CLASS,
-		TAB_TRIGGER_CLASS,
-	} from "$lib/ui/classes";
+	import { SAFE_AREA_PADDING_CLASS } from "$lib/ui/classes";
 
 	let { game }: { game: Awaited<ReturnType<typeof cloudApi.getGame>> } =
 		$props();
@@ -39,43 +36,17 @@
 	// ─── Persistent UI state ──────────────────────────────────────────
 	setGameTabState(new GameTabState(() => game));
 
-	let activeTab = $state<string>("overview");
-
 	const phone = $derived(phoneLayout.current);
-
-	// Deep-link the active tab via the URL hash (#military), so a reload or a
-	// shared link restores the tab instead of falling back to Overview. The
-	// hash isn't sent to the server, so SSR renders Overview and the client
-	// switches on mount (one frame); a clean, non-history-polluting replaceState
-	// keeps the URL in sync as the user changes tabs. On a phone a hash opens
-	// its tab full screen (`linkedTab` below).
-	$effect(() => {
-		const fromHash = window.location.hash.replace(/^#/, "");
-		if (fromHash) {
-			untrack(() => {
-				activeTab = resolveTabId(fromHash);
-				linkedTab = activeTab;
-			});
-		}
-	});
-	$effect(() => {
-		// The phone's open tab owns the hash through its history entries.
-		if (phone) return;
-		const target = activeTab === "overview" ? "" : `#${activeTab}`;
-		if (window.location.hash !== target) {
-			history.replaceState(
-				history.state,
-				"",
-				`${window.location.pathname}${window.location.search}${target}`,
-			);
-		}
-	});
 
 	// ─── The phone's full-screen tab ──────────────────────────────────
 	// The tab a phone has open, or null for the recap and its list. One the
 	// list opened rides on its history entry (page.state); one a shared link
 	// opened has no entry of its own, so it is held here until closed.
 	let linkedTab = $state<string | null>(null);
+	$effect(() => {
+		const fromHash = window.location.hash.replace(/^#/, "");
+		if (fromHash) linkedTab = resolveTabId(fromHash);
+	});
 	const pushedTab = $derived(
 		(page.state as { gameTab?: string }).gameTab ?? null,
 	);
@@ -83,7 +54,6 @@
 	const openTab = $derived(GAME_TABS.find((t) => t.id === openTabId) ?? null);
 
 	function openPhoneTab(id: GameTabId): void {
-		activeTab = id;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the page's own path, already resolved; only the hash changes
 		pushState(`${page.url.pathname}${page.url.search}#${id}`, {
 			gameTab: id,
@@ -100,8 +70,8 @@
 		replaceState(`${page.url.pathname}${page.url.search}`, {});
 	}
 
-	// The recap's momentum chart leads with the seat the tabs lead with.
 	const players = $derived(resolveGamePlayers(game));
+	// The recap's momentum chart leads with the seat the tabs lead with.
 	const leadPlayerId = $derived(gameSeatIds(game, players).leadPlayerId);
 
 	// ─── Derived display values ───────────────────────────────────────
@@ -161,8 +131,8 @@
 </script>
 
 <!-- GameSkeleton (src/routes/games/[id]/GameSkeleton.svelte) draws the summary
-     row, the tab bar and the tab pane's height while a navigation to a game's
-     analysis view is pending. Update it when their layout changes. -->
+     row and what follows it while a navigation to a game's analysis view is
+     pending. Update it when their layout changes. -->
 
 <!-- Summary Section -->
 <div
@@ -342,30 +312,11 @@
 		</Dialog.Portal>
 	</Dialog.Root>
 {:else}
-	<!-- Tabs -->
-	<Tabs.Root bind:value={activeTab}>
-		<!-- Tab Navigation -->
-		<Tabs.List class={TAB_BAR_CLASS}>
-			{#each GAME_TABS as tab (tab.id)}
-				<Tabs.Trigger value={tab.id} class={TAB_TRIGGER_CLASS}
-					>{tab.label}</Tabs.Trigger
-				>
-			{/each}
-		</Tabs.List>
-
-		{#each GAME_TABS as tab (tab.id)}
-			<!-- A size container, so a tab's grid adds columns from the width it
-		     actually has (`@wide:`): only the full track of a wide display
-		     gives it that much. -->
-			<Tabs.Content value={tab.id} class="tab-pane min-h-[400px] @container">
-				<GameTab {game} tab={tab.id} />
-			</Tabs.Content>
-		{/each}
-	</Tabs.Root>
+	<GameSections {game} {players} />
 {/if}
 
 <style>
-	/* Custom fade-in animation for tab switching */
+	/* Custom fade-in animation for a full-screen tab */
 	:global(.tab-pane) {
 		animation: fadeIn 0.3s;
 	}

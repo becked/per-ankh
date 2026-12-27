@@ -6,13 +6,13 @@
 	//
 	// A view of the Events tab rather than a tab of its own because a pin is the
 	// same row shape the log already renders — a turn, a seat, a line of text —
-	// and a fifteenth tab wrapped the analyst view's strip. It is a view BESIDE
+	// so it needs no tab of its own. It is a view BESIDE
 	// the log rather than more rows in it: a pin's turn is a FLOOR on when it
 	// was on the map (see PIN_REMOVAL_NOTE) while the log is a complete record,
 	// and no one column header can label both honestly.
 	//
-	// EventsTab owns the gate: it offers this view only where `hasMapPins`
-	// passes, so a game with no pins is never switched to one. That leaves one
+	// EventsTab offers this view only where the Map Pins entry in tab-blocks.ts
+	// shows, so a game with no pins is never switched to one. That leaves one
 	// empty state here, pins nothing can place — `resolveMapPins` answers null
 	// without `map_width`, and drops a pin whose tile the snapshot has no row
 	// for. Both are rare (all 116 saves in `test-data/saves/` carry root

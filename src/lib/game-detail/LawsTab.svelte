@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { LawAdoptionHistory } from "$lib/types/LawAdoptionHistory";
-	import type { PlayerLaw } from "$lib/types/PlayerLaw";
 	import type { ChartOption } from "$lib/echarts";
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import {
@@ -23,10 +22,12 @@
 	import {
 		type TableState,
 		type DetailPlayer,
+		lawAdoptions,
 		ownedByPlayer,
 		toggleSort,
 		filledLineStyle,
 	} from "./helpers";
+	import type { TabBlocks } from "./tab-blocks";
 	import {
 		TABLE_FRAME_CLASS,
 		TABLE_CLASS,
@@ -35,6 +36,7 @@
 	} from "$lib/ui/classes";
 
 	let {
+		blocks,
 		players,
 		lawAdoptionHistory,
 		chartFilter = $bindable<Record<string, boolean>>({}),
@@ -45,6 +47,7 @@
 			filters: [],
 		}),
 	}: {
+		blocks: TabBlocks<"laws">;
 		players: DetailPlayer[];
 		lawAdoptionHistory: LawAdoptionHistory[];
 		chartFilter?: Record<string, boolean>;
@@ -102,7 +105,7 @@
 						...CHART_THEME,
 						title: {
 							...CHART_THEME.title,
-							text: "Law Adoption Over Time",
+							text: blocks.adoption.title,
 						},
 						legend: {
 							show: false,
@@ -208,37 +211,7 @@
 	// ─── Pivot table logic ────────────────────────────────────────────
 	// The table pivots the SAME data the chart plots — law_adoption_history,
 	// i.e. every LAW_ADOPTED event — rather than the end-state active laws.
-	// So a law the player later switched away from (e.g. Epics → Exploration)
-	// still appears, each with the turn it was adopted. One row per
-	// (player, law); a law re-adopted after a repeal collapses to its earliest
-	// adoption turn. Succession laws are already absent from the history, so
-	// they stay out of the table too.
-	const adoptedLaws = $derived.by(() => {
-		const out: PlayerLaw[] = [];
-		for (const entry of lawAdoptionHistory) {
-			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map used locally in function, not as reactive state
-			const firstTurn = new Map<string, number>();
-			for (const d of entry.data) {
-				if (d.law_name == null) continue;
-				const prev = firstTurn.get(d.law_name);
-				if (prev === undefined || d.turn < prev) {
-					firstTurn.set(d.law_name, d.turn);
-				}
-			}
-			for (const [law, turn] of firstTurn) {
-				out.push({
-					player_id: entry.player_id,
-					player_name: entry.player_name,
-					nation: entry.nation,
-					law_category: LAW_TO_CLASS[law] ?? "",
-					law,
-					adopted_turn: turn,
-					change_count: 1,
-				});
-			}
-		}
-		return out;
-	});
+	const adoptedLaws = $derived(lawAdoptions(lawAdoptionHistory));
 
 	// Columns are per player (mirror-match safe); filtering stays by nation.
 	const lawColumnPlayers = $derived(
@@ -331,18 +304,19 @@
 	});
 </script>
 
-{#if lawAdoptionChartOption}
+{#if blocks.adoption.shows && lawAdoptionChartOption}
 	<div
+		data-block={blocks.adoption.anchor}
 		class="mb-4 rounded-lg p-4"
 		style="background-color: rgb(var(--color-surface));"
 	>
 		<ChartContainer
 			option={lawAdoptionChartOption}
 			height="400px"
-			title="Law Adoption Over Time"
+			title={blocks.adoption.title}
 		/>
 	</div>
-{:else if lawAdoptionHistory.length === 0}
+{:else}
 	<p class="p-8 text-center italic text-tan">No law adoption data available</p>
 {/if}
 

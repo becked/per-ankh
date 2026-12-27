@@ -65,7 +65,6 @@
 		improvementDisplayName,
 		projectDisplayName,
 		createYieldChartOption,
-		cumulativeIsGameTotal,
 		rulerName,
 		rulerCognomen,
 	} from "./helpers";
@@ -92,8 +91,11 @@
 		type KnowledgeFlipMarker,
 	} from "./science-techs";
 	import { competitiveMode } from "./rating-curve";
+	import type { TechsView } from "./game-tabs.svelte";
+	import type { TabBlocks } from "./tab-blocks";
 
 	let {
+		blocks,
 		players,
 		techDiscoveryHistory,
 		completedTechs,
@@ -113,7 +115,9 @@
 		gameOptions = null,
 		leadPlayerId = null,
 		chartFilter = $bindable<Record<string, boolean>>({}),
+		chartMode = $bindable<TechsView>("cumulative"),
 	}: {
+		blocks: TabBlocks<"techs">;
 		players: DetailPlayer[];
 		techDiscoveryHistory: TechDiscoveryHistory[];
 		completedTechs: PlayerTech[];
@@ -146,6 +150,7 @@
 		// The seat to lead with — resolved by `leadPlayerId` (helpers.ts).
 		leadPlayerId?: number | null;
 		chartFilter?: Record<string, boolean>;
+		chartMode?: TechsView;
 	} = $props();
 
 	// Resolved identity lookup (stable label + color per player), keyed by the
@@ -264,34 +269,15 @@
 	// yield-chart helper — the same one the Yields tab drives — in its compact,
 	// axis-name-free variant, so all three views share the Military-Power look
 	// the rail pairs under.
-	type TechsChartMode = "cumulative" | "rate" | "techs";
-	let chartMode = $state<TechsChartMode>("cumulative");
-
-	// The compact chart shows no title or axis names, so the toggle and the
-	// container's title are what say whether cumulative science is the game's
-	// own total or our running sum of the rate.
-	const scienceIsGameTotal = $derived(
-		cumulativeIsGameTotal(allYields, "YIELD_SCIENCE"),
-	);
-
-	const chartModeTitles: Record<TechsChartMode, string> = $derived({
-		cumulative: scienceIsGameTotal ? "Total Science" : "Cumulative Science",
-		rate: "Science per Turn",
-		techs: "Tech Discovery Over Time",
-	});
-
 	// Science plot views: cumulative science (default), the per-turn rate (small
 	// numbers keep a late-game tech adoption visible), or the tech count. The
 	// min-width is this control's own — it is content-sized rather than sitting
 	// in a fixed grid cell, so without it the cells would be as uneven as the
 	// labels and the thumb would resize as it slid.
-	const viewItems: { key: TechsChartMode; label: string }[] = $derived([
-		{
-			key: "cumulative",
-			label: scienceIsGameTotal ? "Science Total" : "Science Cumulative",
-		},
-		{ key: "rate", label: "Science per Turn" },
-		{ key: "techs", label: "Techs over Time" },
+	const viewItems: { key: TechsView; label: string }[] = $derived([
+		{ key: "cumulative", label: blocks.cumulative.title },
+		{ key: "rate", label: blocks.rate.title },
+		{ key: "techs", label: blocks.techs.title },
 	]);
 
 	const chartOption = $derived(
@@ -1061,8 +1047,9 @@
 	});
 </script>
 
-{#if techDiscoveryChartOption}
+{#if blocks.cumulative.shows}
 	<div
+		data-block={blocks.cumulative.anchor}
 		class="mb-4 rounded-lg p-4"
 		style="background-color: rgb(var(--color-surface));"
 	>
@@ -1122,12 +1109,12 @@
 				<ChartContainer
 					option={chartOption}
 					height="400px"
-					title={chartModeTitles[chartMode]}
+					title={blocks[chartMode].title}
 				/>
 			{/if}
 		{/if}
 	</div>
-{:else if techDiscoveryHistory.length === 0}
+{:else}
 	<p class="p-8 text-center italic text-tan">
 		No tech discovery data available
 	</p>
@@ -1147,8 +1134,9 @@
 	<!-- Side-by-side tech timeline: every tech at its turn, per player, with the
 	     planner deep links in the column headers. Shared techs read gold, so a
 	     tech only one player researched stands out in their color. -->
-	{#if completedTechs.length > 0}
+	{#if blocks.byTurn.shows}
 		<TechComparison
+			block={blocks.byTurn}
 			players={orderedPlayers}
 			{completedTechs}
 			{techDiscoveryHistory}
@@ -1156,12 +1144,13 @@
 	{/if}
 
 	<!-- End-state science-source decomposition, itemized, side by side. -->
-	{#if scienceBreakdowns.length > 0}
+	{#if blocks.sources.shows}
 		<div
+			data-block={blocks.sources.anchor}
 			class="rounded-lg p-4 lg:flex-1"
 			style="background-color: rgb(var(--color-surface));"
 		>
-			<h3 class="mb-3 text-base font-bold text-tan">Science Sources</h3>
+			<h3 class="mb-3 text-base font-bold text-tan">{blocks.sources.title}</h3>
 			<!-- One columnar layout for every game size (a mirrored butterfly can't
 		     hold 3+ players). Per-source rows carry an inline bar on the shared
 		     breakdownMaxItem scale; section/total rows stay number-only. Click a
@@ -1388,4 +1377,9 @@
 </div>
 <!-- Last on the tab: one long row per tech, so it sits under the charts
      and the tables rather than pushing them down. -->
-<TechChoices players={orderedPlayers} {techChoices} {completedTechs} />
+<TechChoices
+	block={blocks.draws}
+	players={orderedPlayers}
+	{techChoices}
+	{completedTechs}
+/>

@@ -74,9 +74,9 @@
 	// (echarts-deferred.svelte.ts) import on demand, so staying on a route can
 	// import a module for the first time and ask for a chunk that is gone.
 	//
-	// Neither of those paths reaches this guard. Opening a tab is not a
-	// navigation at all: the analyst view syncs the hash with the native
-	// history.replaceState (GameDetailView) and the map view's lightbox only
+	// Neither of those paths reaches this guard. Scrolling to a section is
+	// not a navigation at all: the analyst view syncs the hash with the native
+	// history.replaceState (GameSections) and the map view's lightbox only
 	// sets state, so neither fires beforeNavigate. A chart's library is asked
 	// for when a Chart mounts, which a same-route `goto` can do on a page
 	// whose first render had no chart on it. Both cover themselves: a chunk

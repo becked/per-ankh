@@ -14,7 +14,8 @@
 	import TableFilterColumn from "./TableFilterColumn.svelte";
 	import TableFilterSelect from "./TableFilterSelect.svelte";
 	import MapPinsView from "./MapPinsView.svelte";
-	import { hasMapPins } from "./map-pins";
+	import type { EventsView } from "./game-tabs.svelte";
+	import type { TabBlocks } from "./tab-blocks";
 	import {
 		type TableState,
 		type DetailPlayer,
@@ -31,13 +32,14 @@
 	import { withEndStateTotal } from "$lib/utils/victory-point-series";
 
 	let {
+		blocks,
 		game,
 		eventLogs,
 		playerHistory,
 		players,
-		victoryPointsEnabled,
 		victoryPoints,
 		chartFilter = $bindable<Record<string, boolean>>({}),
+		listView = $bindable<EventsView>("events"),
 		tableState = $bindable<TableState>({
 			search: "",
 			sortColumn: "turn",
@@ -51,18 +53,19 @@
 			filters: [],
 		}),
 	}: {
+		blocks: TabBlocks<"events">;
 		// What the Map Pins view below reads, which is the only reason this tab
 		// takes the game at all: the pins, and the grid they are placed on.
 		game: Pick<FullGameData, "pings" | "map_tiles" | "game_details">;
 		eventLogs: EventLog[];
 		playerHistory: PlayerHistory[];
 		players: DetailPlayer[];
-		victoryPointsEnabled: boolean;
 		// Each seat's end-state victory-point total, keyed by player id, or null
 		// where the blob cannot answer (victory-points.ts) — the chart's last
 		// point, which the recorded series samples at the seat's turn START.
 		victoryPoints: Map<number, number> | null;
 		chartFilter?: Record<string, boolean>;
+		listView?: EventsView;
 		tableState?: TableState;
 		pinsTableState?: TableState;
 	} = $props();
@@ -76,14 +79,10 @@
 	// pins the save still carried (MapPinsView). The switch shows only where the
 	// blob carries a pin at all, so a game with no pins reads as the log alone
 	// rather than a switch with one segment that can never fill.
-	type ListView = "events" | "pins";
-	const LIST_VIEWS: { key: ListView; label: string }[] = [
+	const listViews: { key: EventsView; label: string }[] = $derived([
 		{ key: "events", label: "Events" },
-		{ key: "pins", label: "Map Pins" },
-	];
-
-	const hasPins = $derived(hasMapPins(game));
-	let listView = $state<ListView>("events");
+		{ key: "pins", label: blocks.pins.title },
+	]);
 
 	// ─── Chart options ────────────────────────────────────────────────
 	const pointsChartOption = $derived.by<ChartOption | null>(() => {
@@ -97,7 +96,7 @@
 			...CHART_THEME,
 			title: {
 				...CHART_THEME.title,
-				text: "Victory Points",
+				text: blocks.victoryPoints.title,
 			},
 			legend: {
 				show: false,
@@ -295,15 +294,16 @@
 	});
 </script>
 
-{#if victoryPointsEnabled && pointsChartOption}
+{#if blocks.victoryPoints.shows && pointsChartOption}
 	<div
+		data-block={blocks.victoryPoints.anchor}
 		class="mb-4 rounded-lg p-4"
 		style="background-color: rgb(var(--color-surface));"
 	>
 		<ChartContainer
 			option={pointsChartOption}
 			height="400px"
-			title="Victory Points"
+			title={blocks.victoryPoints.title}
 		/>
 	</div>
 {/if}
@@ -311,10 +311,10 @@
 <!-- Map Pins beside the log rather than merged into it: the same turn-stamped,
      seat-attributed rows, but a pin's turn is a FLOOR on when it was on the map
      and a log entry's is not, so no one column header could label both. -->
-{#if hasPins}
-	<div class="mb-4">
+{#if blocks.pins.shows}
+	<div class="mb-4" data-block={blocks.pins.anchor}>
 		<SegmentedSwitch
-			items={LIST_VIEWS}
+			items={listViews}
 			value={listView}
 			onChange={(key) => (listView = key)}
 			ariaLabel="Events list view"

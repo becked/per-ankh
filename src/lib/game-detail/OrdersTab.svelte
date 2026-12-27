@@ -31,9 +31,11 @@
 	} from "./helpers";
 	import type { DetailPlayer } from "./helpers";
 	import SpriteIcon from "./SpriteIcon.svelte";
+	import type { TabBlocks } from "./tab-blocks";
 	import { formatEnum } from "$lib/utils/formatting";
 
 	let {
+		blocks,
 		players,
 		allYields,
 		playerHistory,
@@ -45,6 +47,7 @@
 		ordersChartFilter = $bindable<Record<string, boolean>>({}),
 		legitimacyChartFilter = $bindable<Record<string, boolean>>({}),
 	}: {
+		blocks: TabBlocks<"orders">;
 		players: DetailPlayer[];
 		allYields: YieldHistory[];
 		playerHistory: PlayerHistory[];
@@ -65,13 +68,18 @@
 		createYieldChartOption(
 			allYields,
 			"YIELD_ORDERS",
-			"Orders",
+			blocks.orders.title,
 			"Orders",
 			ordersChartFilter,
 		),
 	);
 	const legitimacyChart = $derived(
-		createLegitimacyChartOption(playerHistory, players, legitimacyChartFilter),
+		createLegitimacyChartOption(
+			playerHistory,
+			players,
+			blocks.legitimacy.title,
+			legitimacyChartFilter,
+		),
 	);
 
 	// ─── Footnotes ────────────────────────────────────────────────────
@@ -185,9 +193,9 @@
 	// The two itemizations a nation panel stacks, in render order. One entry
 	// each, so the heading, precision, footnote and empty state can't drift
 	// apart from the breakdown they describe.
-	const SECTIONS = [
+	const sections = $derived([
 		{
-			title: "Ending Orders",
+			block: blocks.endingOrders,
 			icon: "YIELD_ORDERS",
 			dp: 1,
 			note: ORDERS_NOTE,
@@ -195,14 +203,14 @@
 			pick: (b: PlayerBreakdown) => b.orders,
 		},
 		{
-			title: "Ending Legitimacy",
+			block: blocks.endingLegitimacy,
 			icon: "YIELD_LEGITIMACY",
 			dp: 0,
 			note: LEGITIMACY_NOTE,
 			empty: "no legitimacy data",
 			pick: (b: PlayerBreakdown) => b.legitimacy,
 		},
-	];
+	]);
 </script>
 
 {#snippet sectionHeading(title: string, icon: string)}
@@ -262,26 +270,32 @@
 	<!-- The chart grid has no row gap of its own. It relies on each chart's
 	     bottom margin, which here sits inside the panel, so gap-y-4 keeps the
 	     panels apart when they stack. -->
-	{#if ordersChart || legitimacyChart}
+	{#if blocks.orders.shows || blocks.legitimacy.shows}
 		<div class="{CHART_GRID_CLASS} gap-y-4">
-			{#if ordersChart}
+			{#if blocks.orders.shows && ordersChart}
 				<div
+					data-block={blocks.orders.anchor}
 					class="rounded-lg p-4"
 					style="background-color: rgb(var(--color-surface));"
 				>
-					<ChartContainer option={ordersChart} height="400px" title="Orders" />
+					<ChartContainer
+						option={ordersChart}
+						height="400px"
+						title={blocks.orders.title}
+					/>
 				</div>
 			{/if}
 
-			{#if legitimacyChart}
+			{#if blocks.legitimacy.shows && legitimacyChart}
 				<div
+					data-block={blocks.legitimacy.anchor}
 					class="rounded-lg p-4"
 					style="background-color: rgb(var(--color-surface));"
 				>
 					<ChartContainer
 						option={legitimacyChart}
 						height="400px"
-						title="Legitimacy"
+						title={blocks.legitimacy.title}
 					/>
 				</div>
 			{/if}
@@ -302,11 +316,12 @@
 				     row counts, so facing columns leave whichever is shorter
 				     trailing dead space down its half of the panel. -->
 				<div class="space-y-4">
-					{#each SECTIONS as section (section.title)}
+					{#each sections as section (section.block.anchor)}
 						{@const bd = section.pick(b)}
-						<div>
+						<!-- Repeated in every nation's panel. A jump lands on the first. -->
+						<div data-block={section.block.anchor}>
 							<div class="mb-1">
-								{@render sectionHeading(section.title, section.icon)}
+								{@render sectionHeading(section.block.title, section.icon)}
 							</div>
 							{#if bd}
 								{@render breakdownTable(bd, section.dp, section.note)}
