@@ -111,8 +111,7 @@
 		>
 			<Dialog.Title class="sr-only">Find in this game</Dialog.Title>
 			<div class="flex min-h-0 flex-1 flex-col gap-4 p-4">
-				<!-- svelte-ignore a11y_no_static_element_interactions -->
-				<div class="flex shrink-0 items-center gap-3" onkeydown={handleKeydown}>
+				<div class="flex shrink-0 items-center gap-3">
 					<SearchInput
 						bind:value={query}
 						variant="field"
@@ -120,6 +119,7 @@
 						class="flex-1"
 						clearable
 						inputProps={{
+							onkeydown: handleKeydown,
 							"aria-label": "Find in this game",
 							role: "combobox",
 							"aria-expanded": matches.length > 0,
