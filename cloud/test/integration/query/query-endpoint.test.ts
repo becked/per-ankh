@@ -948,6 +948,171 @@ describe("turn order questions", () => {
 	});
 });
 
+describe("the game behind the shortest and the longest game", () => {
+	// Each case uploads its own matches in a length range no other case uses,
+	// and narrows to that range.
+	async function upload(
+		user: TestUser,
+		xmlGameId: string,
+		totalTurns: number,
+		saveDate?: string,
+		seat: 0 | 1 = 0,
+	): Promise<string> {
+		const res = await postMultipart({
+			path: "/v1/games",
+			form: await buildUploadFormData({
+				winnerIndex: 0,
+				uploaderIndex: seat,
+				emptyOnlineIdSeats: [0, 1],
+				saveDate,
+				match: { xmlGameId, totalTurns },
+			}),
+			as: user,
+		});
+		expect(res.status).toBe(201);
+		return (await res.json<{ game_id: string }>()).game_id;
+	}
+	const between = (from: number, to: number): string =>
+		`&f=total_turns:gte:${from}&f=total_turns:lte:${to}`;
+
+	it("names it on an ungrouped answer, from every source", async () => {
+		const short = await upload(alice, "MATCH-RECORD-SHORT", 510);
+		const long = await upload(alice, "MATCH-RECORD-LONG", 520);
+		// The fixture stores no per-turn rows, so each game gets four here: two
+		// turns of both seats.
+		for (const id of [short, long]) {
+			await env.SHARE_DB.prepare(
+				`INSERT INTO game_player_turn (game_id, player_index, turn)
+				 VALUES (?1, 0, 1), (?1, 1, 1), (?1, 0, 2), (?1, 1, 2)`,
+			)
+				.bind(id)
+				.run();
+		}
+		for (const source of ["games", "player_summaries", "game_player_turn"]) {
+			const at = `source=${source}${between(505, 525)}`;
+			expect(await rowsOf(`${at}&measure=min_turns`), source).toEqual([
+				{ value: 510, value_game_id: short },
+			]);
+			expect(await rowsOf(`${at}&measure=max_turns`), source).toEqual([
+				{ value: 520, value_game_id: long },
+			]);
+		}
+	});
+
+	it("carries the id as a key column", async () => {
+		const res = await ask("source=games&measure=min_turns");
+		expect((await res.json<QueryBody>()).columns.at(-1)).toEqual({
+			key: "value_game_id",
+			label: "Shortest game game_id",
+			role: "key",
+			type: "text",
+		});
+	});
+
+	it("names no game when none matches", async () => {
+		expect(
+			await rowsOf(`source=games&measure=min_turns${between(9000, 9001)}`),
+		).toEqual([{ value: null, value_game_id: null }]);
+	});
+
+	it("names each group's own game", async () => {
+		const ana = await makeUser({ displayName: "Record Ana" });
+		const ben = await makeUser({ displayName: "Record Ben" });
+		const anaShort = await upload(ana, "MATCH-RECORD-ANA-1", 530);
+		const anaLong = await upload(ana, "MATCH-RECORD-ANA-2", 535);
+		const benShort = await upload(ben, "MATCH-RECORD-BEN-1", 532);
+		const benLong = await upload(ben, "MATCH-RECORD-BEN-2", 538);
+
+		const byPlayer = async (measure: string) =>
+			(
+				await rowsOf(
+					`source=player_summaries&dim=player&measure=${measure}` +
+						`&sort=dimension_asc${between(530, 540)}`,
+				)
+			).map((r) => [r.player, r.value, r.value_game_id]);
+		expect(await byPlayer("min_turns")).toEqual([
+			["Record Ana", 530, anaShort],
+			["Record Ben", 532, benShort],
+		]);
+		expect(await byPlayer("max_turns")).toEqual([
+			["Record Ana", 535, anaLong],
+			["Record Ben", 538, benLong],
+		]);
+	});
+
+	it("gives a tie to the latest save date, then to the highest id", async () => {
+		// The latest is neither the first upload nor the last.
+		const ids = [
+			await upload(alice, "MATCH-RECORD-TIE-1", 550, "2025-03-01"),
+			await upload(alice, "MATCH-RECORD-TIE-2", 550, "2025-09-01"),
+			await upload(alice, "MATCH-RECORD-TIE-3", 550, "2025-06-01"),
+		];
+		const holders = async () => {
+			const at = `source=games${between(545, 555)}`;
+			return [
+				(await rowsOf(`${at}&measure=min_turns`))[0].value_game_id,
+				(await rowsOf(`${at}&measure=max_turns`))[0].value_game_id,
+			];
+		};
+		expect(await holders()).toEqual([ids[1], ids[1]]);
+
+		const setDate = (date: string | null, id: string) =>
+			env.SHARE_DB.prepare("UPDATE games SET save_date = ? WHERE game_id = ?")
+				.bind(date, id)
+				.run();
+		// A game with no save date loses to any that has one.
+		await setDate(null, ids[1]);
+		expect(await holders()).toEqual([ids[2], ids[2]]);
+
+		await setDate(null, ids[0]);
+		await setDate(null, ids[2]);
+		const highest = [...ids].sort().at(-1);
+		expect(await holders()).toEqual([highest, highest]);
+	});
+
+	it("reads two uploads of one match by each measure's own rule", async () => {
+		// The match is 575 turns long, so its 570-turn upload is not the
+		// shortest game.
+		await upload(alice, "MATCH-RECORD-TWICE", 570, undefined, 0);
+		const longer = await upload(bob, "MATCH-RECORD-TWICE", 575, undefined, 1);
+		for (const measure of ["min_turns", "max_turns"]) {
+			expect(
+				await rowsOf(`source=games&measure=${measure}${between(565, 580)}`),
+				measure,
+			).toEqual([{ value: 575, value_game_id: longer }]);
+		}
+	});
+
+	it("passes over a record holder that a filter or privacy excludes", async () => {
+		const shortest = await upload(alice, "MATCH-RECORD-OUT-1", 590);
+		const middle = await upload(alice, "MATCH-RECORD-OUT-2", 595);
+		const longest = await upload(alice, "MATCH-RECORD-OUT-3", 599);
+		const at = (from: number, to: number, measure: string) =>
+			rowsOf(`source=games&measure=${measure}${between(from, to)}`);
+
+		expect(await at(590, 599, "min_turns")).toEqual([
+			{ value: 590, value_game_id: shortest },
+		]);
+		expect(await at(591, 599, "min_turns")).toEqual([
+			{ value: 595, value_game_id: middle },
+		]);
+		expect(await at(590, 598, "max_turns")).toEqual([
+			{ value: 595, value_game_id: middle },
+		]);
+
+		await env.SHARE_DB.prepare(
+			"UPDATE games SET is_public = 0 WHERE game_id IN (?, ?)",
+		)
+			.bind(shortest, longest)
+			.run();
+		for (const measure of ["min_turns", "max_turns"]) {
+			expect(await at(590, 599, measure), measure).toEqual([
+				{ value: 595, value_game_id: middle },
+			]);
+		}
+	});
+});
+
 describe("the corpus", () => {
 	it("is public games only", async () => {
 		await env.SHARE_DB.prepare("UPDATE games SET is_public = 0").run();

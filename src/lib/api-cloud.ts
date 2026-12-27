@@ -588,6 +588,8 @@ export interface GamesBrowseOpts extends CallOpts {
 	map?: string;
 	// A MAPSIZE_* zType.
 	size?: string;
+	// A roster composition: "duel", "ffa" or "single_player".
+	mode?: string;
 	sort?: GamesBrowseSort;
 	// 1-based.
 	page?: number;
@@ -2345,6 +2347,7 @@ export const cloudApi = {
 		if (opts.nation) params.set("nation", opts.nation);
 		if (opts.map) params.set("map", opts.map);
 		if (opts.size) params.set("size", opts.size);
+		if (opts.mode) params.set("mode", opts.mode);
 		if (opts.sort && opts.sort !== "date_desc") params.set("sort", opts.sort);
 		if (opts.page != null && opts.page > 1) {
 			params.set("page", String(opts.page));

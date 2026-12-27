@@ -248,7 +248,7 @@ describe("measure units", () => {
 		}
 	});
 
-	it("leaves a count and an extremum reading every upload", () => {
+	it("leaves a count and an extremum below the match reading every upload", () => {
 		// They are already invariant: a count says DISTINCT over the key its
 		// unit names, and the same extremum comes back however many copies of
 		// a row there are. Narrowing them too would be a second answer to a
@@ -276,6 +276,50 @@ describe("measure units", () => {
 		);
 		expect(sql).toContain("SUM(pup.count)");
 		expect(sql).toContain("ROW_NUMBER() OVER (PARTITION BY xml_game_id");
+	});
+
+	it("reads the shortest game from one upload per match", () => {
+		// Two uploads of one match can record different lengths, and the match
+		// is as long as the longer one. The longest game needs no narrowing.
+		const shortest = flat(compile("source=games&measure=min_turns").sql);
+		expect(shortest).toContain("MIN(g.total_turns)");
+		expect(shortest).toContain("ROW_NUMBER() OVER (PARTITION BY xml_game_id");
+		expect(flat(compile("source=games&measure=max_turns").sql)).not.toContain(
+			"ROW_NUMBER()",
+		);
+	});
+
+	it("names the game that holds the shortest or longest game", () => {
+		for (const source of SOURCES) {
+			for (const measure of ["min_turns", "max_turns"]) {
+				const { sql, columns } = compile(
+					`source=${source.key}&measure=${measure}&dim=map_size`,
+				);
+				const label = `${source.key}.${measure}`;
+				expect(columns.at(-1), label).toMatchObject({
+					key: "value_game_id",
+					role: "key",
+					alias: "value_k0",
+				});
+				// An aggregate, so the id is not a grouping.
+				expect(flat(sql), label).toContain("|| g.game_id), -21) AS value_k0");
+				expect(flat(sql), label).toContain("GROUP BY g.map_size ORDER BY");
+			}
+		}
+	});
+
+	it("names no game on any other measure", () => {
+		for (const source of SOURCES) {
+			for (const { key } of source.measures) {
+				if (key === "min_turns" || key === "max_turns") continue;
+				expect(
+					compile(`source=${source.key}&measure=${key}`).columns.map(
+						(c) => c.key,
+					),
+					`${source.key}.${key}`,
+				).toEqual(["value"]);
+			}
+		}
 	});
 
 	it("picks the surviving upload by a property of the corpus", () => {

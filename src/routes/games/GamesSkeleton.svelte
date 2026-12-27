@@ -23,6 +23,7 @@
 				<span class="h-8 w-28 rounded bg-surface-raised"></span>
 				<span class="h-8 w-28 rounded bg-surface-raised"></span>
 				<span class="h-8 w-28 rounded bg-surface-raised"></span>
+				<span class="h-8 w-28 rounded bg-surface-raised"></span>
 			</div>
 			<div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
 				{#each Array.from({ length: 4 }, (_, i) => i) as i (i)}

@@ -33,7 +33,11 @@ interface SeedOpts {
 	readonly mapSize?: string | null;
 	readonly totalTurns?: number;
 	readonly saveDate?: string;
-	readonly seats?: readonly { name: string; nation: string }[];
+	readonly seats?: readonly {
+		name: string;
+		nation: string;
+		isHuman?: boolean;
+	}[];
 }
 
 async function seed(user: TestUser, opts: SeedOpts = {}): Promise<string> {
@@ -63,9 +67,16 @@ async function seed(user: TestUser, opts: SeedOpts = {}): Promise<string> {
 		await env.SHARE_DB.prepare(
 			`INSERT INTO player_summaries (
 				game_id, player_index, player_name, nation, is_human, is_uploader
-			) VALUES (?, ?, ?, ?, 1, ?)`,
+			) VALUES (?, ?, ?, ?, ?, ?)`,
 		)
-			.bind(gameId, i, seat.name, seat.nation, i === 0 ? 1 : 0)
+			.bind(
+				gameId,
+				i,
+				seat.name,
+				seat.nation,
+				(seat.isHuman ?? true) ? 1 : 0,
+				i === 0 ? 1 : 0,
+			)
 			.run();
 	}
 	return gameId;
@@ -308,6 +319,30 @@ describe("the filters", () => {
 		const duel = await seed(owner, { gameName: t, mapSize: "MAPSIZE_DUEL" });
 		expect(new Set(await ids(`q=${t}&size=MAPSIZE_TINY`))).toEqual(
 			new Set([tiny, duel]),
+		);
+	});
+
+	it("mode matches the roster's composition, and an unknown one filters nothing", async () => {
+		const owner = await makeUser();
+		const t = tag();
+		const human = { name: "Human", nation: "NATION_ROME" };
+		const ai = { name: "AI", nation: "NATION_GREECE", isHuman: false };
+		const duel = await seed(owner, { gameName: t, seats: [human, human] });
+		const ffa = await seed(owner, {
+			gameName: t,
+			seats: [human, human, human],
+		});
+		const solo = await seed(owner, { gameName: t, seats: [human, ai] });
+		// Two humans and an AI are none of the three modes.
+		const mixed = await seed(owner, {
+			gameName: t,
+			seats: [human, human, ai],
+		});
+		expect(await ids(`q=${t}&mode=duel`)).toEqual([duel]);
+		expect(await ids(`q=${t}&mode=ffa`)).toEqual([ffa]);
+		expect(await ids(`q=${t}&mode=single_player`)).toEqual([solo]);
+		expect(new Set(await ids(`q=${t}&mode=NETWORK`))).toEqual(
+			new Set([duel, ffa, solo, mixed]),
 		);
 	});
 });
