@@ -40,7 +40,7 @@
 			label: "Kithara",
 			description: "Soundboard and music player for game audio.",
 			image: "/community-tools/kithara.webp",
-			href: "https://github.com/becked/kithara",
+			href: "https://becked.github.io/kithara/",
 		},
 		{
 			label: "Duel Maps",
