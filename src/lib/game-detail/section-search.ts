@@ -106,7 +106,7 @@ export function searchEntries(
 	return [
 		...sections.map((s) => ({
 			key: `section:${s.id}`,
-			kind: "Tabs",
+			kind: "Sections",
 			label: s.label,
 			detail: "",
 			target: sectionTop(s.id),

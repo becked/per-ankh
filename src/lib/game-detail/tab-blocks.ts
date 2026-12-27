@@ -7,8 +7,8 @@
 // block.
 //
 // The rules run on page load, so this module is in the route's bundle. Import
-// nothing here that brings a tab's component or generated tables with it, such
-// as economy.ts, families.ts or specialists.ts.
+// nothing here that adds a tab's component or a generated table the route
+// doesn't already load, such as economy.ts, families.ts or specialists.ts.
 import type { FullGameData } from "$lib/parser/types";
 import { duelMomentum, MOMENTUM_TITLE } from "./duel-momentum";
 import { GAME_TABS, type ChartViews, type GameTabId } from "./game-tabs.svelte";
