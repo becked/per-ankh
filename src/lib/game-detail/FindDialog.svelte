@@ -108,7 +108,7 @@
 				<div class="flex shrink-0 items-center gap-3">
 					<SearchInput
 						bind:value={query}
-						variant="field"
+						variant="dark"
 						placeholder=""
 						class="flex-1"
 						clearable

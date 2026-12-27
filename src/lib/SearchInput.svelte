@@ -14,7 +14,7 @@
 	}: {
 		value?: string;
 		placeholder?: string;
-		variant?: "light" | "dark" | "field";
+		variant?: "light" | "dark";
 		class?: string;
 		style?: string;
 		autofocus?: boolean;
@@ -45,12 +45,6 @@
 			input:
 				"py-1 border-none rounded-full text-tan text-sm font-normal placeholder-tan placeholder:opacity-50",
 			bg: "background-color: rgb(var(--color-surface-raised-hover));",
-		},
-		field: {
-			icon: "text-brown",
-			input:
-				"py-2 rounded text-tan text-sm placeholder-brown placeholder:opacity-70",
-			bg: "background-color: rgb(var(--color-surface-sunken));",
 		},
 	};
 
