@@ -188,7 +188,7 @@
 		donutB: ChartOption | null;
 	};
 	const buildBlocks = $derived<BuildBlock[]>(
-		matchup
+		matchup && blocks.built.shows
 			? (() => {
 					const [a, b] = matchup;
 					const milA = builtUnits(a);

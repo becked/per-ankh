@@ -894,54 +894,58 @@
 		<!-- Counts beside cost: two columns read better than one full-width panel,
 		     and the same rows sit at the same height in both. -->
 		<div class="grid items-start gap-4 lg:grid-cols-2">
-			<div
-				data-block={blocks.improvementsBuilt.anchor}
-				class="rounded-lg p-4"
-				style="background-color: rgb(var(--color-surface));"
-			>
-				<h3 class="mb-3 text-base font-bold text-tan">
-					{blocks.improvementsBuilt.title}
-				</h3>
-				<div class="flex flex-col gap-3">
-					{#each improvementPanels as panel (panel.label)}
-						<BuildComparison
-							title={PANEL_LABELS[panel.label]}
-							a={panel.items[0]}
-							b={panel.items[1]}
-							ca={matchup[0].color}
-							cb={matchup[1].color}
-							keys={panel.keys}
-							iconCategory="improvements"
-							labelOf={improvementDisplayName}
-							showDiff
-						/>
-					{/each}
+			{#if blocks.improvementsBuilt.shows}
+				<div
+					data-block={blocks.improvementsBuilt.anchor}
+					class="rounded-lg p-4"
+					style="background-color: rgb(var(--color-surface));"
+				>
+					<h3 class="mb-3 text-base font-bold text-tan">
+						{blocks.improvementsBuilt.title}
+					</h3>
+					<div class="flex flex-col gap-3">
+						{#each improvementPanels as panel (panel.label)}
+							<BuildComparison
+								title={PANEL_LABELS[panel.label]}
+								a={panel.items[0]}
+								b={panel.items[1]}
+								ca={matchup[0].color}
+								cb={matchup[1].color}
+								keys={panel.keys}
+								iconCategory="improvements"
+								labelOf={improvementDisplayName}
+								showDiff
+							/>
+						{/each}
+					</div>
 				</div>
-			</div>
-			<div
-				data-block={blocks.workerTurns.anchor}
-				class="rounded-lg p-4"
-				style="background-color: rgb(var(--color-surface));"
-			>
-				<h3 class="mb-3 text-base font-bold text-tan">
-					{blocks.workerTurns.title}
-				</h3>
-				<div class="flex flex-col gap-3">
-					{#each workerTurnPanels as panel (panel.label)}
-						<BuildComparison
-							title={PANEL_LABELS[panel.label]}
-							a={panel.items[0]}
-							b={panel.items[1]}
-							ca={matchup[0].color}
-							cb={matchup[1].color}
-							keys={panel.keys}
-							iconCategory="improvements"
-							labelOf={improvementDisplayName}
-							showDiff
-						/>
-					{/each}
+			{/if}
+			{#if blocks.workerTurns.shows}
+				<div
+					data-block={blocks.workerTurns.anchor}
+					class="rounded-lg p-4"
+					style="background-color: rgb(var(--color-surface));"
+				>
+					<h3 class="mb-3 text-base font-bold text-tan">
+						{blocks.workerTurns.title}
+					</h3>
+					<div class="flex flex-col gap-3">
+						{#each workerTurnPanels as panel (panel.label)}
+							<BuildComparison
+								title={PANEL_LABELS[panel.label]}
+								a={panel.items[0]}
+								b={panel.items[1]}
+								ca={matchup[0].color}
+								cb={matchup[1].color}
+								keys={panel.keys}
+								iconCategory="improvements"
+								labelOf={improvementDisplayName}
+								showDiff
+							/>
+						{/each}
+					</div>
 				</div>
-			</div>
+			{/if}
 			{#if blocks.projects.shows}
 				<div
 					data-block={blocks.projects.anchor}

@@ -117,6 +117,9 @@
 	const PHONE_ROW_CLASS =
 		"flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-bold text-tan transition-colors hover:bg-surface-hover";
 
+	// The Find button above the tabs and in the pinned bar.
+	const FIND_CHIP_CLASS = `flex items-center gap-2 bg-surface text-left transition-colors hover:bg-surface-hover ${TAB_CHIP_CLASS}`;
+
 	// ─── Find in this game ────────────────────────────────────────────
 	// Where the open tab scrolls to: a Find result, the place Back returns to, or
 	// the tab's top from the pinned bar. A tab opened any other way clears it, so
@@ -483,7 +486,7 @@
 					/>
 					<FindButton
 						onclick={() => (finding = true)}
-						class="flex flex-1 items-center gap-2 bg-surface text-left transition-colors hover:bg-surface-hover {TAB_CHIP_CLASS}"
+						class="flex-1 {FIND_CHIP_CLASS}"
 					/>
 				</div>
 			{/if}
@@ -493,10 +496,7 @@
 		<div bind:this={tray} class="{SUNKEN_TRAY_CLASS} mx-auto">
 			<!-- One column in the tray, so the Find row is as wide as the tabs. -->
 			<div class="flex flex-col gap-1">
-				<FindButton
-					onclick={() => (finding = true)}
-					class="flex items-center gap-2 bg-surface text-left transition-colors hover:bg-surface-hover {TAB_CHIP_CLASS}"
-				/>
+				<FindButton onclick={() => (finding = true)} class={FIND_CHIP_CLASS} />
 				<Tabs.List class="flex flex-wrap gap-1">
 					{#each GAME_TABS as tab (tab.id)}
 						<Tabs.Trigger value={tab.id} class={TAB_TRIGGER_CLASS}

@@ -1,7 +1,6 @@
 <script lang="ts">
-	// Opens the "Find in this game" dialog (GameFind). It leads the analysis
-	// view's tabs, or its list of tabs on a phone, and sits in the pinned bar.
-	// The caller shapes it like the controls beside it.
+	// Opens the "Find in this game" dialog (GameFind). The caller shapes it like
+	// the controls beside it, such as the analysis view's tabs.
 	import SearchMark from "$lib/ui/SearchMark.svelte";
 
 	let {

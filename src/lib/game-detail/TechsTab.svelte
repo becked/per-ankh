@@ -1064,7 +1064,7 @@
 	});
 </script>
 
-{#if techDiscoveryChartOption}
+{#if blocks.cumulative.shows && techDiscoveryChartOption}
 	<div
 		data-block={blocks.cumulative.anchor}
 		class="mb-4 rounded-lg p-4"
