@@ -6,8 +6,8 @@
 //
 // Overview is deliberately absent and stays a static import in GameTab: it is
 // the tab the analyst view opens on and the only one SSR renders, so deferring
-// it would replace a server-rendered section with a loading state and charge a round
-// trip before the page said anything.
+// it would replace a server-rendered section with a loading state and charge a
+// round trip before the page said anything.
 import { deferred, type Deferred } from "$lib/deferred.svelte";
 import type { GameTabId } from "./game-tabs.svelte";
 

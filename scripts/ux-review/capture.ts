@@ -437,7 +437,8 @@ async function shootSection(page: Page, label: string): Promise<Outcome> {
 }
 
 // One game tab on a phone, where the analysis view lists the tabs. A row opens
-// its tab full screen, in a dialog named for it. The tab is shot there, and the dialog's Back button closes it for the next row.
+// its tab full screen, in a dialog named for it. The tab is shot there, and the
+// dialog's Back button closes it for the next row.
 async function shootPhoneTab(page: Page, label: string): Promise<Outcome> {
 	const row = page
 		.getByRole("navigation", { name: "Analysis" })

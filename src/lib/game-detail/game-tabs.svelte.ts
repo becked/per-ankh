@@ -1,7 +1,7 @@
 // The tabs of a game's analysis, shared by the views that show them, such as
 // the analyst view's long page (/games/[id]), where each tab is a section.
-// GameTab renders one tab by its
-// id; this module holds the list of tabs, and the state they keep across tabs.
+// GameTab renders one tab by its id; this module holds the list of tabs, and
+// the state they keep across tabs.
 import { getContext, setContext } from "svelte";
 import type { FullGameData } from "$lib/parser/types";
 import {
@@ -149,9 +149,10 @@ export type ChartViews = {
 // The filter and table state the tabs bind: chart selections, switch
 // positions, table search and sort, the Cities tab's visible columns. It has
 // to outlive any one tab, so the view hosting the tabs owns it — reopening a
-// lightbox, or a phone's full-screen tab, keeps it. The host constructs one while it initialises (the effects that
-// seed the default chart selections belong to the host component) and provides
-// it via context, which is how each GameTab below it binds to it.
+// lightbox, or a phone's full-screen tab, keeps it. The host constructs one
+// while it initialises (the effects that seed the default chart selections
+// belong to the host component) and provides it via context, which is how each
+// GameTab below it binds to it.
 export class GameTabState {
 	chartFilters = $state(createDefaultChartFilters());
 	views = $state<ChartViews>({

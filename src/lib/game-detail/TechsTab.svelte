@@ -270,9 +270,8 @@
 	// yield-chart helper — the same one the Yields tab drives — in its compact,
 	// axis-name-free variant, so all three views share the Military-Power look
 	// the rail pairs under.
-	// Science plot views: cumulative science (default), the per-turn rate (small
-	// numbers keep a late-game tech adoption visible), or the tech count. The
-	// min-width is this control's own — it is content-sized rather than sitting
+	//
+	// The switch's min-width is its own — it is content-sized rather than sitting
 	// in a fixed grid cell, so without it the cells would be as uneven as the
 	// labels and the thumb would resize as it slid.
 	const viewItems: { key: TechsView; label: string }[] = $derived([

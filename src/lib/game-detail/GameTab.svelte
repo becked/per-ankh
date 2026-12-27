@@ -3,8 +3,8 @@
 	// id (game-tabs holds the list). Every view of a game that shows tabs
 	// renders them through it, such as the map view's lightboxes, so a tab
 	// needs nothing its host computes. What the tabs bind (chart selections,
-	// switch positions, table sorts) belongs to the host, which provides it via context (see
-	// GameTabState), so it outlives the tab.
+	// switch positions, table sorts) belongs to the host, which provides it via
+	// context (see GameTabState), so it outlives the tab.
 	import type { cloudApi } from "$lib/api-cloud";
 	import ChunkFallback from "$lib/ui/ChunkFallback.svelte";
 	import { gameSeatIds, resolveGamePlayers } from "./helpers";
