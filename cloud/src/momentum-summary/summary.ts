@@ -130,15 +130,11 @@ export const MOMENTUM_SUMMARY_DISABLED_KEY = "momentum_summary:disabled";
 // ---------- Limits on the reply ----------
 
 // Bounds on a runaway reply, not a length the summary aims for: the prompt
-// names no length. Over Flash's 232 replies in the evals of 2026-12-05 and
-// 2026-12-06, at SUMMARY_PROMPT_VERSION 2, the longest headline was 146
-// characters and the longest stretch's text 315.
+// names no length.
 export const MAX_HEADLINE_CHARS = 200;
 // The turns a headline may write: one more than the two the prompt asks for.
-// The check stops a headline that walks the lead runs one by one, as 20 of 58
-// did without it in the eval of 2026-12-05, naming up to 8 turns. A third turn
-// is let through: in the eval of 2026-12-05 at SUMMARY_PROMPT_VERSION 2, 3 of
-// Flash's 116 headlines named three, and none more.
+// The check stops a headline that walks the lead runs one by one. A third turn
+// is let through, because a good headline sometimes names one.
 export const MAX_HEADLINE_TURNS = 3;
 // A stretch's text is up to two sentences.
 export const MAX_SENTENCE_CHARS = 600;

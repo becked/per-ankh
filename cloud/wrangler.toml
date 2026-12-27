@@ -372,9 +372,9 @@ CLASSIFIER_DAILY_BUDGET_CENTS = "50"
 # over the `ask` rows only. Without it, enough accounts asking at
 # GLOBAL_QUERY_ASKS_PER_HOUR could spend the month's pool in hours and switch
 # the classifiers and the momentum summary off until the month turns; with it
-# they pause Explore ask for the day. A question costs ~$0.0031 with nothing
-# cached and ~$0.0003 at the cached share the eval saw (the costs are below),
-# so 50 cents is ~160 questions with nothing cached, ~1,700 cached, and ~40 at
+# they pause Explore ask for the day. A question costs ~$0.0038 with nothing
+# cached and ~$0.0002 at the cached share the eval saw (the costs are below),
+# so 50 cents is ~130 questions with nothing cached, ~2,000 cached, and ~30 at
 # the worst-case reservation. With the classifier's 50 and the momentum
 # summary's 50 below, the three together spend at most $1.50 a day, so the
 # monthly pool lasts at least six days of all three being abused.
@@ -400,25 +400,25 @@ MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS = "50"
 # spent one stops asking and leaves the builder working.
 #
 # Costs, from the eval (npm run eval:ask) on the shipped model, effort and
-# temperature: Flash with no reasoning, at temperature 0. One call reads ~9,750
-# input tokens and writes ~120 output tokens: ~$0.0031 with every input token
-# priced as uncached ($0.30/M), ~$0.0003 at the 96-99% cached share the eval
+# temperature: Flash with no reasoning, at temperature 0. One call reads ~12,200
+# input tokens and writes ~120 output tokens: ~$0.0038 with every input token
+# priced as uncached ($0.30/M), ~$0.0002 at the ~99% cached share the eval
 # saw ($0.006/M). Workers AI documents no cache lifetime, so the AI budget
 # charges what each reply reports instead of assuming either. Before it runs, a
 # question is reserved at its worst case, two calls at the 2,048-token output
-# cap with nothing cached: ~$0.012.
+# cap with nothing cached: ~$0.016.
 #
 # None of these bounds total spend: Discord accounts are free and IPs rotate.
 # The AI budgets above do: ASK_DAILY_BUDGET_CENTS bounds what questions spend
 # in a day, and AI_MONTHLY_BUDGET_USD what every feature spends in a month.
 #
 # Per account, questions in the last 24 hours. Shares the daily ceiling between
-# accounts: at 10, one account spends at most ~$0.12 a day at worst case.
+# accounts: at 10, one account spends at most ~$0.16 a day at worst case.
 PER_USER_QUERY_ASKS_PER_DAY = "10"
 # Per IP, questions in the last hour: one visitor holding several accounts.
 PER_IP_QUERY_ASKS_PER_HOUR = "60"
 # Global, questions in the last hour. Bounds how fast the daily ceiling can be
-# spent: at this rate, 50 cents lasts ~32 minutes with nothing cached, ~8
+# spent: at this rate, 50 cents lasts ~26 minutes with nothing cached, ~6
 # minutes if every question ran at worst case.
 GLOBAL_QUERY_ASKS_PER_HOUR = "300"
 # Per account, /per-ankh ask commands to the Discord bot in the last hour

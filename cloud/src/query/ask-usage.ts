@@ -36,19 +36,19 @@ export interface QuestionSourceRow {
 }
 
 // What one call is charged when its usage is unknown: before it runs, after it
-// threw, or when its reply reported no input tokens. The eval measured ~9,750
-// input tokens on a first call (the derivation in cloud/wrangler.toml). A retry
-// reads the first call's input again plus its reply and the refusal, and the
-// reply is capped at ASK_MAX_OUTPUT_TOKENS, so 12,000 covers the retry too.
-// Every input token is priced as uncached, and the output runs to the cap.
+// threw, or when its reply reported no input tokens. A first call reads ~12,200
+// input tokens (the derivation in cloud/wrangler.toml). A retry reads that
+// again plus the first reply, capped at ASK_MAX_OUTPUT_TOKENS, and the refusal.
+// 18,000 covers the retry and leaves room for the prompt to grow. Every input
+// token is priced as uncached, and the output runs to the cap.
 const RESERVED_CALL_USAGE: AiUsage = {
-	inputTokens: 12_000,
+	inputTokens: 18_000,
 	cachedInputTokens: 0,
 	outputTokens: ASK_MAX_OUTPUT_TOKENS,
 };
 
 // What a question is charged before its first call: every attempt at worst
-// case. ~$0.012 at the shipped prices.
+// case. ~$0.016 at the shipped prices.
 export const RESERVED_QUESTION_USAGE: AiUsage = {
 	inputTokens: RESERVED_CALL_USAGE.inputTokens * ASK_MAX_ATTEMPTS,
 	cachedInputTokens: 0,
