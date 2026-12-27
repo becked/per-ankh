@@ -79,24 +79,24 @@ export const PROFILE_PANEL_HEADING_CLASS =
 	"mb-3 text-sm font-bold uppercase tracking-wide text-tan";
 
 // A sunken tray floating over the surface below it. The caller sets the gap
-// between its items. TAB_BAR_CLASS is this tray under a Tabs.List, and
-// GameHeader's challenge-link and reparse notices sit in it at gap-3.
+// between its items. TAB_BAR_CLASS is this tray under a Tabs.List. A bar with
+// another row above its tabs, such as game detail's, puts both in one tray. A
+// notice, such as GameHeader's reparse banner, sits in one with its own gap.
 export const SUNKEN_TRAY_CLASS =
 	"mb-4 flex w-fit flex-wrap items-center rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
 
-// The chip bar a Tabs.List sits in. Game detail's analysis tabs, StatsView's
-// categories, the profile's tabs, the tournament stats tabs, the round bar
-// over a tournament's bracket views on a phone (RoundPager), and /account and
-// /admin, which centre it with mx-auto. The route skeletons draw the same bar
-// while those pages load.
+// The chip bar a Tabs.List sits in, such as StatsView's categories. A page that
+// centres it adds mx-auto. A route skeleton draws the same bar while its page
+// loads.
 //
 // On a phone the bar is one row that scrolls sideways rather than wrapping
 // to four rows above the content. Its chips don't shrink, which is why
 // TAB_CHIP_CLASS holds its label to one line.
 export const TAB_BAR_CLASS = `${SUNKEN_TRAY_CLASS} gap-1 max-sm:max-w-full max-sm:flex-nowrap max-sm:overflow-x-auto`;
 
-// One chip on a TAB_BAR_CLASS bar, without a state: the shape TAB_TRIGGER_CLASS
-// adds its states to, and the one the profile skeleton lights by hand.
+// The shape of a tab chip, without a state. TAB_TRIGGER_CLASS adds a tab's
+// states. A control that isn't a tab trigger, such as game detail's Find
+// button, adds its own.
 // TabBarSkeleton ($lib/ui/TabBarSkeleton.svelte) draws its blank chips at this
 // class's height. Update it when the padding or type size changes.
 export const TAB_CHIP_CLASS =
@@ -128,9 +128,10 @@ export const TOGGLE_ITEM_CLASS = `${TOGGLE_ITEM_SIZE_CLASS} text-tan transition-
 // mount adds its own bottom margin, gap and wrapping, and `-ml-4` where it
 // sits flush in a padded container (`toolbarFlush`). Those stay out of this
 // string because a second `mb-*` or `gap-*` competes with this one on
-// emission order rather than replacing it.
+// emission order rather than replacing it. `--pinned-bar` is the height of a
+// bar the page pins above it, unset where there is none.
 export const STICKY_TOOLBAR_CLASS =
-	"sticky top-1 z-10 flex w-fit items-center rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
+	"sticky top-[calc(0.25rem+var(--pinned-bar,0px))] z-10 flex w-fit items-center rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
 
 // A site-wide strip under the header: SteamAwardsStrip and the signed-out
 // banner ($lib/auth/SignedOutBanner.svelte). The caller adds its own gap and

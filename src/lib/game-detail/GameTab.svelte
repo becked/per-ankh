@@ -3,15 +3,20 @@
 	// id (game-tabs holds the list). Every view of a game that shows tabs
 	// renders them through it, such as the map view's lightboxes, so a tab
 	// needs nothing its host computes. What the tabs bind (chart selections,
-	// table sorts) belongs to the host, which provides it via context (see
-	// GameTabState), so it outlives the tab.
+	// switch positions, table sorts) belongs to the host, which provides it via
+	// context (see GameTabState), so it outlives the tab.
 	import type { cloudApi } from "$lib/api-cloud";
 	import ChunkFallback from "$lib/ui/ChunkFallback.svelte";
+	import { scrollParent } from "$lib/utils/scroll-parent";
 	import { gameSeatIds, resolveGamePlayers } from "./helpers";
 	import { hasVictoryPoints, victoryPointsByPlayer } from "./victory-points";
 	import { winningSeats } from "$lib/winning-team";
 	import { turnPositions } from "$lib/turn-order";
-	import { getGameTabState, type GameTabId } from "./game-tabs.svelte";
+	import {
+		getGameTabState,
+		type GameTabId,
+		type TabOpening,
+	} from "./game-tabs.svelte";
 	import { LAZY_TABS, lazyTab } from "./tab-components.svelte";
 	import OverviewTab from "./OverviewTab.svelte";
 	// eslint-disable-next-line no-unused-vars -- TimelineTab pending redesign, see commented block below
@@ -20,14 +25,14 @@
 	let {
 		game,
 		tab,
-		openAtYield = null,
+		openAt = null,
 	}: {
 		game: Awaited<ReturnType<typeof cloudApi.getGame>>;
 		tab: GameTabId;
-		// Which yield the Yields tab opens at, for a host that opened the tab
-		// from one — the map view's yield strip. The analyst view, whose tabs
-		// are opened by name alone, leaves it null.
-		openAtYield?: string | null;
+		// Where in the tab to scroll to, for a host that opened it for one chart,
+		// such as the map view's yield strip or a Find result. Null for a tab
+		// opened by name, which stays where it is.
+		openAt?: TabOpening | null;
 	} = $props();
 
 	const tabState = getGameTabState();
@@ -56,6 +61,44 @@
 	$effect(() => {
 		slot?.start();
 	});
+
+	// ─── Opening at a place ───────────────────────────────────────────
+	// Waits for the tab's chunk, then for the next frame: the map view renders
+	// this inside a <dialog> that is display:none until showModal()
+	// (FullscreenDialog), and an element with no layout box can't be scrolled
+	// to. The frame callback runs after the dialog has opened whichever order
+	// the two effects take.
+	let root = $state<HTMLElement | null>(null);
+	const loaded = $derived(slot === undefined || slot.value !== undefined);
+
+	$effect(() => {
+		const opening = openAt;
+		const el = root;
+		if (!loaded || !opening || !el) return;
+		const frame = requestAnimationFrame(() => showPlace(el, opening));
+		return () => cancelAnimationFrame(frame);
+	});
+
+	// A place the tab isn't showing, such as one its own filter hides, falls
+	// back to the top of the tab.
+	function showPlace(
+		el: HTMLElement,
+		{ anchor, focus, scrollTop }: TabOpening,
+	): void {
+		if (scrollTop !== undefined) {
+			scrollParent(el)?.scrollTo({ top: scrollTop });
+			return;
+		}
+		const block =
+			anchor === null
+				? null
+				: el.querySelector<HTMLElement>(`[data-block="${anchor}"]`);
+		const place = block ?? el;
+		place.scrollIntoView({ block: "start" });
+		if (!focus) return;
+		place.tabIndex = -1;
+		place.focus({ preventScroll: true });
+	}
 
 	// Fields the Worker's blob schema doesn't require (cloud/src/schemas/game.ts).
 	// A blob parsed before a field existed doesn't carry it, so each defaults to
@@ -143,32 +186,36 @@
 	);
 </script>
 
-{#if tab === "overview"}
-	<OverviewTab
-		{winningPlayerIds}
-		gameDetails={game.game_details}
-		eventLogs={game.event_logs}
-		momentumSummary={game.momentum_summary ?? null}
-		momentumSummaryPending={game.momentum_summary_pending ?? false}
-		players={resolvedPlayers}
-		playerHistory={game.player_history}
-		allYields={game.yield_history}
-		completedTechs={game.completed_techs}
-		currentLaws={game.current_laws}
-		unitsProduced={game.units_produced}
-		cityStatistics={game.city_statistics}
-		tileOwnershipHistory={game.tile_ownership_history}
-		{victoryPoints}
-		{victoryPointsEnabled}
-		improvementData={game.improvement_data}
-		gameReligions={game.game_religions}
-		playerWonders={game.player_wonders}
-		leadPlayerId={leadId}
-		{uploaderPlayerId}
-		{userDisplayName}
-	/>
+<div
+	bind:this={root}
+	class="scroll-mt-[calc(1rem+var(--pinned-bar,0px))] outline-none"
+>
+	{#if tab === "overview"}
+		<OverviewTab
+			{winningPlayerIds}
+			gameDetails={game.game_details}
+			eventLogs={game.event_logs}
+			momentumSummary={game.momentum_summary ?? null}
+			momentumSummaryPending={game.momentum_summary_pending ?? false}
+			players={resolvedPlayers}
+			playerHistory={game.player_history}
+			allYields={game.yield_history}
+			completedTechs={game.completed_techs}
+			currentLaws={game.current_laws}
+			unitsProduced={game.units_produced}
+			cityStatistics={game.city_statistics}
+			tileOwnershipHistory={game.tile_ownership_history}
+			{victoryPoints}
+			{victoryPointsEnabled}
+			improvementData={game.improvement_data}
+			gameReligions={game.game_religions}
+			playerWonders={game.player_wonders}
+			leadPlayerId={leadId}
+			{uploaderPlayerId}
+			{userDisplayName}
+		/>
 
-	<!-- Timeline tab hidden pending redesign
+		<!-- Timeline tab hidden pending redesign
 {:else if tab === "timeline"}
 	<TimelineTab
 		gameDetails={game.game_details}
@@ -184,163 +231,175 @@
 		bind:categoryFilters={tabState.timelineFilters}
 	/>
 	-->
-{:else if tab === "events" && EventsTab}
-	<EventsTab
-		{game}
-		eventLogs={game.event_logs}
-		playerHistory={game.player_history}
-		players={resolvedPlayers}
-		{victoryPointsEnabled}
-		{victoryPoints}
-		bind:chartFilter={tabState.chartFilters.points}
-		bind:tableState={tabState.tables.events}
-		bind:pinsTableState={tabState.tables.pins}
-	/>
-{:else if tab === "laws" && LawsTab}
-	<LawsTab
-		players={resolvedPlayers}
-		lawAdoptionHistory={game.law_adoption_history}
-		bind:chartFilter={tabState.chartFilters.laws}
-		bind:tableState={tabState.tables.laws}
-	/>
-{:else if tab === "techs" && TechsTab}
-	<!-- The final turn's tiles, always: the science breakdown decomposes the
+	{:else if tab === "events" && EventsTab}
+		<EventsTab
+			{game}
+			eventLogs={game.event_logs}
+			playerHistory={game.player_history}
+			players={resolvedPlayers}
+			{victoryPoints}
+			bind:listView={tabState.views.events}
+			bind:chartFilter={tabState.chartFilters.points}
+			bind:tableState={tabState.tables.events}
+			bind:pinsTableState={tabState.tables.pins}
+		/>
+	{:else if tab === "laws" && LawsTab}
+		<LawsTab
+			{game}
+			players={resolvedPlayers}
+			lawAdoptionHistory={game.law_adoption_history}
+			bind:chartFilter={tabState.chartFilters.laws}
+			bind:tableState={tabState.tables.laws}
+		/>
+	{:else if tab === "techs" && TechsTab}
+		<!-- The final turn's tiles, always: the science breakdown decomposes the
 	     end state (#269). -->
-	<TechsTab
-		players={resolvedPlayers}
-		techDiscoveryHistory={game.tech_discovery_history}
-		completedTechs={game.completed_techs}
-		allYields={game.yield_history}
-		lawAdoptionHistory={game.law_adoption_history}
-		currentLaws={game.current_laws}
-		improvementData={game.improvement_data}
-		cityStatistics={game.city_statistics}
-		{techChoices}
-		mapTiles={game.map_tiles}
-		{families}
-		{memoryData}
-		{storyEvents}
-		{characters}
-		{characterTraits}
-		gameReligions={game.game_religions}
-		gameOptions={game.game_details.game_options}
-		leadPlayerId={leadId}
-		bind:chartFilter={tabState.chartFilters.techs}
-	/>
-{:else if tab === "orders" && OrdersTab}
-	<OrdersTab
-		players={resolvedPlayers}
-		allYields={game.yield_history}
-		playerHistory={game.player_history}
-		{characters}
-		{characterTraits}
-		currentLaws={game.current_laws}
-		{playerGoals}
-		{storyEvents}
-		bind:ordersChartFilter={tabState.chartFilters.orders}
-		bind:legitimacyChartFilter={tabState.chartFilters.legitimacy}
-	/>
-{:else if tab === "economics" && YieldsTab}
-	<YieldsTab
-		allYields={game.yield_history}
-		{openAtYield}
-		bind:chartFilters={tabState.chartFilters}
-	/>
-{:else if tab === "military" && MilitaryTab}
-	<MilitaryTab
-		players={resolvedPlayers}
-		playerHistory={game.player_history}
-		unitsProduced={game.units_produced}
-		{units}
-		{characters}
-		lawAdoptionHistory={game.law_adoption_history}
-		techDiscoveryHistory={game.tech_discovery_history}
-		{mercenaryEvents}
-		leadPlayerId={leadId}
-		bind:chartFilter={tabState.chartFilters.military}
-		bind:tableState={tabState.tables.units}
-	/>
-{:else if tab === "cities" && CitiesTab}
-	<CitiesTab
-		cityStatistics={game.city_statistics}
-		playerNations={game.player_nations}
-		bind:tableState={tabState.tables.cities}
-		bind:cityVisibleColumns={tabState.cityVisibleColumns}
-	/>
-{:else if tab === "economy" && EconomyTab}
-	<EconomyTab
-		players={resolvedPlayers}
-		improvementData={game.improvement_data}
-		allYields={game.yield_history}
-		{yieldPrices}
-		eventLogs={game.event_logs}
-		{playerResources}
-		{projectsProduced}
-		cityStatistics={game.city_statistics}
-		playerWonders={game.player_wonders}
-		unitsProduced={game.units_produced}
-		{units}
-		tileOwnershipHistory={game.tile_ownership_history}
-		totalTurns={game.game_details.total_turns}
-		leadPlayerId={leadId}
-		bind:tableState={tabState.tables.improvements}
-	/>
-{:else if tab === "wonders" && WondersTab}
-	<WondersTab
-		players={resolvedPlayers}
-		playerWonders={game.player_wonders}
-		disabledImprovements={game.game_details.disabled_improvements}
-	/>
-{:else if tab === "families" && FamiliesTab}
-	<FamiliesTab
-		players={resolvedPlayers}
-		improvementData={game.improvement_data}
-		cityStatistics={game.city_statistics}
-		{families}
-		{familyOpinionHistory}
-		{units}
-		{characters}
-		{characterTraits}
-		{playerGoals}
-		playerHistory={game.player_history}
-		totalTurns={game.game_details.total_turns}
-		leadPlayerId={leadId}
-		bind:legitimacyChartFilter={tabState.chartFilters.legitimacy}
-	/>
-{:else if tab === "religion" && ReligionTab}
-	<ReligionTab
-		players={resolvedPlayers}
-		gameReligions={game.game_religions}
-		cityStatistics={game.city_statistics}
-		{characters}
-		{families}
-		{religionOpinionHistory}
-		totalTurns={game.game_details.total_turns}
-		leadPlayerId={leadId}
-	/>
-{:else if tab === "specialists" && SpecialistsTab}
-	<SpecialistsTab
-		players={resolvedPlayers}
-		improvementData={game.improvement_data}
-		leadPlayerId={leadId}
-		bind:tableState={tabState.tables.specialists}
-	/>
-{:else if tab === "settings" && SettingsTab}
-	<SettingsTab
-		gameDetails={game.game_details}
-		players={turnOrderedPlayers}
-		{characters}
-		gameVersion={game.match_metadata.game_version}
-	/>
-{:else}
-	<!-- A real tab whose chunk hasn't arrived. `tab` is a GameTabId, so the
+		<TechsTab
+			{game}
+			players={resolvedPlayers}
+			techDiscoveryHistory={game.tech_discovery_history}
+			completedTechs={game.completed_techs}
+			allYields={game.yield_history}
+			lawAdoptionHistory={game.law_adoption_history}
+			currentLaws={game.current_laws}
+			improvementData={game.improvement_data}
+			cityStatistics={game.city_statistics}
+			{techChoices}
+			mapTiles={game.map_tiles}
+			{families}
+			{memoryData}
+			{storyEvents}
+			{characters}
+			{characterTraits}
+			gameReligions={game.game_religions}
+			gameOptions={game.game_details.game_options}
+			leadPlayerId={leadId}
+			bind:chartFilter={tabState.chartFilters.techs}
+			bind:chartMode={tabState.views.techs}
+		/>
+	{:else if tab === "orders" && OrdersTab}
+		<OrdersTab
+			{game}
+			players={resolvedPlayers}
+			allYields={game.yield_history}
+			playerHistory={game.player_history}
+			{characters}
+			{characterTraits}
+			currentLaws={game.current_laws}
+			{playerGoals}
+			{storyEvents}
+			bind:ordersChartFilter={tabState.chartFilters.orders}
+			bind:legitimacyChartFilter={tabState.chartFilters.legitimacy}
+		/>
+	{:else if tab === "economics" && YieldsTab}
+		<YieldsTab
+			{game}
+			players={resolvedPlayers}
+			allYields={game.yield_history}
+			bind:chartFilters={tabState.chartFilters}
+		/>
+	{:else if tab === "military" && MilitaryTab}
+		<MilitaryTab
+			{game}
+			players={resolvedPlayers}
+			playerHistory={game.player_history}
+			unitsProduced={game.units_produced}
+			{units}
+			{characters}
+			lawAdoptionHistory={game.law_adoption_history}
+			techDiscoveryHistory={game.tech_discovery_history}
+			{mercenaryEvents}
+			leadPlayerId={leadId}
+			bind:chartFilter={tabState.chartFilters.military}
+			bind:tableState={tabState.tables.units}
+		/>
+	{:else if tab === "cities" && CitiesTab}
+		<CitiesTab
+			cityStatistics={game.city_statistics}
+			playerNations={game.player_nations}
+			bind:tableState={tabState.tables.cities}
+			bind:cityVisibleColumns={tabState.cityVisibleColumns}
+		/>
+	{:else if tab === "economy" && EconomyTab}
+		<EconomyTab
+			{game}
+			players={resolvedPlayers}
+			improvementData={game.improvement_data}
+			allYields={game.yield_history}
+			{yieldPrices}
+			eventLogs={game.event_logs}
+			{playerResources}
+			{projectsProduced}
+			cityStatistics={game.city_statistics}
+			playerWonders={game.player_wonders}
+			unitsProduced={game.units_produced}
+			{units}
+			tileOwnershipHistory={game.tile_ownership_history}
+			totalTurns={game.game_details.total_turns}
+			leadPlayerId={leadId}
+			bind:tableState={tabState.tables.improvements}
+			bind:empireMode={tabState.views.economy}
+		/>
+	{:else if tab === "wonders" && WondersTab}
+		<WondersTab
+			players={resolvedPlayers}
+			playerWonders={game.player_wonders}
+			disabledImprovements={game.game_details.disabled_improvements}
+		/>
+	{:else if tab === "families" && FamiliesTab}
+		<FamiliesTab
+			{game}
+			players={resolvedPlayers}
+			improvementData={game.improvement_data}
+			cityStatistics={game.city_statistics}
+			{families}
+			{familyOpinionHistory}
+			{units}
+			{characters}
+			{characterTraits}
+			{playerGoals}
+			playerHistory={game.player_history}
+			totalTurns={game.game_details.total_turns}
+			leadPlayerId={leadId}
+			bind:legitimacyChartFilter={tabState.chartFilters.legitimacy}
+		/>
+	{:else if tab === "religion" && ReligionTab}
+		<ReligionTab
+			players={resolvedPlayers}
+			gameReligions={game.game_religions}
+			cityStatistics={game.city_statistics}
+			{characters}
+			{families}
+			{religionOpinionHistory}
+			totalTurns={game.game_details.total_turns}
+			leadPlayerId={leadId}
+		/>
+	{:else if tab === "specialists" && SpecialistsTab}
+		<SpecialistsTab
+			{game}
+			players={resolvedPlayers}
+			improvementData={game.improvement_data}
+			leadPlayerId={leadId}
+			bind:tableState={tabState.tables.specialists}
+		/>
+	{:else if tab === "settings" && SettingsTab}
+		<SettingsTab
+			{game}
+			gameDetails={game.game_details}
+			players={turnOrderedPlayers}
+			{characters}
+			gameVersion={game.match_metadata.game_version}
+		/>
+	{:else}
+		<!-- A real tab whose chunk hasn't arrived. `tab` is a GameTabId, so the
 	     only way here is a fetch still in flight or a failed one. The analyst
 	     view's pane is already floored at 400px (GameDetailView) and the map
 	     view's lightbox fills its dialog, so nothing here moves what follows. -->
-	<div class="flex min-h-[200px] items-center justify-center">
-		<ChunkFallback
-			failed={slot?.failed ?? false}
-			message="This tab didn't load."
-		/>
-	</div>
-{/if}
+		<div class="flex min-h-[200px] items-center justify-center">
+			<ChunkFallback
+				failed={slot?.failed ?? false}
+				message="This tab didn't load."
+			/>
+		</div>
+	{/if}
+</div>

@@ -16,6 +16,7 @@
 	import type { PlayerUnitProduced } from "$lib/types/PlayerUnitProduced";
 	import type { PlayerWonder } from "$lib/types/PlayerWonder";
 	import type {
+		FullGameData,
 		PlayerResourceInfo,
 		ProjectProducedInfo,
 		TileOwnershipEntry,
@@ -49,6 +50,8 @@
 	import BuildComparison from "./BuildComparison.svelte";
 	import ImprovementPivotTable from "./ImprovementPivotTable.svelte";
 	import SpriteIcon from "./SpriteIcon.svelte";
+	import type { EconomyView } from "./game-tabs.svelte";
+	import { tabBlocks } from "./tab-blocks";
 	import {
 		WORKER_UNIT,
 		YIELD_MAINTENANCE,
@@ -81,6 +84,7 @@
 	} from "./helpers";
 
 	let {
+		game,
 		players,
 		improvementData,
 		allYields,
@@ -95,6 +99,7 @@
 		tileOwnershipHistory = [],
 		totalTurns,
 		leadPlayerId = null,
+		empireMode = $bindable<EconomyView>("gdp"),
 		tableState = $bindable<TableState>({
 			search: "",
 			sortColumn: "improvement",
@@ -102,6 +107,7 @@
 			filters: [],
 		}),
 	}: {
+		game: FullGameData;
 		players: DetailPlayer[];
 		improvementData: ImprovementData;
 		allYields: YieldHistory[];
@@ -128,8 +134,11 @@
 		totalTurns: number;
 		// The seat to lead with — resolved by `leadPlayerId` (helpers.ts).
 		leadPlayerId?: number | null;
+		empireMode?: EconomyView;
 		tableState?: TableState;
 	} = $props();
+
+	const blocks = $derived(tabBlocks("economy", game, players));
 
 	type ImprovementInfoRow = ImprovementData["improvements"][number];
 	const orderedPlayers = $derived(orderPlayersLeadFirst(players, leadPlayerId));
@@ -147,43 +156,22 @@
 	// Five views of the same question — how big is this economy — each carrying
 	// a different blind spot. GDP leads: it's the only one that puts the whole
 	// economy on a single axis.
-	type EmpireMode = "gdp" | "maintenance" | "territory" | "cities" | "workers";
-
-	const EMPIRE_MODES: { key: EmpireMode; label: string }[] = [
-		{
-			key: "gdp",
-			label: "GDP",
-		},
-		{
-			key: "maintenance",
-			label: "Maintenance",
-		},
-		{
-			key: "territory",
-			label: "Territory",
-		},
-		{
-			key: "cities",
-			label: "Cities founded",
-		},
-		{
-			key: "workers",
-			label: "Workers built",
-		},
+	const EMPIRE_MODES: EconomyView[] = [
+		"gdp",
+		"maintenance",
+		"territory",
+		"cities",
+		"workers",
 	];
-
-	let empireMode = $state<EmpireMode>("gdp");
 
 	// Territory needs the ownership history, GDP the price series and workers
 	// the ending roster; without those (legacy callers, older blobs) the view
 	// drops rather than drawing a flat line, and the $effect below moves off it.
 	const availableModes = $derived(
-		EMPIRE_MODES.filter((m) => {
-			if (m.key === "territory") return tileOwnershipHistory.length > 0;
-			if (m.key === "gdp") return yieldPrices.length > 0;
-			if (m.key === "workers") return units.length > 0;
-			return true;
-		}),
+		EMPIRE_MODES.filter((key) => blocks[key].shows).map((key) => ({
+			key,
+			label: blocks[key].title,
+		})),
 	);
 	$effect(() => {
 		if (!availableModes.some((m) => m.key === empireMode)) {
@@ -191,9 +179,7 @@
 		}
 	});
 
-	const activeMode = $derived(
-		EMPIRE_MODES.find((m) => m.key === empireMode) ?? EMPIRE_MODES[0],
-	);
+	const activeMode = $derived(blocks[empireMode]);
 
 	// Kept separate from `empireSeries` so the GDP tooltip can reach each
 	// turn's composition without every other view paying for it.
@@ -224,7 +210,7 @@
 		return workerSeries(units, orderedPlayers, totalTurns);
 	});
 
-	const AXIS_LABELS: Record<EmpireMode, string> = {
+	const AXIS_LABELS: Record<EconomyView, string> = {
 		gdp: "GDP (money/turn)",
 		maintenance: "Maintenance (money/turn)",
 		territory: "Tiles",
@@ -650,11 +636,6 @@
 		);
 	});
 
-	// False on 2.12.0 and older blobs, which carry no ProjectsProduced at all,
-	// and on a game where nobody finished one. Both hide the surfaces below
-	// rather than showing zeroes that would imply nobody built projects.
-	const hasProjects = $derived(projectKeys.length > 0);
-
 	// One bar scale across every nation's ledger, so a bar length means the
 	// same thing on each card — the busiest single nation-and-project cell in
 	// the game. Scaling each card to its own longest row instead would draw a
@@ -701,6 +682,7 @@
 </script>
 
 <div
+	data-block={blocks.gdp.anchor}
 	class="mb-4 rounded-lg p-4"
 	style="background-color: rgb(var(--color-surface));"
 >
@@ -721,7 +703,7 @@
 
 	{#if !empireChartOption}
 		<p class="p-8 text-center italic text-tan">
-			No data for {activeMode.label}
+			No data for {activeMode.title}
 		</p>
 	{:else if railGroups.length > 0}
 		<!-- Plot (Chart, not ChartContainer, so we hold the instance) with a DOM
@@ -751,14 +733,14 @@
 		<ChartContainer
 			option={empireChartOption}
 			height="400px"
-			title={activeMode.label}
+			title={activeMode.title}
 		/>
 	{/if}
 </div>
 
-{#if wealth.some((w) => w.components.length > 0)}
-	<section class="mb-6">
-		<h2 class="mb-1 text-lg font-bold text-bright">National wealth</h2>
+{#if blocks.wealth.shows}
+	<section class="mb-6" data-block={blocks.wealth.anchor}>
+		<h2 class="mb-1 text-lg font-bold text-bright">{blocks.wealth.title}</h2>
 		<!-- National wealth: the stockpiles at the final turn, priced. A snapshot,
 		     not a curve — the save records no stockpile history. -->
 		<div class="mb-4 grid gap-3 sm:grid-cols-2">
@@ -809,8 +791,8 @@
 	</section>
 {/if}
 
-<section class="mb-6">
-	<h2 class="mb-1 text-lg font-bold text-bright">Built</h2>
+<section class="mb-6" data-block={blocks.built.anchor}>
+	<h2 class="mb-1 text-lg font-bold text-bright">{blocks.built.title}</h2>
 	<!-- Per-player ledger headline: what the workforce cost and what it bought. -->
 	<div class="mb-4 grid gap-3 sm:grid-cols-2">
 		{#each economies as eco (eco.player.playerId)}
@@ -858,17 +840,18 @@
 		{/each}
 	</div>
 
-	{#if !matchup && hasProjects}
+	{#if !matchup && blocks.projects.shows}
 		<!-- Projects have no pivot table below to fall back on the way
 		     improvements do, so without these the data would parse, ship and
 		     then show nowhere in a game that isn't a duel. One ledger panel
 		     per nation, sharing a bar scale so the cards read against each
 		     other rather than each alone. -->
 		<div
+			data-block={blocks.projects.anchor}
 			class="rounded-lg p-4"
 			style="background-color: rgb(var(--color-surface));"
 		>
-			<h3 class="mb-3 text-base font-bold text-tan">Projects completed</h3>
+			<h3 class="mb-3 text-base font-bold text-tan">{blocks.projects.title}</h3>
 			<!-- Columns rather than a grid: nations build wildly different
 			     numbers of projects, and grid rows are as tall as their tallest
 			     cell, so a short nation beside a long one leaves the gap its
@@ -911,54 +894,67 @@
 		<!-- Counts beside cost: two columns read better than one full-width panel,
 		     and the same rows sit at the same height in both. -->
 		<div class="grid items-start gap-4 lg:grid-cols-2">
-			<div
-				class="rounded-lg p-4"
-				style="background-color: rgb(var(--color-surface));"
-			>
-				<h3 class="mb-3 text-base font-bold text-tan">Improvements built</h3>
-				<div class="flex flex-col gap-3">
-					{#each improvementPanels as panel (panel.label)}
-						<BuildComparison
-							title={PANEL_LABELS[panel.label]}
-							a={panel.items[0]}
-							b={panel.items[1]}
-							ca={matchup[0].color}
-							cb={matchup[1].color}
-							keys={panel.keys}
-							iconCategory="improvements"
-							labelOf={improvementDisplayName}
-							showDiff
-						/>
-					{/each}
-				</div>
-			</div>
-			<div
-				class="rounded-lg p-4"
-				style="background-color: rgb(var(--color-surface));"
-			>
-				<h3 class="mb-3 text-base font-bold text-tan">Worker-turns spent</h3>
-				<div class="flex flex-col gap-3">
-					{#each workerTurnPanels as panel (panel.label)}
-						<BuildComparison
-							title={PANEL_LABELS[panel.label]}
-							a={panel.items[0]}
-							b={panel.items[1]}
-							ca={matchup[0].color}
-							cb={matchup[1].color}
-							keys={panel.keys}
-							iconCategory="improvements"
-							labelOf={improvementDisplayName}
-							showDiff
-						/>
-					{/each}
-				</div>
-			</div>
-			{#if hasProjects}
+			{#if blocks.improvementsBuilt.shows}
 				<div
+					data-block={blocks.improvementsBuilt.anchor}
 					class="rounded-lg p-4"
 					style="background-color: rgb(var(--color-surface));"
 				>
-					<h3 class="mb-3 text-base font-bold text-tan">Projects completed</h3>
+					<h3 class="mb-3 text-base font-bold text-tan">
+						{blocks.improvementsBuilt.title}
+					</h3>
+					<div class="flex flex-col gap-3">
+						{#each improvementPanels as panel (panel.label)}
+							<BuildComparison
+								title={PANEL_LABELS[panel.label]}
+								a={panel.items[0]}
+								b={panel.items[1]}
+								ca={matchup[0].color}
+								cb={matchup[1].color}
+								keys={panel.keys}
+								iconCategory="improvements"
+								labelOf={improvementDisplayName}
+								showDiff
+							/>
+						{/each}
+					</div>
+				</div>
+			{/if}
+			{#if blocks.workerTurns.shows}
+				<div
+					data-block={blocks.workerTurns.anchor}
+					class="rounded-lg p-4"
+					style="background-color: rgb(var(--color-surface));"
+				>
+					<h3 class="mb-3 text-base font-bold text-tan">
+						{blocks.workerTurns.title}
+					</h3>
+					<div class="flex flex-col gap-3">
+						{#each workerTurnPanels as panel (panel.label)}
+							<BuildComparison
+								title={PANEL_LABELS[panel.label]}
+								a={panel.items[0]}
+								b={panel.items[1]}
+								ca={matchup[0].color}
+								cb={matchup[1].color}
+								keys={panel.keys}
+								iconCategory="improvements"
+								labelOf={improvementDisplayName}
+								showDiff
+							/>
+						{/each}
+					</div>
+				</div>
+			{/if}
+			{#if blocks.projects.shows}
+				<div
+					data-block={blocks.projects.anchor}
+					class="rounded-lg p-4"
+					style="background-color: rgb(var(--color-surface));"
+				>
+					<h3 class="mb-3 text-base font-bold text-tan">
+						{blocks.projects.title}
+					</h3>
 					<BuildComparison
 						title="All projects"
 						a={projectItems[0]}
@@ -977,7 +973,9 @@
 	{/if}
 </section>
 
-<section class="mb-6">
-	<h2 class="mb-1 text-lg font-bold text-bright">Every improvement</h2>
+<section class="mb-6" data-block={blocks.improvements.anchor}>
+	<h2 class="mb-1 text-lg font-bold text-bright">
+		{blocks.improvements.title}
+	</h2>
 	<ImprovementPivotTable {players} {improvementData} bind:tableState />
 </section>

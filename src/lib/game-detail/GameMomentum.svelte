@@ -100,8 +100,9 @@
 	import type { YieldHistory } from "$lib/types/YieldHistory";
 	import type { TileOwnershipEntry } from "$lib/parser/types";
 	import type { DetailPlayer } from "./helpers";
-	import { momentumCurve, twoHumanSeats, type MomentumCurve } from "./momentum";
+	import { duelMomentum } from "./duel-momentum";
 	import MomentumPanel from "./MomentumPanel.svelte";
+	import { overviewAnchor } from "./overview-blocks";
 
 	let {
 		players,
@@ -139,30 +140,15 @@
 	// turn, with the exact decomposition of why in the detail panel below the
 	// chart. Retrospective by construction — weights are fitted on the corpus
 	// and the progress interpolation keys on the final turn.
-	const duelists = $derived.by(() => {
-		const humans = twoHumanSeats(players);
-		if (!humans) return null;
-		// Lead seat first, so the plotted line is "my side" when there is one.
-		const ordered = [...humans].sort(
-			(a, b) =>
-				(a.playerId === leadPlayerId ? 0 : 1) -
-				(b.playerId === leadPlayerId ? 0 : 1),
-		);
-		return ordered as [DetailPlayer, DetailPlayer];
-	});
-
-	const momentum = $derived.by<MomentumCurve | null>(() => {
-		const duo = duelists;
-		if (!duo) return null;
-		if (duo[0].player_id == null || duo[1].player_id == null) return null;
-		return momentumCurve({
-			a: duo[0].player_id,
-			b: duo[1].player_id,
-			finalTurn: totalTurns,
+	const momentum = $derived(
+		duelMomentum({
+			players,
+			leadPlayerId,
+			totalTurns,
 			yieldHistory: allYields,
 			playerHistory,
-		});
-	});
+		}),
+	);
 
 	const gameId = $derived(page.params.id ?? "");
 	const summary = $derived(momentumSummary ?? polledSummaries[gameId] ?? null);
@@ -174,20 +160,19 @@
 		const id = gameId;
 		const pending = momentumSummaryPending;
 		const stored = momentumSummary;
-		const curve = momentum;
-		const duo = duelists;
+		const duel = momentum;
 		const polled = polledSummaries[id] !== undefined;
-		if (!id || !pending || stored || !curve || !duo || polled) return;
+		if (!id || !pending || stored || !duel || polled) return;
 		return joinSummaryPoll(id);
 	});
 </script>
 
-{#if momentum && duelists}
-	<div class="mb-4">
+{#if momentum}
+	<div class="mb-4" data-block={overviewAnchor("momentum")}>
 		<MomentumPanel
-			curve={momentum}
-			a={duelists[0]}
-			b={duelists[1]}
+			curve={momentum.curve}
+			a={momentum.a}
+			b={momentum.b}
 			{players}
 			{cities}
 			{tileOwnershipHistory}

@@ -1,20 +1,25 @@
 <script lang="ts">
-	// A game's analysis view: the summary row, then the tabs.
+	// A game's analysis view: the summary row, then the tabs, led by the
+	// Find row.
 	//
 	// On a phone (#454) the tab bar gives way to a recap and a list: the
 	// summary row, the momentum chart of a two-human game with its written
-	// summary, then one row per tab. A row opens its tab full screen, as a
-	// shallow-routed history entry, so the browser's Back closes it.
+	// summary, then the Find row and one row per tab. A tab's row opens it full
+	// screen, as a shallow-routed history entry, so the browser's Back closes it.
 	import { untrack } from "svelte";
 	import { Dialog, Tabs } from "bits-ui";
 	import { pushState, replaceState } from "$app/navigation";
 	import { page } from "$app/state";
 	import type { cloudApi } from "$lib/api-cloud";
+	import Select from "$lib/ui/Select.svelte";
+	import { scrollParent } from "$lib/utils/scroll-parent";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
 	import { formatEnum, nationName } from "$lib/utils/formatting";
 	import { mapScriptLabel } from "$lib/map-settings";
 	import { winningSeats } from "$lib/winning-team";
 	import SpriteIcon from "./SpriteIcon.svelte";
+	import FindButton from "./FindButton.svelte";
+	import GameFind from "./GameFind.svelte";
 	import GameMomentum from "./GameMomentum.svelte";
 	import GameTab from "./GameTab.svelte";
 	import { gameSeatIds, resolveGamePlayers } from "./helpers";
@@ -23,11 +28,15 @@
 		GameTabState,
 		resolveTabId,
 		setGameTabState,
+		type FindTarget,
+		type GamePlace,
 		type GameTabId,
+		type TabOpening,
 	} from "./game-tabs.svelte";
 	import {
 		SAFE_AREA_PADDING_CLASS,
-		TAB_BAR_CLASS,
+		SUNKEN_TRAY_CLASS,
+		TAB_CHIP_CLASS,
 		TAB_TRIGGER_CLASS,
 	} from "$lib/ui/classes";
 
@@ -37,9 +46,12 @@
 	const gameDetails = $derived(game.game_details);
 
 	// ─── Persistent UI state ──────────────────────────────────────────
-	setGameTabState(new GameTabState(() => game));
+	const tabState = setGameTabState(new GameTabState(() => game));
 
 	let activeTab = $state<string>("overview");
+
+	// Overview is the page's own URL, with no hash.
+	const tabHash = (id: string): string => (id === "overview" ? "" : `#${id}`);
 
 	const phone = $derived(phoneLayout.current);
 
@@ -61,7 +73,7 @@
 	$effect(() => {
 		// The phone's open tab owns the hash through its history entries.
 		if (phone) return;
-		const target = activeTab === "overview" ? "" : `#${activeTab}`;
+		const target = tabHash(activeTab);
 		if (window.location.hash !== target) {
 			history.replaceState(
 				history.state,
@@ -83,6 +95,7 @@
 	const openTab = $derived(GAME_TABS.find((t) => t.id === openTabId) ?? null);
 
 	function openPhoneTab(id: GameTabId): void {
+		opening = null;
 		activeTab = id;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the page's own path, already resolved; only the hash changes
 		pushState(`${page.url.pathname}${page.url.search}#${id}`, {
@@ -98,6 +111,108 @@
 		linkedTab = null;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the page's own path, already resolved; only the hash is dropped
 		replaceState(`${page.url.pathname}${page.url.search}`, {});
+	}
+
+	// A row of the phone's list, the Find row included.
+	const PHONE_ROW_CLASS =
+		"flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-bold text-tan transition-colors hover:bg-surface-hover";
+
+	// The Find button above the tabs and in the pinned bar.
+	const FIND_CHIP_CLASS = `flex items-center gap-2 bg-surface text-left transition-colors hover:bg-tan-hover ${TAB_CHIP_CLASS}`;
+
+	// ─── Find in this game ────────────────────────────────────────────
+	// Where the open tab scrolls to: a Find result, the place Back returns to, or
+	// the tab's top from the pinned bar. A tab opened any other way clears it, so
+	// coming back to the tab doesn't scroll again.
+	let opening = $state.raw<TabOpening | null>(null);
+
+	let finding = $state(false);
+
+	function openResult({ tab, anchor, view }: FindTarget): void {
+		const target: TabOpening = { anchor, focus: true };
+		if (phone) {
+			Object.assign(tabState.views, view);
+			openPhoneTab(tab);
+			opening = target;
+			return;
+		}
+		// The entry the reader leaves keeps their place, and the result gets an
+		// entry of its own. The effect below goes to whichever is current.
+		const { pathname, search, hash } = window.location;
+		const here: GamePlace = {
+			tab: activeTab as GameTabId,
+			views: $state.snapshot(tabState.views),
+			opening: {
+				anchor: null,
+				focus: false,
+				scrollTop: tray ? (scrollParent(tray)?.scrollTop ?? 0) : 0,
+			},
+		};
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the page's own URL, unchanged
+		replaceState(`${pathname}${search}${hash}`, {
+			...page.state,
+			gamePlace: here,
+		});
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the page's own path, already resolved; only the hash changes
+		pushState(`${pathname}${search}${tabHash(tab)}`, {
+			gamePlace: { tab, views: { ...view }, opening: target },
+		});
+	}
+
+	// Runs for a picked result, and for Back and Forward between results. The
+	// hash follows the tabs without touching the entry's state, so a place whose
+	// tab is no longer the hash's is out of date, and the hash wins.
+	$effect(() => {
+		const place = (page.state as { gamePlace?: GamePlace }).gamePlace;
+		if (!place) return;
+		untrack(() => {
+			if (phone) return;
+			const tab =
+				resolveTabId(window.location.hash.replace(/^#/, "")) || "overview";
+			activeTab = tab;
+			opening = null;
+			if (place.tab !== tab) return;
+			Object.assign(tabState.views, place.views);
+			opening = { ...place.opening };
+		});
+	});
+
+	// ─── The pinned bar ───────────────────────────────────────────────
+	// Stands in for the tabs once they scroll away: the open tab, as a menu of
+	// all of them, and the Find button. Its height is also `--pinned-bar`, which
+	// keeps what a jump scrolls to, and a tab's sticky toolbar, below it.
+	const PINNED_BAR_HEIGHT = 44;
+	let tray = $state<HTMLElement | null>(null);
+	let trayGone = $state(false);
+
+	$effect(() => {
+		if (!tray) return;
+		const observer = new IntersectionObserver(
+			(entries) => {
+				const entry = entries[entries.length - 1];
+				// Gone past the top, not still below the bottom of a short window.
+				trayGone =
+					!entry.isIntersecting &&
+					entry.rootBounds !== null &&
+					entry.boundingClientRect.top < entry.rootBounds.top;
+			},
+			{
+				root: scrollParent(tray),
+				// A few pixels more than the bar, so the bar covers what is left of
+				// the tabs when a jump lands at the top of a tab.
+				rootMargin: `-${PINNED_BAR_HEIGHT + 4}px 0px 0px 0px`,
+			},
+		);
+		observer.observe(tray);
+		return () => observer.disconnect();
+	});
+
+	const tabOptions = GAME_TABS.map(({ id, label }) => ({ value: id, label }));
+
+	function openFromBar(id: string | null): void {
+		if (id === null) return;
+		activeTab = id;
+		opening = { anchor: null, focus: false };
 	}
 
 	// The recap's momentum chart leads with the seat the tabs lead with.
@@ -161,8 +276,11 @@
 </script>
 
 <!-- GameSkeleton (src/routes/games/[id]/GameSkeleton.svelte) draws the summary
-     row, the tab bar and the tab pane's height while a navigation to a game's
-     analysis view is pending. Update it when their layout changes. -->
+     row, the tab bar with its Find row and the tab pane's height while a
+     navigation to a game's analysis view is pending. Update it when their
+     layout changes. -->
+
+<GameFind {game} {players} bind:open={finding} onPick={openResult} />
 
 <!-- Summary Section -->
 <div
@@ -288,10 +406,11 @@
 		class="divide-y divide-black overflow-hidden rounded-lg bg-surface"
 		aria-label="Analysis"
 	>
+		<FindButton onclick={() => (finding = true)} class={PHONE_ROW_CLASS} />
 		{#each GAME_TABS as tab (tab.id)}
 			<button
 				type="button"
-				class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-bold text-tan transition-colors hover:bg-surface-hover"
+				class={PHONE_ROW_CLASS}
 				onclick={() => openPhoneTab(tab.id)}
 			>
 				<span class="flex w-5 flex-none justify-center">
@@ -335,7 +454,7 @@
 						</Dialog.Title>
 					</header>
 					<div class="tab-pane min-h-0 flex-1 overflow-y-auto p-4 @container">
-						<GameTab {game} tab={openTab.id} />
+						<GameTab {game} tab={openTab.id} openAt={opening} />
 					</div>
 				{/if}
 			</Dialog.Content>
@@ -343,22 +462,61 @@
 	</Dialog.Root>
 {:else}
 	<!-- Tabs -->
-	<Tabs.Root bind:value={activeTab}>
-		<!-- Tab Navigation -->
-		<Tabs.List class={TAB_BAR_CLASS}>
-			{#each GAME_TABS as tab (tab.id)}
-				<Tabs.Trigger value={tab.id} class={TAB_TRIGGER_CLASS}
-					>{tab.label}</Tabs.Trigger
+	<Tabs.Root
+		bind:value={activeTab}
+		onValueChange={() => (opening = null)}
+		style="--pinned-bar: {PINNED_BAR_HEIGHT}px"
+	>
+		<!-- No height of its own, so the bar covers the page and never moves it.
+		     Ahead of the tabs, so it is stuck by the time they are gone.
+		     -top-4 cancels the page's pt-4, which sticky offsets start from. -->
+		<div class="sticky -top-4 z-20 h-0">
+			{#if trayGone}
+				<div
+					class="flex items-center gap-2 rounded-b-lg border border-t-0 border-surface bg-surface-sunken px-2 shadow-lg"
+					style="height: {PINNED_BAR_HEIGHT}px"
 				>
-			{/each}
-		</Tabs.List>
+					<Select
+						value={activeTab}
+						onChange={openFromBar}
+						options={tabOptions}
+						ariaLabel="Analysis tab"
+						class="h-8 font-bold"
+						borderless
+					/>
+					<FindButton
+						onclick={() => (finding = true)}
+						class="flex-1 {FIND_CHIP_CLASS}"
+					/>
+				</div>
+			{/if}
+		</div>
+
+		<!-- Tab Navigation -->
+		<div bind:this={tray} class="{SUNKEN_TRAY_CLASS} mx-auto">
+			<!-- One column in the tray, so the Find row is as wide as the tabs. -->
+			<div class="flex flex-col gap-1">
+				<FindButton onclick={() => (finding = true)} class={FIND_CHIP_CLASS} />
+				<Tabs.List class="flex flex-wrap gap-1">
+					{#each GAME_TABS as tab (tab.id)}
+						<Tabs.Trigger value={tab.id} class={TAB_TRIGGER_CLASS}
+							>{tab.label}</Tabs.Trigger
+						>
+					{/each}
+				</Tabs.List>
+			</div>
+		</div>
 
 		{#each GAME_TABS as tab (tab.id)}
 			<!-- A size container, so a tab's grid adds columns from the width it
 		     actually has (`@wide:`): only the full track of a wide display
 		     gives it that much. -->
 			<Tabs.Content value={tab.id} class="tab-pane min-h-[400px] @container">
-				<GameTab {game} tab={tab.id} />
+				<GameTab
+					{game}
+					tab={tab.id}
+					openAt={tab.id === activeTab ? opening : null}
+				/>
 			</Tabs.Content>
 		{/each}
 	</Tabs.Root>

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import type { HTMLInputAttributes } from "svelte/elements";
+	import SearchMark from "$lib/ui/SearchMark.svelte";
+
 	let {
 		value = $bindable(""),
 		placeholder = "Search",
@@ -7,10 +10,11 @@
 		style = "",
 		autofocus = false,
 		clearable = false,
+		inputProps = {},
 	}: {
 		value?: string;
 		placeholder?: string;
-		variant?: "light" | "dark" | "field";
+		variant?: "light" | "dark";
 		class?: string;
 		style?: string;
 		autofocus?: boolean;
@@ -20,6 +24,9 @@
 		// set, not only while the button shows, so typing the first character
 		// doesn't shift the text.
 		clearable?: boolean;
+		// Attributes for the <input> itself, such as the ARIA ones of a field that
+		// drives a list of matches.
+		inputProps?: HTMLInputAttributes;
 	} = $props();
 
 	let inputEl = $state<HTMLInputElement | null>(null);
@@ -39,12 +46,6 @@
 				"py-1 border-none rounded-full text-tan text-sm font-normal placeholder-tan placeholder:opacity-50",
 			bg: "background-color: rgb(var(--color-surface-raised-hover));",
 		},
-		field: {
-			icon: "text-brown",
-			input:
-				"py-2 rounded text-tan text-sm placeholder-brown placeholder:opacity-70",
-			bg: "background-color: rgb(var(--color-surface-sunken));",
-		},
 	};
 
 	const styles = $derived(variantStyles[variant]);
@@ -52,22 +53,10 @@
 
 <div class="relative {className}" {style}>
 	<div class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">
-		<svg
-			xmlns="http://www.w3.org/2000/svg"
-			class="h-4 w-4 {styles.icon}"
-			fill="none"
-			viewBox="0 0 24 24"
-			stroke="currentColor"
-		>
-			<path
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				stroke-width="2"
-				d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-			/>
-		</svg>
+		<SearchMark class="h-4 w-4 {styles.icon}" />
 	</div>
 	<input
+		{...inputProps}
 		type="text"
 		bind:this={inputEl}
 		bind:value

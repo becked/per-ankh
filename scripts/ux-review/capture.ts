@@ -14,7 +14,7 @@
 import type { Page } from "playwright";
 
 import type { TournamentPage } from "../../src/lib/api-cloud";
-import { settle, shootFullLength } from "../lib/page-capture";
+import { settle, shoot, shootFullLength } from "../lib/page-capture";
 import type {
 	Breakpoint,
 	CaptureRecord,
@@ -390,6 +390,15 @@ async function shootTab(page: Page, label: string): Promise<Outcome> {
 	return { buf: await shootFullLength(page) };
 }
 
+// Waits until no dialog is left in the page. A dialog can lose its name before
+// it unmounts, so a wait for the named one can end while it still covers the
+// page.
+async function dialogsGone(page: Page): Promise<void> {
+	await page
+		.getByRole("dialog")
+		.waitFor({ state: "detached", timeout: 10_000 });
+}
+
 // One game tab on a phone, where the analysis view lists the tabs in place of
 // the tab bar. A row opens its tab full screen, in a dialog named for it. The
 // tab is shot there, and the dialog's Back button closes it for the next row.
@@ -405,22 +414,70 @@ async function shootPhoneTab(page: Page, label: string): Promise<Outcome> {
 		await settle(page);
 		const buf = await shootFullLength(page);
 		await dialog.getByRole("button", { name: "Back", exact: true }).click();
-		await dialog.waitFor({ state: "hidden", timeout: 10_000 });
+		await dialogsGone(page);
 		return { buf };
 	} finally {
 		// A dialog a failed step leaves open covers the list, and every later
 		// row's click would wait out its timeout. The row opened it as a
 		// history entry, so the browser's Back closes it.
-		const open = page.getByRole("dialog");
-		if ((await open.count()) > 0) {
+		if ((await page.getByRole("dialog").count()) > 0) {
 			await page.goBack();
-			await open.waitFor({ state: "hidden", timeout: 10_000 });
+			await dialogsGone(page);
 		}
 	}
 }
 
-// Game detail — open every tab. Yields one record per tab present, and on a
-// phone one more for the recap the tabs are listed under.
+// The "Find in this game" dialog with `query` typed, or as it opens when that
+// is empty. On a phone it fills the screen and is shot at full length.
+async function shootFind(
+	page: Page,
+	query: string,
+	phone: boolean,
+): Promise<Outcome> {
+	await page
+		.getByRole("button", { name: "Find in this game", exact: true })
+		.first()
+		.click();
+	const dialog = page.getByRole("dialog", {
+		name: "Find in this game",
+		exact: true,
+	});
+	try {
+		await dialog.waitFor({ state: "visible", timeout: 10_000 });
+		if (query !== "") await dialog.getByRole("combobox").fill(query);
+		await settle(page);
+		return { buf: await (phone ? shootFullLength(page) : shoot(page)) };
+	} finally {
+		if ((await page.getByRole("dialog").count()) > 0) {
+			await page.keyboard.press("Escape");
+			await dialogsGone(page);
+		}
+	}
+}
+
+// The slim bar that pins once the tabs scroll away. Shot at the breakpoint's
+// own height, because a taller viewport would bring the tabs back. Economy is
+// long enough to scroll them away on every display.
+async function shootPinnedBar(page: Page): Promise<Outcome> {
+	await page.getByRole("tab", { name: "Economy", exact: true }).click();
+	await settle(page);
+	await page.getByRole("tabpanel").evaluate((el) => el.scrollIntoView());
+	await page
+		.getByLabel("Analysis tab", { exact: true })
+		.waitFor({ state: "visible", timeout: 10_000 });
+	return { buf: await shoot(page) };
+}
+
+// The Find dialog's three states. Every game has a Military tab to match.
+const FIND_STATES = [
+	{ label: "Find", query: "" },
+	{ label: "Find matches", query: "military" },
+	{ label: "Find no matches", query: "zzzz" },
+];
+
+// Game detail — open every tab, then the Find dialog. Yields one record per tab
+// present and per state of the dialog. A phone adds the recap the tabs are
+// listed under, and any other display adds the pinned bar.
 async function captureGameDetail(
 	page: Page,
 	baseUrl: string,
@@ -473,6 +530,24 @@ async function captureGameDetail(
 			...(await attempt(() =>
 				phone ? shootPhoneTab(page, label) : shootTab(page, label),
 			)),
+		});
+	}
+	for (const { label, query } of FIND_STATES) {
+		recs.push({
+			...base,
+			id: `${pass}__game-detail__${slug(label)}`,
+			tab: label,
+			title: label,
+			...(await attempt(() => shootFind(page, query, phone))),
+		});
+	}
+	if (!phone) {
+		recs.push({
+			...base,
+			id: `${pass}__game-detail__pinned-bar`,
+			tab: "Pinned bar",
+			title: "Pinned bar",
+			...(await attempt(() => shootPinnedBar(page))),
 		});
 	}
 	return recs;

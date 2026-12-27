@@ -5,6 +5,7 @@
 	import type { TechDiscoveryHistory } from "$lib/types/TechDiscoveryHistory";
 	import type {
 		CharacterInfo,
+		FullGameData,
 		MercenaryEventInfo,
 		UnitInfo,
 	} from "$lib/parser/types";
@@ -66,10 +67,13 @@
 		TABLE_HEADER_TH_CLASS,
 		TABLE_CELL_TD_CLASS,
 	} from "$lib/ui/classes";
+	import type { TabBlock } from "./overview-blocks";
+	import { tabBlocks } from "./tab-blocks";
 	import { standingShiftMarkers, type StandingShift } from "./standings";
 	import { POWER_TIERS } from "$lib/generated/power-tiers";
 
 	let {
+		game,
 		players,
 		playerHistory,
 		unitsProduced,
@@ -87,6 +91,7 @@
 			filters: [],
 		}),
 	}: {
+		game: FullGameData;
 		players: DetailPlayer[];
 		playerHistory: PlayerHistory[];
 		unitsProduced: PlayerUnitProduced[];
@@ -100,6 +105,8 @@
 		chartFilter?: Record<string, boolean>;
 		tableState?: TableState;
 	} = $props();
+
+	const blocks = $derived(tabBlocks("military", game, players));
 
 	// Resolved identity lookup (stable label + color per player), keyed by the
 	// player id that every per-player array carries. Mirror-match safe.
@@ -172,7 +179,7 @@
 		}, 0);
 
 	type BuildBlock = {
-		title: string;
+		block: TabBlock;
 		statA?: string;
 		statB?: string;
 		a: BuildItem[];
@@ -181,14 +188,14 @@
 		donutB: ChartOption | null;
 	};
 	const buildBlocks = $derived<BuildBlock[]>(
-		matchup
+		matchup && blocks.built.shows
 			? (() => {
 					const [a, b] = matchup;
 					const milA = builtUnits(a);
 					const milB = builtUnits(b);
-					const blocks: BuildBlock[] = [
+					const panels: BuildBlock[] = [
 						{
-							title: "Military Built",
+							block: blocks.built,
 							statA: formatInteger(milpowerBuilt(milA)),
 							statB: formatInteger(milpowerBuilt(milB)),
 							a: milA,
@@ -202,11 +209,11 @@
 					// to real power numbers. The roster is the save's full game state
 					// (all units, not fog-limited — fog is a separate per-tile mask),
 					// so the counts are complete for both sides.
-					if (units.length > 0) {
+					if (blocks.endingArmy.shows) {
 						const armyA = endingArmy(a);
 						const armyB = endingArmy(b);
-						blocks.push({
-							title: "Ending Army",
+						panels.push({
+							block: blocks.endingArmy,
 							statA: formatInteger(endingPower(a)),
 							statB: formatInteger(endingPower(b)),
 							a: armyA.items,
@@ -215,7 +222,7 @@
 							donutB: makeDonut(b.label, b.color, armyB.items),
 						});
 					}
-					return blocks;
+					return panels;
 				})()
 			: [],
 	);
@@ -684,7 +691,7 @@
 		const pad = Math.max(1, (maxTurn - minTurn) * 0.02);
 		return {
 			...CHART_THEME,
-			title: { ...CHART_THEME.title, text: "Military Power" },
+			title: { ...CHART_THEME.title, text: blocks.power.title },
 			legend: {
 				show: false,
 				data: playerHistory.map(
@@ -833,14 +840,14 @@
 				);
 				const columns: CardColumn[] = [
 					{
-						title: "Military Built",
+						title: blocks.built.title,
 						items: built,
 						donut: makeDonut(null, p.color, built),
 					},
 				];
 				if (hasEndingRoster) {
 					columns.push({
-						title: "Ending Army",
+						title: blocks.endingArmy.title,
 						items: army,
 						donut: makeDonut(null, p.color, army),
 					});
@@ -962,8 +969,9 @@
 	});
 </script>
 
-{#if militaryChartOption}
+{#if blocks.power.shows && militaryChartOption}
 	<div
+		data-block={blocks.power.anchor}
 		class="mb-4 rounded-lg p-4"
 		style="background-color: rgb(var(--color-surface));"
 	>
@@ -996,7 +1004,7 @@
 				<ChartContainer
 					option={militaryChartOption}
 					height="400px"
-					title="Military Power"
+					title={blocks.power.title}
 				/>
 			{/if}
 		{/if}
@@ -1008,36 +1016,37 @@
      donuts beneath it. -->
 {#if buildBlocks.length > 0 && matchup}
 	<div class="mb-4 grid items-start gap-4 md:grid-cols-2">
-		{#each buildBlocks as block (block.title)}
+		{#each buildBlocks as { block, ...build } (block.anchor)}
 			<div
+				data-block={block.anchor}
 				class="rounded-lg p-4"
 				style="background-color: rgb(var(--color-surface));"
 			>
 				<h3 class="mb-3 text-base font-bold text-tan">{block.title}</h3>
 				<div class="flex flex-col gap-3">
 					<BuildComparison
-						statA={block.statA}
-						statB={block.statB}
-						a={block.a}
-						b={block.b}
+						statA={build.statA}
+						statB={build.statB}
+						a={build.a}
+						b={build.b}
 						ca={matchup[0].color}
 						cb={matchup[1].color}
 						keys={sharedBuildUnitTypes}
 					/>
-					{#if block.donutA || block.donutB}
+					{#if build.donutA || build.donutB}
 						<div class="grid grid-cols-2 gap-2">
-							{#if block.donutA}
+							{#if build.donutA}
 								<div
 									class="overflow-hidden rounded-md border border-border-subtle bg-surface-sunken"
 								>
-									<Chart option={block.donutA} height="168px" />
+									<Chart option={build.donutA} height="168px" />
 								</div>
 							{/if}
-							{#if block.donutB}
+							{#if build.donutB}
 								<div
 									class="overflow-hidden rounded-md border border-border-subtle bg-surface-sunken"
 								>
-									<Chart option={block.donutB} height="168px" />
+									<Chart option={build.donutB} height="168px" />
 								</div>
 							{/if}
 						</div>
@@ -1120,8 +1129,10 @@
 {/if}
 
 <!-- Units Produced Table -->
-{#if unitsProduced.length > 0}
-	<h3 class="mb-2 font-bold text-tan">Units Produced</h3>
+{#if blocks.produced.shows}
+	<h3 data-block={blocks.produced.anchor} class="mb-2 font-bold text-tan">
+		{blocks.produced.title}
+	</h3>
 	<div class={TABLE_FRAME_CLASS}>
 		<TableFilterColumn
 			bind:search={tableState.search}

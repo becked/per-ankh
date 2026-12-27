@@ -22,6 +22,7 @@
 	// (`sheetClose`).
 	import { Dialog, Popover } from "bits-ui";
 	import type { Snippet } from "svelte";
+	import { createFocusReturn } from "$lib/ui/focus-return";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
 	import type { Measurable } from "$lib/ui/types";
 
@@ -111,40 +112,19 @@
 		children: Snippet;
 	} = $props();
 
-	// Focus return on close, minus the scroll jump. bits-ui restores focus to
-	// whatever was focused before the popover opened, calling `.focus()` with no
-	// `preventScroll` (focus-scope.svelte.js #handleCloseAutoFocus). When that
-	// element sits off-screen the browser drags its scroll container back to it
-	// — and because the close fires on pointerdown, the page moves mid-click and
-	// `click` never lands on the element you aimed at. On the tournament page
-	// that meant a second bracket cell opened nothing and snapped you back to
-	// the first (#231). We take the restore over: same element, scroll
-	// suppressed.
-	let preFocused: HTMLElement | null = null;
-
-	// Capture matches bits-ui's own: mount() registers the scope — snapshotting
-	// document.activeElement — then fires onOpenAutoFocus synchronously, moving
-	// focus only in a later frame. So activeElement here is still the element
-	// bits-ui memorized, and there is no second source of truth to drift.
-	function rememberPreFocus(): void {
-		const active = document.activeElement;
-		preFocused =
-			active instanceof HTMLElement && active !== document.body ? active : null;
-	}
-
-	function restorePreFocus(event: Event): void {
-		event.preventDefault();
-		const el = preFocused;
-		preFocused = null; // don't pin a detached node
-		if (el && document.contains(el)) el.focus({ preventScroll: true });
-	}
+	// Without it, closing drags the page back to an off-screen trigger. The
+	// close fires on pointerdown, so the page moves mid-click and `click` never
+	// lands on the element you aimed at. On the tournament page that meant a
+	// second bracket cell opened nothing and snapped you back to the first
+	// (#231).
+	const focusReturn = createFocusReturn();
 
 	function handleOpenAutoFocus(event: Event): void {
 		if (!autoFocus) {
 			event.preventDefault();
 			return;
 		}
-		rememberPreFocus();
+		focusReturn.remember();
 	}
 
 	// Nothing was moved when `autoFocus` is false, so the close just stands
@@ -155,7 +135,7 @@
 			event.preventDefault();
 			return;
 		}
-		restorePreFocus(event);
+		focusReturn.restore(event);
 	}
 
 	const sheet = $derived(phoneLayout.current);

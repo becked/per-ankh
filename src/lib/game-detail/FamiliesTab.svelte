@@ -19,6 +19,7 @@
 		CharacterTraitInfo,
 		FamilyInfo,
 		FamilyOpinionEntry,
+		FullGameData,
 		PlayerGoalInfo,
 		UnitInfo,
 	} from "$lib/parser/types";
@@ -34,6 +35,7 @@
 	} from "$lib/config";
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import LeadersPanel from "./LeadersPanel.svelte";
+	import { tabBlocks } from "./tab-blocks";
 	import { formatEnum, formatPercent, turnCount } from "$lib/utils/formatting";
 	import { playerEconomies } from "./economy";
 	import { familyOpinionSeries, opinionBandTallies } from "./families";
@@ -46,6 +48,7 @@
 	} from "./helpers";
 
 	let {
+		game,
 		players,
 		improvementData,
 		cityStatistics,
@@ -60,6 +63,7 @@
 		leadPlayerId = null,
 		legitimacyChartFilter = $bindable<Record<string, boolean>>({}),
 	}: {
+		game: FullGameData;
 		players: DetailPlayer[];
 		improvementData: ImprovementData;
 		cityStatistics: CityStatistics;
@@ -79,6 +83,7 @@
 		legitimacyChartFilter?: Record<string, boolean>;
 	} = $props();
 
+	const blocks = $derived(tabBlocks("families", game, players));
 	const orderedPlayers = $derived(orderPlayersLeadFirst(players, leadPlayerId));
 
 	const opinions = $derived(
@@ -239,7 +244,7 @@
 		};
 		return {
 			...CHART_THEME,
-			title: { ...CHART_THEME.title, text: "Turns by family opinion" },
+			title: { ...CHART_THEME.title, text: blocks.opinionTurns.title },
 			legend: {
 				show: true,
 				bottom: 0,
@@ -375,7 +380,7 @@
 		});
 		return {
 			...CHART_THEME,
-			title: { ...CHART_THEME.title, text: "Worker-turns by family" },
+			title: { ...CHART_THEME.title, text: blocks.workerTurns.title },
 			legend: {
 				show: orderedPlayers.length > 1,
 				top: 4,
@@ -422,6 +427,7 @@
 </script>
 
 <LeadersPanel
+	{blocks}
 	{characters}
 	{characterTraits}
 	{playerGoals}
@@ -431,7 +437,7 @@
 	bind:legitimacyChartFilter
 />
 
-{#if opinionCharts.length === 0 && familyWorkRows.length === 0}
+{#if opinionCharts.length === 0 && !blocks.workerTurns.shows}
 	<p class="p-8 text-center italic text-tan">No family data in this save</p>
 {:else}
 	{#if opinionCharts.length > 0}
@@ -451,28 +457,30 @@
 		</div>
 	{/if}
 
-	{#if bandChartOption}
+	{#if blocks.opinionTurns.shows && bandChartOption}
 		<div
+			data-block={blocks.opinionTurns.anchor}
 			class="mb-4 rounded-lg p-4"
 			style="background-color: rgb(var(--color-surface));"
 		>
 			<ChartContainer
 				option={bandChartOption}
 				height={barHeight(bandRows.length, 130)}
-				title="Turns by family opinion"
+				title={blocks.opinionTurns.title}
 			/>
 		</div>
 	{/if}
 
-	{#if familyWorkRows.length > 0}
+	{#if blocks.workerTurns.shows}
 		<div
+			data-block={blocks.workerTurns.anchor}
 			class="mb-4 rounded-lg p-4"
 			style="background-color: rgb(var(--color-surface));"
 		>
 			<ChartContainer
 				option={familyWorkOption}
 				height={barHeight(familyWorkRows.length)}
-				title="Worker-turns by family"
+				title={blocks.workerTurns.title}
 			/>
 		</div>
 	{/if}

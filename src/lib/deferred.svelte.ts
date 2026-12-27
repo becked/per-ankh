@@ -3,14 +3,14 @@
 //
 // Declare a slot at module level rather than per component instance. Every
 // host that needs the chunk then shares one fetch, and the hosts that render
-// after the first have nothing to wait for. Two chunks go through this: the
-// game-detail tabs (game-detail/tab-components.svelte.ts) and ECharts
-// (echarts-deferred.svelte.ts).
+// after the first have nothing to wait for, as the game-detail tabs do
+// (game-detail/tab-components.svelte.ts).
 //
 // A failed fetch latches. The cause it exists for is a deploy, where the chunk
 // being asked for is a file the new build no longer serves, and a retry
 // against the same stale manifest would fail the same way — so the host offers
-// a reload, which lands on the new build (ui/ChunkFallback.svelte).
+// or asks for a reload, which lands on the new build. A host with a place for
+// the chunk's content shows ui/ChunkFallback.svelte there.
 
 export type Deferred<T> = {
 	/** What the chunk resolved to, once it has arrived. */

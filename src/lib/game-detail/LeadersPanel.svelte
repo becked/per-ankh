@@ -15,8 +15,10 @@
 	import { nationName } from "$lib/utils/formatting";
 	import { createLegitimacyChartOption, dynastyLeaders } from "./helpers";
 	import type { DetailPlayer, Reign } from "./helpers";
+	import type { TabBlocks } from "./tab-blocks";
 
 	let {
+		blocks,
 		characters,
 		characterTraits,
 		playerGoals,
@@ -25,6 +27,7 @@
 		totalTurns: gameTurns,
 		legitimacyChartFilter = $bindable<Record<string, boolean>>({}),
 	}: {
+		blocks: TabBlocks<"families">;
 		characters: CharacterInfo[];
 		characterTraits: CharacterTraitInfo[];
 		playerGoals: PlayerGoalInfo[];
@@ -115,17 +118,23 @@
 	// Shared with the Orders tab, which plots the same series against the
 	// orders it buys — see createLegitimacyChartOption.
 	const legitimacyChartOption = $derived(
-		createLegitimacyChartOption(playerHistory, players, legitimacyChartFilter),
+		createLegitimacyChartOption(
+			playerHistory,
+			players,
+			blocks.legitimacy.title,
+			legitimacyChartFilter,
+		),
 	);
 </script>
 
-{#if dynasties.length > 0}
+{#if blocks.succession.shows}
 	<!-- ─── Succession ─────────────────────────────────────────────── -->
 	<div
+		data-block={blocks.succession.anchor}
 		class="mb-4 rounded-lg p-4"
 		style="background-color: rgb(var(--color-surface));"
 	>
-		<h3 class="mb-3 text-base font-bold text-tan">Succession</h3>
+		<h3 class="mb-3 text-base font-bold text-tan">{blocks.succession.title}</h3>
 		<div class="flex flex-col gap-6">
 			{#each dynasties as dynasty (dynasty.player.playerId)}
 				<div>
@@ -157,15 +166,16 @@
 	</div>
 
 	<!-- ─── Legitimacy chart ───────────────────────────────────────── -->
-	{#if legitimacyChartOption}
+	{#if blocks.legitimacy.shows && legitimacyChartOption}
 		<div
+			data-block={blocks.legitimacy.anchor}
 			class="mb-4 rounded-lg p-4"
 			style="background-color: rgb(var(--color-surface));"
 		>
 			<ChartContainer
 				option={legitimacyChartOption}
 				height="400px"
-				title="Legitimacy"
+				title={blocks.legitimacy.title}
 			/>
 		</div>
 	{/if}

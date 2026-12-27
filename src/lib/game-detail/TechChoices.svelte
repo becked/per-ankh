@@ -13,12 +13,15 @@
 	import { techChoiceRows, type TechChoiceRow } from "./tech-choices";
 	import { ownedByPlayer, techName, type DetailPlayer } from "./helpers";
 	import SpriteIcon from "./SpriteIcon.svelte";
+	import type { TabBlock } from "./overview-blocks";
 
 	let {
+		block,
 		players,
 		techChoices = [],
 		completedTechs,
 	}: {
+		block: TabBlock;
 		players: DetailPlayer[];
 		// Empty for saves from an Old World build that recorded no choice
 		// history, and for blobs parsed before 2.16.0.
@@ -102,13 +105,14 @@
 	}
 </script>
 
-{#if columns.length > 0}
+{#if block.shows}
 	<div
+		data-block={block.anchor}
 		class="mb-4 rounded-lg p-4"
 		style="background-color: rgb(var(--color-surface));"
 	>
 		<div class="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-			<h3 class="text-base font-bold text-tan">Tech draws</h3>
+			<h3 class="text-base font-bold text-tan">{block.title}</h3>
 			<!-- The hover readout replaces itself in place; the row keeps its
 			     height either way so the table below never jumps. The idle
 			     state still renders a space: with no line box of its own, an

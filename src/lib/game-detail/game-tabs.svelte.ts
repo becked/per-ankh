@@ -128,14 +128,71 @@ export function resolveTabId(id: string): string {
 	return RENAMED_TABS[id] ?? id;
 }
 
-// The filter and table state the tabs bind: chart selections, table search and
-// sort, the Cities tab's visible columns. It has to outlive any one tab, so the
-// view hosting the tabs owns it — switching tabs, or reopening a lightbox,
-// keeps it. The host constructs one while it initialises (the effects that
-// seed the default chart selections belong to the host component) and provides
-// it via context, which is how each GameTab below it binds to it.
+// The positions of the switches that swap one chart or list for another. An
+// entry in tab-blocks.ts names the position that shows its chart.
+export type TechsView = "cumulative" | "rate" | "techs";
+export type EconomyView =
+	"gdp" | "maintenance" | "territory" | "cities" | "workers";
+export type EventsView = "events" | "pins";
+export type ChartViews = {
+	techs: TechsView;
+	economy: EconomyView;
+	events: EventsView;
+};
+
+// The `data-block` value of one place in a tab, which a jump scrolls to.
+export function blockAnchor(tab: GameTabId, block: string): string {
+	return `${tab}-${block}`;
+}
+
+// The anchor of a tab's main table where that table has no title, and so no
+// entry in tab-blocks.ts.
+export function tableAnchor(tab: GameTabId): string {
+	return blockAnchor(tab, "table");
+}
+
+// What a Find result opens.
+export type FindTarget = {
+	tab: GameTabId;
+	// Null for the top of the tab.
+	anchor: string | null;
+	// The switch position that shows it, for a chart behind a switch.
+	view: Partial<ChartViews> | null;
+};
+
+// Where in a tab GameTab scrolls to. A new object scrolls again, so picking
+// the same result twice works.
+export type TabOpening = {
+	// Null for the top of the tab.
+	anchor: string | null;
+	// Whether the place also takes the keyboard focus.
+	focus: boolean;
+	// The scroll position to go back to, in place of the anchor.
+	scrollTop?: number;
+};
+
+// Where the reader is in the analysis view, kept on the history entries a Find
+// result makes, so Back returns to the place it was picked from.
+export type GamePlace = {
+	tab: GameTabId;
+	views: Partial<ChartViews>;
+	opening: TabOpening;
+};
+
+// The filter and table state the tabs bind: chart selections, switch
+// positions, table search and sort, the Cities tab's visible columns. It has to
+// outlive any one tab, so the view hosting the tabs owns it — switching tabs,
+// or reopening a lightbox, keeps it. The host constructs one while it
+// initialises (the effects that seed the default chart selections belong to the
+// host component) and provides it via context, which is how each GameTab below
+// it binds to it.
 export class GameTabState {
 	chartFilters = $state(createDefaultChartFilters());
+	views = $state<ChartViews>({
+		techs: "cumulative",
+		economy: "gdp",
+		events: "events",
+	});
 	tables = $state(createDefaultTableStates());
 	cityVisibleColumns = $state(createDefaultCityVisibleColumns());
 	// TimelineTab's, kept for when that tab returns (hidden pending redesign;

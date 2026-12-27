@@ -40,12 +40,11 @@
 //
 // `--page KEY` scopes a run to one page's screens, in each pass that walks
 // that page. KEY is the `page` manifest.json records for a screen and the
-// middle of its shot filenames: `game-detail` is the game's tabs (and a
-// phone's recap above them), `tournament-detail` the tournament's views. Only
-// the capture is scoped: discovery still runs in full, so a scoped run has the
-// same requirements as a full one. It replaces the bundle like any run, so the
-// bundle then holds that page alone, and manifest.json records KEY as the
-// bundle's `page`.
+// middle of its shot filenames: `game-detail` is the game's analysis view,
+// `tournament-detail` the tournament's views. Only the capture is scoped:
+// discovery still runs in full, so a scoped run has the same requirements as a
+// full one. It replaces the bundle like any run, so the bundle then holds that
+// page alone, and manifest.json records KEY as the bundle's `page`.
 //
 // Auth mechanism: a session is just a `session` cookie carrying an opaque
 // token mapping in SESSIONS_KV to {user_id, discord_username} (see

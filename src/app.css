@@ -466,6 +466,17 @@ body {
 }
 
 /*
+ * A titled chart or table of a game's analysis (src/lib/game-detail), which a
+ * jump scrolls to and focuses. `:where` so a tab with a sticky toolbar can set
+ * a larger scroll margin with a utility class. `--pinned-bar` is the height of
+ * a bar pinned over the scroll port, which GameDetailView sets for its own.
+ */
+:where([data-block]) {
+	scroll-margin-top: calc(1rem + var(--pinned-bar, 0px));
+	outline: none;
+}
+
+/*
  * Printing an article from its editor (issue #447): the editor's Print, or the
  * browser's own print while the editor is open. Scoped to a page that holds a
  * .article-print element, so every other page prints as it did.
