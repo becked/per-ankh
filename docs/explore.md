@@ -40,7 +40,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - It builds one SQL statement. All the SQL text comes from the server's own list of allowed names. A `game_mode` value picks one of three subqueries from that list. Every other value from the user is passed as a bound `?`, so user input never becomes SQL.
 - Every query is a grouped total with a row limit. It can't return raw rows.
 - Only public games are included, and challenge runs are left out.
-- A match uploaded by both players is counted once. Averages and sums read only one upload per match.
+- A match uploaded by both players is counted once. Averages, sums and "Shortest game" read only one upload per match.
 - Grouping by Player leaves out seats that don't belong to any account.
 - "Is not" also leaves out rows where the value is missing.
 - Answers are cached at the edge for 60 seconds.

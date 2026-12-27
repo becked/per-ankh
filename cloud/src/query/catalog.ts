@@ -20,9 +20,9 @@
 //     (dedupeSeatRecords, stats/aggregate.ts; ratings/duels.ts; the played-games
 //     board in stats/handlers.ts all collapse them on `xml_game_id`), so a
 //     count whose unit is a match must dedupe and a count whose unit is a save
-//     must not. A count can say DISTINCT; an average and a sum have no such
-//     form, so they narrow the rows instead (ONE_UPLOAD_PER_MATCH_SQL below,
-//     applied by needsOneUploadPerMatch in compile.ts). Getting
+//     must not. A count can say DISTINCT. An aggregate that has no such form,
+//     such as an average, narrows the rows instead (ONE_UPLOAD_PER_MATCH_SQL
+//     below, applied by needsOneUploadPerMatch in compile.ts). Getting
 //     either wrong is invisible in the output — the number looks right — so it
 //     is a property of the catalog entry and not of the person asking.
 //
@@ -172,8 +172,9 @@ export const PLAYER_ROSTER_SQL = `SELECT ud.user_id, ${displayNameSql("ud")} AS 
 // count answers that with DISTINCT (countSqlFor, compile.ts). AVG and SUM have
 // no such form. Each reads however many rows it was handed — an average
 // divides by them, a sum adds them up — so the rows have to be narrowed to one
-// upload per match before either runs. Which aggregates those are is
-// needsOneUploadPerMatch (compile.ts).
+// upload per match before either runs. A MIN or MAX whose unit is a match
+// needs the same, because two uploads of one match can record different
+// values. Which aggregates narrow is needsOneUploadPerMatch (compile.ts).
 //
 // The survivor is the upload that saw more turns, which is the same match with
 // more of it recorded, and on the tie the lower game_id. The tie is the normal
@@ -213,8 +214,8 @@ export const PLAYER_ROSTER_SQL = `SELECT ud.user_id, ${displayNameSql("ud")} AS 
 // the 19 the pick is the NULL upload. `tournament_phase`, like `tournament`,
 // selects the one upload a tournament match links. Of the 122 games linked
 // to completed matches, 10 lost the pick to another upload of the same
-// match, so an average or a sum narrowed to a tournament leaves those 10
-// matches out.
+// match, so a measure that reads one upload per match leaves those 10 out
+// when it is narrowed to a tournament.
 //
 // ROW_NUMBER rather than a self-join on `games`: the NOT EXISTS spelling reads
 // the table once per candidate upload, and over the November snapshot the same

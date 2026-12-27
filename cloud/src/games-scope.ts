@@ -265,12 +265,10 @@ export const COMPOSITION_GAME_IDS_SQL: Record<GameComposition, string> = {
 };
 
 // The composition fragment a *caller-supplied* name selects, or null when it
-// names none. The /stats resolver indexes COMPOSITION_GAME_IDS_SQL directly
-// because its slice went through parseGlobalSlice first; the ad-hoc query
-// surface needs both halves of this question in two places — the parser asks
-// whether a filter value is a composition at all (query/select.ts) and the
-// compiler asks which fragment it means (query/compile.ts) — so it is one
-// lookup rather than a membership list beside a record indexed by it.
+// names none. A caller whose name is unparsed uses this one lookup both to
+// test that the name is a composition and to get its fragment. A caller whose
+// name is already a GameComposition, such as the /stats resolver after
+// parseGlobalSlice, indexes COMPOSITION_GAME_IDS_SQL directly.
 export function compositionGameIdsSql(name: string): string | null {
 	return Object.hasOwn(COMPOSITION_GAME_IDS_SQL, name)
 		? COMPOSITION_GAME_IDS_SQL[name as GameComposition]
