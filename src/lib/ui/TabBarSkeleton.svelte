@@ -6,7 +6,7 @@
 	let {
 		leadingRow = false,
 	}: {
-		/** Game detail's bar, whose Find row sits above its tabs. */
+		/** Game detail's centred bar, whose Find row sits above its tabs. */
 		leadingRow?: boolean;
 	} = $props();
 </script>
@@ -18,7 +18,7 @@
 {/snippet}
 
 {#if leadingRow}
-	<div class={SUNKEN_TRAY_CLASS}>
+	<div class="{SUNKEN_TRAY_CLASS} mx-auto">
 		<div class="flex flex-col gap-1">
 			<span class="h-8 rounded bg-surface"></span>
 			<div class="flex flex-wrap gap-1">{@render chips()}</div>

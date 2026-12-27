@@ -490,7 +490,7 @@
 		</div>
 
 		<!-- Tab Navigation -->
-		<div bind:this={tray} class={SUNKEN_TRAY_CLASS}>
+		<div bind:this={tray} class="{SUNKEN_TRAY_CLASS} mx-auto">
 			<!-- One column in the tray, so the Find row is as wide as the tabs. -->
 			<div class="flex flex-col gap-1">
 				<FindButton
