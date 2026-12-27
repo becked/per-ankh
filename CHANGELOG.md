@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026-12-27-f392f47] - 2026-12-27
+
+### Fixes
+
+- (game-detail) restore the Find button's dark hover — [cd52102](https://github.com/becked/per-ankh/commit/cd52102ab6d2bc77504577526484c1fc58b3abf9)
+- (game-detail) clear the focus when the Find dialog closes — [f392f47](https://github.com/becked/per-ankh/commit/f392f4739a2244632eb0b52591b6a54f337e5cc2)
+
 ## [2026-12-27-f7e19ab] - 2026-12-27
 
 ### Features
