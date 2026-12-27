@@ -87,7 +87,7 @@ function printHelp(): void {
 
 const ASK_SWITCH: KvSwitch = { key: ASK_DISABLED_KEY, name: "Explore ask" };
 
-// Four decimals: a question costs ~$0.0003 to ~$0.0031, so two decimals show
+// Four decimals: a question costs a fraction of a cent, so two decimals show
 // a normal day's spend as $0.00.
 function usd(amount: number): string {
 	return `$${amount.toFixed(4)}`;
