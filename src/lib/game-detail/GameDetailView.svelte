@@ -118,7 +118,7 @@
 		"flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-bold text-tan transition-colors hover:bg-surface-hover";
 
 	// The Find button above the tabs and in the pinned bar.
-	const FIND_CHIP_CLASS = `flex items-center gap-2 bg-surface text-left transition-colors hover:bg-surface-hover ${TAB_CHIP_CLASS}`;
+	const FIND_CHIP_CLASS = `flex items-center gap-2 bg-surface text-left transition-colors hover:bg-tan-hover ${TAB_CHIP_CLASS}`;
 
 	// ─── Find in this game ────────────────────────────────────────────
 	// Where the open tab scrolls to: a Find result, the place Back returns to, or

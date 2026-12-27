@@ -101,8 +101,8 @@
 	import type { TileOwnershipEntry } from "$lib/parser/types";
 	import type { DetailPlayer } from "./helpers";
 	import { duelMomentum } from "./duel-momentum";
-	import { blockAnchor } from "./game-tabs.svelte";
 	import MomentumPanel from "./MomentumPanel.svelte";
+	import { overviewAnchor } from "./overview-blocks";
 
 	let {
 		players,
@@ -168,7 +168,7 @@
 </script>
 
 {#if momentum}
-	<div class="mb-4" data-block={blockAnchor("overview", "momentum")}>
+	<div class="mb-4" data-block={overviewAnchor("momentum")}>
 		<MomentumPanel
 			curve={momentum.curve}
 			a={momentum.a}

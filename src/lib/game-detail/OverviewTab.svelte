@@ -25,8 +25,7 @@
 		UNIT_CLASS_COLORS,
 		improvementDisplayName,
 	} from "./helpers";
-	import { blockAnchor } from "./game-tabs.svelte";
-	import { OVERVIEW } from "./overview-blocks";
+	import { OVERVIEW, overviewAnchor } from "./overview-blocks";
 	import SpriteIcon from "./SpriteIcon.svelte";
 
 	let {
@@ -376,7 +375,7 @@
 
 <!-- Nation cards -->
 <div
-	data-block={blockAnchor("overview", "nations")}
+	data-block={overviewAnchor("nations")}
 	class="mb-4 rounded-lg p-4"
 	style="background-color: rgb(var(--color-surface));"
 >
@@ -509,7 +508,7 @@
 
 <!-- Key Metrics -->
 <div
-	data-block={blockAnchor("overview", "metrics")}
+	data-block={overviewAnchor("metrics")}
 	class="rounded-lg p-4"
 	style="background-color: rgb(var(--color-surface));"
 >

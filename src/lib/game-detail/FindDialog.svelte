@@ -62,13 +62,13 @@
 		onPick(target);
 	}
 
-	// Focus goes back to where it was and is then cleared: Tab carries on from
-	// there, and closing with Escape leaves no focus ring behind.
 	function handleCloseAutoFocus(e: Event): void {
 		e.preventDefault();
-		if (picked) return;
-		preFocused?.focus({ preventScroll: true });
-		preFocused?.blur();
+		const el = preFocused;
+		preFocused = null; // don't pin a detached node
+		if (!picked && el && document.contains(el)) {
+			el.focus({ preventScroll: true });
+		}
 	}
 
 	function moveTo(position: number): void {

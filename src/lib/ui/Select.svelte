@@ -69,8 +69,8 @@
 		// `compact` is one.
 		toggleSize?: boolean;
 		// Drops the trigger's black border, for a trigger that sits in a
-		// framed toolbar rather than in a form (the stats Turn order panel and
-		// nation selector).
+		// framed toolbar rather than in a form, such as the stats Turn order
+		// panel's.
 		// A named variant for the reason `compact` is one: `border-0` passed
 		// through `class` competes with `border` on emission order.
 		borderless?: boolean;

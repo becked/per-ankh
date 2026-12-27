@@ -94,8 +94,9 @@ export const SUNKEN_TRAY_CLASS =
 // TAB_CHIP_CLASS holds its label to one line.
 export const TAB_BAR_CLASS = `${SUNKEN_TRAY_CLASS} gap-1 max-sm:max-w-full max-sm:flex-nowrap max-sm:overflow-x-auto`;
 
-// One chip on a TAB_BAR_CLASS bar, without a state: the shape TAB_TRIGGER_CLASS
-// adds its states to, and the one the profile skeleton lights by hand.
+// The shape of a tab chip, without a state. TAB_TRIGGER_CLASS adds a tab's
+// states. A control that isn't a tab trigger, such as game detail's Find
+// button, adds its own.
 // TabBarSkeleton ($lib/ui/TabBarSkeleton.svelte) draws its blank chips at this
 // class's height. Update it when the padding or type size changes.
 export const TAB_CHIP_CLASS =

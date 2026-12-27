@@ -96,10 +96,6 @@
 
 	// ─── Per-player breakdowns ────────────────────────────────────────
 
-	const ordersYields = $derived(
-		allYields.filter((y) => y.yield_type === "YIELD_ORDERS"),
-	);
-
 	type PlayerBreakdown = {
 		player: DetailPlayer;
 		orders: EndBreakdown | null;
@@ -121,7 +117,7 @@
 				.reverse()
 				.find((d) => d.legitimacy != null)?.legitimacy;
 			const finalLegitimacy = p.legitimacy ?? lastLegit ?? null;
-			const finalOrdersRate = finalYieldRate(ordersYields, p, "YIELD_ORDERS");
+			const finalOrdersRate = finalYieldRate(allYields, p, "YIELD_ORDERS");
 			const leaders = dynastyLeaders(characters, p.playerId);
 			const rulerId = p.leader_character_xml_id;
 			const ruler =

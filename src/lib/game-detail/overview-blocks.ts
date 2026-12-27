@@ -55,6 +55,11 @@ export const OVERVIEW = {
 	metrics: { title: "Key Metrics", shows: always },
 } satisfies Record<string, BlockEntry>;
 
+/** The anchor of one of Overview's own blocks. */
+export function overviewAnchor(id: keyof typeof OVERVIEW): string {
+	return blockAnchor("overview", id);
+}
+
 export function resolveBlocks(
 	tab: GameTabId,
 	entries: Record<string, BlockEntry>,

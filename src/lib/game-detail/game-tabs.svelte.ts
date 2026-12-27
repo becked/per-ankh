@@ -182,9 +182,10 @@ export type GamePlace = {
 // The filter and table state the tabs bind: chart selections, switch
 // positions, table search and sort, the Cities tab's visible columns. It has to
 // outlive any one tab, so the view hosting the tabs owns it — switching tabs,
-// or reopening a lightbox, keeps it. The host constructs one while it initialises (the effects that
-// seed the default chart selections belong to the host component) and provides
-// it via context, which is how each GameTab below it binds to it.
+// or reopening a lightbox, keeps it. The host constructs one while it
+// initialises (the effects that seed the default chart selections belong to the
+// host component) and provides it via context, which is how each GameTab below
+// it binds to it.
 export class GameTabState {
 	chartFilters = $state(createDefaultChartFilters());
 	views = $state<ChartViews>({

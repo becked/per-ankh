@@ -175,6 +175,8 @@
 			highlighted = (highlighted - 1 + rows.length) % rows.length;
 			rowEls[highlighted]?.scrollIntoView({ block: "nearest" });
 		} else if (e.key === "Enter") {
+			// Enter on the field's Clear button is that button's own.
+			if (!(e.target instanceof HTMLInputElement)) return;
 			e.preventDefault();
 			const target = highlighted >= 0 ? rows[highlighted] : rows[0];
 			if (target) void pick(target);
