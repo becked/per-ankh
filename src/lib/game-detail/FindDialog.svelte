@@ -63,9 +63,18 @@
 		onPick(target);
 	}
 
+	// Focus goes back to where it was and is then cleared: Tab carries on from
+	// there, and closing with Escape leaves no focus ring behind. The clearing is
+	// deliberate. Don't remove it.
 	function handleCloseAutoFocus(e: Event): void {
-		if (picked) e.preventDefault();
-		else focusReturn.restore(e);
+		if (picked) {
+			e.preventDefault();
+			return;
+		}
+		focusReturn.restore(e);
+		if (document.activeElement instanceof HTMLElement) {
+			document.activeElement.blur();
+		}
 	}
 
 	function moveTo(position: number): void {
