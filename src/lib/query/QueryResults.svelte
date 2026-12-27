@@ -18,6 +18,7 @@
 	// the seats that resolve to no account, so every row of an identity column
 	// names one (compileQuery, cloud/src/query/compile.ts).
 
+	import { resolve } from "$app/paths";
 	import ProfileLink from "$lib/ProfileLink.svelte";
 	import {
 		COARSE_TAP_TARGET,
@@ -54,8 +55,8 @@
 	} = $props();
 
 	// The columns the table draws, each with what every one of its cells needs.
-	// `key` columns carry an identity dimension's user_id and slug for the
-	// profile link and are never a column of their own.
+	// `key` columns carry the ids a cell links with and are never a column of
+	// their own.
 	//
 	// The vocabulary is resolved here rather than in the cell: resolving a
 	// served roster's builds a Map over the whole roster, and the answer is the
@@ -78,6 +79,13 @@
 	);
 	const measure = $derived(
 		result.columns.find((c) => c.role === "measure") ?? null,
+	);
+	// The column naming the game that holds each row's value, on the measures
+	// that have one.
+	const gameIdKey = $derived(
+		result.columns.find(
+			(c) => c.role === "key" && c.key === `${measure?.key}_game_id`,
+		)?.key ?? null,
 	);
 
 	const asString = (value: string | number | null): string | null =>
@@ -153,10 +161,21 @@
 							</td>
 						{/each}
 						{#if measure}
+							{@const gameId =
+								gameIdKey === null ? null : asString(row[gameIdKey])}
 							<td
 								class="{CELL} rounded-r-lg bg-surface font-bold text-gray-200"
 							>
-								{formatMeasure(row[measure.key])}
+								{#if gameId !== null}
+									<a
+										href={resolve("/games/[id]", { id: gameId })}
+										class="transition-colors hover:text-orange {COARSE_TAP_TARGET}"
+									>
+										{formatMeasure(row[measure.key])}
+									</a>
+								{:else}
+									{formatMeasure(row[measure.key])}
+								{/if}
 							</td>
 						{/if}
 					</tr>

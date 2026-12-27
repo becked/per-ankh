@@ -140,6 +140,26 @@ describe("answerRows", () => {
 		const rows = answerRows(answer([], [{ value: 12 }]), players);
 		expect(rows).toEqual([{ label: "Seats", value: "12", amount: 12 }]);
 	});
+
+	it("leaves a key column out of the row", () => {
+		const base = answer([], [{ value: 8, value_game_id: "g".repeat(21) }]);
+		const rows = answerRows(
+			{
+				...base,
+				columns: [
+					...base.columns,
+					{
+						key: "value_game_id",
+						label: "Shortest game game_id",
+						role: "key",
+						type: "text",
+					},
+				],
+			},
+			players,
+		);
+		expect(rows).toEqual([{ label: "Seats", value: "8", amount: 8 }]);
+	});
 });
 
 describe("buildAskChartSvg", () => {

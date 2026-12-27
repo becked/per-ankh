@@ -13,7 +13,8 @@
 //   * Every selection is an aggregate over a GROUP BY. There is no raw-row
 //     projection in the grammar, so no expressible selection returns the whole
 //     of `game_player_turn` — the widest thing it can ask for is one row per
-//     distinct combination of at most three dimensions.
+//     distinct combination of at most three dimensions. An extremum can also
+//     name the one game that holds it (recordGameIdSql).
 //   * A row cap, bound rather than interpolated, so the result is bounded even
 //     when the grouping isn't.
 //   * The corpus. `is_public = 1` is a visibility rule rather than a question,
@@ -93,6 +94,28 @@ function measureSql(measure: CatalogMeasure, source: QuerySource): string {
 	return countSqlFor(measure, source);
 }
 
+// Every `games.game_id` is a nanoid(21) (games.ts).
+const GAME_ID_LENGTH = 21;
+
+/**
+ * The game that holds a MIN or MAX, as an aggregate over the same rows.
+ *
+ * One string per row, compared as text: the value, then the save date, then the
+ * game id. The greatest string is the record's game, so a tie goes to the most
+ * recent save and then to the highest id. The value is offset to ten digits so
+ * that text order is number order, and counted down for a MIN. A null save date
+ * is a space, which sorts below any date.
+ *
+ * An aggregate rather than a bare `g.game_id`: SQLite reads a bare column from
+ * the row holding the MIN or MAX, but does not say which row on a tie. It also
+ * keeps the id out of the GROUP BY, where it would split the groups.
+ */
+function recordGameIdSql(agg: { fn: "MIN" | "MAX"; sql: string }): string {
+	const rank =
+		agg.fn === "MAX" ? `1000000000 + ${agg.sql}` : `1999999999 - ${agg.sql}`;
+	return `substr(MAX((${rank}) || COALESCE(g.save_date, ' ') || g.game_id), -${GAME_ID_LENGTH})`;
+}
+
 /**
  * Whether this measure's answer moves with how many rows carry the value, so
  * the corpus has to be narrowed to one upload per match before it runs.
@@ -103,13 +126,15 @@ function measureSql(measure: CatalogMeasure, source: QuerySource): string {
  * count is twice what it should be, which looks like a plausible number. A
  * count says DISTINCT over the key its unit names, and a MIN or MAX reads the
  * same extremum however many copies of a row are there, so neither needs it —
- * narrowing them would be a second answer to a question already answered.
+ * narrowing them would be a second answer to a question already answered. The
+ * exception is an extremum whose unit is a match, such as `min_turns`: it
+ * compares whole matches, so each one has to come from a single upload.
  *
- * The criterion is read off the aggregate function rather than declared per
- * entry, so an average or a sum added to the catalog later gets the narrowing
- * without anyone remembering to ask. The switch is exhaustive on purpose: a
- * function added to `agg.fn` (catalog.ts) fails to compile here until it says
- * which side it falls on.
+ * The criterion is read off the aggregate function and the unit rather than
+ * declared per entry, so an average or a sum added to the catalog later gets
+ * the narrowing without anyone remembering to ask. The switch is exhaustive on
+ * purpose: a function added to `agg.fn` (catalog.ts) fails to compile here
+ * until it says which side it falls on.
  */
 export function needsOneUploadPerMatch(measure: CatalogMeasure): boolean {
 	if (!measure.agg) return false;
@@ -119,7 +144,7 @@ export function needsOneUploadPerMatch(measure: CatalogMeasure): boolean {
 			return true;
 		case "MIN":
 		case "MAX":
-			return false;
+			return measure.unit === "match";
 	}
 }
 
@@ -312,8 +337,8 @@ export function compileQuery(
 		whereParts.push(`${sql} IS NOT NULL`);
 	}
 
-	// The aggregates whose answer moves with how many rows carry the value —
-	// an average and a sum — run over one upload per match. The criterion is
+	// The aggregates that have to read each match from a single upload, such as
+	// an average or a sum, run over one upload per match. The criterion is
 	// needsOneUploadPerMatch above, which is also what the guard tests split
 	// on, so neither side is a second spelling of the rule.
 	if (needsOneUploadPerMatch(measure))
@@ -333,6 +358,20 @@ export function compileQuery(
 		type: "number",
 		alias: "value",
 	});
+	if (
+		measure.agg &&
+		(measure.agg.fn === "MIN" || measure.agg.fn === "MAX") &&
+		measure.agg.linksGame
+	) {
+		selectParts.push(`${recordGameIdSql(measure.agg)} AS value_k0`);
+		columns.push({
+			key: "value_game_id",
+			label: `${measure.label} game_id`,
+			role: "key",
+			type: "text",
+			alias: "value_k0",
+		});
+	}
 
 	// `player_summaries` is its own join when it isn't already the source.
 	const joins: string[] = [];

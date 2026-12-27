@@ -9,7 +9,11 @@ import type {
 	GamesBrowseSort,
 } from "$lib/api-cloud";
 import { MAP_SIZES, mapScriptLabel, mapSizeLabel } from "$lib/map-settings";
-import { NATION_FACET_OPTIONS } from "$lib/stats/global-facets";
+import {
+	compositionLabel,
+	GAME_COMPOSITIONS,
+	NATION_FACET_OPTIONS,
+} from "$lib/stats/global-facets";
 import { KNOWN_MAP_SCRIPTS } from "$lib/tournament/map-scripts-table";
 import type { SelectOption } from "$lib/ui/types";
 import { nationName } from "$lib/utils/formatting";
@@ -49,6 +53,12 @@ export const SIZE_OPTIONS: readonly SelectOption[] = MAP_SIZES.filter(
 	(value) => value !== "MAPSIZE_RANDOM",
 ).map((value) => ({ value, label: mapSizeLabel(value) }));
 
+// The compositions and labels of the /stats slice selector and Explore's Game
+// mode filter.
+export const MODE_OPTIONS: readonly SelectOption[] = GAME_COMPOSITIONS.map(
+	(value) => ({ value, label: compositionLabel(value) }),
+);
+
 export const NATION_OPTIONS: readonly SelectOption[] = NATION_FACET_OPTIONS.map(
 	(n) => ({ value: n, label: nationName(n) }),
 );
@@ -80,6 +90,7 @@ export function parseGamesQuery(
 		nation: pick("nation", NATION_OPTIONS),
 		map: pick("map", MAP_OPTIONS),
 		size: pick("size", SIZE_OPTIONS),
+		mode: pick("mode", MODE_OPTIONS),
 		sort: isSort(sort) ? sort : "date_desc",
 		// A safe integer, as the Worker's parsePage reads it.
 		page: Number.isSafeInteger(page) && page > 1 ? page : 1,

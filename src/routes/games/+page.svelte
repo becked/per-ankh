@@ -20,6 +20,7 @@
 		gamesPageHref,
 		gamesPageNumbers,
 		MAP_OPTIONS,
+		MODE_OPTIONS,
 		NATION_OPTIONS,
 		SIZE_OPTIONS,
 		SORT_OPTIONS,
@@ -108,11 +109,17 @@
 						class="min-w-56 flex-1"
 					/>
 					<Select
+						value={query.mode ?? ""}
+						onChange={(v) => setParam("mode", v)}
+						options={withAll("All game modes", MODE_OPTIONS)}
+						ariaLabel="Filter by game mode"
+						class="ml-auto"
+					/>
+					<Select
 						value={query.nation ?? ""}
 						onChange={(v) => setParam("nation", v)}
 						options={withAll("All nations", NATION_OPTIONS)}
 						ariaLabel="Filter by nation"
-						class="ml-auto"
 					/>
 					<Select
 						value={query.map ?? ""}

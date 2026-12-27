@@ -38,6 +38,7 @@ import {
 	type PublicGameCardRow,
 } from "./games";
 import {
+	compositionGameIdsSql,
 	gameListOrderSql,
 	nationSearchSql,
 	noChallengeRunsSql,
@@ -204,6 +205,9 @@ export async function handleGameBrowse(
 	const { q, nation, sort } = parseGameListQuery(params);
 	const mapClasses = mapClassValues(params.get("map"));
 	const mapSizes = mapSizeValues(params.get("size"));
+	const mode = params.get("mode");
+	// Null for a value that names no game mode, which filters nothing.
+	const modeGameIds = mode === null ? null : compositionGameIdsSql(mode);
 	const page = parsePage(params.get("page"));
 
 	const publicSet = `(g.is_public = 1 AND ${noChallengeRunsSql("g")})`;
@@ -236,6 +240,7 @@ export async function handleGameBrowse(
 		where += ` AND g.map_size IN (${mapSizes.map(() => "?").join(", ")})`;
 		binds.push(...mapSizes);
 	}
+	if (modeGameIds !== null) where += ` AND g.game_id IN (${modeGameIds})`;
 
 	const orderBy = gameListOrderSql(sort, {
 		prefix: "g.",
