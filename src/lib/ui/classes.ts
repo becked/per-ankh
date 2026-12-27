@@ -84,10 +84,9 @@ export const PROFILE_PANEL_HEADING_CLASS =
 export const SUNKEN_TRAY_CLASS =
 	"mb-4 flex w-fit flex-wrap items-center rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
 
-// The chip bar a Tabs.List sits in: StatsView's categories, the profile's tabs, the tournament stats tabs, the round bar
-// over a tournament's bracket views on a phone (RoundPager), and /account and
-// /admin, which centre it with mx-auto. The route skeletons draw the same bar
-// while those pages load.
+// The chip bar a Tabs.List sits in, such as StatsView's categories. A page can
+// centre it with mx-auto. The route skeletons draw the same bar while a page
+// loads. To find its users: git grep -n 'TAB_BAR_CLASS' -- src
 //
 // On a phone the bar is one row that scrolls sideways rather than wrapping
 // to four rows above the content. Its chips don't shrink, which is why

@@ -25,6 +25,7 @@
 		createLegitimacyChartOption,
 		createYieldChartOption,
 		dynastyLeaders,
+		finalYieldRate,
 		findByPlayer,
 		ownedByPlayer,
 		storyEventsFor,
@@ -117,15 +118,7 @@
 				.reverse()
 				.find((d) => d.legitimacy != null)?.legitimacy;
 			const finalLegitimacy = p.legitimacy ?? lastLegit ?? null;
-			const ordersRows =
-				findByPlayer(
-					ordersYields,
-					p,
-					(y) => y.player_id,
-					(y) => y.nation,
-				)?.data ?? [];
-			const finalOrdersRate =
-				[...ordersRows].reverse().find((d) => d.rate != null)?.rate ?? null;
+			const finalOrdersRate = finalYieldRate(ordersYields, p, "YIELD_ORDERS");
 			const leaders = dynastyLeaders(characters, p.playerId);
 			const rulerId = p.leader_character_xml_id;
 			const ruler =

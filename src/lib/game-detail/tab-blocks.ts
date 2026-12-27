@@ -153,7 +153,7 @@ const hasMilitaryBuilt = ({ game, players }: BlockContext): boolean =>
 const MILITARY = {
 	power: {
 		title: "Military Power",
-		shows: ({ game }) => !!game.player_history,
+		shows: hasPlayerHistory,
 	},
 	built: { title: "Military Built", shows: hasMilitaryBuilt },
 	endingArmy: {
@@ -267,6 +267,8 @@ const SPECIALISTS = {
 	slots: { title: "Slots filled", shows: hasSpecialists },
 	sideBySide: {
 		title: "Side by side",
+		// The unfiltered tab's answer. The tab's nation filter can also show or
+		// hide the comparison.
 		shows: (ctx) => staffedSeats(ctx).length === 2,
 	},
 } satisfies BlockEntries;

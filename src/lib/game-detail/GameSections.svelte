@@ -104,13 +104,14 @@
 					<ChevronMark open={listOpen} />
 				</button>
 			{/snippet}
+			<!-- 1.75rem is the panel's own padding and border. -->
 			<SectionList
 				{game}
 				{players}
 				{sections}
 				current={scroll.current}
 				onPick={goTo}
-				class="h-[60vh]"
+				class="h-[min(60vh,calc(var(--bits-popover-content-available-height)-1.75rem))]"
 			/>
 		</Popover>
 	</div>

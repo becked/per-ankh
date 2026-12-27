@@ -56,6 +56,7 @@
 		type DetailPlayer,
 		type SpriteCategory,
 		ownedByPlayer,
+		finalYieldRate,
 		findByPlayer,
 		orderPlayersLeadFirst,
 		filledLineStyle,
@@ -757,9 +758,8 @@
 
 	type BreakdownColumn = { player: DetailPlayer; b: ScienceBreakdown };
 	const scienceBreakdowns = $derived.by<BreakdownColumn[]>(() => {
-		const cols = scienceRailData.map(({ player, improvements, science }) => {
-			const finalRate =
-				[...science].reverse().find((d) => d.rate != null)?.rate ?? 0;
+		const cols = scienceRailData.map(({ player, improvements }) => {
+			const finalRate = finalYieldRate(allYields, player, "YIELD_SCIENCE") ?? 0;
 			// The player's laws still active at game end, and their capital
 			// (both drive the conditional law sources).
 			const activeLaws = new Set(

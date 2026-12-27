@@ -415,17 +415,25 @@ function sectionListButton(page: Page): Locator {
 // section list scrolls to its section, and the shot starts there.
 async function shootSection(page: Page, label: string): Promise<Outcome> {
 	const button = sectionListButton(page);
-	if ((await button.count()) > 0) await button.click();
-	const link = sectionList(page).getByRole("link", {
-		name: label,
-		exact: true,
-	});
-	// "Orders" is also a heading under Yields, and the section's link is first.
-	const section = link.and(page.locator("[data-entry]"));
-	if ((await section.count()) === 0) return { error: "Tab not found" };
-	await section.click();
-	await settle(page);
-	return { buf: await shootFullLength(page) };
+	const inPanel = (await button.count()) > 0;
+	if (inPanel) await button.click();
+	const list = sectionList(page);
+	try {
+		const link = list.getByRole("link", { name: label, exact: true });
+		// "Orders" is also a heading under Yields, and the section's link is first.
+		const section = link.and(page.locator("[data-entry]"));
+		if ((await section.count()) === 0) return { error: "Tab not found" };
+		await section.click();
+		await settle(page);
+		return { buf: await shootFullLength(page) };
+	} finally {
+		// A panel a failed step leaves open would be closed by the next tab's
+		// click on the button, and that tab would not be found.
+		if (inPanel && (await list.count()) > 0) {
+			await page.keyboard.press("Escape");
+			await list.waitFor({ state: "hidden", timeout: 10_000 });
+		}
+	}
 }
 
 // One game tab on a phone, where the analysis view lists the tabs. A row opens

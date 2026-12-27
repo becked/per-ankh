@@ -290,7 +290,7 @@
 	}
 
 	// Deep-link the open lightbox via the URL hash (#techs), as the analyst
-	// view does its tab (GameDetailView): a reload or a shared link reopens
+	// view does its section (GameSections): a reload or a shared link reopens
 	// it. The client opens it on mount, since the hash never reaches the
 	// server.
 	$effect(() => {

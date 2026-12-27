@@ -413,7 +413,9 @@
 		</div>
 	{/if}
 
-	{#if blocks.sideBySide.shows && matchup}
+	<!-- Not blocks.sideBySide.shows, which covers the whole game: the nation
+	     filter can narrow a larger game to two sides. -->
+	{#if matchup && comparisonPanels.length > 0}
 		<div
 			data-block={blocks.sideBySide.anchor}
 			class="mb-6 rounded-lg bg-surface p-4"

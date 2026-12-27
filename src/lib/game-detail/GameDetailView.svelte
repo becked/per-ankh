@@ -312,7 +312,11 @@
 		</Dialog.Portal>
 	</Dialog.Root>
 {:else}
-	<GameSections {game} {players} />
+	<!-- Keyed, so a link from one game to another opens the new one at its top
+	     or at the section the link names. -->
+	{#key page.params.id}
+		<GameSections {game} {players} />
+	{/key}
 {/if}
 
 <style>
