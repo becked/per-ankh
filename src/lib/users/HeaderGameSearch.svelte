@@ -175,8 +175,6 @@
 			highlighted = (highlighted - 1 + rows.length) % rows.length;
 			rowEls[highlighted]?.scrollIntoView({ block: "nearest" });
 		} else if (e.key === "Enter") {
-			// Enter on the field's Clear button is that button's own.
-			if (!(e.target instanceof HTMLInputElement)) return;
 			e.preventDefault();
 			const target = highlighted >= 0 ? rows[highlighted] : rows[0];
 			if (target) void pick(target);
@@ -196,9 +194,7 @@
 <svelte:window onclick={handleClickOutside} />
 
 <div class="header-game-search relative {className}" {style}>
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
-		onkeydown={handleKeydown}
 		onfocusin={() => {
 			if (rows.length > 0) open = true;
 		}}
@@ -206,7 +202,13 @@
 		<!-- SearchInput's own default placeholder is "Search". Clearing empties
 		     `query`, which the debounce effect above already treats as "reset":
 		     results dropped, dropdown closed, in-flight request aborted. -->
-		<SearchInput bind:value={query} variant="dark" clearable {autofocus} />
+		<SearchInput
+			bind:value={query}
+			variant="dark"
+			clearable
+			{autofocus}
+			inputProps={{ onkeydown: handleKeydown }}
+		/>
 	</div>
 
 	{#if open}

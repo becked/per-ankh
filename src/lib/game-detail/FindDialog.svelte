@@ -6,6 +6,7 @@
 	import SearchInput from "$lib/SearchInput.svelte";
 	import type { FullGameData } from "$lib/parser/types";
 	import { SAFE_AREA_PADDING_CLASS } from "$lib/ui/classes";
+	import { createFocusReturn } from "$lib/ui/focus-return";
 	import type { FindTarget } from "./game-tabs.svelte";
 	import type { DetailPlayer } from "./helpers";
 	import { chartGroups, findIndex, searchGroups, tabTop } from "./find-index";
@@ -32,7 +33,7 @@
 	// The page scrolls to a picked result, so closing for one must not send the
 	// focus back to where it was.
 	let picked = false;
-	let preFocused: HTMLElement | null = null;
+	const focusReturn = createFocusReturn();
 
 	const searching = $derived(query.trim() !== "");
 	const charts = $derived(chartGroups(game, players));
@@ -63,12 +64,8 @@
 	}
 
 	function handleCloseAutoFocus(e: Event): void {
-		e.preventDefault();
-		const el = preFocused;
-		preFocused = null; // don't pin a detached node
-		if (!picked && el && document.contains(el)) {
-			el.focus({ preventScroll: true });
-		}
+		if (picked) e.preventDefault();
+		else focusReturn.restore(e);
 	}
 
 	function moveTo(position: number): void {
@@ -103,10 +100,7 @@
 		     while the reader types. -->
 		<Dialog.Content
 			class="fixed inset-0 z-[81] flex flex-col bg-surface sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-[min(80vh,42rem)] sm:w-[calc(100vw-2rem)] sm:max-w-5xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:border-2 sm:border-black {SAFE_AREA_PADDING_CLASS}"
-			onOpenAutoFocus={() => {
-				const active = document.activeElement;
-				preFocused = active instanceof HTMLElement ? active : null;
-			}}
+			onOpenAutoFocus={focusReturn.remember}
 			onCloseAutoFocus={handleCloseAutoFocus}
 		>
 			<Dialog.Title class="sr-only">Find in this game</Dialog.Title>
