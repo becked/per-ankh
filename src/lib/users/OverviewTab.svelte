@@ -8,6 +8,7 @@
 	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import ChartContainer from "$lib/ChartContainer.svelte";
+	import { ICON_LABEL_BTN } from "$lib/ui/classes";
 	import Popover from "$lib/ui/Popover.svelte";
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import {
@@ -283,7 +284,7 @@
 			<a
 				href={resolve("/games/[id]", { id: game.game_id })}
 				onclick={() => (pickerOpen = false)}
-				class="inline-flex items-center gap-1.5 rounded border border-input px-2.5 py-1 text-xs text-tan transition-colors hover:border-orange hover:text-orange"
+				class={ICON_LABEL_BTN}
 			>
 				{#if game.nation}
 					<SpriteIcon

@@ -33,6 +33,7 @@
 	import { ICON_LABEL_BTN } from "$lib/ui/classes";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
+	import UploadMark from "$lib/ui/UploadMark.svelte";
 	import { formatScheduledInZone } from "$lib/utils/formatting";
 
 	let {
@@ -83,7 +84,7 @@
 </script>
 
 <div class="min-w-0">
-	<h3 class="text-base font-bold text-gray-200">Your next match</h3>
+	<h3 class="text-sm font-semibold text-gray-200">Your next match</h3>
 	<PanelInset
 		overArt
 		class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
@@ -115,21 +116,7 @@
 				<!-- Uploading isn't offered on a phone (#454). -->
 				{#if !phoneLayout.current}
 					<a href={resolve("/upload")} class={ICON_LABEL_BTN}>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							class="h-3.5 w-3.5"
-							fill="none"
-							viewBox="0 0 24 24"
-							stroke="currentColor"
-							stroke-width="2"
-							aria-hidden="true"
-						>
-							<path
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4"
-							/>
-						</svg>
+						<UploadMark />
 						Upload save
 					</a>
 				{/if}

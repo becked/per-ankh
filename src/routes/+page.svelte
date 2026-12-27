@@ -76,6 +76,7 @@
 			: null,
 	);
 
+	// LiveUpcomingList reserves the height of this many rows.
 	const MAX_SITTINGS = 3;
 
 	// The callout's live and upcoming sittings, live ones first. The viewer's
@@ -118,9 +119,21 @@
 					})}
 					class="inline-flex items-center gap-0.5 hover:text-orange"
 				>
-					<SpriteIcon category="icons" value="VICTORY_HIGHLIGHTED" size={24} />
+					<span class="flex w-6 flex-none">
+						<SpriteIcon
+							category="icons"
+							value="VICTORY_HIGHLIGHTED"
+							size={24}
+						/>
+					</span>
 					{FEATURED_TOURNAMENT_LABEL}
-					<SpriteIcon category="icons" value="VICTORY_HIGHLIGHTED" size={24} />
+					<span class="flex w-6 flex-none">
+						<SpriteIcon
+							category="icons"
+							value="VICTORY_HIGHLIGHTED"
+							size={24}
+						/>
+					</span>
 				</a>
 			</h2>
 			<!-- The boxes stop at a laptop's width. Past it, only the clouds grow. -->

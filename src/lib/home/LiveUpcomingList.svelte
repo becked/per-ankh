@@ -49,12 +49,14 @@
 
 <div class="min-w-0">
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- tournamentHref is resolved above -->
-	<h3 class="text-base font-bold text-gray-200">
+	<h3 class="text-sm font-semibold text-gray-200">
 		<a href={tournamentHref} class="hover:text-orange">Live & Upcoming</a>
 	</h3>
+	<!-- Stacked, as tall as the page's MAX_SITTINGS rows however many there are,
+	     so the page below doesn't move when a sitting starts or ends. -->
 	<ul
-		class="mt-2 grid gap-2 {sideBySide
-			? 'lg:auto-cols-fr lg:grid-flow-col'
+		class="mt-2 grid min-h-[11.125rem] content-start gap-2 {sideBySide
+			? 'lg:min-h-0 lg:auto-cols-fr lg:grid-flow-col'
 			: ''}"
 	>
 		{#each sittings as { sitting, live } (sitting.match.match_id + ":" + sitting.partNumber)}
