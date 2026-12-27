@@ -8,34 +8,35 @@
 </script>
 
 <script lang="ts">
-	// The "Find in this game" row, the first of the analysis view's tab bar, or
-	// of its list of tabs on a phone. A button: the typing happens in the dialog
-	// it opens, which `/` opens too. The caller shapes it like the tabs it leads.
+	// The "Find in this game" dialog of the analysis view, and the `/` key that
+	// opens it. A FindButton opens it too, through `open`.
 	import type { FullGameData } from "$lib/parser/types";
-	import ChunkFallback from "$lib/ui/ChunkFallback.svelte";
-	import SearchMark from "$lib/ui/SearchMark.svelte";
+	import { toast } from "$lib/ui/toast";
 	import type { FindTarget } from "./game-tabs.svelte";
 	import type { DetailPlayer } from "./helpers";
 
 	let {
 		game,
 		players,
+		open = $bindable(false),
 		onPick,
-		class: className,
 	}: {
 		game: FullGameData;
 		players: DetailPlayer[];
+		open?: boolean;
 		onPick: (target: FindTarget) => void; // eslint-disable-line no-unused-vars -- callback type signature
-		class: string;
 	} = $props();
 
-	let open = $state(false);
 	const FindDialog = $derived(FIND_DIALOG.value);
 
-	function openDialog(): void {
+	$effect(() => {
+		if (!open) return;
 		FIND_DIALOG.start();
-		open = true;
-	}
+		if (FIND_DIALOG.failed) {
+			toast.error("Search didn't load. Reload the page to try again.");
+			open = false;
+		}
+	});
 
 	// Every dialog in the app is one of these while it is open.
 	const OPEN_DIALOG = 'dialog[open], [role="dialog"], [role="alertdialog"]';
@@ -53,29 +54,12 @@
 		if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
 		if (isTyping(e.target) || document.querySelector(OPEN_DIALOG)) return;
 		e.preventDefault();
-		openDialog();
+		open = true;
 	}
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
 
-<button
-	type="button"
-	class={className}
-	aria-haspopup="dialog"
-	aria-keyshortcuts="/"
-	onclick={openDialog}
->
-	<span class="flex w-5 flex-none justify-center">
-		<SearchMark class="h-4 w-4" />
-	</span>
-	Find in this game
-</button>
-
 {#if FindDialog}
 	<FindDialog {game} {players} bind:open {onPick} />
-{:else if open && FIND_DIALOG.failed}
-	<div class="p-3">
-		<ChunkFallback failed message="Search didn't load." />
-	</div>
 {/if}

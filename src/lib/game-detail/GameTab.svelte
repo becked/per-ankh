@@ -7,6 +7,7 @@
 	// context (see GameTabState), so it outlives the tab.
 	import type { cloudApi } from "$lib/api-cloud";
 	import ChunkFallback from "$lib/ui/ChunkFallback.svelte";
+	import { scrollParent } from "$lib/utils/scroll-parent";
 	import { gameSeatIds, resolveGamePlayers } from "./helpers";
 	import { hasVictoryPoints, victoryPointsByPlayer } from "./victory-points";
 	import { winningSeats } from "$lib/winning-team";
@@ -80,7 +81,14 @@
 
 	// A place the tab isn't showing, such as one its own filter hides, falls
 	// back to the top of the tab.
-	function showPlace(el: HTMLElement, { anchor, focus }: TabOpening): void {
+	function showPlace(
+		el: HTMLElement,
+		{ anchor, focus, scrollTop }: TabOpening,
+	): void {
+		if (scrollTop !== undefined) {
+			scrollParent(el)?.scrollTo({ top: scrollTop });
+			return;
+		}
 		const block =
 			anchor === null
 				? null
@@ -178,7 +186,10 @@
 	);
 </script>
 
-<div bind:this={root} class="scroll-mt-4 outline-none">
+<div
+	bind:this={root}
+	class="scroll-mt-[calc(1rem+var(--pinned-bar,0px))] outline-none"
+>
 	{#if tab === "overview"}
 		<OverviewTab
 			{winningPlayerIds}

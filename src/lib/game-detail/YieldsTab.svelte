@@ -84,8 +84,12 @@
 					<!-- scroll-mt clears the sticky mode toggle, which the chart
 				     scrolled to would otherwise land under: the toggle's bottom
 				     sits 62px into the scroll port, and 80 leaves it about the
-				     gap the charts keep between themselves. -->
-					<div data-block={block.anchor} class="scroll-mt-20">
+				     gap the charts keep between themselves. Both move down by the
+				     height of a bar pinned above. -->
+					<div
+						data-block={block.anchor}
+						class="scroll-mt-[calc(5rem+var(--pinned-bar,0px))]"
+					>
 						<ChartContainer
 							option={chartOption}
 							height="400px"

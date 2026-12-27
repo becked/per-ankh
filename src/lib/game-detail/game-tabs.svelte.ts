@@ -167,6 +167,16 @@ export type TabOpening = {
 	anchor: string | null;
 	// Whether the place also takes the keyboard focus.
 	focus: boolean;
+	// The scroll position to go back to, in place of the anchor.
+	scrollTop?: number;
+};
+
+// Where the reader is in the analysis view, kept on the history entries a Find
+// result makes, so Back returns to the place it was picked from.
+export type GamePlace = {
+	tab: GameTabId;
+	views: Partial<ChartViews>;
+	opening: TabOpening;
 };
 
 // The filter and table state the tabs bind: chart selections, switch

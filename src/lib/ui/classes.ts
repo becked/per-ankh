@@ -128,9 +128,10 @@ export const TOGGLE_ITEM_CLASS = `${TOGGLE_ITEM_SIZE_CLASS} text-tan transition-
 // mount adds its own bottom margin, gap and wrapping, and `-ml-4` where it
 // sits flush in a padded container (`toolbarFlush`). Those stay out of this
 // string because a second `mb-*` or `gap-*` competes with this one on
-// emission order rather than replacing it.
+// emission order rather than replacing it. `--pinned-bar` is the height of a
+// bar the page pins above it, unset where there is none.
 export const STICKY_TOOLBAR_CLASS =
-	"sticky top-1 z-10 flex w-fit items-center rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
+	"sticky top-[calc(0.25rem+var(--pinned-bar,0px))] z-10 flex w-fit items-center rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
 
 // A site-wide strip under the header: SteamAwardsStrip and the signed-out
 // banner ($lib/auth/SignedOutBanner.svelte). The caller adds its own gap and
