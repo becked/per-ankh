@@ -248,7 +248,7 @@ describe("measure units", () => {
 		}
 	});
 
-	it("leaves a count and an extremum reading every upload", () => {
+	it("leaves a count and an extremum below the match reading every upload", () => {
 		// They are already invariant: a count says DISTINCT over the key its
 		// unit names, and the same extremum comes back however many copies of
 		// a row there are. Narrowing them too would be a second answer to a
@@ -276,6 +276,17 @@ describe("measure units", () => {
 		);
 		expect(sql).toContain("SUM(pup.count)");
 		expect(sql).toContain("ROW_NUMBER() OVER (PARTITION BY xml_game_id");
+	});
+
+	it("reads the shortest game from one upload per match", () => {
+		// Two uploads of one match can record different lengths, and the match
+		// is as long as the longer one. The longest game needs no narrowing.
+		const shortest = flat(compile("source=games&measure=min_turns").sql);
+		expect(shortest).toContain("MIN(g.total_turns)");
+		expect(shortest).toContain("ROW_NUMBER() OVER (PARTITION BY xml_game_id");
+		expect(flat(compile("source=games&measure=max_turns").sql)).not.toContain(
+			"ROW_NUMBER()",
+		);
 	});
 
 	it("picks the surviving upload by a property of the corpus", () => {

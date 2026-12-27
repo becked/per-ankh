@@ -474,6 +474,16 @@ const GAME_MEASURES: CatalogMeasure[] = [
 		unit: "save",
 		agg: { fn: "MAX", sql: "g.total_turns" },
 	},
+	{
+		key: "min_turns",
+		label: "Shortest game",
+		reach: "games",
+		// A match, as `avg_turns` is: where two uploads of one match record
+		// different lengths, the match is as long as the longer one, and a
+		// minimum over every upload would read the shorter.
+		unit: "match",
+		agg: { fn: "MIN", sql: "g.total_turns" },
+	},
 ];
 
 const GAME_FILTERS: CatalogFilter[] = [

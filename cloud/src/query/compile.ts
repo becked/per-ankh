@@ -103,13 +103,15 @@ function measureSql(measure: CatalogMeasure, source: QuerySource): string {
  * count is twice what it should be, which looks like a plausible number. A
  * count says DISTINCT over the key its unit names, and a MIN or MAX reads the
  * same extremum however many copies of a row are there, so neither needs it —
- * narrowing them would be a second answer to a question already answered.
+ * narrowing them would be a second answer to a question already answered. The
+ * exception is an extremum whose unit is a match, such as `min_turns`: it
+ * compares whole matches, so each one has to come from a single upload.
  *
- * The criterion is read off the aggregate function rather than declared per
- * entry, so an average or a sum added to the catalog later gets the narrowing
- * without anyone remembering to ask. The switch is exhaustive on purpose: a
- * function added to `agg.fn` (catalog.ts) fails to compile here until it says
- * which side it falls on.
+ * The criterion is read off the aggregate function and the unit rather than
+ * declared per entry, so an average or a sum added to the catalog later gets
+ * the narrowing without anyone remembering to ask. The switch is exhaustive on
+ * purpose: a function added to `agg.fn` (catalog.ts) fails to compile here
+ * until it says which side it falls on.
  */
 export function needsOneUploadPerMatch(measure: CatalogMeasure): boolean {
 	if (!measure.agg) return false;
@@ -119,7 +121,7 @@ export function needsOneUploadPerMatch(measure: CatalogMeasure): boolean {
 			return true;
 		case "MIN":
 		case "MAX":
-			return false;
+			return measure.unit === "match";
 	}
 }
 
@@ -312,8 +314,8 @@ export function compileQuery(
 		whereParts.push(`${sql} IS NOT NULL`);
 	}
 
-	// The aggregates whose answer moves with how many rows carry the value —
-	// an average and a sum — run over one upload per match. The criterion is
+	// The aggregates that have to read each match from a single upload, such as
+	// an average or a sum, run over one upload per match. The criterion is
 	// needsOneUploadPerMatch above, which is also what the guard tests split
 	// on, so neither side is a second spelling of the rule.
 	if (needsOneUploadPerMatch(measure))
