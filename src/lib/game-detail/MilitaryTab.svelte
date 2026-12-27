@@ -38,18 +38,14 @@
 		type RailMarker,
 	} from "./EventRail.svelte";
 	import BuildComparison from "./BuildComparison.svelte";
-	import TableFilterColumn from "./TableFilterColumn.svelte";
-	import NationFilterSelect from "./NationFilterSelect.svelte";
 	import {
 		type BuildItem,
-		type TableState,
 		type UnitClass,
 		type DetailPlayer,
 		comparisonRowKeys,
-		ownedByPlayer,
 		findByPlayer,
 		orderPlayersLeadFirst,
-		toggleSort,
+		producedUnits,
 		classifyUnit,
 		getSpritePath,
 		ratingChipsRowHtml,
@@ -60,12 +56,6 @@
 		rulerCognomen,
 		rulerName,
 	} from "./helpers";
-	import {
-		TABLE_FRAME_CLASS,
-		TABLE_CLASS,
-		TABLE_HEADER_TH_CLASS,
-		TABLE_CELL_TD_CLASS,
-	} from "$lib/ui/classes";
 	import { standingShiftMarkers, type StandingShift } from "./standings";
 	import type { TabBlock, TabBlocks } from "./tab-blocks";
 	import { POWER_TIERS } from "$lib/generated/power-tiers";
@@ -82,12 +72,6 @@
 		mercenaryEvents = [],
 		leadPlayerId = null,
 		chartFilter = $bindable<Record<string, boolean>>({}),
-		tableState = $bindable<TableState>({
-			search: "",
-			sortColumn: "nation",
-			sortDirection: "asc",
-			filters: [],
-		}),
 	}: {
 		blocks: TabBlocks<"military">;
 		players: DetailPlayer[];
@@ -101,7 +85,6 @@
 		// The seat to lead with — resolved by `leadPlayerId` (helpers.ts).
 		leadPlayerId?: number | null;
 		chartFilter?: Record<string, boolean>;
-		tableState?: TableState;
 	} = $props();
 
 	// Resolved identity lookup (stable label + color per player), keyed by the
@@ -113,30 +96,15 @@
 	const orderedPlayers = $derived(orderPlayersLeadFirst(players, leadPlayerId));
 
 	// ─── Head-to-head build comparison ────────────────────────────────
-	// owglick's Army blocks: Ending Army / Military Built / Civilian Built as
-	// side-by-side diverging bars. Inherently a 1v1 framing, so it only renders
-	// when exactly two sides are present; for FFA the pies + pivot table below
-	// remain the N-player view.
+	// owglick's Army blocks: Military Built / Ending Army as side-by-side
+	// diverging bars. Inherently a 1v1 framing, so it only renders when exactly
+	// two sides are present; any other game gets a card per nation.
 	const matchup = $derived<[DetailPlayer, DetailPlayer] | null>(
 		orderedPlayers.length === 2 ? [orderedPlayers[0], orderedPlayers[1]] : null,
 	);
 
-	// Combat units built by a player (civilian/support units — classifyUnit
-	// null — are excluded), aggregated by unit type.
-	function builtUnits(p: DetailPlayer): BuildItem[] {
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, not reactive state
-		const m = new Map<string, number>();
-		for (const u of ownedByPlayer(
-			unitsProduced,
-			p,
-			(x) => x.player_id,
-			(x) => x.nation,
-		)) {
-			if (classifyUnit(u.unit_type) == null) continue;
-			m.set(u.unit_type, (m.get(u.unit_type) ?? 0) + u.count);
-		}
-		return [...m].map(([key, count]) => ({ key, count }));
-	}
+	const builtUnits = (p: DetailPlayer): BuildItem[] =>
+		producedUnits(unitsProduced, p, "combat");
 
 	// Combat units alive at game end, from the ending unit roster (`units`),
 	// aggregated by type. Returns the per-type breakdown plus the live total.
@@ -865,104 +833,6 @@
 			),
 		),
 	);
-
-	// ─── Units pivot table logic ──────────────────────────────────────
-	// Columns are per player (mirror-match safe); filtering stays by nation.
-	const unitColumnPlayers = $derived(
-		players.filter(
-			(p) =>
-				ownedByPlayer(
-					unitsProduced,
-					p,
-					(u) => u.player_id,
-					(u) => u.nation,
-				).length > 0,
-		),
-	);
-
-	const uniqueUnitNations = $derived(
-		[
-			...new Set(
-				unitColumnPlayers
-					.map((p) => p.nation)
-					.filter((n): n is string => n != null),
-			),
-		].sort(),
-	);
-
-	const selectedUnitNations = $derived(
-		tableState.filters
-			.filter((f) => f.startsWith("nation:"))
-			.map((f) => f.replace("nation:", "")),
-	);
-
-	const displayedUnitPlayers = $derived(
-		selectedUnitNations.length > 0
-			? unitColumnPlayers.filter(
-					(p) => p.nation != null && selectedUnitNations.includes(p.nation),
-				)
-			: unitColumnPlayers,
-	);
-
-	type UnitPivotRow = {
-		unit_type: string;
-		counts: Record<number, number>;
-		total: number;
-	};
-
-	const unitPivotData = $derived.by(() => {
-		if (unitsProduced.length === 0) return [];
-
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map used locally in function, not as reactive state
-		const pivotMap = new Map<string, Record<number, number>>();
-
-		for (const p of unitColumnPlayers) {
-			for (const u of ownedByPlayer(
-				unitsProduced,
-				p,
-				(x) => x.player_id,
-				(x) => x.nation,
-			)) {
-				if (!pivotMap.has(u.unit_type)) {
-					pivotMap.set(u.unit_type, {});
-				}
-				const counts = pivotMap.get(u.unit_type)!;
-				counts[p.playerId] = (counts[p.playerId] ?? 0) + u.count;
-			}
-		}
-
-		const rows: UnitPivotRow[] = [];
-		for (const [unit_type, counts] of pivotMap) {
-			if (tableState.search) {
-				const term = tableState.search.toLowerCase();
-				if (!unit_type.toLowerCase().includes(term)) {
-					continue;
-				}
-			}
-			const total = displayedUnitPlayers.reduce(
-				(sum, p) => sum + (counts[p.playerId] ?? 0),
-				0,
-			);
-			rows.push({ unit_type, counts, total });
-		}
-
-		rows.sort((a, b) => {
-			if (tableState.sortColumn === "unit_type") {
-				const cmp = a.unit_type.localeCompare(b.unit_type);
-				return tableState.sortDirection === "asc" ? cmp : -cmp;
-			} else if (tableState.sortColumn === "total") {
-				const cmp = a.total - b.total;
-				return tableState.sortDirection === "asc" ? cmp : -cmp;
-			} else if (tableState.sortColumn.startsWith("player:")) {
-				const id = Number(tableState.sortColumn.replace("player:", ""));
-				const cmp = (a.counts[id] ?? 0) - (b.counts[id] ?? 0);
-				return tableState.sortDirection === "asc" ? cmp : -cmp;
-			}
-			return a.unit_type.localeCompare(b.unit_type);
-		});
-
-		return rows;
-	});
 </script>
 
 {#if blocks.power.shows}
@@ -1126,134 +996,7 @@
 	</div>
 {/if}
 
-<!-- Units Produced Table -->
-{#if blocks.produced.shows}
-	<h3 data-block={blocks.produced.anchor} class="mb-2 font-bold text-tan">
-		{blocks.produced.title}
-	</h3>
-	<div class={TABLE_FRAME_CLASS}>
-		<TableFilterColumn
-			bind:search={tableState.search}
-			count={`${unitPivotData.length} unit types`}
-			chips={selectedUnitNations.map((n) => nationName(n))}
-		>
-			{#snippet filters()}
-				<NationFilterSelect
-					nations={uniqueUnitNations}
-					bind:value={tableState.filters}
-				/>
-			{/snippet}
-		</TableFilterColumn>
-
-		<!-- Units Pivot Table -->
-		<div class="min-w-0 flex-1 overflow-x-auto">
-			<table class={TABLE_CLASS}>
-				<thead>
-					<tr>
-						<th
-							class="{TABLE_HEADER_TH_CLASS} rounded-l-lg border-l {displayedUnitPlayers.length ===
-							0
-								? 'rounded-r-lg border-r'
-								: ''}"
-							onclick={() => toggleSort(tableState, "unit_type")}
-						>
-							<span class="inline-flex items-center gap-1">
-								Unit
-								{#if tableState.sortColumn === "unit_type"}
-									<span class="text-orange">
-										{tableState.sortDirection === "asc" ? "↑" : "↓"}
-									</span>
-								{/if}
-							</span>
-						</th>
-						{#each displayedUnitPlayers as player (player.playerId)}
-							<th
-								class="{TABLE_HEADER_TH_CLASS} !text-right {displayedUnitPlayers.length ===
-								1
-									? 'rounded-r-lg border-r'
-									: ''}"
-								onclick={() =>
-									toggleSort(tableState, `player:${player.playerId}`)}
-							>
-								<span class="inline-flex items-center justify-end gap-1.5">
-									{#if player.nation}
-										<SpriteIcon
-											category="crests"
-											value={player.nation}
-											size={14}
-											alt={nationName(player.nation)}
-										/>
-									{/if}
-									{player.label}
-									{#if tableState.sortColumn === `player:${player.playerId}`}
-										<span class="text-orange">
-											{tableState.sortDirection === "asc" ? "↑" : "↓"}
-										</span>
-									{/if}
-								</span>
-							</th>
-						{/each}
-						{#if displayedUnitPlayers.length > 1}
-							<th
-								class="{TABLE_HEADER_TH_CLASS} rounded-r-lg border-r !text-right"
-								onclick={() => toggleSort(tableState, "total")}
-							>
-								<span class="inline-flex items-center justify-end gap-1">
-									Total
-									{#if tableState.sortColumn === "total"}
-										<span class="text-orange">
-											{tableState.sortDirection === "asc" ? "↑" : "↓"}
-										</span>
-									{/if}
-								</span>
-							</th>
-						{/if}
-					</tr>
-				</thead>
-				<tbody>
-					{#each unitPivotData as row (row.unit_type)}
-						<tr class="group">
-							<td
-								class="{TABLE_CELL_TD_CLASS} whitespace-nowrap rounded-l-lg {displayedUnitPlayers.length ===
-								0
-									? 'rounded-r-lg'
-									: ''}"
-							>
-								{unitName(row.unit_type)}
-							</td>
-							{#each displayedUnitPlayers as player (player.playerId)}
-								<td
-									class="{TABLE_CELL_TD_CLASS} whitespace-nowrap !text-right {displayedUnitPlayers.length ===
-									1
-										? 'rounded-r-lg'
-										: ''}"
-								>
-									{row.counts[player.playerId] ?? 0}
-								</td>
-							{/each}
-							{#if displayedUnitPlayers.length > 1}
-								<td
-									class="{TABLE_CELL_TD_CLASS} whitespace-nowrap rounded-r-lg !text-right font-bold"
-								>
-									{row.total}
-								</td>
-							{/if}
-						</tr>
-					{:else}
-						<tr>
-							<td
-								colspan={displayedUnitPlayers.length + 2}
-								class="p-8 text-center italic text-tan"
-							>
-								No units match search
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-	</div>
-{:else}
+{#if unitsProduced.length === 0}
 	<p class="p-8 text-center italic text-tan">
 		No unit production data available
 	</p>

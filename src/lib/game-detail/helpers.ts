@@ -1,3 +1,4 @@
+import type { PlayerUnitProduced } from "$lib/types/PlayerUnitProduced";
 import type { LawAdoptionHistory } from "$lib/types/LawAdoptionHistory";
 import type { CityInfo } from "$lib/types/CityInfo";
 import type {
@@ -80,13 +81,7 @@ export type TableState = {
 };
 
 export type TableName =
-	| "events"
-	| "pins"
-	| "cities"
-	| "improvements"
-	| "specialists"
-	| "laws"
-	| "units";
+	"events" | "pins" | "cities" | "improvements" | "specialists" | "laws";
 
 // The display row for the cities table: a CityInfo augmented with the resolved
 // founding nation (see resolveCityRows). founder_nation is derived from the
@@ -454,12 +449,6 @@ export function createDefaultTableStates(): Record<TableName, TableState> {
 			filters: [],
 		},
 		laws: {
-			search: "",
-			sortColumn: "nation",
-			sortDirection: "asc",
-			filters: [],
-		},
-		units: {
 			search: "",
 			sortColumn: "nation",
 			sortDirection: "asc",
@@ -1336,6 +1325,28 @@ export function rulerPortrait(c: CharacterInfo): string | null {
 
 /** One row's subject and how many of it a side has. */
 export type BuildItem = { key: string; count: number };
+
+/**
+ * One kind of the units a player produced, one row per unit type. classifyUnit
+ * is null for a civilian unit.
+ */
+export function producedUnits(
+	unitsProduced: PlayerUnitProduced[],
+	player: DetailPlayer,
+	kind: "combat" | "civilian",
+): BuildItem[] {
+	const counts = new Map<string, number>();
+	for (const u of ownedByPlayer(
+		unitsProduced,
+		player,
+		(x) => x.player_id,
+		(x) => x.nation,
+	)) {
+		if ((classifyUnit(u.unit_type) == null) !== (kind === "civilian")) continue;
+		counts.set(u.unit_type, (counts.get(u.unit_type) ?? 0) + u.count);
+	}
+	return [...counts].map(([key, count]) => ({ key, count }));
+}
 
 /**
  * Shared row order for a set of <BuildComparison> panels: the union of every

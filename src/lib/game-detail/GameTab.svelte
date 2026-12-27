@@ -267,7 +267,6 @@
 		{mercenaryEvents}
 		leadPlayerId={leadId}
 		bind:chartFilter={tabState.chartFilters.military}
-		bind:tableState={tabState.tables.units}
 	/>
 {:else if tab === "cities" && CitiesTab}
 	<CitiesTab

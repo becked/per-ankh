@@ -20,6 +20,7 @@ import {
 	dynastyLeaders,
 	finalYieldRate,
 	ownedByPlayer,
+	producedUnits,
 	type DetailPlayer,
 	type YieldChartType,
 } from "./helpers";
@@ -160,10 +161,6 @@ const MILITARY = {
 		title: "Ending Army",
 		shows: (ctx) => hasMilitaryBuilt(ctx) && (ctx.game.units ?? []).length > 0,
 	},
-	produced: {
-		title: "Units Produced",
-		shows: ({ game }) => game.units_produced.length > 0,
-	},
 } satisfies BlockEntries;
 
 const ECONOMY = {
@@ -208,6 +205,13 @@ const ECONOMY = {
 			),
 	},
 	built: { title: "Built", shows: always },
+	civilian: {
+		title: "Civilian units",
+		shows: ({ game, players }) =>
+			players.some(
+				(p) => producedUnits(game.units_produced, p, "civilian").length > 0,
+			),
+	},
 	improvements: { title: "Every improvement", shows: always },
 } satisfies BlockEntries;
 

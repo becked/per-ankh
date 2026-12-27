@@ -10,6 +10,7 @@ import {
 } from "$lib/utils/formatting";
 import { gameTabLabel, type GameTabId } from "./game-tabs.svelte";
 import {
+	classifyUnit,
 	cityOwner,
 	improvementDisplayName,
 	lawAdoptions,
@@ -81,7 +82,8 @@ export function searchEntries(
 	sections: GameSection[],
 ): SearchEntry[] {
 	const { byTurn } = tabBlocks("techs", game, players);
-	const { produced } = tabBlocks("military", game, players);
+	const { built } = tabBlocks("military", game, players);
+	const { civilian } = tabBlocks("economy", game, players);
 	const cities = game.city_statistics.cities.map((city): SearchEntry => {
 		const owner = players.find(
 			(p) =>
@@ -148,10 +150,19 @@ export function searchEntries(
 			(l) => turnLabel(l.adopted_turn),
 		),
 		...ownedEntries(
-			game.units_produced,
+			game.units_produced.filter((u) => classifyUnit(u.unit_type) !== null),
 			players,
-			produced.title,
-			{ tab: "military", anchor: produced.anchor, view: null },
+			built.title,
+			{ tab: "military", anchor: built.anchor, view: null },
+			(u) => u.unit_type,
+			unitName,
+			(u) => String(u.count),
+		),
+		...ownedEntries(
+			game.units_produced.filter((u) => classifyUnit(u.unit_type) === null),
+			players,
+			civilian.title,
+			{ tab: "economy", anchor: civilian.anchor, view: null },
 			(u) => u.unit_type,
 			unitName,
 			(u) => String(u.count),

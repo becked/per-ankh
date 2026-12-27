@@ -41,6 +41,7 @@
 		formatInteger,
 		nationName,
 		turnLabel,
+		unitName,
 	} from "$lib/utils/formatting";
 	import EventRail, {
 		type RailGroup,
@@ -79,6 +80,7 @@
 		getSpritePath,
 		improvementDisplayName,
 		orderPlayersLeadFirst,
+		producedUnits,
 		projectDisplayName,
 	} from "./helpers";
 
@@ -673,6 +675,29 @@
 		})),
 	);
 
+	// ─── Civilian units ───────────────────────────────────────────────
+	const civilianLedgers = $derived(
+		orderedPlayers.map((player) => ({
+			player,
+			items: producedUnits(unitsProduced, player, "civilian"),
+		})),
+	);
+
+	// Every ledger draws the same rows on the same scale, so nations compare
+	// across the panel.
+	const civilianKeys = $derived(
+		comparisonRowKeys(
+			civilianLedgers.map((l) => l.items),
+			(a, b) => unitName(a).localeCompare(unitName(b)),
+		),
+	);
+	const civilianMax = $derived(
+		Math.max(
+			1,
+			...civilianLedgers.flatMap((l) => l.items.map((it) => it.count)),
+		),
+	);
+
 	// Wonders have their own tab; the Built panels carry only worker economy.
 	const PANEL_LABELS: Record<string, string> = {
 		rural: "Rural",
@@ -962,6 +987,55 @@
 		</div>
 	{/if}
 </section>
+
+{#if blocks.civilian.shows}
+	<section class="mb-6" data-block={blocks.civilian.anchor}>
+		<h2 class="mb-1 text-lg font-bold text-bright">{blocks.civilian.title}</h2>
+		<div
+			class="rounded-lg p-4"
+			style="background-color: rgb(var(--color-surface));"
+		>
+			{#if matchup}
+				<BuildComparison
+					a={civilianLedgers[0].items}
+					b={civilianLedgers[1].items}
+					ca={matchup[0].color}
+					cb={matchup[1].color}
+					keys={civilianKeys}
+					showDiff
+				/>
+			{:else}
+				<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+					{#each civilianLedgers as ledger (ledger.player.playerId)}
+						<div class="flex min-w-0 flex-col gap-1.5">
+							<div class="flex items-center gap-2">
+								{#if ledger.player.nation}
+									<SpriteIcon
+										category="crests"
+										value={ledger.player.nation}
+										size={16}
+										alt={nationName(ledger.player.nation)}
+									/>
+								{/if}
+								<span
+									class="truncate text-xs font-bold"
+									style="color: {ledger.player.color};"
+									>{ledger.player.label}</span
+								>
+							</div>
+							<BuildComparison
+								a={ledger.items}
+								ca={ledger.player.color}
+								keys={civilianKeys}
+								max={civilianMax}
+							/>
+						</div>
+					{/each}
+				</div>
+			{/if}
+		</div>
+	</section>
+{/if}
 
 <section class="mb-6">
 	<h2
