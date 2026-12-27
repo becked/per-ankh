@@ -289,6 +289,39 @@ describe("measure units", () => {
 		);
 	});
 
+	it("names the game that holds the shortest or longest game", () => {
+		for (const source of SOURCES) {
+			for (const measure of ["min_turns", "max_turns"]) {
+				const { sql, columns } = compile(
+					`source=${source.key}&measure=${measure}&dim=map_size`,
+				);
+				const label = `${source.key}.${measure}`;
+				expect(columns.at(-1), label).toMatchObject({
+					key: "value_game_id",
+					role: "key",
+					alias: "value_k0",
+				});
+				// An aggregate, so the id is not a grouping.
+				expect(flat(sql), label).toContain("|| g.game_id), -21) AS value_k0");
+				expect(flat(sql), label).toContain("GROUP BY g.map_size ORDER BY");
+			}
+		}
+	});
+
+	it("names no game on any other measure", () => {
+		for (const source of SOURCES) {
+			for (const { key } of source.measures) {
+				if (key === "min_turns" || key === "max_turns") continue;
+				expect(
+					compile(`source=${source.key}&measure=${key}`).columns.map(
+						(c) => c.key,
+					),
+					`${source.key}.${key}`,
+				).toEqual(["value"]);
+			}
+		}
+	});
+
 	it("picks the surviving upload by a property of the corpus", () => {
 		// Without the ORDER BY the pick would be D1's scan order, and the same
 		// question would answer differently between two runs.

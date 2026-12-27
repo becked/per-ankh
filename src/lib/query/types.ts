@@ -97,8 +97,9 @@ export interface QueryCatalog {
 export interface ResultColumn {
 	key: string;
 	label: string;
-	// `key` columns are an identity dimension's user_id and slug: carried for
-	// the profile link, never rendered as a column of their own.
+	// `key` columns are what a cell links with, never rendered as a column of
+	// their own: an identity dimension's user_id and slug, or the id of the game
+	// that holds a measure's value (`value_game_id`).
 	role: "dimension" | "measure" | "key";
 	type: ValueType | "number";
 }

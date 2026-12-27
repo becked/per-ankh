@@ -13,7 +13,8 @@
 //   * Every selection is an aggregate over a GROUP BY. There is no raw-row
 //     projection in the grammar, so no expressible selection returns the whole
 //     of `game_player_turn` — the widest thing it can ask for is one row per
-//     distinct combination of at most three dimensions.
+//     distinct combination of at most three dimensions. An extremum can also
+//     name the one game that holds it (recordGameIdSql).
 //   * A row cap, bound rather than interpolated, so the result is bounded even
 //     when the grouping isn't.
 //   * The corpus. `is_public = 1` is a visibility rule rather than a question,
@@ -91,6 +92,28 @@ function measureSql(measure: CatalogMeasure, source: QuerySource): string {
 	if (measure.countSql) return measure.countSql;
 	if (measure.agg) return `${measure.agg.fn}(${measure.agg.sql})`;
 	return countSqlFor(measure, source);
+}
+
+// Every `games.game_id` is a nanoid(21) (games.ts).
+const GAME_ID_LENGTH = 21;
+
+/**
+ * The game that holds a MIN or MAX, as an aggregate over the same rows.
+ *
+ * One string per row, compared as text: the value, then the save date, then the
+ * game id. The greatest string is the record's game, so a tie goes to the most
+ * recent save and then to the highest id. The value is offset to ten digits so
+ * that text order is number order, and counted down for a MIN. A null save date
+ * is a space, which sorts below any date.
+ *
+ * An aggregate rather than a bare `g.game_id`: SQLite reads a bare column from
+ * the row holding the MIN or MAX, but does not say which row on a tie. It also
+ * keeps the id out of the GROUP BY, where it would split the groups.
+ */
+function recordGameIdSql(agg: { fn: "MIN" | "MAX"; sql: string }): string {
+	const rank =
+		agg.fn === "MAX" ? `1000000000 + ${agg.sql}` : `1999999999 - ${agg.sql}`;
+	return `substr(MAX((${rank}) || COALESCE(g.save_date, ' ') || g.game_id), -${GAME_ID_LENGTH})`;
 }
 
 /**
@@ -335,6 +358,20 @@ export function compileQuery(
 		type: "number",
 		alias: "value",
 	});
+	if (
+		measure.agg &&
+		(measure.agg.fn === "MIN" || measure.agg.fn === "MAX") &&
+		measure.agg.linksGame
+	) {
+		selectParts.push(`${recordGameIdSql(measure.agg)} AS value_k0`);
+		columns.push({
+			key: "value_game_id",
+			label: `${measure.label} game_id`,
+			role: "key",
+			type: "text",
+			alias: "value_k0",
+		});
+	}
 
 	// `player_summaries` is its own join when it isn't already the source.
 	const joins: string[] = [];

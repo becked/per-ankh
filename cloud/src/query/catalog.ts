@@ -310,7 +310,16 @@ export interface CatalogMeasure {
 	// `needsOneUploadPerMatch` (compile.ts) until it says whether the new
 	// aggregate needs the corpus narrowed, which is the one question an
 	// aggregate cannot be added without answering.
-	agg?: { fn: "AVG" | "SUM" | "MIN" | "MAX"; sql: string };
+	agg?:
+		| { fn: "AVG" | "SUM"; sql: string }
+		| {
+				fn: "MIN" | "MAX";
+				sql: string;
+				// Carry the game that holds the extremum as a `key` column, so the
+				// result can link to it (recordGameIdSql, compile.ts). `sql` has to
+				// be a whole number from 0 to 999,999,999.
+				linksGame?: true;
+		  };
 	countSql?: string;
 }
 
@@ -473,7 +482,7 @@ const GAME_MEASURES: CatalogMeasure[] = [
 		label: "Longest game",
 		reach: "games",
 		unit: "save",
-		agg: { fn: "MAX", sql: "g.total_turns" },
+		agg: { fn: "MAX", sql: "g.total_turns", linksGame: true },
 	},
 	{
 		key: "min_turns",
@@ -483,7 +492,7 @@ const GAME_MEASURES: CatalogMeasure[] = [
 		// different lengths, the match is as long as the longer one, and a
 		// minimum over every upload would read the shorter.
 		unit: "match",
-		agg: { fn: "MIN", sql: "g.total_turns" },
+		agg: { fn: "MIN", sql: "g.total_turns", linksGame: true },
 	},
 ];
 

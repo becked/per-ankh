@@ -38,7 +38,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - It checks the URL strictly. An unknown name, a repeated filter, or two values on an "at least" filter gets a 400 that names the problem. The page shows that message, and the builder keeps working.
 - A row count over 200 is lowered to 200 instead of being refused.
 - It builds one SQL statement. All the SQL text comes from the server's own list of allowed names. A `game_mode` value picks one of three subqueries from that list. Every other value from the user is passed as a bound `?`, so user input never becomes SQL.
-- Every query is a grouped total with a row limit. It can't return raw rows.
+- Every query is a grouped total with a row limit. It can't return raw rows. For "Shortest game" and "Longest game", each row also carries the id of the one game that holds its record.
 - Only public games are included, and challenge runs are left out.
 - A match uploaded by both players is counted once. Averages, sums and "Shortest game" read only one upload per match.
 - Grouping by Player leaves out seats that don't belong to any account.
@@ -49,6 +49,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 
 - Each group gets one row, and the measure is the last column.
 - Values show their game names and icons. Player names link to the player's profile and show their avatar.
+- For "Shortest game" and "Longest game", the number links to the game that holds the record for that row. When several games tie, it links to the one with the latest save date.
 - A value the save doesn't record appears as "Not recorded". That row is kept, not dropped.
 
 ### Limits
