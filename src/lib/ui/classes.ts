@@ -79,16 +79,16 @@ export const PROFILE_PANEL_HEADING_CLASS =
 	"mb-3 text-sm font-bold uppercase tracking-wide text-tan";
 
 // A sunken tray floating over the surface below it. The caller sets the gap
-// between its items. TAB_BAR_CLASS is this tray under a Tabs.List, and
+// between its items. TAB_BAR_CLASS is this tray under a Tabs.List. Game
+// detail's analysis view puts its Find row and its tabs in one, and
 // GameHeader's challenge-link and reparse notices sit in it at gap-3.
 export const SUNKEN_TRAY_CLASS =
 	"mb-4 flex w-fit flex-wrap items-center rounded-lg border border-surface bg-surface-sunken p-2 shadow-lg";
 
-// The chip bar a Tabs.List sits in. Game detail's analysis tabs, StatsView's
-// categories, the profile's tabs, the tournament stats tabs, the round bar
-// over a tournament's bracket views on a phone (RoundPager), and /account and
-// /admin, which centre it with mx-auto. The route skeletons draw the same bar
-// while those pages load.
+// The chip bar a Tabs.List sits in. StatsView's categories, the profile's
+// tabs, the tournament stats tabs, the round bar over a tournament's bracket
+// views on a phone (RoundPager), and /account and /admin, which centre it with
+// mx-auto. The route skeletons draw the same bar while those pages load.
 //
 // On a phone the bar is one row that scrolls sideways rather than wrapping
 // to four rows above the content. Its chips don't shrink, which is why

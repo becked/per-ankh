@@ -14,6 +14,7 @@
 	import type {
 		CharacterInfo,
 		CharacterTraitInfo,
+		FullGameData,
 		PlayerGoalInfo,
 	} from "$lib/parser/types";
 	import {
@@ -25,15 +26,18 @@
 		createLegitimacyChartOption,
 		createYieldChartOption,
 		dynastyLeaders,
+		finalYieldRate,
 		findByPlayer,
 		ownedByPlayer,
 		storyEventsFor,
 	} from "./helpers";
 	import type { DetailPlayer } from "./helpers";
 	import SpriteIcon from "./SpriteIcon.svelte";
+	import { tabBlocks } from "./tab-blocks";
 	import { formatEnum } from "$lib/utils/formatting";
 
 	let {
+		game,
 		players,
 		allYields,
 		playerHistory,
@@ -45,6 +49,7 @@
 		ordersChartFilter = $bindable<Record<string, boolean>>({}),
 		legitimacyChartFilter = $bindable<Record<string, boolean>>({}),
 	}: {
+		game: FullGameData;
 		players: DetailPlayer[];
 		allYields: YieldHistory[];
 		playerHistory: PlayerHistory[];
@@ -57,6 +62,8 @@
 		legitimacyChartFilter?: Record<string, boolean>;
 	} = $props();
 
+	const blocks = $derived(tabBlocks("orders", game, players));
+
 	// ─── Charts ───────────────────────────────────────────────────────
 	// Both plots exist elsewhere on the page — orders/turn in Yields, legitimacy
 	// in Leaders — and are built here from the same helpers, so they read as one
@@ -65,13 +72,18 @@
 		createYieldChartOption(
 			allYields,
 			"YIELD_ORDERS",
-			"Orders",
+			blocks.orders.title,
 			"Orders",
 			ordersChartFilter,
 		),
 	);
 	const legitimacyChart = $derived(
-		createLegitimacyChartOption(playerHistory, players, legitimacyChartFilter),
+		createLegitimacyChartOption(
+			playerHistory,
+			players,
+			blocks.legitimacy.title,
+			legitimacyChartFilter,
+		),
 	);
 
 	// ─── Footnotes ────────────────────────────────────────────────────
@@ -109,15 +121,7 @@
 				.reverse()
 				.find((d) => d.legitimacy != null)?.legitimacy;
 			const finalLegitimacy = p.legitimacy ?? lastLegit ?? null;
-			const ordersRows =
-				findByPlayer(
-					ordersYields,
-					p,
-					(y) => y.player_id,
-					(y) => y.nation,
-				)?.data ?? [];
-			const finalOrdersRate =
-				[...ordersRows].reverse().find((d) => d.rate != null)?.rate ?? null;
+			const finalOrdersRate = finalYieldRate(ordersYields, p, "YIELD_ORDERS");
 			const leaders = dynastyLeaders(characters, p.playerId);
 			const rulerId = p.leader_character_xml_id;
 			const ruler =
@@ -262,26 +266,32 @@
 	<!-- The chart grid has no row gap of its own. It relies on each chart's
 	     bottom margin, which here sits inside the panel, so gap-y-4 keeps the
 	     panels apart when they stack. -->
-	{#if ordersChart || legitimacyChart}
+	{#if blocks.orders.shows || blocks.legitimacy.shows}
 		<div class="{CHART_GRID_CLASS} gap-y-4">
-			{#if ordersChart}
+			{#if blocks.orders.shows && ordersChart}
 				<div
+					data-block={blocks.orders.anchor}
 					class="rounded-lg p-4"
 					style="background-color: rgb(var(--color-surface));"
 				>
-					<ChartContainer option={ordersChart} height="400px" title="Orders" />
+					<ChartContainer
+						option={ordersChart}
+						height="400px"
+						title={blocks.orders.title}
+					/>
 				</div>
 			{/if}
 
-			{#if legitimacyChart}
+			{#if blocks.legitimacy.shows && legitimacyChart}
 				<div
+					data-block={blocks.legitimacy.anchor}
 					class="rounded-lg p-4"
 					style="background-color: rgb(var(--color-surface));"
 				>
 					<ChartContainer
 						option={legitimacyChart}
 						height="400px"
-						title="Legitimacy"
+						title={blocks.legitimacy.title}
 					/>
 				</div>
 			{/if}

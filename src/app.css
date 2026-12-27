@@ -466,6 +466,16 @@ body {
 }
 
 /*
+ * A titled chart or table of a game's analysis (src/lib/game-detail), which a
+ * jump scrolls to and focuses. `:where` so a tab with a sticky toolbar can set
+ * a larger scroll margin with a utility class.
+ */
+:where([data-block]) {
+	scroll-margin-top: 1rem;
+	outline: none;
+}
+
+/*
  * Printing an article from its editor (issue #447): the editor's Print, or the
  * browser's own print while the editor is open. Scoped to a page that holds a
  * .article-print element, so every other page prints as it did.

@@ -13,9 +13,11 @@
 	import {
 		GAME_TABS,
 		GameTabState,
+		blockAnchor,
 		resolveTabId,
 		setGameTabState,
 		type GameTabId,
+		type TabOpening,
 	} from "$lib/game-detail/game-tabs.svelte";
 	import {
 		classifyUnit,
@@ -268,12 +270,10 @@
 	// The lightbox's tab stays set while the lightbox animates closed, and
 	// clears once it has.
 	let lightboxTab = $state<GameTabId | null>(null);
-	// The yield a yield strip slot named, for every one of the nine; null for
-	// every other way in — a menu icon, a panel, a hash. Only the Yields tab
-	// reads it, landing on that yield's chart rather than at the top of its
-	// stack, so the four slots whose tab is Techs, Laws, Military or Orders
-	// set a yield their tab ignores.
-	let lightboxYield = $state<string | null>(null);
+	// The yield chart a yield strip slot opened the Yields tab at, rather than
+	// at the top of its stack. Null for every other way in, such as a menu icon,
+	// a hash, or a slot whose tab is not Yields.
+	let lightboxOpening = $state.raw<TabOpening | null>(null);
 	let lightboxOpen = $state(false);
 	let lightboxDialog = $state<HTMLDialogElement | null>(null);
 	const lightboxLabel = $derived(
@@ -285,7 +285,10 @@
 		const tab = GAME_TABS.find((t) => t.id === resolveTabId(id));
 		if (!tab) return;
 		lightboxTab = tab.id;
-		lightboxYield = openAtYield;
+		lightboxOpening =
+			openAtYield !== null && tab.id === "economics"
+				? { anchor: blockAnchor(tab.id, openAtYield), focus: false }
+				: null;
 		lightboxOpen = true;
 	}
 
@@ -476,7 +479,7 @@
 					<BitsConfig defaultPortalTo={lightboxDialog}>
 						<!-- The whole game, as the analyst view renders it: never the
 						     chrome's player or turn (#269). -->
-						<GameTab {game} tab={lightboxTab} openAtYield={lightboxYield} />
+						<GameTab {game} tab={lightboxTab} openAt={lightboxOpening} />
 					</BitsConfig>
 				{/if}
 			</div>

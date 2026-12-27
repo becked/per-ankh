@@ -10,7 +10,7 @@
 	// played on. Below them, the Players table carries the PER-PLAYER
 	// parameters, which the game's game-menu hover collapses to the active
 	// player's because it is a HUD and we have a roster.
-	import type { CharacterInfo } from "$lib/parser/types";
+	import type { CharacterInfo, FullGameData } from "$lib/parser/types";
 	import type { GameDetails } from "$lib/types/GameDetails";
 	import type { DetailPlayer } from "./helpers";
 	import { dynastyLeaders } from "./helpers";
@@ -25,16 +25,19 @@
 		setupValueName,
 	} from "$lib/map-settings";
 	import { gameSetupSections } from "./setup-sections";
+	import { tabBlocks } from "./tab-blocks";
 	import Panel from "$lib/ui/Panel.svelte";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import SpriteIcon from "./SpriteIcon.svelte";
 
 	let {
+		game,
 		gameDetails,
 		players,
 		characters,
 		gameVersion,
 	}: {
+		game: FullGameData;
 		gameDetails: GameDetails;
 		players: DetailPlayer[];
 		// The roster of characters, which is where the archetype the game
@@ -46,6 +49,7 @@
 		gameVersion: string | null;
 	} = $props();
 
+	const blocks = $derived(tabBlocks("settings", game, players));
 	const sections = $derived(gameSetupSections(gameDetails));
 
 	// The strip's own rows. Scenario comes from the setup bag — no corpus save
@@ -180,131 +184,141 @@
 {#if sections.length > 0}
 	<div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
 		{#each sections as section (section.key)}
-			<Panel title={section.label}>
-				<PanelInset>
-					<dl class="flex flex-col gap-1">
-						{#each section.rows as row (row.key)}
-							{#if row.kind === "parameter"}
-								<div
-									class="flex items-baseline justify-between gap-3 text-sm {row.indent
-										? 'pl-3'
-										: ''}"
-								>
-									<dt class="text-gray-400">{row.label}</dt>
-									<dd class="text-right text-bright">{row.value}</dd>
-								</div>
-							{:else}
-								<div class="text-sm">
-									<dt class="font-bold text-bright">{row.label}</dt>
-									{#if row.help}
-										<dd class="text-xs text-gray-400">{row.help}</dd>
-									{/if}
-								</div>
-							{/if}
-						{/each}
-					</dl>
-				</PanelInset>
-			</Panel>
+			{@const block = blocks[section.key]}
+			<div data-block={block.anchor} class="flex flex-col">
+				<Panel title={block.title} class="flex-1">
+					<PanelInset>
+						<dl class="flex flex-col gap-1">
+							{#each section.rows as row (row.key)}
+								{#if row.kind === "parameter"}
+									<div
+										class="flex items-baseline justify-between gap-3 text-sm {row.indent
+											? 'pl-3'
+											: ''}"
+									>
+										<dt class="text-gray-400">{row.label}</dt>
+										<dd class="text-right text-bright">{row.value}</dd>
+									</div>
+								{:else}
+									<div class="text-sm">
+										<dt class="font-bold text-bright">{row.label}</dt>
+										{#if row.help}
+											<dd class="text-xs text-gray-400">{row.help}</dd>
+										{/if}
+									</div>
+								{/if}
+							{/each}
+						</dl>
+					</PanelInset>
+				</Panel>
+			</div>
 		{/each}
 	</div>
 {/if}
 
-<Panel title="Players">
-	<PanelInset class="overflow-x-auto">
-		<table class="w-full">
-			<thead>
-				<tr class="text-left text-xs font-bold text-gray-400">
-					<th class="border-b-2 border-surface p-3">Player</th>
-					<th class="border-b-2 border-surface p-3">Nation</th>
-					<th class="border-b-2 border-surface p-3">Type</th>
-					<th class="border-b-2 border-surface p-3">Prosperity</th>
-					{#if anyPlayersColumn}
-						<th class="border-b-2 border-surface p-3">Development</th>
-						<th class="border-b-2 border-surface p-3">Leader Archetype</th>
-						<th class="border-b-2 border-surface p-3">Dynasty</th>
-					{/if}
-					<th class="border-b-2 border-surface p-3">Legitimacy</th>
-					<th class="border-b-2 border-surface p-3">State Religion</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each players as player (player.playerId)}
-					<tr class="transition-colors duration-200 hover:bg-brown/20">
-						<!-- Old World leaves @Name empty on every seat of a
+<div data-block={blocks.players.anchor}>
+	<Panel title={blocks.players.title}>
+		<PanelInset class="overflow-x-auto">
+			<table class="w-full">
+				<thead>
+					<tr class="text-left text-xs font-bold text-gray-400">
+						<th class="border-b-2 border-surface p-3">Player</th>
+						<th class="border-b-2 border-surface p-3">Nation</th>
+						<th class="border-b-2 border-surface p-3">Type</th>
+						<th class="border-b-2 border-surface p-3">Prosperity</th>
+						{#if anyPlayersColumn}
+							<th class="border-b-2 border-surface p-3">Development</th>
+							<th class="border-b-2 border-surface p-3">Leader Archetype</th>
+							<th class="border-b-2 border-surface p-3">Dynasty</th>
+						{/if}
+						<th class="border-b-2 border-surface p-3">Legitimacy</th>
+						<th class="border-b-2 border-surface p-3">State Religion</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each players as player (player.playerId)}
+						<tr class="transition-colors duration-200 hover:bg-brown/20">
+							<!-- Old World leaves @Name empty on every seat of a
 						     single-player save, and on a hotseat game's AI seats —
 						     29 of the 48 corpus player rows, 26 of 26 single-player
 						     and 3 of 6 hotseat — so the resolved label, which is
 						     already on the row, is what names those. -->
-						<td class="border-b border-surface p-3 text-left text-tan"
-							>{player.player_name || player.label}</td
-						>
-						<td class="border-b border-surface p-3 text-left text-tan">
-							<span class="flex items-center gap-2">
-								{#if player.nation}
-									<SpriteIcon
-										category="crests"
-										value={player.nation}
-										size={16}
-										alt={nationName(player.nation)}
-									/>
-								{/if}
-								{nationName(player.nation)}
-								{#if divergence(setupNation(player), player.nation)}
-									<span class="text-gray-400"
-										>({nationName(setupNation(player))})</span
-									>
-								{/if}
-							</span>
-						</td>
-						<td class="border-b border-surface p-3 text-left text-tan"
-							>{player.is_human ? "Human" : "AI"}</td
-						>
-						<td class="border-b border-surface p-3 text-left text-tan"
-							>{player.difficulty ? prosperityName(player.difficulty) : "—"}</td
-						>
-						{#if anyPlayersColumn}
-							{@const archetype = archetypeCell(player)}
 							<td class="border-b border-surface p-3 text-left text-tan"
-								>{player.development
-									? setupValueName(player.development, "DEVELOPMENT_")
-									: "—"}</td
+								>{player.player_name || player.label}</td
 							>
 							<td class="border-b border-surface p-3 text-left text-tan">
-								{archetype.value}
-								{#if archetype.pick}
-									<span class="text-gray-400">({archetype.pick})</span>
-								{/if}
+								<span class="flex items-center gap-2">
+									{#if player.nation}
+										<SpriteIcon
+											category="crests"
+											value={player.nation}
+											size={16}
+											alt={nationName(player.nation)}
+										/>
+									{/if}
+									{nationName(player.nation)}
+									{#if divergence(setupNation(player), player.nation)}
+										<span class="text-gray-400"
+											>({nationName(setupNation(player))})</span
+										>
+									{/if}
+								</span>
 							</td>
+							<td class="border-b border-surface p-3 text-left text-tan"
+								>{player.is_human ? "Human" : "AI"}</td
+							>
+							<td class="border-b border-surface p-3 text-left text-tan"
+								>{player.difficulty
+									? prosperityName(player.difficulty)
+									: "—"}</td
+							>
+							{#if anyPlayersColumn}
+								{@const archetype = archetypeCell(player)}
+								<td class="border-b border-surface p-3 text-left text-tan"
+									>{player.development
+										? setupValueName(player.development, "DEVELOPMENT_")
+										: "—"}</td
+								>
+								<td class="border-b border-surface p-3 text-left text-tan">
+									{archetype.value}
+									{#if archetype.pick}
+										<span class="text-gray-400">({archetype.pick})</span>
+									{/if}
+								</td>
+								<td class="border-b border-surface p-3 text-left text-tan">
+									{player.dynasty
+										? setupValueName(player.dynasty, "DYNASTY_")
+										: "—"}
+									{#if dynastyWasPicked(player)}
+										<span class="text-gray-400"
+											>({setupValueName(
+												setupDynasty(player),
+												"DYNASTY_",
+											)})</span
+										>
+									{/if}
+								</td>
+							{/if}
+							<td class="border-b border-surface p-3 text-left text-tan"
+								>{player.legitimacy ?? "—"}</td
+							>
 							<td class="border-b border-surface p-3 text-left text-tan">
-								{player.dynasty
-									? setupValueName(player.dynasty, "DYNASTY_")
-									: "—"}
-								{#if dynastyWasPicked(player)}
-									<span class="text-gray-400"
-										>({setupValueName(setupDynasty(player), "DYNASTY_")})</span
-									>
-								{/if}
+								<span class="flex items-center gap-2">
+									{#if player.state_religion}
+										<SpriteIcon
+											category="religions"
+											value={player.state_religion}
+											size={16}
+											alt={religionName(player.state_religion)}
+										/>
+									{/if}
+									{religionName(player.state_religion)}
+								</span>
 							</td>
-						{/if}
-						<td class="border-b border-surface p-3 text-left text-tan"
-							>{player.legitimacy ?? "—"}</td
-						>
-						<td class="border-b border-surface p-3 text-left text-tan">
-							<span class="flex items-center gap-2">
-								{#if player.state_religion}
-									<SpriteIcon
-										category="religions"
-										value={player.state_religion}
-										size={16}
-										alt={religionName(player.state_religion)}
-									/>
-								{/if}
-								{religionName(player.state_religion)}
-							</span>
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</PanelInset>
-</Panel>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</PanelInset>
+	</Panel>
+</div>

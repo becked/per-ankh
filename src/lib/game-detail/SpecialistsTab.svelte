@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { ImprovementData } from "$lib/types/ImprovementData";
+	import type { FullGameData } from "$lib/parser/types";
 	import type { ChartOption } from "$lib/echarts";
 	import {
 		formatFraction,
@@ -39,9 +40,12 @@
 		levelBreakdownForPlayer,
 	} from "./specialists";
 	import BuildComparison from "./BuildComparison.svelte";
+	import { tableAnchor } from "./game-tabs.svelte";
+	import { tabBlocks } from "./tab-blocks";
 	import { specialistSortKey } from "./science-techs";
 
 	let {
+		game,
 		players,
 		improvementData,
 		leadPlayerId = null,
@@ -52,12 +56,15 @@
 			filters: [],
 		}),
 	}: {
+		game: FullGameData;
 		players: DetailPlayer[];
 		improvementData: ImprovementData;
 		// The seat to lead with — resolved by `leadPlayerId` (helpers.ts).
 		leadPlayerId?: number | null;
 		tableState?: TableState;
 	} = $props();
+
+	const blocks = $derived(tabBlocks("specialists", game, players));
 
 	// Table-only options (not persisted across tab switches): urban/rural filter
 	// and whether urban classes expand into their three tiers.
@@ -210,7 +217,7 @@
 		);
 		return {
 			...CHART_THEME,
-			title: { ...CHART_THEME.title, text: "Specialists by level" },
+			title: { ...CHART_THEME.title, text: blocks.byLevel.title },
 			legend: { show: true, bottom: 0, textStyle: { color: "#FFFFFF" } },
 			tooltip: { ...CHART_THEME.tooltip, axisPointer: { type: "shadow" } },
 			grid: { left: 16, right: 16, top: 56, bottom: 48, containLabel: true },
@@ -244,7 +251,7 @@
 
 	const coverageOption: ChartOption = $derived.by(() => ({
 		...CHART_THEME,
-		title: { ...CHART_THEME.title, text: "Slots filled" },
+		title: { ...CHART_THEME.title, text: blocks.slots.title },
 		legend: { show: true, bottom: 0, textStyle: { color: "#FFFFFF" } },
 		tooltip: {
 			...CHART_THEME.tooltip,
@@ -340,6 +347,8 @@
 {#if placedCount === 0}
 	<p class="p-8 text-center italic text-tan">No specialists found</p>
 {:else}
+	<!-- The nation filter in the table below also narrows these panels, so they
+	     follow it and not only their blocks' own rules. -->
 	<!-- Per-player headline metrics: breadth, slots filled per kind, depth. -->
 	{#if displayedPlayers.length > 0}
 		<div class="mb-4 flex flex-wrap gap-3">
@@ -397,22 +406,31 @@
 		</div>
 
 		<div class="mb-6 grid gap-4 rounded-lg bg-surface p-4 lg:grid-cols-2">
-			<ChartContainer
-				option={levelStackOption}
-				height="320px"
-				title="Specialists by level"
-			/>
-			<ChartContainer
-				option={coverageOption}
-				height="320px"
-				title="Slots filled"
-			/>
+			<div data-block={blocks.byLevel.anchor}>
+				<ChartContainer
+					option={levelStackOption}
+					height="320px"
+					title={blocks.byLevel.title}
+				/>
+			</div>
+			<div data-block={blocks.slots.anchor}>
+				<ChartContainer
+					option={coverageOption}
+					height="320px"
+					title={blocks.slots.title}
+				/>
+			</div>
 		</div>
 	{/if}
 
 	{#if matchup && comparisonPanels.length > 0}
-		<div class="mb-6 rounded-lg bg-surface p-4">
-			<h3 class="mb-3 text-base font-bold text-tan">Side by side</h3>
+		<div
+			data-block={blocks.sideBySide.anchor}
+			class="mb-6 rounded-lg bg-surface p-4"
+		>
+			<h3 class="mb-3 text-base font-bold text-tan">
+				{blocks.sideBySide.title}
+			</h3>
 			<div class="grid gap-3 lg:grid-cols-2">
 				{#each comparisonPanels as panel (panel.label)}
 					<BuildComparison
@@ -431,7 +449,7 @@
 		</div>
 	{/if}
 
-	<div class={TABLE_FRAME_CLASS}>
+	<div class={TABLE_FRAME_CLASS} data-block={tableAnchor("specialists")}>
 		<TableFilterColumn
 			bind:search={tableState.search}
 			count={`${pivotData.length} ${breakOutByLevel ? "specialists" : "classes"}`}

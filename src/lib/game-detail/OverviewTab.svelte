@@ -25,6 +25,8 @@
 		UNIT_CLASS_COLORS,
 		improvementDisplayName,
 	} from "./helpers";
+	import { blockAnchor } from "./game-tabs.svelte";
+	import { OVERVIEW } from "./overview-blocks";
 	import SpriteIcon from "./SpriteIcon.svelte";
 
 	let {
@@ -374,10 +376,11 @@
 
 <!-- Nation cards -->
 <div
+	data-block={blockAnchor("overview", "nations")}
 	class="mb-4 rounded-lg p-4"
 	style="background-color: rgb(var(--color-surface));"
 >
-	<h3 class="mb-3 text-base font-bold text-tan">Nations</h3>
+	<h3 class="mb-3 text-base font-bold text-tan">{OVERVIEW.nations.title}</h3>
 	<div class="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
 		{#each playerOverviews as player (player.playerId)}
 			{@const borderColor = player.color}
@@ -506,10 +509,11 @@
 
 <!-- Key Metrics -->
 <div
+	data-block={blockAnchor("overview", "metrics")}
 	class="rounded-lg p-4"
 	style="background-color: rgb(var(--color-surface));"
 >
-	<h3 class="mb-3 text-base font-bold text-tan">Key Metrics</h3>
+	<h3 class="mb-3 text-base font-bold text-tan">{OVERVIEW.metrics.title}</h3>
 	{#snippet metricPanel(metric: MetricBar)}
 		<div
 			class="rounded-lg p-3"

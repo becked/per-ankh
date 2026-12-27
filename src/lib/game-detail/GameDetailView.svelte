@@ -1,10 +1,11 @@
 <script lang="ts">
-	// A game's analysis view: the summary row, then the tabs.
+	// A game's analysis view: the summary row, then the tabs, led by the
+	// Find row.
 	//
 	// On a phone (#454) the tab bar gives way to a recap and a list: the
 	// summary row, the momentum chart of a two-human game with its written
-	// summary, then one row per tab. A row opens its tab full screen, as a
-	// shallow-routed history entry, so the browser's Back closes it.
+	// summary, then the Find row and one row per tab. A tab's row opens it full
+	// screen, as a shallow-routed history entry, so the browser's Back closes it.
 	import { untrack } from "svelte";
 	import { Dialog, Tabs } from "bits-ui";
 	import { pushState, replaceState } from "$app/navigation";
@@ -15,6 +16,7 @@
 	import { mapScriptLabel } from "$lib/map-settings";
 	import { winningSeats } from "$lib/winning-team";
 	import SpriteIcon from "./SpriteIcon.svelte";
+	import GameFind from "./GameFind.svelte";
 	import GameMomentum from "./GameMomentum.svelte";
 	import GameTab from "./GameTab.svelte";
 	import { gameSeatIds, resolveGamePlayers } from "./helpers";
@@ -23,11 +25,14 @@
 		GameTabState,
 		resolveTabId,
 		setGameTabState,
+		type FindTarget,
 		type GameTabId,
+		type TabOpening,
 	} from "./game-tabs.svelte";
 	import {
 		SAFE_AREA_PADDING_CLASS,
-		TAB_BAR_CLASS,
+		SUNKEN_TRAY_CLASS,
+		TAB_CHIP_CLASS,
 		TAB_TRIGGER_CLASS,
 	} from "$lib/ui/classes";
 
@@ -37,7 +42,7 @@
 	const gameDetails = $derived(game.game_details);
 
 	// ─── Persistent UI state ──────────────────────────────────────────
-	setGameTabState(new GameTabState(() => game));
+	const tabState = setGameTabState(new GameTabState(() => game));
 
 	let activeTab = $state<string>("overview");
 
@@ -83,6 +88,7 @@
 	const openTab = $derived(GAME_TABS.find((t) => t.id === openTabId) ?? null);
 
 	function openPhoneTab(id: GameTabId): void {
+		opening = null;
 		activeTab = id;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the page's own path, already resolved; only the hash changes
 		pushState(`${page.url.pathname}${page.url.search}#${id}`, {
@@ -98,6 +104,22 @@
 		linkedTab = null;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the page's own path, already resolved; only the hash is dropped
 		replaceState(`${page.url.pathname}${page.url.search}`, {});
+	}
+
+	// A row of the phone's list, the Find row included.
+	const PHONE_ROW_CLASS =
+		"flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-bold text-tan transition-colors hover:bg-surface-hover";
+
+	// ─── Find in this game ────────────────────────────────────────────
+	// Where the last Find result opened its tab. A tab opened any other way
+	// clears it, so coming back to the tab doesn't scroll again.
+	let opening = $state.raw<TabOpening | null>(null);
+
+	function openResult({ tab, anchor, view }: FindTarget): void {
+		Object.assign(tabState.views, view);
+		if (phone) openPhoneTab(tab);
+		else activeTab = tab;
+		opening = { anchor, focus: true };
 	}
 
 	// The recap's momentum chart leads with the seat the tabs lead with.
@@ -161,8 +183,9 @@
 </script>
 
 <!-- GameSkeleton (src/routes/games/[id]/GameSkeleton.svelte) draws the summary
-     row, the tab bar and the tab pane's height while a navigation to a game's
-     analysis view is pending. Update it when their layout changes. -->
+     row, the tab bar with its Find row and the tab pane's height while a
+     navigation to a game's analysis view is pending. Update it when their
+     layout changes. -->
 
 <!-- Summary Section -->
 <div
@@ -288,10 +311,11 @@
 		class="divide-y divide-black overflow-hidden rounded-lg bg-surface"
 		aria-label="Analysis"
 	>
+		<GameFind {game} {players} onPick={openResult} class={PHONE_ROW_CLASS} />
 		{#each GAME_TABS as tab (tab.id)}
 			<button
 				type="button"
-				class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-bold text-tan transition-colors hover:bg-surface-hover"
+				class={PHONE_ROW_CLASS}
 				onclick={() => openPhoneTab(tab.id)}
 			>
 				<span class="flex w-5 flex-none justify-center">
@@ -335,7 +359,7 @@
 						</Dialog.Title>
 					</header>
 					<div class="tab-pane min-h-0 flex-1 overflow-y-auto p-4 @container">
-						<GameTab {game} tab={openTab.id} />
+						<GameTab {game} tab={openTab.id} openAt={opening} />
 					</div>
 				{/if}
 			</Dialog.Content>
@@ -343,22 +367,37 @@
 	</Dialog.Root>
 {:else}
 	<!-- Tabs -->
-	<Tabs.Root bind:value={activeTab}>
+	<Tabs.Root bind:value={activeTab} onValueChange={() => (opening = null)}>
 		<!-- Tab Navigation -->
-		<Tabs.List class={TAB_BAR_CLASS}>
-			{#each GAME_TABS as tab (tab.id)}
-				<Tabs.Trigger value={tab.id} class={TAB_TRIGGER_CLASS}
-					>{tab.label}</Tabs.Trigger
-				>
-			{/each}
-		</Tabs.List>
+		<div class={SUNKEN_TRAY_CLASS}>
+			<!-- One column in the tray, so the Find row is as wide as the tabs. -->
+			<div class="flex flex-col gap-1">
+				<GameFind
+					{game}
+					{players}
+					onPick={openResult}
+					class="flex items-center gap-2 bg-surface text-left transition-colors hover:bg-surface-hover {TAB_CHIP_CLASS}"
+				/>
+				<Tabs.List class="flex flex-wrap gap-1">
+					{#each GAME_TABS as tab (tab.id)}
+						<Tabs.Trigger value={tab.id} class={TAB_TRIGGER_CLASS}
+							>{tab.label}</Tabs.Trigger
+						>
+					{/each}
+				</Tabs.List>
+			</div>
+		</div>
 
 		{#each GAME_TABS as tab (tab.id)}
 			<!-- A size container, so a tab's grid adds columns from the width it
 		     actually has (`@wide:`): only the full track of a wide display
 		     gives it that much. -->
 			<Tabs.Content value={tab.id} class="tab-pane min-h-[400px] @container">
-				<GameTab {game} tab={tab.id} />
+				<GameTab
+					{game}
+					tab={tab.id}
+					openAt={tab.id === activeTab ? opening : null}
+				/>
 			</Tabs.Content>
 		{/each}
 	</Tabs.Root>

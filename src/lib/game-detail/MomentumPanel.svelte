@@ -28,6 +28,7 @@
 	} from "$lib/generated/yield-colors";
 	import { WONDER_CULTURE_PREREQ } from "$lib/generated/wonders";
 	import Chart from "$lib/Chart.svelte";
+	import { MOMENTUM_TITLE } from "./duel-momentum";
 	import { ECO5, type MomentumCurve, type MomentumPoint } from "./momentum";
 	import {
 		DIM_NAMES,
@@ -187,7 +188,7 @@
 	// with the area anchored at 50), so no visualMap is needed.
 	const chartOption = $derived<ChartOption>({
 		...CHART_THEME,
-		title: { ...CHART_THEME.title, text: "Momentum" },
+		title: { ...CHART_THEME.title, text: MOMENTUM_TITLE },
 		tooltip: { show: false },
 		grid: { left: 44, right: 16, top: 44, bottom: 32 },
 		xAxis: {
@@ -676,7 +677,7 @@
 			>
 				{#if side === "about"}
 					<h3 class="mb-3 text-center text-xl font-bold text-white">
-						Momentum
+						{MOMENTUM_TITLE}
 					</h3>
 					<div class="grid gap-x-6 gap-y-3 md:grid-cols-2">
 						<section>

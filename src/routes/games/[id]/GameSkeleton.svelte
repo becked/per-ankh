@@ -52,9 +52,9 @@
 					<div class="mb-4 h-80 rounded-lg bg-surface"></div>
 				{/each}
 			{:else}
-				<!-- The analyst view: GameDetailView's summary row, then its tab
-				     bar and the tab pane's minimum height, or on a phone the list
-				     of tabs. -->
+				<!-- The analyst view: GameDetailView's summary row, then its tab bar
+				     led by the Find row and the tab pane's minimum height, or on a
+				     phone the Find row and the list of tabs. -->
 				<div class="mb-6 rounded-lg bg-surface p-4">
 					<div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
 						{#each Array.from({ length: 5 }, (_, i) => i) as i (i)}
@@ -66,12 +66,12 @@
 					<div
 						class="divide-y divide-black overflow-hidden rounded-lg bg-surface"
 					>
-						{#each Array.from({ length: 14 }, (_, i) => i) as i (i)}
+						{#each Array.from({ length: 15 }, (_, i) => i) as i (i)}
 							<div class="h-11"></div>
 						{/each}
 					</div>
 				{:else}
-					<TabBarSkeleton />
+					<TabBarSkeleton leadingRow />
 					<div class="h-[400px] rounded-lg bg-surface"></div>
 				{/if}
 			{/if}
