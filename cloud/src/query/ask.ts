@@ -79,8 +79,8 @@ export const REASONING_EFFORTS: readonly ReasoningEffort[] = [
 	"max",
 ];
 
-// THE SHIPPED MODEL AND EFFORT, picked by `npm run eval:ask`. Reasoning costs
-// more and did not raise the pass rate.
+// THE SHIPPED MODEL AND EFFORT, picked by `npm run eval:ask`. No reasoning keeps
+// cost and latency down.
 //
 // Typed `string` rather than as one of ASK_MODELS' literals, so the AI binding
 // takes its unknown-model overload. The installed workers-types knows the Pro
@@ -90,10 +90,9 @@ export const ASK_MODEL: string = ASK_MODELS[SHIPPED_MODEL];
 export const ASK_PRICES: AiPrices = ASK_MODEL_PRICES[SHIPPED_MODEL];
 export const ASK_REASONING_EFFORT: ReasoningEffort = "none";
 
-// THE SHIPPED TEMPERATURE. At 0 a repeated question gets the same selection
-// more often than at the model's default, though not always. The answer cache
-// (ask-cache.ts) relies on that: a stored answer is the one a fresh call would
-// most likely give.
+// THE SHIPPED TEMPERATURE. 0 makes a repeated question tend to get the same
+// selection, though not always. The answer cache (ask-cache.ts) relies on that:
+// a stored answer is the one a fresh call would most likely give.
 export const ASK_TEMPERATURE = 0;
 
 // The cap on one call's output, reasoning included. It bounds what one call
@@ -303,7 +302,7 @@ export const ASK_SYSTEM_PROMPT = [
 	"- A filter whose values come from a list takes IDs from that list, written exactly as the list writes them. Match the words in the question to the display name after the `=`.",
 	"- A `player` filter takes a player's name as the question writes it. A `tournament` filter takes a tournament's name as the question writes it. The server looks the names up. Never invent an ID for either.",
 	"- `player` is a person's Per-Ankh account. A question about who did something groups by the `player` dimension. Use `player_name`, the name typed into the save file, only when the question asks for that name.",
-	"- `duel_opponent` is the account on the other side of a duel played over the network: two players, both human. A question about two named players facing each other filters `player` to one of them and `duel_opponent` to the other, and groups by neither. A question about who has played, beaten or lost to one named player filters `duel_opponent` to that player and groups by `player`, and for who beat them or lost to them it also filters `is_winner` to 1 or 0. A question about players meeting in a free-for-all, as teammates, or at one machine (hotseat or LAN) cannot be expressed.",
+	"- `duel_opponent` is the account on the other side of a duel played over the network: two players, both human. A question about two named players facing each other filters `player` to one of them and `duel_opponent` to the other, and groups by neither. A question about who has played, beaten or lost to one named player filters `duel_opponent` to that player and groups by `player`, and for who beat them or lost to them it uses the `matches` measure and also filters `is_winner` to 1 or 0. A question about players meeting in a free-for-all, as teammates, or at one machine (hotseat or LAN) cannot be expressed.",
 	"- Boolean values are 1 or 0. Dates are YYYY-MM-DD. The user message gives today's date for questions about recent games.",
 	"- Choose the source whose rows are the things the question counts or measures, then the measure on it.",
 	"- A question asking for the most or the top uses the default sort. One asking for the least or the fewest uses measure_asc. Leave limit unset unless the question asks for a number of results, such as a top 5. A question about who did the most leaves it unset too, so that a tie for first is visible.",

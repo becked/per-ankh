@@ -373,7 +373,7 @@ CLASSIFIER_DAILY_BUDGET_CENTS = "50"
 # GLOBAL_QUERY_ASKS_PER_HOUR could spend the month's pool in hours and switch
 # the classifiers and the momentum summary off until the month turns; with it
 # they pause Explore ask for the day. A question costs ~$0.0038 with nothing
-# cached and ~$0.0002 at the cached share the eval saw (the costs are below),
+# cached and ~$0.00025 at the cached share the eval saw (the costs are below),
 # so 50 cents is ~130 questions with nothing cached, ~2,000 cached, and ~30 at
 # the worst-case reservation. With the classifier's 50 and the momentum
 # summary's 50 below, the three together spend at most $1.50 a day, so the
@@ -402,7 +402,7 @@ MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS = "50"
 # Costs, from the eval (npm run eval:ask) on the shipped model, effort and
 # temperature: Flash with no reasoning, at temperature 0. One call reads ~12,200
 # input tokens and writes ~120 output tokens: ~$0.0038 with every input token
-# priced as uncached ($0.30/M), ~$0.0002 at the ~99% cached share the eval
+# priced as uncached ($0.30/M), ~$0.00025 at the ~99% cached share the eval
 # saw ($0.006/M). Workers AI documents no cache lifetime, so the AI budget
 # charges what each reply reports instead of assuming either. Before it runs, a
 # question is reserved at its worst case, two calls at the 2,048-token output

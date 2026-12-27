@@ -332,7 +332,6 @@ export const QUESTIONS: EvalQuestion[] = [
 		question: "Who has beaten Ostrakon in a duel?",
 		expected: {
 			selections: [
-				`source=player_summaries&dim=player&measure=wins&f=duel_opponent:in:${OSTRAKON}&f=is_winner:in:1`,
 				`source=player_summaries&dim=player&measure=seats&f=duel_opponent:in:${OSTRAKON}&f=is_winner:in:1`,
 				`source=player_summaries&dim=player&measure=matches&f=duel_opponent:in:${OSTRAKON}&f=is_winner:in:1`,
 			],

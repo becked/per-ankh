@@ -408,12 +408,10 @@ function inOtherLanguage(e: EventLog, src: StretchRowSources): boolean | null {
 // Rule 2: the log types a stretch leaves out. Science is a model dimension, so
 // the stretch's numbers already carry tech. A succession says only that a side
 // has a new ruler. In the 229 selected stretches in test-data/saves/ it took
-// 61 of the 379 rows rule 7 kept, and in the eval of 2026-12-06 three
-// sentences that wrote one as "saw a new ruler take power" were refused for
-// naming Military Power. An occurrence, such as a flood or an earthquake near
-// a city, is one the model can give as the cause of a change: in that eval one
-// sentence wrote a Military Power loss logged on the same turn as "lost 100
-// Military Power in a Volcanic Eruption near Ur".
+// 61 of the 379 rows rule 7 kept, and a sentence that writes one as "saw a new
+// ruler take power" is refused for naming Military Power. An occurrence, such
+// as a flood or an earthquake near a city, is one the model can give as the
+// cause of a change that was only logged on the same turn.
 const DROPPED_LOG_TYPES: ReadonlySet<string> = new Set([
 	"TECH_DISCOVERED",
 	"CHARACTER_SUCCESSION",
@@ -421,11 +419,9 @@ const DROPPED_LOG_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 // Rule 4: how many more cities one side has to found in a stretch than the
-// other for the stretch to count them. In an eval of the 198 legs selected
-// before SWING_SPAN, every stretch counted its cities, and every sentence of
-// a stretch with a city founded counted them. In test-data/saves/, 175 of the
-// 229 selected stretches have a city founded, and a gap of 2 keeps the count
-// in 51.
+// other for the stretch to count them. Without a gap, the model counts cities in
+// every stretch where one was founded. In test-data/saves/, 175 of the 229
+// selected stretches have a city founded, and a gap of 2 keeps the count in 51.
 const CITY_GAP = 2;
 
 // Rule 4: the turns each side lost a city in a stretch, read off the
@@ -586,9 +582,7 @@ function lossRows(
  *   8. Order the rows by side: the side the stretch moved toward, then the
  *      other side, then the rows only the two sides logged, each in turn
  *      order with losses first within a turn. In turn order the sides
- *      alternate: in the eval of 2026-12-06, events sentences written over
- *      rows grouped by side switched between the sides 69 times, against 92
- *      and 104 in two runs over rows in turn order.
+ *      alternate, and so do the sentences the model writes over them.
  *
  * The panel's own four-row cap is per turn and stays in the panel.
  */
@@ -930,13 +924,10 @@ const EXTENDED = " extended its lead.";
  * side it belongs to, as in "Babylonia extended its lead, with its Growth
  * rising from 24.0 to 92.4." Where the model wrote the change itself, it
  * chose whose number "its" meant, and after a line that names both sides a
- * reader can take it for either: in the eval of 2026-12-06, 3 of 229 points
- * wrote "its" for a number of the side other than the one named just before.
- * So "its" stands only where the line names one side and the number is that
- * side's, and that side's numbers come first, so no other side is named
- * before an "its". None of 229 points did so with this opening. Where the
- * stretch before also had "extended its lead" for the same side, the line
- * says "again".
+ * reader can take it for either. So "its" stands only where the line names
+ * one side and the number is that side's, and that side's numbers come first,
+ * so no other side is named before an "its". Where the stretch before also had
+ * "extended its lead" for the same side, the line says "again".
  */
 export function stretchOpening(
 	happened: string,
@@ -1148,10 +1139,8 @@ export function summaryInputFromBlob(blob: SummaryBlob): SummaryInput | null {
 	// game from a brief one.
 	// Runs as turn counts, with the turn of the last change of lead. Written
 	// as turn ranges ("Greece T2 to T123"), the runs were copied into
-	// headlines: 13 of 48 in the eval of 2026-12-05 wrote "from T2", the
-	// curve's first scored turn, and 10 more were refused for naming three
-	// turns or more. The last run ends on the final turn in all 58 games of
-	// test-data/saves/.
+	// headlines, as "from T2", the curve's first scored turn. The last run ends
+	// on the final turn in all 58 games of test-data/saves/.
 	const runsText = runs
 		.map((r, k) => {
 			const end = r.endTurn === finalTurn ? "the end" : `T${r.endTurn}`;
@@ -1537,8 +1526,8 @@ export function checkSummary(
 			message: `The headline writes ${turns.size} turns, over ${MAX_HEADLINE_TURNS}`,
 		};
 	}
-	// In the eval of 2026-12-06, "Carthage led from T72 to T79" was refused
-	// for its 79, though Carthage's run of 8 turns from T72 ends there.
+	// The message gives a run as its first turn and length, so a headline that
+	// writes the turn a run ends on is checked against leadRunEnds.
 	const allNumbers = new Set([
 		...numbersIn(input.message),
 		...input.leadRunEnds.map(String),
