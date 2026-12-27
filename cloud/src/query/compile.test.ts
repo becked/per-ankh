@@ -552,6 +552,17 @@ describe("duel opponent", () => {
 		expect(binds).toEqual([ID, 50]);
 	});
 
+	it("keeps the opponent filter out of the join order", () => {
+		for (const op of ["in", "not_in"]) {
+			const { sql } = compile(
+				`source=player_summaries&measure=win_rate&f=player:in:${ID}&f=duel_opponent:${op}:${ID}`,
+			);
+			expect(flat(sql)).toMatch(/AND \+opp\.user_id (NOT )?IN \(\?\)/);
+			// The player filter stays usable as the way into the join.
+			expect(flat(sql)).toContain("AND own.user_id IN (?)");
+		}
+	});
+
 	it("groups on the account and displays the name", () => {
 		const { columns } = compile(
 			"source=player_summaries&measure=wins&dim=duel_opponent",
