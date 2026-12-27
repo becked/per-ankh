@@ -10,7 +10,7 @@
 	import type { NumberedPart } from "$lib/tournament/parts";
 	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import type { SlotMaps } from "$lib/tournament/slot-identity";
-	import { PILL_CLASS } from "$lib/ui/classes";
+	import { COARSE_TAP_TARGET, PILL_CLASS } from "$lib/ui/classes";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import { formatScheduledInZone } from "$lib/utils/formatting";
 	import MatchupNames from "./MatchupNames.svelte";
@@ -50,7 +50,9 @@
 <div class="min-w-0">
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- tournamentHref is resolved above -->
 	<h3 class="text-sm font-semibold text-gray-200">
-		<a href={tournamentHref} class="hover:text-orange">Live & Upcoming</a>
+		<a href={tournamentHref} class="hover:text-orange {COARSE_TAP_TARGET}"
+			>Live & Upcoming</a
+		>
 	</h3>
 	<!-- Stacked, as tall as the page's MAX_SITTINGS rows however many there are,
 	     so the page below doesn't move when a sitting starts or ends. -->

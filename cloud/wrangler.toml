@@ -17,10 +17,10 @@ routes = [{ pattern = "api.per-ankh.app", custom_domain = true }]
 # The regional storage this Worker reaches is all in ENAM — both D1 databases
 # and the R2 bucket (SESSIONS_KV is global and pays no crossing) — so a Worker
 # started at the visitor's colo pays a cross-region round trip *per query*,
-# not per request. Handlers here issue several: most of a home page load's API
-# calls spend a read-budget COUNT(*), each one ahead of the rows the
-# call it gates actually wants. Placement moves the isolate to the data and
-# turns N crossings per call into one.
+# not per request. Handlers here issue several: several of a home page load's
+# API calls spend a read-budget COUNT(*), each one ahead of the rows the call
+# it gates actually wants. Placement moves the isolate to the data and turns N
+# crossings per call into one.
 #
 # `mode = "smart"` rather than a `region` hint, though Cloudflare's own
 # selection table puts a "single back-end service in a known cloud region" in

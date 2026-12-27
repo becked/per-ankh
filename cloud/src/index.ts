@@ -1783,9 +1783,10 @@ const ROUTES: RouteSpec[] = [
 	// The home page's stats panels — the bundle fields they draw, over the
 	// unfaceted `duel` slice. Public where /v1/stats is session-gated, because
 	// it can only *read* the precomputed entry: a miss answers null and the page
-	// drops what it would have drawn, so an anonymous caller never gets to trigger a whole-corpus build. Its own
-	// per-IP budget (HOME_SUMMARY_VIEW_PER_HOUR), not a share of the anon_read
-	// the same page load already spends on the discovery feed.
+	// drops what it would have drawn, so an anonymous caller never gets to
+	// trigger a whole-corpus build. Its own per-IP budget
+	// (HOME_SUMMARY_VIEW_PER_HOUR), not a share of the anon_read the same page
+	// load already spends on the discovery feed.
 	{
 		method: "GET",
 		match: { kind: "path", path: "/v1/home-summary" },

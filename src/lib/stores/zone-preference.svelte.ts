@@ -4,7 +4,7 @@
 // is read on, that one picks how that clock is written. Both persist through
 // the shared preference-cookie policy in $lib/utils/pref-cookie.svelte, and
 // both are module singletons, so every surface that renders a time can read
-// either — including the home page's upcoming inset and the profile's
+// either — including the home page's tournament panel and the profile's
 // Tournaments tab, which sit outside the tournament layout and so have no
 // context to read.
 //
