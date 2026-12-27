@@ -3237,7 +3237,7 @@ export async function assemblePublicGameCards(
 	// stays O(N) instead of N² scans. Skip NULL points: games uploaded
 	// before the points ingest (and not yet reindexed via /admin/reindex)
 	// have rows with NULL points — emitting them would draw a flat-zero
-	// line. Dropping them leaves vp_series empty so the card's hasSparkline
+	// line. Dropping them leaves vp_series empty so gameSparklineOption's
 	// guard hides the chart until the game is backfilled.
 	const seriesByPlayer = new Map<string, Array<{ turn: number; vp: number }>>();
 	// Momentum rides the same rows; NULL everywhere for FFA / not-yet-reindexed

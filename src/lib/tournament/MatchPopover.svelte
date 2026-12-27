@@ -22,11 +22,12 @@
 	import { padMatchNumber } from "$lib/tournament/match-numbers";
 	import { matchBracketLabel } from "$lib/tournament/bracket-label";
 	import CopyButton from "$lib/tournament/CopyButton.svelte";
-	import { SECONDARY_BTN } from "$lib/ui/classes";
+	import { ICON_LABEL_BTN, SECONDARY_BTN } from "$lib/ui/classes";
 	import CopyMark from "$lib/ui/CopyMark.svelte";
 	import CheckMark from "$lib/ui/CheckMark.svelte";
 	import ChevronMark from "$lib/ui/ChevronMark.svelte";
 	import PencilMark from "$lib/ui/PencilMark.svelte";
+	import UploadMark from "$lib/ui/UploadMark.svelte";
 	import UserAutocomplete from "$lib/ui/UserAutocomplete.svelte";
 	import SchedulePopover from "$lib/tournament/SchedulePopover.svelte";
 	import { SPRITE_MANIFEST } from "$lib/generated/sprite-manifest";
@@ -1359,58 +1360,30 @@
 				{/if}
 				{#if canUploadAsParticipant}
 					<a
-						class="inline-flex items-center gap-1.5 rounded border border-input px-2.5 py-1 text-xs text-tan transition-colors hover:border-orange hover:text-orange"
+						class={ICON_LABEL_BTN}
 						href="{resolve(
 							'/upload',
 						)}?tournament_match_id={match.match_id}&return_slug={tournament.slug}"
 					>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							class="h-3.5 w-3.5"
-							fill="none"
-							viewBox="0 0 24 24"
-							stroke="currentColor"
-							stroke-width="2"
-							aria-hidden="true"
-						>
-							<path
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4"
-							/>
-						</svg>
+						<UploadMark />
 						{match.game_id ? "Replace save" : "Upload save"}
 					</a>
 				{/if}
 				{#if canUploadAsObserver}
 					<a
-						class="inline-flex items-center gap-1.5 rounded border border-input px-2.5 py-1 text-xs text-tan transition-colors hover:border-orange hover:text-orange"
+						class={ICON_LABEL_BTN}
 						href="{resolve(
 							'/upload',
 						)}?tournament_match_id={match.match_id}&return_slug={tournament.slug}&observer=1"
 					>
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							class="h-3.5 w-3.5"
-							fill="none"
-							viewBox="0 0 24 24"
-							stroke="currentColor"
-							stroke-width="2"
-							aria-hidden="true"
-						>
-							<path
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4"
-							/>
-						</svg>
+						<UploadMark />
 						{match.game_id ? "Replace save" : "Upload save (observer)"}
 					</a>
 				{/if}
 				{#if canRetroEdit}
 					<button
 						type="button"
-						class="inline-flex items-center gap-1.5 rounded border border-input px-2.5 py-1 text-xs text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-50"
+						class="{ICON_LABEL_BTN} disabled:opacity-50"
 						onclick={openRetroEdit}
 						disabled={busy}
 					>
@@ -1421,7 +1394,7 @@
 			</div>
 			{#if match.game_id}
 				<a
-					class="inline-flex items-center gap-1.5 rounded border border-input px-2.5 py-1 text-xs text-tan transition-colors hover:border-orange hover:text-orange"
+					class={ICON_LABEL_BTN}
 					href={resolve("/games/[id]", { id: match.game_id })}
 				>
 					View full game

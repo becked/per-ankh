@@ -17,10 +17,10 @@ routes = [{ pattern = "api.per-ankh.app", custom_domain = true }]
 # The regional storage this Worker reaches is all in ENAM — both D1 databases
 # and the R2 bucket (SESSIONS_KV is global and pays no crossing) — so a Worker
 # started at the visitor's colo pays a cross-region round trip *per query*,
-# not per request. Handlers here issue several: a home page load spends six
-# read-budget COUNT(*)s across its API calls, each one ahead of the rows the
-# call it gates actually wants. Placement moves the isolate to the data and
-# turns N crossings per call into one.
+# not per request. Handlers here issue several: several of a home page load's
+# API calls spend a read-budget COUNT(*), each one ahead of the rows the call
+# it gates actually wants. Placement moves the isolate to the data and turns N
+# crossings per call into one.
 #
 # `mode = "smart"` rather than a `region` hint, though Cloudflare's own
 # selection table puts a "single back-end service in a known cloud region" in
@@ -448,13 +448,14 @@ SEASON_VIEW_PER_HOUR = "600"
 # === Home stats-summary read limit ===
 # Per-IP hourly ceiling on GET /v1/home-summary (the home page's stats panels),
 # on the same lever and with the same override caveat as the ceilings above.
-# Its own budget rather than a share of anon_read even though one home page load
-# spends both: anon_read at 200/hr is already the tightest ceiling that page
+# Its own budget rather than a share of anon_read even though one signed-out home
+# page load spends both: anon_read at 200/hr is already the tightest ceiling that page
 # meets, so pooling would halve its headroom against itself.
 #
-# One read per home page load, so 600 is 600 loads an hour — this page's own
-# fan-out, not a number copied across. Home also spends 1 or 2 tournament_view
-# slots and 1 season_view per load, so anon_read stays what actually bounds it.
+# One read per signed-out home page load and none signed in, so 600 is 600 loads
+# an hour — this page's own fan-out, not a number copied across. That load also
+# spends 2 tournament_view slots and 1 season_view, so anon_read stays what
+# actually bounds it.
 HOME_SUMMARY_VIEW_PER_HOUR = "600"
 
 # === Challenge read limits ===

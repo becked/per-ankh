@@ -17,6 +17,7 @@
 //   improvements/IMPROVEMENT_FINISHED.png        → icons/IMPROVEMENT_FINISHED.png
 //   other/Cycle_Military_Normal.png              → icons/MILITARY.png
 //   other/VICTORY_Normal.png                     → icons/VICTORY_NORMAL.png
+//   other/VICTORY_Highlighted.png                → icons/VICTORY_HIGHLIGHTED.png
 //   other/MAP_OVERVIEW_Normal.png                → icons/MAP_OVERVIEW.png
 //   other/Cycle_Normal_EndTurn.png               → icons/TURN.png
 //   other/STATS_Normal.png                       → icons/STATS.png
@@ -188,6 +189,11 @@ const ICON_MAPPINGS: readonly IconMapping[] = [
 	{
 		source: "other/VICTORY_Normal.png",
 		target: "VICTORY_NORMAL.png",
+	},
+	// The laurels beside the tournament panel's title on home.
+	{
+		source: "other/VICTORY_Highlighted.png",
+		target: "VICTORY_HIGHLIGHTED.png",
 	},
 	{
 		source: "other/MAP_OVERVIEW_Normal.png",

@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The signed-in viewer's next match in the featured tournament, as one slim
-	// row under home's pitch. The page picks the match (pickNextMatch), as the
-	// tournament page's own Your Next Match panel does.
+	// row in home's tournament panel. The page picks the match (pickNextMatch),
+	// as the tournament page's own Your Next Match panel does.
 	import { resolve } from "$app/paths";
 	import type {
 		BracketResponse,
@@ -18,6 +18,7 @@
 		poolEntryById,
 	} from "$lib/tournament/map-script-options";
 	import {
+		matchSlotAvatarUrl,
 		matchSlotDisplayName,
 		matchSlotUserId,
 	} from "$lib/tournament/match-occupant";
@@ -26,10 +27,13 @@
 		rowCanSchedule,
 		toMatchRows,
 	} from "$lib/tournament/matches-table";
+	import PlayerAvatar from "$lib/tournament/PlayerAvatar.svelte";
 	import SchedulePopover from "$lib/tournament/SchedulePopover.svelte";
 	import type { SlotMaps } from "$lib/tournament/slot-identity";
-	import { SECONDARY_BTN } from "$lib/ui/classes";
+	import { ICON_LABEL_BTN } from "$lib/ui/classes";
+	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import { phoneLayout } from "$lib/ui/phone-layout.svelte";
+	import UploadMark from "$lib/ui/UploadMark.svelte";
 	import { formatScheduledInZone } from "$lib/utils/formatting";
 
 	let {
@@ -50,7 +54,7 @@
 		matchSlotUserId(match, "a", slots.userIds) === user.user_id ? "b" : "a",
 	);
 	const opponent = $derived(
-		matchSlotDisplayName(match, opponentSide, slots.labels) ?? "TBD",
+		matchSlotDisplayName(match, opponentSide, slots.labels),
 	);
 
 	const mapLabel = $derived.by(() => {
@@ -69,9 +73,7 @@
 			(match.is_placeholder ? "Awaiting prior round" : "Not scheduled"),
 	);
 	const details = $derived(
-		[tournament.name, matchRoundLabel(match, bracket), mapLabel, time].filter(
-			Boolean,
-		),
+		[matchRoundLabel(match, bracket), mapLabel, time].filter(Boolean),
 	);
 
 	const canSchedule = $derived(
@@ -81,29 +83,44 @@
 	);
 </script>
 
-<section
-	class="flex flex-col gap-3 rounded-lg bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
->
-	<a
-		href="{resolve('/tournaments/[slug]', {
-			slug: tournament.slug,
-		})}?match={encodeURIComponent(match.match_id)}"
-		class="group min-w-0"
+<div class="min-w-0">
+	<h3 class="text-sm font-semibold text-gray-200">Your next match</h3>
+	<PanelInset
+		overArt
+		class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
 	>
-		<h2 class="text-base font-bold text-gray-200 group-hover:text-orange">
-			Your next match: {opponent}
-		</h2>
-		<p class="mt-0.5 text-sm text-tan">{details.join(" · ")}</p>
-	</a>
-	{#if canSchedule || !phoneLayout.current}
-		<div class="flex shrink-0 items-center gap-2">
-			{#if canSchedule}
-				<SchedulePopover {match} {tournament} />
-			{/if}
-			<!-- Uploading isn't offered on a phone (#454). -->
-			{#if !phoneLayout.current}
-				<a href={resolve("/upload")} class={SECONDARY_BTN}>Upload save</a>
-			{/if}
-		</div>
-	{/if}
-</section>
+		<a
+			href="{resolve('/tournaments/[slug]', {
+				slug: tournament.slug,
+			})}?match={encodeURIComponent(match.match_id)}"
+			class="group min-w-0"
+		>
+			<p
+				class="flex min-w-0 items-center gap-1 text-base font-bold text-gray-200 group-hover:text-orange"
+			>
+				{#if opponent}
+					<PlayerAvatar
+						avatarUrl={matchSlotAvatarUrl(match, opponentSide, slots.avatars)}
+						size={16}
+					/>
+				{/if}
+				<span class="truncate">{opponent ?? "TBD"}</span>
+			</p>
+			<p class="mt-0.5 text-sm text-tan">{details.join(" · ")}</p>
+		</a>
+		{#if canSchedule || !phoneLayout.current}
+			<div class="flex shrink-0 items-center gap-2">
+				{#if canSchedule}
+					<SchedulePopover {match} {tournament} />
+				{/if}
+				<!-- Uploading isn't offered on a phone (#454). -->
+				{#if !phoneLayout.current}
+					<a href={resolve("/upload")} class={ICON_LABEL_BTN}>
+						<UploadMark />
+						Upload save
+					</a>
+				{/if}
+			</div>
+		{/if}
+	</PanelInset>
+</div>

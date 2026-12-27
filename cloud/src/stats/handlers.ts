@@ -844,8 +844,7 @@ export async function handlePlayerLeaderboard(
 // ─── GET /v1/home-summary — the home page's stats panels ─────────────
 //
 // A small public projection of the precomputed global `duel` bundle: the three
-// fields the home page's stats panels draw, and the top row of each T60 record
-// board.
+// fields the home page's stats panel draws, for signed-out visitors.
 //
 // Its own endpoint rather than an anonymous door onto /v1/stats. The session
 // gate above is not about what the bytes contain — it is about who may spend a
@@ -880,38 +879,8 @@ export type HomeStatsSummary = Pick<
 // The envelope is what makes the summary's fields atomic. One KV entry answers
 // for all of them, so they are present together or not at all, and a single
 // nullable `summary` makes any other combination unrepresentable.
-//
-// `records` is a second KV entry, so it is null on its own terms.
 export interface HomeSummaryResponse {
 	summary: HomeStatsSummary | null;
-	records: HomeRecord[] | null;
-}
-
-// The seat holding a series' per-turn record at T60. `name` is the handle the
-// save records.
-export interface HomeRecord {
-	series: string;
-	game_id: string;
-	value: number;
-	nation: string | null;
-	name: string | null;
-}
-
-export function homeRecordsFrom(bundle: RecordsBundle): HomeRecord[] {
-	return Object.entries(bundle.records).flatMap(([series, boards]) => {
-		const top = boards.t60?.[0];
-		if (!top || series.endsWith(":cum")) return [];
-		const seat = bundle.recordGames[top.game_id]?.seats[top.player_index];
-		return [
-			{
-				series,
-				game_id: top.game_id,
-				value: top.value,
-				nation: seat?.nation ?? null,
-				name: seat?.name ?? null,
-			},
-		];
-	});
 }
 
 // Each field ships whole apart from the archetype floor. The row caps the
@@ -929,7 +898,8 @@ export function homeSummaryFrom(bundle: ChartBundleCore): HomeStatsSummary {
 	};
 }
 
-// Per-IP budget for the public home-summary read, one slot per home page load.
+// Per-IP budget for the public home-summary read, one slot per signed-out
+// home page load. A signed-in load makes no such read.
 //
 // Its own budget, not a share of anon_read's or global_stats_view's. anon_read
 // is the home page's own tightest ceiling already (the discovery feed spends
@@ -939,8 +909,8 @@ export function homeSummaryFrom(bundle: ChartBundleCore): HomeStatsSummary {
 // signed-in visitors stop getting charts. The rule and the outage behind it are
 // in tournament/limits.ts.
 //
-// 600 arrived through the fan-out: one read per home page load, so 600 is 600
-// loads an hour — the same headroom SEASON_VIEW_PER_HOUR and
+// 600 arrived through the fan-out: one read per signed-out load, so 600 is
+// 600 loads an hour — the same headroom SEASON_VIEW_PER_HOUR and
 // GLOBAL_STATS_VIEW_PER_HOUR buy at the same number on the same one-read
 // arithmetic, not a number copied across from them.
 //
@@ -981,14 +951,14 @@ export interface HomeSummaryEnv extends StatsCacheEnv, EventsEnv {
 	HOME_SUMMARY_VIEW_PER_HOUR?: string;
 }
 
-// GET /v1/home-summary — the three bundle fields and the T60 records the home
-// page's stats panels draw, over the unfaceted `duel` slice (the /stats default, and ~94% of the
-// corpus).
+// GET /v1/home-summary — the three bundle fields the home page's stats
+// panel draws, over the unfaceted `duel` slice (the /stats default, and ~94%
+// of the corpus).
 //
 // Three ways to answer, and only the first two exist here — /v1/stats' step 3,
 // computing the bundle in the request, is the one this endpoint refuses:
 //
-//   1. The current entry. The steady state, and one KV read per payload. The nightly
+//   1. The current entry. The steady state, and one KV read. The nightly
 //      precompute writes one per slice and the hourly warm (STATS_WARM_CRON)
 //      rebuilds the four unfaceted bundles a version bump orphaned — and this
 //      reads the same entry the signed-in /stats default view does, so it is
@@ -1041,17 +1011,12 @@ export async function handleHomeSummary(
 		period: DEFAULT_GLOBAL_PERIOD,
 		parser_version: CURRENT_PARSER_VERSION,
 	};
-	const read = async <T>(payload: StatsPayload): Promise<T | null> =>
-		(await getCached<T>(env, cacheKey, payload)) ??
-		(await getStaleGlobalCached<T>(env, cacheKey, payload));
-	const [bundle, records] = await Promise.all([
-		read<ChartBundleCore>("bundle"),
-		read<RecordsBundle>("records"),
-	]);
+	const bundle =
+		(await getCached<ChartBundleCore>(env, cacheKey, "bundle")) ??
+		(await getStaleGlobalCached<ChartBundleCore>(env, cacheKey, "bundle"));
 
 	const body: HomeSummaryResponse = {
 		summary: bundle ? homeSummaryFrom(bundle) : null,
-		records: records ? homeRecordsFrom(records) : null,
 	};
 	return new Response(JSON.stringify(body), {
 		status: 200,

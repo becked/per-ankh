@@ -481,7 +481,7 @@ describe("public read handlers", () => {
 	it("narrows the matches list to one status on ?status=", async () => {
 		// The schedule read. A tournament mid-Swiss is mostly decided matches,
 		// and a decided match carries the heaviest `parts` of all — so the home
-		// page's Featured Tournament panel asks for `pending` rather than
+		// page's tournament panel asks for `pending` rather than
 		// shipping the whole record to a landing page to throw most of it away.
 		//
 		// It is the same cut partitionSchedule makes on the frontend, moved to

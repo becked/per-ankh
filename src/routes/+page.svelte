@@ -1,30 +1,34 @@
 <script lang="ts">
+	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import DiscordLoginButton from "$lib/DiscordLoginButton.svelte";
 	import DiscordMark from "$lib/ui/DiscordMark.svelte";
 	import ProfileLink from "$lib/ProfileLink.svelte";
+	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import FeaturedGameBand from "$lib/games/FeaturedGameBand.svelte";
 	import { gameBand, matchBand } from "$lib/games/featured-band";
 	import FeaturedScreenshotStrip from "$lib/screenshots/FeaturedScreenshotStrip.svelte";
 	import CommunityToolsPanel from "$lib/home/CommunityToolsPanel.svelte";
-	import FeaturedTournamentPanel from "$lib/home/FeaturedTournamentPanel.svelte";
 	import FeedPanel from "$lib/home/FeedPanel.svelte";
 	import HomeStatsPanel from "$lib/home/HomeStatsPanel.svelte";
-	import NextMatchPanel from "$lib/home/NextMatchPanel.svelte";
+	import LiveUpcomingList from "$lib/home/LiveUpcomingList.svelte";
+	import NextMatchRow from "$lib/home/NextMatchRow.svelte";
 	import RecentGamesPanel from "$lib/home/RecentGamesPanel.svelte";
 	import SeasonPanel from "$lib/home/SeasonPanel.svelte";
+	import SuggestedOpponentsPanel from "$lib/home/SuggestedOpponentsPanel.svelte";
 	import UploadPrompt from "$lib/home/UploadPrompt.svelte";
-	import WaitingPanel from "$lib/home/WaitingPanel.svelte";
 	import YourSeason from "$lib/home/YourSeason.svelte";
 	import {
 		homeArchetypeRows,
 		homeCapitalFamilyRows,
 		homeNationPickRateRows,
-		homeRecordRows,
 	} from "$lib/home/home-stats";
+	import { nowMs } from "$lib/stores/now.svelte";
 	import { synthesizeChampionshipPlaceholders } from "$lib/tournament/bracket-placeholders";
+	import { FEATURED_TOURNAMENT_LABEL } from "$lib/tournament/featured";
 	import { matchSortInstant } from "$lib/tournament/matches-table";
 	import { pickNextMatch } from "$lib/tournament/next-match";
+	import { liveAndUpcoming } from "$lib/tournament/schedule";
 	import { buildSlotMaps } from "$lib/tournament/slot-identity";
 	import { DISCORD_SIGN_IN_BTN } from "$lib/ui/classes";
 	import Panel from "$lib/ui/Panel.svelte";
@@ -39,7 +43,6 @@
 	// The stats panel's three lists, built together or not at all — the payload
 	// is one envelope, so there is no state where one of them has data. A cache
 	// miss (or a failed fetch) is `null`, and the page drops the whole panel.
-	// The records are a fourth card, for signed-in viewers.
 	const stats = $derived.by(() => {
 		const summary = data.homeSummary;
 		if (!summary) return null;
@@ -47,7 +50,6 @@
 			nationPickRate: homeNationPickRateRows(summary),
 			capitalFamily: homeCapitalFamilyRows(summary),
 			archetype: homeArchetypeRows(summary),
-			records: user ? homeRecordRows(data.homeRecords ?? []) : [],
 		};
 	});
 
@@ -74,13 +76,24 @@
 			: null,
 	);
 
-	const phone = $derived(phoneLayout.current);
+	// LiveUpcomingList reserves the height of this many rows.
+	const MAX_SITTINGS = 3;
 
-	// Signed in on desktop, the tournament sits beside the latest save. With no
-	// band to sit beside, it goes in the right column.
-	const latestBesideTournament = $derived(
-		data.yourGames?.latest != null && data.featured != null,
-	);
+	// The tournament panel's live and upcoming sittings, live ones first. The
+	// viewer's next match has its own row there. Reactive via nowMs(): a sitting
+	// crosses upcoming → live → gone without a refetch.
+	const sittings = $derived.by(() => {
+		if (!tournament) return [];
+		const { live, upcoming } = liveAndUpcoming(tournament.matches, nowMs());
+		return [
+			...live.map((sitting) => ({ sitting, live: true })),
+			...upcoming.map((sitting) => ({ sitting, live: false })),
+		]
+			.filter((s) => s.sitting.match.match_id !== nextMatch?.match_id)
+			.slice(0, MAX_SITTINGS);
+	});
+
+	const phone = $derived(phoneLayout.current);
 </script>
 
 <!--
@@ -89,15 +102,62 @@
 	nothing, and its neighbour takes the room.
 -->
 
-{#snippet yourNextMatch()}
-	{#if tournament && nextMatch && user}
-		<NextMatchPanel
-			tournament={tournament.tournament}
-			match={nextMatch}
-			bracket={tournament.bracket}
-			slots={tournament.slots}
-			{user}
-		/>
+<!-- The tournament's panel, the viewer's next match over the live and
+     upcoming ones. Signed out, only the latter. -->
+{#snippet tournamentPanel()}
+	{#if tournament && (nextMatch || sittings.length > 0)}
+		<!-- The clouds of the tournament's title picture, mirrored both ways so
+		     they repeat without a seam. -->
+		<section
+			class="flex flex-col gap-3 rounded-lg bg-surface bg-[url('/tournament-clouds.webp')] p-3"
+		>
+			<!-- Panel's title, between two laurels. -->
+			<h2 class="text-base font-bold text-tan">
+				<a
+					href={resolve("/tournaments/[slug]", {
+						slug: tournament.tournament.slug,
+					})}
+					class="inline-flex items-center gap-0.5 hover:text-orange"
+				>
+					<span class="flex w-6 flex-none">
+						<SpriteIcon
+							category="icons"
+							value="VICTORY_HIGHLIGHTED"
+							size={24}
+						/>
+					</span>
+					{FEATURED_TOURNAMENT_LABEL}
+					<span class="flex w-6 flex-none">
+						<SpriteIcon
+							category="icons"
+							value="VICTORY_HIGHLIGHTED"
+							size={24}
+						/>
+					</span>
+				</a>
+			</h2>
+			<!-- The boxes stop at a laptop's width. Past it, only the clouds grow. -->
+			<div class="mx-auto flex w-full max-w-[90rem] flex-col gap-3">
+				{#if nextMatch && user}
+					<NextMatchRow
+						tournament={tournament.tournament}
+						match={nextMatch}
+						bracket={tournament.bracket}
+						slots={tournament.slots}
+						{user}
+					/>
+				{/if}
+				{#if sittings.length > 0}
+					<LiveUpcomingList
+						tournament={tournament.tournament}
+						bracket={tournament.bracket}
+						{sittings}
+						slots={tournament.slots}
+						sideBySide={user != null}
+					/>
+				{/if}
+			</div>
+		</section>
 	{/if}
 {/snippet}
 
@@ -127,25 +187,9 @@
 	{/if}
 {/snippet}
 
-{#snippet waitingForYou()}
-	{#if user && (data.predictions || data.opponents.length > 0)}
-		<WaitingPanel
-			predictions={data.predictions}
-			opponents={data.opponents}
-			{user}
-		/>
-	{/if}
-{/snippet}
-
-{#snippet featuredTournament()}
-	{#if tournament}
-		<FeaturedTournamentPanel
-			tournament={tournament.tournament}
-			bracket={tournament.bracket}
-			standings={tournament.standings}
-			matches={tournament.matches}
-			slots={tournament.slots}
-		/>
+{#snippet suggestedOpponents()}
+	{#if user && data.opponents.length > 0}
+		<SuggestedOpponentsPanel opponents={data.opponents} {user} />
 	{/if}
 {/snippet}
 
@@ -192,7 +236,6 @@
 			nationPickRate={stats.nationPickRate}
 			capitalFamily={stats.capitalFamily}
 			archetype={stats.archetype}
-			records={stats.records}
 		/>
 	{/if}
 {/snippet}
@@ -313,8 +356,8 @@
 
 					<!--
 					The action. Signed in, the profile link carries the avatar the header
-					shows. Signed out, it is the header's Sign in button, sized as a call
-					to action.
+					shows. Signed out, it is the header menu's Sign in, sized as a call to
+					action.
 					-->
 					<div
 						class="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-auto"
@@ -346,11 +389,14 @@
 				</section>
 
 				{#if phone}
-					{@render yourNextMatch()}
-					{@render yourLatestSave()}
-					{@render latestTournamentGame()}
-					{@render waitingForYou()}
-					{@render featuredTournament()}
+					{#if user}
+						{@render tournamentPanel()}
+						{@render yourLatestSave()}
+					{:else}
+						{@render latestTournamentGame()}
+						{@render tournamentPanel()}
+					{/if}
+					{@render suggestedOpponents()}
 					{#if user}
 						{@render recentGames()}
 					{/if}
@@ -358,42 +404,32 @@
 					{@render videosAndArticles()}
 					{#if !user}
 						{@render recentGames()}
+						{@render globalStats()}
 					{/if}
-					{@render globalStats()}
 				{:else if user}
-					{@render yourNextMatch()}
-					{#if latestBesideTournament}
-						<div class="grid gap-4 lg:grid-cols-2">
-							{@render yourLatestSave()}
-							{@render featuredTournament()}
-						</div>
-					{:else}
-						{@render yourLatestSave()}
-					{/if}
+					{@render tournamentPanel()}
+					{@render yourLatestSave()}
 					<div class="grid items-start gap-4 lg:grid-cols-2">
 						<div class="flex min-w-0 flex-col gap-4">
 							{@render season()}
 							{@render recentGames()}
 						</div>
 						<div class="flex min-w-0 flex-col gap-4">
-							{@render waitingForYou()}
-							{#if !latestBesideTournament}
-								{@render featuredTournament()}
-							{/if}
+							{@render suggestedOpponents()}
 							<CommunityToolsPanel />
-							{@render globalStats()}
 							{@render videosAndArticles()}
 						</div>
 					</div>
 				{:else}
-					{#if data.latestTournamentGame || data.featured}
+					{#if data.latestTournamentGame || sittings.length > 0}
 						<div
-							class="grid gap-4 {data.latestTournamentGame && data.featured
+							class="grid gap-4 {data.latestTournamentGame &&
+							sittings.length > 0
 								? 'lg:grid-cols-2'
 								: ''}"
 						>
 							{@render latestTournamentGame()}
-							{@render featuredTournament()}
+							{@render tournamentPanel()}
 						</div>
 					{/if}
 					{@render globalStats()}

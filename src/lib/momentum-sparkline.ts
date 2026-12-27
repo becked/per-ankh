@@ -2,7 +2,7 @@
 // the first player, with the area between it and the 50% midline filled in
 // the colour of whoever leads. No axes, and a tooltip that names the chart,
 // because the surfaces that draw it give it no title.
-// `git grep -n 'momentum-sparkline'` finds the surfaces that draw it.
+// Surfaces draw it through $lib/game-sparkline, which falls back to VP.
 
 import { cardPlayerOrder } from "$lib/card-player-order";
 import type { ChartOption } from "$lib/echarts";

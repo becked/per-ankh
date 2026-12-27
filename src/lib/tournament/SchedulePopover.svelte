@@ -12,6 +12,7 @@
 	// pending, matching what the endpoint accepts. Self-contained: owns its own
 	// busy/toast/invalidate cycle, so the parent only decides whether to render it.
 	import { cloudApi, type TournamentMatch } from "$lib/api-cloud";
+	import { ICON_LABEL_BTN } from "$lib/ui/classes";
 	import Popover from "$lib/ui/Popover.svelte";
 	import { runAction } from "$lib/tournament/async-action";
 	import type { MatchTableTournament } from "$lib/tournament/matches-table";
@@ -211,11 +212,7 @@
 	ariaLabel={editorTitle}
 >
 	{#snippet trigger({ props })}
-		<button
-			{...props}
-			type="button"
-			class="inline-flex items-center gap-1.5 rounded border border-input px-2.5 py-1 text-xs text-tan transition-colors hover:border-orange hover:text-orange"
-		>
+		<button {...props} type="button" class={ICON_LABEL_BTN}>
 			<svg
 				xmlns="http://www.w3.org/2000/svg"
 				class="h-3.5 w-3.5"

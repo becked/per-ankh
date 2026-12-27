@@ -235,7 +235,7 @@ Archived: §4 is in [`archive/cloud-deploy-cutover.md`](./archive/cloud-deploy-c
 Against the live `https://per-ankh.app`. Run in this order:
 
 1. Anonymous load of `/` — 200, no console errors.
-2. Sign in with the header's Discord button → Discord OAuth → `/auth/callback` → back on the page sign-in started from. Verifies that a Discord account can sign in.
+2. Sign in from the header's menu → Discord OAuth → `/auth/callback` → back on the page sign-in started from. Verifies that a Discord account can sign in.
 3. Upload one save via `/upload` — appears in `/games`.
 4. Toggle public on that game, then load `/games/[id]` in a logged-out
    browser. Confirms anonymous read path works and PII is stripped.

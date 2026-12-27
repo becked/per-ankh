@@ -17,6 +17,11 @@ export const PRIMARY_SUNKEN_BTN =
 export const SECONDARY_BTN =
 	"whitespace-nowrap rounded border border-tan px-3 py-1.5 text-xs text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-50";
 
+// A small outlined button with an icon before its label, such as a match's
+// Schedule and the Upload save beside it on home.
+export const ICON_LABEL_BTN =
+	"inline-flex items-center gap-1.5 rounded border border-input px-2.5 py-1 text-xs text-tan transition-colors hover:border-orange hover:text-orange";
+
 // The outlined red button an irreversible action gets — deleting a challenge
 // or a tournament. A brighter red than `--color-danger`, which app.css
 // defines as the eliminate/loss status colour.

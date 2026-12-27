@@ -95,20 +95,3 @@ export function championshipStandings<
 			};
 		});
 }
-
-// The slots still in, grouped by the round they are in, furthest round first.
-// Each group keeps the order the rows came in.
-export function stillInByRound<S>(
-	standings: readonly ChampionshipStanding<S>[],
-): { round: number; standings: ChampionshipStanding<S>[] }[] {
-	const groups = new Map<number, ChampionshipStanding<S>[]>();
-	for (const s of standings) {
-		if (s.eliminated) continue;
-		const group = groups.get(s.round);
-		if (group) group.push(s);
-		else groups.set(s.round, [s]);
-	}
-	return [...groups]
-		.sort(([a], [b]) => b - a)
-		.map(([round, group]) => ({ round, standings: group }));
-}

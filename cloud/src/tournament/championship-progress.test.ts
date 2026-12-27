@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import {
 	championshipProgress,
 	championshipStandings,
-	stillInByRound,
 } from "../../../src/lib/tournament/championship-progress";
 
 const match = (a: string, b: string | null, winner: string | null = null) => ({
@@ -81,20 +80,6 @@ describe("championshipStandings", () => {
 			["s2", 1, "in"],
 			["s3", 1, "in"],
 			["s4", 2, "in"],
-		]);
-	});
-
-	it("groups the players still in by round, furthest first", () => {
-		const groups = stillInByRound(championshipStandings(slots, [semis], false));
-		expect(groups.map((g) => [g.round, rows(g.standings)])).toEqual([
-			[2, [["s4", 2, "in"]]],
-			[
-				1,
-				[
-					["s2", 1, "in"],
-					["s3", 1, "in"],
-				],
-			],
 		]);
 	});
 

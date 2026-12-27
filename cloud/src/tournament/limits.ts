@@ -85,8 +85,8 @@ export function tournamentViewPerHour(env: {
 // A page that lists tournaments spends it, such as /tournaments. Home does
 // NOT, and never did in the shape this comment used to claim: src/routes/
 // +page.ts spends anon_read on the discovery feed, one tournament_view slot on
-// the Featured Tournament panel (the page read), one season_view on the
-// leaderboard, one home_summary_view on the stats panels and, signed in, two
+// the tournament panel (the page read), one season_view on the leaderboard and
+// then, signed out, one home_summary_view on the stats panel or, signed in, two
 // game_list_view slots on the viewer's own games — and the video feeds, which
 // are outside the read budgets entirely.
 //
@@ -96,9 +96,7 @@ export function tournamentViewPerHour(env: {
 // acceptable is the arithmetic rather than a change of principle — at two
 // slots a load, the most home spends, 1200 loads an hour per IP, more headroom
 // than anon_read's 200 leaves the same page — and naming the exception here is
-// cheaper than leaving the doctrine claiming something untrue. A signed-in
-// home load during the championship spends a second slot, on the predictions
-// read.
+// cheaper than leaving the doctrine claiming something untrue.
 //
 // The /games band is a second exception of the same kind. Its latest-game
 // read spends one slot on each load of /games, and every control change

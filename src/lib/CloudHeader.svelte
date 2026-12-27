@@ -1,16 +1,15 @@
 <script lang="ts">
 	// Persistent app chrome for cloud routes. Left to right: the hieroglyph
 	// wordmark, the navigation bar, the always-open search, and a right-aligned
-	// cluster of upload and the avatar's account menu. Auth-aware via the
-	// `user` prop.
+	// cluster of upload, the avatar (a link to the viewer's profile) and the
+	// hamburger menu. Auth-aware via the `user` prop.
 	//
 	// The bar takes the room the row has left. Its items that don't fit move
-	// into the hamburger menu, last item first. The hamburger menu appears on
-	// the far right while it holds any.
+	// into the hamburger menu, last item first. Below them the menu holds the
+	// account items, or Sign in when signed out, and About.
 	//
 	// On a phone (under `sm`) the row has to fit 375px: the search folds to an
-	// icon that opens it over the whole header, and Upload is hidden. Signed
-	// out, About moves into the hamburger menu.
+	// icon that opens it over the whole header, and Upload is hidden.
 
 	import { afterNavigate } from "$app/navigation";
 	import { resolve } from "$app/paths";
@@ -30,8 +29,7 @@
 
 	let { user }: { user: UserMe | null } = $props();
 
-	// The header menu that is open, if any. Opening one closes any other.
-	let openMenu = $state<"nav" | "account" | null>(null);
+	let isMenuOpen = $state(false);
 	let isAboutModalOpen = $state(false);
 	let signingOut = $state(false);
 	// The phone search, open over the header row.
@@ -140,19 +138,16 @@
 		return () => observer.disconnect();
 	});
 
-	// The frame of a header dropdown menu.
-	const MENU_CLASS =
-		"absolute right-0 z-50 mt-2 rounded border-2 border-black bg-blue-gray shadow-lg";
-	// An entry in a header dropdown menu.
+	// An entry in the hamburger menu.
 	const MENU_ITEM_CLASS =
-		"block w-full whitespace-nowrap px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised";
+		"flex w-full items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-left text-xs text-tan transition-colors hover:bg-surface-raised";
 
-	function toggleMenu(menu: "nav" | "account") {
-		openMenu = openMenu === menu ? null : menu;
+	function toggleMenu() {
+		isMenuOpen = !isMenuOpen;
 	}
 
 	function closeMenu() {
-		openMenu = null;
+		isMenuOpen = false;
 	}
 
 	function openAbout() {
@@ -183,14 +178,14 @@
 	}
 
 	function handleClickOutside(event: MouseEvent) {
-		if (openMenu === null) return;
+		if (!isMenuOpen) return;
 		const target = event.target as HTMLElement;
 		if (!target.closest(".menu-container")) closeMenu();
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key !== "Escape") return;
-		if (openMenu !== null) closeMenu();
+		if (isMenuOpen) closeMenu();
 		else if (isSearchOpen) isSearchOpen = false;
 	}
 </script>
@@ -271,12 +266,12 @@
 	{/if}
 
 	<!--
-		Right: upload shortcut, the avatar's menu or sign-in, then the hamburger
-		menu on the far right while it holds anything. Upload shows to
-		everyone: /upload is a page gate, so a signed-out visitor meets the
-		sign-in card there.
+		Right: upload shortcut, the avatar, then the hamburger menu on the far
+		right. Upload shows to everyone: /upload is a page gate, so a signed-out
+		visitor meets the sign-in card there. The gap is the header row's own,
+		so the search, Upload, avatar and menu are evenly spaced.
 	-->
-	<div class="flex flex-shrink-0 items-center gap-2">
+	<div class="flex flex-shrink-0 items-center gap-2 sm:gap-4">
 		{#if user}
 			<button
 				type="button"
@@ -329,35 +324,74 @@
 		</a>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{#if user}
-			<!-- The avatar opens the account menu, the same at every width. -->
-			<div class="menu-container relative flex-shrink-0">
-				<button
-					type="button"
-					class="flex rounded-full transition-opacity hover:opacity-80"
-					onclick={() => toggleMenu("account")}
-					aria-expanded={openMenu === "account"}
-					aria-label="Account menu, signed in as {user.display_name}"
-					title={user.display_name}
-				>
-					<img
-						src={user.avatar_url}
-						alt=""
-						class="h-7 w-7 rounded-full border border-black"
-						width="28"
-						height="28"
-					/>
-				</button>
+			<ProfileLink
+				userId={user.user_id}
+				slug={user.slug}
+				class="flex flex-shrink-0 rounded-full transition-opacity hover:opacity-80"
+				title={user.display_name}
+				ariaLabel="Your profile, signed in as {user.display_name}"
+				onclick={closeMenu}
+			>
+				<img
+					src={user.avatar_url}
+					alt=""
+					class="h-7 w-7 rounded-full border border-black"
+					width="28"
+					height="28"
+				/>
+			</ProfileLink>
+		{/if}
 
-				{#if openMenu === "account"}
-					<div class="{MENU_CLASS} w-40">
-						<ProfileLink
-							userId={user.user_id}
-							slug={user.slug}
-							class={MENU_ITEM_CLASS}
-							onclick={closeMenu}
-						>
-							Your profile
-						</ProfileLink>
+		<!-- Hamburger menu + dropdown, anchored on the far right: the bar's
+		     items that don't fit, then the account items or Sign in, and About.
+		     The negative margin cancels the button's left padding and the icon's
+		     3px of blank edge, so the gap is measured to the drawn lines. -->
+		<div class="menu-container relative -ml-[7px] flex-shrink-0">
+			<button
+				class="py-2 pl-1 text-orange transition-colors hover:text-tan"
+				type="button"
+				onclick={toggleMenu}
+				aria-expanded={isMenuOpen}
+				aria-label="Menu"
+			>
+				<svg
+					xmlns="http://www.w3.org/2000/svg"
+					class="h-6 w-6"
+					fill="none"
+					viewBox="0 0 24 24"
+					stroke="currentColor"
+				>
+					<path
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width="2"
+						d="M4 6h16M4 12h16M4 18h16"
+					/>
+				</svg>
+			</button>
+
+			{#if isMenuOpen}
+				<div
+					class="absolute right-0 z-50 mt-2 min-w-40 rounded border-2 border-black bg-blue-gray shadow-lg"
+				>
+					{#if menuItems.length > 0}
+						<nav aria-label="Main">
+							<!-- eslint-disable svelte/no-navigation-without-resolve -- item.href is a resolve() result; not traceable through the array -->
+							{#each menuItems as item (item.label)}
+								<a
+									href={item.href}
+									aria-current={item.current ? "page" : undefined}
+									class="{MENU_ITEM_CLASS} aria-[current=page]:font-semibold aria-[current=page]:text-orange"
+									onclick={closeMenu}
+								>
+									{item.label}
+								</a>
+							{/each}
+							<!-- eslint-enable svelte/no-navigation-without-resolve -->
+						</nav>
+						<div class="border-t border-black"></div>
+					{/if}
+					{#if user}
 						<a
 							href={resolve("/account")}
 							class={MENU_ITEM_CLASS}
@@ -366,7 +400,6 @@
 							Settings
 						</a>
 						{#if user.is_admin}
-							<div class="border-t border-black"></div>
 							<a
 								href={resolve("/admin")}
 								class={MENU_ITEM_CLASS}
@@ -375,10 +408,18 @@
 								Admin
 							</a>
 						{/if}
+					{:else}
+						<DiscordLoginButton
+							label="Sign in"
+							avatarClass="h-4 w-4"
+							class="{MENU_ITEM_CLASS} disabled:opacity-60"
+						/>
+					{/if}
+					<button type="button" class={MENU_ITEM_CLASS} onclick={openAbout}>
+						About
+					</button>
+					{#if user}
 						<div class="border-t border-black"></div>
-						<button type="button" class={MENU_ITEM_CLASS} onclick={openAbout}>
-							About
-						</button>
 						<button
 							type="button"
 							class="{MENU_ITEM_CLASS} disabled:opacity-50"
@@ -387,99 +428,10 @@
 						>
 							Sign out
 						</button>
-					</div>
-				{/if}
-			</div>
-		{:else}
-			<!-- A plain sign-in button stands in for the avatar. With a
-			     returning-user hint it carries the hinted avatar but keeps its
-			     label: the chip has no room for a name. -->
-			<DiscordLoginButton
-				label="Sign in"
-				showName={false}
-				avatarClass="h-4 w-4"
-				class="inline-flex flex-shrink-0 items-center gap-1.5 rounded border border-tan px-3 py-1 text-xs font-semibold text-tan transition-colors hover:border-orange hover:text-orange disabled:opacity-60"
-			/>
-			<!-- Signed out: About sits to the right of the sign-in button, and on
-			     a phone moves into the hamburger menu. It moves at a fixed width
-			     and not with the bar's items: moving it frees room in the row,
-			     which would bring the items back, and About with them. -->
-			<button
-				type="button"
-				class="px-1 text-xs font-semibold text-tan transition-colors hover:text-orange max-sm:hidden"
-				onclick={openAbout}
-			>
-				About
-			</button>
-		{/if}
-
-		<!-- Hamburger menu + dropdown, anchored on the far right: it holds the
-		     bar's items that don't fit, and signed out, About on a phone. -->
-		{#if menuItems.length > 0 || !user}
-			<div
-				class="menu-container relative flex-shrink-0 {menuItems.length > 0
-					? ''
-					: 'sm:hidden'}"
-			>
-				<button
-					class="py-2 pl-2 text-orange transition-colors hover:text-tan"
-					type="button"
-					onclick={() => toggleMenu("nav")}
-					aria-expanded={openMenu === "nav"}
-					aria-label="Menu"
-				>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						class="h-6 w-6"
-						fill="none"
-						viewBox="0 0 24 24"
-						stroke="currentColor"
-					>
-						<path
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							stroke-width="2"
-							d="M4 6h16M4 12h16M4 18h16"
-						/>
-					</svg>
-				</button>
-
-				{#if openMenu === "nav"}
-					<div class={MENU_CLASS}>
-						{#if menuItems.length > 0}
-							<nav aria-label="Main">
-								<!-- eslint-disable svelte/no-navigation-without-resolve -- item.href is a resolve() result; not traceable through the array -->
-								{#each menuItems as item (item.label)}
-									<a
-										href={item.href}
-										aria-current={item.current ? "page" : undefined}
-										class="{MENU_ITEM_CLASS} aria-[current=page]:font-semibold aria-[current=page]:text-orange"
-										onclick={closeMenu}
-									>
-										{item.label}
-									</a>
-								{/each}
-								<!-- eslint-enable svelte/no-navigation-without-resolve -->
-							</nav>
-						{/if}
-						{#if !user}
-							<div class="sm:hidden">
-								{#if menuItems.length > 0}
-									<div class="border-t border-black"></div>
-								{/if}
-								<button
-									type="button"
-									class={MENU_ITEM_CLASS}
-									onclick={openAbout}
-								>
-									About
-								</button>
-							</div>
-						{/if}
-					</div>
-				{/if}
-			</div>
-		{/if}
+					{/if}
+				</div>
+			{/if}
+		</div>
 	</div>
 </header>
 

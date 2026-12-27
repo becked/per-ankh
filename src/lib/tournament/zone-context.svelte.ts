@@ -6,7 +6,7 @@
 // with every time-bearing surface.
 //
 // Only the override lives here. The preference itself is a module singleton any
-// surface can read — which is what the home page's upcoming inset and the
+// surface can read — which is what the home page's tournament panel and the
 // profile's Tournaments tab do, having no context to reach — so a flip made on
 // one of these pages re-renders those too.
 //

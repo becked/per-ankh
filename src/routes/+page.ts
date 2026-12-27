@@ -1,5 +1,6 @@
-// Home, served to everyone. The pitch leads. Below it, a signed-in viewer gets
-// their own next match and latest save, and a signed-out one the tournament.
+// Home, served to everyone. The pitch leads. Below it comes the
+// tournament, with a signed-in viewer's own next match in it, then their latest
+// save, or the tournament's latest game signed out.
 import { redirect } from "@sveltejs/kit";
 import { cloudApi } from "$lib/api-cloud";
 import type {
@@ -14,10 +15,6 @@ import type {
 } from "$lib/api-cloud";
 import { buildFeed } from "$lib/home/feed";
 import { FEATURED_TOURNAMENT_SLUG } from "$lib/tournament/featured";
-import {
-	openPredictions,
-	type OpenPredictions,
-} from "$lib/tournament/open-predictions";
 import { cognomenName } from "$lib/utils/formatting";
 import { rethrowRateLimit } from "$lib/utils/load-errors";
 import { safeNext } from "$lib/utils/safe-next";
@@ -37,7 +34,7 @@ const SEASON_STANDINGS_ROWS = 8;
 
 // Cards in the Recent games panel, for either of its lists.
 const RECENT_GAMES = 6;
-const SUGGESTED_OPPONENTS = 2;
+const SUGGESTED_OPPONENTS = 4;
 
 export interface FeaturedTournament {
 	tournament: TournamentDetail;
@@ -142,26 +139,6 @@ function yourSeason(
 	};
 }
 
-// The championship matches the viewer can still predict and hasn't. Predictions
-// open with the championship, so any other status makes no read. Null when
-// there is none, and when the read fails.
-async function loadOpenPredictions(
-	fetch: typeof globalThis.fetch,
-	featured: FeaturedTournament | null,
-): Promise<OpenPredictions | null> {
-	if (featured?.tournament.status !== "championship") return null;
-	try {
-		const { matches } = await cloudApi.getTournamentPredictions(
-			FEATURED_TOURNAMENT_SLUG,
-			{ fetch },
-		);
-		const open = openPredictions(matches, featured.matches);
-		return open.count > 0 ? open : null;
-	} catch {
-		return null;
-	}
-}
-
 // The viewer's latest public save, their newest games, and whether they have
 // any at all.
 //
@@ -227,7 +204,6 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 	// the last entry is today's and no deploy rolls a season over.
 	const seasons = allSeasons();
 	const season = seasons[seasons.length - 1];
-	const featuredPromise = loadFeaturedTournament(fetch);
 	const [
 		recentRes,
 		creatorVideos,
@@ -240,7 +216,6 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 		homeSummary,
 		profile,
 		yourGames,
-		predictions,
 		opponents,
 		latestTournamentGame,
 	] = await Promise.all([
@@ -253,13 +228,17 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 		cloudApi.getFeaturedVideos({ fetch }).catch(() => []),
 		cloudApi.getFeaturedScreenshots({ fetch }).catch(() => []),
 		cloudApi.getHomeArticles({ fetch }).catch((): HomeArticle[] => []),
-		featuredPromise,
+		loadFeaturedTournament(fetch),
 		cloudApi
 			.getPlayerLeaderboard({ fetch, since: season.since, until: season.until })
 			.catch(() => ({ players: [] })),
-		cloudApi
-			.getHomeSummary({ fetch })
-			.catch(() => ({ summary: null, records: null })),
+		// The global stats panel is on the signed-out page only.
+		user
+			? null
+			: cloudApi
+					.getHomeSummary({ fetch })
+					.then((res) => res.summary)
+					.catch(() => null),
 		// All-time games and win rate, which the season board can't answer — and
 		// the one read on this page that spends no budget at all
 		// (GET /v1/users/:user_id neither gates nor counts). Skipped for an
@@ -268,7 +247,6 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 			? cloudApi.getUserProfile(user.user_id, { fetch }).catch(() => null)
 			: null,
 		user ? loadYourGames(fetch) : null,
-		user ? featuredPromise.then((f) => loadOpenPredictions(fetch, f)) : null,
 		user
 			? cloudApi.getMyOpponents({ fetch }).then(
 					(res) => res.opponents.slice(0, SUGGESTED_OPPONENTS),
@@ -287,7 +265,6 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 	return {
 		recentGames: recentRes.games.slice(0, RECENT_GAMES),
 		yourGames,
-		predictions,
 		opponents,
 		latestTournamentGame,
 		featured,
@@ -299,8 +276,7 @@ export const load: PageLoad = async ({ fetch, parent, url }) => {
 		yourSeason: user
 			? yourSeason(seasonBoard.players, user, profile?.summary ?? null)
 			: null,
-		homeSummary: homeSummary.summary,
-		homeRecords: homeSummary.records,
+		homeSummary,
 		// The curated strip, already capped and ordered by the Worker — a star is
 		// the whole selection here, so there is nothing to merge or re-sort and no
 		// second cap to disagree with its LIMIT.
