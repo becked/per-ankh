@@ -11,7 +11,11 @@
 		TURN_AXIS_POINTER,
 		getNationChartColor,
 	} from "$lib/config";
-	import TableFilterColumn from "./TableFilterColumn.svelte";
+	import TableToolbar from "./TableToolbar.svelte";
+	import PlayerLabel from "./PlayerLabel.svelte";
+	import SortableTh from "./SortableTh.svelte";
+	import Panel from "$lib/ui/Panel.svelte";
+	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import TableFilterSelect from "./TableFilterSelect.svelte";
 	import MapPinsView from "./MapPinsView.svelte";
 	import type { EventsView } from "./game-tabs.svelte";
@@ -23,12 +27,7 @@
 		toggleSort,
 		filledLineStyle,
 	} from "./helpers";
-	import {
-		TABLE_FRAME_CLASS,
-		TABLE_CLASS,
-		TABLE_HEADER_TH_CLASS,
-		TABLE_CELL_TD_CLASS,
-	} from "$lib/ui/classes";
+	import { FLAT_TABLE_ROW, FLAT_TABLE_TD } from "$lib/ui/classes";
 	import { withEndStateTotal } from "$lib/utils/victory-point-series";
 
 	let {
@@ -80,7 +79,7 @@
 	// blob carries a pin at all, so a game with no pins reads as the log alone
 	// rather than a switch with one segment that can never fill.
 	const listViews: { key: EventsView; label: string }[] = $derived([
-		{ key: "events", label: "Events" },
+		{ key: "events", label: blocks.log.title },
 		{ key: "pins", label: blocks.pins.title },
 	]);
 
@@ -164,6 +163,7 @@
 			return {
 				...log,
 				description: stripMarkup(log.description),
+				owners,
 				ownerIds: owners.map((p) => p.playerId),
 				ownerLabel: owners.map((p) => p.label).join(", "),
 			};
@@ -186,7 +186,7 @@
 	);
 	const showPlayerColumn = $derived(filterablePlayers.length > 0);
 
-	// What the filter column offers: the seats that logged something, and the
+	// What the filter offers: the seats that logged something, and the
 	// log types present. The Players group carries the same question
 	// `showPlayerColumn` asks, so where the column is hidden the group has no
 	// options and TableFilterSelect drops its heading with it.
@@ -292,6 +292,7 @@
 
 		return logs;
 	});
+	const onSort = (column: string): void => toggleSort(tableState, column);
 </script>
 
 {#if blocks.victoryPoints.shows && pointsChartOption}
@@ -308,132 +309,118 @@
 	</div>
 {/if}
 
-<!-- Map Pins beside the log rather than merged into it: the same turn-stamped,
+<!-- One anchor for both lists. A game with no pins has no switch to hold it. -->
+<div data-block={blocks.log.anchor}>
+	<!-- Map Pins beside the log rather than merged into it: the same turn-stamped,
      seat-attributed rows, but a pin's turn is a FLOOR on when it was on the map
      and a log entry's is not, so no one column header could label both. -->
-{#if blocks.pins.shows}
-	<div class="mb-4" data-block={blocks.pins.anchor}>
-		<SegmentedSwitch
-			items={listViews}
-			value={listView}
-			onChange={(key) => (listView = key)}
-			ariaLabel="Events list view"
-			borderShade="sunken"
-			class="w-fit"
-		/>
-	</div>
-{/if}
-
-<!-- The choice outlives the game, and the next one can have no pins. -->
-{#if blocks.pins.shows && listView === "pins"}
-	<MapPinsView {game} {players} bind:tableState={pinsTableState} />
-{:else if annotatedEventLogs.length === 0}
-	<p class="p-8 text-center italic text-tan">No event logs recorded</p>
-{:else}
-	<div class={TABLE_FRAME_CLASS}>
-		<TableFilterColumn
-			bind:search={tableState.search}
-			count={`${filteredEventLogs?.length ?? 0} / ${annotatedEventLogs.length} events`}
-			chips={tableState.filters.map((f) =>
-				f.startsWith("logtype:")
-					? formatEnum(f.replace("logtype:", ""), "")
-					: (playerById.get(Number(f.replace("player:", "")))?.label ?? ""),
-			)}
-		>
-			{#snippet filters()}
-				<TableFilterSelect
-					groups={filterGroups}
-					bind:value={tableState.filters}
-				/>
-			{/snippet}
-		</TableFilterColumn>
-
-		<div class="min-w-0 flex-1 overflow-x-auto">
-			<table class={TABLE_CLASS}>
-				<thead>
-					<tr>
-						<th
-							class="{TABLE_HEADER_TH_CLASS} rounded-l-lg border-l"
-							onclick={() => toggleSort(tableState, "turn")}
-						>
-							<span class="inline-flex items-center gap-1">
-								Turn
-								{#if tableState.sortColumn === "turn"}
-									<span class="text-orange"
-										>{tableState.sortDirection === "asc" ? "↑" : "↓"}</span
-									>
-								{/if}
-							</span>
-						</th>
-						<th
-							class={TABLE_HEADER_TH_CLASS}
-							onclick={() => toggleSort(tableState, "log_type")}
-						>
-							<span class="inline-flex items-center gap-1">
-								Log Type
-								{#if tableState.sortColumn === "log_type"}
-									<span class="text-orange"
-										>{tableState.sortDirection === "asc" ? "↑" : "↓"}</span
-									>
-								{/if}
-							</span>
-						</th>
-						{#if showPlayerColumn}
-							<th
-								class={TABLE_HEADER_TH_CLASS}
-								onclick={() => toggleSort(tableState, "owners")}
-							>
-								<span class="inline-flex items-center gap-1">
-									Players
-									{#if tableState.sortColumn === "owners"}
-										<span class="text-orange"
-											>{tableState.sortDirection === "asc" ? "↑" : "↓"}</span
-										>
-									{/if}
-								</span>
-							</th>
-						{/if}
-						<th
-							class="{TABLE_HEADER_TH_CLASS} rounded-r-lg border-r"
-							onclick={() => toggleSort(tableState, "description")}
-						>
-							<span class="inline-flex items-center gap-1">
-								Description
-								{#if tableState.sortColumn === "description"}
-									<span class="text-orange"
-										>{tableState.sortDirection === "asc" ? "↑" : "↓"}</span
-									>
-								{/if}
-							</span>
-						</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each filteredEventLogs ?? [] as log (log.log_id)}
-						<tr class="group">
-							<td class="{TABLE_CELL_TD_CLASS} rounded-l-lg">{log.turn}</td>
-							<td class={TABLE_CELL_TD_CLASS}>
-								{formatEnum(log.log_type, "")}
-							</td>
-							{#if showPlayerColumn}
-								<td class={TABLE_CELL_TD_CLASS}>{log.ownerLabel}</td>
-							{/if}
-							<td class="{TABLE_CELL_TD_CLASS} rounded-r-lg">
-								{log.description || "—"}
-							</td>
-						</tr>
-					{:else}
-						<tr>
-							<td
-								colspan={showPlayerColumn ? 4 : 3}
-								class="p-8 text-center italic text-tan"
-							>
-								No events match filters
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
+	{#if blocks.pins.shows}
+		<div class="mb-4">
+			<SegmentedSwitch
+				items={listViews}
+				value={listView}
+				onChange={(key) => (listView = key)}
+				ariaLabel="Events list view"
+				borderShade="sunken"
+				class="w-fit"
+			/>
 		</div>
-	</div>
-{/if}
+	{/if}
+
+	<!-- The choice outlives the game, and the next one can have no pins. -->
+	{#if blocks.pins.shows && listView === "pins"}
+		<MapPinsView
+			title={blocks.pins.title}
+			{game}
+			{players}
+			bind:tableState={pinsTableState}
+		/>
+	{:else if annotatedEventLogs.length === 0}
+		<p class="p-8 text-center italic text-tan">No event logs recorded</p>
+	{:else}
+		<Panel title={blocks.log.title}>
+			<TableToolbar
+				bind:search={tableState.search}
+				count={`${filteredEventLogs?.length ?? 0} / ${annotatedEventLogs.length} events`}
+				chips={tableState.filters.map((f) =>
+					f.startsWith("logtype:")
+						? formatEnum(f.replace("logtype:", ""), "")
+						: (playerById.get(Number(f.replace("player:", "")))?.label ?? ""),
+				)}
+			>
+				{#snippet filters()}
+					<TableFilterSelect
+						groups={filterGroups}
+						bind:value={tableState.filters}
+					/>
+				{/snippet}
+			</TableToolbar>
+
+			<PanelInset class="overflow-x-auto">
+				<table class="w-full">
+					<thead>
+						<tr>
+							<SortableTh
+								label="Turn"
+								column="turn"
+								sort={tableState}
+								{onSort}
+							/>
+							<SortableTh
+								label="Log Type"
+								column="log_type"
+								sort={tableState}
+								{onSort}
+							/>
+							{#if showPlayerColumn}
+								<SortableTh
+									label="Players"
+									column="owners"
+									sort={tableState}
+									{onSort}
+								/>
+							{/if}
+							<SortableTh
+								label="Description"
+								column="description"
+								sort={tableState}
+								{onSort}
+							/>
+						</tr>
+					</thead>
+					<tbody>
+						{#each filteredEventLogs ?? [] as log (log.log_id)}
+							<tr class={FLAT_TABLE_ROW}>
+								<td class={FLAT_TABLE_TD}>{log.turn}</td>
+								<td class={FLAT_TABLE_TD}>
+									{formatEnum(log.log_type, "")}
+								</td>
+								{#if showPlayerColumn}
+									<td class={FLAT_TABLE_TD}>
+										<div class="flex flex-wrap gap-x-3 gap-y-1">
+											{#each log.owners as player (player.playerId)}
+												<PlayerLabel {player} />
+											{/each}
+										</div>
+									</td>
+								{/if}
+								<td class={FLAT_TABLE_TD}>
+									{log.description || "—"}
+								</td>
+							</tr>
+						{:else}
+							<tr>
+								<td
+									colspan={showPlayerColumn ? 4 : 3}
+									class="p-8 text-center italic text-tan"
+								>
+									No events match filters
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</PanelInset>
+		</Panel>
+	{/if}
+</div>

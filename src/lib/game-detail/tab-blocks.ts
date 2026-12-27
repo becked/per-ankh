@@ -19,6 +19,7 @@ import {
 	cumulativeIsGameTotal,
 	dynastyLeaders,
 	finalYieldRate,
+	lawAdoptions,
 	ownedByPlayer,
 	producedUnits,
 	type DetailPlayer,
@@ -71,6 +72,10 @@ const LAWS = {
 	adoption: {
 		title: "Law Adoption Over Time",
 		shows: ({ game }) => game.law_adoption_history.length > 0,
+	},
+	byTurn: {
+		title: "Laws by Turn",
+		shows: ({ game }) => lawAdoptions(game.law_adoption_history).length > 0,
 	},
 } satisfies BlockEntries;
 
@@ -212,7 +217,6 @@ const ECONOMY = {
 				(p) => producedUnits(game.units_produced, p, "civilian").length > 0,
 			),
 	},
-	improvements: { title: "Every improvement", shows: always },
 } satisfies BlockEntries;
 
 const hasRuler = ({ game, players }: BlockContext): boolean =>
@@ -269,12 +273,7 @@ const hasSpecialists = (ctx: BlockContext): boolean =>
 const SPECIALISTS = {
 	byLevel: { title: "Specialists by level", shows: hasSpecialists },
 	slots: { title: "Slots filled", shows: hasSpecialists },
-	sideBySide: {
-		title: "Side by side",
-		// The unfiltered tab's answer. The tab's nation filter can also show or
-		// hide the comparison.
-		shows: (ctx) => staffedSeats(ctx).length === 2,
-	},
+	byType: { title: "Specialists by type", shows: hasSpecialists },
 } satisfies BlockEntries;
 
 const SETTINGS = {
@@ -287,6 +286,11 @@ const EVENTS = {
 		shows: (ctx) =>
 			hasVictoryPoints(ctx.game.game_details.victory_conditions) &&
 			hasPlayerHistory(ctx),
+	},
+	log: {
+		title: "Event Log",
+		shows: ({ game }) => game.event_logs.length > 0,
+		view: { events: "events" },
 	},
 	// Only where the blob carries a pin. One parsed before 2.30.0 has no `pings`.
 	pins: {

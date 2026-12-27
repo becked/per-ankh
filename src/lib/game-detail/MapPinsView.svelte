@@ -23,18 +23,18 @@
 	import type { FullGameData } from "$lib/parser/types";
 	import { PING_TYPES } from "$lib/generated/ping-types";
 	import SpriteIcon from "./SpriteIcon.svelte";
-	import TableFilterColumn from "./TableFilterColumn.svelte";
+	import TableToolbar from "./TableToolbar.svelte";
+	import PlayerLabel from "./PlayerLabel.svelte";
+	import SortableTh from "./SortableTh.svelte";
+	import Panel from "$lib/ui/Panel.svelte";
+	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import TableFilterSelect from "./TableFilterSelect.svelte";
 	import { PIN_REMOVAL_NOTE, resolveMapPins, type MapPin } from "./map-pins";
 	import { type TableState, type DetailPlayer, toggleSort } from "./helpers";
-	import {
-		TABLE_FRAME_CLASS,
-		TABLE_CLASS,
-		TABLE_HEADER_TH_CLASS,
-		TABLE_CELL_TD_CLASS,
-	} from "$lib/ui/classes";
+	import { FLAT_TABLE_ROW, FLAT_TABLE_TD } from "$lib/ui/classes";
 
 	let {
+		title,
 		game,
 		players,
 		tableState = $bindable<TableState>({
@@ -44,6 +44,7 @@
 			filters: [],
 		}),
 	}: {
+		title: string;
 		game: Pick<FullGameData, "pings" | "map_tiles" | "game_details">;
 		players: DetailPlayer[];
 		tableState?: TableState;
@@ -161,23 +162,16 @@
 			return tableState.sortDirection === "asc" ? cmp : -cmp;
 		});
 	});
+	const onSort = (column: string): void => toggleSort(tableState, column);
 </script>
 
-{#snippet sortableTh(key: string, label: string, extra = "", title = "")}
-	<th
-		class="{TABLE_HEADER_TH_CLASS} {extra}"
-		title={title || undefined}
-		onclick={() => toggleSort(tableState, key)}
-	>
-		<span class="inline-flex items-center gap-1">
-			{label}
-			{#if tableState.sortColumn === key}
-				<span class="text-orange"
-					>{tableState.sortDirection === "asc" ? "↑" : "↓"}</span
-				>
-			{/if}
-		</span>
-	</th>
+{#snippet owner(pin: MapPin)}
+	{@const player = playerById.get(pin.playerXmlId)}
+	{#if player}
+		<PlayerLabel {player} />
+	{:else}
+		<span style="color: {pin.ownerColor};">{pin.ownerLabel}</span>
+	{/if}
 {/snippet}
 
 {#if pins.length === 0}
@@ -185,8 +179,8 @@
 		No map data available for this game, so its pins can't be placed.
 	</p>
 {:else}
-	<div class={TABLE_FRAME_CLASS}>
-		<TableFilterColumn
+	<Panel {title}>
+		<TableToolbar
 			bind:search={tableState.search}
 			count={`${filteredPins.length} / ${pins.length} pins`}
 			chips={tableState.filters.map((f) =>
@@ -202,32 +196,38 @@
 					bind:value={tableState.filters}
 				/>
 			{/snippet}
-		</TableFilterColumn>
+		</TableToolbar>
 
-		<div class="min-w-0 flex-1 overflow-x-auto">
-			<table class={TABLE_CLASS}>
+		<PanelInset class="overflow-x-auto">
+			<table class="w-full">
 				<thead>
 					<tr>
-						{@render sortableTh(
-							"turn",
-							"Turn",
-							"rounded-l-lg border-l",
-							PIN_REMOVAL_NOTE,
-						)}
-						{@render sortableTh("kind", "Kind")}
-						{@render sortableTh("player", "Player")}
-						{@render sortableTh("tile", "Tile")}
-						{@render sortableTh("note", "Note", "rounded-r-lg border-r")}
+						<SortableTh
+							label="Turn"
+							column="turn"
+							sort={tableState}
+							{onSort}
+							title={PIN_REMOVAL_NOTE}
+						/>
+						<SortableTh label="Kind" column="kind" sort={tableState} {onSort} />
+						<SortableTh
+							label="Player"
+							column="player"
+							sort={tableState}
+							{onSort}
+						/>
+						<SortableTh label="Tile" column="tile" sort={tableState} {onSort} />
+						<SortableTh label="Note" column="note" sort={tableState} {onSort} />
 					</tr>
 				</thead>
 				<tbody>
 					{#each filteredPins as pin (pin.key)}
-						<tr class="group">
+						<tr class={FLAT_TABLE_ROW}>
 							<td
-								class="{TABLE_CELL_TD_CLASS} whitespace-nowrap rounded-l-lg tabular-nums"
+								class="{FLAT_TABLE_TD} whitespace-nowrap tabular-nums"
 								title={PIN_REMOVAL_NOTE}>{pin.turn}</td
 							>
-							<td class={TABLE_CELL_TD_CLASS}>
+							<td class={FLAT_TABLE_TD}>
 								<span class="inline-flex items-center gap-2">
 									<!-- Fixed-size slot whether or not the glyph resolves:
 												     SpriteIcon renders nothing when the sprite is
@@ -247,17 +247,16 @@
 									<span class="whitespace-nowrap">{pin.kindName}</span>
 								</span>
 							</td>
-							<td
-								class="{TABLE_CELL_TD_CLASS} whitespace-nowrap"
-								style="color: {pin.ownerColor};">{pin.ownerLabel}</td
+							<td class="{FLAT_TABLE_TD} whitespace-nowrap"
+								>{@render owner(pin)}</td
 							>
 							<td
-								class="{TABLE_CELL_TD_CLASS} whitespace-nowrap tabular-nums"
+								class="{FLAT_TABLE_TD} whitespace-nowrap tabular-nums"
 								title={pin.x === null ? "This pin names no tile." : undefined}
 								>{pin.x === null ? "—" : `${pin.x}, ${pin.y}`}</td
 							>
 							<td
-								class="{TABLE_CELL_TD_CLASS} whitespace-pre-line rounded-r-lg"
+								class="{FLAT_TABLE_TD} whitespace-pre-line"
 								class:italic={pin.isFallback}
 								class:text-gray-400={pin.isFallback}>{pin.text}</td
 							>
@@ -271,6 +270,6 @@
 					{/each}
 				</tbody>
 			</table>
-		</div>
-	</div>
+		</PanelInset>
+	</Panel>
 {/if}

@@ -27,6 +27,11 @@
 	import { gameSetupSections } from "./setup-sections";
 	import Panel from "$lib/ui/Panel.svelte";
 	import PanelInset from "$lib/ui/PanelInset.svelte";
+	import {
+		FLAT_TABLE_ROW,
+		FLAT_TABLE_TD,
+		FLAT_TABLE_TH,
+	} from "$lib/ui/classes";
 	import SpriteIcon from "./SpriteIcon.svelte";
 	import type { TabBlocks } from "./tab-blocks";
 
@@ -217,32 +222,31 @@
 		<PanelInset class="overflow-x-auto">
 			<table class="w-full">
 				<thead>
-					<tr class="text-left text-xs font-bold text-gray-400">
-						<th class="border-b-2 border-surface p-3">Player</th>
-						<th class="border-b-2 border-surface p-3">Nation</th>
-						<th class="border-b-2 border-surface p-3">Type</th>
-						<th class="border-b-2 border-surface p-3">Prosperity</th>
+					<tr>
+						<th class={FLAT_TABLE_TH}>Player</th>
+						<th class={FLAT_TABLE_TH}>Nation</th>
+						<th class={FLAT_TABLE_TH}>Type</th>
+						<th class={FLAT_TABLE_TH}>Prosperity</th>
 						{#if anyPlayersColumn}
-							<th class="border-b-2 border-surface p-3">Development</th>
-							<th class="border-b-2 border-surface p-3">Leader Archetype</th>
-							<th class="border-b-2 border-surface p-3">Dynasty</th>
+							<th class={FLAT_TABLE_TH}>Development</th>
+							<th class={FLAT_TABLE_TH}>Leader Archetype</th>
+							<th class={FLAT_TABLE_TH}>Dynasty</th>
 						{/if}
-						<th class="border-b-2 border-surface p-3">Legitimacy</th>
-						<th class="border-b-2 border-surface p-3">State Religion</th>
+						<th class={FLAT_TABLE_TH}>Legitimacy</th>
+						<th class={FLAT_TABLE_TH}>State Religion</th>
 					</tr>
 				</thead>
 				<tbody>
 					{#each players as player (player.playerId)}
-						<tr class="transition-colors duration-200 hover:bg-brown/20">
+						<tr class={FLAT_TABLE_ROW}>
 							<!-- Old World leaves @Name empty on every seat of a
 						     single-player save, and on a hotseat game's AI seats —
 						     29 of the 48 corpus player rows, 26 of 26 single-player
 						     and 3 of 6 hotseat — so the resolved label, which is
 						     already on the row, is what names those. -->
-							<td class="border-b border-surface p-3 text-left text-tan"
-								>{player.player_name || player.label}</td
+							<td class={FLAT_TABLE_TD}>{player.player_name || player.label}</td
 							>
-							<td class="border-b border-surface p-3 text-left text-tan">
+							<td class={FLAT_TABLE_TD}>
 								<span class="flex items-center gap-2">
 									{#if player.nation}
 										<SpriteIcon
@@ -260,28 +264,26 @@
 									{/if}
 								</span>
 							</td>
-							<td class="border-b border-surface p-3 text-left text-tan"
-								>{player.is_human ? "Human" : "AI"}</td
-							>
-							<td class="border-b border-surface p-3 text-left text-tan"
+							<td class={FLAT_TABLE_TD}>{player.is_human ? "Human" : "AI"}</td>
+							<td class={FLAT_TABLE_TD}
 								>{player.difficulty
 									? prosperityName(player.difficulty)
 									: "—"}</td
 							>
 							{#if anyPlayersColumn}
 								{@const archetype = archetypeCell(player)}
-								<td class="border-b border-surface p-3 text-left text-tan"
+								<td class={FLAT_TABLE_TD}
 									>{player.development
 										? setupValueName(player.development, "DEVELOPMENT_")
 										: "—"}</td
 								>
-								<td class="border-b border-surface p-3 text-left text-tan">
+								<td class={FLAT_TABLE_TD}>
 									{archetype.value}
 									{#if archetype.pick}
 										<span class="text-gray-400">({archetype.pick})</span>
 									{/if}
 								</td>
-								<td class="border-b border-surface p-3 text-left text-tan">
+								<td class={FLAT_TABLE_TD}>
 									{player.dynasty
 										? setupValueName(player.dynasty, "DYNASTY_")
 										: "—"}
@@ -295,10 +297,8 @@
 									{/if}
 								</td>
 							{/if}
-							<td class="border-b border-surface p-3 text-left text-tan"
-								>{player.legitimacy ?? "—"}</td
-							>
-							<td class="border-b border-surface p-3 text-left text-tan">
+							<td class={FLAT_TABLE_TD}>{player.legitimacy ?? "—"}</td>
+							<td class={FLAT_TABLE_TD}>
 								<span class="flex items-center gap-2">
 									{#if player.state_religion}
 										<SpriteIcon

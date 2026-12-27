@@ -10,7 +10,6 @@
 import type { ImprovementInfo } from "$lib/types/ImprovementInfo";
 import {
 	SPECIALISTS,
-	SPECIALIST_CLASSES,
 	ELIGIBLE_IMPROVEMENTS,
 	type SpecialistInfo,
 } from "$lib/generated/specialists";
@@ -18,7 +17,6 @@ import { formatEnum } from "$lib/utils/formatting";
 import { ownedByPlayer, type DetailPlayer } from "./helpers";
 
 export type SpecialistKind = "urban" | "rural";
-export type KindFilter = "all" | SpecialistKind;
 
 // Baked metadata for a placed specialist zType, or null when the tile has no
 // specialist or carries an unknown zType (mod / pre-Reference data).
@@ -32,14 +30,6 @@ export const KIND_LABELS: Record<SpecialistKind, string> = {
 	rural: "Rural",
 	urban: "Urban",
 };
-
-// The class line name ("Priest"), falling back to the generic formatter.
-export function classLabel(classKey: string): string {
-	return (
-		SPECIALIST_CLASSES[classKey]?.name ??
-		formatEnum(classKey, "SPECIALISTCLASS_")
-	);
-}
 
 // The level-distinct specialist name ("Elder Priest"), falling back to the
 // generic formatter (which would drop the tier — only hit on unknown zTypes).

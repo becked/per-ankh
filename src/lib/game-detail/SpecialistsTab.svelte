@@ -8,31 +8,19 @@
 	} from "$lib/utils/formatting";
 	import { CHART_THEME, tooltipHeading } from "$lib/config";
 	import SpriteIcon from "./SpriteIcon.svelte";
-	import SegmentedChips from "$lib/ui/SegmentedChips.svelte";
 	import ChartContainer from "$lib/ChartContainer.svelte";
-	import Checkbox from "$lib/ui/Checkbox.svelte";
-	import TableFilterColumn from "./TableFilterColumn.svelte";
+	import PlayerLabel from "./PlayerLabel.svelte";
 	import NationFilterSelect from "./NationFilterSelect.svelte";
 	import {
-		type TableState,
 		type DetailPlayer,
 		type BuildItem,
 		comparisonRowKeys,
 		orderPlayersLeadFirst,
 		ownedByPlayer,
-		toggleSort,
 	} from "./helpers";
 	import {
-		TABLE_FRAME_CLASS,
-		TABLE_CLASS,
-		TABLE_HEADER_TH_CLASS,
-		TABLE_CELL_TD_CLASS,
-	} from "$lib/ui/classes";
-	import {
-		type KindFilter,
 		KIND_LABELS,
 		specialistInfo,
-		classLabel,
 		slotCoverage,
 		specialistName,
 		summarizeForPlayer,
@@ -47,31 +35,17 @@
 		players,
 		improvementData,
 		leadPlayerId = null,
-		tableState = $bindable<TableState>({
-			search: "",
-			sortColumn: "specialist",
-			sortDirection: "asc",
-			filters: [],
-		}),
+		nationFilter = $bindable<string[]>([]),
 	}: {
 		blocks: TabBlocks<"specialists">;
 		players: DetailPlayer[];
 		improvementData: ImprovementData;
 		// The seat to lead with — resolved by `leadPlayerId` (helpers.ts).
 		leadPlayerId?: number | null;
-		tableState?: TableState;
+		// The nations every panel here is narrowed to, as `nation:<NATION_*>`.
+		// Empty shows them all.
+		nationFilter?: string[];
 	} = $props();
-
-	// Table-only options (not persisted across tab switches): urban/rural filter
-	// and whether urban classes expand into their three tiers.
-	let kindFilter = $state<KindFilter>("all");
-	let breakOutByLevel = $state(false);
-
-	const KIND_ITEMS: { key: KindFilter; label: string }[] = [
-		{ key: "all", label: "All" },
-		{ key: "urban", label: "Urban" },
-		{ key: "rural", label: "Rural" },
-	];
 
 	// Stacked-bar segment colors: muted brown for rural, a light→dark copper ramp
 	// for the three urban tiers (deeper = more developed).
@@ -85,7 +59,7 @@
 	const hasSpecialist = (imp: { specialist: string | null }) =>
 		specialistInfo(imp.specialist) != null;
 
-	// Columns are per player (mirror-match safe); filtering stays by nation.
+	// Panels are per player (mirror-match safe); filtering stays by nation.
 	// Attribution prefers owner_player_xml_id (≥2.6.0 blobs), falling back to
 	// nation on older blobs — same convention as the Improvements tab.
 	const columnPlayers = $derived(
@@ -110,7 +84,7 @@
 	);
 
 	const selectedNations = $derived(
-		tableState.filters
+		nationFilter
 			.filter((f) => f.startsWith("nation:"))
 			.map((f) => f.replace("nation:", "")),
 	);
@@ -128,78 +102,6 @@
 			summarizeForPlayer(improvementData.improvements, p),
 		),
 	);
-
-	type SpecialistPivotRow = {
-		key: string;
-		label: string;
-		sortKey: string;
-		counts: Record<number, number>;
-		total: number;
-	};
-
-	const pivotData = $derived.by(() => {
-		const placed = improvementData.improvements.filter(hasSpecialist);
-		if (placed.length === 0) return [];
-
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Maps used locally in function, not as reactive state
-		const counts = new Map<string, Record<number, number>>();
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Maps used locally in function, not as reactive state
-		const meta = new Map<
-			string,
-			Omit<SpecialistPivotRow, "counts" | "total">
-		>();
-
-		for (const p of columnPlayers) {
-			for (const imp of ownedByPlayer(
-				placed,
-				p,
-				(i) => i.owner_player_xml_id,
-				(i) => i.nation,
-			)) {
-				const info = specialistInfo(imp.specialist)!;
-				if (kindFilter !== "all" && info.kind !== kindFilter) continue;
-
-				const key = breakOutByLevel ? imp.specialist! : info.class;
-				if (!meta.has(key)) {
-					const cls = classLabel(info.class);
-					// Group rows urban-first, then by class line, then by tier.
-					const order = info.kind === "urban" ? 0 : 1;
-					const tier = String(info.level ?? 0).padStart(2, "0");
-					meta.set(key, {
-						key,
-						label: breakOutByLevel ? specialistName(imp.specialist!) : cls,
-						sortKey: `${order}|${cls}|${tier}`,
-					});
-				}
-				if (!counts.has(key)) counts.set(key, {});
-				const row = counts.get(key)!;
-				row[p.playerId] = (row[p.playerId] ?? 0) + 1;
-			}
-		}
-
-		const term = tableState.search.toLowerCase();
-		const rows: SpecialistPivotRow[] = [];
-		for (const [key, row] of counts) {
-			const m = meta.get(key)!;
-			if (term && !m.label.toLowerCase().includes(term)) continue;
-			const total = displayedPlayers.reduce(
-				(sum, p) => sum + (row[p.playerId] ?? 0),
-				0,
-			);
-			rows.push({ ...m, counts: row, total });
-		}
-
-		const dir = tableState.sortDirection === "asc" ? 1 : -1;
-		rows.sort((a, b) => {
-			if (tableState.sortColumn === "total") return (a.total - b.total) * dir;
-			if (tableState.sortColumn.startsWith("player:")) {
-				const id = Number(tableState.sortColumn.replace("player:", ""));
-				return ((a.counts[id] ?? 0) - (b.counts[id] ?? 0)) * dir;
-			}
-			return a.sortKey.localeCompare(b.sortKey) * dir;
-		});
-		return rows;
-	});
 
 	// Breadth × depth: stacked specialist counts per player, split rural + the
 	// three urban tiers. Bar height = breadth; stack mix = maturity.
@@ -278,14 +180,12 @@
 		})),
 	}));
 
-	// ─── Side-by-side comparison ──────────────────────────────────────
-	// The Military tab's diverging-bar module, split rural / urban and sorted
-	// the way the Techs tab sorts specialists — unlock cost, class contiguous,
-	// then tier. 1v1 framing, so it renders only for a two-sided game.
+	// ─── Specialists by type ──────────────────────────────────────────
+	// Split rural / urban and sorted the way the Techs tab sorts specialists —
+	// unlock cost, class contiguous, then tier. Two nations face each other as
+	// diverging bars. Any other number get a bar list each.
 	// Built from displayedPlayers, not the raw roster, so the tab's nation
-	// filter governs every surface on it: filtering down to one nation leaves
-	// no matchup and hides the comparison rather than showing two sides the
-	// cards above no longer list.
+	// filter governs every surface on it.
 	const orderedPlayers = $derived(
 		orderPlayersLeadFirst(displayedPlayers, leadPlayerId),
 	);
@@ -330,7 +230,9 @@
 						specialistSortKey(a) - specialistSortKey(b) ||
 						specialistName(a).localeCompare(specialistName(b)),
 				);
-				return { label: kind, keys, items };
+				// One bar scale across the nations' lists, so they compare.
+				const max = Math.max(1, ...items.flat().map((it) => it.count));
+				return { label: kind, keys, items, max };
 			})
 			.filter((p) => p.keys.length > 0);
 	});
@@ -339,6 +241,12 @@
 {#if !blocks.byLevel.shows}
 	<p class="p-8 text-center italic text-tan">No specialists found</p>
 {:else}
+	{#if uniqueNations.length > 1}
+		<div class="mb-4 w-40">
+			<NationFilterSelect nations={uniqueNations} bind:value={nationFilter} />
+		</div>
+	{/if}
+
 	<!-- Per-player headline metrics: breadth, slots filled per kind, depth. -->
 	{#if displayedPlayers.length > 0}
 		<div class="mb-4 flex flex-wrap gap-3">
@@ -413,16 +321,9 @@
 		</div>
 	{/if}
 
-	<!-- Not blocks.sideBySide.shows, which covers the whole game: the nation
-	     filter can narrow a larger game to two sides. -->
-	{#if matchup && comparisonPanels.length > 0}
-		<div
-			data-block={blocks.sideBySide.anchor}
-			class="mb-6 rounded-lg bg-surface p-4"
-		>
-			<h3 class="mb-3 text-base font-bold text-tan">
-				{blocks.sideBySide.title}
-			</h3>
+	<div data-block={blocks.byType.anchor} class="rounded-lg bg-surface p-4">
+		<h3 class="mb-3 text-base font-bold text-tan">{blocks.byType.title}</h3>
+		{#if matchup}
 			<div class="grid gap-3 lg:grid-cols-2">
 				{#each comparisonPanels as panel (panel.label)}
 					<BuildComparison
@@ -438,147 +339,25 @@
 					/>
 				{/each}
 			</div>
-		</div>
-	{/if}
-
-	<div class={TABLE_FRAME_CLASS}>
-		<TableFilterColumn
-			bind:search={tableState.search}
-			count={`${pivotData.length} ${breakOutByLevel ? "specialists" : "classes"}`}
-			chips={selectedNations.map((n) => nationName(n))}
-		>
-			{#snippet filters()}
-				<NationFilterSelect
-					nations={uniqueNations}
-					bind:value={tableState.filters}
-				/>
-				<SegmentedChips
-					items={KIND_ITEMS}
-					value={kindFilter}
-					onChange={(k) => {
-						// One kind is always filtered on, so pressing the lit item
-						// again leaves it lit rather than clearing to no filter —
-						// which is what `if (v)` guarded before this was a component.
-						if (k !== null) kindFilter = k;
-					}}
-					ariaLabel="Specialist kind"
-				/>
-				<Checkbox
-					bind:checked={breakOutByLevel}
-					labelClass="gap-1.5 text-xs text-tan"
-				>
-					Break out by level
-				</Checkbox>
-			{/snippet}
-		</TableFilterColumn>
-
-		<!-- Specialists pivot table -->
-		<div class="min-w-0 flex-1 overflow-x-auto">
-			<table class={TABLE_CLASS}>
-				<thead>
-					<tr>
-						<th
-							class="{TABLE_HEADER_TH_CLASS} rounded-l-lg border-l {displayedPlayers.length ===
-							0
-								? 'rounded-r-lg border-r'
-								: ''}"
-							onclick={() => toggleSort(tableState, "specialist")}
-						>
-							<span class="inline-flex items-center gap-1">
-								Specialist
-								{#if tableState.sortColumn === "specialist"}
-									<span class="text-orange">
-										{tableState.sortDirection === "asc" ? "↑" : "↓"}
-									</span>
-								{/if}
-							</span>
-						</th>
-						{#each displayedPlayers as player (player.playerId)}
-							<th
-								class="{TABLE_HEADER_TH_CLASS} !text-center {displayedPlayers.length ===
-								1
-									? 'rounded-r-lg border-r'
-									: ''}"
-								onclick={() =>
-									toggleSort(tableState, `player:${player.playerId}`)}
-							>
-								<span class="inline-flex items-center justify-center gap-1.5">
-									{#if player.nation}
-										<SpriteIcon
-											category="crests"
-											value={player.nation}
-											size={14}
-											alt={nationName(player.nation)}
-										/>
-									{/if}
-									{player.label}
-									{#if tableState.sortColumn === `player:${player.playerId}`}
-										<span class="text-orange">
-											{tableState.sortDirection === "asc" ? "↑" : "↓"}
-										</span>
-									{/if}
-								</span>
-							</th>
+		{:else}
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				{#each orderedPlayers as player, i (player.playerId)}
+					<div class="flex min-w-0 flex-col gap-1.5">
+						<PlayerLabel {player} class="text-xs font-bold" />
+						{#each comparisonPanels as panel (panel.label)}
+							<BuildComparison
+								title={KIND_LABELS[panel.label]}
+								a={panel.items[i]}
+								ca={player.color}
+								keys={panel.keys}
+								max={panel.max}
+								iconCategory="specialists"
+								labelOf={specialistName}
+							/>
 						{/each}
-						{#if displayedPlayers.length > 1}
-							<th
-								class="{TABLE_HEADER_TH_CLASS} rounded-r-lg border-r !text-center"
-								onclick={() => toggleSort(tableState, "total")}
-							>
-								<span class="inline-flex items-center justify-center gap-1">
-									Total
-									{#if tableState.sortColumn === "total"}
-										<span class="text-orange">
-											{tableState.sortDirection === "asc" ? "↑" : "↓"}
-										</span>
-									{/if}
-								</span>
-							</th>
-						{/if}
-					</tr>
-				</thead>
-				<tbody>
-					{#each pivotData as row (row.key)}
-						<tr class="group">
-							<td
-								class="{TABLE_CELL_TD_CLASS} whitespace-nowrap rounded-l-lg {displayedPlayers.length ===
-								0
-									? 'rounded-r-lg'
-									: ''}"
-							>
-								{row.label}
-							</td>
-							{#each displayedPlayers as player (player.playerId)}
-								<td
-									class="{TABLE_CELL_TD_CLASS} whitespace-nowrap !text-center {displayedPlayers.length ===
-									1
-										? 'rounded-r-lg'
-										: ''}"
-								>
-									{row.counts[player.playerId] ?? 0}
-								</td>
-							{/each}
-							{#if displayedPlayers.length > 1}
-								<td
-									class="{TABLE_CELL_TD_CLASS} whitespace-nowrap rounded-r-lg !text-center font-bold"
-								>
-									{row.total}
-								</td>
-							{/if}
-						</tr>
-					{:else}
-						<tr>
-							<td
-								colspan={displayedPlayers.length +
-									(displayedPlayers.length > 1 ? 2 : 1)}
-								class="p-8 text-center italic text-tan"
-							>
-								No specialists match filters
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
+					</div>
+				{/each}
+			</div>
+		{/if}
 	</div>
 {/if}

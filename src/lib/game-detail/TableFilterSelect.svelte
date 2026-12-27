@@ -1,20 +1,20 @@
 <script lang="ts">
-	// The multi-select every data-tab filter column opens: grouped options over
+	// The multi-select every data-tab toolbar opens: grouped options over
 	// the owning table's `filters` array, which it binds directly. A caller owns
 	// its own value prefixes (`player:`, `logtype:`, `kind:`, `nation:`) and the
-	// chips `TableFilterColumn` renders from them; the control itself — the dark
+	// chips `TableToolbar` renders from them; the control itself — the dark
 	// trigger, the portal list, the orange check on a selected item — lives here
 	// once.
 	//
-	// Grouped rather than flat because a column usually offers two kinds of
+	// Grouped rather than flat because a toolbar usually offers two kinds of
 	// option at once: players and log types on the event log, players and pin
 	// kinds on the map pins. A group with no options is dropped, so a heading
 	// never stands over an empty list and the divider lands on the first group
 	// that renders rather than on a fixed one.
 	//
 	// `$lib/ui/Select.svelte` is the single-select sibling and speaks the same
-	// `SelectGroup` shape; its styling is the form-sized one, this the filter
-	// column's.
+	// `SelectGroup` shape; its styling is the form-sized one, this the table
+	// toolbar's.
 	import { Select } from "bits-ui";
 	import type { SelectGroup } from "$lib/ui/types";
 

@@ -80,8 +80,7 @@ export type TableState = {
 	filters: string[];
 };
 
-export type TableName =
-	"events" | "pins" | "cities" | "improvements" | "specialists" | "laws";
+export type TableName = "events" | "pins" | "cities";
 
 // The display row for the cities table: a CityInfo augmented with the resolved
 // founding nation (see resolveCityRows). founder_nation is derived from the
@@ -433,24 +432,6 @@ export function createDefaultTableStates(): Record<TableName, TableState> {
 		cities: {
 			search: "",
 			sortColumn: "owner_nation",
-			sortDirection: "asc",
-			filters: [],
-		},
-		improvements: {
-			search: "",
-			sortColumn: "improvement",
-			sortDirection: "asc",
-			filters: [],
-		},
-		specialists: {
-			search: "",
-			sortColumn: "specialist",
-			sortDirection: "asc",
-			filters: [],
-		},
-		laws: {
-			search: "",
-			sortColumn: "nation",
 			sortDirection: "asc",
 			filters: [],
 		},

@@ -7,7 +7,7 @@
 	// tab's pattern: the save carries no per-turn improvement history, so the
 	// things that *can* be dated (foundings, wonder completions) annotate the
 	// growth they caused. Under the plot the worker-turn ledger prices the
-	// standing improvements, and the pivot table lists the inventory that bought.
+	// standing improvements, and the panels below it count them by type.
 	import type { ChartOption, ECharts } from "$lib/echarts";
 	import type { CityStatistics } from "$lib/types/CityStatistics";
 	import type { EventLog } from "$lib/types/EventLog";
@@ -48,7 +48,7 @@
 		type RailMarker,
 	} from "./EventRail.svelte";
 	import BuildComparison from "./BuildComparison.svelte";
-	import ImprovementPivotTable from "./ImprovementPivotTable.svelte";
+	import PlayerLabel from "./PlayerLabel.svelte";
 	import SpriteIcon from "./SpriteIcon.svelte";
 	import {
 		WORKER_UNIT,
@@ -73,7 +73,6 @@
 		type DetailPlayer,
 		eventLogOwnedBy,
 		ownedByPlayer,
-		type TableState,
 		familyCrestKey,
 		familyForOwner,
 		filledLineStyle,
@@ -101,12 +100,6 @@
 		totalTurns,
 		leadPlayerId = null,
 		empireMode = $bindable<EconomyView>("gdp"),
-		tableState = $bindable<TableState>({
-			search: "",
-			sortColumn: "improvement",
-			sortDirection: "asc",
-			filters: [],
-		}),
 	}: {
 		blocks: TabBlocks<"economy">;
 		players: DetailPlayer[];
@@ -136,7 +129,6 @@
 		// The seat to lead with — resolved by `leadPlayerId` (helpers.ts).
 		leadPlayerId?: number | null;
 		empireMode?: EconomyView;
-		tableState?: TableState;
 	} = $props();
 
 	type ImprovementInfoRow = ImprovementData["improvements"][number];
@@ -560,13 +552,22 @@
 			.filter((p) => p.keys.length > 0);
 	}
 
+	// Wonders are left to their own tab. An improvement with no build entry was
+	// never worker-built, so it gets a group of its own.
 	const improvementPanels = $derived(
 		panels(
-			["rural", "urban"],
-			(imp) => IMPROVEMENT_BUILDS[imp.improvement]?.kind ?? null,
-			(imp) => (IMPROVEMENT_BUILDS[imp.improvement] ? imp.improvement : null),
+			["rural", "urban", "free"],
+			(imp) => {
+				const kind = IMPROVEMENT_BUILDS[imp.improvement]?.kind ?? "free";
+				return kind === "wonder" ? null : kind;
+			},
+			(imp) => imp.improvement,
 			(key) => IMPROVEMENT_UNLOCK_COST[key] ?? 0,
-		),
+		).map((panel) => ({
+			...panel,
+			// One bar scale across the nations' lists, so they compare.
+			max: Math.max(1, ...panel.items.flat().map((it) => it.count)),
+		})),
 	);
 
 	// The same rows as the improvement comparison, priced in worker-turns
@@ -702,6 +703,7 @@
 	const PANEL_LABELS: Record<string, string> = {
 		rural: "Rural",
 		urban: "Urban",
+		free: "Taken, not built",
 	};
 </script>
 
@@ -869,12 +871,36 @@
 		{/each}
 	</div>
 
+	{#if !matchup && improvementPanels.length > 0}
+		<div
+			class="mb-4 rounded-lg p-4"
+			style="background-color: rgb(var(--color-surface));"
+		>
+			<h3 class="mb-3 text-base font-bold text-tan">Improvements</h3>
+			<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+				{#each orderedPlayers as player, i (player.playerId)}
+					<div class="flex min-w-0 flex-col gap-1.5">
+						<PlayerLabel {player} class="text-xs font-bold" />
+						{#each improvementPanels as panel (panel.label)}
+							<BuildComparison
+								title={PANEL_LABELS[panel.label]}
+								a={panel.items[i]}
+								ca={player.color}
+								keys={panel.keys}
+								max={panel.max}
+								iconCategory="improvements"
+								labelOf={improvementDisplayName}
+							/>
+						{/each}
+					</div>
+				{/each}
+			</div>
+		</div>
+	{/if}
+
 	{#if !matchup && hasProjects}
-		<!-- Projects have no pivot table below to fall back on the way
-		     improvements do, so without these the data would parse, ship and
-		     then show nowhere in a game that isn't a duel. One ledger panel
-		     per nation, sharing a bar scale so the cards read against each
-		     other rather than each alone. -->
+		<!-- One ledger panel per nation, sharing a bar scale so the cards read
+		     against each other rather than each alone. -->
 		<div
 			class="rounded-lg p-4"
 			style="background-color: rgb(var(--color-surface));"
@@ -888,21 +914,7 @@
 			<div class="gap-3 lg:columns-2">
 				{#each projectLedgers as ledger (ledger.player.playerId)}
 					<div class="mb-3 flex break-inside-avoid flex-col gap-1.5">
-						<div class="flex items-center gap-2">
-							{#if ledger.player.nation}
-								<SpriteIcon
-									category="crests"
-									value={ledger.player.nation}
-									size={16}
-									alt={nationName(ledger.player.nation)}
-								/>
-							{/if}
-							<span
-								class="truncate text-xs font-bold"
-								style="color: {ledger.player.color};"
-								>{ledger.player.label}</span
-							>
-						</div>
+						<PlayerLabel player={ledger.player} class="text-xs font-bold" />
 						<BuildComparison
 							title="All projects"
 							a={ledger.items}
@@ -926,7 +938,7 @@
 				class="rounded-lg p-4"
 				style="background-color: rgb(var(--color-surface));"
 			>
-				<h3 class="mb-3 text-base font-bold text-tan">Improvements built</h3>
+				<h3 class="mb-3 text-base font-bold text-tan">Improvements</h3>
 				<div class="flex flex-col gap-3">
 					{#each improvementPanels as panel (panel.label)}
 						<BuildComparison
@@ -1008,21 +1020,7 @@
 				<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
 					{#each civilianLedgers as ledger (ledger.player.playerId)}
 						<div class="flex min-w-0 flex-col gap-1.5">
-							<div class="flex items-center gap-2">
-								{#if ledger.player.nation}
-									<SpriteIcon
-										category="crests"
-										value={ledger.player.nation}
-										size={16}
-										alt={nationName(ledger.player.nation)}
-									/>
-								{/if}
-								<span
-									class="truncate text-xs font-bold"
-									style="color: {ledger.player.color};"
-									>{ledger.player.label}</span
-								>
-							</div>
+							<PlayerLabel player={ledger.player} class="text-xs font-bold" />
 							<BuildComparison
 								a={ledger.items}
 								ca={ledger.player.color}
@@ -1036,13 +1034,3 @@
 		</div>
 	</section>
 {/if}
-
-<section class="mb-6">
-	<h2
-		data-block={blocks.improvements.anchor}
-		class="mb-1 text-lg font-bold text-bright"
-	>
-		{blocks.improvements.title}
-	</h2>
-	<ImprovementPivotTable {players} {improvementData} bind:tableState />
-</section>

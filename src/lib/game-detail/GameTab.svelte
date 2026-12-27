@@ -204,8 +204,8 @@
 		blocks={tabBlocks("laws", game, resolvedPlayers)}
 		players={resolvedPlayers}
 		lawAdoptionHistory={game.law_adoption_history}
+		leadPlayerId={leadId}
 		bind:chartFilter={tabState.chartFilters.laws}
-		bind:tableState={tabState.tables.laws}
 	/>
 {:else if tab === "techs" && TechsTab}
 	<!-- The final turn's tiles, always: the science breakdown decomposes the
@@ -293,7 +293,6 @@
 		totalTurns={game.game_details.total_turns}
 		leadPlayerId={leadId}
 		bind:empireMode={tabState.views.economy}
-		bind:tableState={tabState.tables.improvements}
 	/>
 {:else if tab === "wonders" && WondersTab}
 	<WondersTab
@@ -335,7 +334,7 @@
 		players={resolvedPlayers}
 		improvementData={game.improvement_data}
 		leadPlayerId={leadId}
-		bind:tableState={tabState.tables.specialists}
+		bind:nationFilter={tabState.specialistNations}
 	/>
 {:else if tab === "settings" && SettingsTab}
 	<SettingsTab

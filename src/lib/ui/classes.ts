@@ -1,5 +1,5 @@
 // The class strings the app's surfaces share: buttons and inputs in the dark
-// scheme the game-detail tabs use, and the two table families at the foot of
+// scheme the game-detail tabs use, and the table families at the foot of
 // the file. The buttons are tan text on dark surfaces, with two exceptions:
 // DESTRUCTIVE_BTN is red, and ASK_BTN is filled orange with white text. Each
 // says why beside it. One place so the create page, the challenge page, the
@@ -182,8 +182,8 @@ export const PAGE_TITLE_CLASS = "text-lg font-bold text-gray-200";
 // and transparent cells so the row's stripe shows through.
 //
 // Distinct from the card-row family below, which is the border-separate look
-// with a rounded box per row. A table picks one family or the other; these
-// four move together.
+// with a rounded box per row, and from the flat family after it. A table picks
+// one family; these four move together.
 //
 // Each mount layers its own modifiers on top (a sticky header offset, the
 // pointer affordance on a sortable column) — those depend on the pane the
@@ -205,35 +205,24 @@ export const FRAMED_TABLE_ROW =
 
 // ─── The card-row table ──────────────────────────────────────────────
 //
-// The other family, which the game-detail data tabs and the ad-hoc query's
-// results table use: a frame holding one rounded card row per record, under a
-// sunken header bar. Round the first and last cell of each row inline with
-// `rounded-l-lg border-l` / `rounded-r-lg border-r`.
-//
-// The frame is a flex row because the data tabs stand a filter column beside
-// the table; the table goes in a `min-w-0 flex-1 overflow-x-auto` child, and
-// a mount with no filter column keeps that child so the two read the same.
-// On a phone TABLE_FRAME_CLASS is a column, with the filters above the
-// table, because the filter column beside it left the table about 110px.
-// The inset frame holds no filter column and stays a row.
-//
-// Here rather than in $lib/game-detail/helpers because a surface outside the
-// game-detail tabs needs these four strings and not that module's baked
-// tables.
-const TABLE_FRAME_BASE = "flex gap-4 rounded-lg p-3";
-export const TABLE_FRAME_CLASS = `${TABLE_FRAME_BASE} bg-blue-gray max-sm:flex-col`;
-// The same frame on the inset step, for a table that sits inside a Panel
-// rather than on the page: Explore's results, where the frame is a sibling of
-// the builder's PanelInset boxes across the gap and reads as one of them. Two
-// `bg-` utilities in one class attribute resolve by Tailwind's emission order
-// and not by the order they are written, so the surface is picked here rather
-// than layered on by the caller.
-export const TABLE_FRAME_INSET_CLASS = `${TABLE_FRAME_BASE} bg-surface-deep`;
+// A frame holding one rounded card row per record, under a header bar. Round
+// the first and last cell of each row inline. The table goes in a
+// `min-w-0 flex-1 overflow-x-auto` child. The frame is on the inset step
+// because it sits inside a Panel: Explore's results, where it is a sibling of
+// the builder's PanelInset boxes across the gap and reads as one of them.
+export const TABLE_FRAME_INSET_CLASS =
+	"flex gap-4 rounded-lg p-3 bg-surface-deep";
 export const TABLE_CLASS = "w-full border-separate border-spacing-y-1.5";
-export const TABLE_HEADER_TH_CLASS =
-	"sticky -top-4 z-10 cursor-pointer select-none whitespace-nowrap border-y border-surface bg-surface-sunken px-3 py-2 text-left text-[10px] font-bold uppercase tracking-wide text-gray-100 shadow-lg transition-colors hover:text-orange";
-export const TABLE_CELL_TD_CLASS =
-	"bg-surface p-3 text-left text-tan transition-colors duration-200 group-hover:bg-surface-hover";
+
+// ─── The flat table ──────────────────────────────────────────────────
+//
+// Rows with a thin divider between them, for a table in a PanelInset. Game
+// detail's record lists use it, such as the Cities table.
+export const FLAT_TABLE_TH =
+	"border-b-2 border-surface p-3 text-left text-xs font-bold text-gray-400";
+export const FLAT_TABLE_TD = "border-b border-surface p-3 text-left text-tan";
+export const FLAT_TABLE_ROW =
+	"transition-colors duration-200 hover:bg-brown/20";
 
 // ─── Chart grid ──────────────────────────────────────────────────────
 //

@@ -81,6 +81,7 @@ export function searchEntries(
 	players: DetailPlayer[],
 	sections: GameSection[],
 ): SearchEntry[] {
+	const { byTurn: lawsByTurn } = tabBlocks("laws", game, players);
 	const { byTurn } = tabBlocks("techs", game, players);
 	const { built } = tabBlocks("military", game, players);
 	const { civilian } = tabBlocks("economy", game, players);
@@ -143,8 +144,8 @@ export function searchEntries(
 		...ownedEntries(
 			lawAdoptions(game.law_adoption_history),
 			players,
-			gameTabLabel("laws"),
-			sectionTop("laws"),
+			lawsByTurn.title,
+			{ tab: "laws", anchor: lawsByTurn.anchor, view: null },
 			(l) => l.law,
 			(law) => formatEnum(law, "LAW_"),
 			(l) => turnLabel(l.adopted_turn),

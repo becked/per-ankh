@@ -1,8 +1,8 @@
 <script lang="ts">
-	// Shared nation multi-select for the data-tab filter columns. Binds the
-	// owning table's `filters` array directly; emits `nation:<NATION_*>` values
+	// Shared nation multi-select for the data tabs. Binds the
+	// owning tab's filter array directly; emits `nation:<NATION_*>` values
 	// and renders matching chips elsewhere. One group over `TableFilterSelect`,
-	// which is the control every filter column's select goes through.
+	// which is the control every data-tab filter goes through.
 	import TableFilterSelect from "./TableFilterSelect.svelte";
 	import { civilizationName } from "$lib/utils/formatting";
 

@@ -147,7 +147,8 @@ export type ChartViews = {
 };
 
 // The filter and table state the tabs bind: chart selections, switch
-// positions, table search and sort, the Cities tab's visible columns. It has
+// positions, table search and sort, the Cities tab's visible columns, the
+// Specialists tab's nation filter. It has
 // to outlive any one tab, so the view hosting the tabs owns it — reopening a
 // lightbox, or a phone's full-screen tab, keeps it. The host constructs one
 // while it initialises (the effects that seed the default chart selections
@@ -162,6 +163,7 @@ export class GameTabState {
 	});
 	tables = $state(createDefaultTableStates());
 	cityVisibleColumns = $state(createDefaultCityVisibleColumns());
+	specialistNations = $state<string[]>([]);
 	// TimelineTab's, kept for when that tab returns (hidden pending redesign;
 	// see GameTab).
 	timelineFilters = $state<Record<TimelineCategory, boolean>>({

@@ -16,42 +16,27 @@
 		tooltipRow,
 	} from "$lib/config";
 	import { LAW_TO_CLASS } from "$lib/generated/law-classes";
-	import SpriteIcon from "./SpriteIcon.svelte";
-	import TableFilterColumn from "./TableFilterColumn.svelte";
-	import NationFilterSelect from "./NationFilterSelect.svelte";
+	import LawComparison from "./LawComparison.svelte";
 	import {
-		type TableState,
 		type DetailPlayer,
-		lawAdoptions,
-		ownedByPlayer,
-		toggleSort,
 		filledLineStyle,
+		orderPlayersLeadFirst,
 	} from "./helpers";
 	import type { TabBlocks } from "./tab-blocks";
-	import {
-		TABLE_FRAME_CLASS,
-		TABLE_CLASS,
-		TABLE_HEADER_TH_CLASS,
-		TABLE_CELL_TD_CLASS,
-	} from "$lib/ui/classes";
 
 	let {
 		blocks,
 		players,
 		lawAdoptionHistory,
+		leadPlayerId = null,
 		chartFilter = $bindable<Record<string, boolean>>({}),
-		tableState = $bindable<TableState>({
-			search: "",
-			sortColumn: "nation",
-			sortDirection: "asc",
-			filters: [],
-		}),
 	}: {
 		blocks: TabBlocks<"laws">;
 		players: DetailPlayer[];
 		lawAdoptionHistory: LawAdoptionHistory[];
+		// The seat to lead with — resolved by `leadPlayerId` (helpers.ts).
+		leadPlayerId?: number | null;
 		chartFilter?: Record<string, boolean>;
-		tableState?: TableState;
 	} = $props();
 
 	// Resolved identity lookup (stable label + color per player), keyed by the
@@ -207,101 +192,6 @@
 				})()
 			: null,
 	);
-
-	// ─── Pivot table logic ────────────────────────────────────────────
-	// The table pivots the SAME data the chart plots — law_adoption_history,
-	// i.e. every LAW_ADOPTED event — rather than the end-state active laws.
-	const adoptedLaws = $derived(lawAdoptions(lawAdoptionHistory));
-
-	// Columns are per player (mirror-match safe); filtering stays by nation.
-	const lawColumnPlayers = $derived(
-		players.filter(
-			(p) =>
-				ownedByPlayer(
-					adoptedLaws,
-					p,
-					(l) => l.player_id,
-					(l) => l.nation,
-				).length > 0,
-		),
-	);
-
-	const uniqueLawNations = $derived(
-		[
-			...new Set(
-				lawColumnPlayers
-					.map((p) => p.nation)
-					.filter((n): n is string => n != null),
-			),
-		].sort(),
-	);
-
-	const selectedLawNations = $derived(
-		tableState.filters
-			.filter((f) => f.startsWith("nation:"))
-			.map((f) => f.replace("nation:", "")),
-	);
-
-	const displayedLawPlayers = $derived(
-		selectedLawNations.length > 0
-			? lawColumnPlayers.filter(
-					(p) => p.nation != null && selectedLawNations.includes(p.nation),
-				)
-			: lawColumnPlayers,
-	);
-
-	type LawPivotRow = {
-		law: string;
-		turns: Record<number, number | null>;
-	};
-
-	const lawPivotData = $derived.by(() => {
-		if (adoptedLaws.length === 0) return [];
-
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map used locally in function, not as reactive state
-		const pivotMap = new Map<string, Record<number, number | null>>();
-
-		for (const p of lawColumnPlayers) {
-			for (const l of ownedByPlayer(
-				adoptedLaws,
-				p,
-				(x) => x.player_id,
-				(x) => x.nation,
-			)) {
-				if (!pivotMap.has(l.law)) {
-					pivotMap.set(l.law, {});
-				}
-				pivotMap.get(l.law)![p.playerId] = l.adopted_turn;
-			}
-		}
-
-		const rows: LawPivotRow[] = [];
-		for (const [law, turns] of pivotMap) {
-			if (tableState.search) {
-				const term = tableState.search.toLowerCase();
-				if (!law.toLowerCase().includes(term)) {
-					continue;
-				}
-			}
-			rows.push({ law, turns });
-		}
-
-		rows.sort((a, b) => {
-			if (tableState.sortColumn === "law") {
-				const cmp = a.law.localeCompare(b.law);
-				return tableState.sortDirection === "asc" ? cmp : -cmp;
-			} else if (tableState.sortColumn.startsWith("player:")) {
-				const id = Number(tableState.sortColumn.replace("player:", ""));
-				const aVal = a.turns[id] ?? Infinity;
-				const bVal = b.turns[id] ?? Infinity;
-				const cmp = aVal - bVal;
-				return tableState.sortDirection === "asc" ? cmp : -cmp;
-			}
-			return a.law.localeCompare(b.law);
-		});
-
-		return rows;
-	});
 </script>
 
 {#if blocks.adoption.shows && lawAdoptionChartOption}
@@ -320,112 +210,10 @@
 	<p class="p-8 text-center italic text-tan">No law adoption data available</p>
 {/if}
 
-<!-- Law Adoptions Table -->
-{#if adoptedLaws.length === 0}
-	<div class="mt-8">
-		<p class="p-8 text-center italic text-tan">No laws data available</p>
-	</div>
-{:else}
-	<div class={TABLE_FRAME_CLASS}>
-		<TableFilterColumn
-			bind:search={tableState.search}
-			count={`${lawPivotData.length} laws`}
-			chips={selectedLawNations.map((n) => nationName(n))}
-		>
-			{#snippet filters()}
-				<NationFilterSelect
-					nations={uniqueLawNations}
-					bind:value={tableState.filters}
-				/>
-			{/snippet}
-		</TableFilterColumn>
-
-		<!-- Laws pivot table -->
-		<div class="min-w-0 flex-1 overflow-x-auto">
-			<table class={TABLE_CLASS}>
-				<thead>
-					<tr>
-						<th
-							class="{TABLE_HEADER_TH_CLASS} rounded-l-lg border-l {displayedLawPlayers.length ===
-							0
-								? 'rounded-r-lg border-r'
-								: ''}"
-							onclick={() => toggleSort(tableState, "law")}
-						>
-							<span class="inline-flex items-center gap-1">
-								Law
-								{#if tableState.sortColumn === "law"}
-									<span class="text-orange">
-										{tableState.sortDirection === "asc" ? "↑" : "↓"}
-									</span>
-								{/if}
-							</span>
-						</th>
-						{#each displayedLawPlayers as player, i (player.playerId)}
-							<th
-								class="{TABLE_HEADER_TH_CLASS} !text-center {i ===
-								displayedLawPlayers.length - 1
-									? 'rounded-r-lg border-r'
-									: ''}"
-								onclick={() =>
-									toggleSort(tableState, `player:${player.playerId}`)}
-							>
-								<span class="inline-flex items-center justify-center gap-1.5">
-									{#if player.nation}
-										<SpriteIcon
-											category="crests"
-											value={player.nation}
-											size={14}
-											alt={nationName(player.nation)}
-										/>
-									{/if}
-									{player.label}
-									{#if tableState.sortColumn === `player:${player.playerId}`}
-										<span class="text-orange">
-											{tableState.sortDirection === "asc" ? "↑" : "↓"}
-										</span>
-									{/if}
-								</span>
-							</th>
-						{/each}
-					</tr>
-				</thead>
-				<tbody>
-					{#each lawPivotData as row (row.law)}
-						<tr class="group">
-							<td
-								class="{TABLE_CELL_TD_CLASS} whitespace-nowrap rounded-l-lg {displayedLawPlayers.length ===
-								0
-									? 'rounded-r-lg'
-									: ''}"
-							>
-								{formatEnum(row.law, "LAW_")}
-							</td>
-							{#each displayedLawPlayers as player, i (player.playerId)}
-								<td
-									class="{TABLE_CELL_TD_CLASS} whitespace-nowrap !text-center {i ===
-									displayedLawPlayers.length - 1
-										? 'rounded-r-lg'
-										: ''}"
-								>
-									{row.turns[player.playerId] != null
-										? row.turns[player.playerId]
-										: "—"}
-								</td>
-							{/each}
-						</tr>
-					{:else}
-						<tr>
-							<td
-								colspan={displayedLawPlayers.length + 1}
-								class="p-8 text-center italic text-tan"
-							>
-								No laws match search
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-	</div>
+{#if blocks.byTurn.shows}
+	<LawComparison
+		block={blocks.byTurn}
+		players={orderPlayersLeadFirst(players, leadPlayerId)}
+		{lawAdoptionHistory}
+	/>
 {/if}

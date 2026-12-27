@@ -4,7 +4,9 @@
 	import { Select } from "bits-ui";
 	import { characterName, civilizationName } from "$lib/utils/formatting";
 	import SpriteIcon from "./SpriteIcon.svelte";
-	import TableFilterColumn from "./TableFilterColumn.svelte";
+	import TableToolbar from "./TableToolbar.svelte";
+	import SortableTh from "./SortableTh.svelte";
+	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import NationFilterSelect from "./NationFilterSelect.svelte";
 	import {
 		type TableState,
@@ -14,12 +16,7 @@
 		resolveCityRows,
 		toggleSort,
 	} from "./helpers";
-	import {
-		TABLE_FRAME_CLASS,
-		TABLE_CLASS,
-		TABLE_HEADER_TH_CLASS,
-		TABLE_CELL_TD_CLASS,
-	} from "$lib/ui/classes";
+	import { FLAT_TABLE_ROW, FLAT_TABLE_TD } from "$lib/ui/classes";
 
 	let {
 		cityStatistics,
@@ -144,17 +141,14 @@
 
 		return cities;
 	});
+	const onSort = (column: string): void => toggleSort(tableState, column);
 </script>
 
 {#if cityStatistics.cities.length === 0}
 	<p class="p-8 text-center italic text-tan">No cities found</p>
 {:else}
-	<!--
-		Two-column layout mirroring the player games table: filters + search
-		stacked in a left column, the data table on the right.
-	-->
-	<div class={TABLE_FRAME_CLASS}>
-		<TableFilterColumn
+	<div class="rounded-lg bg-surface p-3">
+		<TableToolbar
 			bind:search={tableState.search}
 			count={`${filteredSortedCities.length} / ${cityStatistics.cities.length} cities`}
 			chips={selectedCityNations.map((n) => civilizationName(n))}
@@ -201,50 +195,34 @@
 					</Select.Portal>
 				</Select.Root>
 			{/snippet}
-		</TableFilterColumn>
+		</TableToolbar>
 
-		<!-- Right: City Details Table -->
-		<div class="min-w-0 flex-1 overflow-x-auto">
-			<table class={TABLE_CLASS}>
+		<PanelInset class="overflow-x-auto">
+			<table class="w-full">
 				<thead>
 					<tr>
-						{#each visibleCityColumns as column, i (column.key)}
-							<th
-								class="{TABLE_HEADER_TH_CLASS} {i === 0
-									? 'rounded-l-lg border-l'
-									: ''} {i === visibleCityColumns.length - 1
-									? 'rounded-r-lg border-r'
-									: ''}"
-								onclick={() => toggleSort(tableState, column.key)}
-							>
-								<span class="inline-flex items-center gap-1">
-									{column.label}
-									{#if tableState.sortColumn === column.key}
-										<span class="text-orange">
-											{tableState.sortDirection === "asc" ? "↑" : "↓"}
-										</span>
-									{/if}
-								</span>
-							</th>
+						{#each visibleCityColumns as column (column.key)}
+							<SortableTh
+								label={column.label}
+								column={column.key}
+								sort={tableState}
+								{onSort}
+							/>
 						{/each}
 					</tr>
 				</thead>
 				<tbody>
 					{#each filteredSortedCities as city (city.city_id)}
 						{@const owner = cityOwner(city.owner_nation, city.tribe)}
-						<tr class="group">
-							{#each visibleCityColumns as column, i (column.key)}
+						<tr class={FLAT_TABLE_ROW}>
+							{#each visibleCityColumns as column (column.key)}
 								{@const iconValue = column.iconCategory
 									? column.iconValue
 										? column.iconValue(city)
 										: column.getValue(city)
 									: null}
 								<td
-									class="{TABLE_CELL_TD_CLASS} {i === 0
-										? 'rounded-l-lg'
-										: ''} {i === visibleCityColumns.length - 1
-										? 'rounded-r-lg'
-										: ''} {column.key === 'city_name'
+									class="{FLAT_TABLE_TD} {column.key === 'city_name'
 										? 'font-bold'
 										: ''} whitespace-nowrap"
 									style={column.key === "owner_nation"
@@ -281,6 +259,6 @@
 					{/each}
 				</tbody>
 			</table>
-		</div>
+		</PanelInset>
 	</div>
 {/if}
