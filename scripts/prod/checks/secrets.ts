@@ -87,8 +87,10 @@ async function listSecrets(env: CloudEnv, cwd: string): Promise<SecretListing> {
 	}
 }
 
-async function checkRequiredSecrets(env: CloudEnv): Promise<CheckResult> {
-	const listing = await listSecrets(env, CLOUD_DIR);
+function checkRequiredSecrets(
+	env: CloudEnv,
+	listing: SecretListing,
+): CheckResult {
 	if (!listing.ok) {
 		return {
 			name: "secrets.required",
@@ -457,11 +459,11 @@ export async function checkLeakScan(): Promise<CheckResult> {
 // cover.
 const SSR_TRUST_SECRET = "SSR_TRUSTED_KEY";
 
-export async function checkSsrTrustKey(env: CloudEnv): Promise<CheckResult> {
-	const [api, frontend] = await Promise.all([
-		listSecrets(env, CLOUD_DIR),
-		listSecrets(env, REPO_ROOT),
-	]);
+function checkSsrTrustKey(
+	env: CloudEnv,
+	api: SecretListing,
+	frontend: SecretListing,
+): CheckResult {
 	if (!api.ok || !frontend.ok) {
 		return {
 			name: "secrets.ssr_trust",
@@ -518,11 +520,13 @@ export async function checkSsrTrustKey(env: CloudEnv): Promise<CheckResult> {
 }
 
 export async function runSecretChecks(env: CloudEnv): Promise<CheckResult[]> {
+	const api = await listSecrets(env, CLOUD_DIR);
+	const frontend = await listSecrets(env, REPO_ROOT);
 	return [
 		await checkVarsHygiene(),
 		await checkVarsParity(),
 		await checkLeakScan(),
-		await checkRequiredSecrets(env),
-		await checkSsrTrustKey(env),
+		checkRequiredSecrets(env, api),
+		checkSsrTrustKey(env, api, frontend),
 	];
 }

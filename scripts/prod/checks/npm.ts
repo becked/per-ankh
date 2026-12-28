@@ -155,11 +155,11 @@ async function npmAudit(cwd: string, resultName: string): Promise<CheckResult> {
 }
 
 export async function runNpmChecks(): Promise<CheckResult[]> {
-	return [
-		await npmScript("format:check", REPO_ROOT, "npm.format"),
-		await npmScript("lint", REPO_ROOT, "npm.lint"),
-		await npmScript("check", REPO_ROOT, "npm.check"),
-		await npmAudit(REPO_ROOT, "npm.audit.root"),
-		await npmAudit(CLOUD_DIR, "npm.audit.cloud"),
-	];
+	return Promise.all([
+		npmScript("format:check", REPO_ROOT, "npm.format"),
+		npmScript("lint", REPO_ROOT, "npm.lint"),
+		npmScript("check", REPO_ROOT, "npm.check"),
+		npmAudit(REPO_ROOT, "npm.audit.root"),
+		npmAudit(CLOUD_DIR, "npm.audit.cloud"),
+	]);
 }

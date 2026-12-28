@@ -59,37 +59,24 @@ export async function listPendingMigrations(
 	return { pending: unique };
 }
 
-export async function runMigrationChecks(
-	env: CloudEnv,
-): Promise<CheckResult[]> {
-	const r = await listPendingMigrations(env);
+export function checkMigrations(r: PendingMigrations): CheckResult {
 	if (r.error) {
-		return [
-			{
-				name: "migrations.list",
-				status: "warn",
-				blocking: false,
-				details: `Could not list migrations: ${r.error}`,
-			},
-		];
-	}
-	if (r.pending.length === 0) {
-		return [
-			{
-				name: "migrations.list",
-				status: "pass",
-				blocking: false,
-			},
-		];
-	}
-	return [
-		{
+		return {
 			name: "migrations.list",
 			status: "warn",
 			blocking: false,
-			details:
-				`${r.pending.length} pending migration(s) will be applied on deploy:\n` +
-				r.pending.map((m) => `  ${m}`).join("\n"),
-		},
-	];
+			details: `Could not list migrations: ${r.error}`,
+		};
+	}
+	if (r.pending.length === 0) {
+		return { name: "migrations.list", status: "pass", blocking: false };
+	}
+	return {
+		name: "migrations.list",
+		status: "warn",
+		blocking: false,
+		details:
+			`${r.pending.length} pending migration(s) will be applied on deploy:\n` +
+			r.pending.map((m) => `  ${m}`).join("\n"),
+	};
 }

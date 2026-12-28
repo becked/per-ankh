@@ -8,6 +8,7 @@ import { blockingFailures } from "../types";
 import type { ProdOpts } from "../types";
 import type { CloudEnv } from "../../lib/environments";
 import { listPendingMigrations } from "../checks/migrations";
+import type { PendingMigrations } from "../checks/migrations";
 import { applyRemoteMigrations } from "../deploy/migrate";
 import { deployWorker } from "../deploy/worker";
 import { buildFrontend, deployFrontend } from "../deploy/frontend";
@@ -23,8 +24,10 @@ export async function run(
 	env: CloudEnv,
 ): Promise<void> {
 	// ─── 1. Preflight ────────────────────────────────────────────────────
+	let checked: PendingMigrations | null = null;
 	if (!opts.skipChecks) {
-		const results = await runAllChecks(opts, env);
+		const { results, migrations } = await runAllChecks(opts, env);
+		checked = migrations;
 		printResults(results);
 		const failures = blockingFailures(results);
 		if (failures.length > 0) {
@@ -37,7 +40,10 @@ export async function run(
 	}
 
 	// ─── 2. Summary + confirm ────────────────────────────────────────────
-	const mig = await listPendingMigrations(env);
+	// Ask again when preflight's listing failed: an error leaves `pending` empty,
+	// which would skip the migrate step.
+	const mig =
+		checked && !checked.error ? checked : await listPendingMigrations(env);
 	const pending = mig.pending;
 
 	// Preview-only run so the plan summary can show what the changelog step
