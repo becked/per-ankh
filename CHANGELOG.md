@@ -1,5 +1,42 @@
 # Changelog
 
+## [2026-12-28-85fd0e2] - 2026-12-28
+
+### Features
+
+- (explore) example questions, suggestions with a refusal, and 30 asks a day — [54530fc](https://github.com/becked/per-ankh/commit/54530fc78ae24361519914b9931baa9d6f081269)
+- (discord) a Show button that posts a suggestion's answer — [533b4d8](https://github.com/becked/per-ankh/commit/533b4d8938982c3b76f81d3a899d335ee9d92881)
+- (explore) answer questions about unlocked laws, all tournament matches and turn bounds — [45aa99e](https://github.com/becked/per-ankh/commit/45aa99e1b2bd79f284b9e803cae1445f28600d28)
+- (explore) filter players by laws adopted, techs researched and wonders built — [7b7d2c5](https://github.com/becked/per-ankh/commit/7b7d2c5672ea915ba7b56a32ab9dff287dd87c4f)
+- (explore) group by game, so an answer can be a list of games — [4c27738](https://github.com/becked/per-ankh/commit/4c277384d9c4d4af6059c1044c22978304b8bba2)
+- (explore) make a list of games readable as games — [500602d](https://github.com/becked/per-ankh/commit/500602d472f689a9ac3dc00c6a9f9975561e9288)
+- (explore) answer percentages with share measures and a share of the total — [edc12e4](https://github.com/becked/per-ankh/commit/edc12e426f4424ea8c9c71f2ff97b2894c9d40e0)
+- (explore) remove the example questions — [839277b](https://github.com/becked/per-ankh/commit/839277b73f7e57852169f6cdbb6d70bc90b002f1)
+- (explore) show suggested questions as a labeled bulleted list — [85fd0e2](https://github.com/becked/per-ankh/commit/85fd0e270ba7c112742ae20d6bd7775954f46bdc)
+
+### Fixes
+
+- (explore) address the first fit review — [c59f79d](https://github.com/becked/per-ankh/commit/c59f79dbfdfee1efb43366326eb7e0a93815629b)
+- (explore) address the second fit review — [f20c4bd](https://github.com/becked/per-ankh/commit/f20c4bd1f5fc75ec203a43d224a30a5f908c69ca)
+- (explore) address the third fit review — [c8eea4b](https://github.com/becked/per-ankh/commit/c8eea4b42655aa1b654d45fd0bb3c5de77da9067)
+- (explore) no suggestions when no source records the question's subject — [17ac96a](https://github.com/becked/per-ankh/commit/17ac96aacd4e379d98c44f4d6876cbdedd48a39f)
+- (explore) plainer refusals, and no suggestions for subjects with no data — [3b49034](https://github.com/becked/per-ankh/commit/3b49034c29cbe0bf2c9840f6773ba39e04e82bd6)
+- (discord) correct the messages around a Show click, and address review — [5063159](https://github.com/becked/per-ankh/commit/5063159f9613339b4032b4d66a102c8e989efbad)
+- (discord) word the no-account refusal for a Show click too — [a4b963b](https://github.com/becked/per-ankh/commit/a4b963baa59f90d52848448dc59fe0c32d80ab4e)
+- (explore) address the first fit review — [3cdce97](https://github.com/becked/per-ankh/commit/3cdce97f69393e4b34a01e6b0fb6833e4c990528)
+- (explore) address the second fit review — [2479952](https://github.com/becked/per-ankh/commit/2479952e1338d2d1b37d6030a48f7c1cabf0b596)
+- (explore) address the first fit review — [2c901b8](https://github.com/becked/per-ankh/commit/2c901b8d3669f8aa42d0bc53ed8c4f7382427a49)
+- (explore) address the second fit review — [b403f65](https://github.com/becked/per-ankh/commit/b403f652ca037f4194f34f925f7e6ed64e27e271)
+- (explore) address the first fit review — [98533dc](https://github.com/becked/per-ankh/commit/98533dc988fd7668276b693ce3d0cac25c622391)
+- (explore) address the second fit review — [7d85e7d](https://github.com/becked/per-ankh/commit/7d85e7d418d0e5cd8431017a1e6983739955ce2a)
+- (explore) address the third fit review — [e87489b](https://github.com/becked/per-ankh/commit/e87489bf6177996f76c13e3c5f9a8ebe8ba53a59)
+- (explore) address the first fit review — [b578f77](https://github.com/becked/per-ankh/commit/b578f770839747854668486f2508c48d39a4aa05)
+- (home) give player names the full width of a Live & Upcoming box — [962b3d3](https://github.com/becked/per-ankh/commit/962b3d3b82a292c6c731cec2cc933ad0c55440e7)
+
+### Other
+
+- (explore) correct comments on the row cap and the nation fallback — [4195c48](https://github.com/becked/per-ankh/commit/4195c480ad095ae4d67be94c0b2212e7da0a93a0)
+
 ## [2026-12-27-14ae7af] - 2026-12-27
 
 ### Features
