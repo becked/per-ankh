@@ -27,7 +27,7 @@
 // steps 5 and 6. It makes no model call, so the ask limits, the AI budgets and
 // the off switch do not apply to it.
 //
-// A refusal before step 5 is a reply only the asker sees. The deferred
+// A refusal before step 5 is a reply only the invoking user sees. The deferred
 // message is public, so everything after it is too, the answer and any refusal.
 // A public answer shows nothing a channel reader could not see on the site:
 // GET /v1/query answers every signed-in viewer the same, and sign-in is open
@@ -169,8 +169,8 @@ function ephemeralRefusal(code: string, content: string): Response {
 	);
 }
 
-// Spend one of the account's hourly answers (PER_USER_DISCORD_ASKS_PER_HOUR).
-// Returns the refusal when none is left.
+// Count one command or click against the account's hourly limit
+// (PER_USER_DISCORD_ASKS_PER_HOUR). Returns the refusal when the limit is spent.
 async function spendHourlyLimit(
 	env: DiscordInteractionsEnv,
 	userId: string,
@@ -298,7 +298,7 @@ export async function handleDiscordInteraction(
 	if (!account) {
 		return ephemeralRefusal(
 			"NO_ACCOUNT",
-			`Sign in at ${env.FRONTEND_ORIGIN} first, then ask again.`,
+			`Sign in at ${env.FRONTEND_ORIGIN} first, then try again.`,
 		);
 	}
 	const userId = account.user_id;
