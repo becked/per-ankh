@@ -16,7 +16,13 @@
 // draft rather than failing the page, and the Worker's 400 (which the load
 // surfaces) is what reports it.
 
-import type { CatalogSource, FilterOp, QueryCatalog, ValueType } from "./types";
+import type {
+	CatalogMeasure,
+	CatalogSource,
+	FilterOp,
+	QueryCatalog,
+	ValueType,
+} from "./types";
 
 export type QuerySort = "measure_desc" | "measure_asc" | "dimension_asc";
 
@@ -163,6 +169,18 @@ export function emptyDraft(catalog: QueryCatalog): Draft {
 
 function sourceOf(catalog: QueryCatalog, key: string | null): CatalogSource {
 	return catalog.sources.find((s) => s.key === key) ?? catalog.sources[0];
+}
+
+/** What a measure is called beside these groupings. */
+export function measureLabel(
+	measure: CatalogMeasure,
+	source: CatalogSource,
+	dimensions: readonly string[],
+): string {
+	const perGame = source.dimensions.some(
+		(d) => d.type === "game" && dimensions.includes(d.key),
+	);
+	return (perGame ? measure.label_per_game : null) ?? measure.label;
 }
 
 /**

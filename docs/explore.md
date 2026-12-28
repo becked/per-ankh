@@ -52,7 +52,8 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - Each group gets one row, and the measure is the last column.
 - Values show their game names and icons. Player names link to the player's profile and show their avatar.
 - For "Shortest game" and "Longest game", the number links to the game that holds the record for that row. When several games tie, it links to the one with the latest save date.
-- A game links to its page. It shows the name its owner or the save gave it. A game nobody named shows its nation and number of turns, such as "Hatti - 131 turns".
+- A game links to its page. It shows the name its owner or the save gave it. A game nobody named shows its nation and number of turns, such as "Hatti - 131 turns". The save date is beside the name.
+- In a list of games, the "Matches played" measure is called "Players": the number of players in that game that match the filters, AI players included unless a filter leaves them out. "Matches won" is called "Winners" there, and counts the ones who won.
 - When a list of games has more rows than the row count allows, a line under the table says that the list was cut off.
 - A value the save doesn't record appears as "Not recorded". That row is kept, not dropped.
 
@@ -83,6 +84,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
   - The selection must parse like a hand-built URL.
   - Every enum value must be on the same lists the builder's pickers use.
   - Player and tournament names are matched in code, not by the model. An exact name match wins. Otherwise the typed name must be part of exactly one roster name.
+- A question that asks for a list of games counts human players only, unless it asks about AI players or its measure is a count of games. The filter shows in the builder as "Human".
 - If a check fails, the model gets one retry with the error message. A second failure returns a 422.
 - If the model says Explore can't answer the question, the user sees that reason and the related queries the model suggested. Each suggestion gets the same checks as an answer. One that fails is dropped, with no retry.
 - The browser then goes to the query URL, and the normal `GET /v1/query` answers it.

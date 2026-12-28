@@ -48,6 +48,8 @@ export interface CatalogDimension {
 export interface CatalogMeasure {
 	key: string;
 	label: string;
+	// The label when the selection groups by `game` (measureLabel, ./selection).
+	label_per_game?: string;
 	unit: MeasureUnit;
 }
 

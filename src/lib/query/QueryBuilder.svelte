@@ -24,6 +24,7 @@
 		emptyDraft,
 		filterIsComplete,
 		isRangeOp,
+		measureLabel,
 		opLabel,
 		recentCutoff,
 		RECENT_WINDOW_MONTHS,
@@ -78,7 +79,10 @@
 		}, []),
 	);
 	const measureOptions = $derived<SelectOption[]>(
-		source.measures.map((m) => ({ value: m.key, label: m.label })),
+		source.measures.map((m) => ({
+			value: m.key,
+			label: measureLabel(m, source, draft.dimensions),
+		})),
 	);
 	// A grouping already in the draft is offered only in its own picker, so the
 	// same column can't be added twice — which the Worker refuses outright.

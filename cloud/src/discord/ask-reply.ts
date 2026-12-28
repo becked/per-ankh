@@ -22,6 +22,7 @@ import {
 import {
 	cellLabel,
 	formatMeasure,
+	gameDate,
 	rosterFor,
 } from "../../../src/lib/query/value-labels";
 import { logError } from "../log";
@@ -210,8 +211,9 @@ export function suggestedSelection(
 }
 
 // An answer's rows as the chart and the text fallback print them. A row's
-// label is its dimension values joined in column order. A selection with no
-// dimension returns one total, labelled with its measure.
+// label is its dimension values joined in column order, with a game's save date
+// after its title. A selection with no dimension returns one total, labelled
+// with its measure.
 export function answerRows(
 	answer: QueryAnswer,
 	source: QuerySource,
@@ -241,9 +243,11 @@ export function answerRows(
 				dimensions.length === 0
 					? answer.measure.label
 					: dimensions
-							.map(({ column, vocab }) =>
+							.flatMap(({ column, vocab }) => [
 								cellLabel(row, column, vocab, NOT_RECORDED_LABEL),
-							)
+								gameDate(row, column),
+							])
+							.filter((part) => part !== null)
 							.join(" · "),
 			value: formatMeasure(raw),
 			amount: amount !== null && Number.isFinite(amount) ? amount : null,

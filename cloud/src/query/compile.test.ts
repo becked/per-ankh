@@ -685,6 +685,17 @@ describe("grouping and ordering", () => {
 		).toBe("d0 ASC, g.save_date DESC, g.game_id ASC LIMIT ?");
 	});
 
+	it("calls the seat counts Players and Winners when a row is one game", () => {
+		const label = (qs: string) =>
+			compile(`source=player_summaries&${qs}`).columns.find(
+				(c) => c.role === "measure",
+			)?.label;
+		expect(label("measure=seats&dim=game")).toBe("Players");
+		expect(label("measure=seats&dim=nation")).toBe("Matches played");
+		expect(label("measure=wins&dim=game")).toBe("Winners");
+		expect(label("measure=wins&dim=nation")).toBe("Matches won");
+	});
+
 	it("narrows a grouping by game to one upload per match, once", () => {
 		for (const measure of ["matches", "avg_turns"]) {
 			const sql = flat(compile(`source=games&dim=game&measure=${measure}`).sql);

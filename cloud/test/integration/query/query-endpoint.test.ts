@@ -1234,6 +1234,7 @@ describe("a list of games", () => {
 			game: "Renamed",
 			game_display_name: "Renamed",
 			game_total_turns: 633,
+			game_save_date: "2025-09-01",
 			value: 1,
 		});
 		expect(whole.truncated).toBe(false);

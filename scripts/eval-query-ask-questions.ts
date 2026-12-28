@@ -405,8 +405,8 @@ export const QUESTIONS: EvalQuestion[] = [
 		question: "Which games did a player win after researching Lateen Sail?",
 		expected: {
 			selections: [
-				"source=tech_events&dim=game&measure=seats&f=is_winner:in:1&f=tech:in:TECH_LATEEN_SAIL",
-				"source=player_summaries&dim=game&measure=seats&f=is_winner:in:1&f=researched_tech:in:TECH_LATEEN_SAIL",
+				"source=tech_events&dim=game&measure=seats&f=is_human:in:1&f=is_winner:in:1&f=tech:in:TECH_LATEEN_SAIL",
+				"source=player_summaries&dim=game&measure=seats&f=is_human:in:1&f=is_winner:in:1&f=researched_tech:in:TECH_LATEEN_SAIL",
 			],
 		},
 	},
@@ -416,7 +416,7 @@ export const QUESTIONS: EvalQuestion[] = [
 			"List the games where a player adopted both Autarky and Coin Debasement.",
 		expected: {
 			selections: [
-				"source=player_summaries&dim=game&measure=seats&f=adopted_law:all:LAW_AUTARKY,LAW_COIN_DEBASEMENT",
+				"source=player_summaries&dim=game&measure=seats&f=adopted_law:all:LAW_AUTARKY,LAW_COIN_DEBASEMENT&f=is_human:in:1",
 			],
 		},
 	},
@@ -425,7 +425,17 @@ export const QUESTIONS: EvalQuestion[] = [
 		question: "List of games where Autarky and Coin Debasement were unlocked",
 		expected: {
 			selections: [
-				"source=player_summaries&dim=game&measure=seats&f=researched_tech:all:TECH_FISCAL_POLICY,TECH_LATEEN_SAIL",
+				"source=player_summaries&dim=game&measure=seats&f=is_human:in:1&f=researched_tech:all:TECH_FISCAL_POLICY,TECH_LATEEN_SAIL",
+			],
+		},
+	},
+	{
+		id: "ai-won-games",
+		question: "Which games did an AI player win?",
+		expected: {
+			selections: [
+				"source=player_summaries&dim=game&measure=seats&f=is_human:in:0&f=is_winner:in:1",
+				"source=player_summaries&dim=game&measure=wins&f=is_human:in:0",
 			],
 		},
 	},
