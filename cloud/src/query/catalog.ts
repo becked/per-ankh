@@ -97,8 +97,12 @@ export const SEAT_OWNERS_CTE_SQL = `seat_owners AS (${SEAT_OWNERS_SQL})`;
 // The joins PLAYER_USER_ID_SQL needs, added only when a selection names an
 // identity entry. Keyed on the match and the seat rather than on the upload,
 // so both uploads of one match read one owner for each seat.
+//
+// The unary `+` keeps SQLite from searching a source by seat number before it
+// has the match. Without it, a `player` filter can try each of the player's
+// seats against every match.
 export const IDENTITY_JOIN_SQL = `LEFT JOIN seat_owners own
-	   ON own.xml_game_id = g.xml_game_id AND own.player_index = ps.player_index
+	   ON own.xml_game_id = g.xml_game_id AND own.player_index = +ps.player_index
 	 LEFT JOIN users ud ON ud.user_id = ${PLAYER_USER_ID_SQL}`;
 
 /**

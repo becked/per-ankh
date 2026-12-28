@@ -413,7 +413,7 @@ describe("identity", () => {
 		expect(
 			flat(compile("source=player_summaries&measure=matches&dim=player").sql),
 		).toContain(
-			"own ON own.xml_game_id = g.xml_game_id AND own.player_index = ps.player_index",
+			"own ON own.xml_game_id = g.xml_game_id AND own.player_index = +ps.player_index",
 		);
 	});
 
@@ -550,6 +550,29 @@ describe("duel opponent", () => {
 		expect(flat(sql)).toContain("opp.user_id NOT IN (?)");
 		expect(flat(sql)).not.toContain("opp.user_id IS NOT NULL");
 		expect(binds).toEqual([ID, 50]);
+	});
+
+	it("keeps the opponent filter out of the join order", () => {
+		for (const op of ["in", "not_in"]) {
+			const { sql } = compile(
+				`source=player_summaries&measure=win_rate&f=player:in:${ID}&f=duel_opponent:${op}:${ID}`,
+			);
+			expect(flat(sql)).toMatch(/AND \+opp\.user_id (NOT )?IN \(\?\)/);
+			// The player filter stays usable as the way into the join.
+			expect(flat(sql)).toContain("AND own.user_id IN (?)");
+		}
+	});
+
+	it("keeps the seat number out of the join order", () => {
+		for (const selection of [
+			`f=player:in:${ID}&f=duel_opponent:in:${ID}`,
+			`dim=duel_opponent&f=player:in:${ID}`,
+		]) {
+			const { sql } = compile(
+				`source=game_player_turn&measure=turn_rows&${selection}`,
+			);
+			expect(flat(sql)).toContain("own.player_index = +ps.player_index");
+		}
 	});
 
 	it("groups on the account and displays the name", () => {

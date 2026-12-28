@@ -211,8 +211,12 @@ function compileFilter(
 		return arms.length === 1 ? arms[0] : `(${arms.join(" OR ")})`;
 	}
 
-	const column = spec.sql;
-	if (!column) throw new Error(`filter ${filter.key} has no column`);
+	if (!spec.sql) throw new Error(`filter ${filter.key} has no column`);
+	// The unary `+` keeps SQLite from choosing the join order by this filter.
+	// Without it, the planner can look the opponent up by account before it
+	// has the match, which pairs every seat of one player with every seat of
+	// the other.
+	const column = spec.reach === "opponent" ? `+${spec.sql}` : spec.sql;
 
 	switch (filter.op) {
 		case "gte":
