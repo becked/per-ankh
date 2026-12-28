@@ -294,8 +294,9 @@ export async function handleQueryCatalog(
 	);
 }
 
-// The rosters the selections' filters name their values in, one per vocabulary
-// that rosterVocabulary gives. Selections with no such filter read nothing.
+// The rosters the selections' share conditions and filters name their values
+// in, one per vocabulary that rosterVocabulary gives. Selections with no such
+// condition or filter read nothing.
 // A failed read is logged and leaves that roster empty, so the values read as
 // their ids.
 export async function loadSelectionRosters(
@@ -305,7 +306,7 @@ export async function loadSelectionRosters(
 	const rosters: Record<string, CatalogRosterOption[]> = {};
 	for (const selection of selections) {
 		const source = sourceByKey(selection.source);
-		for (const filter of selection.filters) {
+		for (const filter of [...selection.share, ...selection.filters]) {
 			const spec = source ? filterByKey(source, filter.key) : null;
 			const vocabulary = spec ? rosterVocabulary(spec) : null;
 			if (!vocabulary || Object.hasOwn(rosters, vocabulary)) continue;

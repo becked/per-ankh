@@ -328,6 +328,7 @@
 				onChange={(v) => {
 					if (v !== null) patch({ sort: v as QuerySort });
 				}}
+				toggleSize
 				ariaLabel="Row order"
 			/>
 			<Select
@@ -336,6 +337,7 @@
 				onChange={(v) => {
 					if (v !== null) patch({ limit: Number(v) });
 				}}
+				toggleSize
 				ariaLabel="Row cap"
 			/>
 			{#if canShowOfTotal(draft, catalog)}

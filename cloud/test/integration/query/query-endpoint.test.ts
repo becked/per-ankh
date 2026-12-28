@@ -19,6 +19,8 @@ import {
 import { postMultipart, request } from "../../helpers/requests";
 import { buildUploadFormData } from "../../helpers/save-blob";
 import { cellLabel } from "../../../../src/lib/query/value-labels";
+import { loadSelectionRosters } from "../../../src/query/handlers";
+import { parseSelection } from "../../../src/query/select";
 
 // Seat 0 is Egypt and seat 1 Rome (test/helpers/save-blob.ts). The issue's own
 // question names Carthage; the nation is a bound value either way, and the
@@ -230,6 +232,26 @@ describe("the catalog's player roster", () => {
 				.bind(bob.userId)
 				.run();
 		}
+	});
+});
+
+describe("the rosters a selection names its values in", () => {
+	it.each(["share", "f"])("reads the roster of a `%s` value", async (param) => {
+		const shareOf = param === "share" ? "" : `&share=nation:in:${EGYPT}`;
+		const parsed = parseSelection(
+			new URLSearchParams(
+				`source=player_summaries&measure=seat_share${shareOf}&${param}=player:in:${alice.userId}`,
+			),
+		);
+		if (!parsed.ok) throw new Error(parsed.message);
+
+		const rosters = await loadSelectionRosters(env.SHARE_DB, [
+			parsed.selection,
+		]);
+		expect(Object.keys(rosters)).toEqual(["player"]);
+		expect(rosters.player.find((o) => o.value === alice.userId)?.label).toBe(
+			"Alice",
+		);
 	});
 });
 

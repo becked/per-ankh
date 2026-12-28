@@ -647,7 +647,7 @@ const GAME_FILTERS: CatalogFilter[] = [
 		// is still two rows, because a key takes each operator once.
 		//
 		// The builder offers `gte` alone, as a window dropdown that carries
-		// the day inside it (QueryBuilder.svelte). `lte` reaches here from a
+		// the day inside it (FilterList.svelte). `lte` reaches here from a
 		// hand-written or bookmarked URL.
 		key: "played",
 		label: "Played",
