@@ -24,6 +24,7 @@
 // each pass the model call and the roster reads in as functions.
 
 import { VOCABULARY_ROSTERS } from "../../../src/lib/query/vocabulary-rosters";
+import { LAW_CLASSES, LAW_TO_CLASS } from "../generated/law-classes";
 import {
 	DEFAULT_ROWS,
 	MAX_DIMENSIONS,
@@ -283,11 +284,22 @@ function sourceBlock(s: QuerySource): string {
 	].join("\n");
 }
 
+// A law is unlocked by its law class's tech: Player.canStartLaw
+// (Player.cs:21557) refuses it while Player.needsTechPrereqForLaw
+// (Player.cs:21546) is true. The succession laws have no tech.
+function valueNote(vocabulary: string, value: string): string {
+	if (vocabulary !== "law") return "";
+	const tech = LAW_CLASSES[LAW_TO_CLASS[value]]?.techPrereq;
+	return tech != null ? ` (unlocked by ${tech})` : "";
+}
+
 function vocabularyBlock(name: string): string {
 	const roster = VOCABULARY_ROSTERS[name];
 	return [
 		`### ${name}`,
-		...roster.options.map((value) => `${value} = ${roster.label(value)}`),
+		...roster.options.map(
+			(value) => `${value} = ${roster.label(value)}${valueNote(name, value)}`,
+		),
 	].join("\n");
 }
 
@@ -332,8 +344,11 @@ export const ASK_SYSTEM_PROMPT = [
 	"- A question asking for the most or the top uses the default sort. One asking for the least or the fewest uses measure_asc. Leave limit unset unless the question asks for a number of results, such as a top 5. A question about who did the most leaves it unset too, so that a tie for first is visible.",
 	"- The `wins` measure already counts only matches won. Never add an `is_winner` filter to it.",
 	"- A player choosing or picking a law is that player adopting it, so a question that names a player and one law asks how many times they adopted it. How often a player chooses one law over another is a share, and cannot be expressed.",
+	"- A player unlocks a law by researching the tech that its entry in the law list names. A question about who unlocked a law uses `tech_events` and filters `tech` to that tech. A question about who adopted a law uses `law_events`.",
+	"- The `tournament_phase` filter with both `swiss` and `championship` selects every tournament match. A question about tournament matches in general, naming no tournament, uses it. The `championship` phase is the playoffs.",
 	"- A selection has one measure. A win rate is the `win_rate` measure, a percentage of matches played. Any other rate or percentage cannot be expressed. Only for a question that asks for a percentage or a share, the reason says that Explore can't work out that percentage.",
-	"- Measures aggregate rows and know nothing of their order within a game, so a question about what came first, last or next in each game (the first tech each player researched) cannot be expressed. A turn filter is not a substitute.",
+	"- A question that compares one measure across groups groups by every dimension it compares, and the player reads the rows against each other. Whether turn style changes the first-move advantage is `win_rate` by `turn_order` and `turn_style`. Every group has to be one a dimension records. A simultaneous opening is the Simultaneous Turns setting, which is not a turn style and which no dimension records, so a question about it cannot be expressed.",
+	"- Measures aggregate rows and know nothing of their order within a game, so a question about what came first, last or next in each game (the first tech each player researched) cannot be expressed. A turn filter is not a substitute. This does not cover a turn bound on one kind of event that a source records with its turn, such as a tech, a law, a wonder, a leader's accession or a mercenary offer: players who researched Steel before turn 40 are `tech_events` filtered by `tech` and by `tech_turn` lte 39.",
 	`- If no selection expresses the whole question, call the tool with kind "unsupported" and a reason. Never answer a wider or different question instead. A wider answer looks like the right answer and is worse than no answer.`,
 	"- The reason is one short sentence, at most 20 words, that a player reads. Say what can't be answered in the question's own words, and stop there: don't explain how the data works. Never mention selections, sources, measures, dimensions, filters, rows, counts or keys. Call a player by name, never he or she.",
 	`- With kind "unsupported", also give up to ${MAX_SUGGESTIONS} \`suggestions\`: selections that answer a related question, the closest first. The player chooses whether to open one. Keep the names, laws, units and other things the question mentions. A suggestion has to be about the same subject as the question: for a question about religions, techs are a different subject. Every rule above for a selection applies to a suggestion. Give no suggestions when no selection is about that subject. Explore has no record of ${UNRECORDED_SUBJECTS}, so a question about one of them gets no suggestions.`,

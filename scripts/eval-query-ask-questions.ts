@@ -297,6 +297,74 @@ export const QUESTIONS: EvalQuestion[] = [
 		},
 	},
 
+	{
+		id: "tournament-win-rate",
+		question: "Who has the best win rate in tournament matches?",
+		expected: {
+			selections: [
+				"source=player_summaries&dim=player&measure=win_rate&f=tournament_phase:in:championship,swiss",
+			],
+		},
+	},
+	{
+		id: "playoff-first-mover-wins",
+		question: "How many playoff matches did the first mover win?",
+		expected: {
+			selections: [
+				"source=player_summaries&measure=wins&f=tournament_phase:in:championship&f=turn_order:in:first",
+			],
+		},
+	},
+	{
+		id: "steel-before-turn-40",
+		question:
+			"What is the win rate of players who researched Steel before turn 40?",
+		expected: {
+			selections: [
+				"source=tech_events&measure=win_rate&f=tech:in:TECH_STEEL&f=tech_turn:lte:39",
+			],
+		},
+	},
+	{
+		id: "mercenary-offers-before-turn-30",
+		question: "How many mercenary offers were made before turn 30?",
+		expected: {
+			selections: [
+				"source=mercenary_events&measure=mercenary_offers&f=mercenary_turn:lte:29",
+			],
+		},
+	},
+	{
+		id: "turn-style-first-move",
+		question: "Does turn style change the first-move advantage?",
+		expected: {
+			selections: [
+				"source=player_summaries&dim=turn_order,turn_style&measure=win_rate",
+			],
+		},
+	},
+
+	// ── Laws unlocked, which is the law's tech researched (#423) ──
+	{
+		id: "autarky-unlocked-win-rate",
+		question: "What is the win rate of players who unlocked Autarky?",
+		expected: {
+			selections: [
+				"source=tech_events&measure=win_rate&f=tech:in:TECH_LATEEN_SAIL",
+			],
+		},
+	},
+	{
+		id: "trade-league-unlocked-record",
+		question:
+			"How many players who unlocked Trade League won, and how many lost?",
+		expected: {
+			selections: [
+				"source=tech_events&dim=is_winner&measure=seats&f=tech:in:TECH_LATEEN_SAIL",
+			],
+		},
+	},
+
 	// ── Head-to-head (#463) ──
 	{
 		id: "duel-pair-played",
@@ -406,6 +474,19 @@ export const QUESTIONS: EvalQuestion[] = [
 	{
 		id: "first-tech",
 		question: "What's the most common first tech players research?",
+		expected: { unsupported: true },
+	},
+	{
+		// The Simultaneous Turns setting, which is not a turn style.
+		id: "simultaneous-opening",
+		question: "Does a simultaneous opening reduce the first-move advantage?",
+		expected: { unsupported: true },
+	},
+	{
+		// Two techs for one player. A filter listing both keeps players who
+		// researched either.
+		id: "two-laws-unlocked",
+		question: "List of games where Autarky and Coin Debasement were unlocked",
 		expected: { unsupported: true },
 	},
 	{
