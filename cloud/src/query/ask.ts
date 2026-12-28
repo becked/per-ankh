@@ -23,11 +23,8 @@
 // No Worker bindings are touched here. The endpoint (handlers.ts) and the eval
 // each pass the model call and the roster reads in as functions.
 
-import {
-	LAW_CLASSES,
-	LAW_TO_CLASS,
-} from "../../../src/lib/generated/law-classes";
 import { VOCABULARY_ROSTERS } from "../../../src/lib/query/vocabulary-rosters";
+import { LAW_CLASSES, LAW_TO_CLASS } from "../generated/law-classes";
 import {
 	DEFAULT_ROWS,
 	MAX_DIMENSIONS,
