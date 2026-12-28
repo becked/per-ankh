@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compileQuery, needsOneUploadPerMatch } from "./compile";
-import { SOURCES } from "./catalog";
+import { SOURCES, type CatalogMeasure } from "./catalog";
 import { parseSelection } from "./select";
 import type { CompiledQuery } from "./compile";
 
@@ -8,6 +8,13 @@ function compile(qs: string): CompiledQuery {
 	const parsed = parseSelection(new URLSearchParams(qs));
 	if (!parsed.ok) throw new Error(parsed.message);
 	return compileQuery(parsed.source, parsed.selection);
+}
+
+// A measure as a selection can name it: a share measure needs a condition.
+function selectable(measure: CatalogMeasure): string {
+	return measure.share
+		? `${measure.key}&share=map_size:in:MAPSIZE_SMALLEST`
+		: measure.key;
 }
 
 // Collapse the statement's whitespace so an assertion reads as one fragment
@@ -320,7 +327,7 @@ describe("measure units", () => {
 			for (const measure of source.measures) {
 				if (needsOneUploadPerMatch(measure)) continue;
 				const sql = flat(
-					compile(`source=${source.key}&measure=${measure.key}`).sql,
+					compile(`source=${source.key}&measure=${selectable(measure)}`).sql,
 				);
 				expect(sql, `${source.key}.${measure.key}`).not.toContain(
 					"ROW_NUMBER()",
@@ -373,14 +380,15 @@ describe("measure units", () => {
 
 	it("names no game on any other measure", () => {
 		for (const source of SOURCES) {
-			for (const { key } of source.measures) {
+			for (const measure of source.measures) {
+				const { key } = measure;
 				if (key === "min_turns" || key === "max_turns") continue;
 				expect(
-					compile(`source=${source.key}&measure=${key}`).columns.map(
-						(c) => c.key,
-					),
+					compile(
+						`source=${source.key}&measure=${selectable(measure)}`,
+					).columns.map((c) => c.key),
 					`${source.key}.${key}`,
-				).toEqual(["value"]);
+				).not.toContain("value_game_id");
 			}
 		}
 	});
@@ -803,5 +811,116 @@ describe("the issue's acceptance questions", () => {
 		expect(flattened).toContain("SUM(pup.count)");
 		expect(flattened).toContain("ROW_NUMBER() OVER (PARTITION BY xml_game_id");
 		expect(binds).toEqual(["UNIT_BALLISTA", "bbbbbbbbbbbbbbbbbbbbb", 51]);
+	});
+});
+
+describe("a share measure", () => {
+	const SEAT = "g.xml_game_id || ':' || ps.player_index";
+
+	it("puts the condition in the top only", () => {
+		const { sql, columns } = compile(
+			"source=player_summaries&measure=seat_share&share=is_winner:in:1&share=nation:in:NATION_ROME",
+		);
+		const [select, where] = flat(sql).split(" WHERE g.is_public");
+		expect(select).toContain(
+			`100.0 * COUNT(DISTINCT CASE WHEN ps.is_winner IN (?) AND ps.nation IN (?) THEN ${SEAT} END) / COUNT(DISTINCT ${SEAT}) AS value`,
+		);
+		expect(where).not.toContain("ps.nation");
+		expect(columns.map((c) => [c.role, c.label])).toEqual([
+			["measure", "Share of matches played (%)"],
+			["denominator", "Matches played"],
+		]);
+	});
+
+	it("binds the condition's values before the filters'", () => {
+		const TOURNAMENT = "bbbbbbbbbbbbbbbbbbbbb";
+		const PLAYER = "ppppppppppppppppppppp";
+		const { sql, binds } = compile(
+			`source=player_summaries&measure=match_share&f=player:in:${PLAYER}&share=tournament:in:${TOURNAMENT}`,
+		);
+		expect(binds).toEqual([TOURNAMENT, PLAYER, 51]);
+		const flattened = flat(sql);
+		expect(flattened.indexOf("r.tournament_id = ?")).toBeLessThan(
+			flattened.indexOf("own.user_id IN (?)"),
+		);
+	});
+
+	it("joins the seat and its owner for a condition that needs them", () => {
+		const { sql } = compile(
+			"source=wonder_events&measure=match_share&share=player:in:x",
+		);
+		expect(sql).toContain("WITH seat_owners");
+		expect(flat(sql)).toContain("JOIN player_summaries ps");
+	});
+
+	it("reads every upload, as win_rate does", () => {
+		for (const measure of [
+			"seat_share&share=is_winner:in:1",
+			"match_share&share=is_winner:in:1",
+			"win_rate",
+		]) {
+			const { sql } = compile(`source=player_summaries&measure=${measure}`);
+			expect(sql, measure).not.toContain("ROW_NUMBER()");
+		}
+	});
+
+	it("is offered wherever its sibling count is", () => {
+		for (const source of SOURCES) {
+			const keys = source.measures.map((m) => m.key);
+			expect(keys, source.key).toContain("match_share");
+			expect(keys.includes("seat_share"), source.key).toBe(source.joinsPlayer);
+		}
+	});
+
+	it("gives win_rate the same denominator column", () => {
+		const { sql, columns } = compile(
+			"source=player_summaries&measure=win_rate",
+		);
+		expect(flat(sql)).toContain(
+			`/ COUNT(DISTINCT ${SEAT}) AS value, COUNT(DISTINCT ${SEAT}) AS value_denominator`,
+		);
+		expect(columns.at(-1)).toMatchObject({
+			role: "denominator",
+			label: "Matches played",
+		});
+	});
+});
+
+describe("the share of the rows' total", () => {
+	it("is a second column, over every group", () => {
+		const { sql, columns } = compile(
+			"source=law_events&dim=law&measure=adoptions&of_total=1",
+		);
+		const count = "COUNT(DISTINCT g.xml_game_id || ':' ||";
+		expect(flat(sql)).toContain(`AS value, 100.0 * ${count}`);
+		expect(flat(sql)).toContain(`/ SUM(${count}`);
+		expect(flat(sql)).toContain("OVER () AS value_total_share");
+		expect(columns.map((c) => c.role)).toEqual([
+			"dimension",
+			"measure",
+			"total_share",
+		]);
+	});
+});
+
+describe("the families filter", () => {
+	const members = (marks: string) =>
+		`EXISTS (SELECT 1 FROM json_each(ps.family_classes) je WHERE je.value IN (${marks}))`;
+
+	it("tests the members of the array", () => {
+		const { sql, binds } = compile(
+			"source=player_summaries&measure=seats&f=families:in:A,B",
+		);
+		expect(flat(sql)).toContain(` AND ${members("?, ?")}`);
+		expect(binds).toEqual(["A", "B", 51]);
+	});
+
+	it("leaves out a seat with no recorded families under not_in", () => {
+		const { sql } = compile(
+			"source=player_summaries&measure=seats&f=families:not_in:A",
+		);
+		expect(flat(sql)).toContain(
+			`ps.family_classes IS NOT NULL AND NOT ${members("?")}`,
+		);
 	});
 });

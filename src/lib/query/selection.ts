@@ -77,6 +77,12 @@ export interface Draft {
 	source: string;
 	dimensions: string[];
 	measure: string;
+	// What counts toward a share measure's percentage, and whether each row
+	// shows its share of the rows' total. Both stay in the draft when the
+	// measure changes to one that does not take them. `appliedShare` and
+	// `appliedOfTotal` read what the URL carries.
+	share: DraftFilter[];
+	ofTotal: boolean;
 	filters: DraftFilter[];
 	sort: QuerySort;
 	limit: number;
@@ -161,6 +167,8 @@ export function emptyDraft(catalog: QueryCatalog): Draft {
 		source: source.key,
 		dimensions: [],
 		measure: source.measures[0].key,
+		share: [],
+		ofTotal: false,
 		filters: defaultFiltersFor(source),
 		sort: DEFAULT_SORT,
 		limit: catalog.limits.default_rows,
@@ -181,6 +189,59 @@ export function measureLabel(
 		(d) => d.type === "game" && dimensions.includes(d.key),
 	);
 	return (perGame ? measure.label_per_game : null) ?? measure.label;
+}
+
+function measureOf(
+	draft: Draft,
+	catalog: QueryCatalog,
+): CatalogMeasure | undefined {
+	return catalog.sources
+		.find((s) => s.key === draft.source)
+		?.measures.find((m) => m.key === draft.measure);
+}
+
+/** The share conditions, where the draft's measure takes them. */
+export function appliedShare(
+	draft: Draft,
+	catalog: QueryCatalog,
+): DraftFilter[] {
+	return measureOf(draft, catalog)?.share ? draft.share : [];
+}
+
+/**
+ * Whether the draft can show each row's share of the rows' total. The Worker
+ * refuses it with no grouping, where the one row is the total.
+ */
+export function canShowOfTotal(draft: Draft, catalog: QueryCatalog): boolean {
+	return (
+		draft.dimensions.length > 0 && measureOf(draft, catalog)?.adds_up === true
+	);
+}
+
+/** Whether the draft shows each row's share of the rows' total. */
+export function appliedOfTotal(draft: Draft, catalog: QueryCatalog): boolean {
+	return draft.ofTotal && canShowOfTotal(draft, catalog);
+}
+
+function readFilters(
+	catalog: QueryCatalog,
+	source: CatalogSource,
+	raws: readonly string[],
+): DraftFilter[] {
+	const filters: DraftFilter[] = [];
+	for (const raw of raws) {
+		const parts = raw.split(FILTER_SEPARATOR);
+		if (parts.length !== 3) continue;
+		const [key, op, values] = parts;
+		const spec = source.filters.find((f) => f.key === key);
+		if (!spec || !spec.ops.includes(op as FilterOp)) continue;
+		filters.push({
+			key,
+			op: op as FilterOp,
+			values: values.split(VALUE_SEPARATOR).filter((v) => v !== ""),
+		});
+	}
+	return filters.slice(0, catalog.limits.max_filters);
 }
 
 /**
@@ -204,20 +265,6 @@ export function draftFromParams(
 		.filter((key) => source.dimensions.some((d) => d.key === key))
 		.slice(0, catalog.limits.max_dimensions);
 
-	const filters: DraftFilter[] = [];
-	for (const raw of params.getAll("f")) {
-		const parts = raw.split(FILTER_SEPARATOR);
-		if (parts.length !== 3) continue;
-		const [key, op, values] = parts;
-		const spec = source.filters.find((f) => f.key === key);
-		if (!spec || !spec.ops.includes(op as FilterOp)) continue;
-		filters.push({
-			key,
-			op: op as FilterOp,
-			values: values.split(VALUE_SEPARATOR).filter((v) => v !== ""),
-		});
-	}
-
 	const sortRaw = params.get("sort");
 	let sort = SORTS.includes(sortRaw as QuerySort)
 		? (sortRaw as QuerySort)
@@ -234,7 +281,9 @@ export function draftFromParams(
 		source: source.key,
 		dimensions,
 		measure: measure.key,
-		filters: filters.slice(0, catalog.limits.max_filters),
+		share: readFilters(catalog, source, params.getAll("share")),
+		ofTotal: ["1", "true"].includes(params.get("of_total") ?? ""),
+		filters: readFilters(catalog, source, params.getAll("f")),
 		sort,
 		limit,
 	};
@@ -258,17 +307,22 @@ export function canonicalQuery(draft: Draft, catalog: QueryCatalog): string {
 		params.set("dim", draft.dimensions.join(VALUE_SEPARATOR));
 	}
 	params.set("measure", draft.measure);
-	const filters = draft.filters
-		.filter((f) => f.values.length > 0)
-		.sort((a, b) => a.key.localeCompare(b.key) || a.op.localeCompare(b.op));
-	for (const f of filters) {
-		params.append(
-			"f",
-			[f.key, f.op, [...f.values].sort().join(VALUE_SEPARATOR)].join(
-				FILTER_SEPARATOR,
-			),
-		);
-	}
+	const appendFilters = (name: string, list: readonly DraftFilter[]): void => {
+		const filled = list
+			.filter((f) => f.values.length > 0)
+			.sort((a, b) => a.key.localeCompare(b.key) || a.op.localeCompare(b.op));
+		for (const f of filled) {
+			params.append(
+				name,
+				[f.key, f.op, [...f.values].sort().join(VALUE_SEPARATOR)].join(
+					FILTER_SEPARATOR,
+				),
+			);
+		}
+	};
+	appendFilters("share", appliedShare(draft, catalog));
+	if (appliedOfTotal(draft, catalog)) params.set("of_total", "1");
+	appendFilters("f", draft.filters);
 	if (draft.sort !== DEFAULT_SORT) params.set("sort", draft.sort);
 	if (draft.limit !== catalog.limits.default_rows) {
 		params.set("limit", String(draft.limit));

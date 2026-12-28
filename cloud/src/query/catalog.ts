@@ -312,13 +312,14 @@ export interface CatalogMeasure {
 	labelPerGame?: string;
 	reach: Reach;
 	unit: MeasureUnit;
-	// Three shapes, in the order the compiler tries them:
-	//   both absent ⇒ a count of distinct `unit`s;
-	//   `agg`       ⇒ that aggregate over the expression, with `unit` saying
-	//                 what one contributing row is;
-	//   `countSql`  ⇒ a complete aggregate expression, for the two measures
-	//                 neither other shape expresses: a count with a predicate
-	//                 (`wins`) and a ratio of two counts (`win_rate`).
+	// Four shapes:
+	//   all absent ⇒ a count of distinct `unit`s;
+	//   `agg`      ⇒ that aggregate over the expression, with `unit` saying
+	//                what one contributing row is;
+	//   `countSql` ⇒ a complete aggregate expression over counts: a count with
+	//                a predicate (`wins`) or a ratio of two counts (`win_rate`);
+	//   `share`    ⇒ the percentage of distinct `unit`s that meet the
+	//                conditions the selection carries.
 	//
 	// Adding a function to this union is a type error in
 	// `needsOneUploadPerMatch` (compile.ts) until it says whether the new
@@ -334,7 +335,32 @@ export interface CatalogMeasure {
 				// be a whole number from 0 to 999,999,999.
 				linksGame?: true;
 		  };
-	countSql?: string;
+	// A ratio names its bottom, which the compiler also returns as a column. A
+	// count adds up over the rows of an answer and a ratio does not.
+	countSql?: { sql: string; ratioBottomSql?: string };
+	share?: true;
+}
+
+/**
+ * Whether the rows of an answer add up to a total that a share can be taken
+ * of (`of_total`).
+ *
+ * Read off the measure's shape, with an exhaustive switch over the aggregate
+ * functions, so a function added to `agg.fn` fails to compile here until it
+ * says which side it falls on.
+ */
+export function addsUp(measure: CatalogMeasure): boolean {
+	if (measure.share) return false;
+	if (measure.countSql) return measure.countSql.ratioBottomSql === undefined;
+	if (!measure.agg) return true;
+	switch (measure.agg.fn) {
+		case "SUM":
+			return true;
+		case "AVG":
+		case "MIN":
+		case "MAX":
+			return false;
+	}
 }
 
 export interface CatalogFilter {
@@ -352,6 +378,8 @@ export interface CatalogFilter {
 	// the table. Older builds of the game wrote no such events, and an upload
 	// from one looks the same as a game where nobody had any.
 	seatEvents?: { table: string; column: string; skipsUnrecorded?: true };
+	// `sql` holds a JSON array, and the filter tests its members.
+	jsonArray?: true;
 	vocabulary?: string;
 	ops: readonly FilterOp[];
 }
@@ -538,6 +566,13 @@ const GAME_MEASURES: CatalogMeasure[] = [
 		unit: "match",
 		agg: { fn: "MIN", sql: "g.total_turns", linksGame: true },
 	},
+	{
+		key: "match_share",
+		label: "Share of matches (%)",
+		reach: "games",
+		unit: "match",
+		share: true,
+	},
 ];
 
 const GAME_FILTERS: CatalogFilter[] = [
@@ -612,7 +647,7 @@ const GAME_FILTERS: CatalogFilter[] = [
 		// is still two rows, because a key takes each operator once.
 		//
 		// The builder offers `gte` alone, as a window dropdown that carries
-		// the day inside it (QueryBuilder.svelte). `lte` reaches here from a
+		// the day inside it (FilterList.svelte). `lte` reaches here from a
 		// hand-written or bookmarked URL.
 		key: "played",
 		label: "Played",
@@ -760,6 +795,7 @@ const PLAYER_DIMENSIONS: CatalogDimension[] = [
 // `wins` and `win_rate` below count it under a predicate, so the three agree
 // on which seats there are.
 export const SEAT_KEY_SQL = "g.xml_game_id || ':' || ps.player_index";
+const SEATS_SQL = `COUNT(DISTINCT ${SEAT_KEY_SQL})`;
 const SEATS_WON_SQL = `COUNT(DISTINCT CASE WHEN ps.is_winner = 1 THEN ${SEAT_KEY_SQL} END)`;
 
 const PLAYER_MEASURES: CatalogMeasure[] = [
@@ -787,7 +823,7 @@ const PLAYER_MEASURES: CatalogMeasure[] = [
 		// expresses. SUM(ps.is_winner) would be the obvious spelling and is
 		// wrong here for the reason the unit exists: a seat appears twice when
 		// its match was uploaded twice, and summing the flag counts it twice.
-		countSql: SEATS_WON_SQL,
+		countSql: { sql: SEATS_WON_SQL },
 	},
 	{
 		// `wins` over `seats` for the same rows, so a row's rate is those two
@@ -796,13 +832,24 @@ const PLAYER_MEASURES: CatalogMeasure[] = [
 		// (formatMeasure, src/lib/query/value-labels.ts), which would show
 		// 0.42 as 0.4. Both counts are DISTINCT on the seat key, so a match
 		// uploaded twice is one seat in each and the rate needs no
-		// one-upload-per-match narrowing. The ask prompt names it as the one
-		// ratio a selection can express.
+		// one-upload-per-match narrowing.
 		key: "win_rate",
 		label: "Win rate (%)",
 		reach: "player",
 		unit: "seat",
-		countSql: `100.0 * ${SEATS_WON_SQL} / COUNT(DISTINCT ${SEAT_KEY_SQL})`,
+		countSql: {
+			sql: `100.0 * ${SEATS_WON_SQL} / ${SEATS_SQL}`,
+			ratioBottomSql: SEATS_SQL,
+		},
+	},
+	{
+		// `win_rate` with the condition chosen by the selection.
+		key: "seat_share",
+		label: "Share of matches played (%)",
+		labelPerGame: "Share of players (%)",
+		reach: "player",
+		unit: "seat",
+		share: true,
 	},
 	{
 		key: "avg_points",
@@ -884,6 +931,19 @@ const PLAYER_FILTERS: CatalogFilter[] = [
 		type: "number",
 		sql: "ps.cities_total",
 		ops: RANGE_OPS,
+	},
+	{
+		// The classes of every family the seat had. The Family cities source's
+		// own `family_class` filter tests one row instead, and has rows only for
+		// a class that held cities at the end of the game.
+		key: "families",
+		label: "Families",
+		reach: "player",
+		type: "enum",
+		sql: "ps.family_classes",
+		jsonArray: true,
+		vocabulary: "family_class",
+		ops: SET_OPS,
 	},
 	// What one player did in the match. The `law`, `tech` and `wonder` filters
 	// on the event sources test one event at a time, so listing two values
@@ -1573,6 +1633,10 @@ export interface CatalogMeasureWire {
 	label: string;
 	label_per_game?: string;
 	unit: MeasureUnit;
+	// The measure takes `share` conditions, and needs at least one.
+	share?: true;
+	// The measure takes `of_total`.
+	adds_up?: true;
 }
 
 export interface CatalogFilterWire {
@@ -1646,6 +1710,8 @@ export function serializeCatalog(
 				label: m.label,
 				...(m.labelPerGame ? { label_per_game: m.labelPerGame } : {}),
 				unit: m.unit,
+				...(m.share ? { share: true as const } : {}),
+				...(addsUp(m) ? { adds_up: true as const } : {}),
 			})),
 			filters: s.filters.map((f) => ({
 				key: f.key,

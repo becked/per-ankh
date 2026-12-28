@@ -36,8 +36,8 @@ describe("costUsd", () => {
 		).toBeCloseTo(0.000075 + 0.000057 + 0.000144, 6);
 	});
 
-	it("reserves about $0.016 a question", () => {
-		expect(costUsd("ask", RESERVED_QUESTION_USAGE)).toBeCloseTo(0.0157, 4);
+	it("reserves about $0.017 a question", () => {
+		expect(costUsd("ask", RESERVED_QUESTION_USAGE)).toBeCloseTo(0.0166, 4);
 	});
 
 	it("prices a classifier call on its input alone", () => {

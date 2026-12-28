@@ -224,7 +224,7 @@ export const VOCABULARY_ROSTERS: Readonly<Record<string, VocabularyRoster>> = {
 	// the base Infos/ that bake-unit-stats reads. Those are 25 of the corpus's
 	// 3,996 production rows. They are not reachable from the builder at all:
 	// a resolved vocabulary replaces the filter's text input with the picker
-	// (QueryBuilder.svelte), so a value off the roster cannot be typed either,
+	// (FilterList.svelte), so a value off the roster cannot be typed either,
 	// and only a hand-written URL selects one. A grouping on `unit` still
 	// returns their rows, labelled through `unitName`'s formatEnum fallback —
 	// the same shape the `tech` vocabulary carries for

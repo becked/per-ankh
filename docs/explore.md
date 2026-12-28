@@ -14,12 +14,15 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
   - Units: Mercenary events, Units produced.
   - Wonders: Wonders available, Wonders built.
 - **Measure:** the number to compute, such as Matches, Matches won, Average final points or Earliest turn researched.
+  - "Share of matches (%)" and "Share of matches played (%)" are the percentage of matches that meet a condition. Choosing one opens an "In which" box for the conditions, with the same rows as the filters. A condition chooses what counts toward the percentage. A filter chooses which matches are counted at all. At least one condition is needed.
 - **Groupings:** up to 3 ways to split the rows, such as Nation, Map size or Player. Grouping by Game gives a list of games, with one row per match.
 - **Filters:** up to 8 rows, each with up to 20 values. The operators are "is", "is not", "at least" and "at most". "Laws adopted", "Techs researched" and "Wonders built" also have "includes all of".
   - "Laws adopted", "Techs researched" and "Wonders built" filter players by what they did in the game. "Is" keeps a player who has any of the values, "is not" keeps one who has none of them, and "includes all of" keeps one who has every value. One player must have them all: two players of one game with one law each don't match.
   - When the app has a list of values, you search a picker. Nations, techs, laws, wonders, players and tournaments are some of these lists. A value with art shows its icon, such as a nation's crest or a player's avatar. Otherwise you type the value.
+  - "Families" filters players by the classes of all their families. On the Family cities source, "Family class" filters the rows to one class instead.
   - The date filter is a dropdown: All time, Last 12 months or Last 6 months.
 - **Sort and rows:** Highest first, Lowest first, or By name (only offered when there's a grouping). Row counts are 10, 25, 50, 100 or 200, with 50 as the default.
+- **Share of total:** a button that adds each row's percentage of the rows' total. It appears when there is a grouping and the measure is a count or a sum, because averages, records and percentages don't add up.
 - A new query starts with two filters already set: Human is Yes, and Played in the last 6 months. You can remove either one.
 - Switching source drops any grouping or filter the new source can't use.
 - Nothing runs until you press Ask. Ask stays disabled until something has changed and every filter row is filled in.
@@ -49,7 +52,9 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 
 ### Results
 
-- Each group gets one row, and the measure is the last column.
+- Each group gets one row, and the measure comes after the groupings.
+- A percentage measure, such as "Win rate (%)", has the number of matches it is taken from in the next column.
+- "Share of total" adds a "Share of rows' total (%)" column. The total covers every row, also the rows the row count leaves out. When one player or match is in several rows, the total counts it once in each. For example, "Matches played" grouped by "Law" counts a player who adopted two laws twice, so 100% is the number of player and law pairs.
 - Values show their game names and icons. Player names link to the player's profile and show their avatar.
 - For "Shortest game" and "Longest game", the number links to the game that holds the record for that row. When several games tie, it links to the one with the latest save date.
 - A game links to its page. It shows the name its owner or the save gave it. A game nobody named shows its nation and number of turns, such as "Hatti - 131 turns". The save date is beside the name.

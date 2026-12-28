@@ -51,6 +51,10 @@ export interface CatalogMeasure {
 	// The label when the selection groups by `game` (measureLabel, ./selection).
 	label_per_game?: string;
 	unit: MeasureUnit;
+	// The measure takes `share` conditions, and needs at least one.
+	share?: true;
+	// The measure takes `of_total`.
+	adds_up?: true;
 }
 
 export interface CatalogFilter {
@@ -107,8 +111,9 @@ export interface ResultColumn {
 	// results table gives them no column of their own: an identity dimension's
 	// user_id and slug, a game's id, the fields its name is built from and its
 	// save date, or the id of the game that holds a measure's value
-	// (`value_game_id`).
-	role: "dimension" | "measure" | "key";
+	// (`value_game_id`). `denominator` is the bottom of a ratio measure, and
+	// `total_share` the row's percentage of the rows' total.
+	role: "dimension" | "measure" | "key" | "denominator" | "total_share";
 	type: DimensionType | "number";
 }
 

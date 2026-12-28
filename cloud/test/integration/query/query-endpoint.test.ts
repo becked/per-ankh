@@ -19,6 +19,8 @@ import {
 import { postMultipart, request } from "../../helpers/requests";
 import { buildUploadFormData } from "../../helpers/save-blob";
 import { cellLabel } from "../../../../src/lib/query/value-labels";
+import { loadSelectionRosters } from "../../../src/query/handlers";
+import { parseSelection } from "../../../src/query/select";
 
 // Seat 0 is Egypt and seat 1 Rome (test/helpers/save-blob.ts). The issue's own
 // question names Carthage; the nation is a bound value either way, and the
@@ -230,6 +232,26 @@ describe("the catalog's player roster", () => {
 				.bind(bob.userId)
 				.run();
 		}
+	});
+});
+
+describe("the rosters a selection names its values in", () => {
+	it.each(["share", "f"])("reads the roster of a `%s` value", async (param) => {
+		const shareOf = param === "share" ? "" : `&share=nation:in:${EGYPT}`;
+		const parsed = parseSelection(
+			new URLSearchParams(
+				`source=player_summaries&measure=seat_share${shareOf}&${param}=player:in:${alice.userId}`,
+			),
+		);
+		if (!parsed.ok) throw new Error(parsed.message);
+
+		const rosters = await loadSelectionRosters(env.SHARE_DB, [
+			parsed.selection,
+		]);
+		expect(Object.keys(rosters)).toEqual(["player"]);
+		expect(rosters.player.find((o) => o.value === alice.userId)?.label).toBe(
+			"Alice",
+		);
 	});
 });
 
@@ -895,8 +917,8 @@ describe("turn order questions", () => {
 				"&f=total_turns:gte:465&f=total_turns:lte:475",
 		);
 		expect(rows).toEqual([
-			{ turn_order: "last", value: 100 },
-			{ turn_order: "first", value: 0 },
+			{ turn_order: "last", value: 100, value_denominator: 1 },
+			{ turn_order: "first", value: 0, value_denominator: 1 },
 		]);
 	});
 
@@ -1184,6 +1206,71 @@ describe("players who never adopted a law", () => {
 					"&f=total_turns:gte:641&f=total_turns:lte:642",
 			),
 		).toEqual([{ nation: "NATION_ROME", value: 1 }]);
+	});
+});
+
+describe("shares", () => {
+	const RANGE = "f=total_turns:gte:661&f=total_turns:lte:664";
+
+	it("answers the share, its denominator and the share of the total", async () => {
+		// Egypt wins three matches of four. The first is uploaded twice.
+		for (const [user, uploaderIndex, totalTurns, winnerIndex] of [
+			[alice, 0, 661, 0],
+			[bob, 1, 661, 0],
+			[alice, 0, 662, 0],
+			[alice, 0, 663, 0],
+			[alice, 0, 664, 1],
+		] as const) {
+			const res = await postMultipart({
+				path: "/v1/games",
+				form: await buildUploadFormData({
+					winnerIndex,
+					uploaderIndex,
+					match: { xmlGameId: `MATCH-SHARE-${totalTurns}`, totalTurns },
+				}),
+				as: user,
+			});
+			expect(res.status).toBe(201);
+		}
+		// One Egypt seat has Landowners, one Egypt seat records no families, and
+		// every other seat has Sages.
+		const setFamilies = (value: string | null, where: string) =>
+			env.SHARE_DB.prepare(
+				`UPDATE player_summaries SET family_classes = ? WHERE ${where}`,
+			)
+				.bind(value)
+				.run();
+		const inMatches = (list: string) =>
+			`game_id IN (SELECT game_id FROM games WHERE total_turns IN (${list}))`;
+		await setFamilies('["FAMILYCLASS_SAGES"]', inMatches("661, 662, 663, 664"));
+		await setFamilies(
+			'["FAMILYCLASS_SAGES","FAMILYCLASS_LANDOWNERS"]',
+			`${inMatches("662")} AND player_index = 0`,
+		);
+		await setFamilies(null, `${inMatches("663")} AND player_index = 0`);
+
+		const share = (condition: string) =>
+			rowsOf(
+				`source=player_summaries&dim=nation&measure=seat_share&share=${condition}&f=nation:in:${EGYPT}&${RANGE}`,
+			);
+		expect(await share("families:in:FAMILYCLASS_LANDOWNERS")).toEqual([
+			{ nation: EGYPT, value: 25, value_denominator: 4 },
+		]);
+		expect(await share("families:not_in:FAMILYCLASS_LANDOWNERS")).toEqual([
+			{ nation: EGYPT, value: 50, value_denominator: 4 },
+		]);
+		expect(
+			await rowsOf(
+				`source=games&measure=match_share&share=winner_nation:in:${EGYPT}&${RANGE}`,
+			),
+		).toEqual([{ value: 75, value_denominator: 4 }]);
+
+		// The total covers the row that the cap leaves out.
+		expect(
+			await rowsOf(
+				`source=player_summaries&dim=nation&measure=wins&of_total=1&limit=1&${RANGE}`,
+			),
+		).toEqual([{ nation: EGYPT, value: 3, value_total_share: 75 }]);
 	});
 });
 
