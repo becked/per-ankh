@@ -97,6 +97,14 @@ describe("the system prompt", () => {
 			}
 		}
 	});
+
+	it("lists each law with its unlocking tech, and a succession law without", () => {
+		const lines = ASK_SYSTEM_PROMPT.split("\n");
+		expect(lines).toContain(
+			"LAW_AUTARKY = Autarky (unlocked by TECH_LATEEN_SAIL)",
+		);
+		expect(lines).toContain("LAW_PRIMOGENITURE = Primogeniture");
+	});
 });
 
 describe("matchRosterName", () => {
