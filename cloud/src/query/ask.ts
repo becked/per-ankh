@@ -139,6 +139,25 @@ const MAX_SUGGESTIONS = 3;
 const UNRECORDED_SUBJECTS =
 	"religions, trades, character deaths, battles or rebels";
 
+// The schema of `filters` and of `share`, whose items are the same.
+const FILTER_LIST = {
+	type: "array",
+	maxItems: MAX_FILTERS,
+	items: {
+		type: "object",
+		properties: {
+			key: { type: "string", enum: ALL_FILTER_KEYS },
+			op: { type: "string", enum: FILTER_OPS },
+			values: {
+				type: "array",
+				items: { type: "string" },
+				maxItems: MAX_FILTER_VALUES,
+			},
+		},
+		required: ["key", "op", "values"],
+	},
+} as const;
+
 const SELECTION_PROPERTIES = {
 	source: {
 		type: "string",
@@ -150,23 +169,9 @@ const SELECTION_PROPERTIES = {
 		items: { type: "string", enum: ALL_DIMENSION_KEYS },
 		maxItems: MAX_DIMENSIONS,
 	},
-	filters: {
-		type: "array",
-		maxItems: MAX_FILTERS,
-		items: {
-			type: "object",
-			properties: {
-				key: { type: "string", enum: ALL_FILTER_KEYS },
-				op: { type: "string", enum: FILTER_OPS },
-				values: {
-					type: "array",
-					items: { type: "string" },
-					maxItems: MAX_FILTER_VALUES,
-				},
-			},
-			required: ["key", "op", "values"],
-		},
-	},
+	share: FILTER_LIST,
+	of_total: { type: "boolean" },
+	filters: FILTER_LIST,
 	sort: { type: "string", enum: SORTS },
 	limit: { type: "integer", minimum: 1, maximum: MAX_ROWS },
 } as const;
@@ -250,7 +255,11 @@ function dimensionNote(d: CatalogDimension): string {
 }
 
 function measureNote(m: CatalogMeasure): string {
-	const how = m.agg ? `${m.agg.fn.toLowerCase()}; ` : "";
+	const how = m.agg
+		? `${m.agg.fn.toLowerCase()}; `
+		: m.share
+			? "takes share conditions; "
+			: "";
 	return `${m.label} (${how}unit: ${m.unit}, ${UNIT_NOTES[m.unit]})`;
 }
 
@@ -315,6 +324,11 @@ const PROMPT_VOCABULARIES = [
 	),
 ].filter((name): name is string => name != null && name in VOCABULARY_ROSTERS);
 
+// The sources that list no `seats` measure.
+const SEATLESS_SOURCES = SOURCES.filter((s) => !s.joinsPlayer)
+	.map((s) => `\`${s.key}\``)
+	.join(" and ");
+
 // Built once per isolate. It does not change between requests, and the
 // question goes in the user message, so every request shares this prefix.
 export const ASK_SYSTEM_PROMPT = [
@@ -328,6 +342,8 @@ export const ASK_SYSTEM_PROMPT = [
 	"- measure: one measure key that the source lists. It is the number in each result row.",
 	`- dimensions: up to ${MAX_DIMENSIONS} dimension keys that the source lists. Each result row is one combination of their values. With no dimensions the answer is one number.`,
 	`- filters: up to ${MAX_FILTERS} filters that the source lists. A filter is a key, an operator and values. "in" keeps rows whose value is one of the values. "not_in" drops them. "all" keeps players who have every one of the values, and only the filters that list it take it. "gte" and "lte" take exactly one value and bound a number or a date from below or above. A key can appear once per operator, so a range is two filters.`,
+	"- share: conditions in the form filters have, for the `seat_share` and `match_share` measures only. Both measures need at least one, and no other measure takes any. A share condition chooses what counts toward the percentage. A filter chooses what is counted at all, so a condition never goes in filters too.",
+	"- of_total: true adds each row's percentage of all the rows' total beside the measure. It needs a dimension, and a measure that counts or sums. Averages, minimums, maximums, `win_rate`, `seat_share` and `match_share` don't take it.",
 	`- sort: "measure_desc" (largest first, the default), "measure_asc" (smallest first), or "dimension_asc" (by the dimension values; needs a dimension).`,
 	`- limit: how many rows to return, 1 to ${MAX_ROWS}. The default is ${DEFAULT_ROWS}.`,
 	"",
@@ -342,15 +358,20 @@ export const ASK_SYSTEM_PROMPT = [
 	"- Boolean values are 1 or 0. Dates are YYYY-MM-DD. The user message gives today's date for questions about recent games.",
 	"- Choose the source whose rows are the things the question counts or measures, then the measure on it.",
 	"- A question asking for the most or the top uses the default sort. One asking for the least or the fewest uses measure_asc. Leave limit unset unless the question asks for a number of results, such as a top 5. A question about who did the most leaves it unset too, so that a tie for first is visible.",
-	"- A question that asks for a list of games, or which games something happened in, groups by `game`, which gives one row per match. Its measure is `seats` on a source that lists it and `matches` on the others, never a count of techs, laws or wonders. A question that asks how many games does not group by `game`.",
+	`- A question that asks for a list of games, or which games something happened in, groups by \`game\`, which gives one row per match. Its measure is \`seats\` on every source that lists \`seats\`, such as \`player_summaries\` and \`tech_events\`. It is \`matches\` only on ${SEATLESS_SOURCES}. It is never a count of techs, laws or wonders. A question that asks how many games does not group by \`game\`.`,
 	'- A selection that groups by `game` on a source that lists the `is_human` filter always has the filter `is_human` in 1, also when the question says "a player". Only a question about AI players has `is_human` in 0 there instead.',
 	'- A selection that does not group by `game` leaves `is_human` out, also when the question says "players", unless the question itself says AI or human.',
 	"- The `wins` measure already counts only matches won. Never add an `is_winner` filter to it.",
-	"- A player choosing or picking a law is that player adopting it, so a question that names a player and one law asks how many times they adopted it. How often a player chooses one law over another is a share, and cannot be expressed.",
+	"- A player choosing or picking a law is that player adopting it, so a question that names a player and one law asks how many times they adopted it, and groups by nothing.",
+	"- How often a player chooses one law over another names two laws. It is `adoptions` by `law`, filtered to the player and to both laws, with of_total.",
 	'- A player unlocks a law by researching the tech that its entry in the law list names. A question about who unlocked one law uses `tech_events` and filters `tech` to that tech. A question that names two or more unlocked laws uses `player_summaries` and filters `researched_tech` with "all" to the tech of each law, also when it asks for a list of games. A question about who adopted a law uses `law_events`.',
 	'- The `adopted_law`, `researched_tech` and `built_wonder` filters keep players by everything they did in one game. A question that names two or more laws, techs or wonders together, about players or about games, uses the matching filter with "all" on `player_summaries`. The `law`, `tech` and `wonder` filters test one event at a time, so listing two values there keeps players who have either. A question about players who never adopted a law, never researched a tech or never built a wonder uses the matching filter with "not_in".',
 	"- The `tournament_phase` filter with both `swiss` and `championship` selects every tournament match. A question about tournament matches in general, naming no tournament, uses it. The `championship` phase is the playoffs.",
-	"- A selection has one measure. A win rate is the `win_rate` measure, a percentage of matches played. Any other rate or percentage cannot be expressed. Only for a question that asks for a percentage or a share, the reason says that Explore can't work out that percentage.",
+	"- A selection has one measure. A win rate is the `win_rate` measure, a percentage of matches played.",
+	'- A percentage of matches that meet one condition is a share measure: `match_share` for matches, `seat_share` for the matches players played. "What percentage of duels end in conquest?" is `match_share` on `games` with share `victory_type` in VICTORY_CONQUEST and filter `game_mode` in duel.',
+	'- A percentage of a total that is split across groups is a count or a sum grouped by them, with of_total. "What share of all wins went to each nation?" is `wins` by `nation` with of_total.',
+	"- Any other ratio of two measures cannot be expressed. Only for a question that asks for a percentage or a share, the reason says that Explore can't work out that percentage.",
+	"- The number of matches or family rows with a family class, divided by the number of games, can be expressed: it is `seat_share` on source `player_summaries` with share `families` in that class. The source `player_family_cities` and its `family_class` filter are only for questions about cities. It has no rows for some matches, so a share on it is wrong.",
 	"- A question that compares one measure across groups groups by every dimension it compares, and the player reads the rows against each other. Whether turn style changes the first-move advantage is `win_rate` by `turn_order` and `turn_style`. Every group has to be one a dimension records. A simultaneous opening is the Simultaneous Turns setting, which is not a turn style and which no dimension records, so a question about it cannot be expressed.",
 	"- Measures aggregate rows and know nothing of their order within a game, so a question about what came first, last or next in each game (the first tech each player researched) cannot be expressed. A turn filter is not a substitute. This does not cover a turn bound on one kind of event that a source records with its turn, such as a tech, a law, a wonder, a leader's accession or a mercenary offer: players who researched Steel before turn 40 are `tech_events` filtered by `tech` and by `tech_turn` lte 39.",
 	`- If no selection expresses the whole question, call the tool with kind "unsupported" and a reason. Never answer a wider or different question instead. A wider answer looks like the right answer and is worse than no answer.`,
@@ -505,12 +526,20 @@ export function readModelReply(result: unknown): ModelReply {
 	};
 }
 
+interface FilterAnswer {
+	key: string;
+	op: string;
+	values: string[];
+}
+
 export interface SelectionAnswer {
 	kind: "selection";
 	source: string;
 	measure: string;
 	dimensions: string[];
-	filters: { key: string; op: string; values: string[] }[];
+	share: FilterAnswer[];
+	ofTotal: boolean;
+	filters: FilterAnswer[];
 	sort: string | null;
 	limit: number | null;
 }
@@ -562,6 +591,33 @@ export function readAnswer(argumentsJson: string): Checked<AskAnswer> {
 	return readSelection(args);
 }
 
+function readFilters(
+	raw: unknown,
+	name: "filters" | "share",
+): Checked<FilterAnswer[]> {
+	const list = raw ?? [];
+	if (!Array.isArray(list)) {
+		return { ok: false, message: `'${name}' must be a list` };
+	}
+	const filters: FilterAnswer[] = [];
+	for (const item of list) {
+		const f = asRecord(item);
+		if (
+			!f ||
+			typeof f.key !== "string" ||
+			typeof f.op !== "string" ||
+			!isStringArray(f.values)
+		) {
+			return {
+				ok: false,
+				message: `Each item of '${name}' needs a 'key', an 'op' and a list of 'values'`,
+			};
+		}
+		filters.push({ key: f.key, op: f.op, values: f.values });
+	}
+	return { ok: true, value: filters };
+}
+
 function readSelection(
 	args: Record<string, unknown>,
 ): Checked<SelectionAnswer> {
@@ -575,25 +631,13 @@ function readSelection(
 	if (!isStringArray(dimensions)) {
 		return { ok: false, message: "'dimensions' must be a list of keys" };
 	}
-	const rawFilters = args.filters ?? [];
-	if (!Array.isArray(rawFilters)) {
-		return { ok: false, message: "'filters' must be a list" };
-	}
-	const filters: { key: string; op: string; values: string[] }[] = [];
-	for (const raw of rawFilters) {
-		const f = asRecord(raw);
-		if (
-			!f ||
-			typeof f.key !== "string" ||
-			typeof f.op !== "string" ||
-			!isStringArray(f.values)
-		) {
-			return {
-				ok: false,
-				message: "Each filter needs a 'key', an 'op' and a list of 'values'",
-			};
-		}
-		filters.push({ key: f.key, op: f.op, values: f.values });
+	const share = readFilters(args.share, "share");
+	if (!share.ok) return share;
+	const filters = readFilters(args.filters, "filters");
+	if (!filters.ok) return filters;
+	const ofTotal = args.of_total ?? false;
+	if (typeof ofTotal !== "boolean") {
+		return { ok: false, message: "'of_total' must be true or false" };
 	}
 	const sort = args.sort == null ? null : String(args.sort);
 	const limit =
@@ -609,7 +653,9 @@ function readSelection(
 			source: args.source,
 			measure: args.measure,
 			dimensions,
-			filters,
+			share: share.value,
+			ofTotal,
+			filters: filters.value,
 			sort,
 			limit,
 		},
@@ -703,7 +749,11 @@ export async function checkAnswer(
 		params.set("dim", answer.dimensions.join(VALUE_SEPARATOR));
 	}
 	params.set("measure", answer.measure);
-	for (const f of answer.filters) {
+	const conditions = [
+		...answer.share.map((f) => ["share", f] as const),
+		...answer.filters.map((f) => ["f", f] as const),
+	];
+	for (const [name, f] of conditions) {
 		const spec = source ? filterByKey(source, f.key) : null;
 		const vocabulary = spec ? rosterVocabulary(spec) : null;
 		let values = f.values;
@@ -730,17 +780,18 @@ export async function checkAnswer(
 			}
 		}
 		params.append(
-			"f",
+			name,
 			[f.key, f.op, values.join(VALUE_SEPARATOR)].join(FILTER_SEPARATOR),
 		);
 	}
+	if (answer.ofTotal) params.set("of_total", "1");
 	if (answer.sort !== null) params.set("sort", answer.sort);
 	if (answer.limit !== null) params.set("limit", String(answer.limit));
 
 	const parsed = parseSelection(params);
 	if (!parsed.ok) return parsed;
 
-	for (const f of parsed.selection.filters) {
+	for (const f of [...parsed.selection.share, ...parsed.selection.filters]) {
 		const spec = filterByKey(parsed.source, f.key);
 		// The tournament phase is checked with the enums: its list is a
 		// client-side roster too, and a phase it lacks would select nothing.

@@ -525,19 +525,60 @@ export const QUESTIONS: EvalQuestion[] = [
 		},
 	},
 
-	// ── Not expressible ──
+	// ── The share of matches that meet a condition (#458) ──
 	{
-		// One law chosen over another is a rate of two counts.
-		id: "player-law-preference",
-		question: "how often does Nefertari choose exploration over epics",
+		// Every duel has two seats, so both spellings give the same figure.
+		id: "duel-conquest-share",
+		question: "What percentage of duels end in conquest?",
 		expected: {
-			unsupported: true,
-			suggests: [
-				`source=law_events&dim=law&measure=adoptions&f=law:in:LAW_EPICS,LAW_EXPLORATION&f=player:in:${NEFERTARI}`,
-				`source=law_events&dim=law&measure=adoptions&f=player:in:${NEFERTARI}`,
+			selections: [
+				"source=games&measure=match_share&share=victory_type:in:VICTORY_CONQUEST&f=game_mode:in:duel",
+				"source=player_summaries&measure=seat_share&share=victory_type:in:VICTORY_CONQUEST&f=game_mode:in:duel",
 			],
 		},
 	},
+	{
+		id: "landowners-share-by-player",
+		question:
+			"Family rows by player, where family class is Landowners divided by number of games",
+		expected: {
+			selections: [
+				"source=player_summaries&dim=player&measure=seat_share&share=families:in:FAMILYCLASS_LANDOWNERS",
+			],
+		},
+	},
+
+	// ── Each row's share of the total (#426) ──
+	{
+		id: "epics-exploration-split",
+		question: "What share of Epics and Exploration adoptions are Epics?",
+		expected: {
+			selections: [
+				"source=law_events&dim=law&measure=adoptions&of_total=1&f=law:in:LAW_EPICS,LAW_EXPLORATION",
+			],
+		},
+	},
+	{
+		id: "wins-split-by-nation",
+		question: "What share of all wins went to each nation?",
+		expected: {
+			selections: [
+				"source=player_summaries&dim=nation&measure=wins&of_total=1",
+				"source=games&dim=winner_nation&measure=matches&of_total=1",
+			],
+		},
+	},
+	{
+		id: "player-law-preference",
+		question: "how often does Nefertari choose exploration over epics",
+		expected: {
+			selections: [
+				`source=law_events&dim=law&measure=adoptions&of_total=1&f=law:in:LAW_EPICS,LAW_EXPLORATION&f=player:in:${NEFERTARI}`,
+			],
+		},
+	},
+
+	// ── Not expressible ──
 	{
 		id: "religion-founded",
 		question: "Which religion gets founded first most often?",
@@ -552,12 +593,6 @@ export const QUESTIONS: EvalQuestion[] = [
 		id: "cities-lost-to-rebels",
 		question: "How many cities have players lost to rebels?",
 		expected: { unsupported: true, suggests: [] },
-	},
-	{
-		// A ratio that is not a win rate: conquests over decided duels.
-		id: "duel-conquest-share",
-		question: "What percentage of duels end in conquest?",
-		expected: { unsupported: true },
 	},
 	{
 		id: "win-streak",

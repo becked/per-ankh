@@ -51,7 +51,10 @@ export interface ResultColumn {
 	// The catalog key the client reads this column back under.
 	key: string;
 	label: string;
-	role: "dimension" | "measure" | "key";
+	// `denominator` is the bottom of a ratio measure, and `total_share` the
+	// row's percentage of the rows' total (`of_total`). The measure's own value
+	// is the only `measure` column.
+	role: "dimension" | "measure" | "key" | "denominator" | "total_share";
 	type: DimensionType | "number";
 	// The SELECT alias. Positional (`d0`, `d0_k0`, `value`) rather than derived
 	// from the key, so no catalog key ever reaches the statement as an
@@ -77,23 +80,48 @@ export interface CompiledQuery {
 // returns before this point. A save-unit count added later is what the refusal
 // below is for, in the shape compileFilter uses for a key the catalog did not
 // mint: resolved here rather than assumed.
-function countSqlFor(measure: CatalogMeasure, source: QuerySource): string {
+function unitKeySql(measure: CatalogMeasure, source: QuerySource): string {
 	switch (measure.unit) {
 		case "match":
-			return "COUNT(DISTINCT g.xml_game_id)";
+			return "g.xml_game_id";
 		case "seat":
-			return `COUNT(DISTINCT ${SEAT_KEY_SQL})`;
+			return SEAT_KEY_SQL;
 		case "event":
-			return `COUNT(DISTINCT ${source.eventKeySql})`;
+			return source.eventKeySql;
 		case "save":
 			throw new Error(`measure ${measure.key} has no count expression`);
 	}
 }
 
-function measureSql(measure: CatalogMeasure, source: QuerySource): string {
-	if (measure.countSql) return measure.countSql;
+function countSqlFor(measure: CatalogMeasure, source: QuerySource): string {
+	return `COUNT(DISTINCT ${unitKeySql(measure, source)})`;
+}
+
+// `conditions` are a share measure's, compiled.
+function measureSql(
+	measure: CatalogMeasure,
+	source: QuerySource,
+	conditions: readonly string[],
+): string {
+	if (measure.share) {
+		if (conditions.length === 0) {
+			throw new Error(`measure ${measure.key} has no share condition`);
+		}
+		const top = `COUNT(DISTINCT CASE WHEN ${conditions.join(" AND ")} THEN ${unitKeySql(measure, source)} END)`;
+		return `100.0 * ${top} / ${countSqlFor(measure, source)}`;
+	}
+	if (measure.countSql) return measure.countSql.sql;
 	if (measure.agg) return `${measure.agg.fn}(${measure.agg.sql})`;
 	return countSqlFor(measure, source);
+}
+
+// The bottom of a ratio measure, or null for a measure that is no ratio.
+function denominatorSql(
+	measure: CatalogMeasure,
+	source: QuerySource,
+): string | null {
+	if (measure.share) return countSqlFor(measure, source);
+	return measure.countSql?.ratioBottomSql ?? null;
 }
 
 // Every `games.game_id` is a nanoid(21) (games.ts).
@@ -239,6 +267,21 @@ function compileFilter(
 	}
 
 	if (!spec.sql) throw new Error(`filter ${filter.key} has no column`);
+
+	if (spec.jsonArray) {
+		if (filter.op !== "in" && filter.op !== "not_in") {
+			throw new Error(`filter ${filter.key} takes a set operator`);
+		}
+		for (const v of filter.values) binds.push(bindValue(spec.type, v));
+		const exists = `EXISTS (SELECT 1 FROM json_each(${spec.sql}) je
+			   WHERE je.value IN (${filter.values.map(() => "?").join(", ")}))`;
+		// A NULL array has no members, so it needs its own test to satisfy
+		// neither operator, as a NULL column does below.
+		return filter.op === "in"
+			? exists
+			: `${spec.sql} IS NOT NULL AND NOT ${exists}`;
+	}
+
 	// The unary `+` keeps SQLite from choosing the join order by this filter.
 	// Without it, the planner can look the opponent up by account before it
 	// has the match, which pairs every seat of one player with every seat of
@@ -386,10 +429,23 @@ export function compileQuery(
 		whereParts.push(compileFilter(source, filter, binds));
 	}
 
-	selectParts.push(`${measureSql(measure, source)} AS value`);
+	// The SELECT list comes before the WHERE in the statement, so the values of
+	// the conditions are bound before the filters' values.
+	const shareBinds: (string | number)[] = [];
+	const conditions = selection.share.map((condition) => {
+		const spec = filterByKey(source, condition.key);
+		if (spec) noteReach(spec.reach);
+		return compileFilter(source, condition, shareBinds);
+	});
+	binds.unshift(...shareBinds);
+
+	const labelOf = (m: CatalogMeasure): string =>
+		(groupsByGame ? m.labelPerGame : null) ?? m.label;
+	const valueSql = measureSql(measure, source, conditions);
+	selectParts.push(`${valueSql} AS value`);
 	columns.push({
 		key: "value",
-		label: (groupsByGame ? measure.labelPerGame : null) ?? measure.label,
+		label: labelOf(measure),
 		role: "measure",
 		type: "number",
 		alias: "value",
@@ -406,6 +462,38 @@ export function compileQuery(
 			role: "key",
 			type: "text",
 			alias: "value_k0",
+		});
+	}
+	const bottomSql = denominatorSql(measure, source);
+	if (bottomSql !== null) {
+		// The bottom is a count the catalog also has as a measure, so it takes
+		// that measure's label.
+		const count = measureByKey(
+			source,
+			measure.unit === "seat" ? "seats" : "matches",
+		);
+		if (!count) throw new Error(`no count for the bottom of ${measure.key}`);
+		selectParts.push(`${bottomSql} AS value_denominator`);
+		columns.push({
+			key: "value_denominator",
+			label: labelOf(count),
+			role: "denominator",
+			type: "number",
+			alias: "value_denominator",
+		});
+	}
+	if (selection.ofTotal) {
+		// The window runs after GROUP BY and before LIMIT, so the total covers
+		// the groups that the row cap leaves out.
+		selectParts.push(
+			`100.0 * ${valueSql} / SUM(${valueSql}) OVER () AS value_total_share`,
+		);
+		columns.push({
+			key: "value_total_share",
+			label: "Share of rows' total (%)",
+			role: "total_share",
+			type: "number",
+			alias: "value_total_share",
 		});
 	}
 

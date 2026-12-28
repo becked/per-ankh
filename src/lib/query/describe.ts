@@ -4,14 +4,16 @@
 // sentence for a selection (cloud/src/discord/), so this module keeps to
 // relative imports, as vocabulary-rosters.ts does.
 //
-// The sentence is a fixed pattern, "<measure> by <groupings>, where
-// <filters>", rather than a question in a person's words. One pattern reads
+// The sentence is a fixed pattern, "<measure> in which <share conditions>, by
+// <groupings>, with each row's share of the total, where <filters>", rather than a question in a person's words. One pattern reads
 // acceptably for every source. It is built from the catalog's labels and the
 // value names the builder shows, so it describes exactly the selection on
 // screen. Sort and row count are left out, because they order and cut the
 // rows without changing what is counted.
 
 import {
+	appliedOfTotal,
+	appliedShare,
 	isRangeOp,
 	measureLabel,
 	opLabel,
@@ -62,13 +64,25 @@ export function describeDraft(draft: Draft, catalog: QueryCatalog): string {
 	});
 	// A row with no values is one still being filled in. canonicalQuery drops
 	// it from the URL, so it is not part of the question either.
-	const clauses = draft.filters.flatMap((f) => {
-		const spec = source.filters.find((s) => s.key === f.key);
-		return spec && f.values.length > 0 ? [filterClause(f, spec, catalog)] : [];
-	});
+	const clausesOf = (filters: readonly DraftFilter[]): string[] =>
+		filters.flatMap((f) => {
+			const spec = source.filters.find((s) => s.key === f.key);
+			return spec && f.values.length > 0
+				? [filterClause(f, spec, catalog)]
+				: [];
+		});
+	const conditions = clausesOf(appliedShare(draft, catalog));
+	const clauses = clausesOf(draft.filters);
 
 	let text = measureLabel(measure, source, draft.dimensions);
-	if (groupings.length > 0) text += ` by ${groupings.join(" and ")}`;
+	if (conditions.length > 0) text += ` in which ${conditions.join(" and ")}`;
+	if (groupings.length > 0) {
+		// The comma keeps the groupings apart from the last condition.
+		text += `${conditions.length > 0 ? "," : ""} by ${groupings.join(" and ")}`;
+	}
+	if (appliedOfTotal(draft, catalog)) {
+		text += ", with each row's share of the total";
+	}
 	if (clauses.length > 0) text += `, where ${clauses.join(" and ")}`;
 	return text;
 }

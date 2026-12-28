@@ -218,6 +218,7 @@ export function selectionShapeFields(
 		query_source: selection.source,
 		query_measure: selection.measure,
 		query_dimensions: selection.dimensions.join(","),
+		query_share: selection.share.map((f) => f.key).join(","),
 		query_filters: selection.filters.map((f) => f.key).join(","),
 	};
 }

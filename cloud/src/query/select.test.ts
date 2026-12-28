@@ -28,6 +28,8 @@ describe("parseSelection", () => {
 			source: "player_summaries",
 			dimensions: ["player", "nation"],
 			measure: "matches",
+			share: [],
+			ofTotal: false,
 			filters: [{ key: "nation", op: "in", values: ["NATION_CARTHAGE"] }],
 			sort: "measure_asc",
 			limit: 10,
@@ -152,6 +154,64 @@ describe("parseSelection", () => {
 		).toEqual(["duel", "single_player"]);
 	});
 
+	it("takes share conditions on a share measure, and requires one", () => {
+		const SHARE = "source=player_summaries&measure=seat_share";
+		const LANDOWNERS = "share=families:in:FAMILYCLASS_LANDOWNERS";
+		expect(ok(`${SHARE}&${LANDOWNERS}`).selection.share).toEqual([
+			{ key: "families", op: "in", values: ["FAMILYCLASS_LANDOWNERS"] },
+		]);
+		expect(err(SHARE)).toContain("share");
+		expect(
+			err(`source=player_summaries&measure=seats&${LANDOWNERS}`),
+		).toContain("share");
+		expect(err(`${SHARE}&${LANDOWNERS}&${LANDOWNERS}`)).toContain("twice");
+		expect(err(`${SHARE}&share=nope:in:x`)).toContain("nope");
+		// A condition can use the pair a filter also uses.
+		expect(
+			ok(`${SHARE}&${LANDOWNERS}&f=families:in:FAMILYCLASS_LANDOWNERS`)
+				.selection.filters,
+		).toHaveLength(1);
+	});
+
+	it("caps the conditions apart from the filters", () => {
+		const eight = (name: string) =>
+			[
+				"nation:in:A",
+				"nation:not_in:B",
+				"map_class:in:A",
+				"map_class:not_in:B",
+				"map_size:in:A",
+				"map_size:not_in:B",
+				"total_turns:gte:1",
+				"total_turns:lte:9",
+			]
+				.map((f) => `&${name}=${f}`)
+				.join("");
+		const both = `source=player_summaries&measure=seat_share${eight("share")}${eight("f")}`;
+		expect(ok(both).selection.share).toHaveLength(8);
+		expect(err(`${both}&share=is_human:in:1`)).toContain("At most 8 share");
+	});
+
+	it("takes of_total with a grouping, on a measure that adds up", () => {
+		const on = (qs: string) => ok(`${qs}&of_total=1`).selection.ofTotal;
+		expect(on("source=law_events&dim=law&measure=adoptions")).toBe(true);
+		expect(on("source=player_summaries&dim=nation&measure=wins")).toBe(true);
+		expect(
+			on("source=player_units_produced&dim=unit&measure=units_produced"),
+		).toBe(true);
+		expect(err("source=games&measure=matches&of_total=1")).toContain(
+			"grouping",
+		);
+		for (const measure of ["win_rate", "avg_points", "max_points"]) {
+			expect(
+				err(`source=player_summaries&dim=nation&measure=${measure}&of_total=1`),
+			).toContain("add up");
+		}
+		expect(
+			err("source=games&dim=map_size&measure=matches&of_total=maybe"),
+		).toContain("of_total");
+	});
+
 	it("normalizes a boolean to the spelling it stores", () => {
 		// So `is_human=true` and `is_human=1` are one cache entry rather than
 		// two scans of the same question.
@@ -191,6 +251,27 @@ describe("canonicalSelection", () => {
 		const canonical = canonicalSelection(selection);
 		const again = ok(canonical);
 		expect(canonicalSelection(again.selection)).toBe(canonical);
+	});
+
+	it("writes share and of_total between the measure and the filters", () => {
+		const share = ok(
+			"f=nation:in:NATION_ROME&share=map_size:in:B,A&share=families:in:X" +
+				"&measure=seat_share&dim=player&source=player_summaries",
+		);
+		expect(canonicalSelection(share.selection)).toBe(
+			"source=player_summaries&dim=player&measure=seat_share" +
+				"&share=families:in:X&share=map_size:in:A,B&f=nation:in:NATION_ROME",
+		);
+		const ofTotal = ok(
+			"of_total=true&f=law:in:LAW_EPICS&measure=adoptions&dim=law&source=law_events",
+		);
+		expect(canonicalSelection(ofTotal.selection)).toBe(
+			"source=law_events&dim=law&measure=adoptions&of_total=1&f=law:in:LAW_EPICS",
+		);
+		const off = ok("source=games&dim=map_size&measure=matches&of_total=0");
+		expect(canonicalSelection(off.selection)).toBe(
+			"source=games&dim=map_size&measure=matches",
+		);
 	});
 
 	it("sorts filters so two orderings are one key", () => {

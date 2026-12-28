@@ -19,7 +19,16 @@ import type { PageLoad } from "./$types";
 // The params the Worker reads. A URL may carry others (a tracking tag on a
 // pasted link); sending them on would change the edge-cache key without
 // changing the answer, so the question is rebuilt from these alone.
-const QUERY_PARAMS = ["source", "dim", "measure", "f", "sort", "limit"];
+const QUERY_PARAMS = [
+	"source",
+	"dim",
+	"measure",
+	"share",
+	"of_total",
+	"f",
+	"sort",
+	"limit",
+];
 
 function selectionFrom(url: URL): string {
 	const params = new URLSearchParams();

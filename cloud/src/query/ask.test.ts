@@ -34,6 +34,8 @@ function selection(over: Partial<SelectionAnswer>): SelectionAnswer {
 		source: "wonder_events",
 		measure: "wonders_built",
 		dimensions: [],
+		share: [],
+		ofTotal: false,
 		filters: [],
 		sort: null,
 		limit: null,
@@ -180,6 +182,36 @@ describe("checkAnswer", () => {
 		]);
 	});
 
+	it("resolves names in share conditions and checks their enum values", async () => {
+		const share = (key: string, value: string) =>
+			checkAnswer(
+				selection({
+					source: "player_summaries",
+					measure: "seat_share",
+					share: [{ key, op: "in", values: [value] }],
+				}),
+				rosters,
+			);
+		const named = await share("duel_opponent", "Alexandra");
+		expect(named.ok && named.value.share).toEqual([
+			{ key: "duel_opponent", op: "in", values: ["user-alexandra-000000"] },
+		]);
+		const unknown = await share("families", "FAMILYCLASS_LANDOWNER");
+		expect(unknown).toEqual({
+			ok: false,
+			message:
+				"Filter 'families' names FAMILYCLASS_LANDOWNER, which is not in list family_class",
+		});
+	});
+
+	it("carries of_total into the selection", async () => {
+		const checked = await checkAnswer(
+			selection({ dimensions: ["player"], ofTotal: true }),
+			rosters,
+		);
+		expect(checked.ok && checked.value.ofTotal).toBe(true);
+	});
+
 	it("refuses an enum value outside its list", async () => {
 		const checked = await checkAnswer(
 			selection({
@@ -250,6 +282,32 @@ describe("readAnswer and readModelReply", () => {
 		expect(
 			read.ok && read.value.kind === "unsupported" && read.value.suggestions,
 		).toEqual([selection({ source: "law_events", measure: "adoptions" })]);
+	});
+
+	it("reads share conditions and of_total, and refuses the wrong shape", () => {
+		const read = (over: Record<string, unknown>) =>
+			readAnswer(
+				JSON.stringify({
+					kind: "selection",
+					source: "games",
+					measure: "match_share",
+					...over,
+				}),
+			);
+		const share = [
+			{ key: "victory_type", op: "in", values: ["VICTORY_CONQUEST"] },
+		];
+		expect(read({ share, of_total: true })).toEqual({
+			ok: true,
+			value: selection({
+				source: "games",
+				measure: "match_share",
+				share,
+				ofTotal: true,
+			}),
+		});
+		expect(read({ share: [{ key: "victory_type" }] }).ok).toBe(false);
+		expect(read({ of_total: "yes" }).ok).toBe(false);
 	});
 
 	it("refuses arguments that are not JSON", () => {

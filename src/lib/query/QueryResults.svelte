@@ -1,5 +1,6 @@
 <script lang="ts">
-	// The answer: one row per group, the measure last.
+	// The answer: one row per group, the measure after the groupings, then the
+	// column that goes with it: a ratio's bottom, or the row's share of the total.
 	//
 	// One thing the table has to say that the numbers don't. A value the save
 	// doesn't record — a leader with no archetype, a game with no prosperity —
@@ -81,6 +82,13 @@
 	const measure = $derived(
 		result.columns.find((c) => c.role === "measure") ?? null,
 	);
+	// The number beside the measure. A selection has at most one, because a
+	// ratio does not add up to a total.
+	const beside = $derived(
+		result.columns.find(
+			(c) => c.role === "denominator" || c.role === "total_share",
+		) ?? null,
+	);
 	// The column naming the game that holds each row's value, on the measures
 	// that have one.
 	const gameIdKey = $derived(
@@ -107,6 +115,9 @@
 					{/each}
 					{#if measure}
 						<th scope="col" class="{HEAD} text-right">{measure.label}</th>
+					{/if}
+					{#if beside}
+						<th scope="col" class="{HEAD} text-right">{beside.label}</th>
 					{/if}
 				</tr>
 			</thead>
@@ -174,7 +185,9 @@
 							{@const gameId =
 								gameIdKey === null ? null : asString(row[gameIdKey])}
 							<td
-								class="{CELL} rounded-r-lg bg-surface font-bold text-gray-200"
+								class="{CELL} bg-surface font-bold text-gray-200 {beside
+									? ''
+									: 'rounded-r-lg'}"
 							>
 								{#if gameId !== null}
 									<a
@@ -186,6 +199,11 @@
 								{:else}
 									{formatMeasure(row[measure.key])}
 								{/if}
+							</td>
+						{/if}
+						{#if beside}
+							<td class="{CELL} rounded-r-lg bg-surface text-tan">
+								{formatMeasure(row[beside.key])}
 							</td>
 						{/if}
 					</tr>

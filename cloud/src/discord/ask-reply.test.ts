@@ -577,6 +577,8 @@ describe("message text", () => {
 			source: "player_summaries",
 			dimensions: ["nation"],
 			measure: "seats",
+			share: [],
+			ofTotal: false,
 			filters: [{ key: "player", op: "in", values: ["a (b)?", "c"] }],
 			sort: "measure_asc",
 			limit: 5,
