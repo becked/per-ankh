@@ -576,7 +576,7 @@ export function askOutcomeFields(outcome: AskOutcome): Record<string, unknown> {
 
 // The log fields that say why a question was unsupported and what was suggested
 // in its place, for a fresh or a cached answer. The reason can carry a name
-// the question typed, so it goes only where the question's text goes.
+// the question typed, as the logged question can.
 export function unsupportedFields(
 	answer: Extract<CachedAnswer, { kind: "unsupported" }>,
 ): Record<string, unknown> {

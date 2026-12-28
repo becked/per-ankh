@@ -92,7 +92,7 @@ export interface DiscordInteractionsEnv extends QueryAskEnv {
 	DISCORD_PUBLIC_KEY?: string;
 	// The application id, which the reply's webhook URL carries.
 	DISCORD_CLIENT_ID: string;
-	// The one server whose commands are answered.
+	// The one server the bot answers in.
 	DISCORD_GUILD_ID?: string;
 	// The environment's site, which the replies link to.
 	FRONTEND_ORIGIN: string;
@@ -120,11 +120,12 @@ function discordAsksPerHour(env: DiscordInteractionsEnv): number {
 
 // The largest body the route reads. The signature covers the body, so the
 // body is read before the caller is known to be Discord, and this bounds what
-// any other caller can make the Worker buffer. An interaction that carries one
-// text option is a small JSON object.
+// any other caller can make the Worker buffer. A command carries one text option.
+// A click carries the message its button is on, whose text Discord caps at 4,000
+// characters.
 const MAX_BODY_BYTES = 64 * 1024;
 
-// How long the answer may take to build before the question is refused: the
+// How long the answer may take to build before a refusal replaces it: the
 // model call, the query and the chart together. It is the waitUntil limit
 // (WAIT_UNTIL_LIMIT_MS, src/lib/momentum-summary/limits.ts) less the time
 // kept for the edit after it. Work that reaches that limit is cancelled
@@ -141,6 +142,9 @@ const EDIT_DEADLINE_MS = 7_000;
 // deferred message after it has our response, and a cached answer can be ready
 // before that.
 const EDIT_RETRY_WAITS_MS = [250, 500, 1_000, 1_500];
+
+// What the channel sees when a clicked suggestion's answer is late or fails.
+const SHOW_UNAVAILABLE_MESSAGE = "This suggestion can't be shown right now";
 
 // Discord's InteractionType and InteractionCallbackType.
 const PING = 1;
@@ -180,7 +184,7 @@ async function spendHourlyLimit(
 	) {
 		return ephemeralRefusal(
 			"RATE_LIMIT_DISCORD_ASK",
-			`You've had ${perHour} answers here in the last hour — try again later`,
+			`You've used the bot ${perHour} times in the last hour — try again later`,
 		);
 	}
 	env.EVENTS_DB.prepare(
@@ -323,7 +327,7 @@ export async function handleDiscordInteraction(
 		setLogField("ask_suggestion_shown", canonical);
 		const { selection } = parsedSelection;
 		ctx.waitUntil(
-			sendReply(env, token, () =>
+			sendReply(env, token, SHOW_UNAVAILABLE_MESSAGE, () =>
 				buildSelectionReply(env, null, { selection, canonical }),
 			),
 		);
@@ -354,7 +358,7 @@ export async function handleDiscordInteraction(
 	// access line is written.
 	setLogField("ask_question", question.output.question);
 	ctx.waitUntil(
-		sendReply(env, token, () =>
+		sendReply(env, token, ASK_UNAVAILABLE.message, () =>
 			buildReply(env, question.output.question, asker, gate),
 		),
 	);
@@ -364,12 +368,13 @@ export async function handleDiscordInteraction(
 
 // Everything after the deferred response. The reply is built under a
 // deadline and then sent, and a reply that is late or fails to build or send
-// is replaced by the "unavailable" refusal. So the deferred message is edited
+// is replaced by `failureMessage`. So the deferred message is edited
 // unless Discord refuses both edits, or an edit is still pending at the
 // waitUntil limit.
 async function sendReply(
 	env: DiscordInteractionsEnv,
 	token: string,
+	failureMessage: string,
 	build: () => Promise<AnswerReply>,
 ): Promise<void> {
 	try {
@@ -380,7 +385,7 @@ async function sendReply(
 		await editOriginal(
 			env,
 			token,
-			textMessage(ASK_UNAVAILABLE.message, "public"),
+			textMessage(failureMessage, "public"),
 			null,
 		).catch((err: unknown) => {
 			logError("discord_ask_refusal_failed", err);

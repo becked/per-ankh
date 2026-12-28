@@ -621,6 +621,49 @@ describe("a suggestion's Show button", () => {
 		expect(await askEvents(alice.userId)).toBe(1);
 	});
 
+	it("works while the off switch is set, and logs the suggestion", async () => {
+		const message = await suggest();
+		await env.SESSIONS_KV.put(ASK_DISABLED_KEY, "1");
+		const log = vi.spyOn(console, "log").mockImplementation(() => {});
+		try {
+			expectDeferred(await click(message, alice.discordId));
+			await waitForEdits(2);
+			expect(
+				loggedLines(log).filter((l) => l.ask_suggestion_shown !== undefined),
+			).toMatchObject([
+				{
+					ask_suggestion_shown:
+						"source=player_summaries&dim=nation&measure=seats",
+				},
+			]);
+		} finally {
+			log.mockRestore();
+		}
+		expect(imageUrls(edits[1])).toEqual(["attachment://chart.png"]);
+	});
+
+	it("refuses a suggestion whose selection no longer parses", async () => {
+		const message = await suggest();
+		const stale = JSON.parse(
+			JSON.stringify(message).replace("measure=seats", "measure=retired"),
+		) as Edit["message"];
+		expect(expectEphemeral(await click(stale, alice.discordId))).toContain(
+			"can't be shown",
+		);
+		expect(edits).toHaveLength(1);
+		expect(await askEvents(alice.userId)).toBe(1);
+	});
+
+	it("says the suggestion can't be shown when its answer fails to send", async () => {
+		const message = await suggest();
+		editStatuses = [400];
+		expectDeferred(await click(message, alice.discordId));
+		await waitForEdits(3);
+		expect(edits[2].message.content).toBe(
+			"This suggestion can't be shown right now",
+		);
+	});
+
 	it("counts against the hourly limit", async () => {
 		const message = await suggest();
 		await withVar("PER_USER_DISCORD_ASKS_PER_HOUR", "1", async () => {

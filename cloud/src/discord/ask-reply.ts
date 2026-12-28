@@ -1,12 +1,14 @@
-// What the Discord bot's /per-ankh ask command sends (issue #520): the messages
-// for an answer and for a refusal. Pure apart from the chart render, which the
-// caller passes in.
+// What the Discord bot sends for a /per-ankh ask command or a click on a
+// suggestion's Show button (issue #520): the messages for an answer and for a
+// refusal, and the reading of a clicked suggestion. Pure apart from the chart
+// render, which the caller passes in.
 //
-// An answer is one container of Discord's message components: the question as
-// asked, a chart of the top rows, the question as the model read it
+// An answer to a question is one container of Discord's message components: the
+// question as asked, a chart of the top rows, the question as the model read it
 // (describeDraft, the sentence the Explore input shows), and a link to the full
-// table on Explore. Labels and number
-// formats are the Explore table's own (src/lib/query/value-labels.ts).
+// table on Explore. A shown suggestion's answer is headed by its selection in
+// words instead. Labels and number formats are the Explore table's own
+// (src/lib/query/value-labels.ts).
 
 import {
 	escapeLineStart,

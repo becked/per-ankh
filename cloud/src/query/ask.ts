@@ -133,6 +133,11 @@ function uniqueKeys(entries: readonly { key: string }[]): string[] {
 // How many related selections an "unsupported" reply can carry.
 const MAX_SUGGESTIONS = 3;
 
+// Subjects no source records. The prompt and the tool both name them, because
+// the model ignored the rule against suggestions when only the prompt had it.
+const UNRECORDED_SUBJECTS =
+	"religions, trades, character deaths, battles or rebels";
+
 const SELECTION_PROPERTIES = {
 	source: {
 		type: "string",
@@ -193,8 +198,7 @@ export const ASK_TOOL = {
 				...SELECTION_PROPERTIES,
 				suggestions: {
 					type: "array",
-					description:
-						"Only for 'unsupported'. Related selections that can be answered, the closest first. Must be [] when the question is about something no source records, such as religions, trades, character deaths or battles.",
+					description: `Only for 'unsupported'. Related selections that can be answered, the closest first. Must be [] when the question is about something no source records, such as ${UNRECORDED_SUBJECTS}.`,
 					maxItems: MAX_SUGGESTIONS,
 					items: {
 						type: "object",
@@ -332,7 +336,7 @@ export const ASK_SYSTEM_PROMPT = [
 	"- Measures aggregate rows and know nothing of their order within a game, so a question about what came first, last or next in each game (the first tech each player researched) cannot be expressed. A turn filter is not a substitute.",
 	`- If no selection expresses the whole question, call the tool with kind "unsupported" and a reason. Never answer a wider or different question instead. A wider answer looks like the right answer and is worse than no answer.`,
 	"- The reason is one short sentence, at most 20 words, that a player reads. Say what can't be answered in the question's own words, and stop there: don't explain how the data works. Never mention selections, sources, measures, dimensions, filters, rows, counts or keys. Call a player by name, never he or she.",
-	`- With kind "unsupported", also give up to ${MAX_SUGGESTIONS} \`suggestions\`: selections that answer a related question, the closest first. The player chooses whether to open one. Keep the names, laws, units and other things the question mentions. A suggestion has to be about the same subject as the question: for a question about religions, techs are a different subject. Every rule above for a selection applies to a suggestion. Give no suggestions when no selection is about that subject. Explore has no record of religions, trades, character deaths, battles or rebels, so a question about one of them gets no suggestions.`,
+	`- With kind "unsupported", also give up to ${MAX_SUGGESTIONS} \`suggestions\`: selections that answer a related question, the closest first. The player chooses whether to open one. Keep the names, laws, units and other things the question mentions. A suggestion has to be about the same subject as the question: for a question about religions, techs are a different subject. Every rule above for a selection applies to a suggestion. Give no suggestions when no selection is about that subject. Explore has no record of ${UNRECORDED_SUBJECTS}, so a question about one of them gets no suggestions.`,
 	"",
 	"## Sources",
 	"",
