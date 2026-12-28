@@ -57,7 +57,7 @@
 	<!-- Stacked, as tall as the page's MAX_SITTINGS rows however many there are,
 	     so the page below doesn't move when a sitting starts or ends. -->
 	<ul
-		class="mt-2 grid min-h-[11.125rem] content-start gap-2 {sideBySide
+		class="mt-2 grid min-h-[14.875rem] content-start gap-2 {sideBySide
 			? 'lg:min-h-0 lg:auto-cols-fr lg:grid-flow-col'
 			: ''}"
 	>
@@ -73,46 +73,44 @@
 					)}"
 					class="block rounded-lg transition duration-150 hover:shadow-lg"
 				>
-					<PanelInset overArt class="flex items-center justify-between gap-3">
-						<div class="min-w-0">
-							<p class="flex items-center gap-x-1.5 {HOME_ROW_TITLE}">
-								<MatchupNames match={sitting.match} {slots} />
-							</p>
-							<p class="flex flex-wrap items-center gap-x-1 {HOME_ROW_SUB}">
-								{#if where}
-									<span>{where} ·</span>
-								{/if}
-								{#if casters.length > 0}
-									<span>cast by</span>
-									{#each casters as caster, i (i)}
-										<span class="flex min-w-0 items-center gap-1">
-											<PlayerAvatar avatarUrl={caster.avatar_url} size={12} />
-											<span class="truncate"
-												>{caster.display_name ?? caster.name}{i <
-												casters.length - 1
-													? ","
-													: ""}</span
-											>
-										</span>
-									{/each}
-								{:else}
-									<span>needs a caster</span>
-								{/if}
-							</p>
-						</div>
-						{#if live}
-							<span class="shrink-0 {PILL_CLASS} bg-orange/15 text-orange"
-								>Live</span
-							>
-						{:else}
-							<span class="shrink-0 text-right text-xs text-tan">
+					<PanelInset overArt>
+						<p class="flex items-center gap-x-1.5 {HOME_ROW_TITLE}">
+							<MatchupNames match={sitting.match} {slots} />
+						</p>
+						<!-- One height for the time and the taller pill, so a row doesn't
+						     grow when its sitting goes live. -->
+						<p class="flex h-5 items-center text-xs text-tan">
+							{#if live}
+								<span class="{PILL_CLASS} bg-orange/15 text-orange">Live</span>
+							{:else}
 								{formatScheduledInZone(
 									sitting.part.scheduled_at,
 									clockZone(),
 									clockFaceIs12Hour(),
 								)}
-							</span>
-						{/if}
+							{/if}
+						</p>
+						<p class="flex flex-wrap items-center gap-x-1 {HOME_ROW_SUB}">
+							{#if where}
+								<span>{where} ·</span>
+							{/if}
+							{#if casters.length > 0}
+								<span>cast by</span>
+								{#each casters as caster, i (i)}
+									<span class="flex min-w-0 items-center gap-1">
+										<PlayerAvatar avatarUrl={caster.avatar_url} size={12} />
+										<span class="truncate"
+											>{caster.display_name ?? caster.name}{i <
+											casters.length - 1
+												? ","
+												: ""}</span
+										>
+									</span>
+								{/each}
+							{:else}
+								<span>needs a caster</span>
+							{/if}
+						</p>
 					</PanelInset>
 				</a>
 			</li>
