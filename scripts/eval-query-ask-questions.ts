@@ -326,6 +326,15 @@ export const QUESTIONS: EvalQuestion[] = [
 		},
 	},
 	{
+		id: "mercenary-offers-before-turn-30",
+		question: "How many mercenary offers were made before turn 30?",
+		expected: {
+			selections: [
+				"source=mercenary_events&measure=mercenary_offers&f=mercenary_turn:lte:29",
+			],
+		},
+	},
+	{
 		id: "turn-style-first-move",
 		question: "Does turn style change the first-move advantage?",
 		expected: {
@@ -471,6 +480,13 @@ export const QUESTIONS: EvalQuestion[] = [
 		// The Simultaneous Turns setting, which is not a turn style.
 		id: "simultaneous-opening",
 		question: "Does a simultaneous opening reduce the first-move advantage?",
+		expected: { unsupported: true },
+	},
+	{
+		// Two techs for one player. A filter listing both keeps players who
+		// researched either.
+		id: "two-laws-unlocked",
+		question: "List of games where Autarky and Coin Debasement were unlocked",
 		expected: { unsupported: true },
 	},
 	{

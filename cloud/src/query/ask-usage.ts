@@ -36,7 +36,7 @@ export interface QuestionSourceRow {
 }
 
 // What one call is charged when its usage is unknown: before it runs, after it
-// threw, or when its reply reported no input tokens. A first call reads ~13,600
+// threw, or when its reply reported no input tokens. A first call reads ~14,000
 // input tokens (the derivation in cloud/wrangler.toml). A retry reads that
 // again plus the first reply, capped at ASK_MAX_OUTPUT_TOKENS, and the refusal.
 // 18,000 covers the retry and leaves room for the prompt to grow. Every input
