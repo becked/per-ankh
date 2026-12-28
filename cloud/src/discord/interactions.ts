@@ -1,6 +1,6 @@
 // POST /v1/discord/interactions — the Discord application's Interactions
-// Endpoint (issue #520). Discord posts each slash command here; the bot never
-// connects to the Gateway.
+// Endpoint (issue #520). Discord posts each slash command and button click here;
+// the bot never connects to the Gateway.
 //
 // The /per-ankh ask command answers a stats question in the channel with the
 // result Explore gives for it on /stats/explore. The question is charged to the
@@ -20,6 +20,12 @@
 //   6. Behind ctx.waitUntil: the metered model call on a cache miss, the
 //      query and the chart, bounded together by ASK_ANSWER_DEADLINE_MS, then
 //      the edit of the deferred message.
+//
+// The refusal of an unsupported question has a Show button beside each
+// suggestion. A click takes steps 1 to 3 and the hourly limit, for the account
+// of whoever clicked, then posts the suggestion's answer as a new message by
+// steps 5 and 6. It makes no model call, so the ask limits, the AI budgets and
+// the off switch do not apply to it.
 //
 // A refusal before step 5 is a reply only the asker sees. The deferred
 // message is public, so everything after it is too, the answer and any refusal.
@@ -53,6 +59,7 @@ import {
 	type AskGate,
 	type QueryAskEnv,
 } from "../query/handlers";
+import { parseSelection, type QuerySelection } from "../query/select";
 import { ceilingFrom } from "../read-budget";
 import { InteractionSchema } from "../schemas/discord";
 import { AskQuestionSchema } from "../schemas/query";
@@ -62,6 +69,7 @@ import {
 	buildAnswerReply,
 	CHART_FILENAME,
 	escapeMarkdown,
+	suggestedSelection,
 	textMessage,
 	unsupportedMessage,
 	type AnswerReply,
@@ -92,8 +100,8 @@ export interface DiscordInteractionsEnv extends QueryAskEnv {
 	PER_USER_DISCORD_ASKS_PER_HOUR?: string;
 }
 
-// Per account, /per-ankh ask commands in the last hour, counted as
-// `discord_ask` events. On the site, a query run is limited per IP
+// Per account, /per-ankh ask commands and Show clicks in the last hour, counted
+// as `discord_ask` events. On the site, a query run is limited per IP
 // (AD_HOC_QUERY_PER_HOUR) and served from the edge cache. Here every request
 // comes from Discord's servers, and a cached ask answer skips the ask limits,
 // so without this nothing would limit how often one account runs a query, draws
@@ -120,7 +128,7 @@ const MAX_BODY_BYTES = 64 * 1024;
 // model call, the query and the chart together. It is the waitUntil limit
 // (WAIT_UNTIL_LIMIT_MS, src/lib/momentum-summary/limits.ts) less the time
 // kept for the edit after it. Work that reaches that limit is cancelled
-// without running answerAsk's catch, which would leave the channel on the
+// without running sendReply's catch, which would leave the channel on the
 // loading state.
 const ASK_ANSWER_DEADLINE_MS = 15_000;
 
@@ -137,6 +145,7 @@ const EDIT_RETRY_WAITS_MS = [250, 500, 1_000, 1_500];
 // Discord's InteractionType and InteractionCallbackType.
 const PING = 1;
 const APPLICATION_COMMAND = 2;
+const MESSAGE_COMPONENT = 3;
 const PONG = 1;
 const CHANNEL_MESSAGE = 4;
 const DEFERRED_CHANNEL_MESSAGE = 5;
@@ -154,6 +163,38 @@ function ephemeralRefusal(code: string, content: string): Response {
 		200,
 		NO_CORS,
 	);
+}
+
+// Spend one of the account's hourly answers (PER_USER_DISCORD_ASKS_PER_HOUR).
+// Returns the refusal when none is left.
+async function spendHourlyLimit(
+	env: DiscordInteractionsEnv,
+	userId: string,
+): Promise<Response | null> {
+	// Counted before any other work and recorded fire-and-forget, in the order
+	// the per-account read budgets keep (spendAccountBudget, games-browse.ts).
+	const perHour = discordAsksPerHour(env);
+	if (
+		(await countEventsSince(env.EVENTS_DB, "discord_ask", "user_id", userId)) >=
+		perHour
+	) {
+		return ephemeralRefusal(
+			"RATE_LIMIT_DISCORD_ASK",
+			`You've had ${perHour} answers here in the last hour — try again later`,
+		);
+	}
+	env.EVENTS_DB.prepare(
+		`INSERT INTO events (event_type, user_id) VALUES ('discord_ask', ?)`,
+	)
+		.bind(userId)
+		.run()
+		.catch((e: unknown) => {
+			logError("audit_event_log_failed", e, {
+				event_type: "discord_ask",
+				user_id: userId,
+			});
+		});
+	return null;
 }
 
 export async function handleDiscordInteraction(
@@ -210,11 +251,12 @@ export async function handleDiscordInteraction(
 	}
 	const discordUserId = interaction.member?.user.id;
 	if (
-		interaction.type !== APPLICATION_COMMAND ||
+		(interaction.type !== APPLICATION_COMMAND &&
+			interaction.type !== MESSAGE_COMPONENT) ||
 		!interaction.data ||
 		!interaction.token ||
-		// A guild command always carries the member. Without one there is nobody
-		// to charge.
+		// A guild interaction always carries the member. Without one there is
+		// nobody to charge.
 		!discordUserId
 	) {
 		return errorResponse(
@@ -226,17 +268,21 @@ export async function handleDiscordInteraction(
 	}
 	const { data, token } = interaction;
 
-	// The command is registered on one server. An interaction from anywhere
-	// else is refused, and so is every interaction when no server is set.
+	// The bot serves one server. An interaction from anywhere else is refused,
+	// and so is every interaction when no server is set.
 	if (!env.DISCORD_GUILD_ID || interaction.guild_id !== env.DISCORD_GUILD_ID) {
 		return ephemeralRefusal(
 			"WRONG_GUILD",
 			"This command is not available in this server.",
 		);
 	}
+	const isClick = interaction.type === MESSAGE_COMPONENT;
 	// Discord sends the one invoked subcommand as the first option.
 	const subcommand = data.options?.[0];
-	if (data.name !== COMMAND_NAME || subcommand?.name !== ASK_SUBCOMMAND_NAME) {
+	if (
+		!isClick &&
+		(data.name !== COMMAND_NAME || subcommand?.name !== ASK_SUBCOMMAND_NAME)
+	) {
 		return ephemeralRefusal("UNKNOWN_COMMAND", "Unknown command.");
 	}
 
@@ -254,39 +300,48 @@ export async function handleDiscordInteraction(
 	const userId = account.user_id;
 	setUserId(userId);
 
+	if (isClick) {
+		// The click carries the bot's own message. The selection still gets the
+		// parse a hand-built URL gets, because a deploy since the message was
+		// sent can have changed the catalog.
+		const canonical = suggestedSelection(
+			interaction.message,
+			data.custom_id ?? "",
+		);
+		const parsedSelection =
+			canonical === null
+				? null
+				: parseSelection(new URLSearchParams(canonical));
+		if (canonical === null || !parsedSelection?.ok) {
+			return ephemeralRefusal(
+				"INVALID_SUGGESTION",
+				"This suggestion can't be shown. Ask the question again.",
+			);
+		}
+		const limited = await spendHourlyLimit(env, userId);
+		if (limited) return limited;
+		setLogField("ask_suggestion_shown", canonical);
+		const { selection } = parsedSelection;
+		ctx.waitUntil(
+			sendReply(env, token, () =>
+				buildSelectionReply(env, null, { selection, canonical }),
+			),
+		);
+		return jsonResponse({ type: DEFERRED_CHANNEL_MESSAGE }, 200, NO_CORS);
+	}
+
 	// Discord enforces the option's max_length, and the site's own schema
 	// checks it again here.
 	const question = v.safeParse(AskQuestionSchema, {
-		question: subcommand.options?.find((o) => o.name === ASK_QUESTION_OPTION)
+		question: subcommand?.options?.find((o) => o.name === ASK_QUESTION_OPTION)
 			?.value,
 	});
 	if (!question.success) {
 		return ephemeralRefusal("INVALID_BODY", question.issues[0].message);
 	}
 
-	// Counted before any other work and recorded fire-and-forget, in the order
-	// the per-account read budgets keep (spendAccountBudget, games-browse.ts).
-	const perHour = discordAsksPerHour(env);
-	if (
-		(await countEventsSince(env.EVENTS_DB, "discord_ask", "user_id", userId)) >=
-		perHour
-	) {
-		return ephemeralRefusal(
-			"RATE_LIMIT_DISCORD_ASK",
-			`You've asked ${perHour} questions here in the last hour — try again later`,
-		);
-	}
-	env.EVENTS_DB.prepare(
-		`INSERT INTO events (event_type, user_id) VALUES ('discord_ask', ?)`,
-	)
-		.bind(userId)
-		.run()
-		.catch((e: unknown) => {
-			logError("audit_event_log_failed", e, {
-				event_type: "discord_ask",
-				user_id: userId,
-			});
-		});
+	const limited = await spendHourlyLimit(env, userId);
+	if (limited) return limited;
 
 	const asker: Asker = { userId, ip: null, source: "discord" };
 	const gate = await checkAsk(env, question.output.question, asker);
@@ -298,7 +353,11 @@ export async function handleDiscordInteraction(
 	// translateAsk describes. Set here because the model call runs after the
 	// access line is written.
 	setLogField("ask_question", question.output.question);
-	ctx.waitUntil(answerAsk(env, token, question.output.question, asker, gate));
+	ctx.waitUntil(
+		sendReply(env, token, () =>
+			buildReply(env, question.output.question, asker, gate),
+		),
+	);
 	// No ephemeral flag: the channel sees a loading state, then the answer.
 	return jsonResponse({ type: DEFERRED_CHANNEL_MESSAGE }, 200, NO_CORS);
 }
@@ -308,18 +367,13 @@ export async function handleDiscordInteraction(
 // is replaced by the "unavailable" refusal. So the deferred message is edited
 // unless Discord refuses both edits, or an edit is still pending at the
 // waitUntil limit.
-async function answerAsk(
+async function sendReply(
 	env: DiscordInteractionsEnv,
 	token: string,
-	question: string,
-	asker: Asker,
-	gate: Exclude<AskGate, { kind: "refused" }>,
+	build: () => Promise<AnswerReply>,
 ): Promise<void> {
 	try {
-		const reply = await withDeadline(
-			buildReply(env, question, asker, gate),
-			ASK_ANSWER_DEADLINE_MS,
-		);
+		const reply = await withDeadline(build(), ASK_ANSWER_DEADLINE_MS);
 		await editOriginal(env, token, reply.message, reply.chart);
 	} catch (e) {
 		logError("discord_ask_failed", e);
@@ -334,6 +388,39 @@ async function answerAsk(
 	}
 }
 
+// A refusal the channel sees. The code goes on an event line, because the
+// access line can be written before this runs.
+function publicRefusal(code: string, content: string): AnswerReply {
+	logEvent("info", "discord_ask_refused", { ask_refusal: code });
+	return { message: textMessage(content, "public"), chart: null };
+}
+
+// The answer to a checked selection: the query and the chart. `question` is
+// null for a shown suggestion.
+async function buildSelectionReply(
+	env: DiscordInteractionsEnv,
+	question: string | null,
+	answer: { selection: QuerySelection; canonical: string },
+): Promise<AnswerReply> {
+	const run = await runQuery(
+		env.SHARE_DB,
+		new URLSearchParams(answer.canonical),
+	);
+	if (!run.ok) return publicRefusal(run.code, escapeMarkdown(run.message));
+
+	const rosters = await loadSelectionRosters(env.SHARE_DB, [answer.selection]);
+	return buildAnswerReply(
+		{
+			question,
+			described: describeDraft(answer.selection, serializeCatalog(rosters)),
+			rows: answerRows(run.answer, run.source),
+			selection: run.answer.selection,
+			origin: env.FRONTEND_ORIGIN,
+		},
+		renderCardPng,
+	);
+}
+
 // The public edit of the deferred message: the answer, or a refusal as text.
 // The model call on a cache miss, then the query and the chart.
 async function buildReply(
@@ -342,19 +429,13 @@ async function buildReply(
 	asker: Asker,
 	gate: Exclude<AskGate, { kind: "refused" }>,
 ): Promise<AnswerReply> {
-	// The code goes on an event line, because the access line can be
-	// written before this runs.
-	const refusal = (code: string, content: string): AnswerReply => {
-		logEvent("info", "discord_ask_refused", { ask_refusal: code });
-		return { message: textMessage(content, "public"), chart: null };
-	};
 	let answer: CachedAnswer;
 	if (gate.kind === "cached") {
 		answer = gate.answer;
 	} else {
 		const translated = await translateAsk(env, question, asker, gate);
 		if (!translated.ok) {
-			return refusal(translated.refusal.code, translated.refusal.message);
+			return publicRefusal(translated.refusal.code, translated.refusal.message);
 		}
 		const { outcome } = translated;
 		// On an event line, because the access line was written before the
@@ -369,7 +450,7 @@ async function buildReply(
 		});
 		if (outcome.kind === "failed") {
 			// The message can quote the typed name and name accounts.
-			return refusal(
+			return publicRefusal(
 				"ASK_UNMATCHED",
 				`${ASK_UNMATCHED_LEAD} ${escapeMarkdown(outcome.message)}`,
 			);
@@ -398,23 +479,7 @@ async function buildReply(
 		};
 	}
 
-	const run = await runQuery(
-		env.SHARE_DB,
-		new URLSearchParams(answer.canonical),
-	);
-	if (!run.ok) return refusal(run.code, escapeMarkdown(run.message));
-
-	const rosters = await loadSelectionRosters(env.SHARE_DB, [answer.selection]);
-	return buildAnswerReply(
-		{
-			question,
-			described: describeDraft(answer.selection, serializeCatalog(rosters)),
-			rows: answerRows(run.answer, run.source),
-			selection: run.answer.selection,
-			origin: env.FRONTEND_ORIGIN,
-		},
-		renderCardPng,
-	);
+	return buildSelectionReply(env, question, answer);
 }
 
 // Edit the deferred message through the interaction's webhook, which needs no
