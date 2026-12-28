@@ -1160,6 +1160,64 @@ describe("what a player did in the match", () => {
 	});
 });
 
+describe("a list of games", () => {
+	const RANGE = "&f=total_turns:gte:630&f=total_turns:lte:640";
+	const LIST = `source=games&dim=game&measure=matches${RANGE}`;
+
+	it("is one row per match, newest save first, and says when it is cut off", async () => {
+		const upload = async (
+			user: TestUser,
+			uploaderIndex: 0 | 1,
+			xmlGameId: string,
+			totalTurns: number,
+			saveDate: string,
+		): Promise<string> => {
+			const res = await postMultipart({
+				path: "/v1/games",
+				form: await buildUploadFormData({
+					winnerIndex: 0,
+					uploaderIndex,
+					saveDate,
+					match: { xmlGameId, totalTurns },
+				}),
+				as: user,
+			});
+			expect(res.status).toBe(201);
+			return (await res.json<{ game_id: string }>()).game_id;
+		};
+		const older = await upload(alice, 0, "MATCH-GAMES-1", 631, "2025-03-01");
+		// Uploaded by both players. The row is the upload that saw more turns.
+		await upload(alice, 0, "MATCH-GAMES-2", 632, "2025-09-02");
+		const newest = await upload(bob, 1, "MATCH-GAMES-2", 633, "2025-09-01");
+		const middle = await upload(alice, 0, "MATCH-GAMES-3", 634, "2025-06-01");
+		await env.SHARE_DB.prepare(
+			"UPDATE games SET display_name = 'Renamed' WHERE game_id = ?",
+		)
+			.bind(newest)
+			.run();
+
+		const list = async (extra = "") => {
+			const res = await ask(`${LIST}${extra}`);
+			expect(res.status).toBe(200);
+			return res.json<QueryBody & { truncated: boolean }>();
+		};
+		const whole = await list("&limit=3");
+		expect(whole.rows.map((r) => r.game_id)).toEqual([newest, middle, older]);
+		expect(whole.rows[0]).toMatchObject({
+			game: "Renamed",
+			game_display_name: "Renamed",
+			game_save_date: "2025-09-01",
+			game_total_turns: 633,
+			value: 1,
+		});
+		expect(whole.truncated).toBe(false);
+
+		const cut = await list("&limit=2");
+		expect(cut.rows.map((r) => r.game_id)).toEqual([newest, middle]);
+		expect(cut).toMatchObject({ row_count: 2, truncated: true });
+	});
+});
+
 describe("the corpus", () => {
 	it("is public games only", async () => {
 		await env.SHARE_DB.prepare("UPDATE games SET is_public = 0").run();

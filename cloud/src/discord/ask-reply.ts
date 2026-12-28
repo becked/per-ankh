@@ -20,9 +20,9 @@ import {
 	NOT_RECORDED_LABEL,
 } from "../../../src/lib/query/copy";
 import {
+	cellLabel,
 	formatMeasure,
 	rosterFor,
-	valueLabel,
 } from "../../../src/lib/query/value-labels";
 import { logError } from "../log";
 import type { QuerySource } from "../query/catalog";
@@ -242,12 +242,7 @@ export function answerRows(
 					? answer.measure.label
 					: dimensions
 							.map(({ column, vocab }) =>
-								valueLabel(
-									row[column.key],
-									column.type,
-									vocab,
-									NOT_RECORDED_LABEL,
-								),
+								cellLabel(row, column, vocab, NOT_RECORDED_LABEL),
 							)
 							.join(" · "),
 			value: formatMeasure(raw),

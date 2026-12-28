@@ -14,7 +14,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
   - Units: Mercenary events, Units produced.
   - Wonders: Wonders available, Wonders built.
 - **Measure:** the number to compute, such as Matches, Matches won, Average final points or Earliest turn researched.
-- **Groupings:** up to 3 ways to split the rows, such as Nation, Map size or Player.
+- **Groupings:** up to 3 ways to split the rows, such as Nation, Map size or Player. Grouping by Game gives a list of games, with one row per match.
 - **Filters:** up to 8 rows, each with up to 20 values. The operators are "is", "is not", "at least" and "at most". "Laws adopted", "Techs researched" and "Wonders built" also have "includes all of".
   - "Laws adopted", "Techs researched" and "Wonders built" filter players by what they did in the game. "Is" keeps a player who has any of the values, "is not" keeps one who has none of them, and "includes all of" keeps one who has every value. One player must have them all: two players of one game with one law each don't match.
   - When the app has a list of values, you search a picker. Nations, techs, laws, wonders, players and tournaments are some of these lists. A value with art shows its icon, such as a nation's crest or a player's avatar. Otherwise you type the value.
@@ -40,6 +40,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - A row count over 200 is lowered to 200 instead of being refused.
 - It builds one SQL statement. All the SQL text comes from the server's own list of allowed names. A `game_mode` value picks one of three subqueries from that list. Every other value from the user is passed as a bound `?`, so user input never becomes SQL.
 - Every query is a grouped total with a row limit. It can't return raw rows. For "Shortest game" and "Longest game", each row also carries the id of the one game that holds its record.
+- Grouping by Game reads only one upload per match, whatever the measure. Rows with the same number are ordered by save date, newest first.
 - Only public games are included, and challenge runs are left out.
 - A match uploaded by both players is counted once. Averages, sums and "Shortest game" read only one upload per match.
 - Grouping by Player leaves out seats that don't belong to any account.
@@ -51,6 +52,8 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - Each group gets one row, and the measure is the last column.
 - Values show their game names and icons. Player names link to the player's profile and show their avatar.
 - For "Shortest game" and "Longest game", the number links to the game that holds the record for that row. When several games tie, it links to the one with the latest save date.
+- A game links to its page. It shows the name its owner or the save gave it. A game nobody named shows its save date and number of turns.
+- When a list of games has more rows than the row count allows, a line under the table says that the list was cut off.
 - A value the save doesn't record appears as "Not recorded". That row is kept, not dropped.
 
 ### Limits

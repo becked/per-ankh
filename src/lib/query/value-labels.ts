@@ -8,12 +8,17 @@
 // Relative imports only, for the reason vocabulary-rosters.ts gives: the
 // Worker imports this module across the package boundary.
 
-import { formatEnum } from "../utils/formatting";
+import { formatEnum, savedGameName } from "../utils/formatting";
 import {
 	VOCABULARY_ROSTERS,
 	type VocabularyRoster,
 } from "./vocabulary-rosters";
-import type { CatalogRosterOption, ValueType } from "./types";
+import type {
+	CatalogRosterOption,
+	ResultColumn,
+	ResultRow,
+	ValueType,
+} from "./types";
 
 /** The rosters the Worker served with the catalog, as `QueryCatalog.rosters`. */
 export type ServedRosters = Readonly<
@@ -97,6 +102,37 @@ export function valueLabel(
 	return underscore === -1
 		? value
 		: formatEnum(value, value.slice(0, underscore + 1));
+}
+
+/**
+ * The name of the game a row stands for, from the key columns a `game` grouping
+ * carries. A game nobody named shows its save date and length.
+ */
+function gameLabel(row: ResultRow, key: string): string {
+	const text = (suffix: string): string | null => {
+		const value = row[`${key}_${suffix}`];
+		return value == null ? null : String(value);
+	};
+	const named = savedGameName({
+		display_name: text("display_name"),
+		game_name: text("name"),
+	});
+	if (named !== null) return named;
+	const date = text("save_date");
+	const turns = `${text("total_turns")} turns`;
+	return date === null ? turns : `${date}, ${turns}`;
+}
+
+/** What a dimension column's cell says in one row of an answer. */
+export function cellLabel(
+	row: ResultRow,
+	column: Pick<ResultColumn, "key" | "type">,
+	vocab: VocabularyRoster | null,
+	nullLabel: string,
+): string {
+	return column.type === "game"
+		? gameLabel(row, column.key)
+		: valueLabel(row[column.key], column.type, vocab, nullLabel);
 }
 
 /**

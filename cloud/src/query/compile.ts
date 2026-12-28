@@ -16,7 +16,8 @@
 //     distinct combination of at most three dimensions. An extremum can also
 //     name the one game that holds it (recordGameIdSql).
 //   * A row cap, bound rather than interpolated, so the result is bounded even
-//     when the grouping isn't.
+//     when the grouping isn't. The statement reads one row past the cap, which
+//     is how runQuery (handlers.ts) knows that the answer was cut off.
 //   * The corpus. `is_public = 1` is a visibility rule rather than a question,
 //     so it is not expressible and not overridable: a private game can never
 //     reach an answer. Challenge runs are out for the reason
@@ -39,6 +40,7 @@ import {
 	filterByKey,
 	measureByKey,
 	type CatalogMeasure,
+	type DimensionType,
 	type QuerySource,
 	type Reach,
 	type ValueType,
@@ -50,7 +52,7 @@ export interface ResultColumn {
 	key: string;
 	label: string;
 	role: "dimension" | "measure" | "key";
-	type: ValueType | "number";
+	type: DimensionType | "number";
 	// The SELECT alias. Positional (`d0`, `d0_k0`, `value`) rather than derived
 	// from the key, so no catalog key ever reaches the statement as an
 	// identifier.
@@ -287,6 +289,7 @@ export function compileQuery(
 	// The expressions an identity grouping keys on. Collected in the loop
 	// because the WHERE they constrain is built after it.
 	const identityGroupings: string[] = [];
+	let groupsByGame = false;
 
 	let needsPlayer = measure.reach === "player" || measure.unit === "seat";
 	let needsIdentity = false;
@@ -306,6 +309,7 @@ export function compileQuery(
 		if (!dim) throw new Error(`unknown dimension ${key}`);
 		noteReach(dim.reach);
 		if (dim.type === "identity") identityGroupings.push(dim.sql);
+		if (dim.type === "game") groupsByGame = true;
 
 		const alias = `d${i}`;
 		selectParts.push(`${dim.labelSql ?? dim.sql} AS ${alias}`);
@@ -326,7 +330,7 @@ export function compileQuery(
 				key: `${dim.key}_${k.suffix}`,
 				label: `${dim.label} ${k.suffix}`,
 				role: "key",
-				type: "text",
+				type: k.type ?? "text",
 				alias: keyAlias,
 			});
 		});
@@ -367,8 +371,9 @@ export function compileQuery(
 	// The aggregates that have to read each match from a single upload, such as
 	// an average or a sum, run over one upload per match. The criterion is
 	// needsOneUploadPerMatch above, which is also what the guard tests split
-	// on, so neither side is a second spelling of the rule.
-	if (needsOneUploadPerMatch(measure))
+	// on, so neither side is a second spelling of the rule. A grouping by game
+	// needs the same whatever the measure, or a match uploaded twice is two rows.
+	if (needsOneUploadPerMatch(measure) || groupsByGame)
 		whereParts.push(ONE_UPLOAD_PER_MATCH_SQL);
 
 	for (const filter of selection.filters) {
@@ -435,15 +440,22 @@ export function compileQuery(
 	// A tiebreak on the grouping, always: without one, two rows tied on the
 	// measure come back in whatever order the scan produced, and the row cap
 	// then decides which of them the reader sees.
+	//
+	// Most rows of a list of games tie, so there the newest save comes first.
+	const gameTiebreak = groupsByGame
+		? ["g.save_date DESC", "g.game_id ASC"]
+		: [];
+	const byDimension = dimAliases.map((a) => `${a} ASC`);
 	const orderBy =
 		selection.sort === "dimension_asc"
-			? dimAliases.map((a) => `${a} ASC`)
+			? [...byDimension, ...gameTiebreak]
 			: [
 					`value ${selection.sort === "measure_asc" ? "ASC" : "DESC"}`,
-					...dimAliases.map((a) => `${a} ASC`),
+					...gameTiebreak,
+					...byDimension,
 				];
 
-	binds.push(selection.limit);
+	binds.push(selection.limit + 1);
 
 	const sql = [
 		needsIdentity ? `WITH ${SEAT_OWNERS_CTE_SQL}` : "",

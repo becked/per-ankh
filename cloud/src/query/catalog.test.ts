@@ -140,6 +140,19 @@ describe("the serialized catalog", () => {
 		]);
 	});
 
+	it("offers the game grouping on every source, and no filter for it", () => {
+		for (const s of wire.sources) {
+			expect(
+				s.dimensions.find((d) => d.key === "game")?.key_columns,
+				s.key,
+			).toContain("game_id");
+			expect(
+				s.filters.map((f) => f.key),
+				s.key,
+			).not.toContain("game");
+		}
+	});
+
 	it("carries the rosters it was handed", () => {
 		// Both rosters are read from D1 by the handler and passed in, because a
 		// tournament's name and an account's display name are the filter values

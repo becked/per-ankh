@@ -46,8 +46,8 @@ describe("binding", () => {
 		);
 		expect(sql).not.toContain("NATION_ROME");
 		expect(sql).not.toContain("100");
-		// Values in selection order, then the row cap last.
-		expect(binds).toEqual(["NATION_ROME", "NATION_EGYPT", 100, 25]);
+		// Values in selection order, then one past the row cap.
+		expect(binds).toEqual(["NATION_ROME", "NATION_EGYPT", 100, 26]);
 	});
 
 	it("binds a number as a number", () => {
@@ -59,10 +59,10 @@ describe("binding", () => {
 		expect(binds[0]).toBe(50);
 	});
 
-	it("ends every statement with the row cap", () => {
+	it("ends every statement one row past the row cap", () => {
 		const { sql, binds } = compile("source=games&measure=matches&limit=7");
 		expect(sql.trimEnd().endsWith("LIMIT ?")).toBe(true);
-		expect(binds.at(-1)).toBe(7);
+		expect(binds.at(-1)).toBe(8);
 	});
 });
 
@@ -83,7 +83,7 @@ describe("the game mode filter", () => {
 		);
 		// Nothing bound but the row cap: the value picked a compiled-in
 		// fragment, so there is no literal of the caller's in the statement.
-		expect(binds).toEqual([50]);
+		expect(binds).toEqual([51]);
 		expect(flattened).not.toContain("duel");
 	});
 
@@ -147,7 +147,7 @@ describe("the tournament phase filter", () => {
 		);
 		expect(flattened).toContain("WHERE r.phase = ?");
 		expect(flattened).toContain("m.status = 'complete'");
-		expect(binds).toEqual(["championship", 50]);
+		expect(binds).toEqual(["championship", 51]);
 	});
 
 	it("composes with the tournament filter into one event's phase", () => {
@@ -158,7 +158,7 @@ describe("the tournament phase filter", () => {
 		);
 		expect(flat(sql)).toContain("r.tournament_id = ?");
 		expect(flat(sql)).toContain("r.phase = ?");
-		expect(binds).toEqual(["bbbbbbbbbbbbbbbbbbbbb", "championship", 50]);
+		expect(binds).toEqual(["bbbbbbbbbbbbbbbbbbbbb", "championship", 51]);
 	});
 });
 
@@ -599,7 +599,7 @@ describe("duel opponent", () => {
 		);
 		expect(flat(sql)).toContain("opp.user_id NOT IN (?)");
 		expect(flat(sql)).not.toContain("opp.user_id IS NOT NULL");
-		expect(binds).toEqual([ID, 50]);
+		expect(binds).toEqual([ID, 51]);
 	});
 
 	it("keeps the opponent filter out of the join order", () => {
@@ -661,6 +661,24 @@ describe("grouping and ordering", () => {
 		expect(sql).toContain("ORDER BY value DESC, d0 ASC");
 	});
 
+	it("orders a list of games by save date, then by id", () => {
+		const order = (qs: string) =>
+			flat(compile(qs).sql).split("ORDER BY ").at(-1);
+		expect(order("source=games&dim=winner_nation,game&measure=matches")).toBe(
+			"value DESC, g.save_date DESC, g.game_id ASC, d0 ASC, d1 ASC LIMIT ?",
+		);
+		expect(
+			order("source=games&dim=game&measure=matches&sort=dimension_asc"),
+		).toBe("d0 ASC, g.save_date DESC, g.game_id ASC LIMIT ?");
+	});
+
+	it("narrows a grouping by game to one upload per match, once", () => {
+		for (const measure of ["matches", "avg_turns"]) {
+			const sql = flat(compile(`source=games&dim=game&measure=${measure}`).sql);
+			expect(sql.split("ROW_NUMBER()"), measure).toHaveLength(2);
+		}
+	});
+
 	it("orders by the grouping when asked to", () => {
 		const sql = flat(
 			compile(
@@ -703,7 +721,7 @@ describe("the mercenary events source", () => {
 		const flattened = flat(sql);
 		expect(flattened).toContain("me.taken IN (?)");
 		expect(flattened).toContain("me.turn <= ?");
-		expect(binds).toEqual([1, 40, 50]);
+		expect(binds).toEqual([1, 40, 51]);
 	});
 });
 
@@ -724,7 +742,7 @@ describe("the issue's acceptance questions", () => {
 		expect(binds).toEqual([
 			"IMPROVEMENT_PYRAMIDS",
 			"bbbbbbbbbbbbbbbbbbbbb",
-			50,
+			51,
 		]);
 	});
 
@@ -740,7 +758,7 @@ describe("the issue's acceptance questions", () => {
 		// The count the issue names as inflated by the double upload. Deduped
 		// here because the measure's unit is a match.
 		expect(flattened).toContain("COUNT(DISTINCT g.xml_game_id)");
-		expect(binds).toEqual(["NATION_CARTHAGE", "TRAIT_SCHEMER_ARCHETYPE", 50]);
+		expect(binds).toEqual(["NATION_CARTHAGE", "TRAIT_SCHEMER_ARCHETYPE", 51]);
 	});
 
 	it("Q3 — who built the most ballistae in the tournament", () => {
@@ -760,6 +778,6 @@ describe("the issue's acceptance questions", () => {
 		// reports twice the ballistae either of them built.
 		expect(flattened).toContain("SUM(pup.count)");
 		expect(flattened).toContain("ROW_NUMBER() OVER (PARTITION BY xml_game_id");
-		expect(binds).toEqual(["UNIT_BALLISTA", "bbbbbbbbbbbbbbbbbbbbb", 50]);
+		expect(binds).toEqual(["UNIT_BALLISTA", "bbbbbbbbbbbbbbbbbbbbb", 51]);
 	});
 });
