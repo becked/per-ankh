@@ -10,7 +10,8 @@
 //     should say so. These are the questions where the model's easy failure is
 //     to answer a nearby, wider question, which reads like the right answer.
 //     `suggests` lists canonical selections one of which has to be among the
-//     reply's checked suggestions.
+//     reply's checked suggestions. An empty list means the reply must suggest
+//     nothing, because no source is about the question's subject.
 //   * `refused` — the question names something the rosters do not hold. Either
 //     refusal passes: every reply failing the checks, or the model replying
 //     "unsupported" once the retry has told it the name matched nothing. What
@@ -379,7 +380,12 @@ export const QUESTIONS: EvalQuestion[] = [
 	{
 		id: "religion-founded",
 		question: "Which religion gets founded first most often?",
-		expected: { unsupported: true },
+		expected: { unsupported: true, suggests: [] },
+	},
+	{
+		id: "religion-first-each-game",
+		question: "Which religion is founded first in each game?",
+		expected: { unsupported: true, suggests: [] },
 	},
 	{
 		id: "cities-lost-to-rebels",

@@ -194,7 +194,7 @@ export const ASK_TOOL = {
 				suggestions: {
 					type: "array",
 					description:
-						"Only for 'unsupported'. Related selections that can be answered, the closest first.",
+						"Only for 'unsupported'. Related selections that can be answered, the closest first. Must be [] when the question is about something no source records, such as religions, trades, character deaths or battles.",
 					maxItems: MAX_SUGGESTIONS,
 					items: {
 						type: "object",

@@ -99,7 +99,9 @@ function passes(expected: Expected, outcome: AskOutcome): boolean {
 		return (
 			outcome.kind === "unsupported" &&
 			(suggests === undefined ||
-				outcome.suggestions.some((s) => suggests.includes(s.canonical)))
+				(suggests.length === 0
+					? outcome.suggestions.length === 0
+					: outcome.suggestions.some((s) => suggests.includes(s.canonical))))
 		);
 	}
 	return outcome.kind !== "selection";
@@ -108,9 +110,9 @@ function passes(expected: Expected, outcome: AskOutcome): boolean {
 function expectedLabel(expected: Expected): string {
 	if ("selections" in expected) return expected.selections[0];
 	if ("unsupported" in expected) {
-		return expected.suggests
-			? `unsupported, suggesting ${expected.suggests[0]}`
-			: "unsupported";
+		const { suggests } = expected;
+		if (suggests === undefined) return "unsupported";
+		return `unsupported, suggesting ${suggests[0] ?? "nothing"}`;
 	}
 	return "refused";
 }
