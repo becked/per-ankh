@@ -138,13 +138,13 @@ describe("answerRows", () => {
 		expect(rows[0].label).toBe("No turn order");
 	});
 
-	it("names a game, and one nobody named by its date and length", () => {
+	it("names a game, and one nobody named by its nation and length", () => {
 		const game = (display: string | null, name: string | null) => ({
 			game: display ?? name,
 			game_id: "g".repeat(21),
 			game_display_name: display,
 			game_name: name,
-			game_save_date: "2026-05-01",
+			game_user_nation: "NATION_HITTITE",
 			game_total_turns: 88,
 			value: 1,
 		});
@@ -155,7 +155,7 @@ describe("answerRows", () => {
 					game("Game7", "Game12"),
 					game(null, "Rome falls"),
 					game(null, "Game12"),
-					{ ...game(null, null), game_save_date: null },
+					{ ...game(null, ""), game_user_nation: null },
 				],
 			),
 			players,
@@ -163,8 +163,8 @@ describe("answerRows", () => {
 		expect(rows.map((r) => r.label)).toEqual([
 			"Game7",
 			"Rome falls",
-			"2026-05-01, 88 turns",
-			"88 turns",
+			"Hatti - 88 turns",
+			"Turn 88",
 		]);
 	});
 

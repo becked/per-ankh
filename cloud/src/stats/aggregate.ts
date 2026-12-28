@@ -18,6 +18,7 @@ import { LAW_CLASSES, LAW_TO_CLASS } from "../generated/law-classes";
 import { WONDER_CULTURE_PREREQ, cultureRank } from "../generated/wonders";
 import {
 	COMPOSITION_GAME_IDS_SQL,
+	gameNationSql,
 	turnOrderPositionSql,
 	type GameComposition,
 } from "../games-scope";
@@ -1102,7 +1103,7 @@ interface SaveDateRow {
 // heatmap and nothing else. (The games-by-nation bar reads the self rows'
 // nationCount, not this; and the modal weekday this used to compute went with
 // favorite_day_of_week.) nation falls back to the first human player, the same
-// COALESCE handleGameList uses.
+// gameNationSql handleGameList uses.
 //
 // Called only on the uploader focal path: save_dates is a ChartBundle field,
 // not a ChartBundleCore one, so an all-humans corpus has nowhere to put the
@@ -1120,11 +1121,7 @@ async function loadSaveDates(
 			        g.game_name AS game_name,
 			        g.display_name AS display_name,
 			        g.total_turns AS total_turns,
-			        COALESCE(g.user_nation, (
-			            SELECT ps.nation FROM player_summaries ps
-			            WHERE ps.game_id = g.game_id AND ps.is_human = 1
-			            ORDER BY ps.player_index ASC LIMIT 1
-			        )) AS nation
+			        ${gameNationSql("g")} AS nation
 			 FROM games g
 			 WHERE g.save_date IS NOT NULL
 			   AND g.game_id IN (${placeholders(ids.length)})`,

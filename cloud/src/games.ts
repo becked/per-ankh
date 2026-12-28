@@ -45,6 +45,7 @@ import {
 	buildAdminGameFilterWhere,
 	buildUserScopeWhere,
 	gameListOrderSql,
+	gameNationSql,
 	loadUploaderSeat,
 	nationSearchSql,
 	noChallengeRunsSql,
@@ -3023,19 +3024,15 @@ export async function handleGameList(
 	// Sort. Default save_date DESC so the Games-tab month-grouped rendering
 	// produces contiguous month buckets (month dividers are only shown for
 	// date sorts). created_at is the deterministic tiebreak in every mode.
-	// COALESCE(user_nation, …): when the uploader didn't pick a nation
+	// gameNationSql: when the uploader didn't pick a nation
 	// (observer-mode uploads, older rows pre-dating user_nation capture),
 	// fall back to the first human player's nation so formatGameTitle
 	// produces the same "{Nation} - {N} turns" string as the game-detail
-	// header — see the matching COALESCE in handleGameDetail.
+	// header — handleGameDetail reads the same helper.
 	const orderBy = gameListOrderSql(sort);
 	const rows = await env.SHARE_DB.prepare(
 		`SELECT game_id, game_name, display_name, save_date, total_turns,
-		        COALESCE(user_nation, (
-		            SELECT ps.nation FROM player_summaries ps
-		            WHERE ps.game_id = games.game_id AND ps.is_human = 1
-		            ORDER BY ps.player_index ASC LIMIT 1
-		        )) AS user_nation,
+		        ${gameNationSql("games")} AS user_nation,
 		        ${uploaderPlayerIndexSql("games")} AS uploader_player_index,
 		        user_won, winner_nation, victory_type,
 		        map_size, map_class, is_public, collection_id, created_at,
@@ -3107,7 +3104,7 @@ export const PUBLIC_GAME_CARD_FROM_SQL = `FROM games g
 // written twice: a column added for one card surface has to reach the others,
 // since they all feed the same assembly.
 //
-// COALESCE(g.user_nation, …) supplies a usable nation for observer-mode
+// gameNationSql supplies a usable nation for observer-mode
 // uploads, so a card's player crest matches the game-detail header — see
 // listGames.
 //
@@ -3120,11 +3117,7 @@ export function publicGameCardSelectSql(
 ): string {
 	const extra = extraColumns.map((c) => `,\n\t\t        ${c}`).join("");
 	return `SELECT g.game_id, g.game_name, g.display_name,
-		        COALESCE(g.user_nation, (
-		            SELECT ps.nation FROM player_summaries ps
-		            WHERE ps.game_id = g.game_id AND ps.is_human = 1
-		            ORDER BY ps.player_index ASC LIMIT 1
-		        )) AS user_nation,
+		        ${gameNationSql("g")} AS user_nation,
 		        g.user_won,
 		        g.winner_nation, g.winner_name, g.victory_type,
 		        g.map_size, g.map_class, g.difficulty, g.total_turns,
@@ -3420,7 +3413,7 @@ export async function handleGameDetail(
 	// still throw — a failed count must 500 rather than fail the limiter open.
 	anonReadCount?.catch(() => {});
 
-	// COALESCE(g.user_nation, …): see listGames for the rationale — same
+	// gameNationSql: see listGames for the rationale — same
 	// fallback so the H1 title and sidebar agree on a save's nation when the
 	// uploader didn't pick one. The header also drops its client-side
 	// players-array fallback now that this query supplies a usable value.
@@ -3429,11 +3422,7 @@ export async function handleGameDetail(
 		        g.parser_version, g.updated_at,
 		        g.user_nation AS uploader_nation,
 		        ${uploaderPlayerIndexSql("g")} AS uploader_player_index,
-		        COALESCE(g.user_nation, (
-		            SELECT ps.nation FROM player_summaries ps
-		            WHERE ps.game_id = g.game_id AND ps.is_human = 1
-		            ORDER BY ps.player_index ASC LIMIT 1
-		        )) AS user_nation,
+		        ${gameNationSql("g")} AS user_nation,
 		        ${displayNameSql("u")} AS user_display_name,
 		        u.slug AS user_slug,
 		        u.discord_id AS user_discord_id,

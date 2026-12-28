@@ -34,6 +34,8 @@
 import {
 	COMPOSITION_GAME_IDS_SQL,
 	compositionGameIdsSql,
+	gameNationSql,
+	gameTitleSql,
 	noChallengeRunsSql,
 	REMOTE_XML_GAME_IDS_SQL,
 	TOURNAMENT_GAME_IDS_SQL,
@@ -343,7 +345,9 @@ export interface CatalogFilter {
 	sql?: string;
 	// The event table and column whose rows for the seat hold the values. The
 	// filter then tests the seat's whole list, and not one row of it.
-	seatEvents?: { table: string; column: string };
+	// `skipsUnrecorded` makes `not_in` leave out an upload with no rows at all in
+	// the table, for events that older builds of the game did not record.
+	seatEvents?: { table: string; column: string; skipsUnrecorded?: true };
 	vocabulary?: string;
 	ops: readonly FilterOp[];
 }
@@ -480,13 +484,14 @@ const GAME_DIMENSIONS: CatalogDimension[] = [
 		reach: "games",
 		type: "game",
 		sql: "g.game_id",
-		// What "By name" sorts on. The name a reader sees is gameLabel's.
-		labelSql: "COALESCE(g.display_name, g.game_name)",
+		// What "By name" sorts on. A reader sees the same title, which gameLabel
+		// builds from the key columns.
+		labelSql: gameTitleSql("g"),
 		keyColumns: [
 			{ suffix: "id", sql: "g.game_id" },
 			{ suffix: "display_name", sql: "g.display_name" },
 			{ suffix: "name", sql: "g.game_name" },
-			{ suffix: "save_date", sql: "g.save_date", type: "date" },
+			{ suffix: "user_nation", sql: gameNationSql("g") },
 			{ suffix: "total_turns", sql: "g.total_turns", type: "number" },
 		],
 		filterable: false,
@@ -881,7 +886,7 @@ const PLAYER_FILTERS: CatalogFilter[] = [
 		label: "Laws adopted",
 		reach: "player",
 		type: "enum",
-		seatEvents: { table: "law_events", column: "law" },
+		seatEvents: { table: "law_events", column: "law", skipsUnrecorded: true },
 		vocabulary: "law",
 		ops: SEAT_EVENT_OPS,
 	},

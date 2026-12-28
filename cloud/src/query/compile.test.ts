@@ -191,6 +191,19 @@ describe("the filters on what a player did in the match", () => {
 		expect(none).toContain(` AND NOT ${EV("wonder", "wonder_events", "?")}`);
 	});
 
+	it("leaves out an upload with no recorded laws under not_in, for laws only", () => {
+		const none = (filter: string) =>
+			flat(compile(`source=player_summaries&measure=wins&f=${filter}`).sql);
+		const recorded = (table: string) =>
+			`EXISTS (SELECT 1 FROM ${table} ev WHERE ev.game_id = ps.game_id) AND NOT`;
+		expect(none("adopted_law:not_in:LAW_SLAVERY")).toContain(
+			`${recorded("law_events")} ${EV("law", "law_events", "?")}`,
+		);
+		expect(none("researched_tech:not_in:TECH_STEEL")).not.toContain(
+			recorded("tech_events"),
+		);
+	});
+
 	it("joins the seat on a source that is not the seat table", () => {
 		expect(
 			flat(

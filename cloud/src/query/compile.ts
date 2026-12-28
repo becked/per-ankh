@@ -214,7 +214,7 @@ function compileFilter(
 	}
 
 	if (spec.seatEvents) {
-		const { table, column } = spec.seatEvents;
+		const { table, column, skipsUnrecorded } = spec.seatEvents;
 		const exists = (values: readonly string[]): string => {
 			for (const v of values) binds.push(bindValue(spec.type, v));
 			return `EXISTS (SELECT 1 FROM ${table} ev
@@ -225,7 +225,11 @@ function compileFilter(
 			case "in":
 				return exists(filter.values);
 			case "not_in":
-				return `NOT ${exists(filter.values)}`;
+				return (
+					(skipsUnrecorded
+						? `EXISTS (SELECT 1 FROM ${table} ev WHERE ev.game_id = ps.game_id) AND `
+						: "") + `NOT ${exists(filter.values)}`
+				);
 			case "all":
 				return filter.values.map((v) => exists([v])).join(" AND ");
 			case "gte":

@@ -44,7 +44,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - Only public games are included, and challenge runs are left out.
 - A match uploaded by both players is counted once. Averages, sums and "Shortest game" read only one upload per match.
 - Grouping by Player leaves out seats that don't belong to any account.
-- "Is not" also leaves out rows where the value is missing.
+- "Is not" also leaves out rows where the value is missing. On "Techs researched" and "Wonders built" it keeps a player with nothing recorded. On "Laws adopted" it does too, unless the save records no laws for anyone, because old builds of the game didn't record them.
 - Answers are cached at the edge for 60 seconds.
 
 ### Results
@@ -52,7 +52,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - Each group gets one row, and the measure is the last column.
 - Values show their game names and icons. Player names link to the player's profile and show their avatar.
 - For "Shortest game" and "Longest game", the number links to the game that holds the record for that row. When several games tie, it links to the one with the latest save date.
-- A game links to its page. It shows the name its owner or the save gave it. A game nobody named shows its save date and number of turns.
+- A game links to its page. It shows the name its owner or the save gave it. A game nobody named shows its nation and number of turns, such as "Hatti - 131 turns".
 - When a list of games has more rows than the row count allows, a line under the table says that the list was cut off.
 - A value the save doesn't record appears as "Not recorded". That row is kept, not dropped.
 

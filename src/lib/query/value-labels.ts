@@ -8,7 +8,7 @@
 // Relative imports only, for the reason vocabulary-rosters.ts gives: the
 // Worker imports this module across the package boundary.
 
-import { formatEnum, savedGameName } from "../utils/formatting";
+import { formatEnum, formatStoredGameTitle } from "../utils/formatting";
 import {
 	VOCABULARY_ROSTERS,
 	type VocabularyRoster,
@@ -105,22 +105,21 @@ export function valueLabel(
 }
 
 /**
- * The name of the game a row stands for, from the key columns a `game` grouping
- * carries. A game nobody named shows its save date and length.
+ * The title of the game a row stands for, from the key columns a `game`
+ * grouping carries.
  */
 function gameLabel(row: ResultRow, key: string): string {
 	const text = (suffix: string): string | null => {
 		const value = row[`${key}_${suffix}`];
 		return value == null ? null : String(value);
 	};
-	const named = savedGameName({
+	const turns = text("total_turns");
+	return formatStoredGameTitle({
 		display_name: text("display_name"),
 		game_name: text("name"),
+		user_nation: text("user_nation"),
+		total_turns: turns === null ? null : Number(turns),
 	});
-	if (named !== null) return named;
-	const date = text("save_date");
-	const turns = `${text("total_turns")} turns`;
-	return date === null ? turns : `${date}, ${turns}`;
 }
 
 /** What a dimension column's cell says in one row of an answer. */
