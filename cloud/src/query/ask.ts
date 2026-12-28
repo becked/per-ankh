@@ -131,7 +131,7 @@ function uniqueKeys(entries: readonly { key: string }[]): string[] {
 }
 
 // How many related selections an "unsupported" reply can carry.
-export const MAX_SUGGESTIONS = 3;
+const MAX_SUGGESTIONS = 3;
 
 const SELECTION_PROPERTIES = {
 	source: {

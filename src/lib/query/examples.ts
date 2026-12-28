@@ -3,7 +3,7 @@
 // parses every selection with the Worker's own parser
 // (cloud/src/query/examples.test.ts), so a catalog change can't break one.
 
-export interface ExampleQuestion {
+interface ExampleQuestion {
 	question: string;
 	// The canonical query string.
 	selection: string;

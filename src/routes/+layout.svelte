@@ -221,6 +221,7 @@
 						key={skeleton}
 						routeId={navigating.to?.route.id ?? null}
 						tab={navigating.to?.url.searchParams.get("tab") ?? null}
+						source={navigating.to?.url.searchParams.get("source") ?? null}
 					/>
 				</div>
 			{/if}

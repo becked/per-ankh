@@ -148,7 +148,8 @@
 
 <!-- StatsSkeleton (src/routes/stats/StatsSkeleton.svelte) draws these two
      insets while a navigation to /stats/explore is pending, and reserves the
-     height of the example list. Update it when either changes. -->
+     height of the example list. It leaves the examples out when the URL has a
+     source, as this does. Update it when either inset changes. -->
 <div class="flex flex-col gap-3">
 	<PanelInset>
 		<form class="flex flex-col gap-1.5" onsubmit={submit} aria-busy={asking}>
