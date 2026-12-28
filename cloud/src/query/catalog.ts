@@ -100,7 +100,7 @@ export const SEAT_OWNERS_CTE_SQL = `seat_owners AS (${SEAT_OWNERS_SQL})`;
 //
 // The unary `+` keeps SQLite from searching a source by seat number before it
 // has the match. Without it, a `player` filter can try each of the player's
-// seats against every duel.
+// seats against every match.
 export const IDENTITY_JOIN_SQL = `LEFT JOIN seat_owners own
 	   ON own.xml_game_id = g.xml_game_id AND own.player_index = +ps.player_index
 	 LEFT JOIN users ud ON ud.user_id = ${PLAYER_USER_ID_SQL}`;
