@@ -448,6 +448,15 @@ export const QUESTIONS: EvalQuestion[] = [
 			],
 		},
 	},
+	{
+		id: "hanging-gardens-games",
+		question: "Which games had the Hanging Gardens available?",
+		expected: {
+			selections: [
+				"source=game_wonder_pool&dim=game&measure=matches&f=pool_wonder:in:IMPROVEMENT_HANGING_GARDENS",
+			],
+		},
+	},
 
 	// ── Head-to-head (#463) ──
 	{
