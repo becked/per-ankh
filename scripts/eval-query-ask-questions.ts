@@ -351,6 +351,7 @@ export const QUESTIONS: EvalQuestion[] = [
 		expected: {
 			selections: [
 				"source=tech_events&measure=win_rate&f=tech:in:TECH_LATEEN_SAIL",
+				"source=player_summaries&measure=win_rate&f=researched_tech:all:TECH_LATEEN_SAIL",
 			],
 		},
 	},
@@ -361,6 +362,79 @@ export const QUESTIONS: EvalQuestion[] = [
 		expected: {
 			selections: [
 				"source=tech_events&dim=is_winner&measure=seats&f=tech:in:TECH_LATEEN_SAIL",
+				"source=player_summaries&dim=is_winner&measure=seats&f=researched_tech:all:TECH_LATEEN_SAIL",
+			],
+		},
+	},
+
+	// ── Several laws or techs for one player (#424) ──
+	{
+		id: "two-laws-adopted-win-rate",
+		question:
+			"What is the win rate of players who adopted both Autarky and Coin Debasement?",
+		expected: {
+			selections: [
+				"source=player_summaries&measure=win_rate&f=adopted_law:all:LAW_AUTARKY,LAW_COIN_DEBASEMENT",
+			],
+		},
+	},
+	{
+		id: "two-techs-researched-win-rate",
+		question:
+			"What is the win rate of players who researched both Lateen Sail and Fiscal Policy?",
+		expected: {
+			selections: [
+				"source=player_summaries&measure=win_rate&f=researched_tech:all:TECH_FISCAL_POLICY,TECH_LATEEN_SAIL",
+			],
+		},
+	},
+	{
+		id: "never-adopted-slavery",
+		question:
+			"Which nations won most often among players who never adopted Slavery?",
+		expected: {
+			selections: [
+				"source=player_summaries&dim=nation&measure=wins&f=adopted_law:not_in:LAW_SLAVERY",
+			],
+		},
+	},
+
+	// ── Lists of games (#425) ──
+	{
+		id: "games-won-after-lateen-sail",
+		question: "Which games did a player win after researching Lateen Sail?",
+		expected: {
+			selections: [
+				"source=tech_events&dim=game&measure=seats&f=is_winner:in:1&f=tech:in:TECH_LATEEN_SAIL",
+				"source=player_summaries&dim=game&measure=seats&f=is_winner:in:1&f=researched_tech:in:TECH_LATEEN_SAIL",
+			],
+		},
+	},
+	{
+		id: "games-two-laws-adopted",
+		question:
+			"List the games where a player adopted both Autarky and Coin Debasement.",
+		expected: {
+			selections: [
+				"source=player_summaries&dim=game&measure=seats&f=adopted_law:all:LAW_AUTARKY,LAW_COIN_DEBASEMENT",
+			],
+		},
+	},
+	{
+		id: "two-laws-unlocked",
+		question: "List of games where Autarky and Coin Debasement were unlocked",
+		expected: {
+			selections: [
+				"source=player_summaries&dim=game&measure=seats&f=researched_tech:all:TECH_FISCAL_POLICY,TECH_LATEEN_SAIL",
+			],
+		},
+	},
+	{
+		id: "rome-conquest-games",
+		question: "Which games did Rome win by conquest?",
+		expected: {
+			selections: [
+				"source=games&dim=game&measure=matches&f=victory_type:in:VICTORY_CONQUEST&f=winner_nation:in:NATION_ROME",
 			],
 		},
 	},
@@ -480,13 +554,6 @@ export const QUESTIONS: EvalQuestion[] = [
 		// The Simultaneous Turns setting, which is not a turn style.
 		id: "simultaneous-opening",
 		question: "Does a simultaneous opening reduce the first-move advantage?",
-		expected: { unsupported: true },
-	},
-	{
-		// Two techs for one player. A filter listing both keeps players who
-		// researched either.
-		id: "two-laws-unlocked",
-		question: "List of games where Autarky and Coin Debasement were unlocked",
 		expected: { unsupported: true },
 	},
 	{

@@ -202,6 +202,36 @@ export function gameListOrderSql(
 	return GAME_LIST_ORDER[offered ? sort : "date_desc"](opts.prefix ?? "");
 }
 
+// The nation a game is listed under: the uploader's, or the first human
+// player's when the uploader claimed no seat. `alias` is the games table's.
+export function gameNationSql(alias: string): string {
+	return `COALESCE(${alias}.user_nation, (
+		            SELECT ps.nation FROM player_summaries ps
+		            WHERE ps.game_id = ${alias}.game_id AND ps.is_human = 1
+		            ORDER BY ps.player_index ASC LIMIT 1
+		        ))`;
+}
+
+// The name nationName (src/lib/utils/formatting.ts) gives a nation column.
+function nationNameSql(column: string): string {
+	const named = Object.entries(NATION_NAMES)
+		.map(([token, name]) => `WHEN '${token}' THEN '${name}'`)
+		.join(" ");
+	return `CASE ${column} ${named} ELSE SUBSTR(${column}, 8, 1) || LOWER(SUBSTR(${column}, 9)) END`;
+}
+
+// The title formatStoredGameTitle (src/lib/utils/formatting.ts) gives a game,
+// for a query that sorts on it. NULL when the game has no name and its nation
+// or turn count is missing.
+export function gameTitleSql(alias: string): string {
+	const name = `${alias}.game_name`;
+	return `CASE
+		WHEN TRIM(${alias}.display_name) <> '' THEN ${alias}.display_name
+		WHEN ${name} <> '' AND NOT (${name} GLOB 'Game[0-9]*' AND SUBSTR(${name}, 5) NOT GLOB '*[^0-9]*') THEN ${name}
+		ELSE ${nationNameSql(gameNationSql(alias))} || ' - ' || ${alias}.total_turns || ' turns'
+	END`;
+}
+
 // The nation tokens whose display name contains `q`, case-insensitively,
 // among those whose name is not their token (generated/nation-names.ts).
 function nationsNamedLike(q: string): string[] {

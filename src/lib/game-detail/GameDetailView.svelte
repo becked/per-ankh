@@ -222,9 +222,9 @@
 
 	// ─── Derived display values ───────────────────────────────────────
 	// Source of truth is the games row's user_nation, which the cloud Worker
-	// fills in via COALESCE(g.user_nation, first-human-player.nation) — see
-	// cloud/src/games.ts listGames / getGame / public-recent. Falls through to
-	// the alphabetical-first-human heuristic when absent.
+	// fills in from the first human player when the uploader claimed no seat
+	// (gameNationSql, cloud/src/games-scope.ts). Falls through to the
+	// alphabetical-first-human heuristic when absent.
 	const humanNation = $derived(
 		game.user_nation ??
 			gameDetails.players.find((p) => p.is_human)?.nation ??

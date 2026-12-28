@@ -372,9 +372,9 @@ CLASSIFIER_DAILY_BUDGET_CENTS = "50"
 # over the `ask` rows only. Without it, enough accounts asking at
 # GLOBAL_QUERY_ASKS_PER_HOUR could spend the month's pool in hours and switch
 # the classifiers and the momentum summary off until the month turns; with it
-# they pause Explore ask for the day. A question costs ~$0.0044 with nothing
+# they pause Explore ask for the day. A question costs ~$0.0047 with nothing
 # cached and ~$0.0003 at the cached share the eval saw (the costs are below),
-# so 50 cents is ~115 questions with nothing cached, ~1,500 cached, and ~30 at
+# so 50 cents is ~110 questions with nothing cached, ~1,500 cached, and ~30 at
 # the worst-case reservation. With the classifier's 50 and the momentum
 # summary's 50 below, the three together spend at most $1.50 a day, so the
 # monthly pool lasts at least six days of all three being abused.
@@ -400,8 +400,8 @@ MOMENTUM_SUMMARY_DAILY_BUDGET_CENTS = "50"
 # spent one stops asking and leaves the builder working.
 #
 # Costs, from the eval (npm run eval:ask) on the shipped model, effort and
-# temperature: Flash with no reasoning, at temperature 0. One call reads ~14,000
-# input tokens and writes ~130 output tokens: ~$0.0044 with every input token
+# temperature: Flash with no reasoning, at temperature 0. One call reads ~15,000
+# input tokens and writes ~130 output tokens: ~$0.0047 with every input token
 # priced as uncached ($0.30/M), ~$0.0003 at the ~98% cached share the eval
 # saw ($0.006/M). Workers AI documents no cache lifetime, so the AI budget
 # charges what each reply reports instead of assuming either. Before it runs, a
@@ -419,7 +419,7 @@ PER_USER_QUERY_ASKS_PER_DAY = "30"
 # Per IP, questions in the last hour: one visitor holding several accounts.
 PER_IP_QUERY_ASKS_PER_HOUR = "60"
 # Global, questions in the last hour. Bounds how fast the daily ceiling can be
-# spent: at this rate, 50 cents lasts ~23 minutes with nothing cached, ~6
+# spent: at this rate, 50 cents lasts ~22 minutes with nothing cached, ~6
 # minutes if every question ran at worst case.
 GLOBAL_QUERY_ASKS_PER_HOUR = "300"
 # Per account, /per-ankh ask commands and Show clicks in the last hour

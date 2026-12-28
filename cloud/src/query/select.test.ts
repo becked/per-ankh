@@ -60,6 +60,16 @@ describe("parseSelection", () => {
 		);
 	});
 
+	it("takes all only on a filter over a player's events", () => {
+		expect(
+			ok("source=player_summaries&measure=wins&f=adopted_law:all:LAW_B,LAW_A")
+				.selection.filters,
+		).toEqual([{ key: "adopted_law", op: "all", values: ["LAW_B", "LAW_A"] }]);
+		expect(
+			err("source=law_events&measure=adoptions&f=law:all:LAW_A,LAW_B"),
+		).toContain("all");
+	});
+
 	it("takes one value for a range bound", () => {
 		// Two would be an AND the caller meant to write as two filters, and
 		// silently taking the first is the quiet widening this parse refuses.

@@ -326,6 +326,8 @@ export interface QueryAnswer {
 	columns: Pick<ResultColumn, "key" | "label" | "role" | "type">[];
 	rows: Record<string, string | number | null>[];
 	row_count: number;
+	// Whether the row cap left rows out.
+	truncated: boolean;
 	measure: Pick<CatalogMeasure, "key" | "label" | "unit">;
 }
 
@@ -395,7 +397,9 @@ export async function runQuery(
 		};
 	}
 
-	const rows = results.map((row) => {
+	// The statement reads one row past the cap (compileQuery).
+	const truncated = results.length > selection.limit;
+	const rows = results.slice(0, selection.limit).map((row) => {
 		const out: Record<string, string | number | null> = {};
 		for (const column of compiled.columns) {
 			const value = row[column.alias];
@@ -421,6 +425,7 @@ export async function runQuery(
 			})),
 			rows,
 			row_count: rows.length,
+			truncated,
 			measure: {
 				key: measure.key,
 				label: measure.label,

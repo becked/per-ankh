@@ -28,7 +28,7 @@
 	import type { CatalogSource, QueryCatalog, QueryResult } from "./types";
 	import ValueIcon from "./ValueIcon.svelte";
 	import { NOT_RECORDED_LABEL } from "./copy";
-	import { formatMeasure, valueLabel } from "./value-labels";
+	import { cellLabel, formatMeasure } from "./value-labels";
 	import { vocabularyFor } from "./vocabularies";
 
 	// `rosters` is the half of the vocabulary the Worker serves — a
@@ -71,9 +71,10 @@
 					// What the column's values are named and pictured in, so a nation
 					// reads as Rome and a wonder as The Pyramids.
 					vocab: vocabularyFor(dim?.vocabulary, rosters),
-					// An identity dimension is the one that links: it declares the extra
-					// columns its rows carry, and they are what the anchor needs.
-					identity: dim?.key_columns !== undefined,
+					// These two link, to a profile and to a game, with the ids in the
+					// key columns their rows carry.
+					identity: c.type === "identity",
+					game: c.type === "game",
 				};
 			}),
 	);
@@ -121,7 +122,8 @@
 								column.identity ? row[`${column.key}_id`] : row[column.key],
 							)}
 							<td
-								class="bg-surface px-3 py-2 text-left {column.identity
+								class="bg-surface px-3 py-2 text-left {column.identity ||
+								column.game
 									? 'font-semibold text-gray-200'
 									: 'text-tan'} {c === 0 ? 'rounded-l-lg' : ''}"
 							>
@@ -149,13 +151,17 @@
 										>
 											{row[column.key]}
 										</ProfileLink>
+									{:else if column.game}
+										<a
+											href={resolve("/games/[id]", {
+												id: String(row[`${column.key}_id`]),
+											})}
+											class="transition-colors hover:text-orange {COARSE_TAP_TARGET}"
+										>
+											{cellLabel(row, column, null, NOT_RECORDED_LABEL)}
+										</a>
 									{:else}
-										{valueLabel(
-											row[column.key],
-											column.type,
-											column.vocab,
-											NOT_RECORDED_LABEL,
-										)}
+										{cellLabel(row, column, column.vocab, NOT_RECORDED_LABEL)}
 									{/if}
 								</span>
 							</td>

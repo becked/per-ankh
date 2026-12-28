@@ -18,6 +18,7 @@ import {
 } from "../../helpers/builders";
 import { postMultipart, request } from "../../helpers/requests";
 import { buildUploadFormData } from "../../helpers/save-blob";
+import { cellLabel } from "../../../../src/lib/query/value-labels";
 
 // Seat 0 is Egypt and seat 1 Rome (test/helpers/save-blob.ts). The issue's own
 // question names Carthage; the nation is a bound value either way, and the
@@ -782,9 +783,8 @@ describe("the response", () => {
 	});
 
 	it("bounds the answer by the row cap", async () => {
-		// The cap is what the answer says about itself: there is no truncation
-		// flag on the response, so the only claim here is that a selection
-		// never returns more groups than it asked for.
+		// The statement reads one row past the cap, and that row must not reach
+		// the answer.
 		const full = await ask("source=player_summaries&dim=nation&measure=seats");
 		expect((await full.json<QueryBody>()).rows.length).toBeGreaterThan(1);
 
@@ -1110,6 +1110,186 @@ describe("the game behind the shortest and the longest game", () => {
 				{ value: 595, value_game_id: middle },
 			]);
 		}
+	});
+});
+
+describe("what a player did in the match", () => {
+	const SAIL = "TECH_LATEEN_SAIL";
+	const POLICY = "TECH_FISCAL_POLICY";
+	const RANGE = "&f=total_turns:gte:610&f=total_turns:lte:620";
+
+	it("tests one player's whole list", async () => {
+		// In the first match Egypt has both techs. In the second, each player has
+		// one of them.
+		for (const [xmlGameId, totalTurns, secondSeat] of [
+			["MATCH-LIST-ONE", 611, 0],
+			["MATCH-LIST-TWO", 612, 1],
+		] as const) {
+			const res = await postMultipart({
+				path: "/v1/games",
+				form: await buildUploadFormData({
+					winnerIndex: 0,
+					uploaderIndex: 0,
+					match: { xmlGameId, totalTurns },
+					techs: [
+						{ player: 0, tech: SAIL, turn: 20 },
+						{ player: secondSeat, tech: POLICY, turn: 30 },
+					],
+				}),
+				as: alice,
+			});
+			expect(res.status).toBe(201);
+		}
+		const seats = async (filter: string) =>
+			(
+				await rowsOf(
+					`source=player_summaries&dim=nation&measure=seats&sort=dimension_asc&f=${filter}${RANGE}`,
+				)
+			).map((r) => [r.nation, r.value]);
+
+		expect(await seats(`researched_tech:all:${SAIL},${POLICY}`)).toEqual([
+			[EGYPT, 1],
+		]);
+		expect(await seats(`researched_tech:in:${SAIL},${POLICY}`)).toEqual([
+			[EGYPT, 2],
+			["NATION_ROME", 1],
+		]);
+		expect(await seats(`researched_tech:not_in:${SAIL},${POLICY}`)).toEqual([
+			["NATION_ROME", 1],
+		]);
+	});
+});
+
+describe("players who never adopted a law", () => {
+	it("leaves out a game whose save records no laws", async () => {
+		for (const [xmlGameId, totalTurns, laws] of [
+			["MATCH-LAWS-ONE", 641, [{ player: 0, law: "LAW_SLAVERY", turn: 20 }]],
+			["MATCH-LAWS-TWO", 642, []],
+		] as const) {
+			const res = await postMultipart({
+				path: "/v1/games",
+				form: await buildUploadFormData({
+					winnerIndex: 0,
+					uploaderIndex: 0,
+					match: { xmlGameId, totalTurns },
+					laws,
+				}),
+				as: alice,
+			});
+			expect(res.status).toBe(201);
+		}
+		expect(
+			await rowsOf(
+				"source=player_summaries&dim=nation&measure=seats&f=adopted_law:not_in:LAW_SLAVERY" +
+					"&f=total_turns:gte:641&f=total_turns:lte:642",
+			),
+		).toEqual([{ nation: "NATION_ROME", value: 1 }]);
+	});
+});
+
+describe("a list of games", () => {
+	const RANGE = "&f=total_turns:gte:630&f=total_turns:lte:640";
+	const LIST = `source=games&dim=game&measure=matches${RANGE}`;
+
+	it("is one row per match, newest save first, and says when it is cut off", async () => {
+		const upload = async (
+			user: TestUser,
+			uploaderIndex: 0 | 1,
+			xmlGameId: string,
+			totalTurns: number,
+			saveDate: string,
+		): Promise<string> => {
+			const res = await postMultipart({
+				path: "/v1/games",
+				form: await buildUploadFormData({
+					winnerIndex: 0,
+					uploaderIndex,
+					saveDate,
+					match: { xmlGameId, totalTurns },
+				}),
+				as: user,
+			});
+			expect(res.status).toBe(201);
+			return (await res.json<{ game_id: string }>()).game_id;
+		};
+		const older = await upload(alice, 0, "MATCH-GAMES-1", 631, "2025-03-01");
+		// Uploaded by both players. The row is the upload that saw more turns.
+		await upload(alice, 0, "MATCH-GAMES-2", 632, "2025-09-02");
+		const newest = await upload(bob, 1, "MATCH-GAMES-2", 633, "2025-09-01");
+		const middle = await upload(alice, 0, "MATCH-GAMES-3", 634, "2025-06-01");
+		await env.SHARE_DB.prepare(
+			"UPDATE games SET display_name = 'Renamed' WHERE game_id = ?",
+		)
+			.bind(newest)
+			.run();
+
+		const list = async (extra = "") => {
+			const res = await ask(`${LIST}${extra}`);
+			expect(res.status).toBe(200);
+			return res.json<QueryBody & { truncated: boolean }>();
+		};
+		const whole = await list("&limit=3");
+		expect(whole.rows.map((r) => r.game_id)).toEqual([newest, middle, older]);
+		expect(whole.rows[0]).toMatchObject({
+			game: "Renamed",
+			game_display_name: "Renamed",
+			game_total_turns: 633,
+			value: 1,
+		});
+		expect(whole.truncated).toBe(false);
+
+		const cut = await list("&limit=2");
+		expect(cut.rows.map((r) => r.game_id)).toEqual([newest, middle]);
+		expect(cut).toMatchObject({ row_count: 2, truncated: true });
+	});
+
+	it("sorts by the title the reader sees", async () => {
+		const ids: string[] = [];
+		for (const totalTurns of [651, 652, 653, 654, 655, 656]) {
+			const res = await postMultipart({
+				path: "/v1/games",
+				form: await buildUploadFormData({
+					winnerIndex: 0,
+					uploaderIndex: 0,
+					match: { xmlGameId: `MATCH-TITLE-${totalTurns}`, totalTurns },
+				}),
+				as: alice,
+			});
+			expect(res.status).toBe(201);
+			ids.push((await res.json<{ game_id: string }>()).game_id);
+		}
+		const names: [string | null, string | null, string | null][] = [
+			["Hello", "", null],
+			[null, "", "NATION_HITTITE"],
+			[null, "Game12", "NATION_ROME"],
+			[null, "Game12 rematch", "NATION_ROME"],
+			// No seat claimed, so the title takes the first human's nation.
+			[null, "", null],
+			["iron", "", null],
+		];
+		for (const [i, [display, name, nation]] of names.entries()) {
+			await env.SHARE_DB.prepare(
+				"UPDATE games SET display_name = ?, game_name = ?, user_nation = ? WHERE game_id = ?",
+			)
+				.bind(display, name, nation, ids[i])
+				.run();
+		}
+		const rows = await rowsOf(
+			"source=games&dim=game&measure=matches&sort=dimension_asc&f=total_turns:gte:651&f=total_turns:lte:656",
+		);
+		expect(rows.map((r) => r.game)).toEqual([
+			"Egypt - 655 turns",
+			"Game12 rematch",
+			"Hatti - 652 turns",
+			"Hello",
+			"iron",
+			"Rome - 653 turns",
+		]);
+		// The site builds the title from the key columns.
+		const column = { key: "game", type: "game" } as const;
+		expect(rows.map((r) => cellLabel(r, column, null, ""))).toEqual(
+			rows.map((r) => r.game),
+		);
 	});
 });
 

@@ -49,6 +49,14 @@
 			: describeDraft(data.draft, data.catalog),
 	);
 
+	// A list of games that the row cap cut short reads as the whole list, so the
+	// page says that it isn't. Other groupings are rankings, where a cut is
+	// expected.
+	const gamesCutOff = $derived(
+		data.result?.truncated === true &&
+			data.result.columns.some((c) => c.type === "game"),
+	);
+
 	// The rows' own frame. QueryResults draws this frame itself once there are
 	// rows, so the constant is shared rather than restyled here.
 	//
@@ -124,7 +132,13 @@
 						     question nobody has asked. -->
 							<div class={FRAME}></div>
 						{/if}
-						<div class={FOOTER_RESERVE}></div>
+						<div class={FOOTER_RESERVE}>
+							{#if gamesCutOff && data.result}
+								<p class="text-xs text-tan">
+									The list was cut off after {data.result.row_count} rows.
+								</p>
+							{/if}
+						</div>
 					</Panel>
 				</div>
 			</PageLayout>

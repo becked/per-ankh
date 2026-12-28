@@ -22,7 +22,11 @@ export type ValueType =
 	| "tournament_phase"
 	| "game_mode";
 
-export type FilterOp = "in" | "not_in" | "gte" | "lte";
+// `game` is a grouping only: a row that is one match, named by `gameLabel`
+// (./value-labels) from its key columns.
+export type DimensionType = ValueType | "game";
+
+export type FilterOp = "in" | "not_in" | "all" | "gte" | "lte";
 
 // What one counted or averaged thing is. Shown beside the measure, because a
 // number that is per-save rather than per-match has to say so where it is read.
@@ -31,13 +35,13 @@ export type MeasureUnit = "match" | "save" | "seat" | "event";
 export interface CatalogDimension {
 	key: string;
 	label: string;
-	type: ValueType;
+	type: DimensionType;
 	// Names a value list this client resolves against its own baked tables
 	// ($lib/query/vocabularies). Absent — or naming one with no roster — means
 	// the filter takes a typed token.
 	vocabulary?: string;
-	// On an identity dimension: the extra column keys its result rows carry,
-	// which is what lets the table link a row to a profile.
+	// On an identity or game dimension: the extra column keys its result rows
+	// carry, which is what lets the table link a row to a profile or a game.
 	key_columns?: string[];
 }
 
@@ -98,10 +102,11 @@ export interface ResultColumn {
 	key: string;
 	label: string;
 	// `key` columns are what a cell links with, never rendered as a column of
-	// their own: an identity dimension's user_id and slug, or the id of the game
-	// that holds a measure's value (`value_game_id`).
+	// their own: an identity dimension's user_id and slug, a game's id and the
+	// fields its name is built from, or the id of the game that holds a
+	// measure's value (`value_game_id`).
 	role: "dimension" | "measure" | "key";
-	type: ValueType | "number";
+	type: DimensionType | "number";
 }
 
 export type ResultRow = Record<string, string | number | null>;
@@ -113,5 +118,7 @@ export interface QueryResult {
 	columns: ResultColumn[];
 	rows: ResultRow[];
 	row_count: number;
+	// Whether the row cap left rows out.
+	truncated: boolean;
 	measure: CatalogMeasure;
 }

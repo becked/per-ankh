@@ -41,7 +41,7 @@ function filterClause(
 	// need a verb: "game length (turns) is at least 100".
 	const predicate =
 		isRangeOp(filter.op) && spec.type !== "date" ? `is ${op}` : op;
-	return `${midSentence(spec.label)} ${predicate} ${values.join(" or ")}`;
+	return `${midSentence(spec.label)} ${predicate} ${values.join(filter.op === "all" ? " and " : " or ")}`;
 }
 
 export function describeDraft(draft: Draft, catalog: QueryCatalog): string {

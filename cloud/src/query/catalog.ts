@@ -34,6 +34,8 @@
 import {
 	COMPOSITION_GAME_IDS_SQL,
 	compositionGameIdsSql,
+	gameNationSql,
+	gameTitleSql,
 	noChallengeRunsSql,
 	REMOTE_XML_GAME_IDS_SQL,
 	TOURNAMENT_GAME_IDS_SQL,
@@ -266,21 +268,26 @@ export type ValueType =
 	| "tournament_phase"
 	| "game_mode";
 
+// `game` is a grouping only: a row is one match, named from its key columns
+// (gameLabel, src/lib/query/value-labels.ts). No filter has it, because nobody
+// types a game id.
+export type DimensionType = ValueType | "game";
+
 export interface CatalogDimension {
 	key: string;
 	label: string;
 	reach: Reach;
-	type: ValueType;
-	// The grouping expression. An identity dimension also carries `labelSql`
-	// and `keyColumns`, because the thing grouped on (a user_id) is not the
-	// thing displayed (their name) — grouping on the name instead would merge
-	// two accounts that happen to share one.
+	type: DimensionType;
+	// The grouping expression. An identity or game dimension also carries
+	// `labelSql` and `keyColumns`, because the thing grouped on (a user_id) is
+	// not the thing displayed (their name) — grouping on the name instead would
+	// merge two accounts that happen to share one.
 	sql: string;
 	labelSql?: string;
-	// Extra columns carried alongside an identity dimension so the result can
-	// link to a profile. Declared, not inferred, so the response shape is
-	// readable from the catalog.
-	keyColumns?: { suffix: string; sql: string }[];
+	// Extra columns carried alongside the dimension so the result can link to a
+	// profile or a game, and name the game. Declared, not inferred, so the
+	// response shape is readable from the catalog. `type` is text unless given.
+	keyColumns?: { suffix: string; sql: string; type?: ValueType | "number" }[];
 	// Names a value list the builder can offer. Resolved client-side against
 	// the baked tables in `src/lib/generated/` — the Worker has no name tables
 	// for most of these, and shipping the roster in every catalog response
@@ -332,17 +339,26 @@ export interface CatalogFilter {
 	label: string;
 	reach: Reach;
 	type: ValueType;
-	// The column expression a value is compared against. Absent for
-	// `tournament`, `tournament_phase` and `game_mode`, whose predicates are
-	// subqueries rather than comparisons.
+	// The column expression a value is compared against. Absent where the
+	// predicate is a subquery rather than a comparison: `tournament`,
+	// `tournament_phase`, `game_mode` and every filter with `seatEvents`.
 	sql?: string;
+	// The event table and column whose rows for the seat hold the values. The
+	// filter then tests the seat's whole list, and not one row of it.
+	// `skipsUnrecorded` makes `not_in` leave out an upload with no rows at all in
+	// the table. Older builds of the game wrote no such events, and an upload
+	// from one looks the same as a game where nobody had any.
+	seatEvents?: { table: string; column: string; skipsUnrecorded?: true };
 	vocabulary?: string;
 	ops: readonly FilterOp[];
 }
 
-export type FilterOp = "in" | "not_in" | "gte" | "lte";
+// `all` keeps a seat that has every listed value. Only a filter with
+// `seatEvents` offers it: a column holds one value, so no row could match two.
+export type FilterOp = "in" | "not_in" | "all" | "gte" | "lte";
 
 const SET_OPS: readonly FilterOp[] = ["in", "not_in"];
+const SEAT_EVENT_OPS: readonly FilterOp[] = [...SET_OPS, "all"];
 const RANGE_OPS: readonly FilterOp[] = ["gte", "lte"];
 
 export interface QuerySource {
@@ -459,6 +475,26 @@ const GAME_DIMENSIONS: CatalogDimension[] = [
 		// the 2026-10-04 snapshot carry a 10-character YYYY-MM-DD and the one
 		// that doesn't carries nothing at all, so the prefix is the year.
 		sql: "substr(g.save_date, 1, 4)",
+		filterable: false,
+	},
+	{
+		// One row per match. compileQuery narrows a selection grouped by this to
+		// one upload per match, so the name and the link are the same upload's.
+		key: "game",
+		label: "Game",
+		reach: "games",
+		type: "game",
+		sql: "g.game_id",
+		// What "By name" sorts on. A reader sees the same title, which gameLabel
+		// builds from the key columns.
+		labelSql: `${gameTitleSql("g")} COLLATE NOCASE`,
+		keyColumns: [
+			{ suffix: "id", sql: "g.game_id" },
+			{ suffix: "display_name", sql: "g.display_name" },
+			{ suffix: "name", sql: "g.game_name" },
+			{ suffix: "user_nation", sql: gameNationSql("g") },
+			{ suffix: "total_turns", sql: "g.total_turns", type: "number" },
+		],
 		filterable: false,
 	},
 ];
@@ -843,6 +879,36 @@ const PLAYER_FILTERS: CatalogFilter[] = [
 		sql: "ps.cities_total",
 		ops: RANGE_OPS,
 	},
+	// What one player did in the match. The `law`, `tech` and `wonder` filters
+	// on the event sources test one event at a time, so listing two values
+	// there keeps players who have either.
+	{
+		key: "adopted_law",
+		label: "Laws adopted",
+		reach: "player",
+		type: "enum",
+		seatEvents: { table: "law_events", column: "law", skipsUnrecorded: true },
+		vocabulary: "law",
+		ops: SEAT_EVENT_OPS,
+	},
+	{
+		key: "researched_tech",
+		label: "Techs researched",
+		reach: "player",
+		type: "enum",
+		seatEvents: { table: "tech_events", column: "tech" },
+		vocabulary: "tech",
+		ops: SEAT_EVENT_OPS,
+	},
+	{
+		key: "built_wonder",
+		label: "Wonders built",
+		reach: "player",
+		type: "enum",
+		seatEvents: { table: "wonder_events", column: "wonder" },
+		vocabulary: "wonder",
+		ops: SEAT_EVENT_OPS,
+	},
 ];
 
 // ---------- Sources ----------
@@ -850,17 +916,21 @@ const PLAYER_FILTERS: CatalogFilter[] = [
 // A filter derived from a dimension, so the column and its label are written
 // once. A dimension that is not `filterable` contributes none.
 function filtersFromDimensions(dims: CatalogDimension[]): CatalogFilter[] {
-	return dims
-		.filter((d) => d.filterable)
-		.map((d) => ({
-			key: d.key,
-			label: d.label,
-			reach: d.reach,
-			type: d.type,
-			sql: d.sql,
-			vocabulary: d.vocabulary,
-			ops: d.type === "number" ? [...SET_OPS, ...RANGE_OPS] : SET_OPS,
-		}));
+	return dims.flatMap((d) =>
+		d.filterable && d.type !== "game"
+			? [
+					{
+						key: d.key,
+						label: d.label,
+						reach: d.reach,
+						type: d.type,
+						sql: d.sql,
+						vocabulary: d.vocabulary,
+						ops: d.type === "number" ? [...SET_OPS, ...RANGE_OPS] : SET_OPS,
+					},
+				]
+			: [],
+	);
 }
 
 const SOURCE_DEFS: QuerySource[] = [
@@ -1485,9 +1555,10 @@ export function filterByKey(
 export interface CatalogDimensionWire {
 	key: string;
 	label: string;
-	type: ValueType;
+	type: DimensionType;
 	vocabulary?: string;
-	// Present on an identity dimension: the extra column keys its rows carry.
+	// Present on an identity or game dimension: the extra column keys its rows
+	// carry.
 	key_columns?: string[];
 }
 

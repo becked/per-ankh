@@ -43,6 +43,7 @@ function answer(
 		],
 		rows,
 		row_count: rows.length,
+		truncated: false,
 		measure: { key: "seats", label: "Seats", unit: "seat" },
 	};
 }
@@ -135,6 +136,36 @@ describe("answerRows", () => {
 			players,
 		);
 		expect(rows[0].label).toBe("No turn order");
+	});
+
+	it("names a game, and one nobody named by its nation and length", () => {
+		const game = (display: string | null, name: string | null) => ({
+			game: display ?? name,
+			game_id: "g".repeat(21),
+			game_display_name: display,
+			game_name: name,
+			game_user_nation: "NATION_HITTITE",
+			game_total_turns: 88,
+			value: 1,
+		});
+		const rows = answerRows(
+			answer(
+				[{ key: "game", type: "game" }],
+				[
+					game("Game7", "Game12"),
+					game(null, "Rome falls"),
+					game(null, "Game12"),
+					{ ...game(null, ""), game_user_nation: null },
+				],
+			),
+			players,
+		);
+		expect(rows.map((r) => r.label)).toEqual([
+			"Game7",
+			"Rome falls",
+			"Hatti - 88 turns",
+			"Turn 88",
+		]);
 	});
 
 	it("joins several dimensions in column order", () => {
