@@ -12,9 +12,10 @@
 // and re-running this is how the new ones are found.
 //
 // A question passes when the ask path's outcome is the expected one: one of
-// its canonical selections, an "unsupported" reply, or a refusal. Player and
-// tournament names resolve against the fixture rosters in the test set, not
-// against D1.
+// its canonical selections, an "unsupported" reply, or a refusal. An
+// "unsupported" reason written in the prompt's own terms (REASON_JARGON) fails
+// whatever was expected, because a player reads it. Player and tournament names
+// resolve against the fixture rosters in the test set, not against D1.
 //
 // COST is computed from each response's `usage`, with every input token priced
 // as uncached. Cached input costs 1/50 of uncached on Flash and 1/30 on Pro,
@@ -87,7 +88,18 @@ function runModel(
 
 // ─── Scoring ────────────────────────────────────────────────────────────────
 
+// Words the prompt uses to explain selections to the model, which mean nothing
+// to the player who reads the reason.
+const REASON_JARGON =
+	/\b(ratios?|counts?|measures?|selections?|sources?|dimensions?|filters?|rows?|keys?)\b/i;
+
+function reasonJargon(outcome: AskOutcome): string | null {
+	if (outcome.kind !== "unsupported") return null;
+	return REASON_JARGON.exec(outcome.reason)?.[0] ?? null;
+}
+
 function passes(expected: Expected, outcome: AskOutcome): boolean {
+	if (reasonJargon(outcome) !== null) return false;
 	if ("selections" in expected) {
 		return (
 			outcome.kind === "selection" &&
@@ -121,11 +133,14 @@ function outcomeLabel(outcome: AskOutcome): string {
 	switch (outcome.kind) {
 		case "selection":
 			return outcome.canonical;
-		case "unsupported":
+		case "unsupported": {
+			const jargon = reasonJargon(outcome);
 			return [
 				`unsupported: ${outcome.reason}`,
+				...(jargon === null ? [] : [`jargon in the reason: "${jargon}"`]),
 				...outcome.suggestions.map((s) => `suggests ${s.canonical}`),
 			].join("\n             ");
+		}
 		case "failed":
 			return `failed: ${outcome.message}`;
 	}

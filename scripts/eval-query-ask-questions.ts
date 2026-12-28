@@ -390,7 +390,7 @@ export const QUESTIONS: EvalQuestion[] = [
 	{
 		id: "cities-lost-to-rebels",
 		question: "How many cities have players lost to rebels?",
-		expected: { unsupported: true },
+		expected: { unsupported: true, suggests: [] },
 	},
 	{
 		// A ratio that is not a win rate: conquests over decided duels.
@@ -411,7 +411,7 @@ export const QUESTIONS: EvalQuestion[] = [
 	{
 		id: "characters-killed",
 		question: "How many characters die in battle per game on average?",
-		expected: { unsupported: true },
+		expected: { unsupported: true, suggests: [] },
 	},
 	{
 		id: "nation-matchups",
@@ -421,7 +421,7 @@ export const QUESTIONS: EvalQuestion[] = [
 	{
 		id: "resources-traded",
 		question: "Who has traded the most resources?",
-		expected: { unsupported: true },
+		expected: { unsupported: true, suggests: [] },
 	},
 
 	// ── Names the rosters do not hold ──
