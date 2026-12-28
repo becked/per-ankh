@@ -90,6 +90,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - The site and the bot share the cache.
 - A cached answer doesn't count against the limits below, except the hourly limit on `/per-ankh ask` commands.
 - A refusal is cached with its suggestions when the model refused on its first reply.
+- A refusal is not cached if reading the player or tournament list failed while its suggestions were checked.
 - Failures are not cached, because a name that matched nobody might match later that day.
 
 ### Limits

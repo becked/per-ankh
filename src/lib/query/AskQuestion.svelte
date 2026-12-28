@@ -146,6 +146,9 @@
 	}
 </script>
 
+<!-- StatsSkeleton (src/routes/stats/StatsSkeleton.svelte) draws these two
+     insets while a navigation to /stats/explore is pending, and reserves the
+     height of the example list. Update it when either changes. -->
 <div class="flex flex-col gap-3">
 	<PanelInset>
 		<form class="flex flex-col gap-1.5" onsubmit={submit} aria-busy={asking}>
@@ -180,8 +183,6 @@
 		</form>
 	</PanelInset>
 
-	<!-- StatsSkeleton reserves this list's height. Update it when the list
-	     changes. -->
 	{#if described === ""}
 		<PanelInset label="Examples">
 			<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs">

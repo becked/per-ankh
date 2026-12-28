@@ -379,6 +379,7 @@ describe("askQuestion", () => {
 			outcome.kind === "unsupported" &&
 				outcome.suggestions.map((s) => s.canonical),
 		).toEqual(["source=law_events&measure=adoptions"]);
+		expect(outcome).toMatchObject({ rosterFailed: true });
 	});
 
 	it("sends ASK_TEMPERATURE, and none when the caller passes null", async () => {

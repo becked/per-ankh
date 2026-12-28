@@ -23,6 +23,7 @@
 //   * An "unsupported" reply after a retry, and a failure. Both can follow a
 //     name that matched nobody. That player can upload a game later in the
 //     day, and a stored refusal would keep refusing them.
+//   * An "unsupported" reply that lost a suggestion to a failed roster read.
 //
 // The checks on a reply (checkAnswer) are not in the key. A change to them
 // that would change an outcome bumps ASK_CACHE_VERSION. Without the bump, the
@@ -119,7 +120,11 @@ export async function writeCachedAnswer(
 	let stored: StoredAnswer;
 	if (outcome.kind === "selection") {
 		stored = { kind: "selection", canonical: outcome.canonical };
-	} else if (outcome.kind === "unsupported" && outcome.attempts === 1) {
+	} else if (
+		outcome.kind === "unsupported" &&
+		outcome.attempts === 1 &&
+		!outcome.rosterFailed
+	) {
 		stored = {
 			kind: "unsupported",
 			reason: outcome.reason,

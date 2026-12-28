@@ -752,12 +752,15 @@ export interface CheckedSelection {
  * The suggestions that pass the checks an answer gets, each once. One that
  * fails is dropped with no retry. A roster read that throws drops its
  * suggestion too, because the refusal is a good reply without it.
+ * `rosterFailed` reports that, so the answer cache does not store a list cut
+ * short by an outage.
  */
 async function checkSuggestions(
 	suggestions: readonly SelectionAnswer[],
 	loadRoster: RosterLoader,
-): Promise<CheckedSelection[]> {
+): Promise<{ suggestions: CheckedSelection[]; rosterFailed: boolean }> {
 	const byCanonical = new Map<string, CheckedSelection>();
+	let rosterFailed = false;
 	for (const suggestion of suggestions) {
 		try {
 			const checked = await checkAnswer(suggestion, loadRoster);
@@ -765,10 +768,11 @@ async function checkSuggestions(
 			const canonical = canonicalSelection(checked.value);
 			byCanonical.set(canonical, { selection: checked.value, canonical });
 		} catch (e) {
+			rosterFailed = true;
 			logError("query_ask_suggestion_check_failed", e);
 		}
 	}
-	return [...byCanonical.values()];
+	return { suggestions: [...byCanonical.values()], rosterFailed };
 }
 
 // ---------- One question ----------
@@ -792,7 +796,13 @@ export type AskOutcome = {
 	lastArguments: string | null;
 } & (
 	| ({ kind: "selection" } & CheckedSelection)
-	| { kind: "unsupported"; reason: string; suggestions: CheckedSelection[] }
+	| {
+			kind: "unsupported";
+			reason: string;
+			suggestions: CheckedSelection[];
+			// A roster read threw, so a suggestion was dropped unchecked.
+			rosterFailed: boolean;
+	  }
 	// Both attempts failed a check. `message` is the second failure's.
 	| { kind: "failed"; message: string }
 );
@@ -832,10 +842,7 @@ export async function askQuestion(
 				return {
 					kind: "unsupported",
 					reason: value.reason,
-					suggestions: await checkSuggestions(
-						value.suggestions,
-						deps.loadRoster,
-					),
+					...(await checkSuggestions(value.suggestions, deps.loadRoster)),
 					attempts: attempt,
 					usage,
 					lastArguments,
