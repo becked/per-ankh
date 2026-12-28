@@ -2298,7 +2298,8 @@ export const cloudApi = {
 	// runQuery then answers. A refusal is an `ApiError` whose code says which:
 	// ASK_DISABLED (the off switch), RATE_LIMIT_ASK_USER / _IP / _GLOBAL /
 	// _BUDGET / _DAILY, ASK_UNAVAILABLE, ASK_UNSUPPORTED (the question names
-	// something the catalog cannot express, and the message says what) or
+	// something the catalog cannot express, the message says what, and the
+	// payload's `suggestions` are related selections it can answer) or
 	// ASK_UNMATCHED (a name or value matched nothing, and the message names it).
 	askQuery: async (
 		question: string,

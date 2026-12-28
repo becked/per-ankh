@@ -1,18 +1,21 @@
-// What the Discord bot's /per-ankh ask command sends (issue #520): the messages
-// for an answer and for a refusal. Pure apart from the chart render, which the
-// caller passes in.
+// What the Discord bot sends for a /per-ankh ask command or a click on a
+// suggestion's Show button (issue #520): the messages for an answer and for a
+// refusal, and the reading of a clicked suggestion. Pure apart from the chart
+// render, which the caller passes in.
 //
-// An answer is one container of Discord's message components: the question as
-// asked, a chart of the top rows, the question as the model read it
+// An answer to a question is one container of Discord's message components: the
+// question as asked, a chart of the top rows, the question as the model read it
 // (describeDraft, the sentence the Explore input shows), and a link to the full
-// table on Explore. Labels and number
-// formats are the Explore table's own (src/lib/query/value-labels.ts).
+// table on Explore. A shown suggestion's answer is headed by its selection in
+// words instead. Labels and number formats are the Explore table's own
+// (src/lib/query/value-labels.ts).
 
 import {
 	escapeLineStart,
 	INLINE_SPECIAL,
 } from "../../../src/lib/articles/markdown";
 import {
+	ASK_UNSUPPORTED_LEAD,
 	NO_ROWS_MESSAGE,
 	NOT_RECORDED_LABEL,
 } from "../../../src/lib/query/copy";
@@ -24,6 +27,7 @@ import {
 import { logError } from "../log";
 import type { QuerySource } from "../query/catalog";
 import type { QueryAnswer } from "../query/handlers";
+import type { Interaction } from "../schemas/discord";
 import { buildAskChartSvg, CHART_MAX_ROWS, type ChartRow } from "./ask-chart";
 
 // Discord's message flag for a reply only the invoking user sees.
@@ -34,12 +38,15 @@ const EPHEMERAL = 64;
 // off again.
 const IS_COMPONENTS_V2 = 1 << 15;
 
-// Discord's component type numbers, and the button style that opens a URL.
+// Discord's component type numbers, and the button styles: one that sends the
+// bot an interaction, and one that opens a URL.
 const ACTION_ROW = 1;
 const BUTTON = 2;
+const SECTION = 9;
 const TEXT_DISPLAY = 10;
 const MEDIA_GALLERY = 12;
 const CONTAINER = 17;
+const SECONDARY_STYLE = 2;
 const LINK_STYLE = 5;
 
 // Discord's ceiling on a message's plain text.
@@ -56,6 +63,12 @@ const BUTTON_URL_MAX = 512;
 const ALT_TEXT_MAX = 1024;
 
 const LINK_LABEL = "Open in Explore";
+const SHOW_LABEL = "Show";
+
+// A Show button's custom_id is this and the suggestion's position. Discord caps
+// the id at 100 characters, which a selection can pass, so the selection is
+// read from the link beside the button (suggestedSelection).
+const SHOW_ID_PREFIX = "show:";
 
 export const CHART_FILENAME = "chart.png";
 
@@ -66,6 +79,16 @@ interface TextDisplay {
 
 type ContainerChild =
 	| TextDisplay
+	| {
+			type: typeof SECTION;
+			components: TextDisplay[];
+			accessory: {
+				type: typeof BUTTON;
+				style: typeof SECONDARY_STYLE;
+				label: string;
+				custom_id: string;
+			};
+	  }
 	| {
 			type: typeof MEDIA_GALLERY;
 			// `description` is the image's alt text.
@@ -124,6 +147,68 @@ export function escapeMarkdown(value: string): string {
 		.join("\n");
 }
 
+const exploreUrl = (origin: string, selection: string): string =>
+	`${origin}/stats/explore?${selection}`;
+
+// A message of one container, from the blocks inside it.
+const containerMessage = (components: ContainerChild[]): DiscordMessage => ({
+	flags: IS_COMPONENTS_V2,
+	components: [{ type: CONTAINER, components }],
+	allowed_mentions: { parse: [] },
+});
+
+// The refusal of an unsupported question: the model's reason, then each
+// suggestion as a link that reads as the selection in words, with a Show button
+// beside it that has the bot post the answer. The words are not the button's
+// label, because Discord caps a label at 80 characters. A suggestion that does
+// not fit under the text ceiling is left out whole.
+export function unsupportedMessage(input: {
+	reason: string;
+	suggestions: readonly { described: string; selection: string }[];
+	origin: string;
+}): DiscordMessage {
+	const lead = `${ASK_UNSUPPORTED_LEAD} ${escapeMarkdown(input.reason)}`.slice(
+		0,
+		CONTENT_MAX,
+	);
+	let room = TEXT_MAX - lead.length;
+	const sections: ContainerChild[] = [];
+	input.suggestions.forEach((s, i) => {
+		const link = `[${escapeMarkdown(s.described)}](${exploreUrl(input.origin, s.selection)})`;
+		if (link.length > room) return;
+		room -= link.length;
+		sections.push({
+			type: SECTION,
+			components: [textDisplay(link)],
+			accessory: {
+				type: BUTTON,
+				style: SECONDARY_STYLE,
+				label: SHOW_LABEL,
+				custom_id: `${SHOW_ID_PREFIX}${i}`,
+			},
+		});
+	});
+	return sections.length > 0
+		? containerMessage([textDisplay(lead), ...sections])
+		: textMessage(lead, "public");
+}
+
+// The selection a clicked Show button stands for, from the link beside it in
+// the message Discord sends with the click. Null when the button is not a Show
+// button or its link is not there. A canonical selection has no parenthesis,
+// so the last one closes the link.
+export function suggestedSelection(
+	message: Interaction["message"],
+	customId: string,
+): string | null {
+	if (!customId.startsWith(SHOW_ID_PREFIX)) return null;
+	const section = message?.components
+		?.flatMap((container) => container.components ?? [])
+		.find((block) => block.accessory?.custom_id === customId);
+	const link = section?.components?.[0]?.content;
+	return link?.match(/\/stats\/explore\?([^()\s]+)\)$/)?.[1] ?? null;
+}
+
 // An answer's rows as the chart and the text fallback print them. A row's
 // label is its dimension values joined in column order. A selection with no
 // dimension returns one total, labelled with its measure.
@@ -178,17 +263,17 @@ export function answerRows(
 // fit under Discord's ceiling. Room goes to the link first, then the rows,
 // then the selection in words.
 function fitText(parts: {
-	question: string;
+	heading: string;
 	rows: string | null;
-	described: string;
+	described: string | null;
 	link: string | null;
 }): {
-	question: string;
+	heading: string;
 	rows: string | null;
 	described: string | null;
 	link: string | null;
 } {
-	let room = TEXT_MAX - parts.question.length;
+	let room = TEXT_MAX - parts.heading.length;
 	const fit = (part: string | null): string | null => {
 		if (part === null || part.length > room) return null;
 		room -= part.length;
@@ -197,7 +282,7 @@ function fitText(parts: {
 	const link = fit(parts.link);
 	const rows = fit(parts.rows);
 	const described = fit(parts.described);
-	return { question: parts.question, rows, described, link };
+	return { heading: parts.heading, rows, described, link };
 }
 
 // The chart's rows as its alt text, which Discord reads as plain text, so
@@ -218,13 +303,15 @@ export interface AnswerReply {
 	chart: Uint8Array | null;
 }
 
-// The reply to an answered question.
+// The reply to an answered question, or to a suggestion that was shown.
 //
 // An answer with rows gets the chart. If the chart fails to render, the reply
 // is still sent, with the rows the chart would have drawn as text.
 export async function buildAnswerReply(
 	input: {
-		question: string;
+		// The question as asked. Null for a shown suggestion, which is headed by
+		// its selection in words.
+		question: string | null;
 		// The selection in words (describeDraft).
 		described: string;
 		rows: readonly ChartRow[];
@@ -256,17 +343,20 @@ export async function buildAnswerReply(
 			.join("\n");
 	}
 
-	const url = `${input.origin}/stats/explore?${input.selection}`;
+	const url = exploreUrl(input.origin, input.selection);
 	const buttonFits = url.length <= BUTTON_URL_MAX;
 	const text = fitText({
-		question: `**${escapeMarkdown(input.question)}**`,
+		heading: `**${escapeMarkdown(input.question ?? input.described)}**`,
 		rows: rowsText,
 		// A block quote, which is how Discord indents text, in its small size.
-		described: `> -# *${escapeMarkdown(input.described)}*`,
+		described:
+			input.question === null
+				? null
+				: `> -# *${escapeMarkdown(input.described)}*`,
 		link: buttonFits ? null : `[${LINK_LABEL}](${url})`,
 	});
 
-	const blocks: ContainerChild[] = [textDisplay(text.question)];
+	const blocks: ContainerChild[] = [textDisplay(text.heading)];
 	if (chart) {
 		blocks.push({
 			type: MEDIA_GALLERY,
@@ -289,10 +379,8 @@ export async function buildAnswerReply(
 	}
 	return {
 		message: {
-			flags: IS_COMPONENTS_V2,
-			components: [{ type: CONTAINER, components: blocks }],
+			...containerMessage(blocks),
 			...(chart ? { attachments: [{ id: 0, filename: CHART_FILENAME }] } : {}),
-			allowed_mentions: { parse: [] },
 		},
 		chart,
 	};

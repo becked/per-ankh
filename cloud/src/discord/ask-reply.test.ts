@@ -3,11 +3,14 @@
 // here reaches the wasm rasterizer. The route test in
 // cloud/test/integration/discord/ renders a real PNG.
 
+import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import { getSeriesColor } from "../../../src/lib/config/charts";
 import { getNationChartColor } from "../../../src/lib/config/nations";
 import { sourceByKey } from "../query/catalog";
 import type { QueryAnswer } from "../query/handlers";
+import { canonicalSelection } from "../query/select";
+import { InteractionSchema } from "../schemas/discord";
 import { buildAskChartSvg, CHART_MAX_ROWS } from "./ask-chart";
 import {
 	answerRows,
@@ -15,7 +18,9 @@ import {
 	CHART_FILENAME,
 	type DiscordMessage,
 	escapeMarkdown,
+	suggestedSelection,
 	textMessage,
+	unsupportedMessage,
 } from "./ask-reply";
 
 const players = sourceByKey("player_summaries")!;
@@ -77,6 +82,13 @@ const altText = (message: DiscordMessage): string | undefined =>
 
 const texts = (message: DiscordMessage): string[] =>
 	blocks(message).flatMap((b) => (b.type === 10 ? [b.content] : []));
+
+// The selection of a clicked button, read from the message as the route gets it.
+const clicked = (message: DiscordMessage, customId: string): string | null =>
+	suggestedSelection(
+		v.parse(InteractionSchema, { type: 3, message }).message,
+		customId,
+	);
 
 describe("answerRows", () => {
 	it("names a value and formats the measure as the Explore table does", () => {
@@ -422,6 +434,84 @@ describe("message text", () => {
 		expect(textMessage("x".repeat(2001), "public").content).toBe(
 			"x".repeat(2000),
 		);
+	});
+
+	it("lists an unsupported question's suggestions as links", () => {
+		const message = unsupportedMessage({
+			reason: "No *weather* data.",
+			suggestions: [
+				{ described: "Matches by player_name", selection: "source=a" },
+			],
+			origin: "https://example.test",
+		});
+		expect(message).toEqual({
+			flags: 1 << 15,
+			components: [
+				{
+					type: 17,
+					components: [
+						{
+							type: 10,
+							content: "Explore can't answer that. No \\*weather\\* data.",
+						},
+						{
+							type: 9,
+							components: [
+								{
+									type: 10,
+									content:
+										"[Matches by player\\_name](https://example.test/stats/explore?source=a)",
+								},
+							],
+							accessory: {
+								type: 2,
+								style: 2,
+								label: "Show",
+								custom_id: "show:0",
+							},
+						},
+					],
+				},
+			],
+			allowed_mentions: { parse: [] },
+		});
+	});
+
+	it("leaves out a suggestion that does not fit", () => {
+		const message = unsupportedMessage({
+			reason: "No.",
+			suggestions: [
+				{ described: "x".repeat(4000), selection: "source=a" },
+				{ described: "Matches", selection: "source=b" },
+			],
+			origin: "https://example.test",
+		});
+		expect(blocks(message)).toHaveLength(2);
+		expect(clicked(message, "show:0")).toBeNull();
+		expect(clicked(message, "show:1")).toBe("source=b");
+	});
+
+	it("reads back the selection beside the clicked button", () => {
+		const canonical = canonicalSelection({
+			source: "player_summaries",
+			dimensions: ["nation"],
+			measure: "seats",
+			filters: [{ key: "player", op: "in", values: ["a (b)?", "c"] }],
+			sort: "measure_asc",
+			limit: 5,
+		});
+		const message = unsupportedMessage({
+			reason: "No.",
+			suggestions: [
+				{ described: "Matches", selection: "source=a" },
+				{ described: "Matches (all) [x]", selection: canonical },
+			],
+			origin: "https://example.test",
+		});
+		expect(clicked(message, "show:1")).toBe(canonical);
+		expect(clicked(message, "show:2")).toBeNull();
+		expect(clicked(message, "other")).toBeNull();
+		expect(suggestedSelection(undefined, "show:0")).toBeNull();
 	});
 
 	it("flags only an ephemeral message, and never allows a mention", () => {

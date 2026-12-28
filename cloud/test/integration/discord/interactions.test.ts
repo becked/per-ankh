@@ -99,7 +99,8 @@ interface Block {
 	type: number;
 	content?: string;
 	items?: { media: { url: string } }[];
-	components?: { label: string; url: string }[];
+	components?: { label?: string; url?: string; content?: string }[];
+	accessory?: { label: string; custom_id: string };
 }
 
 interface Edit {
@@ -569,6 +570,131 @@ describe("a refusal before the deferred message", () => {
 	});
 });
 
+describe("a suggestion's Show button", () => {
+	// Ask an unsupported question, and return the message its refusal sends.
+	async function suggest(): Promise<Edit["message"]> {
+		replies = [
+			() =>
+				toolReply({
+					kind: "unsupported",
+					reason: "No weather data.",
+					suggestions: [SEATS_BY_NATION],
+				}),
+		];
+		expectDeferred(await ask("What was the weather?"));
+		await waitForEdits();
+		await pollUntil(async () => (await askEvents(alice.userId)) === 1);
+		return edits[0].message;
+	}
+
+	async function click(
+		message: Edit["message"],
+		discordId: string,
+		over: Record<string, unknown> = {},
+	): Promise<InteractionResponse> {
+		const res = await signed({
+			type: 3,
+			token: `token-${++tokens}`,
+			guild_id: GUILD_ID,
+			member: { user: { id: discordId } },
+			data: { component_type: 2, custom_id: "show:0" },
+			message,
+			...over,
+		});
+		expect(res.status).toBe(200);
+		return res.json<InteractionResponse>();
+	}
+
+	it("posts the answer for another member, with no model call", async () => {
+		const message = await suggest();
+		const bob = await makeUser();
+		expectDeferred(await click(message, bob.discordId));
+		await waitForEdits(2);
+
+		expect(edits[1].token).toBe(`token-${tokens}`);
+		expect(texts(edits[1])).toEqual(["**Matches played by nation**"]);
+		expect(imageUrls(edits[1])).toEqual(["attachment://chart.png"]);
+		expect(modelCalls).toBe(1);
+		expect(await ledger()).toHaveLength(1);
+		await pollUntil(async () => (await askEvents(bob.userId)) === 1);
+		expect(await askEvents(bob.userId)).toBe(1);
+		expect(await askEvents(alice.userId)).toBe(1);
+	});
+
+	it("works while the off switch is set, and logs the suggestion", async () => {
+		const message = await suggest();
+		await env.SESSIONS_KV.put(ASK_DISABLED_KEY, "1");
+		const log = vi.spyOn(console, "log").mockImplementation(() => {});
+		try {
+			expectDeferred(await click(message, alice.discordId));
+			await waitForEdits(2);
+			expect(
+				loggedLines(log).filter((l) => l.ask_suggestion_shown !== undefined),
+			).toMatchObject([
+				{
+					ask_suggestion_shown:
+						"source=player_summaries&dim=nation&measure=seats",
+				},
+			]);
+		} finally {
+			log.mockRestore();
+		}
+		expect(imageUrls(edits[1])).toEqual(["attachment://chart.png"]);
+	});
+
+	it("refuses a suggestion whose selection no longer parses", async () => {
+		const message = await suggest();
+		const stale = JSON.parse(
+			JSON.stringify(message).replace("measure=seats", "measure=retired"),
+		) as Edit["message"];
+		expect(expectEphemeral(await click(stale, alice.discordId))).toContain(
+			"can't be shown",
+		);
+		expect(edits).toHaveLength(1);
+		expect(await askEvents(alice.userId)).toBe(1);
+	});
+
+	it("says the suggestion can't be shown when its answer fails to send", async () => {
+		const message = await suggest();
+		editStatuses = [400];
+		expectDeferred(await click(message, alice.discordId));
+		await waitForEdits(3);
+		expect(edits[2].message.content).toBe(
+			"This suggestion can't be shown right now",
+		);
+	});
+
+	it("counts against the hourly limit", async () => {
+		const message = await suggest();
+		await withVar("PER_USER_DISCORD_ASKS_PER_HOUR", "1", async () => {
+			const content = expectEphemeral(await click(message, alice.discordId));
+			expect(content).toContain("in the last hour");
+		});
+		expect(edits).toHaveLength(1);
+	});
+
+	it("refuses another server, a member with no account and an unreadable suggestion", async () => {
+		const message = await suggest();
+		expectEphemeral(
+			await click(message, alice.discordId, {
+				guild_id: "5200000000000000099",
+			}),
+		);
+		expect(
+			expectEphemeral(await click(message, "5200000000000000777")),
+		).toContain("Sign in at");
+		expect(
+			expectEphemeral(
+				await click(message, alice.discordId, {
+					data: { custom_id: "show:9" },
+				}),
+			),
+		).toContain("can't be shown");
+		expect(edits).toHaveLength(1);
+		expect(await askEvents(alice.userId)).toBe(1);
+	});
+});
+
 describe("a refusal after the deferred message", () => {
 	it("says so in the channel when the month's AI budget is spent", async () => {
 		// 4M uncached input tokens at $0.30/M: $1.20 against a $1 budget.
@@ -599,6 +725,42 @@ describe("a refusal after the deferred message", () => {
 		expect(await expectPublicRefusal()).toBe(
 			"Explore can't answer that. No \\*weather\\* data.",
 		);
+	});
+
+	it("links an unsupported question's suggestions and logs them", async () => {
+		const log = vi.spyOn(console, "log").mockImplementation(() => {});
+		try {
+			replies = [
+				() =>
+					toolReply({
+						kind: "unsupported",
+						reason: "No weather data.",
+						suggestions: [SEATS_BY_NATION],
+					}),
+			];
+			expectDeferred(await ask("What was the weather?"));
+			await waitForEdits();
+			const canonical = "source=player_summaries&dim=nation&measure=seats";
+			const section = blocks(edits[0])[1];
+			expect(section.components?.[0].content).toContain(
+				`(${env.FRONTEND_ORIGIN}/stats/explore?${canonical})`,
+			);
+			expect(section.accessory).toMatchObject({
+				label: "Show",
+				custom_id: "show:0",
+			});
+			expect(
+				loggedLines(log).filter((l) => l.event === "discord_ask_refused"),
+			).toMatchObject([
+				{
+					ask_refusal: "ASK_UNSUPPORTED",
+					ask_unsupported_reason: "No weather data.",
+					ask_suggestions: [canonical],
+				},
+			]);
+		} finally {
+			log.mockRestore();
+		}
 	});
 
 	it("says so when both replies fail a check", async () => {

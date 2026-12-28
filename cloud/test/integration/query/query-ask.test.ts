@@ -475,18 +475,35 @@ describe("the answer cache", () => {
 		expect((await res.json<{ code: string }>()).code).toBe("ASK_DISABLED");
 	});
 
-	it("stores an unsupported reply to the first call", async () => {
+	it("stores an unsupported reply to the first call, with its suggestions", async () => {
+		const suggestions = [
+			"source=player_summaries&dim=nation&measure=seats&f=player:in:" +
+				alice.userId,
+		];
 		replies = [
 			() =>
 				toolReply({
 					kind: "unsupported",
 					reason: "No source records religions.",
+					suggestions: [
+						{
+							source: "player_summaries",
+							measure: "seats",
+							dimensions: ["nation"],
+							filters: [{ key: "player", op: "in", values: ["Alice"] }],
+						},
+					],
 				}),
 		];
-		expect((await ask("Which religion gets founded first?")).status).toBe(422);
+		const first = await ask("Which religion gets founded first?");
+		expect(first.status).toBe(422);
+		expect(await first.json()).toMatchObject({ suggestions });
 		const again = await ask("Which religion gets founded first?");
 		expect(again.status).toBe(422);
-		expect((await again.json<{ code: string }>()).code).toBe("ASK_UNSUPPORTED");
+		expect(await again.json()).toMatchObject({
+			code: "ASK_UNSUPPORTED",
+			suggestions,
+		});
 		expect(calls).toHaveLength(1);
 	});
 

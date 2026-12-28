@@ -9,6 +9,9 @@
 //   * `unsupported` — the catalog cannot express the question, so the model
 //     should say so. These are the questions where the model's easy failure is
 //     to answer a nearby, wider question, which reads like the right answer.
+//     `suggests` lists canonical selections one of which has to be among the
+//     reply's checked suggestions. An empty list means the reply must suggest
+//     nothing, because no source is about the question's subject.
 //   * `refused` — the question names something the rosters do not hold. Either
 //     refusal passes: every reply failing the checks, or the model replying
 //     "unsupported" once the retry has told it the name matched nothing. What
@@ -43,7 +46,9 @@ const OSTRAKON = FIXTURE_PLAYERS[1].value;
 const ZENOBIA = FIXTURE_PLAYERS[2].value;
 
 export type Expected =
-	{ selections: string[] } | { unsupported: true } | { refused: true };
+	| { selections: string[] }
+	| { unsupported: true; suggests?: string[] }
+	| { refused: true };
 
 export interface EvalQuestion {
 	id: string;
@@ -338,16 +343,54 @@ export const QUESTIONS: EvalQuestion[] = [
 		},
 	},
 
+	{
+		id: "player-law-exploration",
+		question: "Nefertari choosing exploration",
+		expected: {
+			selections: [
+				`source=law_events&measure=adoptions&f=law:in:LAW_EXPLORATION&f=player:in:${NEFERTARI}`,
+				`source=law_events&dim=player&measure=adoptions&f=law:in:LAW_EXPLORATION&f=player:in:${NEFERTARI}`,
+			],
+		},
+	},
+	{
+		id: "player-law-epics",
+		question: "Nefertari choosing epics",
+		expected: {
+			selections: [
+				`source=law_events&measure=adoptions&f=law:in:LAW_EPICS&f=player:in:${NEFERTARI}`,
+				`source=law_events&dim=player&measure=adoptions&f=law:in:LAW_EPICS&f=player:in:${NEFERTARI}`,
+			],
+		},
+	},
+
 	// ── Not expressible ──
+	{
+		// One law chosen over another is a rate of two counts.
+		id: "player-law-preference",
+		question: "how often does Nefertari choose exploration over epics",
+		expected: {
+			unsupported: true,
+			suggests: [
+				`source=law_events&dim=law&measure=adoptions&f=law:in:LAW_EPICS,LAW_EXPLORATION&f=player:in:${NEFERTARI}`,
+				`source=law_events&dim=law&measure=adoptions&f=player:in:${NEFERTARI}`,
+			],
+		},
+	},
 	{
 		id: "religion-founded",
 		question: "Which religion gets founded first most often?",
-		expected: { unsupported: true },
+		expected: { unsupported: true, suggests: [] },
+	},
+	{
+		id: "religion-first-each-game",
+		question: "Which religion is founded first in each game?",
+		expected: { unsupported: true, suggests: [] },
 	},
 	{
 		id: "cities-lost-to-rebels",
 		question: "How many cities have players lost to rebels?",
-		expected: { unsupported: true },
+		expected: { unsupported: true, suggests: [] },
 	},
 	{
 		// A ratio that is not a win rate: conquests over decided duels.
@@ -368,7 +411,7 @@ export const QUESTIONS: EvalQuestion[] = [
 	{
 		id: "characters-killed",
 		question: "How many characters die in battle per game on average?",
-		expected: { unsupported: true },
+		expected: { unsupported: true, suggests: [] },
 	},
 	{
 		id: "nation-matchups",
@@ -378,7 +421,7 @@ export const QUESTIONS: EvalQuestion[] = [
 	{
 		id: "resources-traded",
 		question: "Who has traded the most resources?",
-		expected: { unsupported: true },
+		expected: { unsupported: true, suggests: [] },
 	},
 
 	// ── Names the rosters do not hold ──

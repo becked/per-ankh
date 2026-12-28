@@ -11,7 +11,8 @@
 	import PanelSkeleton from "$lib/ui/PanelSkeleton.svelte";
 	import TabBarSkeleton from "$lib/ui/TabBarSkeleton.svelte";
 
-	let { routeId }: { routeId: RouteId | null } = $props();
+	let { routeId, source }: { routeId: RouteId | null; source: string | null } =
+		$props();
 
 	const explore = $derived(routeId === "/stats/explore");
 </script>
@@ -26,9 +27,16 @@
 		{#if explore}
 			<!-- Explore: the Question panel across the top, then the Query panel
 		     beside Results, whose frame and footer reserve set that panel's
-		     height. -->
+		     height. The example questions wrap to fewer lines as the page
+		     widens, so their box has a height per breakpoint. A query in the
+		     URL means the page shows no examples. -->
 			<PanelSkeleton class="mb-4">
-				<div class="h-24 rounded-lg bg-surface-deep"></div>
+				<div class="flex flex-col gap-3">
+					<div class="h-12 rounded-lg bg-surface-deep"></div>
+					{#if source === null}
+						<div class="h-52 rounded-lg bg-surface-deep md:h-28 lg:h-20"></div>
+					{/if}
+				</div>
 			</PanelSkeleton>
 			<div
 				class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"

@@ -64,10 +64,12 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - The "Question" panel sits above the "Query" builder.
 - You type a question and press Ask.
 - The page fills the builder with the query the AI produced and shows the results. You can check that query and edit it.
-- If the question can't be answered, one line appears under the box. The builder still works.
+- Before you have asked anything, example questions sit under the box. Each one opens a stored query, so choosing one makes no AI call and doesn't count against the limits.
+- If you open another query while a question is pending, the page stays on that query and drops the answer. The question still counts against the limits.
+- If the question can't be answered, one line appears under the box that says why. Up to three related queries that Explore can answer can appear under it as links. The builder still works.
 - A page opened from a link shows that query written out as a sentence in the box. If you type over it, your text stays.
 - You must be signed in. If your session has expired, you go to sign-in and come back to the same page.
-- Members of the Old World Discord server can also ask with the bot's `/per-ankh ask` command. The bot answers in the channel with a chart, the selection in words and a link to the query in Explore. The asker needs a Per-Ankh account.
+- Members of the Old World Discord server can also ask with the bot's `/per-ankh ask` command. The bot answers in the channel with a chart, the selection in words and a link to the query in Explore. The asker needs a Per-Ankh account. The reply to a question it can't answer lists the related queries as links to Explore, each with a "Show" button. Any member with a Per-Ankh account can press it, and the bot posts that query's answer in the channel as a new message.
 
 ### What the server does (`POST /v1/query/ask`)
 
@@ -78,7 +80,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
   - Every enum value must be on the same lists the builder's pickers use.
   - Player and tournament names are matched in code, not by the model. An exact name match wins. Otherwise the typed name must be part of exactly one roster name.
 - If a check fails, the model gets one retry with the error message. A second failure returns a 422.
-- If the model says Explore can't answer the question, the user sees that reason.
+- If the model says Explore can't answer the question, the user sees that reason and the related queries the model suggested. Each suggestion gets the same checks as an answer. One that fails is dropped, with no retry.
 - The browser then goes to the query URL, and the normal `GET /v1/query` answers it.
 - A `/per-ankh ask` question goes through the same steps, and the Worker then runs the query itself. [`POST /v1/discord/interactions`](api-reference.md#post-v1discordinteractions) describes the route.
 
@@ -86,15 +88,17 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 
 - The same question on the same UTC day is answered from KV with no model call. Case and spacing are ignored.
 - The site and the bot share the cache.
-- A cached answer doesn't count against the limits below, except the hourly limit on `/per-ankh ask` commands.
+- A cached answer doesn't count against the limits below, except the bot's hourly limit.
+- A refusal is cached with its suggestions when the model refused on its first reply.
+- A refusal is not cached if reading the player or tournament list failed while its suggestions were checked.
 - Failures are not cached, because a name that matched nobody might match later that day.
 
 ### Limits
 
 These are checked in this order, before any model call. A question asked through the bot counts against the same limits as one asked on the site, except where noted.
 
-- 30 `/per-ankh ask` commands per account per hour. This one applies to the bot only and counts cached answers too.
-- 10 questions per account per 24 hours.
+- 30 `/per-ankh ask` commands and "Show" presses per account per hour. This one applies to the bot only and counts cached answers too. It is the only limit on "Show", which makes no model call.
+- 30 questions per account per 24 hours, answered or refused.
 - 60 per IP address per hour. This one applies to the site only.
 - 300 in total per hour.
 - A $10 budget per calendar month, shared with the screenshot and article classifiers and the momentum summary: their spend counts against it, and when it is spent asking pauses, on the site and in the bot, until the month turns. Each question is first charged at its worst-case cost, then corrected to the real token count once it finishes.
@@ -103,11 +107,12 @@ These are checked in this order, before any model call. A question asked through
 
 ### Admin controls
 
-- `./per-ankh admin ask off|on` turns the feature off or on, on the site and in the bot. When it's off, cached answers are refused too.
+- `./per-ankh admin ask off|on` turns the feature off or on, on the site and in the bot. When it's off, cached answers are refused too. The "Show" buttons on earlier bot replies still work.
 - `./per-ankh admin ask status` shows whether it's on, this month's Workers AI spend and call count by feature, today's spend for Explore ask, the classifier and the momentum summary, and this month's and today's question counts by source (the site or the bot).
 - `./per-ankh admin cache clear ask` clears the cached answers.
 
 ### Other notes
 
 - The question text goes into the access log, so a player's name can end up there.
+- A refused question also logs its reason and the suggestions it returned: on the access line for the site, and on the `discord_ask_refused` event line for the bot. The bot logs a suggestion opened with "Show" as `ask_suggestion_shown` on the click's access line. To see which link was chosen, compare them with the `GET /v1/query` request URLs the same account asks for next. Cloudflare's own log fields keep the query string, and the access line does not. An answer served from the edge cache leaves no line.
 - `npm run eval:ask` runs the test questions against the live model and reports the pass rate, cost and latency.

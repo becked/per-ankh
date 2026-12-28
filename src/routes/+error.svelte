@@ -60,6 +60,7 @@
 					key={skeleton}
 					routeId={page.route.id}
 					tab={page.url.searchParams.get("tab")}
+					source={page.url.searchParams.get("source")}
 				/>
 			</div>
 		{/if}
