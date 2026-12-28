@@ -1,5 +1,25 @@
 # Changelog
 
+## [2026-12-27-14ae7af] - 2026-12-27
+
+### Features
+
+- (explore) add a "Shortest game" measure — [b3e50d3](https://github.com/becked/per-ankh/commit/b3e50d33d019d38052d93a804bed943ea7ce8579)
+- (games) add a game mode filter to /games — [f02d6dc](https://github.com/becked/per-ankh/commit/f02d6dcc33327a14e32b309b6b796af35d7eb145)
+- (explore) link the shortest and longest game to the game itself — [5e67f1a](https://github.com/becked/per-ankh/commit/5e67f1aa304fa058d9c112eaaa6754183957d4e3)
+- (explore) move the ask and turning-point summaries to deepseek-v4.1-flash-1214 — [a3d3b39](https://github.com/becked/per-ankh/commit/a3d3b39018ae179c273adb6693cef7b8bca8863f)
+
+### Fixes
+
+- (explore) address the first fit review — [40b2c48](https://github.com/becked/per-ankh/commit/40b2c4845dc89627640aab29e085b66c3351ae3f)
+- (explore) keep the duel opponent filter out of the join order — [2616d7a](https://github.com/becked/per-ankh/commit/2616d7a03761ba879dc23cc8add40ecc4d398f69)
+- (explore) keep the seat number out of the player join order — [5999831](https://github.com/becked/per-ankh/commit/5999831b8f43975733d6b4c6a741dfce48de8e6c)
+
+### Other
+
+- (explore) address the first fit review — [45a924b](https://github.com/becked/per-ankh/commit/45a924be6b89880e8772da2509910fc7205c7d7d)
+- (explore) correct the player join comment — [21002d3](https://github.com/becked/per-ankh/commit/21002d3895484ad85e2fa6ab8013878157a65c9f)
+
 ## [2026-12-27-f392f47] - 2026-12-27
 
 ### Fixes
