@@ -1246,7 +1246,7 @@ describe("a list of games", () => {
 
 	it("sorts by the title the reader sees", async () => {
 		const ids: string[] = [];
-		for (const totalTurns of [651, 652, 653, 654, 655]) {
+		for (const totalTurns of [651, 652, 653, 654, 655, 656]) {
 			const res = await postMultipart({
 				path: "/v1/games",
 				form: await buildUploadFormData({
@@ -1266,6 +1266,7 @@ describe("a list of games", () => {
 			[null, "Game12 rematch", "NATION_ROME"],
 			// No seat claimed, so the title takes the first human's nation.
 			[null, "", null],
+			["iron", "", null],
 		];
 		for (const [i, [display, name, nation]] of names.entries()) {
 			await env.SHARE_DB.prepare(
@@ -1275,13 +1276,14 @@ describe("a list of games", () => {
 				.run();
 		}
 		const rows = await rowsOf(
-			"source=games&dim=game&measure=matches&sort=dimension_asc&f=total_turns:gte:651&f=total_turns:lte:655",
+			"source=games&dim=game&measure=matches&sort=dimension_asc&f=total_turns:gte:651&f=total_turns:lte:656",
 		);
 		expect(rows.map((r) => r.game)).toEqual([
 			"Egypt - 655 turns",
 			"Game12 rematch",
 			"Hatti - 652 turns",
 			"Hello",
+			"iron",
 			"Rome - 653 turns",
 		]);
 		// The site builds the title from the key columns.

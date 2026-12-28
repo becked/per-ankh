@@ -44,7 +44,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - Only public games are included, and challenge runs are left out.
 - A match uploaded by both players is counted once. Averages, sums and "Shortest game" read only one upload per match.
 - Grouping by Player leaves out seats that don't belong to any account.
-- "Is not" also leaves out rows where the value is missing. On "Techs researched" and "Wonders built" it keeps a player with nothing recorded. On "Laws adopted" it does too, unless the save records no laws for anyone, because old builds of the game didn't record them.
+- "Is not" also leaves out rows where the value is missing. On "Techs researched" and "Wonders built" it keeps a player with nothing recorded. On "Laws adopted" it does too, unless the save records no laws for any player. That leaves out saves from before the game recorded laws, and also games where nobody adopted one.
 - Answers are cached at the edge for 60 seconds.
 
 ### Results

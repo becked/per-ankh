@@ -346,7 +346,8 @@ export interface CatalogFilter {
 	// The event table and column whose rows for the seat hold the values. The
 	// filter then tests the seat's whole list, and not one row of it.
 	// `skipsUnrecorded` makes `not_in` leave out an upload with no rows at all in
-	// the table, for events that older builds of the game did not record.
+	// the table. Older builds of the game wrote no such events, and an upload
+	// from one looks the same as a game where nobody had any.
 	seatEvents?: { table: string; column: string; skipsUnrecorded?: true };
 	vocabulary?: string;
 	ops: readonly FilterOp[];
@@ -486,7 +487,7 @@ const GAME_DIMENSIONS: CatalogDimension[] = [
 		sql: "g.game_id",
 		// What "By name" sorts on. A reader sees the same title, which gameLabel
 		// builds from the key columns.
-		labelSql: gameTitleSql("g"),
+		labelSql: `${gameTitleSql("g")} COLLATE NOCASE`,
 		keyColumns: [
 			{ suffix: "id", sql: "g.game_id" },
 			{ suffix: "display_name", sql: "g.display_name" },
