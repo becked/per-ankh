@@ -67,10 +67,10 @@ export function nextGameSort(
 // ─── The two seats of a row ──────────────────────────────────────────
 
 // The seat the row's own nation names: the one the uploader claimed, falling
-// back to the first human in player order — the same fallback the list
-// query's COALESCE(user_nation, …) applies to an observer-mode upload, so the
-// cell's "you" and its nation can't disagree. Null when the row carries no
-// roster (`?players=1` not asked for, or a game with no seat rows).
+// back to the first human in player order — the same fallback
+// gameNationSql (cloud/src/games-scope.ts) applies to an observer-mode upload,
+// so the cell's "you" and its nation can't disagree. Null when the row carries
+// no roster (`?players=1` not asked for, or a game with no seat rows).
 function gameSelfIndex(game: GameListItem): number | null {
 	if (game.uploader_player_index != null) return game.uploader_player_index;
 	return game.players?.find((p) => p.is_human)?.player_index ?? null;

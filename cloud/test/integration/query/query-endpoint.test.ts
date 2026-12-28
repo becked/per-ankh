@@ -783,9 +783,8 @@ describe("the response", () => {
 	});
 
 	it("bounds the answer by the row cap", async () => {
-		// The cap is what the answer says about itself: there is no truncation
-		// flag on the response, so the only claim here is that a selection
-		// never returns more groups than it asked for.
+		// The statement reads one row past the cap, and that row must not reach
+		// the answer.
 		const full = await ask("source=player_summaries&dim=nation&measure=seats");
 		expect((await full.json<QueryBody>()).rows.length).toBeGreaterThan(1);
 
