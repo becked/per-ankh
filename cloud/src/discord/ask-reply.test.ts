@@ -7,6 +7,7 @@ import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import { getSeriesColor } from "../../../src/lib/config/charts";
 import { getNationChartColor } from "../../../src/lib/config/nations";
+import { textWidth } from "../og-card/wrap";
 import { sourceByKey } from "../query/catalog";
 import type { QueryAnswer } from "../query/handlers";
 import { canonicalSelection } from "../query/select";
@@ -138,7 +139,7 @@ describe("answerRows", () => {
 		expect(rows[0].label).toBe("No turn order");
 	});
 
-	it("names a game, and one nobody named by its nation and length", () => {
+	it("names a game with its save date, and one nobody named by its nation and length", () => {
 		const game = (display: string | null, name: string | null) => ({
 			game: display ?? name,
 			game_id: "g".repeat(21),
@@ -146,6 +147,7 @@ describe("answerRows", () => {
 			game_name: name,
 			game_user_nation: "NATION_HITTITE",
 			game_total_turns: 88,
+			game_save_date: "2026-05-01",
 			value: 1,
 		});
 		const rows = answerRows(
@@ -155,16 +157,20 @@ describe("answerRows", () => {
 					game("Game7", "Game12"),
 					game(null, "Rome falls"),
 					game(null, "Game12"),
-					{ ...game(null, ""), game_user_nation: null },
+					{
+						...game(null, ""),
+						game_user_nation: null,
+						game_save_date: null,
+					},
 				],
 			),
 			players,
 		);
-		expect(rows.map((r) => r.label)).toEqual([
-			"Game7",
-			"Rome falls",
-			"Hatti - 88 turns",
-			"Turn 88",
+		expect(rows.map((r) => [r.label, r.date])).toEqual([
+			["Game7", "2026-05-01"],
+			["Rome falls", "2026-05-01"],
+			["Hatti - 88 turns", "2026-05-01"],
+			["Turn 88", null],
 		]);
 	});
 
@@ -290,6 +296,32 @@ describe("buildAskChartSvg", () => {
 		expect((svg.match(/clip-path="url\(#/g) ?? []).length).toBe(4);
 	});
 
+	it("draws a list of games' save dates in a column clear of the labels and bars", () => {
+		const games = [
+			{ label: "x".repeat(80), date: "2026-05-01", value: "2", amount: 2 },
+			{ label: "Hatti - 88 turns", date: null, value: "1", amount: 1 },
+		];
+		const svg = buildAskChartSvg(games);
+		const box = (id: string): { left: number; right: number } => {
+			const [, x, width] = new RegExp(
+				`<clipPath id="${id}"><rect x="([\\d.]+)" y="[\\d.]+" width="([\\d.]+)"`,
+			).exec(svg)!;
+			return { left: Number(x), right: Number(x) + Number(width) };
+		};
+		const barLeft = Number(
+			new RegExp(`<rect x="([\\d.]+)"[^>]*fill="${getSeriesColor(0)}"`).exec(
+				svg,
+			)![1],
+		);
+		expect(svg).toContain(">2026-05-01<");
+		expect(box("date-0").left).toBeGreaterThan(box("label-0").right);
+		expect(barLeft).toBeGreaterThan(box("date-0").right);
+		expect(textWidth("2026-05-01", { size: 28, weight: 400 })).toBeLessThan(
+			box("date-0").right - box("date-0").left,
+		);
+		expect(svg).not.toContain('id="date-1"');
+	});
+
 	it("grows with the row count", () => {
 		const height = (rows: number): number =>
 			Number(
@@ -374,6 +406,24 @@ describe("buildAnswerReply", () => {
 			render,
 		);
 		expect(altText(message)).toBe(`${label}: 1\n${label}: 2`);
+	});
+
+	it("names a game's save date in the alt text and the text fallback", async () => {
+		const input = {
+			question: "q",
+			described: "Players by game",
+			rows: [
+				{ label: "Rome falls", date: "2026-05-01", value: "2", amount: 2 },
+			],
+			selection: "source=player_summaries&dim=game&measure=seats",
+			origin: "https://site.test",
+		};
+		const drawn = await buildAnswerReply(input, render);
+		expect(altText(drawn.message)).toBe("Rome falls · 2026-05-01: 2");
+		const asText = await buildAnswerReply(input, async () => {
+			throw new Error("resvg failed");
+		});
+		expect(texts(asText.message)[1]).toBe("Rome falls · 2026-05-01: 2");
 	});
 
 	it("still sends the reply, with the rows as text, when the chart fails", async () => {

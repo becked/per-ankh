@@ -307,6 +307,9 @@ export type MeasureUnit = "match" | "save" | "seat" | "event";
 export interface CatalogMeasure {
 	key: string;
 	label: string;
+	// The label when the selection groups by `game`, where a row is one game and
+	// `label` would read as a count of games.
+	labelPerGame?: string;
 	reach: Reach;
 	unit: MeasureUnit;
 	// Three shapes, in the order the compiler tries them:
@@ -494,6 +497,7 @@ const GAME_DIMENSIONS: CatalogDimension[] = [
 			{ suffix: "name", sql: "g.game_name" },
 			{ suffix: "user_nation", sql: gameNationSql("g") },
 			{ suffix: "total_turns", sql: "g.total_turns", type: "number" },
+			{ suffix: "save_date", sql: "g.save_date", type: "date" },
 		],
 		filterable: false,
 	},
@@ -769,12 +773,14 @@ const PLAYER_MEASURES: CatalogMeasure[] = [
 		// game-grain `matches` above.
 		key: "seats",
 		label: "Matches played",
+		labelPerGame: "Players",
 		reach: "player",
 		unit: "seat",
 	},
 	{
 		key: "wins",
 		label: "Matches won",
+		labelPerGame: "Winners",
 		reach: "player",
 		unit: "seat",
 		// A count with a predicate, which neither of the other two shapes
@@ -1565,6 +1571,7 @@ export interface CatalogDimensionWire {
 export interface CatalogMeasureWire {
 	key: string;
 	label: string;
+	label_per_game?: string;
 	unit: MeasureUnit;
 }
 
@@ -1637,6 +1644,7 @@ export function serializeCatalog(
 			measures: s.measures.map((m) => ({
 				key: m.key,
 				label: m.label,
+				...(m.labelPerGame ? { label_per_game: m.labelPerGame } : {}),
 				unit: m.unit,
 			})),
 			filters: s.filters.map((f) => ({

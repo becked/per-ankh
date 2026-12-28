@@ -11,7 +11,13 @@
 // screen. Sort and row count are left out, because they order and cut the
 // rows without changing what is counted.
 
-import { isRangeOp, opLabel, type Draft, type DraftFilter } from "./selection";
+import {
+	isRangeOp,
+	measureLabel,
+	opLabel,
+	type Draft,
+	type DraftFilter,
+} from "./selection";
 import type { CatalogFilter, QueryCatalog } from "./types";
 import { rosterFor, valueLabel } from "./value-labels";
 
@@ -61,7 +67,7 @@ export function describeDraft(draft: Draft, catalog: QueryCatalog): string {
 		return spec && f.values.length > 0 ? [filterClause(f, spec, catalog)] : [];
 	});
 
-	let text = measure.label;
+	let text = measureLabel(measure, source, draft.dimensions);
 	if (groupings.length > 0) text += ` by ${groupings.join(" and ")}`;
 	if (clauses.length > 0) text += `, where ${clauses.join(" and ")}`;
 	return text;

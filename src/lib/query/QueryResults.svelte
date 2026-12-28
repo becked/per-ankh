@@ -28,7 +28,7 @@
 	import type { CatalogSource, QueryCatalog, QueryResult } from "./types";
 	import ValueIcon from "./ValueIcon.svelte";
 	import { NOT_RECORDED_LABEL } from "./copy";
-	import { cellLabel, formatMeasure } from "./value-labels";
+	import { cellLabel, formatMeasure, gameDate } from "./value-labels";
 	import { vocabularyFor } from "./vocabularies";
 
 	// `rosters` is the half of the vocabulary the Worker serves — a
@@ -160,6 +160,10 @@
 										>
 											{cellLabel(row, column, null, NOT_RECORDED_LABEL)}
 										</a>
+										<!-- Two games nobody named can have the same title. -->
+										<span class="font-normal text-tan">
+											{gameDate(row, column)}
+										</span>
 									{:else}
 										{cellLabel(row, column, column.vocab, NOT_RECORDED_LABEL)}
 									{/if}

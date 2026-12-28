@@ -428,7 +428,9 @@ export async function runQuery(
 			truncated,
 			measure: {
 				key: measure.key,
-				label: measure.label,
+				label:
+					compiled.columns.find((c) => c.role === "measure")?.label ??
+					measure.label,
 				unit: measure.unit,
 			},
 		},

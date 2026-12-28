@@ -389,7 +389,7 @@ export function compileQuery(
 	selectParts.push(`${measureSql(measure, source)} AS value`);
 	columns.push({
 		key: "value",
-		label: measure.label,
+		label: (groupsByGame ? measure.labelPerGame : null) ?? measure.label,
 		role: "measure",
 		type: "number",
 		alias: "value",
