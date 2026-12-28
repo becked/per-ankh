@@ -10,8 +10,8 @@ import {
 	matchRosterName,
 	readAnswer,
 	readModelReply,
-	type AskAnswer,
 	type RosterLoader,
+	type SelectionAnswer,
 } from "./ask";
 import { SOURCES, type CatalogRosterOption } from "./catalog";
 
@@ -27,8 +27,6 @@ const TOURNAMENTS: CatalogRosterOption[] = [
 ];
 const rosters: RosterLoader = async (v) =>
 	v === "player" ? PLAYERS : TOURNAMENTS;
-
-type SelectionAnswer = Extract<AskAnswer, { kind: "selection" }>;
 
 function selection(over: Partial<SelectionAnswer>): SelectionAnswer {
 	return {

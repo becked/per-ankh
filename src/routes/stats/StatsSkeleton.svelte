@@ -26,9 +26,13 @@
 		{#if explore}
 			<!-- Explore: the Question panel across the top, then the Query panel
 		     beside Results, whose frame and footer reserve set that panel's
-		     height. -->
+		     height. The example questions wrap to fewer lines as the page
+		     widens, so their box has a height per breakpoint. -->
 			<PanelSkeleton class="mb-4">
-				<div class="h-28 rounded-lg bg-surface-deep"></div>
+				<div class="flex flex-col gap-3">
+					<div class="h-12 rounded-lg bg-surface-deep"></div>
+					<div class="h-52 rounded-lg bg-surface-deep md:h-28 lg:h-20"></div>
+				</div>
 			</PanelSkeleton>
 			<div
 				class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"

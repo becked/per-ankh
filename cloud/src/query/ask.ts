@@ -481,8 +481,6 @@ export function readModelReply(result: unknown): ModelReply {
 	};
 }
 
-// What the model's tool arguments say, after a shape check. The selection half
-// is still unchecked against the catalog.
 export interface SelectionAnswer {
 	kind: "selection";
 	source: string;
@@ -493,6 +491,8 @@ export interface SelectionAnswer {
 	limit: number | null;
 }
 
+// What the model's tool arguments say, after a shape check. The selections
+// are still unchecked against the catalog.
 export type AskAnswer =
 	| { kind: "unsupported"; reason: string; suggestions: SelectionAnswer[] }
 	| SelectionAnswer;

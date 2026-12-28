@@ -25,7 +25,6 @@
 	import { page } from "$app/state";
 	import StatsHeader from "$lib/stats/StatsHeader.svelte";
 	import Panel from "$lib/ui/Panel.svelte";
-	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import AskQuestion from "$lib/query/AskQuestion.svelte";
 	import { NO_ROWS_MESSAGE } from "$lib/query/copy";
 	import { describeDraft } from "$lib/query/describe";
@@ -82,9 +81,7 @@
 				     asked there lands in the builder's controls as the model read
 				     it, where it can be checked and edited before asking again. -->
 				<Panel title="Question" class="mb-4">
-					<PanelInset>
-						<AskQuestion {described} catalog={data.catalog} />
-					</PanelInset>
+					<AskQuestion {described} catalog={data.catalog} />
 				</Panel>
 
 				<div
