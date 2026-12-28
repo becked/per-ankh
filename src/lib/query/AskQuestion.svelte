@@ -168,11 +168,18 @@
 				{refusal.line}
 			</p>
 			{#if refusal.suggestions.length > 0}
-				<ul class="flex flex-col items-start gap-1 text-xs">
-					{#each refusal.suggestions as selection (selection)}
-						<li>{@render queryLink(selection, suggestionText(selection))}</li>
-					{/each}
-				</ul>
+				<div class="mt-1.5 text-xs text-gray-400">
+					<p class="mb-1">
+						{refusal.suggestions.length === 1
+							? "Try this:"
+							: "Try one of these:"}
+					</p>
+					<ul class="ml-4 list-disc space-y-1">
+						{#each refusal.suggestions as selection (selection)}
+							<li>{@render queryLink(selection, suggestionText(selection))}</li>
+						{/each}
+					</ul>
+				</div>
 			{/if}
 		{/if}
 	</form>
