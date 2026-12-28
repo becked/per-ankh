@@ -15,7 +15,6 @@
 		key,
 		routeId,
 		tab,
-		source,
 	}: {
 		key: SkeletonKey;
 		// The destination's route id, for the skeletons that draw one of several
@@ -23,15 +22,13 @@
 		routeId: RouteId | null;
 		// The destination's ?tab=, for the profile's tab bar.
 		tab: string | null;
-		// The destination's ?source=, which Explore has once a question is asked.
-		source: string | null;
 	} = $props();
 </script>
 
 {#if key === "profile"}
 	<ProfileSkeleton {tab} />
 {:else if key === "stats" || key === "explore"}
-	<StatsSkeleton {routeId} {source} />
+	<StatsSkeleton {routeId} />
 {:else if key === "game"}
 	<GameSkeleton {routeId} />
 {:else if key === "games"}

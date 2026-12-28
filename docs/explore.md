@@ -74,7 +74,6 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - The "Question" panel sits above the "Query" builder.
 - You type a question and press Ask.
 - The page fills the builder with the query the AI produced and shows the results. You can check that query and edit it.
-- Before you have asked anything, example questions sit under the box. Each one opens a stored query, so choosing one makes no AI call and doesn't count against the limits.
 - If you open another query while a question is pending, the page stays on that query and drops the answer. The question still counts against the limits.
 - If the question can't be answered, one line appears under the box that says why. Up to three related queries that Explore can answer can appear under it as links. The builder still works.
 - A page opened from a link shows that query written out as a sentence in the box. If you type over it, your text stays.

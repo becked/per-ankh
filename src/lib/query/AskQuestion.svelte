@@ -5,9 +5,6 @@
 	// question as the model read it and the results panel answers it — the
 	// same path a hand-built question takes.
 	//
-	// Before anything has been asked, example questions sit under the input as
-	// links to stored selections.
-	//
 	// A refusal is one line under the input, and the builder keeps working
 	// whatever the reason. A question Explore can't answer can bring related
 	// selections, shown as links under that line. The page learns that the
@@ -26,7 +23,6 @@
 	import PanelInset from "$lib/ui/PanelInset.svelte";
 	import { ASK_UNMATCHED_LEAD, ASK_UNSUPPORTED_LEAD } from "./copy";
 	import { describeDraft } from "./describe";
-	import { EXAMPLE_QUESTIONS } from "./examples";
 	import { ASK_QUESTION_MAX } from "./limits";
 	import { draftFromParams } from "./selection";
 	import type { QueryCatalog } from "./types";
@@ -58,8 +54,8 @@
 	let refusal = $state<{ line: string; suggestions: string[] } | null>(null);
 
 	// A refusal belongs to the question on screen when it was asked, so any
-	// navigation clears it. A link to a query is an example or a suggestion,
-	// and the input then shows that query in words even if something was typed.
+	// navigation clears it. A link to a query is a suggestion, and
+	// the input then shows that query in words even if something was typed.
 	// The Explore tab is a link to no query, so it leaves typed text alone.
 	afterNavigate(({ type }) => {
 		refusal = null;
@@ -146,54 +142,41 @@
 	}
 </script>
 
-<!-- StatsSkeleton (src/routes/stats/StatsSkeleton.svelte) draws these two
-     insets while a navigation to /stats/explore is pending, and reserves the
-     height of the example list. It leaves the examples out when the URL has a
-     source, as this does. Update it when either inset changes. -->
-<div class="flex flex-col gap-3">
-	<PanelInset>
-		<form class="flex flex-col gap-1.5" onsubmit={submit} aria-busy={asking}>
-			<div class="flex items-center gap-2">
-				<input
-					class="{INPUT_CLASS} min-w-0 flex-1 text-xs text-tan disabled:opacity-50"
-					type="text"
-					bind:value={question}
-					maxlength={ASK_QUESTION_MAX}
-					disabled={asking}
-					aria-label="Your question"
-					aria-describedby={refusal ? "ask-refusal" : undefined}
-				/>
-				<button
-					type="submit"
-					class={ASK_BTN}
-					disabled={asking || question.trim() === ""}>Ask</button
-				>
-			</div>
-			{#if refusal}
-				<p id="ask-refusal" class="text-xs text-gray-400" role="status">
-					{refusal.line}
-				</p>
-				{#if refusal.suggestions.length > 0}
-					<ul class="flex flex-col items-start gap-1 text-xs">
-						{#each refusal.suggestions as selection (selection)}
-							<li>{@render queryLink(selection, suggestionText(selection))}</li>
-						{/each}
-					</ul>
-				{/if}
+<!-- StatsSkeleton (src/routes/stats/StatsSkeleton.svelte) draws this
+     inset while a navigation to /stats/explore is pending. Update it when the
+     inset changes. -->
+<PanelInset>
+	<form class="flex flex-col gap-1.5" onsubmit={submit} aria-busy={asking}>
+		<div class="flex items-center gap-2">
+			<input
+				class="{INPUT_CLASS} min-w-0 flex-1 text-xs text-tan disabled:opacity-50"
+				type="text"
+				bind:value={question}
+				maxlength={ASK_QUESTION_MAX}
+				disabled={asking}
+				aria-label="Your question"
+				aria-describedby={refusal ? "ask-refusal" : undefined}
+			/>
+			<button
+				type="submit"
+				class={ASK_BTN}
+				disabled={asking || question.trim() === ""}>Ask</button
+			>
+		</div>
+		{#if refusal}
+			<p id="ask-refusal" class="text-xs text-gray-400" role="status">
+				{refusal.line}
+			</p>
+			{#if refusal.suggestions.length > 0}
+				<ul class="flex flex-col items-start gap-1 text-xs">
+					{#each refusal.suggestions as selection (selection)}
+						<li>{@render queryLink(selection, suggestionText(selection))}</li>
+					{/each}
+				</ul>
 			{/if}
-		</form>
-	</PanelInset>
-
-	{#if described === ""}
-		<PanelInset label="Examples">
-			<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-				{#each EXAMPLE_QUESTIONS as example (example.selection)}
-					<li>{@render queryLink(example.selection, example.question)}</li>
-				{/each}
-			</ul>
-		</PanelInset>
-	{/if}
-</div>
+		{/if}
+	</form>
+</PanelInset>
 
 {#snippet queryLink(selection: string, text: string)}
 	<a
