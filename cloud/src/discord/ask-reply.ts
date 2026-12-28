@@ -211,9 +211,8 @@ export function suggestedSelection(
 }
 
 // An answer's rows as the chart and the text fallback print them. A row's
-// label is its dimension values joined in column order, with a game's save date
-// after its title. A selection with no dimension returns one total, labelled
-// with its measure.
+// label is its dimension values joined in column order. A selection with no
+// dimension returns one total, labelled with its measure.
 export function answerRows(
 	answer: QueryAnswer,
 	source: QuerySource,
@@ -234,6 +233,7 @@ export function answerRows(
 		dimensions.length === 1 && dimensions[0].vocabulary === "nation"
 			? dimensions[0].column.key
 			: null;
+	const gameColumn = dimensions.find((d) => d.column.type === "game")?.column;
 	const measure = answer.columns.find((c) => c.role === "measure");
 	return answer.rows.map((row) => {
 		const raw = measure ? row[measure.key] : null;
@@ -243,12 +243,11 @@ export function answerRows(
 				dimensions.length === 0
 					? answer.measure.label
 					: dimensions
-							.flatMap(({ column, vocab }) => [
+							.map(({ column, vocab }) =>
 								cellLabel(row, column, vocab, NOT_RECORDED_LABEL),
-								gameDate(row, column),
-							])
-							.filter((part) => part !== null)
+							)
 							.join(" · "),
+			...(gameColumn ? { date: gameDate(row, gameColumn) } : {}),
 			value: formatMeasure(raw),
 			amount: amount !== null && Number.isFinite(amount) ? amount : null,
 			...(nationKey === null
@@ -284,13 +283,18 @@ function fitText(parts: {
 	return { heading: parts.heading, rows, described, link };
 }
 
+// What a row stands for, where the text has no columns.
+function rowName(row: ChartRow): string {
+	return row.date == null ? row.label : `${row.label} · ${row.date}`;
+}
+
 // The chart's rows as its alt text, which Discord reads as plain text, so
 // nothing in it is escaped. Rows past the ceiling are dropped whole, so that no
 // value is cut short.
 function chartAltText(rows: readonly ChartRow[]): string {
 	const lines = rows
 		.slice(0, CHART_MAX_ROWS)
-		.map((row) => `${row.label}: ${row.value}`);
+		.map((row) => `${rowName(row)}: ${row.value}`);
 	while (lines.join("\n").length > ALT_TEXT_MAX) lines.pop();
 	return lines.join("\n");
 }
@@ -338,7 +342,7 @@ export async function buildAnswerReply(
 	} else if (!chart) {
 		rowsText = rows
 			.slice(0, CHART_MAX_ROWS)
-			.map((row) => `${escapeMarkdown(row.label)}: ${row.value}`)
+			.map((row) => `${escapeMarkdown(rowName(row))}: ${row.value}`)
 			.join("\n");
 	}
 
