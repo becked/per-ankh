@@ -103,10 +103,11 @@ export interface QueryCatalog {
 export interface ResultColumn {
 	key: string;
 	label: string;
-	// `key` columns are what a cell links with, never rendered as a column of
-	// their own: an identity dimension's user_id and slug, a game's id and the
-	// fields its name is built from, or the id of the game that holds a
-	// measure's value (`value_game_id`).
+	// `key` columns are what a cell links with or shows with its value, and the
+	// results table gives them no column of their own: an identity dimension's
+	// user_id and slug, a game's id, the fields its name is built from and its
+	// save date, or the id of the game that holds a measure's value
+	// (`value_game_id`).
 	role: "dimension" | "measure" | "key";
 	type: DimensionType | "number";
 }
