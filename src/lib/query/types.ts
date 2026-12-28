@@ -22,7 +22,7 @@ export type ValueType =
 	| "tournament_phase"
 	| "game_mode";
 
-export type FilterOp = "in" | "not_in" | "gte" | "lte";
+export type FilterOp = "in" | "not_in" | "all" | "gte" | "lte";
 
 // What one counted or averaged thing is. Shown beside the measure, because a
 // number that is per-save rather than per-match has to say so where it is read.

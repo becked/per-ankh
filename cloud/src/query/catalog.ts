@@ -332,17 +332,23 @@ export interface CatalogFilter {
 	label: string;
 	reach: Reach;
 	type: ValueType;
-	// The column expression a value is compared against. Absent for
-	// `tournament`, `tournament_phase` and `game_mode`, whose predicates are
-	// subqueries rather than comparisons.
+	// The column expression a value is compared against. Absent where the
+	// predicate is a subquery rather than a comparison: `tournament`,
+	// `tournament_phase`, `game_mode` and every filter with `seatEvents`.
 	sql?: string;
+	// The event table and column whose rows for the seat hold the values. The
+	// filter then tests the seat's whole list, and not one row of it.
+	seatEvents?: { table: string; column: string };
 	vocabulary?: string;
 	ops: readonly FilterOp[];
 }
 
-export type FilterOp = "in" | "not_in" | "gte" | "lte";
+// `all` keeps a seat that has every listed value. Only a filter with
+// `seatEvents` offers it: a column holds one value, so no row could match two.
+export type FilterOp = "in" | "not_in" | "all" | "gte" | "lte";
 
 const SET_OPS: readonly FilterOp[] = ["in", "not_in"];
+const SEAT_EVENT_OPS: readonly FilterOp[] = [...SET_OPS, "all"];
 const RANGE_OPS: readonly FilterOp[] = ["gte", "lte"];
 
 export interface QuerySource {
@@ -842,6 +848,36 @@ const PLAYER_FILTERS: CatalogFilter[] = [
 		type: "number",
 		sql: "ps.cities_total",
 		ops: RANGE_OPS,
+	},
+	// What one player did in the match. The `law`, `tech` and `wonder` filters
+	// on the event sources test one event at a time, so listing two values
+	// there keeps players who have either.
+	{
+		key: "adopted_law",
+		label: "Laws adopted",
+		reach: "player",
+		type: "enum",
+		seatEvents: { table: "law_events", column: "law" },
+		vocabulary: "law",
+		ops: SEAT_EVENT_OPS,
+	},
+	{
+		key: "researched_tech",
+		label: "Techs researched",
+		reach: "player",
+		type: "enum",
+		seatEvents: { table: "tech_events", column: "tech" },
+		vocabulary: "tech",
+		ops: SEAT_EVENT_OPS,
+	},
+	{
+		key: "built_wonder",
+		label: "Wonders built",
+		reach: "player",
+		type: "enum",
+		seatEvents: { table: "wonder_events", column: "wonder" },
+		vocabulary: "wonder",
+		ops: SEAT_EVENT_OPS,
 	},
 ];
 

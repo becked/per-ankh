@@ -1113,6 +1113,53 @@ describe("the game behind the shortest and the longest game", () => {
 	});
 });
 
+describe("what a player did in the match", () => {
+	const SAIL = "TECH_LATEEN_SAIL";
+	const POLICY = "TECH_FISCAL_POLICY";
+	const RANGE = "&f=total_turns:gte:610&f=total_turns:lte:620";
+
+	it("tests one player's whole list", async () => {
+		// In the first match Egypt has both techs. In the second, each player has
+		// one of them.
+		for (const [xmlGameId, totalTurns, secondSeat] of [
+			["MATCH-LIST-ONE", 611, 0],
+			["MATCH-LIST-TWO", 612, 1],
+		] as const) {
+			const res = await postMultipart({
+				path: "/v1/games",
+				form: await buildUploadFormData({
+					winnerIndex: 0,
+					uploaderIndex: 0,
+					match: { xmlGameId, totalTurns },
+					techs: [
+						{ player: 0, tech: SAIL, turn: 20 },
+						{ player: secondSeat, tech: POLICY, turn: 30 },
+					],
+				}),
+				as: alice,
+			});
+			expect(res.status).toBe(201);
+		}
+		const seats = async (filter: string) =>
+			(
+				await rowsOf(
+					`source=player_summaries&dim=nation&measure=seats&sort=dimension_asc&f=${filter}${RANGE}`,
+				)
+			).map((r) => [r.nation, r.value]);
+
+		expect(await seats(`researched_tech:all:${SAIL},${POLICY}`)).toEqual([
+			[EGYPT, 1],
+		]);
+		expect(await seats(`researched_tech:in:${SAIL},${POLICY}`)).toEqual([
+			[EGYPT, 2],
+			["NATION_ROME", 1],
+		]);
+		expect(await seats(`researched_tech:not_in:${SAIL},${POLICY}`)).toEqual([
+			["NATION_ROME", 1],
+		]);
+	});
+});
+
 describe("the corpus", () => {
 	it("is public games only", async () => {
 		await env.SHARE_DB.prepare("UPDATE games SET is_public = 0").run();

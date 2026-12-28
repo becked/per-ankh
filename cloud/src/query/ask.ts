@@ -125,7 +125,7 @@ export const ASK_DISABLED_KEY = "query_ask:disabled";
 const ALL_DIMENSION_KEYS = uniqueKeys(SOURCES.flatMap((s) => s.dimensions));
 const ALL_MEASURE_KEYS = uniqueKeys(SOURCES.flatMap((s) => s.measures));
 const ALL_FILTER_KEYS = uniqueKeys(SOURCES.flatMap((s) => s.filters));
-const FILTER_OPS: readonly FilterOp[] = ["in", "not_in", "gte", "lte"];
+const FILTER_OPS: readonly FilterOp[] = ["in", "not_in", "all", "gte", "lte"];
 
 function uniqueKeys(entries: readonly { key: string }[]): string[] {
 	return [...new Set(entries.map((e) => e.key))];
@@ -327,7 +327,7 @@ export const ASK_SYSTEM_PROMPT = [
 	"- source: one source key. A source is the table whose rows the measure aggregates.",
 	"- measure: one measure key that the source lists. It is the number in each result row.",
 	`- dimensions: up to ${MAX_DIMENSIONS} dimension keys that the source lists. Each result row is one combination of their values. With no dimensions the answer is one number.`,
-	`- filters: up to ${MAX_FILTERS} filters that the source lists. A filter is a key, an operator and values. "in" keeps rows whose value is one of the values. "not_in" drops them. "gte" and "lte" take exactly one value and bound a number or a date from below or above. A key can appear once per operator, so a range is two filters.`,
+	`- filters: up to ${MAX_FILTERS} filters that the source lists. A filter is a key, an operator and values. "in" keeps rows whose value is one of the values. "not_in" drops them. "all" keeps players who have every one of the values, and only the filters that list it take it. "gte" and "lte" take exactly one value and bound a number or a date from below or above. A key can appear once per operator, so a range is two filters.`,
 	`- sort: "measure_desc" (largest first, the default), "measure_asc" (smallest first), or "dimension_asc" (by the dimension values; needs a dimension).`,
 	`- limit: how many rows to return, 1 to ${MAX_ROWS}. The default is ${DEFAULT_ROWS}.`,
 	"",
@@ -345,6 +345,7 @@ export const ASK_SYSTEM_PROMPT = [
 	"- The `wins` measure already counts only matches won. Never add an `is_winner` filter to it.",
 	"- A player choosing or picking a law is that player adopting it, so a question that names a player and one law asks how many times they adopted it. How often a player chooses one law over another is a share, and cannot be expressed.",
 	"- A player unlocks a law by researching the tech that its entry in the law list names. A question about who unlocked a law uses `tech_events` and filters `tech` to that tech. A question about who adopted a law uses `law_events`.",
+	'- The `adopted_law`, `researched_tech` and `built_wonder` filters keep players by everything they did in one game. A question about players who have two or more laws, techs or wonders uses the matching filter with "all" on `player_summaries`. The `law`, `tech` and `wonder` filters test one event at a time, so listing two values there keeps players who have either. A question about players who never adopted a law, never researched a tech or never built a wonder uses the matching filter with "not_in". A question about players who unlocked two or more laws uses `researched_tech` with "all" and the tech of each law.',
 	"- The `tournament_phase` filter with both `swiss` and `championship` selects every tournament match. A question about tournament matches in general, naming no tournament, uses it. The `championship` phase is the playoffs.",
 	"- A selection has one measure. A win rate is the `win_rate` measure, a percentage of matches played. Any other rate or percentage cannot be expressed. Only for a question that asks for a percentage or a share, the reason says that Explore can't work out that percentage.",
 	"- A question that compares one measure across groups groups by every dimension it compares, and the player reads the rows against each other. Whether turn style changes the first-move advantage is `win_rate` by `turn_order` and `turn_style`. Every group has to be one a dimension records. A simultaneous opening is the Simultaneous Turns setting, which is not a turn style and which no dimension records, so a question about it cannot be expressed.",

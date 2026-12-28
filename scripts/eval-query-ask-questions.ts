@@ -365,6 +365,38 @@ export const QUESTIONS: EvalQuestion[] = [
 		},
 	},
 
+	// ── Several laws or techs for one player (#424) ──
+	{
+		id: "two-laws-adopted-win-rate",
+		question:
+			"What is the win rate of players who adopted both Autarky and Coin Debasement?",
+		expected: {
+			selections: [
+				"source=player_summaries&measure=win_rate&f=adopted_law:all:LAW_AUTARKY,LAW_COIN_DEBASEMENT",
+			],
+		},
+	},
+	{
+		id: "two-techs-researched-win-rate",
+		question:
+			"What is the win rate of players who researched both Lateen Sail and Fiscal Policy?",
+		expected: {
+			selections: [
+				"source=player_summaries&measure=win_rate&f=researched_tech:all:TECH_FISCAL_POLICY,TECH_LATEEN_SAIL",
+			],
+		},
+	},
+	{
+		id: "never-adopted-slavery",
+		question:
+			"Which nations won most often among players who never adopted Slavery?",
+		expected: {
+			selections: [
+				"source=player_summaries&dim=nation&measure=wins&f=adopted_law:not_in:LAW_SLAVERY",
+			],
+		},
+	},
+
 	// ── Head-to-head (#463) ──
 	{
 		id: "duel-pair-played",

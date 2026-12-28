@@ -43,6 +43,7 @@ export function sortLabel(sort: QuerySort): string {
 const OP_LABELS: Readonly<Record<FilterOp, string>> = {
 	in: "is",
 	not_in: "is not",
+	all: "includes all of",
 	gte: "at least",
 	lte: "at most",
 };

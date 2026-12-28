@@ -211,6 +211,27 @@ function compileFilter(
 		return arms.length === 1 ? arms[0] : `(${arms.join(" OR ")})`;
 	}
 
+	if (spec.seatEvents) {
+		const { table, column } = spec.seatEvents;
+		const exists = (values: readonly string[]): string => {
+			for (const v of values) binds.push(bindValue(spec.type, v));
+			return `EXISTS (SELECT 1 FROM ${table} ev
+			   WHERE ev.game_id = ps.game_id AND ev.player_index = ps.player_index
+			     AND ev.${column} IN (${values.map(() => "?").join(", ")}))`;
+		};
+		switch (filter.op) {
+			case "in":
+				return exists(filter.values);
+			case "not_in":
+				return `NOT ${exists(filter.values)}`;
+			case "all":
+				return filter.values.map((v) => exists([v])).join(" AND ");
+			case "gte":
+			case "lte":
+				throw new Error(`filter ${filter.key} takes a set operator`);
+		}
+	}
+
 	if (!spec.sql) throw new Error(`filter ${filter.key} has no column`);
 	// The unary `+` keeps SQLite from choosing the join order by this filter.
 	// Without it, the planner can look the opponent up by account before it
@@ -240,6 +261,8 @@ function compileFilter(
 			// docs/api-reference.md.
 			return `${column} ${filter.op === "in" ? "IN" : "NOT IN"} (${placeholders})`;
 		}
+		case "all":
+			throw new Error(`filter ${filter.key} does not take 'all'`);
 	}
 }
 

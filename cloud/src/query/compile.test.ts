@@ -162,6 +162,56 @@ describe("the tournament phase filter", () => {
 	});
 });
 
+describe("the filters on what a player did in the match", () => {
+	const EV = (column: string, table: string, marks: string): string =>
+		`EXISTS (SELECT 1 FROM ${table} ev WHERE ev.game_id = ps.game_id AND ev.player_index = ps.player_index AND ev.${column} IN (${marks}))`;
+
+	it("requires every value under all, one subquery each", () => {
+		const { sql, binds } = compile(
+			"source=player_summaries&measure=win_rate" +
+				"&f=adopted_law:all:LAW_AUTARKY,LAW_COIN_DEBASEMENT",
+		);
+		const one = EV("law", "law_events", "?");
+		expect(flat(sql)).toContain(`${one} AND ${one}`);
+		expect(binds.slice(0, 2)).toEqual(["LAW_AUTARKY", "LAW_COIN_DEBASEMENT"]);
+	});
+
+	it("takes any value under in, and none under not_in", () => {
+		const any = flat(
+			compile(
+				"source=player_summaries&measure=wins&f=researched_tech:in:TECH_STEEL,TECH_COINAGE",
+			).sql,
+		);
+		expect(any).toContain(` AND ${EV("tech", "tech_events", "?, ?")}`);
+		const none = flat(
+			compile(
+				"source=player_summaries&measure=wins&f=built_wonder:not_in:IMPROVEMENT_PYRAMIDS",
+			).sql,
+		);
+		expect(none).toContain(` AND NOT ${EV("wonder", "wonder_events", "?")}`);
+	});
+
+	it("joins the seat on a source that is not the seat table", () => {
+		expect(
+			flat(
+				compile(
+					"source=tech_events&measure=techs_researched&f=adopted_law:in:LAW_AUTARKY",
+				).sql,
+			),
+		).toContain("JOIN player_summaries ps");
+	});
+
+	it("is offered exactly where a seat can be named, and nothing else takes all", () => {
+		const keys = ["adopted_law", "researched_tech", "built_wonder"];
+		for (const source of SOURCES) {
+			expect(
+				source.filters.filter((f) => f.ops.includes("all")).map((f) => f.key),
+				source.key,
+			).toEqual(source.joinsPlayer ? keys : []);
+		}
+	});
+});
+
 describe("the turn-order columns", () => {
 	it("groups a seat by the stats tab's three positions", () => {
 		const sql = flat(

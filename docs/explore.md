@@ -15,7 +15,8 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
   - Wonders: Wonders available, Wonders built.
 - **Measure:** the number to compute, such as Matches, Matches won, Average final points or Earliest turn researched.
 - **Groupings:** up to 3 ways to split the rows, such as Nation, Map size or Player.
-- **Filters:** up to 8 rows, each with up to 20 values. The operators are "is", "is not", "at least" and "at most".
+- **Filters:** up to 8 rows, each with up to 20 values. The operators are "is", "is not", "at least" and "at most". "Laws adopted", "Techs researched" and "Wonders built" also have "includes all of".
+  - "Laws adopted", "Techs researched" and "Wonders built" filter players by what they did in the game. "Is" keeps a player who has any of the values, "is not" keeps one who has none of them, and "includes all of" keeps one who has every value. One player must have them all: two players of one game with one law each don't match.
   - When the app has a list of values, you search a picker. Nations, techs, laws, wonders, players and tournaments are some of these lists. A value with art shows its icon, such as a nation's crest or a player's avatar. Otherwise you type the value.
   - The date filter is a dropdown: All time, Last 12 months or Last 6 months.
 - **Sort and rows:** Highest first, Lowest first, or By name (only offered when there's a grouping). Row counts are 10, 25, 50, 100 or 200, with 50 as the default.
