@@ -228,8 +228,22 @@ describe("readAnswer and readModelReply", () => {
 			),
 		).toEqual({
 			ok: true,
-			value: { kind: "unsupported", reason: "No religions." },
+			value: { kind: "unsupported", reason: "No religions.", suggestions: [] },
 		});
+	});
+
+	it("drops a suggestion of the wrong shape and any past the limit", () => {
+		const good = { source: "law_events", measure: "adoptions" };
+		const read = readAnswer(
+			JSON.stringify({
+				kind: "unsupported",
+				reason: "No.",
+				suggestions: ["text", { source: "law_events" }, good, good],
+			}),
+		);
+		expect(
+			read.ok && read.value.kind === "unsupported" && read.value.suggestions,
+		).toEqual([selection({ source: "law_events", measure: "adoptions" })]);
 	});
 
 	it("refuses arguments that are not JSON", () => {
@@ -312,6 +326,61 @@ describe("askQuestion", () => {
 		expect(outcome.kind === "selection" && outcome.canonical).toBe(
 			"source=wonder_events&dim=player&measure=wonders_built&f=wonder:in:IMPROVEMENT_PYRAMIDS",
 		);
+	});
+
+	const LAWS_BY_PLAYER = {
+		source: "law_events",
+		measure: "adoptions",
+		dimensions: ["law"],
+		filters: [{ key: "player", op: "in", values: ["Alexios"] }],
+	};
+
+	it("keeps the suggestions that pass the checks, each once", async () => {
+		const run = deps([
+			reply({
+				kind: "unsupported",
+				reason: "No choices.",
+				suggestions: [
+					LAWS_BY_PLAYER,
+					{ ...LAWS_BY_PLAYER, sort: "measure_desc" },
+					{
+						...LAWS_BY_PLAYER,
+						filters: [{ key: "player", op: "in", values: ["Gilgamesh"] }],
+					},
+				],
+			}),
+		]);
+		const outcome = await askQuestion("Epics or exploration?", run.deps);
+		expect(
+			outcome.kind === "unsupported" &&
+				outcome.suggestions.map((s) => s.canonical),
+		).toEqual([
+			"source=law_events&dim=law&measure=adoptions&f=player:in:user-alexios-00000000",
+		]);
+		expect(run.sent).toHaveLength(1);
+	});
+
+	it("keeps the refusal when a suggestion's roster read fails", async () => {
+		const run = deps([
+			reply({
+				kind: "unsupported",
+				reason: "No choices.",
+				suggestions: [
+					LAWS_BY_PLAYER,
+					{ source: "law_events", measure: "adoptions" },
+				],
+			}),
+		]);
+		const outcome = await askQuestion("Epics or exploration?", {
+			...run.deps,
+			loadRoster: async () => {
+				throw new Error("D1 down");
+			},
+		});
+		expect(
+			outcome.kind === "unsupported" &&
+				outcome.suggestions.map((s) => s.canonical),
+		).toEqual(["source=law_events&measure=adoptions"]);
 	});
 
 	it("sends ASK_TEMPERATURE, and none when the caller passes null", async () => {

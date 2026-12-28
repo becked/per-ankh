@@ -59,9 +59,11 @@ import {
 	type QuerySelection,
 } from "./select";
 import {
+	filterByKey,
 	measureByKey,
 	PLAYER_ROSTER_SQL,
 	serializeCatalog,
+	sourceByKey,
 	TOURNAMENT_ROSTER_SQL,
 	type CatalogMeasure,
 	type CatalogRosterOption,
@@ -291,25 +293,27 @@ export async function handleQueryCatalog(
 	);
 }
 
-// The rosters a selection's filters name their values in, one per vocabulary
-// that rosterVocabulary gives. A selection with no such filter reads nothing.
+// The rosters the selections' filters name their values in, one per vocabulary
+// that rosterVocabulary gives. Selections with no such filter read nothing.
 // A failed read is logged and leaves that roster empty, so the values read as
 // their ids.
 export async function loadSelectionRosters(
 	db: QueryableD1,
-	selection: QuerySelection,
-	source: QuerySource,
+	selections: readonly QuerySelection[],
 ): Promise<Record<string, CatalogRosterOption[]>> {
 	const rosters: Record<string, CatalogRosterOption[]> = {};
-	for (const filter of selection.filters) {
-		const spec = source.filters.find((f) => f.key === filter.key);
-		const vocabulary = spec ? rosterVocabulary(spec) : null;
-		if (!vocabulary || Object.hasOwn(rosters, vocabulary)) continue;
-		rosters[vocabulary] = await loadRosterOrEmpty(
-			db,
-			vocabulary,
-			"query_selection_roster_failed",
-		);
+	for (const selection of selections) {
+		const source = sourceByKey(selection.source);
+		for (const filter of selection.filters) {
+			const spec = source ? filterByKey(source, filter.key) : null;
+			const vocabulary = spec ? rosterVocabulary(spec) : null;
+			if (!vocabulary || Object.hasOwn(rosters, vocabulary)) continue;
+			rosters[vocabulary] = await loadRosterOrEmpty(
+				db,
+				vocabulary,
+				"query_selection_roster_failed",
+			);
+		}
 	}
 	return rosters;
 }
@@ -497,7 +501,7 @@ export interface QueryAskEnv extends QueryEnv, AiLedgerEnv {
 // these. The derivation is in cloud/wrangler.toml above the vars.
 //
 // The defaults only — read the effective values with askLimits().
-export const PER_USER_QUERY_ASKS_PER_DAY = 10;
+export const PER_USER_QUERY_ASKS_PER_DAY = 30;
 export const PER_IP_QUERY_ASKS_PER_HOUR = 60;
 export const GLOBAL_QUERY_ASKS_PER_HOUR = 300;
 
@@ -567,6 +571,18 @@ export function askOutcomeFields(outcome: AskOutcome): Record<string, unknown> {
 			0,
 		),
 		ask_output_tokens: outcome.usage.reduce((n, u) => n + u.outputTokens, 0),
+	};
+}
+
+// The log fields that say why a question was unsupported and what was suggested
+// in its place, for a fresh or a cached answer. The reason can carry a name
+// the question typed, so it goes only where the question's text goes.
+export function unsupportedFields(
+	answer: Extract<CachedAnswer, { kind: "unsupported" }>,
+): Record<string, unknown> {
+	return {
+		ask_unsupported_reason: answer.reason,
+		ask_suggestions: answer.suggestions.map((s) => s.canonical),
 	};
 }
 
@@ -762,7 +778,8 @@ function refusalResponse(
 // input and leave the builder working. The off switch is a 503 with
 // ASK_DISABLED, and a model or store that is down is a 503 with
 // ASK_UNAVAILABLE. A spent limit is a 429 with RATE_LIMIT_ASK_*. An
-// unsupported question is a 422 with ASK_UNSUPPORTED, and a reply that failed
+// unsupported question is a 422 with ASK_UNSUPPORTED and the canonical query
+// strings of up to MAX_SUGGESTIONS related selections, and a reply that failed
 // its checks twice is a 422 with ASK_UNMATCHED.
 export async function handleQueryAsk(
 	request: Request,
@@ -810,5 +827,8 @@ function answeredResponse(
 		logSelectionShape(answer.selection);
 		return jsonResponse({ selection: answer.canonical }, 200, cors);
 	}
-	return errorResponse(answer.reason, 422, cors, "ASK_UNSUPPORTED");
+	setLogFields(unsupportedFields(answer));
+	return errorResponse(answer.reason, 422, cors, "ASK_UNSUPPORTED", {
+		suggestions: answer.suggestions.map((s) => s.canonical),
+	});
 }

@@ -64,10 +64,11 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - The "Question" panel sits above the "Query" builder.
 - You type a question and press Ask.
 - The page fills the builder with the query the AI produced and shows the results. You can check that query and edit it.
-- If the question can't be answered, one line appears under the box. The builder still works.
+- Before you have asked anything, six example questions sit under the box. Each one opens a stored query, so choosing one makes no AI call and doesn't count against the limits.
+- If the question can't be answered, one line appears under the box that says why. Up to three related queries that Explore can answer can appear under it as links. The builder still works.
 - A page opened from a link shows that query written out as a sentence in the box. If you type over it, your text stays.
 - You must be signed in. If your session has expired, you go to sign-in and come back to the same page.
-- Members of the Old World Discord server can also ask with the bot's `/per-ankh ask` command. The bot answers in the channel with a chart, the selection in words and a link to the query in Explore. The asker needs a Per-Ankh account.
+- Members of the Old World Discord server can also ask with the bot's `/per-ankh ask` command. The bot answers in the channel with a chart, the selection in words and a link to the query in Explore. The asker needs a Per-Ankh account. The reply to a question it can't answer lists the related queries as links.
 
 ### What the server does (`POST /v1/query/ask`)
 
@@ -78,7 +79,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
   - Every enum value must be on the same lists the builder's pickers use.
   - Player and tournament names are matched in code, not by the model. An exact name match wins. Otherwise the typed name must be part of exactly one roster name.
 - If a check fails, the model gets one retry with the error message. A second failure returns a 422.
-- If the model says Explore can't answer the question, the user sees that reason.
+- If the model says Explore can't answer the question, the user sees that reason and the related queries the model suggested. Each suggestion gets the same checks as an answer. One that fails is dropped, with no retry.
 - The browser then goes to the query URL, and the normal `GET /v1/query` answers it.
 - A `/per-ankh ask` question goes through the same steps, and the Worker then runs the query itself. [`POST /v1/discord/interactions`](api-reference.md#post-v1discordinteractions) describes the route.
 
@@ -87,6 +88,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 - The same question on the same UTC day is answered from KV with no model call. Case and spacing are ignored.
 - The site and the bot share the cache.
 - A cached answer doesn't count against the limits below, except the hourly limit on `/per-ankh ask` commands.
+- A refusal is cached with its suggestions when the model refused on its first reply.
 - Failures are not cached, because a name that matched nobody might match later that day.
 
 ### Limits
@@ -94,7 +96,7 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 These are checked in this order, before any model call. A question asked through the bot counts against the same limits as one asked on the site, except where noted.
 
 - 30 `/per-ankh ask` commands per account per hour. This one applies to the bot only and counts cached answers too.
-- 10 questions per account per 24 hours.
+- 30 questions per account per 24 hours, answered or refused.
 - 60 per IP address per hour. This one applies to the site only.
 - 300 in total per hour.
 - A $10 budget per calendar month, shared with the screenshot and article classifiers and the momentum summary: their spend counts against it, and when it is spent asking pauses, on the site and in the bot, until the month turns. Each question is first charged at its worst-case cost, then corrected to the real token count once it finishes.
@@ -110,4 +112,5 @@ These are checked in this order, before any model call. A question asked through
 ### Other notes
 
 - The question text goes into the access log, so a player's name can end up there.
+- A refused question also logs its reason and the suggestions it returned: on the access line for the site, and on the `discord_ask_refused` event line for the bot. To see which suggestion was chosen, compare them with the `GET /v1/query` request URLs the same account asks for next. Cloudflare's own log fields keep the query string, and the access line does not. An answer served from the edge cache leaves no line.
 - `npm run eval:ask` runs the test questions against the live model and reports the pass rate, cost and latency.

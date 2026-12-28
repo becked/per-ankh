@@ -601,6 +601,37 @@ describe("a refusal after the deferred message", () => {
 		);
 	});
 
+	it("links an unsupported question's suggestions and logs them", async () => {
+		const log = vi.spyOn(console, "log").mockImplementation(() => {});
+		try {
+			replies = [
+				() =>
+					toolReply({
+						kind: "unsupported",
+						reason: "No weather data.",
+						suggestions: [SEATS_BY_NATION],
+					}),
+			];
+			expectDeferred(await ask("What was the weather?"));
+			await waitForEdits();
+			const canonical = "source=player_summaries&dim=nation&measure=seats";
+			expect(edits[0].message.content).toContain(
+				`(${env.FRONTEND_ORIGIN}/stats/explore?${canonical})`,
+			);
+			expect(
+				loggedLines(log).filter((l) => l.event === "discord_ask_refused"),
+			).toMatchObject([
+				{
+					ask_refusal: "ASK_UNSUPPORTED",
+					ask_unsupported_reason: "No weather data.",
+					ask_suggestions: [canonical],
+				},
+			]);
+		} finally {
+			log.mockRestore();
+		}
+	});
+
 	it("says so when both replies fail a check", async () => {
 		const bad = { ...SEATS_BY_NATION, dimensions: ["no_such_dimension"] };
 		replies = [() => toolReply(bad), () => toolReply(bad)];

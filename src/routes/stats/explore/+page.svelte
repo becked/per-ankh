@@ -83,7 +83,7 @@
 				     it, where it can be checked and edited before asking again. -->
 				<Panel title="Question" class="mb-4">
 					<PanelInset>
-						<AskQuestion {described} />
+						<AskQuestion {described} catalog={data.catalog} />
 					</PanelInset>
 				</Panel>
 

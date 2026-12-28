@@ -16,8 +16,9 @@
 //     a roster name (matchRosterName). If "bob" matched only "Bobby" and an
 //     account named "Bob" joins later that day, a fresh call picks "Bob" and
 //     the cache keeps answering "Bobby" until the date changes.
-//   * An "unsupported" reply to the first call. No check had run, so no
-//     roster went into it.
+//   * An "unsupported" reply to the first call, with its suggestions. The
+//     refusal itself depends on no roster. A suggestion does: one dropped
+//     because its name matched nobody stays dropped until the date changes.
 // What is not:
 //   * An "unsupported" reply after a retry, and a failure. Both can follow a
 //     name that matched nobody. That player can upload a game later in the
@@ -40,12 +41,13 @@ import {
 	buildAskInputs,
 	normalizeText,
 	type AskOutcome,
+	type CheckedSelection,
 } from "./ask";
-import { parseSelection, type QuerySelection } from "./select";
+import { parseSelection } from "./select";
 
 // Bump when the checks change an outcome, or when the stored shape changes.
 // Old keys are orphaned and expire.
-const ASK_CACHE_VERSION = 1;
+const ASK_CACHE_VERSION = 2;
 
 // Beside ASK_DISABLED_KEY (`query_ask:disabled`) in the same namespace.
 // `./per-ankh admin cache` lists and clears every version under the root.
@@ -57,14 +59,19 @@ const KEY_PREFIX = `${ASK_CACHE_KEY_ROOT}v${ASK_CACHE_VERSION}:`;
 const TTL_SECONDS = 24 * 60 * 60;
 
 export type CachedAnswer =
-	| { kind: "selection"; selection: QuerySelection; canonical: string }
-	| { kind: "unsupported"; reason: string };
+	| ({ kind: "selection" } & CheckedSelection)
+	| { kind: "unsupported"; reason: string; suggestions: CheckedSelection[] };
 
 // What is written. A selection is stored as its canonical string and parsed
 // again on a hit, which is the check every hand-built URL gets.
 type StoredAnswer =
 	| { kind: "selection"; canonical: string }
-	| { kind: "unsupported"; reason: string };
+	| { kind: "unsupported"; reason: string; suggestions: string[] };
+
+function readStored(canonical: string): CheckedSelection | null {
+	const parsed = parseSelection(new URLSearchParams(canonical));
+	return parsed.ok ? { selection: parsed.selection, canonical } : null;
+}
 
 export async function askCacheKey(
 	question: string,
@@ -91,16 +98,15 @@ export async function readCachedAnswer(
 		return null;
 	}
 	if (stored?.kind === "unsupported" && typeof stored.reason === "string") {
-		return stored;
+		return {
+			kind: "unsupported",
+			reason: stored.reason,
+			suggestions: stored.suggestions.flatMap((s) => readStored(s) ?? []),
+		};
 	}
 	if (stored?.kind === "selection" && typeof stored.canonical === "string") {
-		const parsed = parseSelection(new URLSearchParams(stored.canonical));
-		if (!parsed.ok) return null;
-		return {
-			kind: "selection",
-			selection: parsed.selection,
-			canonical: stored.canonical,
-		};
+		const read = readStored(stored.canonical);
+		return read && { kind: "selection", ...read };
 	}
 	return null;
 }
@@ -114,7 +120,11 @@ export async function writeCachedAnswer(
 	if (outcome.kind === "selection") {
 		stored = { kind: "selection", canonical: outcome.canonical };
 	} else if (outcome.kind === "unsupported" && outcome.attempts === 1) {
-		stored = { kind: "unsupported", reason: outcome.reason };
+		stored = {
+			kind: "unsupported",
+			reason: outcome.reason,
+			suggestions: outcome.suggestions.map((s) => s.canonical),
+		};
 	} else {
 		return;
 	}

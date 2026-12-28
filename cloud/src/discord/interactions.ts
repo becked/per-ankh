@@ -32,10 +32,7 @@
 
 import * as v from "valibot";
 import { describeDraft } from "../../../src/lib/query/describe";
-import {
-	ASK_UNMATCHED_LEAD,
-	ASK_UNSUPPORTED_LEAD,
-} from "../../../src/lib/query/copy";
+import { ASK_UNMATCHED_LEAD } from "../../../src/lib/query/copy";
 import { withDeadline } from "../deadline";
 import { DISCORD_API } from "../discord-guild";
 import { countEventsSince } from "../games";
@@ -51,6 +48,7 @@ import {
 	runQuery,
 	selectionShapeFields,
 	translateAsk,
+	unsupportedFields,
 	type Asker,
 	type AskGate,
 	type QueryAskEnv,
@@ -65,6 +63,7 @@ import {
 	CHART_FILENAME,
 	escapeMarkdown,
 	textMessage,
+	unsupportedMessage,
 	type AnswerReply,
 	type DiscordMessage,
 } from "./ask-reply";
@@ -378,11 +377,25 @@ async function buildReply(
 		answer = outcome;
 	}
 	if (answer.kind === "unsupported") {
-		// The reason is the model's own text.
-		return refusal(
-			"ASK_UNSUPPORTED",
-			`${ASK_UNSUPPORTED_LEAD} ${escapeMarkdown(answer.reason)}`,
+		logEvent("info", "discord_ask_refused", {
+			ask_refusal: "ASK_UNSUPPORTED",
+			...unsupportedFields(answer),
+		});
+		const selections = answer.suggestions.map((s) => s.selection);
+		const catalog = serializeCatalog(
+			await loadSelectionRosters(env.SHARE_DB, selections),
 		);
+		return {
+			message: unsupportedMessage({
+				reason: answer.reason,
+				suggestions: answer.suggestions.map((s) => ({
+					described: describeDraft(s.selection, catalog),
+					selection: s.canonical,
+				})),
+				origin: env.FRONTEND_ORIGIN,
+			}),
+			chart: null,
+		};
 	}
 
 	const run = await runQuery(
@@ -391,11 +404,7 @@ async function buildReply(
 	);
 	if (!run.ok) return refusal(run.code, escapeMarkdown(run.message));
 
-	const rosters = await loadSelectionRosters(
-		env.SHARE_DB,
-		answer.selection,
-		run.source,
-	);
+	const rosters = await loadSelectionRosters(env.SHARE_DB, [answer.selection]);
 	return buildAnswerReply(
 		{
 			question,

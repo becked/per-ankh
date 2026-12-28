@@ -28,7 +28,7 @@
 		     beside Results, whose frame and footer reserve set that panel's
 		     height. -->
 			<PanelSkeleton class="mb-4">
-				<div class="h-24 rounded-lg bg-surface-deep"></div>
+				<div class="h-28 rounded-lg bg-surface-deep"></div>
 			</PanelSkeleton>
 			<div
 				class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"

@@ -16,6 +16,7 @@ import {
 	type DiscordMessage,
 	escapeMarkdown,
 	textMessage,
+	unsupportedMessage,
 } from "./ask-reply";
 
 const players = sourceByKey("player_summaries")!;
@@ -421,6 +422,36 @@ describe("message text", () => {
 	it("cuts a plain-text message at Discord's limit", () => {
 		expect(textMessage("x".repeat(2001), "public").content).toBe(
 			"x".repeat(2000),
+		);
+	});
+
+	it("lists an unsupported question's suggestions as links", () => {
+		const message = unsupportedMessage({
+			reason: "No *weather* data.",
+			suggestions: [
+				{ described: "Matches by player_name", selection: "source=a" },
+			],
+			origin: "https://example.test",
+		});
+		expect(message).toEqual({
+			content:
+				"Explore can't answer that. No \\*weather\\* data.\n- [Matches by player\\_name](https://example.test/stats/explore?source=a)",
+			flags: 4,
+			allowed_mentions: { parse: [] },
+		});
+	});
+
+	it("leaves out a suggestion that does not fit", () => {
+		const message = unsupportedMessage({
+			reason: "No.",
+			suggestions: [
+				{ described: "x".repeat(2000), selection: "source=a" },
+				{ described: "Matches", selection: "source=b" },
+			],
+			origin: "https://example.test",
+		});
+		expect(message.content).toBe(
+			"Explore can't answer that. No.\n- [Matches](https://example.test/stats/explore?source=b)",
 		);
 	});
 

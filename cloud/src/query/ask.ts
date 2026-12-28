@@ -2,9 +2,9 @@
 // by a Workers AI model into a selection.
 //
 // The model never writes SQL. It answers through one tool whose parameters are
-// a selection or an "unsupported" reply, and its selection passes through
-// parseSelection exactly as a hand-built URL does. Then two checks that
-// parseSelection does not make run here:
+// a selection or an "unsupported" reply with related selections, and every
+// selection passes through parseSelection exactly as a hand-built URL does.
+// Then two checks that parseSelection does not make run here:
 //
 //   * Every enum value must be in its vocabulary's list. parseSelection takes
 //     any token, because a token that names nothing selects nothing. The
@@ -42,6 +42,7 @@ import {
 	type QuerySource,
 } from "./catalog";
 import type { AiPrices, AiUsage } from "../ai-usage";
+import { logError } from "../log";
 import {
 	SORTS,
 	canonicalSelection,
@@ -129,6 +130,41 @@ function uniqueKeys(entries: readonly { key: string }[]): string[] {
 	return [...new Set(entries.map((e) => e.key))];
 }
 
+// How many related selections an "unsupported" reply can carry.
+export const MAX_SUGGESTIONS = 3;
+
+const SELECTION_PROPERTIES = {
+	source: {
+		type: "string",
+		enum: SOURCES.map((s) => s.key),
+	},
+	measure: { type: "string", enum: ALL_MEASURE_KEYS },
+	dimensions: {
+		type: "array",
+		items: { type: "string", enum: ALL_DIMENSION_KEYS },
+		maxItems: MAX_DIMENSIONS,
+	},
+	filters: {
+		type: "array",
+		maxItems: MAX_FILTERS,
+		items: {
+			type: "object",
+			properties: {
+				key: { type: "string", enum: ALL_FILTER_KEYS },
+				op: { type: "string", enum: FILTER_OPS },
+				values: {
+					type: "array",
+					items: { type: "string" },
+					maxItems: MAX_FILTER_VALUES,
+				},
+			},
+			required: ["key", "op", "values"],
+		},
+	},
+	sort: { type: "string", enum: SORTS },
+	limit: { type: "integer", minimum: 1, maximum: MAX_ROWS },
+} as const;
+
 // One tool, called with tool_choice "required". Flat rather than a oneOf of
 // two shapes: `kind` says which half is filled in. The enums narrow what the
 // model can write, and they are a hint and not a check. Workers AI does not
@@ -152,37 +188,20 @@ export const ASK_TOOL = {
 				reason: {
 					type: "string",
 					description:
-						"Only for 'unsupported'. One sentence naming the part of the question that no selection can express.",
+						"Only for 'unsupported'. One sentence, written for a player, naming the part of the question that can't be answered.",
 				},
-				source: {
-					type: "string",
-					enum: SOURCES.map((s) => s.key),
-				},
-				measure: { type: "string", enum: ALL_MEASURE_KEYS },
-				dimensions: {
+				...SELECTION_PROPERTIES,
+				suggestions: {
 					type: "array",
-					items: { type: "string", enum: ALL_DIMENSION_KEYS },
-					maxItems: MAX_DIMENSIONS,
-				},
-				filters: {
-					type: "array",
-					maxItems: MAX_FILTERS,
+					description:
+						"Only for 'unsupported'. Related selections that can be answered, the closest first.",
+					maxItems: MAX_SUGGESTIONS,
 					items: {
 						type: "object",
-						properties: {
-							key: { type: "string", enum: ALL_FILTER_KEYS },
-							op: { type: "string", enum: FILTER_OPS },
-							values: {
-								type: "array",
-								items: { type: "string" },
-								maxItems: MAX_FILTER_VALUES,
-							},
-						},
-						required: ["key", "op", "values"],
+						properties: SELECTION_PROPERTIES,
+						required: ["source", "measure"],
 					},
 				},
-				sort: { type: "string", enum: SORTS },
-				limit: { type: "integer", minimum: 1, maximum: MAX_ROWS },
 			},
 			required: ["kind"],
 		},
@@ -301,6 +320,7 @@ export const ASK_SYSTEM_PROMPT = [
 	"- Use only keys that the chosen source lists. Never invent a key.",
 	"- A filter whose values come from a list takes IDs from that list, written exactly as the list writes them. Match the words in the question to the display name after the `=`.",
 	"- A `player` filter takes a player's name as the question writes it. A `tournament` filter takes a tournament's name as the question writes it. The server looks the names up. Never invent an ID for either.",
+	"- When the question names a player or a tournament, the selection filters on that name. Grouping by `player` does not replace the filter: without it the answer covers every player.",
 	"- `player` is a person's Per-Ankh account. A question about who did something groups by the `player` dimension. Use `player_name`, the name typed into the save file, only when the question asks for that name.",
 	"- `duel_opponent` is the account on the other side of a duel played over the network: two players, both human. A question about two named players facing each other filters `player` to one of them and `duel_opponent` to the other, and groups by neither. A question about who has played, beaten or lost to one named player filters `duel_opponent` to that player and groups by `player`, and for who beat them or lost to them it uses the `matches` measure and also filters `is_winner` to 1 or 0. A question about players meeting in a free-for-all, as teammates, or at one machine (hotseat or LAN) cannot be expressed.",
 	"- Boolean values are 1 or 0. Dates are YYYY-MM-DD. The user message gives today's date for questions about recent games.",
@@ -309,7 +329,9 @@ export const ASK_SYSTEM_PROMPT = [
 	"- The `wins` measure already counts only matches won. Never add an `is_winner` filter to it.",
 	"- A selection has one measure. A win rate is the `win_rate` measure, a percentage of matches played. Any other rate, percentage or ratio of two measures cannot be expressed.",
 	"- Measures aggregate rows and know nothing of their order within a game, so a question about what came first, last or next in each game (the first tech each player researched) cannot be expressed. A turn filter is not a substitute.",
-	`- If no selection expresses the whole question, call the tool with kind "unsupported" and a reason naming the part that cannot be expressed. Never answer a wider or different question instead. A wider answer looks like the right answer and is worse than no answer.`,
+	`- If no selection expresses the whole question, call the tool with kind "unsupported" and a reason. Never answer a wider or different question instead. A wider answer looks like the right answer and is worse than no answer.`,
+	"- The reason is one short sentence, at most 20 words, that a player reads. Say what can't be answered in the question's own words, and stop there: don't explain how the data works. Never mention selections, sources, measures, dimensions, filters, rows, counts or keys. Call a player by name, never he or she.",
+	`- With kind "unsupported", also give up to ${MAX_SUGGESTIONS} \`suggestions\`: selections that answer a related question, the closest first. The player chooses whether to open one. Keep the names, laws, units and other things the question mentions. A suggestion has to be about the same subject as the question: for a question about religions, techs are a different subject. Every rule above for a selection applies to a suggestion. Give no suggestions when no selection is about that subject.`,
 	"",
 	"## Sources",
 	"",
@@ -461,17 +483,19 @@ export function readModelReply(result: unknown): ModelReply {
 
 // What the model's tool arguments say, after a shape check. The selection half
 // is still unchecked against the catalog.
+export interface SelectionAnswer {
+	kind: "selection";
+	source: string;
+	measure: string;
+	dimensions: string[];
+	filters: { key: string; op: string; values: string[] }[];
+	sort: string | null;
+	limit: number | null;
+}
+
 export type AskAnswer =
-	| { kind: "unsupported"; reason: string }
-	| {
-			kind: "selection";
-			source: string;
-			measure: string;
-			dimensions: string[];
-			filters: { key: string; op: string; values: string[] }[];
-			sort: string | null;
-			limit: number | null;
-	  };
+	| { kind: "unsupported"; reason: string; suggestions: SelectionAnswer[] }
+	| SelectionAnswer;
 
 type Checked<T> = { ok: true; value: T } | { ok: false; message: string };
 
@@ -494,7 +518,16 @@ export function readAnswer(argumentsJson: string): Checked<AskAnswer> {
 			typeof args.reason === "string" && args.reason.trim() !== ""
 				? args.reason.trim()
 				: "The question asks for something Explore cannot express.";
-		return { ok: true, value: { kind: "unsupported", reason } };
+		// A suggestion of the wrong shape is dropped. The refusal stands without
+		// it.
+		const suggestions = Array.isArray(args.suggestions)
+			? args.suggestions.slice(0, MAX_SUGGESTIONS).flatMap((raw) => {
+					const suggestion = asRecord(raw);
+					const read = suggestion ? readSelection(suggestion) : null;
+					return read?.ok ? [read.value] : [];
+				})
+			: [];
+		return { ok: true, value: { kind: "unsupported", reason, suggestions } };
 	}
 	if (args.kind !== "selection") {
 		return {
@@ -502,6 +535,12 @@ export function readAnswer(argumentsJson: string): Checked<AskAnswer> {
 			message: "'kind' must be 'selection' or 'unsupported'",
 		};
 	}
+	return readSelection(args);
+}
+
+function readSelection(
+	args: Record<string, unknown>,
+): Checked<SelectionAnswer> {
 	if (typeof args.source !== "string") {
 		return { ok: false, message: "Missing 'source'" };
 	}
@@ -628,7 +667,7 @@ const VALUE_SEPARATOR = ",";
  * lists, which only this path checks.
  */
 export async function checkAnswer(
-	answer: Extract<AskAnswer, { kind: "selection" }>,
+	answer: SelectionAnswer,
 	loadRoster: RosterLoader,
 ): Promise<Checked<QuerySelection>> {
 	const source = sourceByKey(answer.source);
@@ -703,6 +742,35 @@ export async function checkAnswer(
 	return { ok: true, value: parsed.selection };
 }
 
+// A checked selection and its canonical spelling.
+export interface CheckedSelection {
+	selection: QuerySelection;
+	canonical: string;
+}
+
+/**
+ * The suggestions that pass the checks an answer gets, each once. One that
+ * fails is dropped with no retry. A roster read that throws drops its
+ * suggestion too, because the refusal is a good reply without it.
+ */
+async function checkSuggestions(
+	suggestions: readonly SelectionAnswer[],
+	loadRoster: RosterLoader,
+): Promise<CheckedSelection[]> {
+	const byCanonical = new Map<string, CheckedSelection>();
+	for (const suggestion of suggestions) {
+		try {
+			const checked = await checkAnswer(suggestion, loadRoster);
+			if (!checked.ok) continue;
+			const canonical = canonicalSelection(checked.value);
+			byCanonical.set(canonical, { selection: checked.value, canonical });
+		} catch (e) {
+			logError("query_ask_suggestion_check_failed", e);
+		}
+	}
+	return [...byCanonical.values()];
+}
+
 // ---------- One question ----------
 
 export interface AskDeps {
@@ -723,8 +791,8 @@ export type AskOutcome = {
 	// The tool arguments of the last reply, verbatim. For the eval's report.
 	lastArguments: string | null;
 } & (
-	| { kind: "selection"; selection: QuerySelection; canonical: string }
-	| { kind: "unsupported"; reason: string }
+	| ({ kind: "selection" } & CheckedSelection)
+	| { kind: "unsupported"; reason: string; suggestions: CheckedSelection[] }
 	// Both attempts failed a check. `message` is the second failure's.
 	| { kind: "failed"; message: string }
 );
@@ -764,6 +832,10 @@ export async function askQuestion(
 				return {
 					kind: "unsupported",
 					reason: value.reason,
+					suggestions: await checkSuggestions(
+						value.suggestions,
+						deps.loadRoster,
+					),
 					attempts: attempt,
 					usage,
 					lastArguments,
@@ -807,7 +879,7 @@ async function checkReply(
 	loadRoster: RosterLoader,
 ): Promise<
 	Checked<
-		| { kind: "unsupported"; reason: string }
+		| Extract<AskAnswer, { kind: "unsupported" }>
 		| { kind: "selection"; selection: QuerySelection }
 	>
 > {

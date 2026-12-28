@@ -13,6 +13,7 @@ import {
 	INLINE_SPECIAL,
 } from "../../../src/lib/articles/markdown";
 import {
+	ASK_UNSUPPORTED_LEAD,
 	NO_ROWS_MESSAGE,
 	NOT_RECORDED_LABEL,
 } from "../../../src/lib/query/copy";
@@ -28,6 +29,9 @@ import { buildAskChartSvg, CHART_MAX_ROWS, type ChartRow } from "./ask-chart";
 
 // Discord's message flag for a reply only the invoking user sees.
 const EPHEMERAL = 64;
+
+// Discord's message flag that keeps link previews off a message.
+const SUPPRESS_EMBEDS = 1 << 2;
 
 // Discord's message flag for a message built from components. Discord refuses
 // `content` and `embeds` on a message that has it, and the flag can't be taken
@@ -122,6 +126,30 @@ export function escapeMarkdown(value: string): string {
 		.split("\n")
 		.map(escapeLineStart)
 		.join("\n");
+}
+
+const exploreUrl = (origin: string, selection: string): string =>
+	`${origin}/stats/explore?${selection}`;
+
+// The refusal of an unsupported question: the model's reason, then each
+// suggestion as a link that reads as the selection in words. Text links rather
+// than buttons, because Discord cuts a button's label at 80 characters. A link
+// that does not fit under the message ceiling is left out whole.
+export function unsupportedMessage(input: {
+	reason: string;
+	suggestions: readonly { described: string; selection: string }[];
+	origin: string;
+}): DiscordMessage {
+	let content = `${ASK_UNSUPPORTED_LEAD} ${escapeMarkdown(input.reason)}`;
+	let links = 0;
+	for (const s of input.suggestions) {
+		const line = `\n- [${escapeMarkdown(s.described)}](${exploreUrl(input.origin, s.selection)})`;
+		if (content.length + line.length > CONTENT_MAX) continue;
+		content += line;
+		links++;
+	}
+	const message = textMessage(content, "public");
+	return links > 0 ? { ...message, flags: SUPPRESS_EMBEDS } : message;
 }
 
 // An answer's rows as the chart and the text fallback print them. A row's
@@ -256,7 +284,7 @@ export async function buildAnswerReply(
 			.join("\n");
 	}
 
-	const url = `${input.origin}/stats/explore?${input.selection}`;
+	const url = exploreUrl(input.origin, input.selection);
 	const buttonFits = url.length <= BUTTON_URL_MAX;
 	const text = fitText({
 		question: `**${escapeMarkdown(input.question)}**`,

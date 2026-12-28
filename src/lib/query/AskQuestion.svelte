@@ -5,25 +5,35 @@
 	// question as the model read it and the results panel answers it — the
 	// same path a hand-built question takes.
 	//
+	// Before anything has been asked, example questions sit under the input as
+	// links to stored selections.
+	//
 	// A refusal is one line under the input, and the builder keeps working
-	// whatever the reason. The page learns that the feature is switched off
-	// only from a refused submit: the catalog is edge-cached for five minutes,
-	// so an on/off flag there would show the wrong state after a toggle. An
-	// expired session opens the sign-in dialog, and sign-in comes back to this
-	// page.
+	// whatever the reason. A question Explore can't answer can bring related
+	// selections, shown as links under that line. The page learns that the
+	// feature is switched off only from a refused submit: the catalog is
+	// edge-cached for five minutes, so an on/off flag there would show the wrong
+	// state after a toggle. An expired session opens the sign-in dialog, and
+	// sign-in comes back to this page.
 
 	import { untrack } from "svelte";
-	import { goto } from "$app/navigation";
+	import { afterNavigate, goto } from "$app/navigation";
+	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import { ApiError, cloudApi, UnauthorizedError } from "$lib/api-cloud";
 	import { signInDialog } from "$lib/auth/sign-in";
 	import { ASK_BTN, INPUT_CLASS } from "$lib/ui/classes";
 	import { ASK_UNMATCHED_LEAD, ASK_UNSUPPORTED_LEAD } from "./copy";
+	import { describeDraft } from "./describe";
+	import { EXAMPLE_QUESTIONS } from "./examples";
 	import { ASK_QUESTION_MAX } from "./limits";
+	import { draftFromParams } from "./selection";
+	import type { QueryCatalog } from "./types";
 
 	// The selection on screen in words (describeDraft), or "" when nothing
 	// has been asked yet.
-	let { described }: { described: string } = $props();
+	let { described, catalog }: { described: string; catalog: QueryCatalog } =
+		$props();
 
 	// The input opens on that description. Without it, a page reached by a
 	// link would show an empty question box above an answered query.
@@ -44,7 +54,22 @@
 	});
 
 	let asking = $state(false);
-	let refusal = $state<string | null>(null);
+	let refusal = $state<{ line: string; suggestions: string[] } | null>(null);
+
+	// A refusal belongs to the question on screen when it was asked, so any
+	// navigation clears it. A link here is an example or a suggestion, and the
+	// input then shows that query in words even if something was typed.
+	afterNavigate(({ type }) => {
+		refusal = null;
+		if (type === "link") question = placed;
+	});
+
+	function suggestionText(selection: string): string {
+		return describeDraft(
+			draftFromParams(catalog, new URLSearchParams(selection)),
+			catalog,
+		);
+	}
 
 	const BUILDER_WORKS = "The query builder below still works.";
 
@@ -95,7 +120,14 @@
 				signInDialog({ reason: "Sign in to ask a question.", signedOut: true });
 				return;
 			}
-			refusal = refusalLine(err);
+			refusal = {
+				line: refusalLine(err),
+				suggestions:
+					err instanceof ApiError
+						? ((err.payload as { suggestions?: string[] } | null)
+								?.suggestions ?? [])
+						: [],
+			};
 		} finally {
 			asking = false;
 		}
@@ -121,7 +153,35 @@
 	</div>
 	{#if refusal}
 		<p id="ask-refusal" class="text-xs text-gray-400" role="status">
-			{refusal}
+			{refusal.line}
 		</p>
+		{#if refusal.suggestions.length > 0}
+			<ul class="flex flex-col items-start gap-1 text-xs">
+				{#each refusal.suggestions as selection (selection)}
+					<li>{@render queryLink(selection, suggestionText(selection))}</li>
+				{/each}
+			</ul>
+		{/if}
 	{/if}
 </form>
+
+<!-- StatsSkeleton reserves this list's height. Update it when the list
+     changes. -->
+{#if described === ""}
+	<h3 class="mb-1 mt-3 text-[10px] font-bold uppercase text-gray-400">
+		Examples
+	</h3>
+	<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+		{#each EXAMPLE_QUESTIONS as example (example.selection)}
+			<li>{@render queryLink(example.selection, example.question)}</li>
+		{/each}
+	</ul>
+{/if}
+
+{#snippet queryLink(selection: string, text: string)}
+	<a
+		href="{resolve('/stats/explore')}?{selection}"
+		data-sveltekit-noscroll
+		class="text-tan hover:underline">{text}</a
+	>
+{/snippet}
