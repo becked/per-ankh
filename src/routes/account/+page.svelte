@@ -391,6 +391,9 @@
 				<Tabs.Trigger value="maintenance" class={TAB_TRIGGER_CLASS}>
 					Maintenance
 				</Tabs.Trigger>
+				<Tabs.Trigger value="rules" class={TAB_TRIGGER_CLASS}
+					>Rules</Tabs.Trigger
+				>
 			</Tabs.List>
 
 			<Tabs.Content value="account">
@@ -505,38 +508,6 @@
 								</button>
 							</form>
 						{/if}
-					</div>
-
-					<!-- The rules for screenshots and articles: the agreement the upload
-					     and publish endpoints gate on. Here because an account
-					     otherwise has no way to re-read it, or to see whether it has
-					     agreed to the current rules — the agreement is collected by the
-					     uploader and the editor off a 403, which is a moment rather
-					     than a surface. Display only: no Agree button, because
-					     accepting early changes nothing about a later upload (the
-					     prompt costs a round trip, not a classifier attempt), and no
-					     withdrawal, because this is not a toggle — which is also why
-					     it isn't one of the Preferences tab's switch rows. -->
-					<div
-						class="mt-3 rounded-lg p-3"
-						style="background-color: rgb(var(--color-surface-raised));"
-					>
-						<div class="text-sm font-bold text-tan">
-							Rules for screenshots and articles
-						</div>
-						<div class="mt-2">
-							<Terms />
-						</div>
-						<!-- The acceptance state reads as the panel's signature rather than
-						     its lead: the rules are what the section is for, and this is
-						     the one line about this account's relationship to them. -->
-						<p class="mt-3 text-right text-sm text-gray-400">
-							{termsCurrent
-								? `Accepted on ${termsAccepted}`
-								: termsAccepted
-									? `An earlier version was accepted on ${termsAccepted}. The next upload or publish will ask for agreement.`
-									: "Not yet accepted. The first upload or publish will ask for agreement."}
-						</p>
 					</div>
 
 					<div class="mt-3">
@@ -746,6 +717,45 @@
 								</div>
 							{/if}
 						{/if}
+					</div>
+				</div>
+			</Tabs.Content>
+
+			<Tabs.Content value="rules">
+				<div
+					class="rounded-lg p-4"
+					style="background-color: rgb(var(--color-surface));"
+				>
+					<!-- The rules for screenshots and articles: the agreement the upload
+					     and publish endpoints gate on. Here because an account
+					     otherwise has no way to re-read it, or to see whether it has
+					     agreed to the current rules — the agreement is collected by the
+					     uploader and the editor off a 403, which is a moment rather
+					     than a surface. Display only: no Agree button, because
+					     accepting early changes nothing about a later upload (the
+					     prompt costs a round trip, not a classifier attempt), and no
+					     withdrawal, because this is not a toggle — which is also why
+					     it isn't one of the Preferences tab's switch rows. -->
+					<div
+						class="rounded-lg p-3"
+						style="background-color: rgb(var(--color-surface-raised));"
+					>
+						<div class="text-sm font-bold text-tan">
+							Rules for screenshots and articles
+						</div>
+						<div class="mt-2">
+							<Terms />
+						</div>
+						<!-- The acceptance state reads as the panel's signature rather than
+						     its lead: the rules are what the section is for, and this is
+						     the one line about this account's relationship to them. -->
+						<p class="mt-3 text-right text-sm text-gray-400">
+							{termsCurrent
+								? `Accepted on ${termsAccepted}`
+								: termsAccepted
+									? `An earlier version was accepted on ${termsAccepted}. The next upload or publish will ask for agreement.`
+									: "Not yet accepted. The first upload or publish will ask for agreement."}
+						</p>
 					</div>
 				</div>
 			</Tabs.Content>
