@@ -68,9 +68,9 @@ export const MAX_FILTER_VALUES = 20;
  *
  * Read off SEAT_OWNERS_SQL (online-ids.ts), which resolves each seat of a
  * match once, across every public upload of it: the uploader's claimed seat
- * first, then an online id that names exactly one account and one human seat,
- * then a completed tournament match's seat mapping. The order and both
- * ambiguity rules are argued there and not restated.
+ * first, then an online id, then a completed tournament match's seat mapping.
+ * The order, and when an id counts for a seat, are argued there and not
+ * restated.
  *
  * One owner per match rather than per upload is what lets `duel_opponent`
  * read the same rule for the other seat of a duel. With `player` resolved per

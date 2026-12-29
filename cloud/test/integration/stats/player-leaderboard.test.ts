@@ -25,7 +25,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { nanoid } from "nanoid";
 import { SEASON_VIEW_PER_HOUR } from "../../../src/stats/handlers";
 import { expectErrorCode } from "../../helpers/assertions";
-import { makeUser, type TestUser } from "../../helpers/builders";
+import { linkOnlineId, makeUser, type TestUser } from "../../helpers/builders";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
@@ -92,14 +92,6 @@ async function seedPlayedGame(opts: {
 			.run();
 	}
 	return gameId;
-}
-
-async function linkOnlineId(user: TestUser, onlineId: string): Promise<void> {
-	await env.SHARE_DB.prepare(
-		`INSERT INTO user_online_ids (user_id, online_id) VALUES (?, ?)`,
-	)
-		.bind(user.userId, onlineId)
-		.run();
 }
 
 // Turns an already-seeded game into an accepted run on a challenge of its own.
@@ -574,6 +566,43 @@ describe("GET /v1/stats/players", () => {
 		expect(rowFor(body, first)).toBeUndefined();
 		expect(rowFor(body, second)!.total).toBe(1);
 		expect(rowFor(body, host)!.total).toBe(1);
+	});
+
+	it("gives the uploader no game or win from a seat they did not claim", async () => {
+		// Issue #575: a finished game saved again can carry the uploader's id on
+		// another player's seat.
+		const observer = await makeUser();
+		const player = await makeUser();
+		const opponent = await makeUser();
+		const observerId = `STEAM_${nanoid(12)}`;
+		const playerId = `STEAM_${nanoid(12)}`;
+		const opponentId = `STEAM_${nanoid(12)}`;
+		await linkOnlineId(observer, observerId);
+		await linkOnlineId(player, playerId);
+		await linkOnlineId(opponent, opponentId);
+
+		await seedPlayedGame({
+			uploader: observer,
+			gameMode: "NETWORK",
+			seats: [
+				{ online_id: observerId, is_winner: true },
+				{ online_id: opponentId },
+			],
+		});
+		// This uploader claimed the losing seat. The winning seat carries their
+		// id, and must not turn the loss into a win.
+		await seedPlayedGame({
+			uploader: player,
+			gameMode: "NETWORK",
+			seats: [{ is_uploader: true }, { online_id: playerId, is_winner: true }],
+		});
+
+		const body = (await (await get("")).json()) as LeaderboardBody;
+		expect(rowFor(body, observer)).toBeUndefined();
+		// An id linked to someone other than the uploader still counts.
+		expect(rowFor(body, opponent)!.total).toBe(1);
+		expect(rowFor(body, player)!.total).toBe(1);
+		expect(rowFor(body, player)!.duels_network_won).toBe(false);
 	});
 
 	it("credits nobody for a private game, on either path", async () => {

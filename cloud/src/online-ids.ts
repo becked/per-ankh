@@ -2,8 +2,9 @@
 // selections (see games.ts handleGameUpload step "Auto-link OnlineIDs").
 // Read by the picker before each upload to pre-check matching humans.
 //
-// The two read-side rules built on the links live here too: which account an
-// id resolves to (UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL) and which account a seat
+// The read-side rules built on the links live here too: which account an id
+// resolves to (UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL), when an id on a seat is
+// evidence for that seat (onlineIdIsSeatEvidenceSql), and which account a seat
 // of a match resolves to (SEAT_OWNERS_SQL), which ranks a link against the
 // other evidence for a seat. Here rather than in games-scope.ts beside the
 // other shared fragments, because that module's imports are types so that
@@ -46,6 +47,30 @@ export const UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL = `SELECT uo.online_id, uo.user_id
 	           WHERE amb.online_id = uo.online_id
 	             AND amb.user_id <> uo.user_id)`;
 
+// Whether the online id on a seat is evidence of who sat there, as a predicate
+// over `games`, `player_summaries` and the id's owner
+// (UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL) under the caller's aliases.
+//
+// The uploader's own id counts only on the seat they claimed. When someone
+// opens a finished network or cloud game and saves it again, the new save can
+// carry their id on a seat another player played (#575). That is inferred from
+// uploads of one match that disagree on a seat's id; the code in the game that
+// does it has not been found. No game mode is exempt, because some of those
+// saves say NETWORK or LAN.
+//
+// The cost is an uploader who played but claimed no seat: they are credited
+// once they claim it. An id linked to anyone but the uploader still counts.
+//
+// A reader that joins the owners to a seat applies this too. The rating model
+// resolves ids in memory and states the same rule there (ratings/duels.ts).
+export function onlineIdIsSeatEvidenceSql(
+	games: string,
+	seat: string,
+	owner: string,
+): string {
+	return `(${seat}.is_uploader = 1 OR ${owner}.user_id <> ${games}.user_id)`;
+}
+
 // The evidence that a human seat of a public upload belongs to an account, as
 // rows of (xml_game_id, player_index, user_id, source_rank). One arm per
 // source, ranked by how directly the evidence speaks about this seat.
@@ -54,9 +79,11 @@ export const UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL = `SELECT uo.online_id, uo.user_id
 //      that seat in the upload modal and said "this is me".
 //   2. An online id that resolves to exactly one account. The link behind it
 //      was itself made by a claim, of some seat in some upload (captureOnlineIds
-//      above), and carried over to this one. An id carried by two human seats
-//      of one upload resolves neither of them (#377): it names two seats, so
-//      it cannot say which of them the account sat in.
+//      above), and carried over to this one. The uploader's own id is left out
+//      on a seat they did not claim (onlineIdIsSeatEvidenceSql above, #575).
+//      An id carried by two human seats of one upload resolves neither of them
+//      (#377): it names two seats, so it cannot say which of them the account
+//      sat in.
 //   3. A completed tournament match's seat mapping. One admin selection that
 //      nothing checks against the save (#263) and Edit result cannot repair
 //      (#264), so it fills only seats that no player-made evidence reaches,
@@ -99,6 +126,7 @@ const SEAT_OWNER_EVIDENCE_SQL = `SELECT g.xml_game_id, ps.player_index, g.user_i
 	    WHERE ps.is_human = 1
 	      AND g.is_public = 1
 	      AND ${noChallengeRunsSql("g")}
+	      AND ${onlineIdIsSeatEvidenceSql("g", "ps", "uo")}
 	      AND NOT EXISTS (
 	            SELECT 1 FROM player_summaries twin
 	             WHERE twin.game_id = ps.game_id
