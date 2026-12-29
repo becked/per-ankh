@@ -1277,6 +1277,52 @@ function buildPlayerUnitsProducedStatements(
 	return statements;
 }
 
+// Units owned when the save was written, counted from the blob's `units` (UnitInfo
+// wire shape, one element per unit on the map). One row per seat per unit type.
+// A unit with no owning player, such as a tribe's, is skipped.
+//
+// Four columns, so TECH_LAW_ROWS_PER_INSERT is the chunk, as for the units
+// produced above.
+function buildPlayerUnitsAtEndStatements(
+	db: QueryableD1,
+	gameId: string,
+	blob: FullGameData,
+): D1PreparedStatement[] {
+	const units = (blob.units ?? []) as Array<{
+		player_xml_id: number | null;
+		unit_type: string;
+	}>;
+	const countsBySeat = new Map<number, Map<string, number>>();
+	for (const u of units) {
+		if (u.player_xml_id == null) continue;
+		const counts = countsBySeat.get(u.player_xml_id) ?? new Map();
+		counts.set(u.unit_type, (counts.get(u.unit_type) ?? 0) + 1);
+		countsBySeat.set(u.player_xml_id, counts);
+	}
+	const rows = [...countsBySeat].flatMap(([playerIndex, counts]) =>
+		[...counts].map(([unitType, count]) => ({ playerIndex, unitType, count })),
+	);
+	if (rows.length === 0) return [];
+
+	const columns = ["game_id", "player_index", "unit_type", "count"];
+	const statements: D1PreparedStatement[] = [];
+
+	for (const chunk of chunked(rows, TECH_LAW_ROWS_PER_INSERT)) {
+		const sql = buildMultiRowInsert(
+			"player_units_at_end",
+			columns,
+			chunk.length,
+		);
+		const bindings: unknown[] = [];
+		for (const r of chunk) {
+			bindings.push(gameId, r.playerIndex, r.unitType, r.count);
+		}
+		statements.push(db.prepare(sql).bind(...bindings));
+	}
+
+	return statements;
+}
+
 // Achievements earned (PlayerAchievementInfo wire shape, parser 2.32.0+:
 // { player_xml_id, achievement, turn }). One row per seat per id, which is the
 // grain derivePlayerAchievements emits — it merges a seat's queued and logged
@@ -2595,11 +2641,10 @@ export async function handleGameUpload(
 		...buildWonderEventStatements(env.SHARE_DB, gameId, blob),
 		...buildWonderPoolStatements(env.SHARE_DB, gameId, blob),
 	];
-	const unitStmts = buildPlayerUnitsProducedStatements(
-		env.SHARE_DB,
-		gameId,
-		blob,
-	);
+	const unitStmts = [
+		...buildPlayerUnitsProducedStatements(env.SHARE_DB, gameId, blob),
+		...buildPlayerUnitsAtEndStatements(env.SHARE_DB, gameId, blob),
+	];
 	const achievementStmts = buildPlayerAchievementStatements(
 		env.SHARE_DB,
 		gameId,
@@ -4723,6 +4768,9 @@ export async function handleAdminReindex(
 			"DELETE FROM player_units_produced WHERE game_id = ?",
 		).bind(gameId),
 		env.SHARE_DB.prepare(
+			"DELETE FROM player_units_at_end WHERE game_id = ?",
+		).bind(gameId),
+		env.SHARE_DB.prepare(
 			"DELETE FROM player_achievements WHERE game_id = ?",
 		).bind(gameId),
 		env.SHARE_DB.prepare("DELETE FROM mercenary_events WHERE game_id = ?").bind(
@@ -4741,6 +4789,7 @@ export async function handleAdminReindex(
 		...buildWonderEventStatements(env.SHARE_DB, gameId, blob),
 		...buildWonderPoolStatements(env.SHARE_DB, gameId, blob),
 		...buildPlayerUnitsProducedStatements(env.SHARE_DB, gameId, blob),
+		...buildPlayerUnitsAtEndStatements(env.SHARE_DB, gameId, blob),
 		...buildPlayerAchievementStatements(env.SHARE_DB, gameId, blob),
 		...buildMercenaryEventStatements(env.SHARE_DB, gameId, blob),
 	];

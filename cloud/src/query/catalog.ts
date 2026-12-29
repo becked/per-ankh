@@ -1403,6 +1403,55 @@ const SOURCE_DEFS: QuerySource[] = [
 		],
 	},
 	{
+		// The units each seat owned when the save was written (migration 0071).
+		// It includes units a city never trained, such as captured ones, and
+		// leaves out units that died, which is what sets it apart from
+		// `player_units_produced` below.
+		key: "player_units_at_end",
+		label: "Units at game end",
+		group: "Units",
+		table: "player_units_at_end",
+		alias: "pue",
+		joinsPlayer: true,
+		// A seat's holding of one unit type in one match. No measure compiles
+		// it, as on `player_units_produced`.
+		eventKeySql:
+			"g.xml_game_id || ':' || pue.player_index || ':' || pue.unit_type",
+		dimensions: [
+			{
+				key: "unit",
+				label: "Unit",
+				reach: "source",
+				type: "enum",
+				sql: "pue.unit_type",
+				vocabulary: "unit",
+				filterable: true,
+			},
+		],
+		measures: [
+			{
+				// Summed over one upload per match, as `units_produced` is. There
+				// is no average: a seat has no row for a type it owned none of,
+				// so an average would cover only the seats that had one.
+				key: "units_at_end",
+				label: "Units at game end",
+				reach: "source",
+				unit: "match",
+				agg: { fn: "SUM", sql: "pue.count" },
+			},
+		],
+		filters: [
+			{
+				key: "unit_end_count",
+				label: "Units of that type at game end",
+				reach: "source",
+				type: "number",
+				sql: "pue.count",
+				ops: RANGE_OPS,
+			},
+		],
+	},
+	{
 		key: "player_units_produced",
 		label: "Units produced",
 		group: "Units",
