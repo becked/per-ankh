@@ -197,9 +197,10 @@ async function casualDuels(
 		const resolved: { userId: string; isWinner: boolean }[] = [];
 		let ambiguous = false;
 		for (const s of slots) {
-			// online_id first, for every slot including the uploader's.
-			// games.user_id is the fallback for the uploader's own slot when it
-			// carries no OnlineID.
+			// online_id first, for every slot including the uploader's: the id in
+			// the save is better evidence of who played than whose account the save
+			// arrived through. games.user_id is the fallback for the uploader's own
+			// slot when it carries no OnlineID.
 			//
 			// Except the uploader's id on a slot they did not claim, which can be
 			// another player's slot (#575). The same rule as

@@ -81,9 +81,9 @@ export function onlineIdIsSeatEvidenceSql(
 //      was itself made by a claim, of some seat in some upload (captureOnlineIds
 //      above), and carried over to this one. The uploader's own id is left out
 //      on a seat they did not claim (onlineIdIsSeatEvidenceSql above, #575).
-//      An id carried by two human seats
-//      of one upload resolves neither of them (#377): it names two seats, so
-//      it cannot say which of them the account sat in.
+//      An id carried by two human seats of one upload resolves neither of them
+//      (#377): it names two seats, so it cannot say which of them the account
+//      sat in.
 //   3. A completed tournament match's seat mapping. One admin selection that
 //      nothing checks against the save (#263) and Edit result cannot repair
 //      (#264), so it fills only seats that no player-made evidence reaches,
