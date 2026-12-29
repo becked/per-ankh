@@ -244,6 +244,16 @@ export const QUESTIONS: EvalQuestion[] = [
 		},
 	},
 	{
+		id: "militia-at-game-end",
+		question: "How many militia did each player have at the end of the game?",
+		expected: {
+			selections: [
+				"source=player_units_at_end&dim=player&measure=units_at_end&f=unit:in:UNIT_MILITIA",
+				"source=player_units_at_end&dim=game,player&measure=units_at_end&f=is_human:in:1&f=unit:in:UNIT_MILITIA",
+			],
+		},
+	},
+	{
 		id: "egypt-winter-league",
 		question:
 			"Which player has won the most games as Egypt in the Winter Duel League?",

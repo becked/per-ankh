@@ -49,6 +49,14 @@ const SHARED = {
 		{ player: 0, unitType: BALLISTA, count: 7 },
 		{ player: 1, unitType: BALLISTA, count: 3 },
 	],
+	// At the end Alice has 2 of hers left, and Bob none. Alice also has a
+	// militia nobody trained, and a tribe has a ballista.
+	unitsOnMap: [
+		{ player: 0, unitType: BALLISTA },
+		{ player: 0, unitType: BALLISTA },
+		{ player: 0, unitType: "UNIT_MILITIA" },
+		{ player: null, unitType: BALLISTA },
+	],
 };
 
 beforeAll(async () => {
@@ -779,6 +787,31 @@ describe("the issue's acceptance questions", () => {
 			"source=player_units_produced&dim=unit&measure=units_produced",
 		);
 		expect(rows).toEqual([{ unit: BALLISTA, value: 10 }]);
+	});
+});
+
+describe("units at game end", () => {
+	it("counts what each player still had, once per match", async () => {
+		// Both uploads carry the units, so the raw rows sum to 4 ballistae.
+		const rows = await rowsOf(
+			"source=player_units_at_end&dim=player,unit&measure=units_at_end&sort=dimension_asc",
+		);
+		const alices = {
+			player: "Alice",
+			player_id: alice.userId,
+			player_slug: null,
+		};
+		expect(rows).toEqual([
+			{ ...alices, unit: BALLISTA, value: 2 },
+			{ ...alices, unit: "UNIT_MILITIA", value: 1 },
+		]);
+	});
+
+	it("filters on how many of the type a player had", async () => {
+		const rows = await rowsOf(
+			"source=player_units_at_end&dim=unit&measure=units_at_end&f=unit_end_count:gte:2",
+		);
+		expect(rows).toEqual([{ unit: BALLISTA, value: 2 }]);
 	});
 });
 

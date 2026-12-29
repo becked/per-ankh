@@ -761,6 +761,10 @@ export const FullGameDataSchema = v.looseObject({
 		v.pipe(v.array(v.unknown()), v.maxLength(MAX_TECHS)),
 	),
 	units_produced: v.pipe(v.array(v.unknown()), v.maxLength(MAX_UNITS)),
+	// Units on the map when the save was written. Bounded because the indexer
+	// writes D1 rows counted from it. The most in one save across
+	// `test-data/saves/` is 594.
+	units: v.optional(v.pipe(v.array(v.unknown()), v.maxLength(MAX_UNITS))),
 	city_statistics: v.unknown(),
 	improvement_data: v.unknown(),
 	map_tiles: v.pipe(v.array(v.unknown()), v.maxLength(MAX_MAP_TILES)),
@@ -792,7 +796,7 @@ export const FullGameDataSchema = v.looseObject({
 		v.pipe(v.array(v.unknown()), v.maxLength(MAX_MERCENARY_EVENTS)),
 	),
 
-	// The remaining new entity arrays (characters, families, units, etc.)
+	// The remaining new entity arrays (characters, families, etc.)
 	// are accepted via looseObject without per-field bounds. They're only
 	// rendered, not searched/aggregated server-side.
 });

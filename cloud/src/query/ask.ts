@@ -362,6 +362,7 @@ export const ASK_SYSTEM_PROMPT = [
 	'- A selection that groups by `game` on a source that lists the `is_human` filter always has the filter `is_human` in 1, also when the question says "a player". Only a question about AI players has `is_human` in 0 there instead.',
 	'- A selection that does not group by `game` leaves `is_human` out, also when the question says "players", unless the question itself says AI or human.',
 	"- The `wins` measure already counts only matches won. Never add an `is_winner` filter to it.",
+	"- A question about the units a player had, owned or had left at the end of a game uses `player_units_at_end`. A question about the units a player built, trained or produced uses `player_units_produced`, which also counts units that later died.",
 	"- A player choosing or picking a law is that player adopting it, so a question that names a player and one law asks how many times they adopted it, and groups by nothing.",
 	"- How often a player chooses one law over another names two laws. It is `adoptions` by `law`, filtered to the player and to both laws, with of_total.",
 	'- A player unlocks a law by researching the tech that its entry in the law list names. A question about who unlocked one law uses `tech_events` and filters `tech` to that tech. A question that names two or more unlocked laws uses `player_summaries` and filters `researched_tech` with "all" to the tech of each law, also when it asks for a list of games. A question about who adopted a law uses `law_events`.',

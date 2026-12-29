@@ -207,6 +207,12 @@ export interface UploadFixtureOpts {
 		readonly achievement: string;
 		readonly turn: number | null;
 	}>;
+	// Units on the map at the end of the save → player_units_at_end, which
+	// counts them per (seat, unit type). A null player is a tribe's unit.
+	readonly unitsOnMap?: ReadonlyArray<{
+		readonly player: number | null;
+		readonly unitType: string;
+	}>;
 	// Mercenary events offered → mercenary_events (parser 2.35.0+). Omitted,
 	// the blob carries no array at all, which is what a blob parsed before
 	// 2.35.0 looks like.
@@ -535,6 +541,11 @@ function buildMinimalGameBlob(
 			nation: NATIONS[u.player],
 			unit_type: u.unitType,
 			count: u.count,
+		})),
+		units: (opts.unitsOnMap ?? []).map((u, i) => ({
+			xml_id: i + 1,
+			unit_type: u.unitType,
+			player_xml_id: u.player,
 		})),
 		city_statistics: {
 			cities: (opts.cities ?? []).map((c, i) => ({

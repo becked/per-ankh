@@ -6,12 +6,12 @@ Explore is the `/stats/explore` page. It has two panels for asking. The "Query" 
 
 ### What the user sees
 
-- **Source:** what you're asking about. There are 11, in 6 groups:
+- **Source:** what you're asking about. There are 12, in 6 groups:
   - Games and players: Games, Players.
   - Leaders and families: Family cities, Leaders.
   - Techs and laws: Laws adopted, Techs researched.
   - Turn by turn: Per-turn series.
-  - Units: Mercenary events, Units produced.
+  - Units: Mercenary events, Units at game end, Units produced. "Units at game end" counts the units a player still had when the save was written, however they got them. "Units produced" counts the units their cities trained, including ones that later died.
   - Wonders: Wonders available, Wonders built.
 - **Measure:** the number to compute, such as Matches, Matches won, Average final points or Earliest turn researched.
   - "Share of matches (%)" and "Share of matches played (%)" are the percentage of matches that meet a condition. Choosing one opens an "In which" box for the conditions, with the same rows as the filters. A condition chooses what counts toward the percentage. A filter chooses which matches are counted at all. At least one condition is needed.
