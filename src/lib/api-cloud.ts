@@ -256,8 +256,9 @@ export interface GameListPlayer {
 	// from the row's single `winner_nation`.
 	is_winner: boolean;
 	// The account whose online_id claims this seat, when exactly one does;
-	// null otherwise, including for every AI seat. Hand it to ProfileLink,
-	// which renders its children bare on a null id.
+	// null otherwise, including for every AI seat and for the uploader's id on
+	// a seat they did not claim. Hand it to ProfileLink, which renders its
+	// children bare on a null id.
 	user_id: string | null;
 	slug: string | null;
 	// That account's Discord avatar, for PlayerAvatar. Null exactly when

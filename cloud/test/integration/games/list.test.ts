@@ -7,7 +7,7 @@ import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { nanoid } from "nanoid";
 import { expectOk } from "../../helpers/assertions";
-import { makeUser, type TestUser } from "../../helpers/builders";
+import { linkOnlineId, makeUser, type TestUser } from "../../helpers/builders";
 import { request } from "../../helpers/requests";
 
 beforeAll(async () => {
@@ -119,14 +119,6 @@ async function seedSeats(gameId: string, seats: SeedSeat[]): Promise<void> {
 			)
 			.run();
 	}
-}
-
-async function linkOnlineId(user: TestUser, onlineId: string): Promise<void> {
-	await env.SHARE_DB.prepare(
-		`INSERT INTO user_online_ids (user_id, online_id) VALUES (?, ?)`,
-	)
-		.bind(user.userId, onlineId)
-		.run();
 }
 
 describe("GET /v1/games", () => {

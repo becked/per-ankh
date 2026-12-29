@@ -130,6 +130,20 @@ export async function acceptTerms(user: TestUser): Promise<void> {
 	);
 }
 
+// Link an online id to an account, as claiming a seat that carries it does
+// (captureOnlineIds, cloud/src/online-ids.ts). Direct INSERT, so a test can set
+// up a link without the upload behind it.
+export async function linkOnlineId(
+	user: TestUser,
+	onlineId: string,
+): Promise<void> {
+	await env.SHARE_DB.prepare(
+		`INSERT INTO user_online_ids (user_id, online_id) VALUES (?, ?)`,
+	)
+		.bind(user.userId, onlineId)
+		.run();
+}
+
 // Insert a tournament_beta_users row for the user. The allowlist now gates
 // only tournament creation (see handleCreateTournament); reads, signup, and
 // admin actions don't require it. `makeUser` seeds it by default so created

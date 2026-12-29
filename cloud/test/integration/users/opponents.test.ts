@@ -12,6 +12,7 @@ import { extractDuels } from "../../../src/ratings/duels";
 import { rebuildRatings } from "../../../src/ratings/rebuild";
 import { expectOk } from "../../helpers/assertions";
 import {
+	linkOnlineId,
 	makeTournament,
 	makeUser,
 	type TestUser,
@@ -141,16 +142,8 @@ describe("extractDuels", () => {
 		const [a, b] = [await makeUser(), await makeUser()];
 		const onlineA = nanoid(12);
 		const onlineB = nanoid(12);
-		for (const [user, id] of [
-			[a, onlineA],
-			[b, onlineB],
-		] as const) {
-			await env.SHARE_DB.prepare(
-				"INSERT INTO user_online_ids (user_id, online_id) VALUES (?, ?)",
-			)
-				.bind(user.userId, id)
-				.run();
-		}
+		await linkOnlineId(a, onlineA);
+		await linkOnlineId(b, onlineB);
 		const humans = [
 			{ onlineId: onlineA, isUploader: true, won: true },
 			{ onlineId: onlineB },
@@ -175,16 +168,8 @@ describe("extractDuels", () => {
 		const [a, b] = [await makeUser(), await makeUser()];
 		const onlineA = nanoid(12);
 		const onlineB = nanoid(12);
-		for (const [user, id] of [
-			[a, onlineA],
-			[b, onlineB],
-		] as const) {
-			await env.SHARE_DB.prepare(
-				"INSERT INTO user_online_ids (user_id, online_id) VALUES (?, ?)",
-			)
-				.bind(user.userId, id)
-				.run();
-		}
+		await linkOnlineId(a, onlineA);
+		await linkOnlineId(b, onlineB);
 		await makeGame({
 			uploader: a,
 			gameMode: "NETWORK",
@@ -207,16 +192,8 @@ describe("extractDuels", () => {
 		const [observer, rival] = [await makeUser(), await makeUser()];
 		const observerId = nanoid(12);
 		const rivalId = nanoid(12);
-		for (const [user, id] of [
-			[observer, observerId],
-			[rival, rivalId],
-		] as const) {
-			await env.SHARE_DB.prepare(
-				"INSERT INTO user_online_ids (user_id, online_id) VALUES (?, ?)",
-			)
-				.bind(user.userId, id)
-				.run();
-		}
+		await linkOnlineId(observer, observerId);
+		await linkOnlineId(rival, rivalId);
 		await makeGame({
 			uploader: observer,
 			gameMode: "NETWORK",

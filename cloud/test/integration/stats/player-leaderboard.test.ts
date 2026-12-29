@@ -25,7 +25,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { nanoid } from "nanoid";
 import { SEASON_VIEW_PER_HOUR } from "../../../src/stats/handlers";
 import { expectErrorCode } from "../../helpers/assertions";
-import { makeUser, type TestUser } from "../../helpers/builders";
+import { linkOnlineId, makeUser, type TestUser } from "../../helpers/builders";
 
 beforeAll(async () => {
 	await applyD1Migrations(env.SHARE_DB, env.TEST_MIGRATIONS);
@@ -92,14 +92,6 @@ async function seedPlayedGame(opts: {
 			.run();
 	}
 	return gameId;
-}
-
-async function linkOnlineId(user: TestUser, onlineId: string): Promise<void> {
-	await env.SHARE_DB.prepare(
-		`INSERT INTO user_online_ids (user_id, online_id) VALUES (?, ?)`,
-	)
-		.bind(user.userId, onlineId)
-		.run();
 }
 
 // Turns an already-seeded game into an accepted run on a challenge of its own.

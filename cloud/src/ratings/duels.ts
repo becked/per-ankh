@@ -18,9 +18,10 @@
 // Resolution is by online_id and user_id only. Nothing here matches on a
 // player's name: an Old World save's display name is whatever the player typed
 // that day, and two people who both call themselves "ninja" are not the same
-// account. A slot whose online_id maps to no user, or to more than one, is
-// simply unresolved and its game is skipped — a rating built on a guessed
-// identity is worse than one built on fewer games.
+// account. A slot whose online_id maps to no user, to more than one, or to the
+// uploader when they did not claim that slot, is simply unresolved and its game
+// is skipped — a rating built on a guessed identity is worse than one built on
+// fewer games.
 //
 // Duels are de-duplicated across both sources by the game's stable
 // xml_game_id, so a match that both players uploaded, or that was uploaded
