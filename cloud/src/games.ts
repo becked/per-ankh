@@ -60,6 +60,7 @@ import { buildAvatarUrl } from "./auth";
 import { displayNameSql } from "./identity";
 import {
 	captureOnlineIds,
+	onlineIdIsSeatEvidenceSql,
 	UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL,
 } from "./online-ids";
 import { momentumCurve, twoHumanSeats } from "./momentum";
@@ -2848,7 +2849,8 @@ interface GameListPlayer {
 	// The account this seat belongs to, when its online_id names exactly one
 	// — the rule the played-games board and the duel extractor already credit
 	// seats by. null for an unlinked, ambiguous or absent id (so for every AI
-	// seat), which is the case ProfileLink renders as bare text.
+	// seat), and for the uploader's id on a seat they did not claim
+	// (onlineIdIsSeatEvidenceSql). ProfileLink renders null as bare text.
 	//
 	// The id itself stays in the Worker (migration 0044); what crosses the
 	// wire is the account it resolves to, which /stats' played board already
@@ -2882,9 +2884,11 @@ async function loadGameListPlayers(
 				        ps.is_human, ps.is_winner, uo.user_id, u.slug, u.discord_id,
 				        u.avatar_hash
 				 FROM player_summaries ps
+				 JOIN games g ON g.game_id = ps.game_id
 				 LEFT JOIN (${UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL}) uo
 				   ON ps.is_human = 1 AND ps.online_id IS NOT NULL
 				      AND uo.online_id = ps.online_id
+				      AND ${onlineIdIsSeatEvidenceSql("g", "ps", "uo")}
 				 LEFT JOIN users u ON u.user_id = uo.user_id
 				 WHERE ps.game_id IN (${ids.map(() => "?").join(", ")})
 				 ORDER BY ps.game_id, ps.player_index`,

@@ -47,12 +47,15 @@ import {
 // second-ranked source of SEAT_OWNERS_SQL. The uploader's own claimed seat is
 // excluded because the claim credits it whatever the link says, so removing
 // the link does not touch it — this is the count that changes when an operator
-// unlinks. It can overstate what changes in Explore: a seat can stay credited
+// unlinks. A seat the user uploaded without claiming is excluded too, because
+// their id is not evidence for it (onlineIdIsSeatEvidenceSql,
+// cloud/src/online-ids.ts). It can overstate what changes in Explore: a seat can stay credited
 // by a claim in another upload of the match or by a tournament seat mapping,
 // and an id on two human seats of one upload credits neither of them there.
 const CREDITED_SEATS_SQL = `(SELECT COUNT(*) FROM player_summaries ps
 		  JOIN games g ON g.game_id = ps.game_id
-		 WHERE ps.online_id = uo.online_id AND ps.is_uploader = 0 AND g.is_public = 1)`;
+		 WHERE ps.online_id = uo.online_id AND ps.is_uploader = 0
+		   AND g.user_id <> uo.user_id AND g.is_public = 1)`;
 
 // Every in-save name the id has played under, public or not. This is the
 // operator's evidence: an id whose seats are all called something else is the

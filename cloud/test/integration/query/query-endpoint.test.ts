@@ -566,6 +566,44 @@ describe("a seat's owner", () => {
 		]);
 	});
 
+	it("credits the mapped player, not an observer whose id is on the seat", async () => {
+		// Issue #575: an observer's re-save carries the observer's own id on a
+		// seat another player sat in. The tournament mapping decides the seat.
+		const abe = await makeUser({ displayName: "Abe" });
+		const bea = await makeUser({ displayName: "Bea" });
+		const cy = await makeUser({ displayName: "Cy" });
+		const gameId = await uploadSeats(cy, "MATCH-OWNER-OBSERVER-MAP", 190, null);
+		await giveSeatOnlineId(gameId, 1, "steam:owner-observer-map");
+		await link(cy, "steam:owner-observer-map");
+		await mapSeats("owner-observer-map", gameId, abe, bea);
+
+		expect(await seatsByPlayer(188, 192)).toEqual([
+			{ player: "Abe", player_id: abe.userId, player_slug: null, value: 1 },
+			{ player: "Bea", player_id: bea.userId, player_slug: null, value: 1 },
+		]);
+	});
+
+	it("credits nobody for that seat without a tournament match", async () => {
+		const dee = await makeUser({ displayName: "Dee" });
+		const gameId = await uploadSeats(dee, "MATCH-OWNER-OBSERVER", 105, null);
+		await giveSeatOnlineId(gameId, 1, "steam:owner-observer");
+		await link(dee, "steam:owner-observer");
+
+		expect(await seatsByPlayer(103, 107)).toEqual([]);
+	});
+
+	it("credits an uploader with the claimed seat only", async () => {
+		// The claimed seat has no id, and the opponent's seat has the uploader's.
+		const eli = await makeUser({ displayName: "Eli" });
+		const gameId = await uploadSeats(eli, "MATCH-OWNER-SWAPPED", 110, 0);
+		await giveSeatOnlineId(gameId, 1, "steam:owner-swapped");
+		await link(eli, "steam:owner-swapped");
+
+		expect(await seatsByPlayer(108, 112)).toEqual([
+			{ player: "Eli", player_id: eli.userId, player_slug: null, value: 1 },
+		]);
+	});
+
 	it("reads no claim from a private upload", async () => {
 		// Zoe's private upload claims seat 0 of a match with a public observer
 		// upload. Crediting her there would publish that she sat in it.

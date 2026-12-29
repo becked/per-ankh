@@ -196,13 +196,19 @@ async function casualDuels(
 		const resolved: { userId: string; isWinner: boolean }[] = [];
 		let ambiguous = false;
 		for (const s of slots) {
-			// online_id first, for every slot including the uploader's. An
-			// observer upload (a tournament admin archiving someone else's save)
-			// has no is_uploader slot at all, and even when it does, the id in the
-			// save is the better answer than "whoever's account this arrived
-			// through". games.user_id is the fallback for the uploader's own slot
-			// on a hotseat save, where the roster carries no OnlineID.
-			const byOnlineId = s.online_id ? onlineIds.get(s.online_id) : undefined;
+			// online_id first, for every slot including the uploader's.
+			// games.user_id is the fallback for the uploader's own slot when it
+			// carries no OnlineID.
+			//
+			// Except the uploader's id on a slot they did not claim, which can be
+			// another player's slot (#575). The same rule as
+			// onlineIdIsSeatEvidenceSql (online-ids.ts), restated because the ids
+			// are resolved in memory here. The slot is then unresolved.
+			const linked = s.online_id ? onlineIds.get(s.online_id) : undefined;
+			const byOnlineId =
+				s.is_uploader !== 1 && linked === s.uploader_user_id
+					? undefined
+					: linked;
 			if (byOnlineId === null) ambiguous = true;
 			const userId =
 				byOnlineId ?? (s.is_uploader === 1 ? s.uploader_user_id : null);

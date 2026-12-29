@@ -200,6 +200,34 @@ describe("extractDuels", () => {
 		expect(mine).toHaveLength(1);
 		expect(mine[0].isPublic).toBe(false);
 	});
+
+	it("rates no duel through the uploader's id on a seat they did not claim", async () => {
+		// Issue #575: a finished game saved again can carry the uploader's id on
+		// another player's seat.
+		const [observer, rival] = [await makeUser(), await makeUser()];
+		const observerId = nanoid(12);
+		const rivalId = nanoid(12);
+		for (const [user, id] of [
+			[observer, observerId],
+			[rival, rivalId],
+		] as const) {
+			await env.SHARE_DB.prepare(
+				"INSERT INTO user_online_ids (user_id, online_id) VALUES (?, ?)",
+			)
+				.bind(user.userId, id)
+				.run();
+		}
+		await makeGame({
+			uploader: observer,
+			gameMode: "NETWORK",
+			seats: [{ onlineId: observerId, won: true }, { onlineId: rivalId }],
+		});
+
+		const { duels } = await extractDuels(env.SHARE_DB);
+		expect(
+			duels.filter((d) => d.p1 === observer.userId || d.p2 === observer.userId),
+		).toEqual([]);
+	});
 });
 
 describe("GET /v1/users/me/opponents", () => {

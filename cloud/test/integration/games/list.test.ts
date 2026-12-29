@@ -473,6 +473,33 @@ describe("GET /v1/games", () => {
 		expect(players[3].avatar_url).toBeNull();
 	});
 
+	it("resolves the uploader's online_id only on the seat they claimed", async () => {
+		// Issue #575: a finished game saved again can carry the uploader's id on
+		// another player's seat.
+		const user = await makeUser({ discordUsername: "list-own-id" });
+		await linkOnlineId(user, "STEAM_OWN");
+		const observed = await seedGame(user, { gameName: "observed" });
+		await seedSeats(observed, [
+			{ index: 0, name: "Player", onlineId: "STEAM_OWN" },
+			{ index: 1, name: "Rival" },
+		]);
+		const played = await seedGame(user, { gameName: "played" });
+		await seedSeats(played, [
+			{ index: 0, name: "Uploader", uploader: true, onlineId: "STEAM_OWN" },
+			{ index: 1, name: "Rival" },
+		]);
+
+		const body = await expectOk<GamesListResponse>(
+			await request.get({ path: "/v1/games?players=1", as: user }),
+		);
+		const ownersOf = (gameId: string) =>
+			body.games
+				.find((g) => g.game_id === gameId)
+				?.players?.map((p) => p.user_id);
+		expect(ownersOf(observed)).toEqual([null, null]);
+		expect(ownersOf(played)).toEqual([user.userId, null]);
+	});
+
 	it("?players=1 survives a page wider than D1's bound-parameter cap", async () => {
 		const user = await makeUser({ discordUsername: "list-chunked" });
 		// 60 games > CHUNK_SIZE (50), so the IN-list goes out in two batches.

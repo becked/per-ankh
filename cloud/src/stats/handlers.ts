@@ -24,7 +24,10 @@ import type { SessionEnv } from "../session";
 import { cloudCorsHeaders, errorResponse, jsonResponse } from "../util";
 import { buildAvatarUrl } from "../auth";
 import { displayNameSql } from "../identity";
-import { UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL } from "../online-ids";
+import {
+	onlineIdIsSeatEvidenceSql,
+	UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL,
+} from "../online-ids";
 import {
 	DEFAULT_GLOBAL_PERIOD,
 	noChallengeRunsSql,
@@ -570,7 +573,7 @@ export async function handlePlayerLeaderboard(
 	}
 
 	// `played` is (user, match) pairs — the uploader's claimed seat, plus
-	// every seat whose online id belongs to a registered user; UNION dedupes
+	// every seat whose online id is evidence for a registered user; UNION dedupes
 	// both the two credit paths and double-uploaded matches (same
 	// xml_game_id). `match_class` classifies each match from its in-window
 	// uploads. Duel = exactly two humans, split by game mode; two-human
@@ -635,7 +638,8 @@ export async function handlePlayerLeaderboard(
 	// that judgement is argued and where the rating model reads it from too.
 	// An ambiguous id credits nobody through this arm; both users still get
 	// their own uploads through the uploader arm above, and the credit returns
-	// on its own once the link is disambiguated.
+	// on its own once the link is disambiguated. Nor does the arm credit the
+	// uploader with a seat they did not claim (onlineIdIsSeatEvidenceSql).
 	//
 	// The category counts and the mode flags are CASE-wrapped, not bare
 	// predicates, because game_mode is nullable and `x AND NULL` is NULL, not
@@ -748,6 +752,7 @@ export async function handlePlayerLeaderboard(
 		     JOIN (${UNAMBIGUOUS_ONLINE_ID_OWNERS_SQL}) uo
 		       ON uo.online_id = ps.online_id
 		     WHERE g.is_public = 1
+		       AND ${onlineIdIsSeatEvidenceSql("g", "ps", "uo")}
 		       AND ${noChallengeRunsSql("g")}
 		       AND (?1 IS NULL OR g.created_at >= ?1)
 		       AND (?2 IS NULL OR g.created_at < ?2)
