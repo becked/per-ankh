@@ -241,38 +241,45 @@ export interface ChartBundleCore {
 	leaderArchetypes: LeaderArchetypeBand[];
 
 	// --- Wonders -----------------------------------------------------
-	// Per wonder: how often the focal players built it, out of how many were
-	// eligible to, how those builders' games ended, and when it lands.
+	// Per wonder: how many games the focal players built it in, how often it came
+	// before another of its culture level, how those builders' games ended,
+	// and when it lands.
 	//
-	// `eligible` counts focal players who cleared all three gates: the wonder was
-	// in their game's enabled pool (Old World enables only a subset per game),
-	// they reached its culture prereq — a wonder's only build requirement, read
-	// off best_culture_level — and no non-human had already taken it off the
-	// board. Games whose blob predates parser 2.12.0 carry no pool and are
-	// excluded rather than counted as "everything enabled".
+	// `eligible` counts games that cleared all three gates: the wonder was in the
+	// game's enabled pool (Old World enables only a subset per game), a focal
+	// player reached its culture prereq (read off best_culture_level) or built a
+	// wonder of that level, and no non-human had already taken it off the board.
+	// Games whose blob predates parser 2.12.0 carry no pool and are excluded
+	// rather than counted as "everything enabled".
 	//
-	// `eligible` and `rate` are **null**, not zero, for a wonder no covered game
-	// accounted for — one built only in pre-2.12.0 games, say. Zero means the
-	// wonder was on the board and nobody qualified; null means there's no
-	// denominator to report, which is not the same claim.
+	// `eligible` is **null**, not zero, for a wonder no covered game accounted
+	// for — one built only in pre-2.12.0 games, say. Zero means the wonder was on
+	// the board and nobody qualified; null means there's no denominator to
+	// report, which is not the same claim. A wonder is unique per game, so
+	// `built` is a count of games too.
 	//
-	// A wonder is unique per game, so `built` can never exceed the number of
-	// games even when every player qualified: the rate is "of those who could
-	// have taken it, how many did", which in a 1v1 with both sides eligible
-	// tops out near 50%.
+	// `first_rate` is the share of its comparisons with another open wonder of
+	// the same culture level that this one came first in (wonder-order.ts has the
+	// rule), over `first_games` games. Null when it was never compared.
 	//
 	// `wins` counts builders who went on to win, `win_rate` their share (null
-	// when nobody built it). median/p25/p75 are likewise null then.
-	// culture_prereq is echoed so the chart can group by tier without re-baking
+	// when nobody built it). median/p25/p75 are likewise null then. Each
+	// low/high pair is a 95% range, null with its rate.
+	// culture_prereq is echoed so the panel can group by culture level without re-baking
 	// the table.
 	wonderStats: Array<{
 		wonder: string;
 		culture_prereq: Nullable<string>;
 		eligible: Nullable<number>;
 		built: number;
-		rate: Nullable<number>;
+		first_games: number;
+		first_rate: Nullable<number>;
+		first_low: Nullable<number>;
+		first_high: Nullable<number>;
 		wins: number;
 		win_rate: Nullable<number>;
+		win_low: Nullable<number>;
+		win_high: Nullable<number>;
 		median_turn: Nullable<number>;
 		p25_turn: Nullable<number>;
 		p75_turn: Nullable<number>;

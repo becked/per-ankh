@@ -17,6 +17,11 @@
 import { LAW_CLASSES, LAW_TO_CLASS } from "../generated/law-classes";
 import { WONDER_CULTURE_PREREQ, cultureRank } from "../generated/wonders";
 import {
+	tallyBuildOrder,
+	wilsonInterval,
+	type WonderField,
+} from "./wonder-order";
+import {
 	COMPOSITION_GAME_IDS_SQL,
 	gameNationSql,
 	turnOrderPositionSql,
@@ -1486,8 +1491,9 @@ export async function buildChartBundle(
 
 	// --- Wonders ------------------------------------------------------
 	// Per wonder: how often it got built out of how often it *could* be, how
-	// those builders fared, and when it lands. The denominator is the point —
-	// a wonder passed over reads nothing like one that was never on the board.
+	// often it came before another of its culture level, how those builders
+	// fared, and when it lands. The denominator is the point — a wonder passed
+	// over reads nothing like one that was never on the board.
 	//
 	// Three gates, all required.
 	//
@@ -1502,10 +1508,10 @@ export async function buildChartBundle(
 	//    denominator reports the builds from pooled games only, and a wonder
 	//    that has none (eligible: null) reports every build — each row's numbers
 	//    describe one population, named by whether `eligible` is null.
-	// 2. Culture. A wonder's only build requirement is a city at its
-	//    <CulturePrereq>, so the player has to have reached that level
-	//    (best_culture_level — see derive-player-summary.ts for what that
-	//    measures and where it errs).
+	// 2. Culture. A wonder needs a city at its <CulturePrereq>, so the player
+	//    has to have reached that level (best_culture_level — see
+	//    derive-player-summary.ts for what that measures and where it errs).
+	//    It also needs a suitable tile, which is not checked (wonder-order.ts).
 	// 3. Still on the board. A wonder someone else already finished can't be
 	//    built, and the stats only count human builders — so a wonder taken by
 	//    a non-human has to leave the denominator too, or an AI rushing it on
@@ -1513,13 +1519,16 @@ export async function buildChartBundle(
 	//    user-stats corpus mixes AI games in (scope=all); a tournament corpus
 	//    is human-only.
 	//
-	// Gate 3 stops at non-humans deliberately. When a *human* rival takes a
-	// wonder the numerator can still fire, so both sides stay in the
-	// denominator, and the rate reads "of the players who could have started
-	// this, how many finished it" — which in a 1v1 with both sides eligible
-	// tops out near 50%. Narrowing it to "could have finished it" would need to
-	// know whether the rival had reached the culture level *before* the build
-	// turn, and the blob carries only an end-state culture level.
+	// The denominator counts games, the same unit as the builds: a wonder is
+	// unique per game, so "built in N of E games" can run from 0 to E. A game
+	// clears gate 2 when any focal player reached the level, or built a wonder of
+	// it — some games carry no best_culture_level, and the build is proof the
+	// level was reached.
+	//
+	// Gate 3 stops at non-humans here. A wonder that any player outside the focal
+	// set finished also leaves the build-order comparison below: on a profile or
+	// a nation-faceted bundle the opponent's wonder was not the focal player's to
+	// choose.
 	//
 	// Focal rows that won their game, for crediting a wonder's builder.
 	const winnerRows = new Set(
@@ -1559,29 +1568,65 @@ export async function buildChartBundle(
 	// row's game pool. Distinguishes "on the board, nobody qualified" (a real
 	// zero) from "we don't know what this game enabled" (no answer). Without it
 	// a wonder built only in pre-pool games reads as available to nobody while
-	// its own build turns sit beside that in the tooltip.
+	// its own build turns sit beside that in the row.
 	const coveredWonders = new Set<string>();
 	const eligibleByWonder = new Map<string, number>();
+	const rankByGame = new Map<string, number>();
 	for (const r of selfRows) {
-		const pool = wonderPool.get(r.game_id);
+		rankByGame.set(
+			r.game_id,
+			Math.max(
+				rankByGame.get(r.game_id) ?? -1,
+				cultureRank(r.best_culture_level),
+			),
+		);
+	}
+	// game_id → wonder → the turn a focal player finished it, and the wonders
+	// anyone else finished there.
+	const focalBuilds = new Map<string, Map<string, number>>();
+	const takenByOthers = new Map<string, Set<string>>();
+	for (const w of wonderEvents) {
+		if (selfMembership.has(`${w.game_id}|${w.player_index}`)) {
+			const builds = focalBuilds.get(w.game_id) ?? new Map<string, number>();
+			builds.set(w.wonder, w.turn);
+			focalBuilds.set(w.game_id, builds);
+		} else {
+			const taken = takenByOthers.get(w.game_id) ?? new Set<string>();
+			taken.add(w.wonder);
+			takenByOthers.set(w.game_id, taken);
+		}
+	}
+	const wonderFields: WonderField[] = [];
+	for (const [gameId, rank] of rankByGame) {
+		const pool = wonderPool.get(gameId);
 		if (!pool) continue;
-		const taken = takenByNonHuman.get(r.game_id);
-		const rank = cultureRank(r.best_culture_level);
+		const builtTurn = focalBuilds.get(gameId) ?? new Map<string, number>();
+		const byLevel = new Map<string, string[]>();
 		for (const wonder of pool) {
-			if (taken?.has(wonder)) continue;
+			if (takenByNonHuman.get(gameId)?.has(wonder)) continue;
 			coveredWonders.add(wonder);
-			if (rank < 0) continue;
 			// A pool row always names a baked wonder (the pool is derived from
 			// that same table), but read the prereq explicitly rather than
 			// leaning on cultureRank's -1 for a miss — that would read as
 			// "eligible for everyone".
 			const prereq = WONDER_CULTURE_PREREQ[wonder];
 			if (prereq === undefined) continue;
-			if (rank >= cultureRank(prereq)) {
-				eligibleByWonder.set(wonder, (eligibleByWonder.get(wonder) ?? 0) + 1);
+			byLevel.set(prereq, [...(byLevel.get(prereq) ?? []), wonder]);
+		}
+		for (const [level, wonders] of byLevel) {
+			if (rank < cultureRank(level) && !wonders.some((w) => builtTurn.has(w)))
+				continue;
+			for (const w of wonders) {
+				eligibleByWonder.set(w, (eligibleByWonder.get(w) ?? 0) + 1);
 			}
+			const taken = takenByOthers.get(gameId);
+			wonderFields.push({
+				open: wonders.filter((w) => !taken?.has(w)),
+				builtTurn,
+			});
 		}
 	}
+	const buildOrder = tallyBuildOrder(wonderFields);
 	// Every wonder someone could have built or did build, so an available one
 	// that nobody took still shows up with its zero.
 	const wonderKeys = new Set([...eligibleByWonder.keys(), ...allTurns.keys()]);
@@ -1594,14 +1639,27 @@ export async function buildChartBundle(
 		);
 		const eligible = covered ? (eligibleByWonder.get(wonder) ?? 0) : null;
 		const wins = (covered ? pooledWins : allWins).get(wonder) ?? 0;
+		const winRate = turns.length > 0 ? wins / turns.length : null;
+		const winRange = wilsonInterval(winRate, turns.length);
+		const order = buildOrder.get(wonder);
+		const firstRate = order ? order.first / order.compared : null;
+		// Over games rather than comparisons: one game's comparisons share its
+		// builds, so counting each as a separate sample would draw the range too
+		// narrow.
+		const firstRange = wilsonInterval(firstRate, order?.games ?? 0);
 		return {
 			wonder,
 			culture_prereq: WONDER_CULTURE_PREREQ[wonder] ?? null,
 			eligible,
 			built: turns.length,
-			rate: eligible !== null && eligible > 0 ? turns.length / eligible : null,
+			first_games: order?.games ?? 0,
+			first_rate: firstRate,
+			first_low: firstRange.low,
+			first_high: firstRange.high,
 			wins,
-			win_rate: turns.length > 0 ? wins / turns.length : null,
+			win_rate: winRate,
+			win_low: winRange.low,
+			win_high: winRange.high,
 			median_turn: turns.length > 0 ? median(turns) : null,
 			p25_turn: percentile(turns, 25),
 			p75_turn: percentile(turns, 75),
