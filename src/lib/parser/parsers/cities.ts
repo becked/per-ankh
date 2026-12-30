@@ -1,7 +1,7 @@
-// City entity + 8 sub-entity parsers.
+// City entity + sub-entity parsers.
 //
 // Per spec §394 these live in one consolidated module rather than one per
-// collection — all 9 share the same per-City iteration shape and benefit
+// collection — they all share the same per-City iteration shape and benefit
 // from being read together.
 
 import {
@@ -14,7 +14,6 @@ import {
 	parseNameKeyedIntMap,
 	parsePrefixedKeyedIntMap,
 	requireInt,
-	requireStr,
 } from "../parse-xml.js";
 
 // ---------- Types ----------
@@ -85,45 +84,10 @@ export interface City {
 	captureTribe: string | null;
 }
 
-export interface CityProductionItem {
-	cityXmlId: number;
-	queuePosition: number;
-	buildType: string;
-	itemType: string;
-	progress: number;
-	isRepeat: boolean;
-}
-
-export interface CityProjectCompleted {
-	cityXmlId: number;
-	projectType: string;
-	count: number;
-}
-
 export interface CityProjectCount {
 	cityXmlId: number;
 	projectType: string;
 	count: number;
-}
-
-export interface CityEnemyAgent {
-	cityXmlId: number;
-	enemyPlayerXmlId: number;
-	agentCharacterXmlId: number | null;
-	placedTurn: number | null;
-	agentTileXmlId: number | null;
-}
-
-export interface CityLuxury {
-	cityXmlId: number;
-	resource: string;
-	importedTurn: number;
-}
-
-export interface CityYield {
-	cityXmlId: number;
-	yieldType: string;
-	progress: number;
 }
 
 export interface CityReligion {
@@ -255,66 +219,6 @@ function sumNamedIntChildren(node: unknown): number {
 	return sum;
 }
 
-// ---------- Production queue ----------
-
-export function parseCityProductionQueue(
-	root: Record<string, unknown>,
-): CityProductionItem[] {
-	const items: CityProductionItem[] = [];
-
-	for (const [cityXmlId, node] of eachCity(root)) {
-		const queueNode = node.BuildQueue;
-		if (!isElement(queueNode)) continue;
-
-		let queuePosition = 0;
-		for (const qi of asArray(queueNode.QueueInfo) as unknown[]) {
-			if (!isElement(qi)) continue;
-			items.push({
-				cityXmlId,
-				queuePosition: queuePosition++,
-				buildType: requireStr(qi.Build, "QueueInfo.Build"),
-				itemType: requireStr(qi.Type, "QueueInfo.Type"),
-				progress: optInt(qi.Progress) ?? 0,
-				// IsRepeat parses as int, then non-zero. Default false.
-				isRepeat: (optInt(qi.IsRepeat) ?? 0) !== 0,
-			});
-		}
-	}
-
-	return items;
-}
-
-// ---------- Projects completed ----------
-
-export function parseCityProjectsCompleted(
-	root: Record<string, unknown>,
-): CityProjectCompleted[] {
-	const out: CityProjectCompleted[] = [];
-
-	for (const [cityXmlId, node] of eachCity(root)) {
-		const completedNode = node.CompletedBuild;
-		if (!isElement(completedNode)) continue;
-
-		const counts = new Map<string, number>();
-		for (const qi of asArray(completedNode.QueueInfo) as unknown[]) {
-			if (!isElement(qi)) continue;
-			// Missing Build/Type both default to literal "UNKNOWN". A typical
-			// CompletedBuild record has both, but be defensive — that exact
-			// spelling is what Rust emits.
-			const buildType = optStr(qi.Build) ?? "UNKNOWN";
-			const itemType = optStr(qi.Type) ?? "UNKNOWN";
-			const projectType = `${buildType}.${itemType}`;
-			counts.set(projectType, (counts.get(projectType) ?? 0) + 1);
-		}
-
-		for (const [projectType, count] of counts) {
-			out.push({ cityXmlId, projectType, count });
-		}
-	}
-
-	return out;
-}
-
 // ---------- Project counts ----------
 
 export function parseCityProjectCounts(
@@ -332,72 +236,6 @@ export function parseCityProjectCounts(
 			if (count > 0) {
 				out.push({ cityXmlId, projectType, count });
 			}
-		}
-	}
-
-	return out;
-}
-
-// ---------- Enemy agents ----------
-
-export function parseCityEnemyAgents(
-	root: Record<string, unknown>,
-): CityEnemyAgent[] {
-	const out: CityEnemyAgent[] = [];
-
-	for (const [cityXmlId, node] of eachCity(root)) {
-		const turns = parsePrefixedKeyedIntMap(node.AgentTurn, "P.");
-		const chars = parsePrefixedKeyedIntMap(node.AgentCharacterID, "P.");
-		const tiles = parsePrefixedKeyedIntMap(node.AgentTileID, "P.");
-
-		const enemies = new Set<number>([
-			...turns.keys(),
-			...chars.keys(),
-			...tiles.keys(),
-		]);
-
-		for (const enemyPlayerXmlId of enemies) {
-			out.push({
-				cityXmlId,
-				enemyPlayerXmlId,
-				agentCharacterXmlId: chars.get(enemyPlayerXmlId) ?? null,
-				placedTurn: turns.get(enemyPlayerXmlId) ?? null,
-				agentTileXmlId: tiles.get(enemyPlayerXmlId) ?? null,
-			});
-		}
-	}
-
-	return out;
-}
-
-// ---------- Luxuries ----------
-
-export function parseCityLuxuries(root: Record<string, unknown>): CityLuxury[] {
-	const out: CityLuxury[] = [];
-
-	for (const [cityXmlId, node] of eachCity(root)) {
-		const luxuryNode = node.LuxuryTurn;
-		if (!isElement(luxuryNode)) continue;
-
-		for (const [resource, importedTurn] of parseNameKeyedIntMap(luxuryNode)) {
-			out.push({ cityXmlId, resource, importedTurn });
-		}
-	}
-
-	return out;
-}
-
-// ---------- Yields ----------
-
-export function parseCityYields(root: Record<string, unknown>): CityYield[] {
-	const out: CityYield[] = [];
-
-	for (const [cityXmlId, node] of eachCity(root)) {
-		const yieldNode = node.YieldProgress;
-		if (!isElement(yieldNode)) continue;
-
-		for (const [yieldType, progress] of parseNameKeyedIntMap(yieldNode)) {
-			out.push({ cityXmlId, yieldType, progress });
 		}
 	}
 

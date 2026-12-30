@@ -1,6 +1,5 @@
-// Player-nested data parsers. Nine collections per <Player>: resources,
-// technology progress/completed/states/choices, council, laws, goals, and the
-// achievements still queued for delivery.
+// Player-nested data parsers: resources, technology choices, council, laws,
+// goals, and the achievements still queued for delivery.
 
 import { ParseError } from "../extract-zip.js";
 import {
@@ -22,30 +21,12 @@ export interface PlayerResource {
 	amount: number;
 }
 
-export interface TechnologyProgress {
-	playerXmlId: number;
-	tech: string;
-	progress: number;
-}
-
-export interface TechnologyCompleted {
-	playerXmlId: number;
-	tech: string;
-	completedTurn: number | null;
-}
-
 // One tech a player chose, with the others that were on offer in the same
 // draw. See parseTechChoices.
 export interface TechChoice {
 	playerXmlId: number;
 	tech: string;
 	alternates: string[];
-}
-
-export interface TechnologyState {
-	playerXmlId: number;
-	tech: string;
-	state: string;
 }
 
 export interface PlayerCouncil {
@@ -88,17 +69,6 @@ function* eachPlayer(
 	}
 }
 
-// State name mapping for parseTechnologyStates. Order matters: Rust walks
-// these in this exact sequence.
-const TECH_STATE_MAPPINGS: ReadonlyArray<[string, string]> = [
-	["TechAvailable", "available"],
-	["TechPassed", "passed"],
-	["TechTrashed", "trashed"],
-	["TechLocked", "locked"],
-	// Note: TechTarget → "targeted" (not "target") per Rust source.
-	["TechTarget", "targeted"],
-];
-
 // ---------- Player resources ----------
 
 export function parsePlayerResources(
@@ -140,67 +110,6 @@ export function parseProjectsProduced(
 			"ProjectsProduced",
 		)) {
 			out.push({ playerXmlId, project: name, count: value });
-		}
-	}
-	return out;
-}
-
-// ---------- Technology progress ----------
-
-export function parseTechnologyProgress(
-	root: Record<string, unknown>,
-): TechnologyProgress[] {
-	const out: TechnologyProgress[] = [];
-	for (const [playerXmlId, node] of eachPlayer(root)) {
-		for (const { name, value } of collectStrictNamedInts(
-			node.TechProgress,
-			"TechProgress",
-		)) {
-			out.push({ playerXmlId, tech: name, progress: value });
-		}
-	}
-	return out;
-}
-
-// ---------- Technologies completed ----------
-
-export function parseTechnologiesCompleted(
-	root: Record<string, unknown>,
-): TechnologyCompleted[] {
-	const out: TechnologyCompleted[] = [];
-	for (const [playerXmlId, node] of eachPlayer(root)) {
-		for (const { name, value } of collectStrictNamedInts(
-			node.TechCount,
-			"TechCount",
-		)) {
-			// Rust filter: only emit if count > 0. Skip TECH_X with 0.
-			if (value <= 0) continue;
-			out.push({
-				playerXmlId,
-				tech: name,
-				// Hardcoded null — not available at this XML location.
-				completedTurn: null,
-			});
-		}
-	}
-	return out;
-}
-
-// ---------- Technology states ----------
-
-export function parseTechnologyStates(
-	root: Record<string, unknown>,
-): TechnologyState[] {
-	const out: TechnologyState[] = [];
-	for (const [playerXmlId, node] of eachPlayer(root)) {
-		for (const [elementName, state] of TECH_STATE_MAPPINGS) {
-			const stateNode = node[elementName];
-			if (!isElement(stateNode)) continue;
-			// Just collect element child names — values are ignored (children
-			// are typically self-closing like <TECH_FORESTRY/>).
-			for (const [tech] of getElementChildren(stateNode)) {
-				out.push({ playerXmlId, tech, state });
-			}
 		}
 	}
 	return out;

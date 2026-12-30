@@ -1,8 +1,7 @@
-// Unit entity + 5 sub-entity parsers.
+// Unit entity + sub-entity parsers.
 //
-// Units are nested inside Tile elements. The first 4 parsers walk
-// tiles → units; the last 2 (player_units_produced, city_units_produced)
-// iterate Players and Cities directly for aggregate counts.
+// Units are nested inside Tile elements, so the parsers walk tiles → units.
+// parsePlayerUnitsProduced iterates Players directly for aggregate counts.
 
 import { ParseError } from "../extract-zip.js";
 import {
@@ -86,12 +85,6 @@ export interface UnitFamily {
 
 export interface PlayerUnitProduction {
 	playerXmlId: number;
-	unitType: string;
-	count: number;
-}
-
-export interface CityUnitProduction {
-	cityXmlId: number;
 	unitType: string;
 	count: number;
 }
@@ -279,30 +272,6 @@ export function parsePlayerUnitsProduced(
 		const counts = parseStrictUnitCounts(unitsProducedNode, "UnitsProduced");
 		for (const { unitType, count } of counts) {
 			out.push({ playerXmlId, unitType, count });
-		}
-	}
-
-	return out;
-}
-
-// ---------- City units produced ----------
-
-export function parseCityUnitsProduced(
-	root: Record<string, unknown>,
-): CityUnitProduction[] {
-	const out: CityUnitProduction[] = [];
-
-	for (const cityNode of asArray(root.City) as unknown[]) {
-		if (!isElement(cityNode)) continue;
-		const cityXmlId = requireInt(cityNode["@_ID"], "City.ID");
-
-		const productionNode = cityNode.UnitProductionCounts;
-		const counts = parseStrictUnitCounts(
-			productionNode,
-			"UnitProductionCounts",
-		);
-		for (const { unitType, count } of counts) {
-			out.push({ cityXmlId, unitType, count });
 		}
 	}
 

@@ -1,6 +1,5 @@
-// Tile entity + tile_visibility + tile_changes parsers.
+// Tile entity + tile_visibility parsers.
 
-import { ParseError } from "../extract-zip.js";
 import {
 	asArray,
 	getElementChildren,
@@ -54,13 +53,6 @@ export interface TileVisibility {
 	visibleOwnerPlayerXmlId: number | null;
 }
 
-export interface TileChange {
-	tileXmlId: number;
-	turn: number;
-	changeType: "terrain" | "vegetation";
-	newValue: string;
-}
-
 // ---------- Helpers ----------
 
 function* eachTile(
@@ -100,46 +92,6 @@ function parseLatestOwnerFromHistory(node: unknown): number | null {
 		}
 	}
 	return latestOwner !== null && latestOwner >= 0 ? latestOwner : null;
-}
-
-/**
- * Strict parse of a `TerrainHistory`/`VegetationHistory` section.
- * Errors on bad turn tags or missing text.
- * Non-`T`-prefixed tags are silently skipped (Rust does the same via the
- * `if let Some(turn_str) = ...strip_prefix('T')` early-out).
- */
-function collectTileHistory(
-	node: unknown,
-	tileXmlId: number,
-	changeType: "terrain" | "vegetation",
-	parentLabel: string,
-): TileChange[] {
-	if (!isElement(node)) return [];
-	const out: TileChange[] = [];
-	for (const [tag, value] of getElementChildren(node)) {
-		if (!tag.startsWith("T")) continue;
-		const turnSuffix = tag.slice(1);
-		if (turnSuffix === "") {
-			throw new ParseError(`Invalid turn tag: ${tag}`, "INVALID_FORMAT");
-		}
-		const turn = parseInt(turnSuffix, 10);
-		if (Number.isNaN(turn)) {
-			throw new ParseError(`Invalid turn tag: ${tag}`, "INVALID_FORMAT");
-		}
-		if (typeof value !== "string" || value === "") {
-			throw new ParseError(
-				`Missing text at ${parentLabel}.${tag}`,
-				"MISSING_FIELD",
-			);
-		}
-		out.push({
-			tileXmlId,
-			turn,
-			changeType,
-			newValue: value,
-		});
-	}
-	return out;
 }
 
 // ---------- Tiles core ----------
@@ -259,33 +211,6 @@ export function parseTileOwnershipHistory(
 				ownerPlayerXmlId: ownerRaw >= 0 ? ownerRaw : null,
 			});
 		}
-	}
-
-	return out;
-}
-
-// ---------- Tile changes ----------
-
-export function parseTileChanges(root: Record<string, unknown>): TileChange[] {
-	const out: TileChange[] = [];
-
-	for (const [tileXmlId, node] of eachTile(root)) {
-		out.push(
-			...collectTileHistory(
-				node.TerrainHistory,
-				tileXmlId,
-				"terrain",
-				"TerrainHistory",
-			),
-		);
-		out.push(
-			...collectTileHistory(
-				node.VegetationHistory,
-				tileXmlId,
-				"vegetation",
-				"VegetationHistory",
-			),
-		);
 	}
 
 	return out;
