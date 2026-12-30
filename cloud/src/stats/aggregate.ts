@@ -32,6 +32,7 @@ import { buildLeaderArchetypes } from "./leader-reigns";
 import type { StatsCorpus } from "./resolve";
 import { median } from "./median";
 import { buildPromotionPicks, type PromotionPickRow } from "./promotion-picks";
+import { buildUnitsBuilt, type UnitsProducedRow } from "./units-built";
 import { buildTechPicks, type TechDrawRow } from "./tech-picks";
 import { buildTurnOrder } from "./turn-order";
 import { TURN_LENGTH_BUCKET } from "./types";
@@ -991,6 +992,29 @@ async function loadPromotionPicks(
 	return out;
 }
 
+async function loadUnitsProduced(
+	env: AggregateEnv,
+	gameIds: string[],
+): Promise<UnitsProducedRow[]> {
+	const out: UnitsProducedRow[] = [];
+	for (const ids of chunk(gameIds, CHUNK_SIZE)) {
+		const res = await env.SHARE_DB.prepare(
+			`SELECT up.game_id, up.player_index, up.unit_type, up.count,
+			        g.xml_game_id, g.total_turns
+			 FROM player_units_produced up
+			 JOIN player_summaries ps ON ps.game_id = up.game_id
+			                          AND ps.player_index = up.player_index
+			 JOIN games g ON g.game_id = up.game_id
+			 WHERE ps.is_human = 1
+			   AND up.game_id IN (${placeholders(ids.length)})`,
+		)
+			.bind(...ids)
+			.all<UnitsProducedRow>();
+		out.push(...((res.results ?? []) as UnitsProducedRow[]));
+	}
+	return out;
+}
+
 async function loadLawEvents(
 	env: AggregateEnv,
 	gameIds: string[],
@@ -1325,6 +1349,7 @@ export async function buildChartBundle(
 		techEvents,
 		techDraws,
 		promotionPickRows,
+		unitsProducedRows,
 		lawEvents,
 		wonderEvents,
 		wonderPool,
@@ -1339,6 +1364,7 @@ export async function buildChartBundle(
 		loadTechEvents(env, corpus.gameIds),
 		loadTechDraws(env, corpus.gameIds),
 		loadPromotionPicks(env, corpus.gameIds),
+		loadUnitsProduced(env, corpus.gameIds),
 		loadLawEvents(env, corpus.gameIds),
 		loadWonderEvents(env, corpus.gameIds),
 		loadWonderPool(env, corpus.gameIds),
@@ -1984,6 +2010,12 @@ export async function buildChartBundle(
 	const promotionPicks = buildPromotionPicks(
 		promotionPickRows.filter((r) => selfMembership.has(seatKey(r))),
 	);
+	const unitsBuilt = buildUnitsBuilt(
+		unitsProducedRows.filter((r) => selfMembership.has(seatKey(r))),
+		(seat, tech) =>
+			techEventsByPlayer.get(seatKey(seat))?.some((e) => e.tech === tech) ??
+			false,
+	);
 
 	// --- Cities ------------------------------------------------------
 	// Win rate by expansion speed: bucket each focal player by the turn they
@@ -2055,6 +2087,7 @@ export async function buildChartBundle(
 		techTiming,
 		techPicks,
 		promotionPicks,
+		unitsBuilt,
 	};
 	// The tournament corpus stops at the core; the broken-by-widening Overview
 	// fields are excluded by the return type, not carried as misleading values.
@@ -2154,5 +2187,6 @@ function emptyCore(parserVersion: string): ChartBundleCore {
 		techTiming: [],
 		techPicks: [],
 		promotionPicks: [],
+		unitsBuilt: [],
 	};
 }

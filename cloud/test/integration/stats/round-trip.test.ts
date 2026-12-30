@@ -125,6 +125,11 @@ const CORPUS: readonly UploadFixtureOpts[] = [
 				alternates: ["TECH_TRAPPING", "TECH_ADMINISTRATION"],
 			},
 		],
+		units: [
+			{ player: 0, unitType: "UNIT_SLINGER", count: 3 },
+			{ player: 0, unitType: "UNIT_SETTLER", count: 2 },
+			{ player: 1, unitType: "UNIT_SETTLER", count: 2 },
+		],
 		unitsOnMap: [
 			{
 				player: 0,
@@ -438,6 +443,7 @@ describe("chart bundle round-trip", () => {
 				"techTiming",
 				"techPicks",
 				"promotionPicks",
+				"unitsBuilt",
 			] as const) {
 				expect(b[field], `${focal}.${field}`).not.toHaveLength(0);
 			}
@@ -544,6 +550,22 @@ describe("promotion picks", () => {
 			{ promotion: "PROMOTION_EAGLE_EYE", units: 1, seats: 1 },
 		]);
 		expect(await ranged("humans")).toHaveLength(2);
+	});
+});
+
+describe("units built", () => {
+	it("counts only the focal seats that had the tech", async () => {
+		for (const focal of ["uploader", "humans"] as const) {
+			const slinger = (await bundleFor(focal)).unitsBuilt.find(
+				(u) => u.unit_type === "UNIT_SLINGER",
+			);
+			expect(slinger).toEqual({
+				unit_type: "UNIT_SLINGER",
+				seats: 1,
+				seats_built: 1,
+				units: 3,
+			});
+		}
 	});
 });
 

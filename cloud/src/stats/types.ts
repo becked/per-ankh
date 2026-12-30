@@ -443,6 +443,18 @@ export interface ChartBundleCore {
 			seats: number;
 		}>;
 	}>;
+
+	// Per common military unit: `seats` is how many focal seats had its tech,
+	// `seats_built` how many of those trained the unit, and `units` how many they
+	// trained in total. A seat whose trained units are not known is not counted.
+	// Nations' own units and the Militia have no tech and are not listed. A game both players
+	// uploaded counts once.
+	unitsBuilt: Array<{
+		unit_type: string;
+		seats: number;
+		seats_built: number;
+		units: number;
+	}>;
 }
 
 // The user-corpus bundle: the core plus the Overview fields that assume one

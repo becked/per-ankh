@@ -66,6 +66,7 @@ const BUNDLE_SCHEMA_CHANGELOG: Record<number, string> = {
 	16: "wonderStats: added first_games / first_rate / first_low / first_high (how often a wonder is built before another of its culture level) and win_low / win_high, and removed rate, which nothing reads. eligible now counts games instead of seats. The Wonders panel reads the new fields, so an older cached bundle would break it",
 	17: "techPicks: how often each tech card is taken when it is in a focal player's hand, from the tech_draws child table migration 0072 adds. One new chunked query. The Tech tab's Tech picks panel reads the field, so an older cached bundle would break it",
 	18: "promotionPicks: how many of the focal players' units of each class have each promotion, from the promotion_picks child table migration 0073 adds. One new chunked query. The Units tab reads the field, so an older cached bundle would break it",
+	19: "unitsBuilt: how many focal seats trained each common military unit once they had its tech, from the player_units_produced child table migration 0057 adds. One new chunked query. The Units tab reads the field, so an older cached bundle would break it",
 };
 
 export const BUNDLE_SCHEMA_VERSION = Math.max(

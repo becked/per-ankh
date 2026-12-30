@@ -139,12 +139,12 @@ export const CHART_SPECS: ChartSpec[] = [
 		title: "Tech",
 		hasData: (b) => b.techTiming.length > 0 || b.techFirst.length > 0,
 	},
-	// Units — category anchor only; rendered by PromotionPicksPanel, which has
-	// its own empty state.
+	// Units — category anchor only; rendered by UnitsStatsPanel, whose two
+	// parts have their own empty states.
 	{
 		id: "units",
 		category: "units",
 		title: "Units",
-		hasData: (b) => b.promotionPicks.length > 0,
+		hasData: (b) => b.promotionPicks.length > 0 || b.unitsBuilt.length > 0,
 	},
 ];

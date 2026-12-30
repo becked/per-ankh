@@ -202,6 +202,9 @@ function bundle(over: Partial<ChartBundleCore> = {}): ChartBundleCore {
 				],
 			},
 		],
+		unitsBuilt: [
+			{ unit_type: "UNIT_SLINGER", seats: 60, seats_built: 50, units: 300 },
+		],
 		...over,
 	};
 }

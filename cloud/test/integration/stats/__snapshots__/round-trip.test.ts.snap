@@ -724,6 +724,14 @@ exports[`chart bundle round-trip > builds the all-humans bundle from the same co
       "wins": 1,
     },
   ],
+  "unitsBuilt": [
+    {
+      "seats": 1,
+      "seats_built": 1,
+      "unit_type": "UNIT_SLINGER",
+      "units": 3,
+    },
+  ],
   "wonderStats": [
     {
       "built": 1,
@@ -5058,6 +5066,14 @@ exports[`chart bundle round-trip > builds the user bundle from the fixture corpu
         "VICTORY_AMBITION": 1,
       },
       "wins": 1,
+    },
+  ],
+  "unitsBuilt": [
+    {
+      "seats": 1,
+      "seats_built": 1,
+      "unit_type": "UNIT_SLINGER",
+      "units": 3,
     },
   ],
   "win_rate": 0.3333333333333333,
