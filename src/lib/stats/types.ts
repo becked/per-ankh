@@ -1,6 +1,8 @@
 // Mirrors cloud/src/stats/types.ts. The Worker is the canonical source —
 // when the bundle shape changes there, mirror the change here.
 
+import type { UnitClass } from "../game-detail/unit-class";
+
 export type Nullable<T> = T | null;
 
 // Per-turn distribution band for one yield series; arrays aligned to
@@ -199,23 +201,29 @@ export interface ChartBundleCore {
 	// panel's All-turns cut is their sum, so there is no fourth entry to drift.
 	leaderArchetypes: LeaderArchetypeBand[];
 
-	// Per wonder: how often the focal players built it, out of how many were
-	// eligible — the wonder was enabled in their game (Old World enables only a
-	// subset per game), they reached its culture prereq, and no AI had already
-	// taken it. A wonder is unique per game, so the rate reads as "of those who
-	// could have taken it, how many did". `win_rate` is the builders' share of
-	// wins. Turn stats and win_rate are null when nobody in the corpus built it.
+	// Per wonder: how many games the focal players built it in, out of the
+	// `eligible` games where it was enabled (Old World enables only a subset per
+	// game), a focal player reached its culture prereq, and no AI had already
+	// taken it. `eligible` is null when no game we have a wonder pool for
+	// had this wonder available.
 	//
-	// `eligible`/`rate` are null when no game we have a wonder pool for
-	// accounted for this wonder — no denominator rather than a zero one.
+	// `first_rate` is how often it was built before another open wonder of its
+	// culture level, and `first_games` is the number of games with a comparison.
+	// `win_rate` is the builders' win rate. Each low/high pair is a 95% range.
+	// Rates, ranges and turn stats are null when there is no data for them.
 	wonderStats: Array<{
 		wonder: string;
 		culture_prereq: Nullable<string>;
 		eligible: Nullable<number>;
 		built: number;
-		rate: Nullable<number>;
+		first_games: number;
+		first_rate: Nullable<number>;
+		first_low: Nullable<number>;
+		first_high: Nullable<number>;
 		wins: number;
 		win_rate: Nullable<number>;
+		win_low: Nullable<number>;
+		win_high: Nullable<number>;
 		median_turn: Nullable<number>;
 		p25_turn: Nullable<number>;
 		p75_turn: Nullable<number>;
@@ -289,6 +297,35 @@ export interface ChartBundleCore {
 		tech: string;
 		median_turn: number;
 		count: number;
+	}>;
+
+	// Per tech card, bonus cards included: the hands it was in (`drawn`), the
+	// hands it was taken from, and the 95% range of that rate. `seats` counts the
+	// player-games that were offered it, and `seats_taken` the ones that took it.
+	// Only hands that led to a finished tech are counted.
+	techPicks: Array<{
+		tech: string;
+		drawn: number;
+		taken: number;
+		rate: number;
+		low: Nullable<number>;
+		high: Nullable<number>;
+		seats: number;
+		seats_taken: number;
+		median_turn: Nullable<number>;
+	}>;
+
+	// Per class of military unit: `units` is how many units on the map at the end of
+	// the game had the promotion, and `seats` is how many seats had such a unit. A
+	// unit counts only for the last promotion it took in a series like Combat I, II
+	// and III. A promotion no unit had is not listed.
+	promotionPicks: Array<{
+		unit_class: UnitClass;
+		promotions: Array<{
+			promotion: string;
+			units: number;
+			seats: number;
+		}>;
 	}>;
 }
 
@@ -380,6 +417,7 @@ export type StatsCategory =
 	| "laws"
 	| "cities"
 	| "tech"
+	| "units"
 	| "records";
 
 // A chart in the catalog. Its predicates take ChartBundleCore, not
@@ -393,9 +431,6 @@ export interface ChartSpec {
 	subtitle?: string;
 	// True when the chart can be rendered. False → empty-state card.
 	hasData: (bundle: ChartBundleCore) => boolean;
-	// Empty-state copy when hasData is false. Falls back to a generic
-	// message if not provided.
-	emptyMessage?: (bundle: ChartBundleCore) => string;
 	// Container height override. Horizontal-bar charts with many categories
 	// need room to breathe — return a CSS height scaled to the row count.
 	// Falls back to the default 400px when absent.

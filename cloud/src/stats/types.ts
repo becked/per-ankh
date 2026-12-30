@@ -35,6 +35,7 @@ export interface YieldCohort {
 	>;
 }
 
+import type { UnitClass } from "../../../src/lib/game-detail/unit-class";
 import type { FamilyKeeps } from "./family-keeps";
 
 // One turn band of the leader-archetype distribution. Every magnitude is a
@@ -241,38 +242,43 @@ export interface ChartBundleCore {
 	leaderArchetypes: LeaderArchetypeBand[];
 
 	// --- Wonders -----------------------------------------------------
-	// Per wonder: how often the focal players built it, out of how many were
-	// eligible to, how those builders' games ended, and when it lands.
+	// Per wonder: how many games the focal players built it in, how often it was
+	// built before another wonder of its culture level, the builders' win rate,
+	// and the turns it was built on.
 	//
-	// `eligible` counts focal players who cleared all three gates: the wonder was
-	// in their game's enabled pool (Old World enables only a subset per game),
-	// they reached its culture prereq — a wonder's only build requirement, read
-	// off best_culture_level — and no non-human had already taken it off the
-	// board. Games whose blob predates parser 2.12.0 carry no pool and are
-	// excluded rather than counted as "everything enabled".
+	// `eligible` counts games that cleared all three gates: the wonder was in the
+	// game's enabled pool (Old World enables only a subset per game), a focal
+	// player reached its culture prereq (read off best_culture_level) or built a
+	// wonder of that level, and no non-human had already built it. Games
+	// parsed before 2.12.0 have no pool, so they are left out.
 	//
-	// `eligible` and `rate` are **null**, not zero, for a wonder no covered game
-	// accounted for — one built only in pre-2.12.0 games, say. Zero means the
-	// wonder was on the board and nobody qualified; null means there's no
-	// denominator to report, which is not the same claim.
+	// `eligible` is null when the wonder wasn't available in any game with a pool,
+	// such as one built only in games parsed before 2.12.0. It is zero when the
+	// wonder was available and nobody reached its level. `built` is also a count of
+	// games, because a wonder can only be built once per game.
 	//
-	// A wonder is unique per game, so `built` can never exceed the number of
-	// games even when every player qualified: the rate is "of those who could
-	// have taken it, how many did", which in a 1v1 with both sides eligible
-	// tops out near 50%.
+	// `first_rate` is how often the wonder came first when compared with another
+	// open wonder of its culture level (see wonder-order.ts). `first_games` is the
+	// number of games with a comparison. `first_rate` is null when there are none.
 	//
 	// `wins` counts builders who went on to win, `win_rate` their share (null
-	// when nobody built it). median/p25/p75 are likewise null then.
-	// culture_prereq is echoed so the chart can group by tier without re-baking
-	// the table.
+	// when nobody built it). median/p25/p75 are likewise null then. Each
+	// low/high pair is a 95% range, and it is null when its rate is null.
+	// culture_prereq is included so the panel can group by culture level without
+	// baking the table again.
 	wonderStats: Array<{
 		wonder: string;
 		culture_prereq: Nullable<string>;
 		eligible: Nullable<number>;
 		built: number;
-		rate: Nullable<number>;
+		first_games: number;
+		first_rate: Nullable<number>;
+		first_low: Nullable<number>;
+		first_high: Nullable<number>;
 		wins: number;
 		win_rate: Nullable<number>;
+		win_low: Nullable<number>;
+		win_high: Nullable<number>;
 		median_turn: Nullable<number>;
 		p25_turn: Nullable<number>;
 		p75_turn: Nullable<number>;
@@ -400,6 +406,42 @@ export interface ChartBundleCore {
 		tech: string;
 		median_turn: number;
 		count: number;
+	}>;
+
+	// Per tech card, bonus cards included: how often the focal players took it
+	// when it was in their hand. `drawn` counts hands and `taken` the ones it was
+	// taken from. Only hands that led to a finished tech are in the save, so a
+	// hand a Scholar leader redrew and a player's last hand are not counted.
+	// `low` and `high` are the 95% range of `rate`. `seats` counts the player-
+	// games that were offered the card, and `seats_taken` the ones that took it.
+	// `median_turn` is the turn those player-games finished the tech on. A game
+	// both players uploaded counts once. Games whose save has no record of the
+	// hands are left out. There are no per-nation rows, because a single nation
+	// has too few hands for most cards.
+	techPicks: Array<{
+		tech: string;
+		drawn: number;
+		taken: number;
+		rate: number;
+		low: Nullable<number>;
+		high: Nullable<number>;
+		seats: number;
+		seats_taken: number;
+		median_turn: Nullable<number>;
+	}>;
+
+	// Per class of military unit: how many of the focal players' units had each
+	// promotion, and how many seats had such a unit. A unit counts only for the last
+	// promotion it took in a series like Combat I, II and III (see migration 0073).
+	// Only units on the map at the end of the game are counted. A promotion no unit
+	// had is not listed. A game both players uploaded counts once.
+	promotionPicks: Array<{
+		unit_class: UnitClass;
+		promotions: Array<{
+			promotion: string;
+			units: number;
+			seats: number;
+		}>;
 	}>;
 }
 

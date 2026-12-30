@@ -17,7 +17,6 @@
 	import {
 		type PlayerSummary,
 		type SpriteCategory,
-		type UnitClass,
 		type DetailPlayer,
 		ownedByPlayer,
 		findByPlayer,
@@ -25,6 +24,7 @@
 		UNIT_CLASS_COLORS,
 		improvementDisplayName,
 	} from "./helpers";
+	import type { UnitClass } from "./unit-class";
 	import { OVERVIEW, overviewAnchor } from "./overview-blocks";
 	import SpriteIcon from "./SpriteIcon.svelte";
 

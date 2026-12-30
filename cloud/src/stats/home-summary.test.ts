@@ -114,9 +114,14 @@ function bundle(over: Partial<ChartBundleCore> = {}): ChartBundleCore {
 				culture_prereq: null,
 				eligible: 300,
 				built: 40,
-				rate: 0.133,
+				first_games: 250,
+				first_rate: 0.4,
+				first_low: 0.34,
+				first_high: 0.46,
 				wins: 25,
 				win_rate: 0.625,
+				win_low: 0.47,
+				win_high: 0.76,
 				median_turn: 60,
 				p25_turn: 50,
 				p75_turn: 70,
@@ -175,6 +180,27 @@ function bundle(over: Partial<ChartBundleCore> = {}): ChartBundleCore {
 		techFirst: [{ nation: "__all__", tech: "TECH_TRAPPING", count: 150 }],
 		techTiming: [
 			{ nation: "__all__", tech: "TECH_TRAPPING", median_turn: 8, count: 150 },
+		],
+		techPicks: [
+			{
+				tech: "TECH_TRAPPING",
+				drawn: 400,
+				taken: 128,
+				rate: 0.32,
+				low: 0.28,
+				high: 0.37,
+				seats: 200,
+				seats_taken: 120,
+				median_turn: 20,
+			},
+		],
+		promotionPicks: [
+			{
+				unit_class: "Ranged",
+				promotions: [
+					{ promotion: "PROMOTION_EAGLE_EYE", units: 40, seats: 20 },
+				],
+			},
 		],
 		...over,
 	};

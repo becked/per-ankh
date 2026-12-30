@@ -17,6 +17,11 @@
 import { LAW_CLASSES, LAW_TO_CLASS } from "../generated/law-classes";
 import { WONDER_CULTURE_PREREQ, cultureRank } from "../generated/wonders";
 import {
+	tallyBuildOrder,
+	wilsonInterval,
+	type WonderField,
+} from "./wonder-order";
+import {
 	COMPOSITION_GAME_IDS_SQL,
 	gameNationSql,
 	turnOrderPositionSql,
@@ -25,6 +30,9 @@ import {
 import { buildFamilyKeeps } from "./family-keeps";
 import { buildLeaderArchetypes } from "./leader-reigns";
 import type { StatsCorpus } from "./resolve";
+import { median } from "./median";
+import { buildPromotionPicks, type PromotionPickRow } from "./promotion-picks";
+import { buildTechPicks, type TechDrawRow } from "./tech-picks";
 import { buildTurnOrder } from "./turn-order";
 import { TURN_LENGTH_BUCKET } from "./types";
 import type {
@@ -288,17 +296,6 @@ function buildSelfMembership(
 		self.add(`${r.game_id}|${r.player_index}`);
 	}
 	return self;
-}
-
-// Median of a numeric array — used for tech/law timing distributions.
-function median(values: number[]): number {
-	if (values.length === 0) return 0;
-	const sorted = [...values].sort((a, b) => a - b);
-	const mid = Math.floor(sorted.length / 2);
-	if (sorted.length % 2 === 0) {
-		return (sorted[mid - 1] + sorted[mid]) / 2;
-	}
-	return sorted[mid];
 }
 
 function cityTurnBucket(turn: number | null): string {
@@ -948,6 +945,52 @@ async function loadTechEvents(
 	return out;
 }
 
+async function loadTechDraws(
+	env: AggregateEnv,
+	gameIds: string[],
+): Promise<TechDrawRow[]> {
+	const out: TechDrawRow[] = [];
+	for (const ids of chunk(gameIds, CHUNK_SIZE)) {
+		const res = await env.SHARE_DB.prepare(
+			`SELECT td.game_id, td.player_index, td.tech, td.drawn, td.taken,
+			        g.xml_game_id, g.total_turns, ps.online_id
+			 FROM tech_draws td
+			 JOIN player_summaries ps ON ps.game_id = td.game_id
+			                          AND ps.player_index = td.player_index
+			 JOIN games g ON g.game_id = td.game_id
+			 WHERE ps.is_human = 1
+			   AND td.game_id IN (${placeholders(ids.length)})`,
+		)
+			.bind(...ids)
+			.all<TechDrawRow>();
+		out.push(...((res.results ?? []) as TechDrawRow[]));
+	}
+	return out;
+}
+
+async function loadPromotionPicks(
+	env: AggregateEnv,
+	gameIds: string[],
+): Promise<PromotionPickRow[]> {
+	const out: PromotionPickRow[] = [];
+	for (const ids of chunk(gameIds, CHUNK_SIZE)) {
+		const res = await env.SHARE_DB.prepare(
+			`SELECT pp.game_id, pp.player_index, pp.unit_type, pp.promotion,
+			        pp.units, g.xml_game_id, g.total_turns
+			 FROM promotion_picks pp
+			 JOIN player_summaries ps ON ps.game_id = pp.game_id
+			                          AND ps.player_index = pp.player_index
+			 JOIN games g ON g.game_id = pp.game_id
+			 WHERE ps.is_human = 1
+			   AND pp.game_id IN (${placeholders(ids.length)})`,
+		)
+			.bind(...ids)
+			.all<PromotionPickRow>();
+		out.push(...((res.results ?? []) as PromotionPickRow[]));
+	}
+	return out;
+}
+
 async function loadLawEvents(
 	env: AggregateEnv,
 	gameIds: string[],
@@ -1280,6 +1323,8 @@ export async function buildChartBundle(
 		baseRows,
 		yieldData,
 		techEvents,
+		techDraws,
+		promotionPickRows,
 		lawEvents,
 		wonderEvents,
 		wonderPool,
@@ -1292,6 +1337,8 @@ export async function buildChartBundle(
 		loadBaseRows(env, corpus.gameIds),
 		loadYieldCurves(env, corpus.gameIds, focal, focalNations, decidedGames),
 		loadTechEvents(env, corpus.gameIds),
+		loadTechDraws(env, corpus.gameIds),
+		loadPromotionPicks(env, corpus.gameIds),
 		loadLawEvents(env, corpus.gameIds),
 		loadWonderEvents(env, corpus.gameIds),
 		loadWonderPool(env, corpus.gameIds),
@@ -1485,9 +1532,9 @@ export async function buildChartBundle(
 	);
 
 	// --- Wonders ------------------------------------------------------
-	// Per wonder: how often it got built out of how often it *could* be, how
-	// those builders fared, and when it lands. The denominator is the point —
-	// a wonder passed over reads nothing like one that was never on the board.
+	// Per wonder: the games it was built in, the games it could have been built
+	// in, how often it was built before another wonder of its culture level, the
+	// builders' win rate, and the turns it was built on.
 	//
 	// Three gates, all required.
 	//
@@ -1497,15 +1544,15 @@ export async function buildChartBundle(
 	//    it; they contribute no denominator rather than a wrong one. Gate 1 is
 	//    the one gate that also scopes the *numerator*: a corpus mixing pooled
 	//    and poolless games would otherwise divide every build it saw by the
-	//    eligibility only the pooled games could supply, and the chart reads the
-	//    two as one fraction ("Built in N of E games"). So a wonder that has a
+	//    eligibility only the pooled games could supply, and the Wonders panel
+	//    prints the two as one fraction ("Games built"). So a wonder that has a
 	//    denominator reports the builds from pooled games only, and a wonder
 	//    that has none (eligible: null) reports every build — each row's numbers
 	//    describe one population, named by whether `eligible` is null.
-	// 2. Culture. A wonder's only build requirement is a city at its
-	//    <CulturePrereq>, so the player has to have reached that level
-	//    (best_culture_level — see derive-player-summary.ts for what that
-	//    measures and where it errs).
+	// 2. Culture. A wonder needs a city at its <CulturePrereq>, so the player
+	//    must have reached that level. derive-player-summary.ts explains what
+	//    best_culture_level measures and when it is wrong. A wonder also needs a
+	//    suitable tile, and nothing here checks for one (see wonder-order.ts).
 	// 3. Still on the board. A wonder someone else already finished can't be
 	//    built, and the stats only count human builders — so a wonder taken by
 	//    a non-human has to leave the denominator too, or an AI rushing it on
@@ -1513,13 +1560,15 @@ export async function buildChartBundle(
 	//    user-stats corpus mixes AI games in (scope=all); a tournament corpus
 	//    is human-only.
 	//
-	// Gate 3 stops at non-humans deliberately. When a *human* rival takes a
-	// wonder the numerator can still fire, so both sides stay in the
-	// denominator, and the rate reads "of the players who could have started
-	// this, how many finished it" — which in a 1v1 with both sides eligible
-	// tops out near 50%. Narrowing it to "could have finished it" would need to
-	// know whether the rival had reached the culture level *before* the build
-	// turn, and the blob carries only an end-state culture level.
+	// The denominator counts games because a wonder can only be built once per
+	// game. A game passes gate 2 when any focal player reached the level or built
+	// a wonder of that level. The second test is needed because some games have no
+	// best_culture_level.
+	//
+	// Gate 3 only removes wonders that a non-human finished. The build-order
+	// comparison below also removes wonders finished by any player outside the
+	// focal set. On a profile, for example, it leaves out the wonders the
+	// opponent built.
 	//
 	// Focal rows that won their game, for crediting a wonder's builder.
 	const winnerRows = new Set(
@@ -1559,29 +1608,65 @@ export async function buildChartBundle(
 	// row's game pool. Distinguishes "on the board, nobody qualified" (a real
 	// zero) from "we don't know what this game enabled" (no answer). Without it
 	// a wonder built only in pre-pool games reads as available to nobody while
-	// its own build turns sit beside that in the tooltip.
+	// its row also shows build turns.
 	const coveredWonders = new Set<string>();
 	const eligibleByWonder = new Map<string, number>();
+	const rankByGame = new Map<string, number>();
 	for (const r of selfRows) {
-		const pool = wonderPool.get(r.game_id);
+		rankByGame.set(
+			r.game_id,
+			Math.max(
+				rankByGame.get(r.game_id) ?? -1,
+				cultureRank(r.best_culture_level),
+			),
+		);
+	}
+	// game_id → wonder → the turn a focal player finished it, and the wonders
+	// anyone else finished there.
+	const focalBuilds = new Map<string, Map<string, number>>();
+	const takenByOthers = new Map<string, Set<string>>();
+	for (const w of wonderEvents) {
+		if (selfMembership.has(`${w.game_id}|${w.player_index}`)) {
+			const builds = focalBuilds.get(w.game_id) ?? new Map<string, number>();
+			builds.set(w.wonder, w.turn);
+			focalBuilds.set(w.game_id, builds);
+		} else {
+			const taken = takenByOthers.get(w.game_id) ?? new Set<string>();
+			taken.add(w.wonder);
+			takenByOthers.set(w.game_id, taken);
+		}
+	}
+	const wonderFields: WonderField[] = [];
+	for (const [gameId, rank] of rankByGame) {
+		const pool = wonderPool.get(gameId);
 		if (!pool) continue;
-		const taken = takenByNonHuman.get(r.game_id);
-		const rank = cultureRank(r.best_culture_level);
+		const builtTurn = focalBuilds.get(gameId) ?? new Map<string, number>();
+		const byLevel = new Map<string, string[]>();
 		for (const wonder of pool) {
-			if (taken?.has(wonder)) continue;
+			if (takenByNonHuman.get(gameId)?.has(wonder)) continue;
 			coveredWonders.add(wonder);
-			if (rank < 0) continue;
 			// A pool row always names a baked wonder (the pool is derived from
 			// that same table), but read the prereq explicitly rather than
 			// leaning on cultureRank's -1 for a miss — that would read as
 			// "eligible for everyone".
 			const prereq = WONDER_CULTURE_PREREQ[wonder];
 			if (prereq === undefined) continue;
-			if (rank >= cultureRank(prereq)) {
-				eligibleByWonder.set(wonder, (eligibleByWonder.get(wonder) ?? 0) + 1);
+			byLevel.set(prereq, [...(byLevel.get(prereq) ?? []), wonder]);
+		}
+		for (const [level, wonders] of byLevel) {
+			if (rank < cultureRank(level) && !wonders.some((w) => builtTurn.has(w)))
+				continue;
+			for (const w of wonders) {
+				eligibleByWonder.set(w, (eligibleByWonder.get(w) ?? 0) + 1);
 			}
+			const taken = takenByOthers.get(gameId);
+			wonderFields.push({
+				open: wonders.filter((w) => !taken?.has(w)),
+				builtTurn,
+			});
 		}
 	}
+	const buildOrder = tallyBuildOrder(wonderFields);
 	// Every wonder someone could have built or did build, so an available one
 	// that nobody took still shows up with its zero.
 	const wonderKeys = new Set([...eligibleByWonder.keys(), ...allTurns.keys()]);
@@ -1594,14 +1679,26 @@ export async function buildChartBundle(
 		);
 		const eligible = covered ? (eligibleByWonder.get(wonder) ?? 0) : null;
 		const wins = (covered ? pooledWins : allWins).get(wonder) ?? 0;
+		const winRate = turns.length > 0 ? wins / turns.length : null;
+		const winRange = wilsonInterval(winRate, turns.length);
+		const order = buildOrder.get(wonder);
+		const firstRate = order ? order.first / order.compared : null;
+		// The sample size is the number of games. Comparisons from one game share
+		// its builds, so counting each comparison would make the range too narrow.
+		const firstRange = wilsonInterval(firstRate, order?.games ?? 0);
 		return {
 			wonder,
 			culture_prereq: WONDER_CULTURE_PREREQ[wonder] ?? null,
 			eligible,
 			built: turns.length,
-			rate: eligible !== null && eligible > 0 ? turns.length / eligible : null,
+			first_games: order?.games ?? 0,
+			first_rate: firstRate,
+			first_low: firstRange.low,
+			first_high: firstRange.high,
 			wins,
-			win_rate: turns.length > 0 ? wins / turns.length : null,
+			win_rate: winRate,
+			win_low: winRange.low,
+			win_high: winRange.high,
 			median_turn: turns.length > 0 ? median(turns) : null,
 			p25_turn: percentile(turns, 25),
 			p75_turn: percentile(turns, 75),
@@ -1873,6 +1970,21 @@ export async function buildChartBundle(
 	}
 	const techFirst = [...techFirstMap.values()];
 
+	// Tech and promotion picks, over the focal seats. A profile's tech rows are all
+	// one person's, so the 95% range groups them by game there and by person
+	// everywhere else. An empty online id identifies nobody.
+	const seatKey = (r: { game_id: string; player_index: number }) =>
+		`${r.game_id}|${r.player_index}`;
+	const techPicks = buildTechPicks(
+		techDraws.filter((r) => selfMembership.has(seatKey(r))),
+		(r) => (focal === "humans" && r.online_id ? r.online_id : seatKey(r)),
+		(r) =>
+			techEventsByPlayer.get(seatKey(r))?.find((e) => e.tech === r.tech)?.turn,
+	);
+	const promotionPicks = buildPromotionPicks(
+		promotionPickRows.filter((r) => selfMembership.has(seatKey(r))),
+	);
+
 	// --- Cities ------------------------------------------------------
 	// Win rate by expansion speed: bucket each focal player by the turn they
 	// founded their 5th city ("never" = fewer than 5 cities founded), then win
@@ -1941,6 +2053,8 @@ export async function buildChartBundle(
 		turnOrder,
 		techFirst,
 		techTiming,
+		techPicks,
+		promotionPicks,
 	};
 	// The tournament corpus stops at the core; the broken-by-widening Overview
 	// fields are excluded by the return type, not carried as misleading values.
@@ -2038,5 +2152,7 @@ function emptyCore(parserVersion: string): ChartBundleCore {
 		turnOrder: [],
 		techFirst: [],
 		techTiming: [],
+		techPicks: [],
+		promotionPicks: [],
 	};
 }

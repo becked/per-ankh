@@ -6,7 +6,6 @@
 
 import type { ChartSpec, StatsCategory } from "../types";
 import { barChartHeight } from "./helpers";
-import { WONDER_EMPTY_MESSAGE } from "./wonders";
 
 export const CATEGORIES: Array<{ id: StatsCategory; label: string }> = [
 	{ id: "yields", label: "Yields" },
@@ -20,6 +19,7 @@ export const CATEGORIES: Array<{ id: StatsCategory; label: string }> = [
 	{ id: "laws", label: "Laws" },
 	{ id: "cities", label: "Cities" },
 	{ id: "tech", label: "Tech" },
+	{ id: "units", label: "Units" },
 	// Records has no chart specs — it's one bespoke panel fetching its own
 	// payload, so StatsView lists it unconditionally rather than by spec count.
 	{ id: "records", label: "Records" },
@@ -57,15 +57,12 @@ export const CHART_SPECS: ChartSpec[] = [
 		// charts read three different sources and go empty independently.
 		hasData: (b) => b.startingArchetypeWinRate.length > 0,
 	},
-	// Wonders — one row per wonder on a turn axis: when it lands, how its
-	// builders' games ended, and how often the players who could build it did.
+	// Wonders — category anchor only; rendered by WondersStatsPanel
 	{
-		id: "wonder-overview",
+		id: "wonders",
 		category: "wonders",
-		title: "Wonder built win rate",
+		title: "Wonders",
 		hasData: (b) => b.wonderStats.length > 0,
-		emptyMessage: () => WONDER_EMPTY_MESSAGE,
-		height: (b) => barChartHeight(b.wonderStats.length),
 	},
 	// Families — category anchor only; rendered by FamilyStatsPanel
 	// (per-nation pick/win bars), not the generic spec loop.
@@ -141,5 +138,13 @@ export const CHART_SPECS: ChartSpec[] = [
 		category: "tech",
 		title: "Tech",
 		hasData: (b) => b.techTiming.length > 0 || b.techFirst.length > 0,
+	},
+	// Units — category anchor only; rendered by PromotionPicksPanel, which has
+	// its own empty state.
+	{
+		id: "units",
+		category: "units",
+		title: "Units",
+		hasData: (b) => b.promotionPicks.length > 0,
 	},
 ];

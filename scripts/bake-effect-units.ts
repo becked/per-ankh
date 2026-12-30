@@ -723,6 +723,24 @@ async function main(): Promise<void> {
 		if (kept != null) promotionEffectUnits[promotion] = kept;
 	}
 
+	// The promotion each one needs first. The XML names the earlier promotion's
+	// effect, so it is turned back into the promotion that gives it.
+	const promotionOfEffect = new Map(
+		Object.entries(promotionEffectUnits).map(([p, effect]) => [effect, p]),
+	);
+	const promotionPrereqs: Record<string, string> = {};
+	for (const [promotion, node] of [...promotionXml].sort(([a], [b]) =>
+		a.localeCompare(b),
+	)) {
+		const effect = str(node, "EffectUnitPrereq");
+		if (effect == null) continue;
+		const prereq = promotionOfEffect.get(effect);
+		if (prereq == null) {
+			throw new Error(`${promotion} needs ${effect}, which no promotion gives`);
+		}
+		promotionPrereqs[promotion] = prereq;
+	}
+
 	// TRAIT: `Character.resetTraitEffectUnit` (Character.cs:6433). The leader
 	// arm is recorded separately because `isLeader()` gates it at render time.
 	const traits: Record<string, { general?: string; leader?: string }> = {};
@@ -975,6 +993,7 @@ async function main(): Promise<void> {
 		emitted,
 		unitEffectUnits,
 		promotionEffectUnits,
+		promotionPrereqs,
 		traits,
 		leaderGeneral,
 		familyOpinionEffectUnits,
@@ -1021,6 +1040,7 @@ async function render(data: {
 	emitted: Record<string, EmittedEffectUnit>;
 	unitEffectUnits: Record<string, readonly string[]>;
 	promotionEffectUnits: Record<string, string>;
+	promotionPrereqs: Record<string, string>;
 	traits: Record<string, { general?: string; leader?: string }>;
 	leaderGeneral: string | null;
 	familyOpinionEffectUnits: Record<string, string>;
@@ -1039,7 +1059,8 @@ async function render(data: {
 		"//",
 		"// The effect units a unit can carry, their glyphs, and the six columns",
 		"// `Unit.modifiedAttack` / `modifiedDefense` (Unit.cs:6366) are summed from.",
-		"// Read through `$lib/game-detail/unit-combat`, never directly.",
+		"// The combat columns are read through `$lib/game-detail/unit-combat`, never",
+		"// directly.",
 		"",
 		"export interface EffectUnit {",
 		"\t/** The game's own name, from `<GenderedName>` — never formatEnum. */",
@@ -1089,6 +1110,11 @@ async function render(data: {
 		"// `Unit.loadPromotion` (Unit.cs:4671) also adds with `bForce: true`.",
 		"export const PROMOTION_EFFECT_UNITS: Readonly<Record<string, string>> =",
 		`\t${tsLiteral(data.promotionEffectUnits, "\t")};`,
+		"",
+		"// The promotion a unit must have before it can take this one, from",
+		"// `<EffectUnitPrereq>`. Promotions that need none are not listed.",
+		"export const PROMOTION_PREREQS: Readonly<Record<string, string>> =",
+		`\t${tsLiteral(data.promotionPrereqs, "\t")};`,
 		"",
 		"/** A trait that confers an effect unit on a unit its holder leads. */",
 		"export interface GeneralTrait {",
