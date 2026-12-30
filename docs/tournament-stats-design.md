@@ -202,7 +202,7 @@ Rendered examples of the chart designs: [`archive/tournament-stats-chart-example
 
 Wiring: the tournament views are a tab group, `TournamentViewTabs` (`src/lib/tournament/TournamentViewTabs.svelte`), rendered by the `/tournaments/[slug]` layout. It carries Overview, Matches and Stats, plus Videos and Predictions when they apply. `TournamentActions` holds the Links menu and Settings and has no Stats link.
 
-**Built (as of 2026-12-19):** the stats page has these tabs: Matches, Players, Nations, Leaders, Wonders, Families, Families fielded, Yields, Game length, Turn order, Records and Casters (`src/routes/tournaments/[slug]/stats/+page.svelte`). The Records tab reads its own endpoint, `GET /v1/tournaments/:id/stats/records` (`handleTournamentGamesRecords` in `public.ts`).
+**Built (as of 2026-12-30):** the stats page has these tabs: Matches, Players, Nations, Leaders, Wonders, Families, Families fielded, Units, Yields, Game length, Turn order, Records and Casters (`src/routes/tournaments/[slug]/stats/+page.svelte`). The Records tab reads its own endpoint, `GET /v1/tournaments/:id/stats/records` (`handleTournamentGamesRecords` in `public.ts`).
 
 ### Stage 1 — Plane A backend (charts 1–2)
 
