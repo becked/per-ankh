@@ -1,16 +1,18 @@
 <script lang="ts">
-	// Tournament stats page. Eleven tabs — Matches (the sortable match list,
+	// Tournament stats page. Its tabs are Matches (the sortable match list,
 	// each row linking to its uploaded game), Players (standings + nation
 	// picks), Nations (nation win rate), Leaders (starting archetype and
 	// traits), Wonders (build order, timing and builder win rate), Families (capital
 	// family + per-nation picks), Families fielded (keep rate against the
-	// pool's chance level), Yields (per-turn curves), Game length (turn-count
-	// distribution), Records (the biggest numbers on each yield) and Casters
-	// (caster leaderboard + casts by week) — spanning both stats
-	// subsystems: Plane A tournament-native (standings + casters) and Plane B1
-	// (the ChartBundle pointed at the tournament's games). Renders the charts
-	// directly (no chart registry) through the shared ChartContainer, reusing the
-	// chart theme/grid; the tab bar mirrors the user-stats chip tabs.
+	// pool's chance level), Tech (how often each tech card is taken, first tech
+	// and tech timing), Yields (per-turn curves), Game length (turn-count
+	// distribution), Turn order (win rate by who moves first), Records (the
+	// biggest numbers on each yield) and Casters (caster leaderboard + casts by
+	// week). They span both stats subsystems: Plane A tournament-native
+	// (standings + casters) and Plane B1 (the ChartBundle pointed at the
+	// tournament's games). Renders the charts directly (no chart registry)
+	// through the shared ChartContainer, reusing the chart theme/grid; the tab
+	// bar mirrors the user-stats chip tabs.
 	import { Tabs } from "bits-ui";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
@@ -37,6 +39,7 @@
 	import GameLengthPanel from "$lib/stats/GameLengthPanel.svelte";
 	import TurnOrderPanel from "$lib/stats/TurnOrderPanel.svelte";
 	import RecordsPanel from "$lib/stats/RecordsPanel.svelte";
+	import TechStatsPanel from "$lib/stats/TechStatsPanel.svelte";
 	import WondersStatsPanel from "$lib/stats/WondersStatsPanel.svelte";
 	import YieldsStatsPanel from "$lib/stats/YieldsStatsPanel.svelte";
 	import { barChartHeight } from "$lib/stats/charts/helpers";
@@ -186,6 +189,7 @@
 		"wonders",
 		"families",
 		"family-fielded",
+		"tech",
 		"yields",
 		"length",
 		"turn-order",
@@ -248,6 +252,7 @@
 			<Tabs.Trigger value="family-fielded" class={TAB_TRIGGER_CLASS}
 				>Families fielded</Tabs.Trigger
 			>
+			<Tabs.Trigger value="tech" class={TAB_TRIGGER_CLASS}>Tech</Tabs.Trigger>
 			<Tabs.Trigger value="yields" class={TAB_TRIGGER_CLASS}
 				>Yields</Tabs.Trigger
 			>
@@ -428,6 +433,13 @@
 		     tab beside it measures outcomes. -->
 		<Tabs.Content value="family-fielded">
 			<FamilyKeepsPanel bundle={data.games} />
+		</Tabs.Content>
+
+		<!-- Tech — how often each tech card is taken, then the first tech and the
+		     tech timing for each nation. The same panel the player page uses,
+		     pointed at the tournament's games (Plane B1). -->
+		<Tabs.Content value="tech">
+			<TechStatsPanel bundle={data.games} />
 		</Tabs.Content>
 
 		<!-- Yields — per-turn yield curves across the tournament's games
