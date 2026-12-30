@@ -1331,8 +1331,8 @@ function buildPlayerUnitsProducedStatements(
 
 // First promotions, counted into one row per seat, unit type and promotion. A
 // unit counts when it has gained a level and has exactly one promotion, which
-// leaves out most units whose only promotion came from the city that trained
-// them (see migration 0073). `is_acquired` is false for a promotion the unit has
+// leaves out most units whose only promotion was a random one from the Holy War
+// law (see migration 0073). `is_acquired` is false for a promotion the unit has
 // been dealt and not taken.
 function buildPromotionPickStatements(
 	db: QueryableD1,

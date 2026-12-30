@@ -62,7 +62,14 @@
 	const axisMax = $derived(
 		Math.ceil(Math.max(4, ...(unit?.rows ?? []).map((r) => r.high ?? r.times))),
 	);
-	const ticks = $derived(Array.from({ length: axisMax + 1 }, (_, i) => i));
+	// At most seven labels, so that they fit on a phone.
+	const tickStep = $derived(Math.ceil(axisMax / 6));
+	const ticks = $derived(
+		Array.from(
+			{ length: Math.floor(axisMax / tickStep) + 1 },
+			(_, i) => i * tickStep,
+		),
+	);
 	const at = (times: number) => `${(times / axisMax) * 100}%`;
 </script>
 
@@ -270,12 +277,13 @@
 			allows for that.
 			{#if view === "one"}
 				The dashed line is 1.0×, and the thin line is the 95% range. Share is
-				how many of the units took that promotion first.
+				the percentage of the counted units that took that promotion first.
 			{/if}
-			Only units that are still on the map at the end of the game, have gained a level
-			and have exactly one promotion are counted, because the save doesn't say which
-			promotion a unit took first. An upgraded unit counts as the type it became.
-			A unit type needs at least {PROMOTION_PICK_MIN_UNITS}
+			Only units still on the map at the end of the game are counted. A unit must
+			have gained a level, because that is what lets the player pick a promotion.
+			It must also have exactly one promotion, because the save doesn't say which
+			came first. A few of these got their promotion at random from the Holy War law.
+			An upgraded unit counts as the type it became. A unit type needs at least {PROMOTION_PICK_MIN_UNITS}
 			units to be listed.
 		</p>
 	</section>

@@ -17,6 +17,8 @@ export interface PromotionPickRow {
 	online_id: string | null;
 }
 
+// When both players of a game uploaded it, the longer upload's rows are used. A
+// seat with no counted unit in the longer upload falls back to the shorter one.
 // `rows` are the focal seats' picks. `groupBy` names whose choices a row is.
 export function buildPromotionPicks(
 	rows: readonly PromotionPickRow[],

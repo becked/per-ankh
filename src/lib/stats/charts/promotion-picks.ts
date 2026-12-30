@@ -89,9 +89,9 @@ export function firstHandOdds(unitType: string): Map<string, number> {
 
 // The listed unit types, the most common first, each with every promotion its
 // first hand can hold. A promotion no unit took has no row in the bundle, and it
-// is listed here with 0 and no range. A few units took a promotion their first
-// hand can't hold, because something other than a promotion gave them the one
-// it needs. They count in the unit total and are not listed.
+// is listed here with 0 and no range. About 1% of the counted units hold a
+// promotion their first hand can't, such as Focus II, or Sentinel, which the
+// game no longer has. They count in the unit total and are not listed.
 export function promotionPickUnits(
 	bundle: Pick<ChartBundleCore, "promotionPicks">,
 ): PromotionPickUnit[] {
