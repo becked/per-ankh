@@ -7,7 +7,7 @@
 // builder's picker shows.
 //
 // Not in formatting.ts. That module is imported almost everywhere, and the
-// three tables below would land in the eager chunk with it.
+// tables below would land in the eager chunk with it.
 
 import { IMPROVEMENT_NAMES } from "../generated/improvement-names";
 import { SHRINE_TYPE } from "../generated/science-yields";

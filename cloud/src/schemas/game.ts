@@ -20,8 +20,8 @@ export const MAX_EVENT_LOGS = 50_000;
 export const MAX_MAP_TILES = 50_000;
 export const MAX_HISTORY_ENTRIES = 20;
 export const MAX_TECHS = 5_000;
-// Cards in all the hands of `tech_choices`, the taken ones included. A duel has
-// a few hundred.
+// Cards in all the hands of `tech_choices`, the taken ones included. In 438
+// local duel uploads the average was 156 and the most was 378.
 export const MAX_TECH_CARDS = 20_000;
 export const MAX_UNITS = 5_000;
 export const MAX_CITIES = 200;
