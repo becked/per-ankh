@@ -1,10 +1,13 @@
 <script lang="ts">
-	// Tech category: one nation selector (default All nations) driving both the
-	// "First tech researched" and "Tech timing" charts. Per-nation because each
-	// nation starts with different techs, which open different research paths.
+	// Tech category: the Tech picks panel, then one nation selector (default All
+	// nations) driving both the "First tech researched" and "Tech timing" charts.
+	// Tech picks covers every nation, so it is above the selector. The charts are
+	// per-nation because each nation starts with different techs, which open
+	// different research paths.
 
 	import ChartContainer from "$lib/ChartContainer.svelte";
 	import NationSelect from "./NationSelect.svelte";
+	import TechPicksPanel from "./TechPicksPanel.svelte";
 	import type { ChartBundleCore } from "./types";
 	import {
 		techNations,
@@ -53,6 +56,8 @@
 {#if bundle.techTiming.length === 0 && bundle.techFirst.length === 0}
 	<p class="p-8 text-center italic text-brown">No tech data available.</p>
 {:else}
+	<TechPicksPanel {bundle} />
+
 	{#if showNationSelect}
 		<NationSelect
 			value={nation}

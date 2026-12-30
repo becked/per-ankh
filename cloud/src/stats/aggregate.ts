@@ -30,6 +30,8 @@ import {
 import { buildFamilyKeeps } from "./family-keeps";
 import { buildLeaderArchetypes } from "./leader-reigns";
 import type { StatsCorpus } from "./resolve";
+import { median } from "./median";
+import { buildTechPicks, type TechDrawRow } from "./tech-picks";
 import { buildTurnOrder } from "./turn-order";
 import { TURN_LENGTH_BUCKET } from "./types";
 import type {
@@ -293,17 +295,6 @@ function buildSelfMembership(
 		self.add(`${r.game_id}|${r.player_index}`);
 	}
 	return self;
-}
-
-// Median of a numeric array — used for tech/law timing distributions.
-function median(values: number[]): number {
-	if (values.length === 0) return 0;
-	const sorted = [...values].sort((a, b) => a - b);
-	const mid = Math.floor(sorted.length / 2);
-	if (sorted.length % 2 === 0) {
-		return (sorted[mid - 1] + sorted[mid]) / 2;
-	}
-	return sorted[mid];
 }
 
 function cityTurnBucket(turn: number | null): string {
@@ -953,6 +944,29 @@ async function loadTechEvents(
 	return out;
 }
 
+async function loadTechDraws(
+	env: AggregateEnv,
+	gameIds: string[],
+): Promise<TechDrawRow[]> {
+	const out: TechDrawRow[] = [];
+	for (const ids of chunk(gameIds, CHUNK_SIZE)) {
+		const res = await env.SHARE_DB.prepare(
+			`SELECT td.game_id, td.player_index, td.tech, td.drawn, td.taken,
+			        g.xml_game_id, g.total_turns, ps.online_id
+			 FROM tech_draws td
+			 JOIN player_summaries ps ON ps.game_id = td.game_id
+			                          AND ps.player_index = td.player_index
+			 JOIN games g ON g.game_id = td.game_id
+			 WHERE ps.is_human = 1
+			   AND td.game_id IN (${placeholders(ids.length)})`,
+		)
+			.bind(...ids)
+			.all<TechDrawRow>();
+		out.push(...((res.results ?? []) as TechDrawRow[]));
+	}
+	return out;
+}
+
 async function loadLawEvents(
 	env: AggregateEnv,
 	gameIds: string[],
@@ -1285,6 +1299,7 @@ export async function buildChartBundle(
 		baseRows,
 		yieldData,
 		techEvents,
+		techDraws,
 		lawEvents,
 		wonderEvents,
 		wonderPool,
@@ -1297,6 +1312,7 @@ export async function buildChartBundle(
 		loadBaseRows(env, corpus.gameIds),
 		loadYieldCurves(env, corpus.gameIds, focal, focalNations, decidedGames),
 		loadTechEvents(env, corpus.gameIds),
+		loadTechDraws(env, corpus.gameIds),
 		loadLawEvents(env, corpus.gameIds),
 		loadWonderEvents(env, corpus.gameIds),
 		loadWonderPool(env, corpus.gameIds),
@@ -1928,6 +1944,17 @@ export async function buildChartBundle(
 	}
 	const techFirst = [...techFirstMap.values()];
 
+	// Tech picks, over the focal seats. A profile's rows are all one person's, so
+	// the 95% range groups them by game there and by person everywhere else. An
+	// empty online id identifies nobody.
+	const seatKey = (r: TechDrawRow) => `${r.game_id}|${r.player_index}`;
+	const techPicks = buildTechPicks(
+		techDraws.filter((r) => selfMembership.has(seatKey(r))),
+		(r) => (focal === "humans" && r.online_id ? r.online_id : seatKey(r)),
+		(r) =>
+			techEventsByPlayer.get(seatKey(r))?.find((e) => e.tech === r.tech)?.turn,
+	);
+
 	// --- Cities ------------------------------------------------------
 	// Win rate by expansion speed: bucket each focal player by the turn they
 	// founded their 5th city ("never" = fewer than 5 cities founded), then win
@@ -1996,6 +2023,7 @@ export async function buildChartBundle(
 		turnOrder,
 		techFirst,
 		techTiming,
+		techPicks,
 	};
 	// The tournament corpus stops at the core; the broken-by-widening Overview
 	// fields are excluded by the return type, not carried as misleading values.
@@ -2093,5 +2121,6 @@ function emptyCore(parserVersion: string): ChartBundleCore {
 		turnOrder: [],
 		techFirst: [],
 		techTiming: [],
+		techPicks: [],
 	};
 }

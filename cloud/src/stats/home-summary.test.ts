@@ -181,6 +181,19 @@ function bundle(over: Partial<ChartBundleCore> = {}): ChartBundleCore {
 		techTiming: [
 			{ nation: "__all__", tech: "TECH_TRAPPING", median_turn: 8, count: 150 },
 		],
+		techPicks: [
+			{
+				tech: "TECH_TRAPPING",
+				drawn: 400,
+				taken: 128,
+				rate: 0.32,
+				low: 0.28,
+				high: 0.37,
+				seats: 200,
+				seats_taken: 120,
+				median_turn: 20,
+			},
+		],
 		...over,
 	};
 }

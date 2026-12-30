@@ -296,6 +296,21 @@ export interface ChartBundleCore {
 		median_turn: number;
 		count: number;
 	}>;
+
+	// Per tech card, bonus cards included: the hands it was in (`drawn`), the
+	// hands it was taken from, and the 95% range of that rate. `seats` counts the
+	// player-games that were offered it, and `seats_taken` the ones that took it.
+	techPicks: Array<{
+		tech: string;
+		drawn: number;
+		taken: number;
+		rate: number;
+		low: Nullable<number>;
+		high: Nullable<number>;
+		seats: number;
+		seats_taken: number;
+		median_turn: Nullable<number>;
+	}>;
 }
 
 // User-corpus bundle: the core plus the Overview fields (one focal player per
