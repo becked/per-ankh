@@ -59,7 +59,7 @@ An ordered list, JSON on the challenge. The vocabulary below was sized against t
 | `metric` | `metric`, `value` | the metric reached ≥ `value` at some turn ≤ the limit | yes — every metric is per-turn history |
 | `victory` | — | the player won (`match_metadata.game_over` and the winner is the player) | yes — `total_turns` |
 
-A `build` with `count` and `ANY_WONDER` + `started` is how "start all 13 wonders" is written; the create form prefills `count` with the number of wonders the map has not disabled (`disabled_improvements`), so the number is the map's, not typed.
+A `build` with `count` and `ANY_WONDER` + `started` is how "start all 13 wonders" is written; the create form offers only the wonders the map has (not in `disabled_improvements`, and not from a DLC missing from `enabled_dlc`), and `ANY_WONDER` counts those.
 
 **Metrics** are the vocabulary the save speaks and the Records tab already ranks:
 

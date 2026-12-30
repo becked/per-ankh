@@ -345,6 +345,7 @@
 			players={resolvedPlayers}
 			playerWonders={game.player_wonders}
 			disabledImprovements={game.game_details.disabled_improvements}
+			enabledDlc={game.game_details.enabled_dlc}
 		/>
 	{:else if tab === "families" && FamiliesTab}
 		<FamiliesTab

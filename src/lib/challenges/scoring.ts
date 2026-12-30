@@ -15,7 +15,11 @@ import { isDynastyTrait } from "../generated/dynasty-traits";
 import { IMPROVEMENT_BUILDS } from "../generated/improvement-builds";
 import { THEOLOGY_TIER } from "../generated/theology-tiers";
 import { UNIT_STATS } from "../generated/unit-stats";
-import { WONDER_CULTURE_PREREQ, cultureRank } from "../generated/wonders";
+import {
+	WONDER_CULTURE_PREREQ,
+	cultureRank,
+	enabledWonders,
+} from "../generated/wonders";
 import {
 	ANY_RELIGION,
 	ANY_WONDER,
@@ -295,15 +299,6 @@ function startingTraits(
 }
 
 /**
- * Wonders the map lets anyone build: every wonder the game knows minus the
- * map's `disabled_improvements`. The `ANY_WONDER` count prefill.
- */
-function enabledWonders(disabled: string[] | null): string[] {
-	const off = new Set(disabled ?? []);
-	return Object.keys(WONDER_CULTURE_PREREQ).filter((w) => !off.has(w));
-}
-
-/**
  * Problems that make a save unusable as a challenge map; empty means it
  * qualifies. A map is a turn-1 save with exactly one human seat and at most
  * one AI (§3.1).
@@ -365,7 +360,7 @@ export function extractSetup(blob: ScorableBlob): ChallengeSetup {
 		disabled_improvements: m.disabled_improvements,
 		game_version: m.game_version,
 		enabled_dlc: m.enabled_dlc,
-		wonders: enabledWonders(m.disabled_improvements),
+		wonders: enabledWonders(m.disabled_improvements ?? [], m.enabled_dlc),
 	};
 }
 

@@ -1,13 +1,15 @@
 <script lang="ts">
 	// Wonders tab — the whole catalogue, one row per culture tier, with this
-	// game's reality painted on: wonders the save disabled carry dimmed art and
-	// a muted name, wonders still open are full-strength, and a built wonder
-	// carries its builder's colour, nation and completion turn. One glance
-	// answers "what was in the pool, and who got what".
+	// game's reality painted on: wonders the save disabled, or whose DLC it
+	// lacks, carry dimmed art and a muted name, wonders still open are
+	// full-strength, and a built wonder carries its builder's colour, nation and
+	// completion turn. One glance answers "what was in the pool, and who got
+	// what".
 	import type { PlayerWonder } from "$lib/types/PlayerWonder";
 	import {
 		CULTURE_LEVELS,
 		WONDER_CULTURE_PREREQ,
+		enabledWonders,
 	} from "$lib/generated/wonders";
 	import { formatEnum, nationName } from "$lib/utils/formatting";
 	import SpriteIcon from "./SpriteIcon.svelte";
@@ -17,6 +19,7 @@
 		players,
 		playerWonders,
 		disabledImprovements = null,
+		enabledDlc,
 	}: {
 		players: DetailPlayer[];
 		playerWonders: PlayerWonder[];
@@ -24,9 +27,14 @@
 		// pool is unknown — which is not the same claim as "nothing disabled",
 		// so nothing is dimmed and a note says why.
 		disabledImprovements?: string[] | null;
+		enabledDlc: string | null;
 	} = $props();
 
-	const disabled = $derived(new Set(disabledImprovements ?? []));
+	// Null while the pool is unknown.
+	const enabled = $derived(
+		disabledImprovements &&
+			new Set(enabledWonders(disabledImprovements, enabledDlc)),
+	);
 
 	type WonderCard = {
 		wonder: string;
@@ -71,7 +79,7 @@
 					}
 					return {
 						wonder,
-						state: disabled.has(wonder) ? "disabled" : "available",
+						state: enabled && !enabled.has(wonder) ? "disabled" : "available",
 					};
 				}),
 		})).filter((row) => row.cards.length > 0);
