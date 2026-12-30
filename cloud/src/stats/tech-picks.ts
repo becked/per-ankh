@@ -2,6 +2,7 @@
 
 import type { ChartBundleCore } from "./types";
 import { median } from "./median";
+import { dedupeSeatRows, effectiveChoices } from "./pick-rates";
 import { wilsonInterval } from "./wonder-order";
 
 export interface TechDrawRow {
@@ -17,46 +18,6 @@ export interface TechDrawRow {
 	online_id: string | null;
 }
 
-// Both players of a duel can upload the same game. This keeps each seat from
-// one upload, the one with more turns, or the lower game_id when they are equal
-// (the rule dedupeSeatRecords uses).
-export function dedupeTechDraws(rows: readonly TechDrawRow[]): TechDrawRow[] {
-	const seat = (r: TechDrawRow) =>
-		`${r.xml_game_id ?? r.game_id}|${r.player_index}`;
-	const best = new Map<string, TechDrawRow>();
-	for (const r of rows) {
-		const held = best.get(seat(r));
-		if (
-			!held ||
-			r.total_turns > held.total_turns ||
-			(r.total_turns === held.total_turns && r.game_id < held.game_id)
-		) {
-			best.set(seat(r), r);
-		}
-	}
-	return rows.filter((r) => best.get(seat(r))?.game_id === r.game_id);
-}
-
-// The number of independent draws that would give a rate the same standard
-// error as these draws, where each group's draws are correlated. One person
-// makes many of the draws and tends to choose the same cards, so counting every
-// draw as independent would make the 95% range too narrow.
-function effectiveDraws(
-	rate: number,
-	groups: ReadonlyArray<{ drawn: number; taken: number }>,
-): number {
-	const drawn = groups.reduce((n, g) => n + g.drawn, 0);
-	if (groups.length < 2) return drawn;
-	const squares = groups.reduce(
-		(sum, g) => sum + (g.taken - rate * g.drawn) ** 2,
-		0,
-	);
-	const variance =
-		(squares / drawn ** 2) * (groups.length / (groups.length - 1));
-	if (variance === 0) return drawn;
-	return Math.min(drawn, (rate * (1 - rate)) / variance);
-}
-
 // `rows` are the focal seats' draws. `groupBy` names whose choices a row is, and
 // `turnFinished` gives the turn a seat finished a tech it took.
 export function buildTechPicks(
@@ -65,16 +26,16 @@ export function buildTechPicks(
 	turnFinished: (row: TechDrawRow) => number | undefined,
 ): ChartBundleCore["techPicks"] {
 	const byTech = new Map<string, TechDrawRow[]>();
-	for (const r of dedupeTechDraws(rows)) {
+	for (const r of dedupeSeatRows(rows)) {
 		const held = byTech.get(r.tech);
 		if (held) held.push(r);
 		else byTech.set(r.tech, [r]);
 	}
 	return [...byTech].map(([tech, seats]) => {
-		const groups = new Map<string, { drawn: number; taken: number }>();
+		const groups = new Map<string, { offered: number; taken: number }>();
 		for (const s of seats) {
-			const g = groups.get(groupBy(s)) ?? { drawn: 0, taken: 0 };
-			g.drawn += s.drawn;
+			const g = groups.get(groupBy(s)) ?? { offered: 0, taken: 0 };
+			g.offered += s.drawn;
 			g.taken += s.taken;
 			groups.set(groupBy(s), g);
 		}
@@ -85,7 +46,7 @@ export function buildTechPicks(
 		const turns = takers.map(turnFinished).filter((t) => t !== undefined);
 		const range = wilsonInterval(
 			rate,
-			effectiveDraws(rate, [...groups.values()]),
+			effectiveChoices(rate, [...groups.values()]),
 		);
 		return {
 			tech,

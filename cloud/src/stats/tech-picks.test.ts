@@ -6,11 +6,7 @@ import {
 	techPickRows,
 } from "../../../src/lib/stats/charts/tech-picks";
 import { bonusCardTech } from "../../../src/lib/utils/game-names";
-import {
-	buildTechPicks,
-	dedupeTechDraws,
-	type TechDrawRow,
-} from "./tech-picks";
+import { buildTechPicks, type TechDrawRow } from "./tech-picks";
 
 function draw(over: Partial<TechDrawRow> = {}): TechDrawRow {
 	return {
@@ -27,35 +23,6 @@ function draw(over: Partial<TechDrawRow> = {}): TechDrawRow {
 }
 
 const bySeat = (r: TechDrawRow) => `${r.game_id}|${r.player_index}`;
-
-describe("dedupeTechDraws", () => {
-	it("keeps a seat's rows from the upload with more turns", () => {
-		const short = [
-			draw({ xml_game_id: "x", total_turns: 60 }),
-			draw({ xml_game_id: "x", total_turns: 60, tech: "TECH_DRAMA" }),
-		];
-		const long = [
-			draw({ xml_game_id: "x", game_id: "g2" }),
-			draw({ xml_game_id: "x", game_id: "g2", tech: "TECH_DRAMA" }),
-		];
-		expect(dedupeTechDraws([...short, ...long])).toEqual(long);
-		expect(dedupeTechDraws([...long, ...short])).toEqual(long);
-	});
-
-	it("keeps both seats, and the lower game id when the turns are equal", () => {
-		const rows = [
-			draw({ xml_game_id: "x", game_id: "g2" }),
-			draw({ xml_game_id: "x", game_id: "g1" }),
-			draw({ xml_game_id: "x", game_id: "g1", player_index: 1 }),
-		];
-		expect(dedupeTechDraws(rows)).toEqual(rows.slice(1));
-	});
-
-	it("keeps games that have no id of their own apart", () => {
-		const rows = [draw(), draw({ game_id: "g2" })];
-		expect(dedupeTechDraws(rows)).toEqual(rows);
-	});
-});
 
 describe("buildTechPicks", () => {
 	it("adds up hands, takes and seats", () => {
