@@ -1,5 +1,24 @@
 # Changelog
 
+## [2026-12-29-f8b4c56] - 2026-12-29
+
+### Features
+
+- (account) move the screenshot and article rules to their own tab — [9da8b05](https://github.com/becked/per-ankh/commit/9da8b05b81fdbd97effd0817e17527fdc14429fc)
+
+### Fixes
+
+- (identity) ignore the uploader's online id on a seat they did not claim — [2c8f63c](https://github.com/becked/per-ankh/commit/2c8f63c9f816462c5dbcaaa1a75fca792135e026)
+- (identity) address the first fit review — [5f192ac](https://github.com/becked/per-ankh/commit/5f192ac76989c3ca9c1c80acecf8ae412bd474c0)
+
+### Performance
+
+- (deploy) run preflight checks in parallel — [3153cb3](https://github.com/becked/per-ankh/commit/3153cb378bb439ec8c3cfc550e34845bec4189af)
+
+### Other
+
+- (identity) restore why the online id ranks first in the ratings — [f08064a](https://github.com/becked/per-ankh/commit/f08064a84ebfc5370aed55e463bfd8d90b80630f)
+
 ## [2026-12-28-85fd0e2] - 2026-12-28
 
 ### Features
