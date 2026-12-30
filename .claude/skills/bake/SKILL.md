@@ -68,7 +68,8 @@ npm run bake:effect-units      # effect-units.ts (the effect units a unit can ca
                                # type's, its promotions' and its general's traits' — each
                                # one's game name, its <zIconName> glyph, the six columns the
                                # game's own attack and defense are summed from, and the
-                               # display gate resolved per unit type)
+                               # display gate resolved per unit type — and the promotions
+                               # a new unit can be dealt)
 npm run bake:improvement-builds # improvement-builds.ts (src/ AND cloud/src/; worker-turn build
                                # cost per improvement, plus the in-place upgrade chains the
                                # challenge scorer reads)

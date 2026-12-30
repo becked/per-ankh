@@ -3,7 +3,8 @@
 //
 // The effect units a unit can carry, their glyphs, and the six columns
 // `Unit.modifiedAttack` / `modifiedDefense` (Unit.cs:6366) are summed from.
-// Read through `$lib/game-detail/unit-combat`, never directly.
+// The combat columns are read through `$lib/game-detail/unit-combat`, never
+// directly.
 
 export interface EffectUnit {
 	/** The game's own name, from `<GenderedName>` — never formatEnum. */
@@ -3542,6 +3543,41 @@ export const PROMOTION_EFFECT_UNITS: Readonly<Record<string, string>> = {
 	PROMOTION_TOUGH: "EFFECTUNIT_TOUGH",
 	PROMOTION_TRACKER: "EFFECTUNIT_TRACKER",
 	PROMOTION_WARDEN: "EFFECTUNIT_WARDEN",
+};
+
+// The promotions a new unit can be dealt, whatever its nation: those with no
+// `<EffectUnitPrereq>` and no `<NationPrereq>`. True for a `<bPriority>` one,
+// which the first of the four cards always is. `validUnits` still applies.
+export const FIRST_PROMOTIONS: Readonly<Record<string, boolean>> = {
+	PROMOTION_AMPHIBIOUS: false,
+	PROMOTION_BESIEGER: false,
+	PROMOTION_BLOODTHIRSTY: false,
+	PROMOTION_BRAVE: false,
+	PROMOTION_COCKSWAIN: false,
+	PROMOTION_COMBAT1: true,
+	PROMOTION_EAGLE_EYE: false,
+	PROMOTION_ENGINEER: false,
+	PROMOTION_FIERCE: false,
+	PROMOTION_FIRESHIP: false,
+	PROMOTION_FOCUS1: true,
+	PROMOTION_GRAPPLER: false,
+	PROMOTION_GUARD1: true,
+	PROMOTION_HECKLER: false,
+	PROMOTION_HERBALIST: false,
+	PROMOTION_HIGHLANDER: false,
+	PROMOTION_HORSEBANE: false,
+	PROMOTION_LADING: false,
+	PROMOTION_MANEUVERS: false,
+	PROMOTION_OVERWHELM: false,
+	PROMOTION_RANGER: false,
+	PROMOTION_SEABORN: false,
+	PROMOTION_SHIELDBEARER: false,
+	PROMOTION_SHRAPNEL: false,
+	PROMOTION_STEADFAST: false,
+	PROMOTION_STRIKE1: true,
+	PROMOTION_TOUGH: false,
+	PROMOTION_TRACKER: false,
+	PROMOTION_WARDEN: false,
 };
 
 /** A trait that confers an effect unit on a unit its holder leads. */

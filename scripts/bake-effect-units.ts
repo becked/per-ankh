@@ -723,6 +723,19 @@ async function main(): Promise<void> {
 		if (kept != null) promotionEffectUnits[promotion] = kept;
 	}
 
+	// The promotions `Unit.isPromotionValid` (Unit.cs:14245) lets any player's
+	// new unit be dealt, before the per-unit-type gate. One with a prerequisite
+	// needs an earlier promotion, and one with a nation is dealt only to that
+	// nation's units.
+	const firstPromotions: Record<string, boolean> = {};
+	for (const [promotion, node] of [...promotionXml].sort(([a], [b]) =>
+		a.localeCompare(b),
+	)) {
+		if (str(node, "EffectUnitPrereq") != null) continue;
+		if (str(node, "NationPrereq") != null) continue;
+		firstPromotions[promotion] = bool(node, "bPriority");
+	}
+
 	// TRAIT: `Character.resetTraitEffectUnit` (Character.cs:6433). The leader
 	// arm is recorded separately because `isLeader()` gates it at render time.
 	const traits: Record<string, { general?: string; leader?: string }> = {};
@@ -975,6 +988,7 @@ async function main(): Promise<void> {
 		emitted,
 		unitEffectUnits,
 		promotionEffectUnits,
+		firstPromotions,
 		traits,
 		leaderGeneral,
 		familyOpinionEffectUnits,
@@ -1021,6 +1035,7 @@ async function render(data: {
 	emitted: Record<string, EmittedEffectUnit>;
 	unitEffectUnits: Record<string, readonly string[]>;
 	promotionEffectUnits: Record<string, string>;
+	firstPromotions: Record<string, boolean>;
 	traits: Record<string, { general?: string; leader?: string }>;
 	leaderGeneral: string | null;
 	familyOpinionEffectUnits: Record<string, string>;
@@ -1039,7 +1054,8 @@ async function render(data: {
 		"//",
 		"// The effect units a unit can carry, their glyphs, and the six columns",
 		"// `Unit.modifiedAttack` / `modifiedDefense` (Unit.cs:6366) are summed from.",
-		"// Read through `$lib/game-detail/unit-combat`, never directly.",
+		"// The combat columns are read through `$lib/game-detail/unit-combat`, never",
+		"// directly.",
 		"",
 		"export interface EffectUnit {",
 		"\t/** The game's own name, from `<GenderedName>` — never formatEnum. */",
@@ -1089,6 +1105,12 @@ async function render(data: {
 		"// `Unit.loadPromotion` (Unit.cs:4671) also adds with `bForce: true`.",
 		"export const PROMOTION_EFFECT_UNITS: Readonly<Record<string, string>> =",
 		`\t${tsLiteral(data.promotionEffectUnits, "\t")};`,
+		"",
+		"// The promotions a new unit can be dealt, whatever its nation: those with no",
+		"// `<EffectUnitPrereq>` and no `<NationPrereq>`. True for a `<bPriority>` one,",
+		"// which the first of the four cards always is. `validUnits` still applies.",
+		"export const FIRST_PROMOTIONS: Readonly<Record<string, boolean>> =",
+		`\t${tsLiteral(data.firstPromotions, "\t")};`,
 		"",
 		"/** A trait that confers an effect unit on a unit its holder leads. */",
 		"export interface GeneralTrait {",

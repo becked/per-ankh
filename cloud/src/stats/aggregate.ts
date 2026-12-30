@@ -31,6 +31,7 @@ import { buildFamilyKeeps } from "./family-keeps";
 import { buildLeaderArchetypes } from "./leader-reigns";
 import type { StatsCorpus } from "./resolve";
 import { median } from "./median";
+import { buildPromotionPicks, type PromotionPickRow } from "./promotion-picks";
 import { buildTechPicks, type TechDrawRow } from "./tech-picks";
 import { buildTurnOrder } from "./turn-order";
 import { TURN_LENGTH_BUCKET } from "./types";
@@ -967,6 +968,29 @@ async function loadTechDraws(
 	return out;
 }
 
+async function loadPromotionPicks(
+	env: AggregateEnv,
+	gameIds: string[],
+): Promise<PromotionPickRow[]> {
+	const out: PromotionPickRow[] = [];
+	for (const ids of chunk(gameIds, CHUNK_SIZE)) {
+		const res = await env.SHARE_DB.prepare(
+			`SELECT pp.game_id, pp.player_index, pp.unit_type, pp.promotion,
+			        pp.units, g.xml_game_id, g.total_turns, ps.online_id
+			 FROM promotion_picks pp
+			 JOIN player_summaries ps ON ps.game_id = pp.game_id
+			                          AND ps.player_index = pp.player_index
+			 JOIN games g ON g.game_id = pp.game_id
+			 WHERE ps.is_human = 1
+			   AND pp.game_id IN (${placeholders(ids.length)})`,
+		)
+			.bind(...ids)
+			.all<PromotionPickRow>();
+		out.push(...((res.results ?? []) as PromotionPickRow[]));
+	}
+	return out;
+}
+
 async function loadLawEvents(
 	env: AggregateEnv,
 	gameIds: string[],
@@ -1300,6 +1324,7 @@ export async function buildChartBundle(
 		yieldData,
 		techEvents,
 		techDraws,
+		promotionPickRows,
 		lawEvents,
 		wonderEvents,
 		wonderPool,
@@ -1313,6 +1338,7 @@ export async function buildChartBundle(
 		loadYieldCurves(env, corpus.gameIds, focal, focalNations, decidedGames),
 		loadTechEvents(env, corpus.gameIds),
 		loadTechDraws(env, corpus.gameIds),
+		loadPromotionPicks(env, corpus.gameIds),
 		loadLawEvents(env, corpus.gameIds),
 		loadWonderEvents(env, corpus.gameIds),
 		loadWonderPool(env, corpus.gameIds),
@@ -1944,15 +1970,22 @@ export async function buildChartBundle(
 	}
 	const techFirst = [...techFirstMap.values()];
 
-	// Tech picks, over the focal seats. A profile's rows are all one person's, so
-	// the 95% range groups them by game there and by person everywhere else. An
-	// empty online id identifies nobody.
-	const seatKey = (r: TechDrawRow) => `${r.game_id}|${r.player_index}`;
+	// Tech and promotion picks, over the focal seats. A profile's rows are all one
+	// person's, so the 95% range groups them by game there and by person
+	// everywhere else. An empty online id identifies nobody.
+	const seatKey = (r: { game_id: string; player_index: number }) =>
+		`${r.game_id}|${r.player_index}`;
+	const whoseChoice = (r: TechDrawRow | PromotionPickRow) =>
+		focal === "humans" && r.online_id ? r.online_id : seatKey(r);
 	const techPicks = buildTechPicks(
 		techDraws.filter((r) => selfMembership.has(seatKey(r))),
-		(r) => (focal === "humans" && r.online_id ? r.online_id : seatKey(r)),
+		whoseChoice,
 		(r) =>
 			techEventsByPlayer.get(seatKey(r))?.find((e) => e.tech === r.tech)?.turn,
+	);
+	const promotionPicks = buildPromotionPicks(
+		promotionPickRows.filter((r) => selfMembership.has(seatKey(r))),
+		whoseChoice,
 	);
 
 	// --- Cities ------------------------------------------------------
@@ -2024,6 +2057,7 @@ export async function buildChartBundle(
 		techFirst,
 		techTiming,
 		techPicks,
+		promotionPicks,
 	};
 	// The tournament corpus stops at the core; the broken-by-widening Overview
 	// fields are excluded by the return type, not carried as misleading values.
@@ -2122,5 +2156,6 @@ function emptyCore(parserVersion: string): ChartBundleCore {
 		techFirst: [],
 		techTiming: [],
 		techPicks: [],
+		promotionPicks: [],
 	};
 }

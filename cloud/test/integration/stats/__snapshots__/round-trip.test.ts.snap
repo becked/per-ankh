@@ -457,6 +457,26 @@ exports[`chart bundle round-trip > builds the all-humans bundle from the same co
       "nation": "NATION_ROME",
     },
   ],
+  "promotionPicks": [
+    {
+      "promotions": [
+        {
+          "high": 0.9453809348541165,
+          "low": 0.054619065145883494,
+          "promotion": "PROMOTION_EAGLE_EYE",
+          "units": 1,
+        },
+        {
+          "high": 0.9453809348541165,
+          "low": 0.054619065145883494,
+          "promotion": "PROMOTION_HIGHLANDER",
+          "units": 1,
+        },
+      ],
+      "unit_type": "UNIT_SLINGER",
+      "units": 2,
+    },
+  ],
   "startingArchetypeWinRate": [
     {
       "archetype": "TRAIT_BUILDER_ARCHETYPE",
@@ -4829,6 +4849,20 @@ exports[`chart bundle round-trip > builds the user bundle from the fixture corpu
         "LAW_VASSALAGE",
       ],
       "nation": "NATION_EGYPT",
+    },
+  ],
+  "promotionPicks": [
+    {
+      "promotions": [
+        {
+          "high": 1,
+          "low": 0.20654329147389294,
+          "promotion": "PROMOTION_EAGLE_EYE",
+          "units": 1,
+        },
+      ],
+      "unit_type": "UNIT_SLINGER",
+      "units": 1,
     },
   ],
   "save_dates": [

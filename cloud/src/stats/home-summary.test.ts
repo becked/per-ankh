@@ -194,6 +194,20 @@ function bundle(over: Partial<ChartBundleCore> = {}): ChartBundleCore {
 				median_turn: 20,
 			},
 		],
+		promotionPicks: [
+			{
+				unit_type: "UNIT_SLINGER",
+				units: 200,
+				promotions: [
+					{
+						promotion: "PROMOTION_EAGLE_EYE",
+						units: 40,
+						low: 0.15,
+						high: 0.26,
+					},
+				],
+			},
+		],
 		...over,
 	};
 }

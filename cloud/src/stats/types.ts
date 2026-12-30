@@ -428,6 +428,23 @@ export interface ChartBundleCore {
 		seats_taken: number;
 		median_turn: Nullable<number>;
 	}>;
+
+	// Per unit type: which promotion the focal players' units took first. `units`
+	// is how many units of the type were counted, and each promotion's `units` is
+	// how many of those took it. `low` and `high` are the 95% range of its share.
+	// Only units on the map at the end of the game that have gained a level and
+	// have exactly one promotion are counted (see migration 0073). A promotion no
+	// unit took is not listed. A game both players uploaded counts once.
+	promotionPicks: Array<{
+		unit_type: string;
+		units: number;
+		promotions: Array<{
+			promotion: string;
+			units: number;
+			low: Nullable<number>;
+			high: Nullable<number>;
+		}>;
+	}>;
 }
 
 // The user-corpus bundle: the core plus the Overview fields that assume one

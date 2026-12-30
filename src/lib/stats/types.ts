@@ -312,6 +312,21 @@ export interface ChartBundleCore {
 		seats_taken: number;
 		median_turn: Nullable<number>;
 	}>;
+
+	// Per unit type: `units` is how many units on the map at the end of the game
+	// had gained a level and had exactly one promotion. Each promotion's `units`
+	// is how many of those took it, and `low` and `high` are the 95% range of its
+	// share. A promotion no unit took is not listed.
+	promotionPicks: Array<{
+		unit_type: string;
+		units: number;
+		promotions: Array<{
+			promotion: string;
+			units: number;
+			low: Nullable<number>;
+			high: Nullable<number>;
+		}>;
+	}>;
 }
 
 // User-corpus bundle: the core plus the Overview fields (one focal player per
@@ -402,6 +417,7 @@ export type StatsCategory =
 	| "laws"
 	| "cities"
 	| "tech"
+	| "units"
 	| "records";
 
 // A chart in the catalog. Its predicates take ChartBundleCore, not

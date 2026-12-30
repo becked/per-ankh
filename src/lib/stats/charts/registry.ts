@@ -19,6 +19,7 @@ export const CATEGORIES: Array<{ id: StatsCategory; label: string }> = [
 	{ id: "laws", label: "Laws" },
 	{ id: "cities", label: "Cities" },
 	{ id: "tech", label: "Tech" },
+	{ id: "units", label: "Units" },
 	// Records has no chart specs — it's one bespoke panel fetching its own
 	// payload, so StatsView lists it unconditionally rather than by spec count.
 	{ id: "records", label: "Records" },
@@ -137,5 +138,13 @@ export const CHART_SPECS: ChartSpec[] = [
 		category: "tech",
 		title: "Tech",
 		hasData: (b) => b.techTiming.length > 0 || b.techFirst.length > 0,
+	},
+	// Units — category anchor only; rendered by PromotionPicksPanel, which has
+	// its own empty state.
+	{
+		id: "units",
+		category: "units",
+		title: "Units",
+		hasData: (b) => b.promotionPicks.length > 0,
 	},
 ];

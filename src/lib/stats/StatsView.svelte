@@ -18,6 +18,7 @@
 	import FamilyStatsPanel from "./FamilyStatsPanel.svelte";
 	import LawsStatsPanel from "./LawsStatsPanel.svelte";
 	import LeadersStatsPanel from "./LeadersStatsPanel.svelte";
+	import PromotionPicksPanel from "./PromotionPicksPanel.svelte";
 	import TechStatsPanel from "./TechStatsPanel.svelte";
 	import TurnOrderPanel from "./TurnOrderPanel.svelte";
 	import WondersStatsPanel from "./WondersStatsPanel.svelte";
@@ -204,6 +205,8 @@
 				<LawsStatsPanel {bundle} {showNationSelect} {countLabel} toolbarFlush />
 			{:else if section.id === "tech"}
 				<TechStatsPanel {bundle} {showNationSelect} toolbarFlush />
+			{:else if section.id === "units"}
+				<PromotionPicksPanel {bundle} />
 			{:else}
 				<div class={CHART_GRID_CLASS}>
 					{#each section.specs as spec (spec.id)}
