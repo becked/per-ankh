@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Wonders category. The tier list ranks wonders by how often each is built
+	// Wonders category. The Order view ranks wonders by how often each is built
 	// before another of its culture level. The chart shows that rate with the
 	// build turn and the builders' win rate.
 	//
@@ -14,56 +14,56 @@
 	} from "$lib/utils/formatting";
 	import { improvementDisplayName } from "$lib/utils/game-names";
 	import {
+		BUILD_ORDERS,
 		WONDER_MIN_GAMES,
-		WONDER_TIERS,
+		wonderBuildOrder,
 		wonderGroups,
-		wonderTier,
+		type BuildOrder,
 		type WonderGroup,
 		type WonderRow,
-		type WonderTier,
 	} from "./charts/wonders";
 	import type { ChartBundleCore } from "./types";
 
 	let { bundle }: { bundle: ChartBundleCore } = $props();
 
-	type View = "tiers" | "chart";
+	type View = "order" | "chart";
 	const VIEWS: Array<{ key: View; label: string }> = [
-		{ key: "tiers", label: "Tiers" },
+		{ key: "order", label: "Order" },
 		{ key: "chart", label: "Chart" },
 	];
 
 	const groups = $derived(wonderGroups(bundle.wonderStats));
 
-	// The rows of the tier list. The null row is for wonders with too few games to
+	// The rows of the Order view. The null row is for wonders with too few games to
 	// rank, and is only added when there are some.
-	const tiers = $derived<Array<WonderTier | null>>(
-		bundle.wonderStats.some((r) => wonderTier(r) === null)
-			? [...WONDER_TIERS, null]
-			: [...WONDER_TIERS],
+	const orders = $derived<Array<BuildOrder | null>>(
+		bundle.wonderStats.some((r) => wonderBuildOrder(r) === null)
+			? [...BUILD_ORDERS, null]
+			: [...BUILD_ORDERS],
 	);
 
 	// With nothing to rank, the panel shows only the chart, which still has build
 	// turns and win counts.
-	const hasTiers = $derived(
-		bundle.wonderStats.some((r) => wonderTier(r) !== null),
+	const hasRanked = $derived(
+		bundle.wonderStats.some((r) => wonderBuildOrder(r) !== null),
 	);
-	let chosen = $state<View>("tiers");
-	const view = $derived<View>(hasTiers ? chosen : "chart");
+	let chosen = $state<View>("order");
+	const view = $derived<View>(hasRanked ? chosen : "chart");
 
 	const AXIS_TICKS = [0, 0.25, 0.5, 0.75, 1];
 
-	const TIER_FILL: Record<WonderTier, string> = {
-		S: "bg-orange text-black",
-		A: "bg-orange/70 text-black",
-		B: "bg-tan/60 text-black",
-		C: "bg-tan/30 text-bright",
-		D: "bg-tan/15 text-bright",
+	const ORDER_FILL: Record<BuildOrder, string> = {
+		"Usually first": "bg-orange text-black",
+		"Often first": "bg-orange/70 text-black",
+		"No clear order": "bg-tan/60 text-black",
+		"Often later": "bg-tan/30 text-bright",
+		"Usually later": "bg-tan/15 text-bright",
 	};
 
 	// Every row uses the same columns so the bars line up. On a phone the bar goes
 	// on a second line.
 	const ROW_CLASS =
-		"grid grid-cols-[minmax(0,1fr)_2.5rem_3.25rem] items-center gap-x-2 md:grid-cols-[14.5rem_minmax(0,1fr)_4.5rem_5.5rem] md:gap-x-4";
+		"grid grid-cols-[minmax(0,1fr)_2.5rem_3.25rem] items-center gap-x-2 md:grid-cols-[13rem_minmax(0,1fr)_4.5rem_5.5rem] md:gap-x-4";
 	const PLOT_CELL_CLASS = "order-last col-span-3 md:order-none md:col-span-1";
 	// The side margins leave room for the number when a bar reaches 0% or 100%.
 	const PLOT_CLASS = "relative mx-10";
@@ -84,6 +84,8 @@
 					: `${formatInteger(row.built)} of ${formatInteger(row.eligible)} where it was available and a player reached its level`,
 			],
 		];
+		const order = wonderBuildOrder(row);
+		if (order) lines.push(["Build order", order]);
 		if (row.built < WONDER_MIN_GAMES) return lines;
 		if (row.p25_turn !== null && row.p75_turn !== null)
 			lines.push([
@@ -120,24 +122,24 @@
 	</div>
 {/snippet}
 
-{#snippet tierList()}
+{#snippet orderList()}
 	<!-- One list per culture level. From lg the lists are columns of one grid, and
-	     subgrid lines up each tier's row across them. Below lg each list has its
-	     own tier letters. -->
+	     subgrid lines up each label's row across them. Below lg each list has its
+	     own labels. -->
 	<div
-		class="grid gap-x-6 gap-y-5 md:grid-cols-2 lg:grid-cols-[2.75rem_repeat(var(--levels),minmax(0,1fr))] lg:grid-rows-[repeat(var(--rows),auto)] lg:gap-0"
-		style="--levels: {groups.length}; --rows: {tiers.length + 1};"
+		class="grid gap-x-6 gap-y-5 md:grid-cols-2 lg:grid-cols-[4.5rem_repeat(var(--levels),minmax(0,1fr))] lg:grid-rows-[repeat(var(--rows),auto)] lg:gap-0"
+		style="--levels: {groups.length}; --rows: {orders.length + 1};"
 	>
 		<div
 			class="hidden lg:row-span-full lg:grid lg:grid-rows-subgrid"
 			aria-hidden="true"
 		>
 			<span></span>
-			{#each tiers as tier (tier)}
+			{#each orders as order (order)}
 				<span
-					class="flex items-center justify-center border-t border-surface-raised text-center font-bold {tier
-						? `text-lg ${TIER_FILL[tier]}`
-						: 'text-[10px] leading-tight'}">{tier ?? "Not ranked"}</span
+					class="flex items-center justify-center border-t border-surface-raised px-1 py-2 text-center text-xs font-bold leading-tight {order
+						? ORDER_FILL[order]
+						: ''}">{order ?? "Not ranked"}</span
 				>
 			{/each}
 		</div>
@@ -146,21 +148,23 @@
 				<h3 class="pb-2 font-bold text-bright lg:px-2.5">
 					{groupLabel(group)}
 				</h3>
-				{#each tiers as tier (tier)}
-					{@const rows = group.rows.filter((r) => wonderTier(r) === tier)}
+				{#each orders as order (order)}
+					{@const rows = group.rows.filter(
+						(r) => wonderBuildOrder(r) === order,
+					)}
 					<div
-						class="gap-2 border-t border-input py-2 lg:block lg:px-2.5 {rows.length >
+						class="border-t border-input py-2 lg:block lg:px-2.5 {rows.length >
 						0
-							? 'flex'
+							? ''
 							: 'hidden'}"
 					>
 						{#if rows.length > 0}
 							<span
-								class="flex w-8 flex-none items-center justify-center rounded text-center font-bold lg:sr-only {tier
-									? TIER_FILL[tier]
-									: 'text-[10px] leading-tight'}">{tier ?? "Not ranked"}</span
+								class="mb-1.5 inline-block rounded text-xs font-bold lg:sr-only {order
+									? `px-2 py-0.5 ${ORDER_FILL[order]}`
+									: ''}">{order ?? "Not ranked"}</span
 							>
-							<ul class="flex min-w-0 flex-1 flex-col gap-1.5">
+							<ul class="flex flex-col gap-1.5">
 								{#each rows as row (row.wonder)}
 									<li
 										class="flex items-center gap-2 rounded border border-input bg-surface py-1 pl-1 pr-2"
@@ -169,7 +173,7 @@
 										<span class="leading-tight text-bright"
 											>{improvementDisplayName(row.wonder)}</span
 										>
-										{#if tier}
+										{#if order}
 											<span class="ml-auto tabular-nums"
 												>{formatPercent(row.first_rate)}</span
 											>
@@ -186,17 +190,17 @@
 {/snippet}
 
 {#snippet builtFirst(row: WonderRow)}
-	{@const tier = wonderTier(row)}
+	{@const order = wonderBuildOrder(row)}
 	<div class="{PLOT_CLASS} h-7">
 		<span
 			class="absolute inset-y-0 left-1/2 border-l border-dashed border-tan/50"
 		></span>
-		{#if tier && row.first_rate !== null && row.first_low !== null && row.first_high !== null}
+		{#if order && row.first_rate !== null && row.first_low !== null && row.first_high !== null}
 			{@const above = row.first_rate >= 0.5}
 			<span
 				class="absolute top-1/2 h-3 -translate-y-1/2 {above
 					? 'bg-orange'
-					: 'bg-tan/60'} {tier === 'B' ? 'opacity-50' : ''}"
+					: 'bg-tan/60'} {order === 'No clear order' ? 'opacity-50' : ''}"
 				style="left: {Math.min(row.first_rate, 0.5) * 100}%; width: {Math.abs(
 					row.first_rate - 0.5,
 				) * 100}%;"
@@ -262,7 +266,6 @@
 				{/if}
 			</div>
 			{#each group.rows as row (row.wonder)}
-				{@const tier = wonderTier(row)}
 				<div role="row" class="{ROW_CLASS} pt-1.5 md:pt-0">
 					<div
 						role="rowheader"
@@ -294,13 +297,6 @@
 								{/each}
 							</dl>
 						</Popover>
-						<span
-							class="w-4 flex-none text-center font-bold {tier === 'S' ||
-							tier === 'A'
-								? 'text-orange'
-								: 'text-tan'}"
-							>{#if tier}<span class="sr-only">Tier </span>{tier}{/if}</span
-						>
 					</div>
 					<div role="cell" class={PLOT_CELL_CLASS}>
 						{@render builtFirst(row)}
@@ -326,12 +322,6 @@
 	</div>
 {/snippet}
 
-{#snippet tierRule()}
-	S means the whole 95% range is above 70%, A above 50%, C below 50% and D below
-	30%. B means the range includes 50%. A wonder needs at least {WONDER_MIN_GAMES}
-	games with a comparison to be ranked.
-{/snippet}
-
 {#if groups.length === 0}
 	<p class="p-8 text-center italic text-tan opacity-60">
 		No wonder data available.
@@ -342,7 +332,7 @@
 	>
 		<div class="mb-3 flex items-center justify-between gap-3">
 			<h2 class="text-base font-bold">Wonder build order</h2>
-			{#if hasTiers}
+			{#if hasRanked}
 				<SegmentedSwitch
 					items={VIEWS}
 					value={view}
@@ -352,23 +342,27 @@
 				/>
 			{/if}
 		</div>
-		{#if view === "tiers"}
-			{@render tierList()}
+		{#if view === "order"}
+			{@render orderList()}
 			<p class="mt-3 text-xs">
 				The percentage is how often a wonder was built before another wonder of
 				its culture level in the same game. A pair is skipped if neither was
-				built or both were finished on the same turn. {@render tierRule()}
+				built or both were finished on the same turn. "Usually first" means the
+				whole 95% range is above 70%, "Often first" above 50%, "Often later"
+				below 50% and "Usually later" below 30%. "No clear order" means the
+				range includes 50%. A wonder needs at least {WONDER_MIN_GAMES} games with
+				a comparison to be ranked.
 			</p>
 		{:else}
 			{@render chart()}
 			<p class="mt-3 text-xs">
-				{#if hasTiers}
+				{#if hasRanked}
 					Built first is how often a wonder was built before another wonder of
 					its culture level in the same game. A pair is skipped if neither was
 					built or both were finished on the same turn. The thin line is the 95%
-					range. Bars are faded when that range includes 50%.
-					{@render tierRule()}
-					Win rates also need at least {WONDER_MIN_GAMES} games.
+					range. Bars are faded when that range includes 50%. A wonder needs at
+					least {WONDER_MIN_GAMES} games with a comparison to be ranked. Win rates
+					also need at least {WONDER_MIN_GAMES} games.
 				{:else}
 					No wonder here has enough games to rank. Built first and win rates
 					need at least {WONDER_MIN_GAMES} games.

@@ -1,4 +1,4 @@
-// The groups and tiers that WondersStatsPanel draws. Uses relative imports so
+// The culture level groups and build-order labels that WondersStatsPanel draws. Uses relative imports so
 // cloud's unit tests can import it.
 
 import { CULTURE_LEVELS } from "../../generated/wonders";
@@ -22,28 +22,36 @@ export interface WonderGroup {
 	winRate: number | null;
 }
 
-export const WONDER_TIERS = ["S", "A", "B", "C", "D"] as const;
-export type WonderTier = (typeof WONDER_TIERS)[number];
+// How a wonder's build order compares with the others of its level, earliest
+// first. These are words because players read S to D as how strong a wonder is.
+export const BUILD_ORDERS = [
+	"Usually first",
+	"Often first",
+	"No clear order",
+	"Often later",
+	"Usually later",
+] as const;
+export type BuildOrder = (typeof BUILD_ORDERS)[number];
 
-// The tier comes from the 95% range. These samples are too small to separate 51%
-// from 49%, so a wonder whose range includes 50% is in B. Null with too few games
-// to rank.
-export function wonderTier(row: WonderRow): WonderTier | null {
+// The label comes from the 95% range. These samples are too small to separate 51%
+// from 49%, so a wonder whose range includes 50% has no clear order. Null with too
+// few games to rank.
+export function wonderBuildOrder(row: WonderRow): BuildOrder | null {
 	if (
 		row.first_low === null ||
 		row.first_high === null ||
 		row.first_games < WONDER_MIN_GAMES
 	)
 		return null;
-	if (row.first_low > 0.7) return "S";
-	if (row.first_low > 0.5) return "A";
-	if (row.first_high < 0.3) return "D";
-	if (row.first_high < 0.5) return "C";
-	return "B";
+	if (row.first_low > 0.7) return "Usually first";
+	if (row.first_low > 0.5) return "Often first";
+	if (row.first_high < 0.3) return "Usually later";
+	if (row.first_high < 0.5) return "Often later";
+	return "No clear order";
 }
 
 function ranked(row: WonderRow): boolean {
-	return wonderTier(row) !== null;
+	return wonderBuildOrder(row) !== null;
 }
 
 // One group per culture level, in the order the game unlocks them. Ranked wonders

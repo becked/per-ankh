@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	WONDER_MIN_GAMES,
+	wonderBuildOrder,
 	wonderGroups,
-	wonderTier,
 	type WonderRow,
 } from "../../../src/lib/stats/charts/wonders";
 
@@ -27,27 +27,27 @@ function row(over: Partial<WonderRow> = {}): WonderRow {
 	};
 }
 
-describe("wonderTier", () => {
-	const tier = (first_low: number, first_high: number) =>
-		wonderTier(row({ first_low, first_high }));
+describe("wonderBuildOrder", () => {
+	const order = (first_low: number, first_high: number) =>
+		wonderBuildOrder(row({ first_low, first_high }));
 
-	it("reads the tier from the whole range", () => {
-		expect(tier(0.71, 0.9)).toBe("S");
-		expect(tier(0.51, 0.9)).toBe("A");
-		expect(tier(0.1, 0.49)).toBe("C");
-		expect(tier(0.1, 0.29)).toBe("D");
+	it("reads the label from the whole range", () => {
+		expect(order(0.71, 0.9)).toBe("Usually first");
+		expect(order(0.51, 0.9)).toBe("Often first");
+		expect(order(0.1, 0.49)).toBe("Often later");
+		expect(order(0.1, 0.29)).toBe("Usually later");
 	});
 
-	it("keeps a wonder in B while its range touches 50%", () => {
-		expect(tier(0.49, 0.69)).toBe("B");
-		expect(tier(0.5, 0.7)).toBe("B");
-		expect(tier(0.3, 0.5)).toBe("B");
+	it("gives no clear order while the range touches 50%", () => {
+		expect(order(0.49, 0.69)).toBe("No clear order");
+		expect(order(0.5, 0.7)).toBe("No clear order");
+		expect(order(0.3, 0.5)).toBe("No clear order");
 	});
 
-	it("gives no tier to a wonder built often but never compared", () => {
+	it("gives no label to a wonder built often but never compared", () => {
 		// Builds from games with no wonder pool count, and add no comparison.
 		expect(
-			wonderTier(
+			wonderBuildOrder(
 				row({
 					built: 40,
 					first_games: 0,
@@ -59,11 +59,13 @@ describe("wonderTier", () => {
 		).toBeNull();
 	});
 
-	it("gives no tier under the minimum games", () => {
+	it("gives no label under the minimum games", () => {
 		const s = { first_low: 0.8, first_high: 1 };
-		expect(wonderTier(row({ ...s, first_games: WONDER_MIN_GAMES }))).toBe("S");
+		expect(wonderBuildOrder(row({ ...s, first_games: WONDER_MIN_GAMES }))).toBe(
+			"Usually first",
+		);
 		expect(
-			wonderTier(row({ ...s, first_games: WONDER_MIN_GAMES - 1 })),
+			wonderBuildOrder(row({ ...s, first_games: WONDER_MIN_GAMES - 1 })),
 		).toBeNull();
 	});
 });
