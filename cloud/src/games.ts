@@ -36,6 +36,10 @@ import {
 	type PricePoint,
 	pricesByTurn,
 } from "../../src/lib/game-detail/gdp-basket";
+import {
+	FIRST_PROMOTIONS,
+	PROMOTION_EFFECT_UNITS,
+} from "../../src/lib/generated/effect-units";
 import { MAX_COMPRESSED } from "../../src/lib/parser/extract-zip";
 import { compareSemver } from "../../src/lib/utils/semver";
 import { winningSeats, type WinnerRecord } from "../../src/lib/winning-team";
@@ -1329,16 +1333,28 @@ function buildPlayerUnitsProducedStatements(
 	return statements;
 }
 
+// The effects of the promotions a new unit can be dealt.
+const FIRST_PROMOTION_EFFECTS: ReadonlySet<string> = new Set(
+	Object.keys(FIRST_PROMOTIONS).map((p) => PROMOTION_EFFECT_UNITS[p]),
+);
+
 // First promotions, counted into one row per seat, unit type and promotion. A
-// unit counts when it has gained a level and has exactly one promotion, which
-// leaves out most units whose only promotion was a random one from the Holy War
-// law (see migration 0073). `is_acquired` is false for a promotion the unit has
-// been dealt and not taken.
+// unit counts when it has gained a level, has exactly one promotion, and was not
+// given the effect of a first promotion for free (see migration 0073).
+// `is_acquired` is false for a promotion the unit has been dealt and not taken.
+// A blob from before parser 2.25.0 has no `unit_effects`, so its free effects
+// are unknown and it writes no rows.
 function buildPromotionPickStatements(
 	db: QueryableD1,
 	gameId: string,
 	blob: FullGameData,
 ): D1PreparedStatement[] {
+	if (!blob.unit_effects) return [];
+	const hasFreePromotion = new Set(
+		blob.unit_effects
+			.filter((e) => FIRST_PROMOTION_EFFECTS.has(e.effect))
+			.map((e) => e.unit_xml_id),
+	);
 	const promotionsOf = new Map<number, string[]>();
 	for (const p of blob.unit_promotions ?? []) {
 		if (!p.is_acquired) continue;
@@ -1354,7 +1370,7 @@ function buildPromotionPickStatements(
 	for (const u of blob.units ?? []) {
 		const promotions = promotionsOf.get(u.xml_id);
 		if (u.player_xml_id == null || (u.level ?? 1) < 2) continue;
-		if (promotions?.length !== 1) continue;
+		if (promotions?.length !== 1 || hasFreePromotion.has(u.xml_id)) continue;
 		const [promotion] = promotions;
 		const key = `${u.player_xml_id}|${u.unit_type}|${promotion}`;
 		const row = counts.get(key) ?? {

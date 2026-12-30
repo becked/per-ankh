@@ -1,4 +1,4 @@
-// The blob's units and unit_promotions are counted into the table migration 0073
+// The blob's units, unit_promotions and unit_effects are counted into the table migration 0073
 // adds on both the upload and the admin reindex.
 //
 // Rows from one `it` persist into the next (one storage per file), so each
@@ -116,7 +116,35 @@ describe("promotion_picks indexing", () => {
 		expect(await rowsOf(gameId)).toEqual([]);
 	});
 
-	it("accepts a blob without the two arrays", async () => {
+	it("skips units given a first promotion's effect for free", async () => {
+		const owner = await makeUser({ discordUsername: "promo-free" });
+		const gameId = await upload(owner, {
+			unitsOnMap: [
+				{ player: 0, ...eagleEye, effects: ["EFFECTUNIT_FOCUS1"] },
+				// Not the effect of a promotion a new unit can be dealt.
+				{ player: 1, ...eagleEye, effects: ["EFFECTUNIT_FOCUS2"] },
+			],
+		});
+		expect(await rowsOf(gameId)).toEqual([
+			{
+				player_index: 1,
+				unit_type: "UNIT_SLINGER",
+				promotion: "PROMOTION_EAGLE_EYE",
+				units: 1,
+			},
+		]);
+	});
+
+	it("writes no rows when the blob does not record free effects", async () => {
+		const owner = await makeUser({ discordUsername: "promo-old-parser" });
+		const gameId = await upload(owner, {
+			unitsOnMap: [{ player: 0, ...eagleEye }],
+			omitUnitEffects: true,
+		});
+		expect(await rowsOf(gameId)).toEqual([]);
+	});
+
+	it("accepts a blob without the three arrays", async () => {
 		const owner = await makeUser({ discordUsername: "promo-none" });
 		expect(await rowsOf(await upload(owner, {}))).toEqual([]);
 	});

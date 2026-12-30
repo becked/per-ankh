@@ -10,7 +10,7 @@
 		formatPercent,
 		unitName,
 	} from "$lib/utils/formatting";
-	import { PLOT_CELL_CLASS } from "./PercentAxis.svelte";
+	import ChartAxis, { PLOT_CELL_CLASS } from "./ChartAxis.svelte";
 	import RangeWhisker from "./RangeWhisker.svelte";
 	import {
 		formatTimes,
@@ -65,10 +65,10 @@
 	// At most seven labels, so that they fit on a phone.
 	const tickStep = $derived(Math.ceil(axisMax / 6));
 	const ticks = $derived(
-		Array.from(
-			{ length: Math.floor(axisMax / tickStep) + 1 },
-			(_, i) => i * tickStep,
-		),
+		Array.from({ length: Math.floor(axisMax / tickStep) + 1 }, (_, i) => ({
+			at: (i * tickStep) / axisMax,
+			label: `${i * tickStep}×`,
+		})),
 	);
 	const at = (times: number) => `${(times / axisMax) * 100}%`;
 </script>
@@ -135,21 +135,6 @@
 	</div>
 {/snippet}
 
-{#snippet axis()}
-	<div class="{ROW_CLASS} text-xs" aria-hidden="true">
-		<span class="hidden md:block"></span>
-		<div class={PLOT_CELL_CLASS}>
-			<div class="{PLOT_CLASS} h-5">
-				{#each ticks as tick (tick)}
-					<span class="absolute -translate-x-1/2" style="left: {at(tick)};"
-						>{tick}×</span
-					>
-				{/each}
-			</div>
-		</div>
-	</div>
-{/snippet}
-
 {#snippet bar(row: PromotionPickRow)}
 	<div class="{PLOT_CLASS} h-7">
 		<span
@@ -193,7 +178,7 @@
 			<span role="columnheader" class="text-right">Units</span>
 			<span role="columnheader" class="text-right">Share</span>
 		</div>
-		{@render axis()}
+		<ChartAxis rowClass={ROW_CLASS} plotClass={PLOT_CLASS} {ticks} />
 
 		{#each PICK_GROUPS as { label } (label)}
 			{@const listed = unit.rows.filter((r) => r.group === label)}
@@ -226,12 +211,18 @@
 				{/each}
 			{/if}
 		{/each}
-		<div class="mt-2">{@render axis()}</div>
+		<div class="mt-2">
+			<ChartAxis rowClass={ROW_CLASS} plotClass={PLOT_CLASS} {ticks} />
+		</div>
 	</div>
 {/snippet}
 
 {#if units.length === 0}
-	<p class="p-8 text-center italic text-brown">Not enough promotion data.</p>
+	<p class="p-8 text-center italic text-brown">
+		Not enough promotion data. A unit type is listed once {PROMOTION_PICK_MIN_UNITS}
+		of its units have been counted. Units from Assyrian cities are not counted, because
+		they start with Focus I.
+	</p>
 {:else}
 	<section
 		class="mb-6 rounded-lg bg-surface-raised p-3 text-sm text-tan md:p-5"
@@ -283,7 +274,10 @@
 			have gained a level, because that is what lets the player pick a promotion.
 			It must also have exactly one promotion, because the save doesn't say which
 			came first. A few of these got their promotion at random from the Holy War law.
-			An upgraded unit counts as the type it became. A unit type needs at least {PROMOTION_PICK_MIN_UNITS}
+			Units that got one of these promotions free when they were trained are not counted,
+			because they can't pick it. Assyrian cities give every unit Focus I, so their
+			units are not counted. An upgraded unit counts as the type it became. A unit
+			type needs at least {PROMOTION_PICK_MIN_UNITS}
 			units to be listed.
 		</p>
 	</section>

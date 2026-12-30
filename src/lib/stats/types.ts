@@ -314,9 +314,10 @@ export interface ChartBundleCore {
 	}>;
 
 	// Per unit type: `units` is how many units on the map at the end of the game
-	// had gained a level and had exactly one promotion. Each promotion's `units`
-	// is how many of those took it, and `low` and `high` are the 95% range of its
-	// share. A promotion no unit took is not listed.
+	// had gained a level, had exactly one promotion and were given no first
+	// promotion for free. Each promotion's `units` is how many of those took it,
+	// and `low` and `high` are the 95% range of its share. A promotion no unit
+	// took is not listed.
 	promotionPicks: Array<{
 		unit_type: string;
 		units: number;
