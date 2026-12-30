@@ -108,7 +108,7 @@ describe("wonder stats — eligibility", () => {
 	});
 
 	it("leaves out a wonder whose DLC the game doesn't have", async () => {
-		// Older saves don't list a missing DLC's wonders as disabled. Nothing is
+		// Many saves don't list a missing DLC's wonders as disabled. Nothing is
 		// disabled here.
 		const game = {
 			winnerIndex: 0,

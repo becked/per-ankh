@@ -633,7 +633,7 @@ const GameDetailsSchema = v.object({
 	game_options: v.optional(v.nullable(v.record(v.string(), v.literal(true)))),
 	// Improvement zTypes disabled for this game (2.12.0+). Absent or null means
 	// "unknown" — an older blob, or a save carrying no <ImprovementDisabled>
-	// block — not "everything was enabled". An empty array is that other claim.
+	// block. An empty array means the save disabled nothing.
 	disabled_improvements: v.optional(
 		v.nullable(
 			v.pipe(v.array(v.string()), v.maxLength(MAX_DISABLED_IMPROVEMENTS)),
@@ -699,7 +699,7 @@ const MatchMetadataSchema = v.object({
 	game_options: v.optional(v.nullable(v.record(v.string(), v.literal(true)))),
 	// Improvement zTypes disabled for this game (2.12.0+). Absent or null means
 	// "unknown" — an older blob, or a save carrying no <ImprovementDisabled>
-	// block — not "everything was enabled". An empty array is that other claim.
+	// block. An empty array means the save disabled nothing.
 	disabled_improvements: v.optional(
 		v.nullable(
 			v.pipe(v.array(v.string()), v.maxLength(MAX_DISABLED_IMPROVEMENTS)),

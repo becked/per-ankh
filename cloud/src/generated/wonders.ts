@@ -64,9 +64,9 @@ const WONDER_DLC: Readonly<Record<string, string>> = {
 };
 
 // The wonders a game has: every wonder except the ones its save disabled and
-// the ones whose DLC it doesn't have. Saves from before about game version
-// 1.0.84044 don't list the second kind as disabled. `enabledDlc` is the
-// blob's "DLC_A+DLC_B" string, null for none.
+// the ones whose DLC it doesn't have. Many saves don't list the second kind
+// as disabled. `enabledDlc` is the blob's "DLC_A+DLC_B" string, null for
+// none.
 export function enabledWonders(
 	disabled: readonly string[],
 	enabledDlc: string | null,

@@ -8,8 +8,11 @@
 // tile, such as a coast or a hill, which this table leaves out.
 //
 // Twelve of the 28 also carry <GameContentRequired>, content that a DLC turns
-// on. Saves from before about game version 1.0.84044 don't list a missing DLC's
-// wonders in <ImprovementDisabled>, so that list alone reads them as available.
+// on. When the game sets up a map, Game.finishMapPlacement (Game.cs:12459)
+// disables every wonder that fails Game.checkGameContent (Game.cs:2988). Many
+// saves still don't list a missing DLC's wonders in <ImprovementDisabled>, and
+// the save's game version doesn't say which ones, so that list alone reads
+// those wonders as available.
 //
 // SOURCES (local-only, via the Reference/ resolver — set OLD_WORLD_REFERENCE_DIR
 // to an OW install or an XML checkout such as the owtournamentatlas repo):
@@ -169,9 +172,9 @@ async function main(): Promise<void> {
 		`const WONDER_DLC: Readonly<Record<string, string>> = {\n` +
 		`${body(wonderDlc)}\n};\n\n` +
 		`// The wonders a game has: every wonder except the ones its save disabled and\n` +
-		`// the ones whose DLC it doesn't have. Saves from before about game version\n` +
-		`// 1.0.84044 don't list the second kind as disabled. \`enabledDlc\` is the\n` +
-		`// blob's "DLC_A+DLC_B" string, null for none.\n` +
+		`// the ones whose DLC it doesn't have. Many saves don't list the second kind\n` +
+		`// as disabled. \`enabledDlc\` is the blob's "DLC_A+DLC_B" string, null for\n` +
+		`// none.\n` +
 		`export function enabledWonders(\n` +
 		`\tdisabled: readonly string[],\n` +
 		`\tenabledDlc: string | null,\n` +
