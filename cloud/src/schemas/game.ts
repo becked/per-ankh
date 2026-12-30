@@ -24,6 +24,9 @@ export const MAX_TECHS = 5_000;
 // local duel uploads the average was 156 and the most was 378.
 export const MAX_TECH_CARDS = 20_000;
 export const MAX_UNITS = 5_000;
+// Promotions the units on the map have or have been dealt. In 832 local public
+// games the average was 163 and the most was 1,263.
+export const MAX_UNIT_PROMOTIONS = 50_000;
 export const MAX_CITIES = 200;
 export const MAX_IMPROVEMENTS = 50_000;
 export const MAX_LAWS = 1_000;
@@ -780,6 +783,33 @@ export const FullGameDataSchema = v.looseObject({
 		),
 	),
 	units_produced: v.pipe(v.array(v.unknown()), v.maxLength(MAX_UNITS)),
+	// The elements of these two are checked too, because the indexer counts
+	// promotion_picks rows from them.
+	units: v.optional(
+		v.pipe(
+			v.array(
+				v.looseObject({
+					xml_id: v.number(),
+					unit_type: v.string(),
+					player_xml_id: v.nullish(v.number()),
+					level: v.nullish(v.number()),
+				}),
+			),
+			v.maxLength(MAX_UNITS),
+		),
+	),
+	unit_promotions: v.optional(
+		v.pipe(
+			v.array(
+				v.looseObject({
+					unit_xml_id: v.number(),
+					promotion: v.string(),
+					is_acquired: v.boolean(),
+				}),
+			),
+			v.maxLength(MAX_UNIT_PROMOTIONS),
+		),
+	),
 	city_statistics: v.unknown(),
 	improvement_data: v.unknown(),
 	map_tiles: v.pipe(v.array(v.unknown()), v.maxLength(MAX_MAP_TILES)),
@@ -811,7 +841,7 @@ export const FullGameDataSchema = v.looseObject({
 		v.pipe(v.array(v.unknown()), v.maxLength(MAX_MERCENARY_EVENTS)),
 	),
 
-	// The remaining new entity arrays (characters, families, units, etc.)
+	// The remaining new entity arrays (characters, families, etc.)
 	// are accepted via looseObject without per-field bounds. They're only
 	// rendered, not searched/aggregated server-side.
 });

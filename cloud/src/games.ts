@@ -268,6 +268,10 @@ const LEADER_REIGN_ROWS_PER_INSERT = Math.floor(
 ); // 19
 const TECH_DRAW_COLS = 5; // game_id, player_index, tech, drawn, taken
 const TECH_DRAW_ROWS_PER_INSERT = Math.floor(D1_MAX_PARAMS / TECH_DRAW_COLS); // 19
+const PROMOTION_PICK_COLS = 5; // game_id, player_index, unit_type, promotion, units
+const PROMOTION_PICK_ROWS_PER_INSERT = Math.floor(
+	D1_MAX_PARAMS / PROMOTION_PICK_COLS,
+); // 19
 const MERCENARY_EVENT_COLS = 8; // game_id, player_index, event, slot, turn, taken, unit_type, units
 const MERCENARY_EVENT_ROWS_PER_INSERT = Math.floor(
 	D1_MAX_PARAMS / MERCENARY_EVENT_COLS,
@@ -1318,6 +1322,69 @@ function buildPlayerUnitsProducedStatements(
 		const bindings: unknown[] = [];
 		for (const u of chunk) {
 			bindings.push(gameId, u.player_id, u.unit_type, u.count);
+		}
+		statements.push(db.prepare(sql).bind(...bindings));
+	}
+
+	return statements;
+}
+
+// First promotions, counted into one row per seat, unit type and promotion. A
+// unit counts when it has gained a level and has exactly one promotion, which
+// leaves out most units whose only promotion came from the city that trained
+// them (see migration 0073). `is_acquired` is false for a promotion the unit has
+// been dealt and not taken.
+function buildPromotionPickStatements(
+	db: QueryableD1,
+	gameId: string,
+	blob: FullGameData,
+): D1PreparedStatement[] {
+	const promotionsOf = new Map<number, string[]>();
+	for (const p of blob.unit_promotions ?? []) {
+		if (!p.is_acquired) continue;
+		const held = promotionsOf.get(p.unit_xml_id);
+		if (held) held.push(p.promotion);
+		else promotionsOf.set(p.unit_xml_id, [p.promotion]);
+	}
+
+	const counts = new Map<
+		string,
+		{ player: number; unit: string; promotion: string; units: number }
+	>();
+	for (const u of blob.units ?? []) {
+		const promotions = promotionsOf.get(u.xml_id);
+		if (u.player_xml_id == null || (u.level ?? 1) < 2) continue;
+		if (promotions?.length !== 1) continue;
+		const [promotion] = promotions;
+		const key = `${u.player_xml_id}|${u.unit_type}|${promotion}`;
+		const row = counts.get(key) ?? {
+			player: u.player_xml_id,
+			unit: u.unit_type,
+			promotion,
+			units: 0,
+		};
+		row.units += 1;
+		counts.set(key, row);
+	}
+	if (counts.size === 0) return [];
+
+	const columns = [
+		"game_id",
+		"player_index",
+		"unit_type",
+		"promotion",
+		"units",
+	];
+	const statements: D1PreparedStatement[] = [];
+
+	for (const chunk of chunked(
+		[...counts.values()],
+		PROMOTION_PICK_ROWS_PER_INSERT,
+	)) {
+		const sql = buildMultiRowInsert("promotion_picks", columns, chunk.length);
+		const bindings: unknown[] = [];
+		for (const r of chunk) {
+			bindings.push(gameId, r.player, r.unit, r.promotion, r.units);
 		}
 		statements.push(db.prepare(sql).bind(...bindings));
 	}
@@ -2644,6 +2711,11 @@ export async function handleGameUpload(
 		...buildWonderEventStatements(env.SHARE_DB, gameId, blob),
 		...buildWonderPoolStatements(env.SHARE_DB, gameId, blob),
 	];
+	const promotionPickStmts = buildPromotionPickStatements(
+		env.SHARE_DB,
+		gameId,
+		blob,
+	);
 	const unitStmts = buildPlayerUnitsProducedStatements(
 		env.SHARE_DB,
 		gameId,
@@ -2671,6 +2743,7 @@ export async function handleGameUpload(
 		...lawStmts,
 		...wonderStmts,
 		...unitStmts,
+		...promotionPickStmts,
 		...achievementStmts,
 		...mercenaryStmts,
 	];
@@ -4778,6 +4851,9 @@ export async function handleAdminReindex(
 		env.SHARE_DB.prepare(
 			"DELETE FROM player_units_produced WHERE game_id = ?",
 		).bind(gameId),
+		env.SHARE_DB.prepare("DELETE FROM promotion_picks WHERE game_id = ?").bind(
+			gameId,
+		),
 		env.SHARE_DB.prepare(
 			"DELETE FROM player_achievements WHERE game_id = ?",
 		).bind(gameId),
@@ -4798,6 +4874,7 @@ export async function handleAdminReindex(
 		...buildWonderEventStatements(env.SHARE_DB, gameId, blob),
 		...buildWonderPoolStatements(env.SHARE_DB, gameId, blob),
 		...buildPlayerUnitsProducedStatements(env.SHARE_DB, gameId, blob),
+		...buildPromotionPickStatements(env.SHARE_DB, gameId, blob),
 		...buildPlayerAchievementStatements(env.SHARE_DB, gameId, blob),
 		...buildMercenaryEventStatements(env.SHARE_DB, gameId, blob),
 	];
