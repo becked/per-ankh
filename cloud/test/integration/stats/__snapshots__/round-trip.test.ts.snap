@@ -471,7 +471,7 @@ exports[`chart bundle round-trip > builds the all-humans bundle from the same co
           "units": 1,
         },
       ],
-      "unit_class": "ranged",
+      "unit_class": "Ranged",
     },
   ],
   "startingArchetypeWinRate": [
@@ -4857,7 +4857,7 @@ exports[`chart bundle round-trip > builds the user bundle from the fixture corpu
           "units": 1,
         },
       ],
-      "unit_class": "ranged",
+      "unit_class": "Ranged",
     },
   ],
   "save_dates": [

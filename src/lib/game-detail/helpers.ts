@@ -45,6 +45,7 @@ import {
 	stripTechBonus,
 	techName,
 } from "$lib/utils/game-names";
+import { MILITARY_CYCLE_CLASS, type UnitClass } from "./unit-class";
 import { PROJECT_ICON } from "$lib/generated/project-icons";
 import { PROJECT_NAMES } from "$lib/generated/project-names";
 import {
@@ -707,23 +708,10 @@ export function ratingChipsRowHtml(c: CharacterInfo): string {
 
 // ─── Unit Classification ────────────────────────────────────────────
 //
-// Chart labels follow the game's own military UnitCycle names: Infantry,
-// Ranged, Mounted, Siege, Water (see MILITARY_CYCLE_CLASS below). classifyUnit
-// resolves each unit from its baked <UnitCycle>; the keyword heuristic is only
-// a fallback for units absent from Reference (unreleased DLC / mods).
-
-export type UnitClass = "Infantry" | "Ranged" | "Mounted" | "Siege" | "Water";
-
-// The game's five military unit cycles (unit.xml <UnitCycle>) → our chart
-// labels. Civilian cycles (worker, settler, scout, caravan, disciple) are
-// deliberately absent, so they resolve to null and drop out of the breakdown.
-const MILITARY_CYCLE_CLASS: Record<string, UnitClass> = {
-	UNITCYCLE_MILITARY_INFANTRY: "Infantry",
-	UNITCYCLE_MILITARY_RANGED: "Ranged",
-	UNITCYCLE_MILITARY_MOUNTED: "Mounted",
-	UNITCYCLE_MILITARY_SIEGE: "Siege",
-	UNITCYCLE_MILITARY_WATER: "Water",
-};
+// Chart labels follow the game's own military UnitCycle names (see
+// MILITARY_CYCLE_CLASS in unit-class.ts). classifyUnit resolves each unit from
+// its baked <UnitCycle>; the keyword heuristic is only a fallback for units
+// absent from Reference (unreleased DLC / mods).
 
 const RANGED_KEYWORDS = [
 	"ARCHER",

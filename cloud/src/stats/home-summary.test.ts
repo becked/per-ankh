@@ -196,7 +196,7 @@ function bundle(over: Partial<ChartBundleCore> = {}): ChartBundleCore {
 		],
 		promotionPicks: [
 			{
-				unit_class: "ranged",
+				unit_class: "Ranged",
 				promotions: [
 					{ promotion: "PROMOTION_EAGLE_EYE", units: 40, seats: 20 },
 				],

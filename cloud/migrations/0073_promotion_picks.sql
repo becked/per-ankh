@@ -10,8 +10,13 @@
 -- Combat I. A unit counts only for the last one it took in such a series, because
 -- otherwise a unit with Combat III would count three times and Combat I would
 -- look more popular than it is. A unit with promotions from several series
--- counts once for each. The save does not say which promotions were free, so
--- the few that a city or an event gave are counted too.
+-- counts once for each.
+--
+-- A random promotion, which the Holy War law gives new units, is counted too,
+-- because the save does not say which promotions the player chose. The effects a
+-- city gives its units for free are not promotions in the save and are not
+-- counted. For example, units from Assyrian cities start with the effect of
+-- Focus I and can't pick it, so Focus I is counted less often than units have it.
 --
 -- Rows for every seat, AI included, like tech_draws. There is no index on
 -- `promotion`, because the stats read whole games.

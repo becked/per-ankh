@@ -538,7 +538,7 @@ describe("promotion picks", () => {
 	it("counts only the focal seats' units", async () => {
 		const ranged = async (focal: "uploader" | "humans") =>
 			(await bundleFor(focal)).promotionPicks.find(
-				(c) => c.unit_class === "ranged",
+				(c) => c.unit_class === "Ranged",
 			)?.promotions;
 		expect(await ranged("uploader")).toEqual([
 			{ promotion: "PROMOTION_EAGLE_EYE", units: 1, seats: 1 },

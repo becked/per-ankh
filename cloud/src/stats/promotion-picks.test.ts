@@ -31,14 +31,14 @@ describe("buildPromotionPicks", () => {
 			]),
 		).toEqual([
 			{
-				unit_class: "ranged",
+				unit_class: "Ranged",
 				promotions: [
 					{ promotion: "PROMOTION_EAGLE_EYE", units: 6, seats: 2 },
 					{ promotion: "PROMOTION_HIGHLANDER", units: 1, seats: 1 },
 				],
 			},
 			{
-				unit_class: "ships",
+				unit_class: "Water",
 				promotions: [{ promotion: "PROMOTION_GRAPPLER", units: 1, seats: 1 }],
 			},
 		]);
@@ -77,7 +77,7 @@ describe("promotionPickClasses", () => {
 		const { classes, missing } = promotionPickClasses({
 			promotionPicks: [
 				{
-					unit_class: "ranged",
+					unit_class: "Ranged",
 					promotions: [
 						held("HIGHLANDER", 10),
 						held("SWIFT", 50, enough - 1),
@@ -86,7 +86,7 @@ describe("promotionPickClasses", () => {
 					],
 				},
 				{
-					unit_class: "infantry",
+					unit_class: "Infantry",
 					promotions: [
 						held("WARDEN", 9),
 						held("HIGHLANDER", 9),
@@ -95,7 +95,7 @@ describe("promotionPickClasses", () => {
 				},
 			],
 		});
-		expect(classes.map((c) => c.label)).toEqual(["Infantry", "Ranged"]);
+		expect(classes.map((c) => c.unit_class)).toEqual(["Infantry", "Ranged"]);
 		expect(classes[0].rows.map((r) => promotionName(r.promotion))).toEqual([
 			"Highlander",
 			"Steadfast",
@@ -104,14 +104,14 @@ describe("promotionPickClasses", () => {
 		expect(classes[1].rows.map((r) => r.units)).toEqual([20, 12, 10]);
 		expect(classes[1].rows[0].average).toBe(20 / enough);
 		expect(classes[1].below).toEqual(["PROMOTION_SWIFT"]);
-		expect(missing).toEqual(["Mounted", "Siege", "Ships"]);
+		expect(missing).toEqual(["Mounted", "Siege", "Water"]);
 	});
 
 	it("leaves out a class with fewer than three promotions to list", () => {
 		const { classes, missing } = promotionPickClasses({
 			promotionPicks: [
 				{
-					unit_class: "siege",
+					unit_class: "Siege",
 					promotions: [
 						held("FOCUS1", 30),
 						held("COMBAT1", 20),

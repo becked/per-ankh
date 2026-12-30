@@ -35,6 +35,7 @@ export interface YieldCohort {
 	>;
 }
 
+import type { UnitClass } from "../../../src/lib/game-detail/unit-class";
 import type { FamilyKeeps } from "./family-keeps";
 
 // One turn band of the leader-archetype distribution. Every magnitude is a
@@ -435,7 +436,7 @@ export interface ChartBundleCore {
 	// Only units on the map at the end of the game are counted. A promotion no unit
 	// had is not listed. A game both players uploaded counts once.
 	promotionPicks: Array<{
-		unit_class: "infantry" | "ranged" | "mounted" | "siege" | "ships";
+		unit_class: UnitClass;
 		promotions: Array<{
 			promotion: string;
 			units: number;

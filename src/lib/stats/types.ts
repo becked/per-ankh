@@ -1,6 +1,8 @@
 // Mirrors cloud/src/stats/types.ts. The Worker is the canonical source —
 // when the bundle shape changes there, mirror the change here.
 
+import type { UnitClass } from "../game-detail/unit-class";
+
 export type Nullable<T> = T | null;
 
 // Per-turn distribution band for one yield series; arrays aligned to
@@ -318,7 +320,7 @@ export interface ChartBundleCore {
 	// unit counts only for the last promotion it took in a series like Combat I, II
 	// and III. A promotion no unit had is not listed.
 	promotionPicks: Array<{
-		unit_class: "infantry" | "ranged" | "mounted" | "siege" | "ships";
+		unit_class: UnitClass;
 		promotions: Array<{
 			promotion: string;
 			units: number;

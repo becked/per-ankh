@@ -1,5 +1,9 @@
 // How often the focal players' units of each class have each promotion.
 
+import {
+	MILITARY_CYCLE_CLASS,
+	type UnitClass,
+} from "../../../src/lib/game-detail/unit-class";
 import { UNIT_STATS } from "../generated/unit-stats";
 import type { ChartBundleCore } from "./types";
 import { dedupeSeatRows } from "./pick-rates";
@@ -14,22 +18,6 @@ export interface PromotionPickRow {
 	total_turns: number;
 }
 
-type UnitClass = ChartBundleCore["promotionPicks"][number]["unit_class"];
-
-// The game's <UnitCycle> groups for military units. Civilians, scouts and
-// disciples are in other groups and are not counted.
-const UNIT_CLASS_OF_CYCLE: Readonly<Record<string, UnitClass>> = {
-	UNITCYCLE_MILITARY_INFANTRY: "infantry",
-	UNITCYCLE_MILITARY_RANGED: "ranged",
-	UNITCYCLE_MILITARY_MOUNTED: "mounted",
-	UNITCYCLE_MILITARY_SIEGE: "siege",
-	UNITCYCLE_MILITARY_WATER: "ships",
-};
-
-function unitClass(unitType: string): UnitClass | undefined {
-	return UNIT_CLASS_OF_CYCLE[UNIT_STATS[unitType]?.cycle ?? ""];
-}
-
 // When both players of a game uploaded it, the longer upload's rows are used. A
 // seat with no promoted unit in the longer upload falls back to the shorter one.
 // `rows` are the focal seats' promotions.
@@ -41,7 +29,7 @@ export function buildPromotionPicks(
 		Map<string, { units: number; seats: Set<string> }>
 	>();
 	for (const r of dedupeSeatRows(rows)) {
-		const cls = unitClass(r.unit_type);
+		const cls = MILITARY_CYCLE_CLASS[UNIT_STATS[r.unit_type]?.cycle ?? ""];
 		if (!cls) continue;
 		const promotions = classes.get(cls) ?? new Map();
 		classes.set(cls, promotions);

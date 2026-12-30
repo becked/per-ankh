@@ -2,6 +2,7 @@
 	// Units category: how often each class of unit has each promotion, one table
 	// per class.
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
+	import ChevronMark from "$lib/ui/ChevronMark.svelte";
 	import { formatInteger } from "$lib/utils/formatting";
 	import {
 		PROMOTION_PICK_MIN_GAMES,
@@ -15,6 +16,11 @@
 	let { bundle }: { bundle: ChartBundleCore } = $props();
 
 	const picks = $derived(promotionPickClasses(bundle));
+	const missing = $derived(
+		new Intl.ListFormat("en", { type: "disjunction" }).format(
+			picks.missing.map((c) => c.toLowerCase()),
+		),
+	);
 
 	// How many promotions each class lists until the user asks for the rest.
 	const SHORT_LIST = 8;
@@ -24,14 +30,18 @@
 	);
 
 	const ROW_CLASS =
-		"grid grid-cols-[8.5rem_minmax(0,1fr)_2.75rem_3.25rem] items-center gap-x-2 md:grid-cols-[9.5rem_minmax(0,1fr)_3rem_3.5rem]";
+		"grid grid-cols-[7.25rem_minmax(0,1fr)_2.5rem_3rem] items-center gap-x-1.5 md:gap-x-2 md:grid-cols-[9.5rem_minmax(0,1fr)_3rem_3.5rem]";
 </script>
 
 {#snippet classTable(c: PromotionPickClass)}
 	{@const most = c.rows[0].units}
 	<div>
-		<h3 class="mb-1 font-bold text-bright">{c.label}</h3>
-		<div role="table" aria-label="{c.label} promotions" class="tabular-nums">
+		<h3 class="mb-1 font-bold text-bright">{c.unit_class}</h3>
+		<div
+			role="table"
+			aria-label="{c.unit_class} promotions"
+			class="tabular-nums"
+		>
 			<div role="row" class="{ROW_CLASS} pb-1 text-xs">
 				<span role="columnheader"><span class="sr-only">Promotion</span></span>
 				<span role="columnheader">Units</span>
@@ -41,7 +51,10 @@
 			{#each showAll ? c.rows : c.rows.slice(0, SHORT_LIST) as row (row.promotion)}
 				{@const effect = promotionEffect(row.promotion)}
 				<div role="row" class="{ROW_CLASS} border-t border-input py-0.5">
-					<div role="rowheader" class="flex min-w-0 items-center gap-2">
+					<div
+						role="rowheader"
+						class="flex min-w-0 items-center gap-1 md:gap-2"
+					>
 						<span class="flex h-6 w-6 flex-none items-center">
 							{#if effect}
 								<SpriteIcon category="effect-units" value={effect.icon} />
@@ -83,17 +96,19 @@
 		{#if canExpand}
 			<button
 				type="button"
-				class="text-xs text-orange hover:underline"
+				class="flex items-center gap-1 text-xs text-orange hover:underline"
 				aria-expanded={showAll}
 				onclick={() => (showAll = !showAll)}
-				>{showAll ? "Show fewer" : "Show all promotions"}</button
+				><ChevronMark open={showAll} class="h-3 w-3 shrink-0" />{showAll
+					? "Show fewer"
+					: "Show all promotions"}</button
 			>
 		{/if}
 	</div>
 	{#if picks.classes.length === 0}
 		<p class="p-8 text-center italic text-brown">
-			Not enough promotion data. A promotion is listed once it has been taken in {PROMOTION_PICK_MIN_GAMES}
-			games.
+			Not enough promotion data. A class of unit is listed once enough of its
+			promotions have been taken in {PROMOTION_PICK_MIN_GAMES} games.
 		</p>
 	{:else}
 		<div class="grid gap-x-10 gap-y-6 lg:grid-cols-2">
@@ -103,7 +118,7 @@
 		</div>
 		<p class="mt-4 text-xs">
 			{#if picks.missing.length > 0}
-				There is not enough data for {picks.missing.join(" or ").toLowerCase()}.
+				There is not enough data for {missing} units.
 			{/if}
 			Units is how many units had the promotion. Games is how many games a player
 			had such a unit in, and a game counts twice when both players did. Average is
@@ -111,7 +126,8 @@
 			the end of the game are counted, because the save doesn't list the promotions
 			of units that died. A unit with Combat I, II and III counts only for Combat
 			III, and other promotions that build on each other work the same way. Combat,
-			Strike, Guard and Focus are offered more often than the others.
+			Strike, Guard and Focus are offered more often than the others. Effects a city
+			gives its units for free, such as Focus I in Assyria, are not counted.
 		</p>
 	{/if}
 </section>
