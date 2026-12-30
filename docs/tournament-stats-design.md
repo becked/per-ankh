@@ -234,7 +234,7 @@ Wiring: the tournament views are a tab group, `TournamentViewTabs` (`src/lib/tou
 
 - Plane A remainder: H2H matrix, standings-over-rounds, per-map win rate / usage, pick-order advantage, bye distribution, forfeit rate, championship upsets, match length by map, schedule view, signup funnel, participation/survival.
 - The tournament-native summary tiles (§6's settled replacement for the user Overview tiles).
-- Plane B1 remainder: the laws and tech panels, nation average points, and expansion-speed win rate. The bundle already carries their fields, so they are frontend-only work.
+- Plane B1 remainder: the laws panel, nation average points, and expansion-speed win rate. The bundle already carries their fields, so they are frontend-only work.
 - Plane B2 beyond the nation-picks chart (participant dimension + the §5 UI generalization), Plane C (match deep-dive), Plane D (batched parser bump).
 - The Plane A cache (uncached v1; the `tournament_id`+`updated_at` key variant exists to add if it measures slow).
 - The full `ChartSpec`/`StatsView` parameterization (see item 10).

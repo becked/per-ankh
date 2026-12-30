@@ -1,18 +1,10 @@
 <script lang="ts">
-	// Tournament stats page. Its tabs are Matches (the sortable match list,
-	// each row linking to its uploaded game), Players (standings + nation
-	// picks), Nations (nation win rate), Leaders (starting archetype and
-	// traits), Wonders (build order, timing and builder win rate), Families (capital
-	// family + per-nation picks), Families fielded (keep rate against the
-	// pool's chance level), Tech (how often each tech card is taken, first tech
-	// and tech timing), Yields (per-turn curves), Game length (turn-count
-	// distribution), Turn order (win rate by who moves first), Records (the
-	// biggest numbers on each yield) and Casters (caster leaderboard + casts by
-	// week). They span both stats subsystems: Plane A tournament-native
-	// (standings + casters) and Plane B1 (the ChartBundle pointed at the
-	// tournament's games). Renders the charts directly (no chart registry)
-	// through the shared ChartContainer, reusing the chart theme/grid; the tab
-	// bar mirrors the user-stats chip tabs.
+	// Tournament stats page. The tabs are listed in TABS below, and each tab's
+	// content has its own comment. They span both stats subsystems: Plane A
+	// tournament-native (standings + casters) and Plane B1 (the ChartBundle
+	// pointed at the tournament's games). Renders the charts directly (no chart
+	// registry) through the shared ChartContainer, reusing the chart theme/grid;
+	// the tab bar mirrors the user-stats chip tabs.
 	import { Tabs } from "bits-ui";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
