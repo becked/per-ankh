@@ -356,15 +356,17 @@
 			{@render tierList()}
 			<p class="mt-3 text-xs">
 				The percentage is how often a wonder was built before another wonder of
-				its culture level, counted over every pair in every game. {@render tierRule()}
+				its culture level in the same game. A pair is skipped if neither was
+				built or both were finished on the same turn. {@render tierRule()}
 			</p>
 		{:else}
 			{@render chart()}
 			<p class="mt-3 text-xs">
 				{#if hasTiers}
 					Built first is how often a wonder was built before another wonder of
-					its culture level, counted over every pair in every game. The thin
-					line is the 95% range. Bars are faded when that range includes 50%.
+					its culture level in the same game. A pair is skipped if neither was
+					built or both were finished on the same turn. The thin line is the 95%
+					range. Bars are faded when that range includes 50%.
 					{@render tierRule()}
 					Win rates also need at least {WONDER_MIN_GAMES} games.
 				{:else}

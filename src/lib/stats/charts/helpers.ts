@@ -66,10 +66,6 @@ export function fmtLaw(value: string): string {
 export const WIN_COLOR = YIELD_COLORS.YIELD_GROWTH;
 export const LOSS_COLOR = MILITARY_POWER_COLOR;
 
-// The app's body-text tan (--color-tan, what `text-tan` renders), spelled as a
-// literal because ECharts options can't read a CSS variable.
-export const TEXT_TAN = "#D2B48C";
-
 // Sentinel selector value for the cross-nation aggregate ("All nations")
 // option shared by the nation-selector panels, such as Families. Not a real
 // NATION_* enum, so it never collides with one.
