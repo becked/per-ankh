@@ -56,8 +56,7 @@ export const CHART_SPECS: ChartSpec[] = [
 		// charts read three different sources and go empty independently.
 		hasData: (b) => b.startingArchetypeWinRate.length > 0,
 	},
-	// Wonders — category anchor only; rendered by WondersStatsPanel, not the
-	// generic spec loop.
+	// Wonders — category anchor only; rendered by WondersStatsPanel
 	{
 		id: "wonders",
 		category: "wonders",

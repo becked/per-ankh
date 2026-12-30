@@ -1,5 +1,5 @@
-// Wonders tab: the rows and tiers WondersStatsPanel draws. Relative imports
-// only, so cloud's unit tests can import it.
+// The groups and tiers that WondersStatsPanel draws. Uses relative imports so
+// cloud's unit tests can import it.
 
 import { CULTURE_LEVELS } from "../../generated/wonders";
 import { improvementDisplayName } from "../../utils/game-names";
@@ -7,27 +7,27 @@ import type { ChartBundleCore } from "../types";
 
 export type WonderRow = ChartBundleCore["wonderStats"][number];
 
-// Fewest games a percentage is drawn from. Under it a win rate prints as a count
-// and the wonder isn't ranked, because 2 wins from 2 builds would otherwise
-// read as the best wonder on the page.
+// The fewest games a percentage can come from. With fewer, the win rate is shown
+// as a count and the wonder isn't ranked. Otherwise 2 wins from 2 builds would
+// show as 100%.
 export const WONDER_MIN_GAMES = 20;
 
 export interface WonderGroup {
-	// Null for a wonder the baked prereq table doesn't carry — a mod, or new
-	// content since the last bake.
+	// Null for a wonder missing from the baked prereq table, such as one from a
+	// mod.
 	level: string | null;
 	rows: WonderRow[];
-	// The win rate over every build at this level, the rate each of its
-	// wonders is read against. Null under WONDER_MIN_GAMES builds.
+	// The win rate over every build at this level. Null with fewer than
+	// WONDER_MIN_GAMES builds.
 	winRate: number | null;
 }
 
 export const WONDER_TIERS = ["S", "A", "B", "C", "D"] as const;
 export type WonderTier = (typeof WONDER_TIERS)[number];
 
-// The tier of a wonder's build order, from its whole 95% range rather than its
-// rate: 51% and 49% are a tie on any sample this size, so a wonder leaves B only
-// when its range clears 50%. Null with too few games to rank.
+// The tier comes from the 95% range. These samples are too small to separate 51%
+// from 49%, so a wonder whose range includes 50% is in B. Null with too few games
+// to rank.
 export function wonderTier(row: WonderRow): WonderTier | null {
 	if (
 		row.first_low === null ||
@@ -46,9 +46,9 @@ function ranked(row: WonderRow): boolean {
 	return wonderTier(row) !== null;
 }
 
-// One group per culture level, in the order the game unlocks them. Within one,
-// the wonder built first most often leads, and those with too few games to rank
-// follow by how often they're built.
+// One group per culture level, in the order the game unlocks them. Ranked wonders
+// are sorted by build-order rate. Wonders with too few games to rank come after
+// them, sorted by number of builds.
 export function wonderGroups(rows: WonderRow[]): WonderGroup[] {
 	return [...CULTURE_LEVELS, null]
 		.map((level) => {

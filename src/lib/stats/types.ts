@@ -203,12 +203,12 @@ export interface ChartBundleCore {
 	// `eligible` games where it was enabled (Old World enables only a subset per
 	// game), a focal player reached its culture prereq, and no AI had already
 	// taken it. `eligible` is null when no game we have a wonder pool for
-	// accounted for this wonder — no denominator rather than a zero one.
+	// had this wonder available.
 	//
-	// `first_rate` is how often it came before another open wonder of the same
-	// culture level, over `first_games` games. `win_rate` is the builders' share
-	// of wins. Each low/high pair is a 95% range. Rates, ranges and turn stats are
-	// null when there is nothing to compute them from.
+	// `first_rate` is how often it was built before another open wonder of its
+	// culture level, and `first_games` is the number of games with a comparison.
+	// `win_rate` is the builders' win rate. Each low/high pair is a 95% range.
+	// Rates, ranges and turn stats are null when there is no data for them.
 	wonderStats: Array<{
 		wonder: string;
 		culture_prereq: Nullable<string>;

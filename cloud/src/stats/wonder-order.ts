@@ -1,20 +1,20 @@
-// Which wonders get built first, and the range around a rate drawn from a
-// small sample.
+// Works out which wonders get built first, and the 95% range of a rate.
 //
-// A count of builds can't say which wonders players want most: a late wonder is
-// built less often because fewer games get that far. Comparing two wonders of
-// the same culture level inside one game removes that, because a city that has
-// reached the level can start either.
+// Late wonders are built less often because fewer games last long enough, so a
+// count of builds doesn't show which wonders players prefer. This compares two
+// wonders of the same culture level in the same game. A city at that level can
+// start either one (Tile.canHaveImprovement, Tile.cs:5809, tests
+// meCulturePrereq).
 //
-// "Open" doesn't check for a tile. Tile.isImprovementValid (Tile.cs:5615) also
-// limits where a wonder can stand, such as on a coast or in a holy city's
-// territory, so a wonder can come second because its player had no place for it.
+// A wonder counts as open even if the player had no tile for it.
+// Tile.isImprovementValid (Tile.cs:5615) limits some wonders to certain tiles,
+// such as a coast.
 
 import type { Nullable } from "./types";
 
 // One game's wonders of one culture level that the focal players could build.
 export interface WonderField {
-	// Every wonder that was open to them.
+	// The wonders the focal players could have built.
 	open: readonly string[];
 	// Wonder → the turn a focal player finished it. Absent when nobody did.
 	builtTurn: ReadonlyMap<string, number>;
@@ -28,9 +28,9 @@ export interface BuildOrderTally {
 	first: number;
 }
 
-// Compare each pair of open wonders. The one finished earlier comes first, and
-// a wonder that was built comes before one that never was. A pair nobody built,
-// or finished on the same turn, says nothing about order and is left out.
+// Compares each pair of open wonders. The one finished earlier comes first, and
+// a wonder that was built comes before one that wasn't. A pair is skipped when
+// neither was built or both were finished on the same turn.
 export function tallyBuildOrder(
 	fields: Iterable<WonderField>,
 ): Map<string, BuildOrderTally> {
@@ -58,9 +58,9 @@ export function tallyBuildOrder(
 	return out;
 }
 
-// The 95% Wilson score interval for a rate over `n` games. Chosen over the
-// plain normal interval because it stays inside 0–1 and keeps a width at 0%
-// and 100%, which small samples reach often.
+// The 95% Wilson score interval for a rate over `n` games. The normal interval
+// can go below 0 or above 1, and it has no width at 0% and 100%, which are
+// common rates in small samples.
 export function wilsonInterval(
 	rate: Nullable<number>,
 	n: number,

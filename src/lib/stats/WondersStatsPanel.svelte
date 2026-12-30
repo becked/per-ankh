@@ -1,10 +1,9 @@
 <script lang="ts">
-	// Wonders category: per wonder, how often it is built before another of
-	// its culture level, when it lands, and how its builders' games ended. Two
-	// views of the same rows: a tier list, and a chart with the numbers behind it.
+	// Wonders category. The tier list ranks wonders by how often each is built
+	// before another of its culture level. The chart shows that rate with the
+	// build turn and the builders' win rate.
 	//
-	// HTML rather than an ECharts option: the tier list is a grid of names, and a
-	// chart row folds onto two lines on a phone.
+	// The chart is HTML so that each row can wrap onto two lines on a phone.
 	import SpriteIcon from "$lib/game-detail/SpriteIcon.svelte";
 	import Popover from "$lib/ui/Popover.svelte";
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
@@ -35,16 +34,16 @@
 
 	const groups = $derived(wonderGroups(bundle.wonderStats));
 
-	// The rows of the tier list. The last, null, holds the wonders with too few
-	// games to rank, and is there only when some are.
+	// The rows of the tier list. The null row is for wonders with too few games to
+	// rank, and is only added when there are some.
 	const tiers = $derived<Array<WonderTier | null>>(
 		bundle.wonderStats.some((r) => wonderTier(r) === null)
 			? [...WONDER_TIERS, null]
 			: [...WONDER_TIERS],
 	);
 
-	// A small library can have nothing to rank. It gets the chart, which still
-	// has turns and win counts to show, and no switch.
+	// With nothing to rank, the panel shows only the chart, which still has build
+	// turns and win counts.
 	const hasTiers = $derived(
 		bundle.wonderStats.some((r) => wonderTier(r) !== null),
 	);
@@ -61,12 +60,12 @@
 		D: "bg-tan/15 text-bright",
 	};
 
-	// One track for all rows, so the bars line up down the page. On a phone the
-	// name and numbers take a first line and the bar a second.
+	// Every row uses the same columns so the bars line up. On a phone the bar goes
+	// on a second line.
 	const ROW_CLASS =
 		"grid grid-cols-[minmax(0,1fr)_2.5rem_3.25rem] items-center gap-x-2 md:grid-cols-[14.5rem_minmax(0,1fr)_4.5rem_5.5rem] md:gap-x-4";
 	const PLOT_CELL_CLASS = "order-last col-span-3 md:order-none md:col-span-1";
-	// The side margins hold the number at the end of a bar that runs to 0% or 100%.
+	// The side margins leave room for the number when a bar reaches 0% or 100%.
 	const PLOT_CLASS = "relative mx-10";
 
 	function groupLabel(group: WonderGroup): string {
@@ -75,7 +74,7 @@
 			: "Other wonders";
 	}
 
-	// What the chart leaves off a row, for its popover.
+	// The popover for a chart row.
 	function details(row: WonderRow): Array<[string, string]> {
 		const lines: Array<[string, string]> = [
 			[
@@ -89,12 +88,12 @@
 		if (row.p25_turn !== null && row.p75_turn !== null)
 			lines.push([
 				"Turn built",
-				`T${Math.round(row.p25_turn)} to T${Math.round(row.p75_turn)} for the middle half`,
+				`T${Math.round(row.p25_turn)} to T${Math.round(row.p75_turn)} for the middle half of builds`,
 			]);
 		if (row.win_low !== null && row.win_high !== null)
 			lines.push([
 				"Builder won",
-				`${formatPercent(row.win_low)} to ${formatPercent(row.win_high)}, the 95% range`,
+				`${formatPercent(row.win_low)} to ${formatPercent(row.win_high)} (95% range)`,
 			]);
 		return lines;
 	}
@@ -122,9 +121,9 @@
 {/snippet}
 
 {#snippet tierList()}
-	<!-- One list per culture level. From lg they're the columns of one grid, and
-	     subgrid keeps each tier's row level across them. Below lg each stands
-	     alone, with the tier letters beside its own wonders. -->
+	<!-- One list per culture level. From lg the lists are columns of one grid, and
+	     subgrid lines up each tier's row across them. Below lg each list has its
+	     own tier letters. -->
 	<div
 		class="grid gap-x-6 gap-y-5 md:grid-cols-2 lg:grid-cols-[2.75rem_repeat(var(--levels),minmax(0,1fr))] lg:grid-rows-[repeat(var(--rows),auto)] lg:gap-0"
 		style="--levels: {groups.length}; --rows: {tiers.length + 1};"
@@ -328,9 +327,9 @@
 {/snippet}
 
 {#snippet tierRule()}
-	Tiers come from the 95% range: S is all above 70%, A all above 50%, C all
-	below 50% and D all below 30%. B includes 50%. To be ranked, a wonder needs {WONDER_MIN_GAMES}
-	games where it can be compared with another of its level.
+	S means the whole 95% range is above 70%, A above 50%, C below 50% and D below
+	30%. B means the range includes 50%. A wonder needs at least {WONDER_MIN_GAMES}
+	games with a comparison to be ranked.
 {/snippet}
 
 {#if groups.length === 0}
@@ -356,23 +355,21 @@
 		{#if view === "tiers"}
 			{@render tierList()}
 			<p class="mt-3 text-xs">
-				How often a wonder is built before another of its culture level,
-				counting every pair of wonders in each game. A wonder can rank low
-				because players had no tile it can be built on. {@render tierRule()}
+				The percentage is how often a wonder was built before another wonder of
+				its culture level, counted over every pair in every game. {@render tierRule()}
 			</p>
 		{:else}
 			{@render chart()}
 			<p class="mt-3 text-xs">
 				{#if hasTiers}
-					Built first is how often a wonder is built before another of its
-					culture level, counting every pair of wonders in each game. A wonder
-					can rank low because players had no tile it can be built on. The thin
-					line is the 95% range, and a faded bar is one whose range includes
-					50%. {@render tierRule()}
-					Win rates also need {WONDER_MIN_GAMES} games.
+					Built first is how often a wonder was built before another wonder of
+					its culture level, counted over every pair in every game. The thin
+					line is the 95% range. Bars are faded when that range includes 50%.
+					{@render tierRule()}
+					Win rates also need at least {WONDER_MIN_GAMES} games.
 				{:else}
-					No wonder here has the {WONDER_MIN_GAMES} games that Built first needs.
-					Win rates also need {WONDER_MIN_GAMES} games.
+					No wonder here has enough games to rank. Built first and win rates
+					need at least {WONDER_MIN_GAMES} games.
 				{/if}
 			</p>
 		{/if}

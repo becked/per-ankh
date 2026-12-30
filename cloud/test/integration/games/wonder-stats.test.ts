@@ -1,6 +1,6 @@
 // Integration tests for the wonder slice of the stats bundle.
 //
-// The interesting part is the denominator: a game counts as *eligible* for a
+// These mostly test the denominator. A game counts as *eligible* for a
 // wonder only when all three gates are open — the wonder was enabled in that
 // game (Old World disables most of them per game), a player held a city at the
 // wonder's <CulturePrereq>, and no AI had already taken it off the board.
@@ -132,7 +132,7 @@ describe("wonder stats — eligibility", () => {
 		// The mixed case a real corpus is made of: the same wonder built in a
 		// pooled game and in an older poolless one. Only the pooled game can
 		// contribute eligibility, so only its build may be counted against it —
-		// the chart prints the two as one fraction ("Built in N of E games"),
+		// the panel prints the two as one fraction ("Games built"),
 		// and a build the denominator never saw inflates every wonder on it.
 		await upload(user, {
 			winnerIndex: 0,
@@ -248,8 +248,7 @@ describe("wonder stats — build order", () => {
 	it("leaves out a wonder the profile's opponent built", async () => {
 		const user = await makeUser();
 		// Index 1 is the human opponent, whose builds a profile doesn't count.
-		// Scoring the user's wonder against theirs would read as a choice the
-		// user made between the two.
+		// The user's wonder isn't compared with the opponent's.
 		await upload(user, {
 			...game,
 			wonders: [

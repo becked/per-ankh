@@ -409,8 +409,7 @@
 			</div>
 		</Tabs.Content>
 
-		<!-- Wonders — build order, timing and builders' win rate per wonder. The
-		     same panel the player page uses, pointed at the tournament's games
+		<!-- Wonders — the panel the player page uses, with the tournament's games
 		     (Plane B1). -->
 		<Tabs.Content value="wonders">
 			<WondersStatsPanel bundle={data.games} />

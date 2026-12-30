@@ -1490,10 +1490,9 @@ export async function buildChartBundle(
 	);
 
 	// --- Wonders ------------------------------------------------------
-	// Per wonder: how often it got built out of how often it *could* be, how
-	// often it came before another of its culture level, how those builders
-	// fared, and when it lands. The denominator is the point — a wonder passed
-	// over reads nothing like one that was never on the board.
+	// Per wonder: the games it was built in, the games it could have been built
+	// in, how often it was built before another wonder of its culture level, the
+	// builders' win rate, and the turns it was built on.
 	//
 	// Three gates, all required.
 	//
@@ -1503,15 +1502,15 @@ export async function buildChartBundle(
 	//    it; they contribute no denominator rather than a wrong one. Gate 1 is
 	//    the one gate that also scopes the *numerator*: a corpus mixing pooled
 	//    and poolless games would otherwise divide every build it saw by the
-	//    eligibility only the pooled games could supply, and the chart reads the
-	//    two as one fraction ("Built in N of E games"). So a wonder that has a
+	//    eligibility only the pooled games could supply, and the Wonders panel
+	//    prints the two as one fraction ("Games built"). So a wonder that has a
 	//    denominator reports the builds from pooled games only, and a wonder
 	//    that has none (eligible: null) reports every build — each row's numbers
 	//    describe one population, named by whether `eligible` is null.
 	// 2. Culture. A wonder needs a city at its <CulturePrereq>, so the player
-	//    has to have reached that level (best_culture_level — see
-	//    derive-player-summary.ts for what that measures and where it errs).
-	//    It also needs a suitable tile, which is not checked (wonder-order.ts).
+	//    must have reached that level. derive-player-summary.ts explains what
+	//    best_culture_level measures and when it is wrong. A wonder also needs a
+	//    suitable tile, and nothing here checks for one (see wonder-order.ts).
 	// 3. Still on the board. A wonder someone else already finished can't be
 	//    built, and the stats only count human builders — so a wonder taken by
 	//    a non-human has to leave the denominator too, or an AI rushing it on
@@ -1519,16 +1518,15 @@ export async function buildChartBundle(
 	//    user-stats corpus mixes AI games in (scope=all); a tournament corpus
 	//    is human-only.
 	//
-	// The denominator counts games, the same unit as the builds: a wonder is
-	// unique per game, so "built in N of E games" can run from 0 to E. A game
-	// clears gate 2 when any focal player reached the level, or built a wonder of
-	// it — some games carry no best_culture_level, and the build is proof the
-	// level was reached.
+	// The denominator counts games because a wonder can only be built once per
+	// game. A game passes gate 2 when any focal player reached the level or built
+	// a wonder of that level. The second test is needed because some games have no
+	// best_culture_level.
 	//
-	// Gate 3 stops at non-humans here. A wonder that any player outside the focal
-	// set finished also leaves the build-order comparison below: on a profile or
-	// a nation-faceted bundle the opponent's wonder was not the focal player's to
-	// choose.
+	// Gate 3 only removes wonders that a non-human finished. The build-order
+	// comparison below also removes wonders finished by any player outside the
+	// focal set. On a profile, for example, it leaves out the wonders the
+	// opponent built.
 	//
 	// Focal rows that won their game, for crediting a wonder's builder.
 	const winnerRows = new Set(
@@ -1568,7 +1566,7 @@ export async function buildChartBundle(
 	// row's game pool. Distinguishes "on the board, nobody qualified" (a real
 	// zero) from "we don't know what this game enabled" (no answer). Without it
 	// a wonder built only in pre-pool games reads as available to nobody while
-	// its own build turns sit beside that in the row.
+	// its row also shows build turns.
 	const coveredWonders = new Set<string>();
 	const eligibleByWonder = new Map<string, number>();
 	const rankByGame = new Map<string, number>();
@@ -1643,9 +1641,8 @@ export async function buildChartBundle(
 		const winRange = wilsonInterval(winRate, turns.length);
 		const order = buildOrder.get(wonder);
 		const firstRate = order ? order.first / order.compared : null;
-		// Over games rather than comparisons: one game's comparisons share its
-		// builds, so counting each as a separate sample would draw the range too
-		// narrow.
+		// The sample size is the number of games. Comparisons from one game share
+		// its builds, so counting each comparison would make the range too narrow.
 		const firstRange = wilsonInterval(firstRate, order?.games ?? 0);
 		return {
 			wonder,

@@ -241,32 +241,30 @@ export interface ChartBundleCore {
 	leaderArchetypes: LeaderArchetypeBand[];
 
 	// --- Wonders -----------------------------------------------------
-	// Per wonder: how many games the focal players built it in, how often it came
-	// before another of its culture level, how those builders' games ended,
-	// and when it lands.
+	// Per wonder: how many games the focal players built it in, how often it was
+	// built before another wonder of its culture level, the builders' win rate,
+	// and the turns it was built on.
 	//
 	// `eligible` counts games that cleared all three gates: the wonder was in the
 	// game's enabled pool (Old World enables only a subset per game), a focal
 	// player reached its culture prereq (read off best_culture_level) or built a
-	// wonder of that level, and no non-human had already taken it off the board.
-	// Games whose blob predates parser 2.12.0 carry no pool and are excluded
-	// rather than counted as "everything enabled".
+	// wonder of that level, and no non-human had already built it. Games
+	// parsed before 2.12.0 have no pool, so they are left out.
 	//
-	// `eligible` is **null**, not zero, for a wonder no covered game accounted
-	// for — one built only in pre-2.12.0 games, say. Zero means the wonder was on
-	// the board and nobody qualified; null means there's no denominator to
-	// report, which is not the same claim. A wonder is unique per game, so
-	// `built` is a count of games too.
+	// `eligible` is null when the wonder wasn't available in any game with a pool,
+	// such as one built only in games parsed before 2.12.0. It is zero when the
+	// wonder was available and nobody reached its level. `built` is also a count of
+	// games, because a wonder can only be built once per game.
 	//
-	// `first_rate` is the share of its comparisons with another open wonder of
-	// the same culture level that this one came first in (wonder-order.ts has the
-	// rule), over `first_games` games. Null when it was never compared.
+	// `first_rate` is how often the wonder came first when compared with another
+	// open wonder of its culture level (see wonder-order.ts). `first_games` is the
+	// number of games with a comparison. `first_rate` is null when there are none.
 	//
 	// `wins` counts builders who went on to win, `win_rate` their share (null
 	// when nobody built it). median/p25/p75 are likewise null then. Each
-	// low/high pair is a 95% range, null with its rate.
-	// culture_prereq is echoed so the panel can group by culture level without re-baking
-	// the table.
+	// low/high pair is a 95% range, and it is null when its rate is null.
+	// culture_prereq is included so the panel can group by culture level without
+	// baking the table again.
 	wonderStats: Array<{
 		wonder: string;
 		culture_prereq: Nullable<string>;
