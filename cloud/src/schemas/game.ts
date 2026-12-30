@@ -20,6 +20,9 @@ export const MAX_EVENT_LOGS = 50_000;
 export const MAX_MAP_TILES = 50_000;
 export const MAX_HISTORY_ENTRIES = 20;
 export const MAX_TECHS = 5_000;
+// Cards in all the hands of `tech_choices`, the taken ones included. A duel has
+// a few hundred.
+export const MAX_TECH_CARDS = 20_000;
 export const MAX_UNITS = 5_000;
 export const MAX_CITIES = 200;
 export const MAX_IMPROVEMENTS = 50_000;
@@ -756,9 +759,25 @@ export const FullGameDataSchema = v.looseObject({
 		v.maxLength(MAX_HISTORY_ENTRIES),
 	),
 	completed_techs: v.pipe(v.array(v.unknown()), v.maxLength(MAX_TECHS)),
-	// One row per tech chosen, so the tech bound covers it.
+	// The elements are checked too, because the indexer writes a tech_draws row
+	// for each card in a hand as well as for the one taken.
 	tech_choices: v.optional(
-		v.pipe(v.array(v.unknown()), v.maxLength(MAX_TECHS)),
+		v.pipe(
+			v.array(
+				v.looseObject({
+					player_xml_id: v.number(),
+					tech: v.string(),
+					alternates: v.array(v.string()),
+				}),
+			),
+			v.maxLength(MAX_TECHS),
+			v.check(
+				(choices) =>
+					choices.reduce((n, c) => n + 1 + c.alternates.length, 0) <=
+					MAX_TECH_CARDS,
+				"Too many tech cards",
+			),
+		),
 	),
 	units_produced: v.pipe(v.array(v.unknown()), v.maxLength(MAX_UNITS)),
 	city_statistics: v.unknown(),

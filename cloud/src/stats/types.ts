@@ -409,7 +409,8 @@ export interface ChartBundleCore {
 
 	// Per tech card, bonus cards included: how often the focal players took it
 	// when it was in their hand. `drawn` counts hands and `taken` the ones it was
-	// taken from. `low` and `high` are the 95% range of `rate`. `seats` counts
+	// taken from. A hand a Scholar leader redrew is not in the save, so it is not
+	// counted. `low` and `high` are the 95% range of `rate`. `seats` counts
 	// the player-games that were offered the card, and `seats_taken` the ones that
 	// took it. `median_turn` is the turn those player-games finished the tech on.
 	// A game both players uploaded counts once. Games whose save has no record of

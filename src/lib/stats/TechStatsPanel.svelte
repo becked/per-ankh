@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Tech category: the Tech picks panel, then one nation selector (default All
 	// nations) driving both the "First tech researched" and "Tech timing" charts.
-	// Tech picks covers every nation, so it is above the selector. The charts are
+	// Tech picks doesn't follow the selector, so it is above it. The charts are
 	// per-nation because each nation starts with different techs, which open
 	// different research paths.
 

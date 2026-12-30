@@ -6,6 +6,8 @@
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
 	import { formatInteger, formatPercent } from "$lib/utils/formatting";
 	import { bonusCardTech, techName } from "$lib/utils/game-names";
+	import PercentAxis, { PLOT_CELL_CLASS } from "./PercentAxis.svelte";
+	import RangeWhisker from "./RangeWhisker.svelte";
 	import {
 		AVERAGE_PICK_RATE,
 		PICK_LEVELS,
@@ -50,13 +52,10 @@
 	const levelLabelClass = (level: PickLevel) =>
 		`${LEVEL_FILL[level]} ${level === "Rarely taken" ? "text-bright" : "text-black"}`;
 
-	const AXIS_TICKS = [0, 0.25, 0.5, 0.75, 1];
-
 	// Every row uses the same columns so the bars line up. On a phone the bar goes
 	// on a second line.
 	const ROW_CLASS =
 		"grid grid-cols-[minmax(0,1fr)_3.25rem_3.25rem] items-center gap-x-2 md:grid-cols-[13rem_minmax(0,1fr)_5rem_6rem] md:gap-x-4";
-	const PLOT_CELL_CLASS = "order-last col-span-3 md:order-none md:col-span-1";
 	// The right margin leaves room for the number when a bar is near 100%.
 	const PLOT_CLASS = "relative ml-3 mr-10";
 </script>
@@ -129,21 +128,6 @@
 	</div>
 {/snippet}
 
-{#snippet axis()}
-	<div class="{ROW_CLASS} text-xs" aria-hidden="true">
-		<span class="hidden md:block"></span>
-		<div class={PLOT_CELL_CLASS}>
-			<div class="{PLOT_CLASS} h-5">
-				{#each AXIS_TICKS as tick (tick)}
-					<span class="absolute -translate-x-1/2" style="left: {tick * 100}%;"
-						>{formatPercent(tick)}</span
-					>
-				{/each}
-			</div>
-		</div>
-	</div>
-{/snippet}
-
 {#snippet bar(row: TechPickRow)}
 	<div class="{PLOT_CLASS} h-7">
 		<span
@@ -157,12 +141,7 @@
 			style="width: {row.rate * 100}%;"
 		></span>
 		{#if row.low !== null && row.high !== null}
-			<span
-				class="absolute top-1/2 flex h-2 -translate-y-1/2 items-center border-x border-bright/80"
-				style="left: {row.low * 100}%; width: {(row.high - row.low) * 100}%;"
-			>
-				<span class="h-px w-full bg-bright/80"></span>
-			</span>
+			<RangeWhisker low={row.low} high={row.high} />
 		{/if}
 		<span
 			class="absolute top-1/2 -translate-y-1/2 pl-1.5 font-bold text-bright"
@@ -198,7 +177,7 @@
 			>
 			<span role="columnheader" class="text-right">Turn finished</span>
 		</div>
-		{@render axis()}
+		<PercentAxis rowClass={ROW_CLASS} plotClass={PLOT_CLASS} />
 
 		{#each PICK_LEVELS as { label } (label)}
 			{@const listed = rows[kind].filter((r) => r.level === label)}
@@ -231,7 +210,9 @@
 				{/each}
 			{/if}
 		{/each}
-		<div class="mt-2">{@render axis()}</div>
+		<div class="mt-2">
+			<PercentAxis rowClass={ROW_CLASS} plotClass={PLOT_CLASS} />
+		</div>
 	</div>
 {/snippet}
 
@@ -268,7 +249,8 @@
 				The percentage is how often a card was taken when it was in a player's
 				hand. Most hands have four cards, so {formatPercent(AVERAGE_PICK_RATE)} is
 				average. A tech that is passed over can be offered again, and a bonus card
-				is offered only once a game. A card needs at least {TECH_PICK_MIN_OFFERS}
+				is offered only once a game. Hands that a Scholar leader redrew are not in
+				the save, so they are not counted. A card needs at least {TECH_PICK_MIN_OFFERS}
 				offers to be listed. "Usually taken" means {PICK_LEVELS[0].min}% or
 				more, "Often taken" {PICK_LEVELS[1].min}% or more, "Sometimes taken"
 				{PICK_LEVELS[2].min}% or more and "Rarely taken" less than {PICK_LEVELS[2]
@@ -280,7 +262,8 @@
 				Taken when offered is how often a card was taken when it was in a
 				player's hand. The dashed line is the average, {formatPercent(
 					AVERAGE_PICK_RATE,
-				)}. The thin line is the 95% range.
+				)}. The thin line is the 95% range. Hands that a Scholar leader redrew
+				are not in the save, so they are not counted.
 				{#if kind === "techs"}
 					Ever taken is how many of the players who were offered the tech took
 					it at some point in that game.

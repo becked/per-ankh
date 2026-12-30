@@ -1170,11 +1170,7 @@ function buildTechDrawStatements(
 	gameId: string,
 	blob: FullGameData,
 ): D1PreparedStatement[] {
-	const choices = (blob.tech_choices ?? []) as Array<{
-		player_xml_id: number;
-		tech: string;
-		alternates: string[];
-	}>;
+	const choices = blob.tech_choices ?? [];
 	if (choices.length === 0) return [];
 
 	const counts = new Map<

@@ -7,6 +7,7 @@
 
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
+import { MAX_TECH_CARDS } from "../../../src/schemas/game";
 import { expectOk } from "../../helpers/assertions";
 import { makeSiteAdmin, makeUser, type TestUser } from "../../helpers/builders";
 import { postMultipart, request } from "../../helpers/requests";
@@ -100,5 +101,25 @@ describe("tech_draws indexing", () => {
 		const owner = await makeUser({ discordUsername: "draws-old-blob" });
 		const gameId = await upload(owner, { parserVersion: "2.15.0" });
 		expect(await rowsOf(gameId)).toEqual([]);
+	});
+
+	it("rejects a blob with more tech cards than the limit", async () => {
+		const owner = await makeUser({ discordUsername: "draws-too-many" });
+		const form = await buildUploadFormData({
+			winnerIndex: 0,
+			parserVersion: "2.35.0",
+			techChoices: [
+				{
+					player: 0,
+					tech: "TECH_POLIS",
+					alternates: Array.from(
+						{ length: MAX_TECH_CARDS },
+						(_, i) => `TECH_${i}`,
+					),
+				},
+			],
+		});
+		const res = await postMultipart({ path: "/v1/games", form, as: owner });
+		expect(res.status).toBe(400);
 	});
 });

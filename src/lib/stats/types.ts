@@ -300,6 +300,7 @@ export interface ChartBundleCore {
 	// Per tech card, bonus cards included: the hands it was in (`drawn`), the
 	// hands it was taken from, and the 95% range of that rate. `seats` counts the
 	// player-games that were offered it, and `seats_taken` the ones that took it.
+	// A hand a Scholar leader redrew is not in the save, so it is not counted.
 	techPicks: Array<{
 		tech: string;
 		drawn: number;

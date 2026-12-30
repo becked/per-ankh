@@ -4,7 +4,9 @@
 -- Old World deals a hand of cards, and the player takes one. The blob's
 -- `tech_choices` (PARSER_VERSION 2.16.0+) has one entry per card taken, with
 -- the cards passed over in the same hand. The rows are counted from it at
--- upload and at reindex. A save from an Old World build that did not record
+-- upload and at reindex. The game records a hand only when its tech is finished
+-- (Player.recordTechPathHistory, Player.cs:7800), so a hand that a Scholar
+-- leader redrew is not counted. A save from an Old World build that did not record
 -- its hands, or a blob parsed before 2.16.0, writes no rows.
 --
 -- The hands themselves are not stored, because the pick rates need only the
@@ -17,7 +19,7 @@ CREATE TABLE tech_draws (
     game_id TEXT NOT NULL REFERENCES games(game_id) ON DELETE CASCADE,
     player_index INTEGER NOT NULL,
     tech TEXT NOT NULL,         -- TECH_*
-    drawn INTEGER NOT NULL,     -- hands the card was in, the taken one included
+    drawn INTEGER NOT NULL,     -- recorded hands the card was in, the taken one included
     taken INTEGER NOT NULL,     -- times the seat took it
     PRIMARY KEY (game_id, player_index, tech)
 );

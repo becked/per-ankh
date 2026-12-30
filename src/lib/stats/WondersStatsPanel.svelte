@@ -13,6 +13,8 @@
 		formatPercent,
 	} from "$lib/utils/formatting";
 	import { improvementDisplayName } from "$lib/utils/game-names";
+	import PercentAxis, { PLOT_CELL_CLASS } from "./PercentAxis.svelte";
+	import RangeWhisker from "./RangeWhisker.svelte";
 	import {
 		BUILD_ORDERS,
 		WONDER_MIN_GAMES,
@@ -50,8 +52,6 @@
 	let chosen = $state<View>("order");
 	const view = $derived<View>(hasRanked ? chosen : "chart");
 
-	const AXIS_TICKS = [0, 0.25, 0.5, 0.75, 1];
-
 	const ORDER_FILL: Record<BuildOrder, string> = {
 		"Usually first": "bg-orange text-black",
 		"Often first": "bg-orange/70 text-black",
@@ -64,7 +64,6 @@
 	// on a second line.
 	const ROW_CLASS =
 		"grid grid-cols-[minmax(0,1fr)_2.5rem_3.25rem] items-center gap-x-2 md:grid-cols-[13rem_minmax(0,1fr)_4.5rem_5.5rem] md:gap-x-4";
-	const PLOT_CELL_CLASS = "order-last col-span-3 md:order-none md:col-span-1";
 	// The side margins leave room for the number when a bar reaches 0% or 100%.
 	const PLOT_CLASS = "relative mx-10";
 
@@ -105,21 +104,6 @@
 	<span class="flex h-6 w-6 flex-none items-center">
 		<SpriteIcon category="improvements" value={row.wonder} />
 	</span>
-{/snippet}
-
-{#snippet axis()}
-	<div class="{ROW_CLASS} text-xs" aria-hidden="true">
-		<span class="hidden md:block"></span>
-		<div class={PLOT_CELL_CLASS}>
-			<div class="{PLOT_CLASS} h-5">
-				{#each AXIS_TICKS as tick (tick)}
-					<span class="absolute -translate-x-1/2" style="left: {tick * 100}%;"
-						>{formatPercent(tick)}</span
-					>
-				{/each}
-			</div>
-		</div>
-	</div>
 {/snippet}
 
 {#snippet orderList()}
@@ -205,14 +189,7 @@
 					row.first_rate - 0.5,
 				) * 100}%;"
 			></span>
-			<span
-				class="absolute top-1/2 flex h-2 -translate-y-1/2 items-center border-x border-bright/80"
-				style="left: {row.first_low * 100}%; width: {(row.first_high -
-					row.first_low) *
-					100}%;"
-			>
-				<span class="h-px w-full bg-bright/80"></span>
-			</span>
+			<RangeWhisker low={row.first_low} high={row.first_high} />
 			<span
 				class="absolute top-1/2 -translate-y-1/2 px-1.5 font-bold text-bright"
 				style={above
@@ -247,7 +224,7 @@
 			<span role="columnheader" class="text-right">Turn built</span>
 			<span role="columnheader" class="text-right">Builder won</span>
 		</div>
-		{@render axis()}
+		<PercentAxis rowClass={ROW_CLASS} plotClass={PLOT_CLASS} />
 
 		{#each groups as group (group.level)}
 			<div
@@ -318,7 +295,9 @@
 				</div>
 			{/each}
 		{/each}
-		<div class="mt-2">{@render axis()}</div>
+		<div class="mt-2">
+			<PercentAxis rowClass={ROW_CLASS} plotClass={PLOT_CLASS} />
+		</div>
 	</div>
 {/snippet}
 

@@ -2,6 +2,7 @@
 // cloud's unit tests can import it.
 
 import { TREE_TECHS } from "../../generated/tech-tree";
+import { percentValue } from "../../utils/formatting";
 import { techName } from "../../utils/game-names";
 import type { ChartBundleCore } from "../types";
 
@@ -10,8 +11,9 @@ type TechPick = ChartBundleCore["techPicks"][number];
 // The fewest times a card must be offered to be listed.
 export const TECH_PICK_MIN_OFFERS = 100;
 
-// Most hands have four cards, so a card picked at random is taken a quarter of
-// the time.
+// Player.doTechsAvailable (Player.cs:20631) deals MAX_TECHS_AVAILABLE cards,
+// which is 4, and the Oracle adds one. A card picked at random from four is
+// taken a quarter of the time.
 export const AVERAGE_PICK_RATE = 0.25;
 
 export const PICK_LEVELS = [
@@ -29,7 +31,7 @@ export interface TechPickRow extends TechPick {
 // The level comes from the percentage the panel prints, so that a card shown as
 // 30% is never listed under a level that ends below 30%.
 export function pickLevel(rate: number): PickLevel {
-	const percent = Math.round(Number((rate * 100).toPrecision(15)));
+	const percent = Math.round(percentValue(rate));
 	return (PICK_LEVELS.find((l) => percent >= l.min) ?? PICK_LEVELS[3]).label;
 }
 
@@ -37,7 +39,8 @@ const TREE = new Set(TREE_TECHS);
 
 // The listed techs and bonus cards, each sorted by pick rate. They are separate
 // because a passed-over tech can be offered again and a bonus card can't, so
-// their rates don't compare.
+// their rates don't compare. Player.discardTech (Player.cs:10615) removes a card
+// with bTrash from the deck for good, and every bonus card in tech.xml has it.
 export function techPickRows(bundle: Pick<ChartBundleCore, "techPicks">): {
 	techs: TechPickRow[];
 	bonusCards: TechPickRow[];
