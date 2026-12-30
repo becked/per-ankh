@@ -61,7 +61,7 @@ async function wonderStats(user: TestUser): Promise<Map<string, WonderRow>> {
 }
 
 describe("wonder stats — eligibility", () => {
-	it("counts a player as eligible only for enabled wonders they have the culture for", async () => {
+	it("counts a game as eligible only for enabled wonders a player has the culture for", async () => {
 		const user = await makeUser();
 		await upload(user, {
 			winnerIndex: 0,
@@ -72,7 +72,8 @@ describe("wonder stats — eligibility", () => {
 		});
 
 		const stats = await wonderStats(user);
-		// Enabled and within reach: one eligible player, who built it and won.
+		// Enabled and within reach: one eligible game, where the player built it
+		// and won.
 		expect(stats.get(WEAK_WONDER)).toMatchObject({
 			eligible: 1,
 			built: 1,
@@ -170,7 +171,7 @@ describe("wonder stats — eligibility", () => {
 		});
 
 		const stats = await wonderStats(user);
-		// Counting the human eligible here would read as them passing over a
+		// Counting the game as eligible here would read as the human passing over a
 		// wonder that wasn't theirs to build, and the AI's build can't offset
 		// it — only human builds reach the numerator.
 		expect(stats.has(WEAK_WONDER)).toBe(false);

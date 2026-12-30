@@ -159,7 +159,7 @@ What lives in the extension: `win_rate`, `games_with_outcome`, `summary.top_nati
 The frontend treats each named bundle field as an opaque slice for one chart's ECharts option builder. The catalog is declarative:
 
 - `src/lib/stats/charts/registry.ts` — `CATEGORIES` (nav order) and `CHART_SPECS` (one entry per chart: `hasData`, height).
-- `src/lib/stats/charts/*.ts` — the option builders.
+- `src/lib/stats/charts/*.ts` — the option builders, and the grouping and tiers for the Wonders panel, which draws in HTML.
 - `src/lib/stats/StatsView.svelte` — renders categories as subtabs. **Nations** and **Cities** go through the generic spec loop; the others are dedicated panels with a category-anchor `CHART_SPECS` entry that exists only to surface the subtab — **Families, Families fielded, Laws, Tech** for their per-nation selectors, **Leaders** for its turn-band switch, **Wonders** for its Tiers / Chart switch, **Yields** for its per-series chart stack, **Game length** because `turnLength` is one object rather than a row per nation, so the panel is four stat cells over a turn-count histogram, and **Turn order** for its composition switch and the turn-style dropdown that recombine `turnOrder`'s cells. **Records** is the exception to the pattern: it has no spec at all, because its payload is not in the bundle and asking the Worker up front just to decide whether to draw the tab would spend the read the split exists to save — so `StatsView` lists it unconditionally.
 - Per-nation panels share `NationSelect` with an `ALL_NATIONS` sentinel; the bundle carries an `__all__` aggregate row per law/tech so "all nations" needs no client-side median recombining.
 

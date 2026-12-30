@@ -294,11 +294,11 @@ export function derivePlayerSummary(
 	// a 1v1 corpus, so that isn't a tail case.
 	//
 	// The cost: culture_level is an end-state value, so an earlier owner is
-	// credited with culture the city reached after they lost it. That errs
-	// toward counting a player eligible, which understates build rates instead
-	// of flattering them — the safer direction for a chart about what gets
-	// passed over. Resolving it exactly needs per-turn city culture, which the
-	// blob doesn't carry (derive/city-statistics.ts reads one level per city).
+	// credited with culture the city reached after they lost it. The Wonders
+	// panel can then count a game as eligible, and compare its wonders, when the
+	// player never had a city at that level. Resolving it exactly needs per-turn
+	// city culture, which the blob doesn't carry (derive/city-statistics.ts reads
+	// one level per city).
 	let best_culture_level: string | null = null;
 	// The family running the capital — the city every early bonus compounds
 	// through, so a distinct decision from which three families the player has.
