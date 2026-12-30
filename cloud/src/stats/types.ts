@@ -409,13 +409,14 @@ export interface ChartBundleCore {
 
 	// Per tech card, bonus cards included: how often the focal players took it
 	// when it was in their hand. `drawn` counts hands and `taken` the ones it was
-	// taken from. A hand a Scholar leader redrew is not in the save, so it is not
-	// counted. `low` and `high` are the 95% range of `rate`. `seats` counts
-	// the player-games that were offered the card, and `seats_taken` the ones that
-	// took it. `median_turn` is the turn those player-games finished the tech on.
-	// A game both players uploaded counts once. Games whose save has no record of
-	// the hands are left out. There are no per-nation rows, because a single
-	// nation has too few hands for most cards.
+	// taken from. Only hands that led to a finished tech are in the save, so a
+	// hand a Scholar leader redrew and a player's last hand are not counted.
+	// `low` and `high` are the 95% range of `rate`. `seats` counts the player-
+	// games that were offered the card, and `seats_taken` the ones that took it.
+	// `median_turn` is the turn those player-games finished the tech on. A game
+	// both players uploaded counts once. Games whose save has no record of the
+	// hands are left out. There are no per-nation rows, because a single nation
+	// has too few hands for most cards.
 	techPicks: Array<{
 		tech: string;
 		drawn: number;

@@ -249,8 +249,9 @@
 				The percentage is how often a card was taken when it was in a player's
 				hand. Most hands have four cards, so {formatPercent(AVERAGE_PICK_RATE)} is
 				average. A tech that is passed over can be offered again, and a bonus card
-				is offered only once a game. Hands that a Scholar leader redrew are not in
-				the save, so they are not counted. A card needs at least {TECH_PICK_MIN_OFFERS}
+				is offered only once a game. Only hands that led to a finished tech are counted,
+				so a hand a Scholar leader redrew and a player's last hand in a game are left
+				out. A card needs at least {TECH_PICK_MIN_OFFERS}
 				offers to be listed. "Usually taken" means {PICK_LEVELS[0].min}% or
 				more, "Often taken" {PICK_LEVELS[1].min}% or more, "Sometimes taken"
 				{PICK_LEVELS[2].min}% or more and "Rarely taken" less than {PICK_LEVELS[2]
@@ -262,8 +263,9 @@
 				Taken when offered is how often a card was taken when it was in a
 				player's hand. The dashed line is the average, {formatPercent(
 					AVERAGE_PICK_RATE,
-				)}. The thin line is the 95% range. Hands that a Scholar leader redrew
-				are not in the save, so they are not counted.
+				)}. The thin line is the 95% range. Only hands that led to a finished
+				tech are counted, so a hand a Scholar leader redrew and a player's last
+				hand in a game are left out.
 				{#if kind === "techs"}
 					Ever taken is how many of the players who were offered the tech took
 					it at some point in that game.

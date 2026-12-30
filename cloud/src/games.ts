@@ -1163,7 +1163,7 @@ function buildTechEventStatements(
 }
 
 // Tech cards dealt (TechChoiceInfo wire shape, parser 2.16.0+:
-// { player_xml_id, tech, alternates }, one entry per card taken). Counted into
+// { player_xml_id, tech, alternates }, one entry per tech taken). Counted into
 // one row per seat per card. A blob without the array writes no rows.
 function buildTechDrawStatements(
 	db: QueryableD1,
