@@ -369,6 +369,18 @@ export function formatInteger(value: number | null | undefined): string {
 }
 
 /**
+ * A 0–1 ratio as a 0–100 value, for rounding.
+ *
+ * ratio * 100 can land just under a half: 23 / 40 is 0.575, and 0.575 * 100 is
+ * 57.49999999999999, which rounds to 57. Cutting the product to 15 significant
+ * digits drops that float error, so it rounds to 58 the way the 0–100 value
+ * 57.5 does.
+ */
+export function percentValue(ratio: number): number {
+	return Number((ratio * 100).toPrecision(15));
+}
+
+/**
  * A 0–1 ratio as a whole percentage. A caller holding a 0–100 value divides
  * it by 100 first.
  *
@@ -379,11 +391,7 @@ export function formatInteger(value: number | null | undefined): string {
  */
 export function formatPercent(ratio: number | null | undefined): string {
 	if (ratio == null || !Number.isFinite(ratio)) return "—";
-	// ratio * 100 can land just under a half: 23 / 40 is 0.575, and 0.575 * 100
-	// is 57.49999999999999, which rounds to 57. Cutting the product to 15
-	// significant digits drops that float error, so it rounds to 58 the way
-	// the 0–100 value 57.5 does.
-	return `${formatInteger(Number((ratio * 100).toPrecision(15)))}%`;
+	return `${formatInteger(percentValue(ratio))}%`;
 }
 
 /**

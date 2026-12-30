@@ -207,6 +207,14 @@ export interface UploadFixtureOpts {
 		readonly achievement: string;
 		readonly turn: number | null;
 	}>;
+	// Hands of tech cards → tech_draws (parser 2.16.0+). Omitted, the blob
+	// carries no array at all, which is what a blob parsed before 2.16.0 looks
+	// like.
+	readonly techChoices?: ReadonlyArray<{
+		readonly player: number;
+		readonly tech: string;
+		readonly alternates: readonly string[];
+	}>;
 	// Mercenary events offered → mercenary_events (parser 2.35.0+). Omitted,
 	// the blob carries no array at all, which is what a blob parsed before
 	// 2.35.0 looks like.
@@ -609,6 +617,15 @@ function buildMinimalGameBlob(
 						player_xml_id: a.player,
 						achievement: a.achievement,
 						turn: a.turn,
+					})),
+				}
+			: {}),
+		...(opts.techChoices
+			? {
+					tech_choices: opts.techChoices.map((c) => ({
+						player_xml_id: c.player,
+						tech: c.tech,
+						alternates: c.alternates,
 					})),
 				}
 			: {}),

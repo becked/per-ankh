@@ -20,13 +20,13 @@
 	import LeadersStatsPanel from "./LeadersStatsPanel.svelte";
 	import TechStatsPanel from "./TechStatsPanel.svelte";
 	import TurnOrderPanel from "./TurnOrderPanel.svelte";
+	import WondersStatsPanel from "./WondersStatsPanel.svelte";
 	import { CHART_THEME, COMMON_GRID } from "./charts/helpers";
 	import { CATEGORIES, CHART_SPECS } from "./charts/registry";
 	import {
 		nationAvgPointsOption,
 		nationWinLossStackedOption,
 	} from "./charts/nations";
-	import { wonderOverviewOption } from "./charts/wonders";
 	import { expansionWinRateOption } from "./charts/cities";
 	import type { ChartBundleCore, RecordsBundle, StatsCategory } from "./types";
 	import {
@@ -124,8 +124,6 @@
 				return nationWinLossStackedOption(bundle);
 			case "nation-avg-points":
 				return nationAvgPointsOption(bundle);
-			case "wonder-overview":
-				return wonderOverviewOption(bundle);
 			case "city-expansion-winrate":
 				return expansionWinRateOption(bundle);
 			default:
@@ -200,6 +198,8 @@
 				<FamilyKeepsPanel {bundle} {showNationSelect} toolbarFlush />
 			{:else if section.id === "leaders"}
 				<LeadersStatsPanel {bundle} />
+			{:else if section.id === "wonders"}
+				<WondersStatsPanel {bundle} />
 			{:else if section.id === "laws"}
 				<LawsStatsPanel {bundle} {showNationSelect} {countLabel} toolbarFlush />
 			{:else if section.id === "tech"}
@@ -218,7 +218,7 @@
 							{/if}
 						{:else}
 							<p class="p-8 text-center italic text-tan opacity-60">
-								{spec.emptyMessage?.(bundle) ?? "Not enough data."}
+								Not enough data.
 							</p>
 						{/if}
 					{/each}

@@ -289,16 +289,16 @@ export function derivePlayerSummary(
 	// CITY, but a player does not monotonically keep their cities. Reading the
 	// final snapshot gives a player conquered out of the game no culture level
 	// at all and so no eligibility for anything — and those are exactly the
-	// players who didn't build wonders, so the denominator would close in around
-	// the builders and inflate every build rate. Conquest finishes are common in
-	// a 1v1 corpus, so that isn't a tail case.
+	// players who didn't build wonders, so the Wonders panel would count mostly
+	// the games where they did. Conquest finishes are common in a 1v1 corpus, so
+	// that isn't a tail case.
 	//
 	// The cost: culture_level is an end-state value, so an earlier owner is
-	// credited with culture the city reached after they lost it. That errs
-	// toward counting a player eligible, which understates build rates instead
-	// of flattering them — the safer direction for a chart about what gets
-	// passed over. Resolving it exactly needs per-turn city culture, which the
-	// blob doesn't carry (derive/city-statistics.ts reads one level per city).
+	// credited with culture the city reached after they lost it. The Wonders
+	// panel can then count a game as eligible, and compare its wonders, when the
+	// player never had a city at that level. Resolving it exactly needs per-turn
+	// city culture, which the blob doesn't carry (derive/city-statistics.ts reads
+	// one level per city).
 	let best_culture_level: string | null = null;
 	// The family running the capital — the city every early bonus compounds
 	// through, so a distinct decision from which three families the player has.

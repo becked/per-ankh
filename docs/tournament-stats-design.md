@@ -116,7 +116,7 @@ Goal from the user: reuse user-stats UI components where it makes sense. Concret
 
 ### Reuse as-is (corpus/dimension agnostic)
 - `ChartContainer`, `CHART_THEME` / `COMMON_GRID` / `getChartColor` (`$lib/config`, `src/lib/stats/charts/helpers.ts`).
-- The declarative catalog shell: `CATEGORIES` + `CHART_SPECS` (`charts/registry.ts`) + the spec-loop in `StatsView.svelte` (category subtabs, `hasData`/`height`/`emptyMessage`, in-chart title injection). Three caveats: the spec-loop only drives the nations and cities categories today — yields/families/laws/tech are special-cased to their panels in the category dispatch (`StatsView.svelte`), their registry entries being anchor-only stubs; `buildOption()` maps spec ids to builders through a hardcoded switch (`StatsView.svelte`) that new charts must extend; and `ChartSpec`/`StatsView` are typed against `ChartBundle` (`hasData: (b: ChartBundle) => boolean`, `bundle: ChartBundle` prop), so reusing the shell for Plane A means parameterizing those types over the response shape (or instantiating a parallel registry for the tournament shape).
+- The declarative catalog shell: `CATEGORIES` + `CHART_SPECS` (`charts/registry.ts`) + the spec-loop in `StatsView.svelte` (category subtabs, `hasData`/`height`, in-chart title injection). Three caveats: the spec-loop only drives the nations and cities categories today — yields/families/laws/tech are special-cased to their panels in the category dispatch (`StatsView.svelte`), their registry entries being anchor-only stubs; `buildOption()` maps spec ids to builders through a hardcoded switch (`StatsView.svelte`) that new charts must extend; and `ChartSpec`/`StatsView` are typed against `ChartBundle` (`hasData: (b: ChartBundle) => boolean`, `bundle: ChartBundle` prop), so reusing the shell for Plane A means parameterizing those types over the response shape (or instantiating a parallel registry for the tournament shape).
 - The **Yields panel** (`YieldsStatsPanel.svelte` + `charts/yields.ts`) — already dimension-neutral (series keyed by yield name, percentile-band rendering). Reusable verbatim for Plane B.
 - The cities/expansion chart — bucket-keyed, no nation dependency.
 - Empty-state card pattern (every bundle field is always present; frontend renders per-chart empty states).
@@ -202,7 +202,7 @@ Rendered examples of the chart designs: [`archive/tournament-stats-chart-example
 
 Wiring: the tournament views are a tab group, `TournamentViewTabs` (`src/lib/tournament/TournamentViewTabs.svelte`), rendered by the `/tournaments/[slug]` layout. It carries Overview, Matches and Stats, plus Videos and Predictions when they apply. `TournamentActions` holds the Links menu and Settings and has no Stats link.
 
-**Built (as of 2026-12-19):** the stats page has these tabs: Matches, Players, Nations, Leaders, Wonders, Families, Families fielded, Yields, Game length, Turn order, Records and Casters (`src/routes/tournaments/[slug]/stats/+page.svelte`). The Records tab reads its own endpoint, `GET /v1/tournaments/:id/stats/records` (`handleTournamentGamesRecords` in `public.ts`).
+**Built (as of 2026-12-30):** the stats page has these tabs: Matches, Players, Nations, Leaders, Wonders, Families, Families fielded, Tech, Yields, Game length, Turn order, Records and Casters (`src/routes/tournaments/[slug]/stats/+page.svelte`). The Records tab reads its own endpoint, `GET /v1/tournaments/:id/stats/records` (`handleTournamentGamesRecords` in `public.ts`).
 
 ### Stage 1 — Plane A backend (charts 1–2)
 
@@ -234,7 +234,7 @@ Wiring: the tournament views are a tab group, `TournamentViewTabs` (`src/lib/tou
 
 - Plane A remainder: H2H matrix, standings-over-rounds, per-map win rate / usage, pick-order advantage, bye distribution, forfeit rate, championship upsets, match length by map, schedule view, signup funnel, participation/survival.
 - The tournament-native summary tiles (§6's settled replacement for the user Overview tiles).
-- Plane B1 remainder: the laws and tech panels, nation average points, and expansion-speed win rate. The bundle already carries their fields, so they are frontend-only work.
+- Plane B1 remainder: the laws panel, nation average points, and expansion-speed win rate. The bundle already carries their fields, so they are frontend-only work.
 - Plane B2 beyond the nation-picks chart (participant dimension + the §5 UI generalization), Plane C (match deep-dive), Plane D (batched parser bump).
 - The Plane A cache (uncached v1; the `tournament_id`+`updated_at` key variant exists to add if it measures slow).
 - The full `ChartSpec`/`StatsView` parameterization (see item 10).
