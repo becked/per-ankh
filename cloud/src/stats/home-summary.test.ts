@@ -196,15 +196,9 @@ function bundle(over: Partial<ChartBundleCore> = {}): ChartBundleCore {
 		],
 		promotionPicks: [
 			{
-				unit_type: "UNIT_SLINGER",
-				units: 200,
+				unit_class: "ranged",
 				promotions: [
-					{
-						promotion: "PROMOTION_EAGLE_EYE",
-						units: 40,
-						low: 0.15,
-						high: 0.26,
-					},
+					{ promotion: "PROMOTION_EAGLE_EYE", units: 40, seats: 20 },
 				],
 			},
 		],

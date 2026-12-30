@@ -291,7 +291,7 @@ Four rules decide that table, and each covers a case the XML alone cannot:
 
 ### Where yield colors apply
 
-The yield palette colors **every chart on the three aggregate-stats surfaces** — the profile stats tab, `/stats`, and tournament stats — not just the yields panel. The Wonders, Tech picks and First promotions panels use the UI's `orange`, `tan` and `bright` instead. What varies is what a color is being asked to say.
+The yield palette colors **every chart on the three aggregate-stats surfaces** — the profile stats tab, `/stats`, and tournament stats — not just the yields panel. The Wonders, Tech picks and Promotions panels use the UI's `orange`, `tan` and `bright` instead. What varies is what a color is being asked to say.
 
 **Color names the yield.** The pooled median line and its P25–P75 band on `YieldsStatsPanel`, one color per series. This is the original case: one chart per series in a stack, and the hue tells you which yield you are looking at.
 

@@ -429,21 +429,17 @@ export interface ChartBundleCore {
 		median_turn: Nullable<number>;
 	}>;
 
-	// Per unit type: which promotion the focal players' units took first. `units`
-	// is how many units of the type were counted, and each promotion's `units` is
-	// how many of those took it. `low` and `high` are the 95% range of its share.
-	// Only units on the map at the end of the game that have gained a level, have
-	// exactly one promotion and were given no first promotion for free are counted
-	// (see migration 0073). A promotion no unit took is not listed. A game both
-	// players uploaded counts once.
+	// Per class of military unit: how many of the focal players' units had each
+	// promotion, and how many seats had such a unit. A unit counts only for the last
+	// promotion it took in a series like Combat I, II and III (see migration 0073).
+	// Only units on the map at the end of the game are counted. A promotion no unit
+	// had is not listed. A game both players uploaded counts once.
 	promotionPicks: Array<{
-		unit_type: string;
-		units: number;
+		unit_class: "infantry" | "ranged" | "mounted" | "siege" | "ships";
 		promotions: Array<{
 			promotion: string;
 			units: number;
-			low: Nullable<number>;
-			high: Nullable<number>;
+			seats: number;
 		}>;
 	}>;
 }

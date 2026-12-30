@@ -27,9 +27,6 @@ export const MAX_UNITS = 5_000;
 // Promotions the units on the map have or have been dealt. In 832 local public
 // games the average was 163 and the most was 1,263.
 export const MAX_UNIT_PROMOTIONS = 50_000;
-// Effects the units on the map were given without a promotion. In 653 local
-// saves the average was 15 and the most was 131.
-export const MAX_UNIT_EFFECTS = 50_000;
 export const MAX_CITIES = 200;
 export const MAX_IMPROVEMENTS = 50_000;
 export const MAX_LAWS = 1_000;
@@ -786,7 +783,7 @@ export const FullGameDataSchema = v.looseObject({
 		),
 	),
 	units_produced: v.pipe(v.array(v.unknown()), v.maxLength(MAX_UNITS)),
-	// The elements of these three are checked too, because the indexer counts
+	// The elements of these two are checked too, because the indexer counts
 	// promotion_picks rows from them.
 	units: v.optional(
 		v.pipe(
@@ -795,7 +792,6 @@ export const FullGameDataSchema = v.looseObject({
 					xml_id: v.number(),
 					unit_type: v.string(),
 					player_xml_id: v.nullish(v.number()),
-					level: v.nullish(v.number()),
 				}),
 			),
 			v.maxLength(MAX_UNITS),
@@ -811,12 +807,6 @@ export const FullGameDataSchema = v.looseObject({
 				}),
 			),
 			v.maxLength(MAX_UNIT_PROMOTIONS),
-		),
-	),
-	unit_effects: v.optional(
-		v.pipe(
-			v.array(v.looseObject({ unit_xml_id: v.number(), effect: v.string() })),
-			v.maxLength(MAX_UNIT_EFFECTS),
 		),
 	),
 	city_statistics: v.unknown(),

@@ -461,20 +461,17 @@ exports[`chart bundle round-trip > builds the all-humans bundle from the same co
     {
       "promotions": [
         {
-          "high": 0.9453809348541165,
-          "low": 0.054619065145883494,
           "promotion": "PROMOTION_EAGLE_EYE",
+          "seats": 1,
           "units": 1,
         },
         {
-          "high": 0.9453809348541165,
-          "low": 0.054619065145883494,
           "promotion": "PROMOTION_HIGHLANDER",
+          "seats": 1,
           "units": 1,
         },
       ],
-      "unit_type": "UNIT_SLINGER",
-      "units": 2,
+      "unit_class": "ranged",
     },
   ],
   "startingArchetypeWinRate": [
@@ -4855,14 +4852,12 @@ exports[`chart bundle round-trip > builds the user bundle from the fixture corpu
     {
       "promotions": [
         {
-          "high": 1,
-          "low": 0.20654329147389294,
           "promotion": "PROMOTION_EAGLE_EYE",
+          "seats": 1,
           "units": 1,
         },
       ],
-      "unit_type": "UNIT_SLINGER",
-      "units": 1,
+      "unit_class": "ranged",
     },
   ],
   "save_dates": [

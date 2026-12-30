@@ -313,19 +313,16 @@ export interface ChartBundleCore {
 		median_turn: Nullable<number>;
 	}>;
 
-	// Per unit type: `units` is how many units on the map at the end of the game
-	// had gained a level, had exactly one promotion and were given no first
-	// promotion for free. Each promotion's `units` is how many of those took it,
-	// and `low` and `high` are the 95% range of its share. A promotion no unit
-	// took is not listed.
+	// Per class of military unit: `units` is how many units on the map at the end of
+	// the game had the promotion, and `seats` is how many seats had such a unit. A
+	// unit counts only for the last promotion it took in a series like Combat I, II
+	// and III. A promotion no unit had is not listed.
 	promotionPicks: Array<{
-		unit_type: string;
-		units: number;
+		unit_class: "infantry" | "ranged" | "mounted" | "siege" | "ships";
 		promotions: Array<{
 			promotion: string;
 			units: number;
-			low: Nullable<number>;
-			high: Nullable<number>;
+			seats: number;
 		}>;
 	}>;
 }

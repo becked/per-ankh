@@ -3,43 +3,45 @@
 
 import {
 	EFFECT_UNITS,
-	FIRST_PROMOTIONS,
 	PROMOTION_EFFECT_UNITS,
-	UNIT_EFFECT_UNITS,
 	type EffectUnit,
 } from "../../generated/effect-units";
-import { formatEnum, unitName } from "../../utils/formatting";
+import { formatEnum } from "../../utils/formatting";
 import type { ChartBundleCore } from "../types";
 
-// The fewest units of a type that must be counted to list it.
-export const PROMOTION_PICK_MIN_UNITS = 100;
+// The fewest games a promotion must have been taken in to be listed, where each
+// player's side of a game counts as one. In samples of 81 local duels, which is
+// about one tournament, this left enough promotions to list for every class of
+// unit, and the shares were within about 15% to 30% of those from all 320 duels.
+export const PROMOTION_PICK_MIN_GAMES = 8;
 
-// PROMOTIONS_AVAILABLE in globalsInt.xml.
-const HAND_SIZE = 4;
+// A class with fewer listed promotions than this is left out.
+const MIN_LISTED = 3;
 
-export const PICK_GROUPS = [
-	{ label: "Far above average", min: 2 },
-	{ label: "Above average", min: 1.3 },
-	{ label: "About average", min: 0.7 },
-	{ label: "Below average", min: 0 },
-] as const;
-export type PickGroup = (typeof PICK_GROUPS)[number]["label"];
+type BundleClass = ChartBundleCore["promotionPicks"][number];
+
+// The order the panel lists them in.
+const UNIT_CLASS_LABELS: ReadonlyArray<[BundleClass["unit_class"], string]> = [
+	["infantry", "Infantry"],
+	["ranged", "Ranged"],
+	["mounted", "Mounted"],
+	["siege", "Siege"],
+	["ships", "Ships"],
+];
 
 export interface PromotionPickRow {
 	promotion: string;
 	units: number;
-	// How many times as often the promotion was taken as a random pick from a
-	// first hand would take it, and the 95% range of that.
-	times: number;
-	low: number | null;
-	high: number | null;
-	group: PickGroup;
+	games: number;
+	average: number;
 }
 
-export interface PromotionPickUnit {
-	unit_type: string;
-	units: number;
+export interface PromotionPickClass {
+	unit_class: BundleClass["unit_class"];
+	label: string;
 	rows: PromotionPickRow[];
+	// The promotions taken in too few games to list, the most common first.
+	below: string[];
 }
 
 /** The effect a promotion gives, which holds its name and icon. */
@@ -53,79 +55,41 @@ export function promotionName(promotion: string): string {
 	);
 }
 
-/** A number of times as the panel prints it, such as 3.6×. */
-export function formatTimes(times: number): string {
-	return `${times.toFixed(1)}×`;
-}
-
-// The group comes from the number the panel prints, so that a promotion shown
-// as 2.0× is never listed under a group that ends below 2.
-export function pickGroup(times: number): PickGroup {
-	const shown = Number(times.toFixed(1));
-	return (PICK_GROUPS.find((g) => shown >= g.min) ?? PICK_GROUPS[3]).label;
-}
-
-// The chance that each promotion is in the first hand a unit of this type is
-// dealt, for a unit that starts with none of them. Only those are counted (see
-// migration 0073). Unit.updatePromotionsAvailable (Unit.cs:14435) deals one
-// priority promotion at random, then three more at random from all that are
-// left. Units with more promotions to draw from see each one less often, and the
-// priority ones come up more often than the rest, so the raw counts don't
-// compare.
-export function firstHandOdds(unitType: string): Map<string, number> {
-	const own = UNIT_EFFECT_UNITS[unitType] ?? [];
-	const valid = Object.keys(FIRST_PROMOTIONS).filter((promotion) => {
-		const effect = PROMOTION_EFFECT_UNITS[promotion];
-		const units = EFFECT_UNITS[effect]?.validUnits;
-		return !own.includes(effect) && (units?.includes(unitType) ?? true);
-	});
-	const first = 1 / valid.filter((p) => FIRST_PROMOTIONS[p]).length;
-	const later = (HAND_SIZE - 1) / (valid.length - 1);
-	return new Map(
-		valid.map((p) => [
-			p,
-			FIRST_PROMOTIONS[p] ? first + (1 - first) * later : later,
-		]),
-	);
-}
-
-// The listed unit types, the most common first, each with every promotion its
-// first hand can hold. A promotion no unit took has no row in the bundle, and it
-// is listed here with 0 and no range. About 1% of the counted units (26 of 3,110
-// in local saves) hold a promotion that is never in a first hand. 14 hold
-// Sentinel and 10 hold Saddleborn, which are no longer promotions, and 2 hold
-// Healer, which needs another promotion first. They count in the unit total and
-// are not listed.
-export function promotionPickUnits(
+/** Each class of unit with its promotions, the most taken first. */
+export function promotionPickClasses(
 	bundle: Pick<ChartBundleCore, "promotionPicks">,
-): PromotionPickUnit[] {
-	return bundle.promotionPicks
-		.filter((u) => u.units >= PROMOTION_PICK_MIN_UNITS)
-		.map(({ unit_type, units, promotions }) => {
-			const taken = new Map(promotions.map((p) => [p.promotion, p]));
-			const rows = [...firstHandOdds(unit_type)].map(([promotion, odds]) => {
-				const pick = taken.get(promotion);
-				const random = odds / HAND_SIZE;
-				const times = (pick?.units ?? 0) / units / random;
-				return {
-					promotion,
-					units: pick?.units ?? 0,
-					times,
-					low: pick?.low == null ? null : pick.low / random,
-					high: pick?.high == null ? null : pick.high / random,
-					group: pickGroup(times),
-				};
-			});
-			rows.sort(
-				(a, b) =>
-					b.times - a.times ||
-					promotionName(a.promotion).localeCompare(promotionName(b.promotion)),
-			);
-			return { unit_type, units, rows };
-		})
-		.sort(
+): { classes: PromotionPickClass[]; missing: string[] } {
+	const classes: PromotionPickClass[] = [];
+	const missing: string[] = [];
+	for (const [unit_class, label] of UNIT_CLASS_LABELS) {
+		const promotions = [
+			...(bundle.promotionPicks.find((c) => c.unit_class === unit_class)
+				?.promotions ?? []),
+		].sort(
 			(a, b) =>
 				b.units - a.units ||
-				unitName(a.unit_type).localeCompare(unitName(b.unit_type)),
+				promotionName(a.promotion).localeCompare(promotionName(b.promotion)),
 		);
+		const listed = promotions.filter(
+			(p) => p.seats >= PROMOTION_PICK_MIN_GAMES,
+		);
+		if (listed.length < MIN_LISTED) {
+			missing.push(label);
+			continue;
+		}
+		classes.push({
+			unit_class,
+			label,
+			rows: listed.map(({ promotion, units, seats }) => ({
+				promotion,
+				units,
+				games: seats,
+				average: units / seats,
+			})),
+			below: promotions
+				.filter((p) => p.seats < PROMOTION_PICK_MIN_GAMES)
+				.map((p) => p.promotion),
+		});
+	}
+	return { classes, missing };
 }

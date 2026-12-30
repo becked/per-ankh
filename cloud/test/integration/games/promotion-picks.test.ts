@@ -1,5 +1,5 @@
-// The blob's units, unit_promotions and unit_effects are counted into the table
-// migration 0073 adds on both the upload and the admin reindex.
+// The blob's units and unit_promotions are counted into the table migration 0073
+// adds on both the upload and the admin reindex.
 //
 // Rows from one `it` persist into the next (one storage per file), so each
 // case reads only its own game's rows.
@@ -47,13 +47,12 @@ async function rowsOf(gameId: string) {
 
 const eagleEye = {
 	unitType: "UNIT_SLINGER",
-	level: 2,
 	promotions: ["PROMOTION_EAGLE_EYE"],
 	dealt: ["PROMOTION_MARKSMAN", "PROMOTION_COMBAT1"],
 };
 
 describe("promotion_picks indexing", () => {
-	it("counts first promotions on upload, and rebuilds them on reindex", async () => {
+	it("counts promotions on upload, and rebuilds them on reindex", async () => {
 		const owner = await makeUser({ discordUsername: "promo-index" });
 		const gameId = await upload(owner, {
 			unitsOnMap: [
@@ -94,57 +93,48 @@ describe("promotion_picks indexing", () => {
 		expect(await rowsOf(gameId)).toEqual(expected);
 	});
 
-	it("skips units whose first pick is not known", async () => {
+	it("counts a unit once for each series, for the last one it took", async () => {
+		const owner = await makeUser({ discordUsername: "promo-series" });
+		const gameId = await upload(owner, {
+			unitsOnMap: [
+				{
+					player: 0,
+					unitType: "UNIT_ARCHER",
+					promotions: [
+						"PROMOTION_COMBAT1",
+						"PROMOTION_COMBAT2",
+						"PROMOTION_COMBAT3",
+						"PROMOTION_EAGLE_EYE",
+						"PROMOTION_MARKSMAN",
+						"PROMOTION_WARDEN",
+					],
+				},
+			],
+		});
+		expect(await rowsOf(gameId)).toEqual(
+			["PROMOTION_COMBAT3", "PROMOTION_MARKSMAN", "PROMOTION_WARDEN"].map(
+				(promotion) => ({
+					player_index: 0,
+					unit_type: "UNIT_ARCHER",
+					promotion,
+					units: 1,
+				}),
+			),
+		);
+	});
+
+	it("skips tribes' units and units with no promotion yet", async () => {
 		const owner = await makeUser({ discordUsername: "promo-skip" });
 		const gameId = await upload(owner, {
 			unitsOnMap: [
-				// A tribe's unit.
 				{ player: null, ...eagleEye },
-				// No level gained, so the city that trained it gave the promotion.
-				{ player: 0, ...eagleEye, level: undefined },
-				// Two promotions, and the save does not say which came first.
-				{
-					player: 0,
-					...eagleEye,
-					level: 3,
-					promotions: ["PROMOTION_EAGLE_EYE", "PROMOTION_MARKSMAN"],
-				},
-				// A level the player has not used yet.
 				{ player: 0, ...eagleEye, promotions: [] },
 			],
 		});
 		expect(await rowsOf(gameId)).toEqual([]);
 	});
 
-	it("skips units given a first promotion's effect for free", async () => {
-		const owner = await makeUser({ discordUsername: "promo-free" });
-		const gameId = await upload(owner, {
-			unitsOnMap: [
-				{ player: 0, ...eagleEye, effects: ["EFFECTUNIT_FOCUS1"] },
-				// Not the effect of a promotion a new unit can be dealt.
-				{ player: 1, ...eagleEye, effects: ["EFFECTUNIT_FOCUS2"] },
-			],
-		});
-		expect(await rowsOf(gameId)).toEqual([
-			{
-				player_index: 1,
-				unit_type: "UNIT_SLINGER",
-				promotion: "PROMOTION_EAGLE_EYE",
-				units: 1,
-			},
-		]);
-	});
-
-	it("writes no rows when the blob does not record free effects", async () => {
-		const owner = await makeUser({ discordUsername: "promo-old-parser" });
-		const gameId = await upload(owner, {
-			unitsOnMap: [{ player: 0, ...eagleEye }],
-			omitUnitEffects: true,
-		});
-		expect(await rowsOf(gameId)).toEqual([]);
-	});
-
-	it("accepts a blob without the three arrays", async () => {
+	it("accepts a blob without the two arrays", async () => {
 		const owner = await makeUser({ discordUsername: "promo-none" });
 		expect(await rowsOf(await upload(owner, {}))).toEqual([]);
 	});

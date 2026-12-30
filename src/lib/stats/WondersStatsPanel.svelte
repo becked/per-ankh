@@ -13,7 +13,7 @@
 		formatPercent,
 	} from "$lib/utils/formatting";
 	import { improvementDisplayName } from "$lib/utils/game-names";
-	import ChartAxis, { PLOT_CELL_CLASS } from "./ChartAxis.svelte";
+	import PercentAxis, { PLOT_CELL_CLASS } from "./PercentAxis.svelte";
 	import RangeWhisker from "./RangeWhisker.svelte";
 	import {
 		BUILD_ORDERS,
@@ -224,7 +224,7 @@
 			<span role="columnheader" class="text-right">Turn built</span>
 			<span role="columnheader" class="text-right">Builder won</span>
 		</div>
-		<ChartAxis rowClass={ROW_CLASS} plotClass={PLOT_CLASS} />
+		<PercentAxis rowClass={ROW_CLASS} plotClass={PLOT_CLASS} />
 
 		{#each groups as group (group.level)}
 			<div
@@ -296,7 +296,7 @@
 			{/each}
 		{/each}
 		<div class="mt-2">
-			<ChartAxis rowClass={ROW_CLASS} plotClass={PLOT_CLASS} />
+			<PercentAxis rowClass={ROW_CLASS} plotClass={PLOT_CLASS} />
 		</div>
 	</div>
 {/snippet}

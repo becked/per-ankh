@@ -1,4 +1,4 @@
-// What the tech and promotion pick rates share.
+// What the stats counted from per-seat rows share.
 
 // Both players of a duel can upload the same game. This keeps each seat from
 // one upload, the one with more turns, or the lower game_id when they are equal

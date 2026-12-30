@@ -217,18 +217,13 @@ export interface UploadFixtureOpts {
 	}>;
 	// Units on the map at the end of the save → promotion_picks. A null player is
 	// a tribe's unit. `promotions` are the ones it has, and `dealt` the ones it
-	// could take next. `effects` are the ones it was given without a promotion.
-	// Omitted, the blob carries none of the three arrays.
+	// could take next. Omitted, the blob carries neither array.
 	readonly unitsOnMap?: ReadonlyArray<{
 		readonly player: number | null;
 		readonly unitType: string;
-		readonly level?: number;
 		readonly promotions?: readonly string[];
 		readonly dealt?: readonly string[];
-		readonly effects?: readonly string[];
 	}>;
-	// Leaves `unit_effects` out of the blob, as parsers before 2.25.0 did.
-	readonly omitUnitEffects?: boolean;
 	// Mercenary events offered → mercenary_events (parser 2.35.0+). Omitted,
 	// the blob carries no array at all, which is what a blob parsed before
 	// 2.35.0 looks like.
@@ -649,7 +644,6 @@ function buildMinimalGameBlob(
 						xml_id: i + 1,
 						unit_type: u.unitType,
 						player_xml_id: u.player,
-						level: u.level ?? null,
 					})),
 					unit_promotions: opts.unitsOnMap.flatMap((u, i) => [
 						...(u.promotions ?? []).map((promotion) => ({
@@ -663,17 +657,6 @@ function buildMinimalGameBlob(
 							is_acquired: false,
 						})),
 					]),
-					...(opts.omitUnitEffects
-						? {}
-						: {
-								unit_effects: opts.unitsOnMap.flatMap((u, i) =>
-									(u.effects ?? []).map((effect) => ({
-										unit_xml_id: i + 1,
-										effect,
-										stacks: 1,
-									})),
-								),
-							}),
 				}
 			: {}),
 		...(opts.mercenaryEvents

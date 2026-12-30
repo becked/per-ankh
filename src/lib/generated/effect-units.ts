@@ -3545,39 +3545,21 @@ export const PROMOTION_EFFECT_UNITS: Readonly<Record<string, string>> = {
 	PROMOTION_WARDEN: "EFFECTUNIT_WARDEN",
 };
 
-// The promotions a new unit can be dealt, whatever its nation: those with no
-// `<EffectUnitPrereq>` and no `<NationPrereq>`. True for a `<bPriority>` one,
-// which the first of the four cards always is. `validUnits` still applies.
-export const FIRST_PROMOTIONS: Readonly<Record<string, boolean>> = {
-	PROMOTION_AMPHIBIOUS: false,
-	PROMOTION_BESIEGER: false,
-	PROMOTION_BLOODTHIRSTY: false,
-	PROMOTION_BRAVE: false,
-	PROMOTION_COCKSWAIN: false,
-	PROMOTION_COMBAT1: true,
-	PROMOTION_EAGLE_EYE: false,
-	PROMOTION_ENGINEER: false,
-	PROMOTION_FIERCE: false,
-	PROMOTION_FIRESHIP: false,
-	PROMOTION_FOCUS1: true,
-	PROMOTION_GRAPPLER: false,
-	PROMOTION_GUARD1: true,
-	PROMOTION_HECKLER: false,
-	PROMOTION_HERBALIST: false,
-	PROMOTION_HIGHLANDER: false,
-	PROMOTION_HORSEBANE: false,
-	PROMOTION_LADING: false,
-	PROMOTION_MANEUVERS: false,
-	PROMOTION_OVERWHELM: false,
-	PROMOTION_RANGER: false,
-	PROMOTION_SEABORN: false,
-	PROMOTION_SHIELDBEARER: false,
-	PROMOTION_SHRAPNEL: false,
-	PROMOTION_STEADFAST: false,
-	PROMOTION_STRIKE1: true,
-	PROMOTION_TOUGH: false,
-	PROMOTION_TRACKER: false,
-	PROMOTION_WARDEN: false,
+// The promotion a unit must have before it can take this one, from
+// `<EffectUnitPrereq>`. Promotions that need none are not listed.
+export const PROMOTION_PREREQS: Readonly<Record<string, string>> = {
+	PROMOTION_COMBAT2: "PROMOTION_COMBAT1",
+	PROMOTION_COMBAT3: "PROMOTION_COMBAT2",
+	PROMOTION_FOCUS2: "PROMOTION_FOCUS1",
+	PROMOTION_FOCUS3: "PROMOTION_FOCUS2",
+	PROMOTION_GUARD2: "PROMOTION_GUARD1",
+	PROMOTION_GUARD3: "PROMOTION_GUARD2",
+	PROMOTION_HEALER: "PROMOTION_HERBALIST",
+	PROMOTION_MARINES: "PROMOTION_AMPHIBIOUS",
+	PROMOTION_MARKSMAN: "PROMOTION_EAGLE_EYE",
+	PROMOTION_STRIKE2: "PROMOTION_STRIKE1",
+	PROMOTION_STRIKE3: "PROMOTION_STRIKE2",
+	PROMOTION_SWIFT: "PROMOTION_TRACKER",
 };
 
 /** A trait that confers an effect unit on a unit its holder leads. */

@@ -36,10 +36,7 @@ import {
 	type PricePoint,
 	pricesByTurn,
 } from "../../src/lib/game-detail/gdp-basket";
-import {
-	FIRST_PROMOTIONS,
-	PROMOTION_EFFECT_UNITS,
-} from "../../src/lib/generated/effect-units";
+import { PROMOTION_PREREQS } from "../../src/lib/generated/effect-units";
 import { MAX_COMPRESSED } from "../../src/lib/parser/extract-zip";
 import { compareSemver } from "../../src/lib/utils/semver";
 import { winningSeats, type WinnerRecord } from "../../src/lib/winning-team";
@@ -1333,34 +1330,34 @@ function buildPlayerUnitsProducedStatements(
 	return statements;
 }
 
-// The effects of the promotions a new unit can be dealt.
-const FIRST_PROMOTION_EFFECTS: ReadonlySet<string> = new Set(
-	Object.keys(FIRST_PROMOTIONS).map((p) => PROMOTION_EFFECT_UNITS[p]),
-);
+// The promotions a unit has, without those that a later one it has builds on. A
+// unit with Combat I, II and III is counted once, for Combat III.
+function highestPromotions(held: ReadonlySet<string>): string[] {
+	const earlier = new Set<string>();
+	for (const promotion of held) {
+		let prereq = PROMOTION_PREREQS[promotion];
+		while (prereq !== undefined) {
+			earlier.add(prereq);
+			prereq = PROMOTION_PREREQS[prereq];
+		}
+	}
+	return [...held].filter((p) => !earlier.has(p));
+}
 
-// First promotions, counted into one row per seat, unit type and promotion. A
-// unit counts when it has gained a level, has exactly one promotion, and was not
-// given the effect of a first promotion for free (see migration 0073).
-// `is_acquired` is false for a promotion the unit has been dealt and not taken.
-// A blob from before parser 2.25.0 has no `unit_effects`, so its free effects
-// are unknown and it writes no rows.
+// The promotions of the units on the map, counted into one row per seat, unit
+// type and promotion (see migration 0073). `is_acquired` is false for a promotion
+// the unit has been dealt and not taken.
 function buildPromotionPickStatements(
 	db: QueryableD1,
 	gameId: string,
 	blob: FullGameData,
 ): D1PreparedStatement[] {
-	if (!blob.unit_effects) return [];
-	const hasFreePromotion = new Set(
-		blob.unit_effects
-			.filter((e) => FIRST_PROMOTION_EFFECTS.has(e.effect))
-			.map((e) => e.unit_xml_id),
-	);
-	const promotionsOf = new Map<number, string[]>();
+	const promotionsOf = new Map<number, Set<string>>();
 	for (const p of blob.unit_promotions ?? []) {
 		if (!p.is_acquired) continue;
 		const held = promotionsOf.get(p.unit_xml_id);
-		if (held) held.push(p.promotion);
-		else promotionsOf.set(p.unit_xml_id, [p.promotion]);
+		if (held) held.add(p.promotion);
+		else promotionsOf.set(p.unit_xml_id, new Set([p.promotion]));
 	}
 
 	const counts = new Map<
@@ -1368,19 +1365,19 @@ function buildPromotionPickStatements(
 		{ player: number; unit: string; promotion: string; units: number }
 	>();
 	for (const u of blob.units ?? []) {
-		const promotions = promotionsOf.get(u.xml_id);
-		if (u.player_xml_id == null || (u.level ?? 1) < 2) continue;
-		if (promotions?.length !== 1 || hasFreePromotion.has(u.xml_id)) continue;
-		const [promotion] = promotions;
-		const key = `${u.player_xml_id}|${u.unit_type}|${promotion}`;
-		const row = counts.get(key) ?? {
-			player: u.player_xml_id,
-			unit: u.unit_type,
-			promotion,
-			units: 0,
-		};
-		row.units += 1;
-		counts.set(key, row);
+		const held = promotionsOf.get(u.xml_id);
+		if (u.player_xml_id == null || !held) continue;
+		for (const promotion of highestPromotions(held)) {
+			const key = `${u.player_xml_id}|${u.unit_type}|${promotion}`;
+			const row = counts.get(key) ?? {
+				player: u.player_xml_id,
+				unit: u.unit_type,
+				promotion,
+				units: 0,
+			};
+			row.units += 1;
+			counts.set(key, row);
+		}
 	}
 	if (counts.size === 0) return [];
 

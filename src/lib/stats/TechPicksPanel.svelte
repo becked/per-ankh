@@ -6,7 +6,7 @@
 	import SegmentedSwitch from "$lib/ui/SegmentedSwitch.svelte";
 	import { formatInteger, formatPercent } from "$lib/utils/formatting";
 	import { bonusCardTech, techName } from "$lib/utils/game-names";
-	import ChartAxis, { PLOT_CELL_CLASS } from "./ChartAxis.svelte";
+	import PercentAxis, { PLOT_CELL_CLASS } from "./PercentAxis.svelte";
 	import RangeWhisker from "./RangeWhisker.svelte";
 	import {
 		AVERAGE_PICK_RATE,
@@ -177,7 +177,7 @@
 			>
 			<span role="columnheader" class="text-right">Turn finished</span>
 		</div>
-		<ChartAxis rowClass={ROW_CLASS} plotClass={PLOT_CLASS} />
+		<PercentAxis rowClass={ROW_CLASS} plotClass={PLOT_CLASS} />
 
 		{#each PICK_LEVELS as { label } (label)}
 			{@const listed = rows[kind].filter((r) => r.level === label)}
@@ -211,7 +211,7 @@
 			{/if}
 		{/each}
 		<div class="mt-2">
-			<ChartAxis rowClass={ROW_CLASS} plotClass={PLOT_CLASS} />
+			<PercentAxis rowClass={ROW_CLASS} plotClass={PLOT_CLASS} />
 		</div>
 	</div>
 {/snippet}

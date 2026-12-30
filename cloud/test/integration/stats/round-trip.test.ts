@@ -129,13 +129,11 @@ const CORPUS: readonly UploadFixtureOpts[] = [
 			{
 				player: 0,
 				unitType: "UNIT_SLINGER",
-				level: 2,
 				promotions: ["PROMOTION_EAGLE_EYE"],
 			},
 			{
 				player: 1,
 				unitType: "UNIT_SLINGER",
-				level: 2,
 				promotions: ["PROMOTION_HIGHLANDER"],
 			},
 		],
@@ -523,14 +521,14 @@ describe("tech picks", () => {
 		});
 	});
 
-	it("never carries an online id, and neither do the promotion picks", async () => {
+	it("never carries an online id", async () => {
 		const b = await bundleFor("humans");
 		const ids = await env.SHARE_DB.prepare(
 			`SELECT DISTINCT online_id FROM player_summaries
 			  WHERE online_id IS NOT NULL AND online_id != ''`,
 		).all<{ online_id: string }>();
 		expect(ids.results.length).toBeGreaterThan(0);
-		const json = JSON.stringify([b.techPicks, b.promotionPicks]);
+		const json = JSON.stringify(b.techPicks);
 		for (const { online_id } of ids.results)
 			expect(json).not.toContain(online_id);
 	});
@@ -538,15 +536,14 @@ describe("tech picks", () => {
 
 describe("promotion picks", () => {
 	it("counts only the focal seats' units", async () => {
-		const slinger = async (focal: "uploader" | "humans") =>
+		const ranged = async (focal: "uploader" | "humans") =>
 			(await bundleFor(focal)).promotionPicks.find(
-				(r) => r.unit_type === "UNIT_SLINGER",
-			);
-		expect(await slinger("uploader")).toMatchObject({
-			units: 1,
-			promotions: [{ promotion: "PROMOTION_EAGLE_EYE", units: 1 }],
-		});
-		expect(await slinger("humans")).toMatchObject({ units: 2 });
+				(c) => c.unit_class === "ranged",
+			)?.promotions;
+		expect(await ranged("uploader")).toEqual([
+			{ promotion: "PROMOTION_EAGLE_EYE", units: 1, seats: 1 },
+		]);
+		expect(await ranged("humans")).toHaveLength(2);
 	});
 });
 
