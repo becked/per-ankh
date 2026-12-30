@@ -1,5 +1,5 @@
-// The culture level groups and build-order labels that WondersStatsPanel draws. Uses relative imports so
-// cloud's unit tests can import it.
+// The culture level groups and build-order labels that WondersStatsPanel draws.
+// Uses relative imports so cloud's unit tests can import it.
 
 import { CULTURE_LEVELS } from "../../generated/wonders";
 import { improvementDisplayName } from "../../utils/game-names";

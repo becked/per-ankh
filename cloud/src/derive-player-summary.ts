@@ -289,9 +289,9 @@ export function derivePlayerSummary(
 	// CITY, but a player does not monotonically keep their cities. Reading the
 	// final snapshot gives a player conquered out of the game no culture level
 	// at all and so no eligibility for anything — and those are exactly the
-	// players who didn't build wonders, so the denominator would close in around
-	// the builders and inflate every build rate. Conquest finishes are common in
-	// a 1v1 corpus, so that isn't a tail case.
+	// players who didn't build wonders, so the Wonders panel would count mostly
+	// the games where they did. Conquest finishes are common in a 1v1 corpus, so
+	// that isn't a tail case.
 	//
 	// The cost: culture_level is an end-state value, so an earlier owner is
 	// credited with culture the city reached after they lost it. The Wonders

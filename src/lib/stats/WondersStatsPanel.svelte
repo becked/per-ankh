@@ -347,11 +347,12 @@
 			<p class="mt-3 text-xs">
 				The percentage is how often a wonder was built before another wonder of
 				its culture level in the same game. A pair is skipped if neither was
-				built or both were finished on the same turn. "Usually first" means the
-				whole 95% range is above 70%, "Often first" above 50%, "Often later"
-				below 50% and "Usually later" below 30%. "No clear order" means the
-				range includes 50%. A wonder needs at least {WONDER_MIN_GAMES} games with
-				a comparison to be ranked.
+				built or both were finished on the same turn. Wonders built by someone
+				these stats don't cover, such as the opponent on a player's page, are
+				left out. "Usually first" means the whole 95% range is above 70%, "Often
+				first" above 50%, "Often later" below 50% and "Usually later" below 30%.
+				"No clear order" means the range includes 50%. A wonder needs at least {WONDER_MIN_GAMES}
+				games with a comparison to be ranked.
 			</p>
 		{:else}
 			{@render chart()}
@@ -359,10 +360,12 @@
 				{#if hasRanked}
 					Built first is how often a wonder was built before another wonder of
 					its culture level in the same game. A pair is skipped if neither was
-					built or both were finished on the same turn. The thin line is the 95%
-					range. Bars are faded when that range includes 50%. A wonder needs at
-					least {WONDER_MIN_GAMES} games with a comparison to be ranked. Win rates
-					also need at least {WONDER_MIN_GAMES} games.
+					built or both were finished on the same turn. Wonders built by someone
+					these stats don't cover, such as the opponent on a player's page, are
+					left out. The thin line is the 95% range. Bars are faded when that
+					range includes 50%. A wonder needs at least {WONDER_MIN_GAMES} games with
+					a comparison to be ranked. Win rates also need at least {WONDER_MIN_GAMES}
+					games.
 				{:else}
 					No wonder here has enough games to rank. Built first and win rates
 					need at least {WONDER_MIN_GAMES} games.
