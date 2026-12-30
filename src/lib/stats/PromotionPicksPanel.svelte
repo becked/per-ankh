@@ -274,10 +274,10 @@
 			have gained a level, because that is what lets the player pick a promotion.
 			It must also have exactly one promotion, because the save doesn't say which
 			came first. A few of these got their promotion at random from the Holy War law.
-			Units that got one of these promotions free when they were trained are not counted,
-			because they can't pick it. Assyrian cities give every unit Focus I, so their
-			units are not counted. An upgraded unit counts as the type it became. A unit
-			type needs at least {PROMOTION_PICK_MIN_UNITS}
+			Units that were given one of these promotions free are not counted, because
+			they can't pick it. Assyrian cities give every unit Focus I, so their units
+			are not counted. An upgraded unit counts as the type it became. A unit type
+			needs at least {PROMOTION_PICK_MIN_UNITS}
 			units to be listed.
 		</p>
 	</section>

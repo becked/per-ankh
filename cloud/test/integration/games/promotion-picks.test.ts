@@ -1,5 +1,5 @@
-// The blob's units, unit_promotions and unit_effects are counted into the table migration 0073
-// adds on both the upload and the admin reindex.
+// The blob's units, unit_promotions and unit_effects are counted into the table
+// migration 0073 adds on both the upload and the admin reindex.
 //
 // Rows from one `it` persist into the next (one storage per file), so each
 // case reads only its own game's rows.

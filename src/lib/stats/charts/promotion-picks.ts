@@ -67,10 +67,11 @@ export function pickGroup(times: number): PickGroup {
 
 // The chance that each promotion is in the first hand a unit of this type is
 // dealt, for a unit that starts with none of them. Only those are counted (see
-// migration 0073). Unit.updatePromotionsAvailable (Unit.cs:14435) deals one priority
-// promotion at random, then three more at random from all that are left. Units
-// with more promotions to draw from see each one less often, and the priority
-// ones come up more often than the rest, so the raw counts don't compare.
+// migration 0073). Unit.updatePromotionsAvailable (Unit.cs:14435) deals one
+// priority promotion at random, then three more at random from all that are
+// left. Units with more promotions to draw from see each one less often, and the
+// priority ones come up more often than the rest, so the raw counts don't
+// compare.
 export function firstHandOdds(unitType: string): Map<string, number> {
 	const own = UNIT_EFFECT_UNITS[unitType] ?? [];
 	const valid = Object.keys(FIRST_PROMOTIONS).filter((promotion) => {
@@ -91,9 +92,10 @@ export function firstHandOdds(unitType: string): Map<string, number> {
 // The listed unit types, the most common first, each with every promotion its
 // first hand can hold. A promotion no unit took has no row in the bundle, and it
 // is listed here with 0 and no range. About 1% of the counted units (26 of 3,110
-// in local saves) hold a promotion that is never in a first hand. Most of those
-// are Sentinel and Saddleborn, which are no longer promotions. They count in the
-// unit total and are not listed.
+// in local saves) hold a promotion that is never in a first hand. 14 hold
+// Sentinel and 10 hold Saddleborn, which are no longer promotions, and 2 hold
+// Healer, which needs another promotion first. They count in the unit total and
+// are not listed.
 export function promotionPickUnits(
 	bundle: Pick<ChartBundleCore, "promotionPicks">,
 ): PromotionPickUnit[] {

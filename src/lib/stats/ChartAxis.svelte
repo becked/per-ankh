@@ -4,7 +4,7 @@
 	export const PLOT_CELL_CLASS =
 		"order-last col-span-3 md:order-none md:col-span-1";
 
-	export interface AxisTick {
+	interface AxisTick {
 		// The place on the axis, from 0 to 1.
 		at: number;
 		label: string;
