@@ -36,6 +36,7 @@ import {
 	type PricePoint,
 	pricesByTurn,
 } from "../../src/lib/game-detail/gdp-basket";
+import { PROMOTION_PREREQS } from "../../src/lib/generated/effect-units";
 import { MAX_COMPRESSED } from "../../src/lib/parser/extract-zip";
 import { compareSemver } from "../../src/lib/utils/semver";
 import { winningSeats, type WinnerRecord } from "../../src/lib/winning-team";
@@ -265,6 +266,12 @@ const FAMILY_CITY_ROWS_PER_INSERT = Math.floor(
 const LEADER_REIGN_COLS = 5; // game_id, player_index, character_xml_id, archetype, start_turn
 const LEADER_REIGN_ROWS_PER_INSERT = Math.floor(
 	D1_MAX_PARAMS / LEADER_REIGN_COLS,
+); // 19
+const TECH_DRAW_COLS = 5; // game_id, player_index, tech, drawn, taken
+const TECH_DRAW_ROWS_PER_INSERT = Math.floor(D1_MAX_PARAMS / TECH_DRAW_COLS); // 19
+const PROMOTION_PICK_COLS = 5; // game_id, player_index, unit_type, promotion, units
+const PROMOTION_PICK_ROWS_PER_INSERT = Math.floor(
+	D1_MAX_PARAMS / PROMOTION_PICK_COLS,
 ); // 19
 const MERCENARY_EVENT_COLS = 8; // game_id, player_index, event, slot, turn, taken, unit_type, units
 const MERCENARY_EVENT_ROWS_PER_INSERT = Math.floor(
@@ -1160,6 +1167,51 @@ function buildTechEventStatements(
 	return statements;
 }
 
+// Tech cards dealt (TechChoiceInfo wire shape, parser 2.16.0+:
+// { player_xml_id, tech, alternates }, one entry per tech taken). Counted into
+// one row per seat per card. A blob without the array writes no rows.
+function buildTechDrawStatements(
+	db: QueryableD1,
+	gameId: string,
+	blob: FullGameData,
+): D1PreparedStatement[] {
+	const choices = blob.tech_choices ?? [];
+	if (choices.length === 0) return [];
+
+	const counts = new Map<
+		string,
+		{ player: number; tech: string; drawn: number; taken: number }
+	>();
+	const count = (player: number, tech: string, taken: number) => {
+		const key = `${player}|${tech}`;
+		const row = counts.get(key) ?? { player, tech, drawn: 0, taken: 0 };
+		row.drawn += 1;
+		row.taken += taken;
+		counts.set(key, row);
+	};
+	for (const c of choices) {
+		count(c.player_xml_id, c.tech, 1);
+		for (const tech of c.alternates) count(c.player_xml_id, tech, 0);
+	}
+
+	const columns = ["game_id", "player_index", "tech", "drawn", "taken"];
+	const statements: D1PreparedStatement[] = [];
+
+	for (const chunk of chunked(
+		[...counts.values()],
+		TECH_DRAW_ROWS_PER_INSERT,
+	)) {
+		const sql = buildMultiRowInsert("tech_draws", columns, chunk.length);
+		const bindings: unknown[] = [];
+		for (const r of chunk) {
+			bindings.push(gameId, r.player, r.tech, r.drawn, r.taken);
+		}
+		statements.push(db.prepare(sql).bind(...bindings));
+	}
+
+	return statements;
+}
+
 // The wonders that were enabled for this game: every baked wonder minus the
 // blob's disabled list. Empty when the blob carries no list — pre-2.12.0, or a
 // save with no <ImprovementDisabled> block — so those games contribute no
@@ -1271,6 +1323,81 @@ function buildPlayerUnitsProducedStatements(
 		const bindings: unknown[] = [];
 		for (const u of chunk) {
 			bindings.push(gameId, u.player_id, u.unit_type, u.count);
+		}
+		statements.push(db.prepare(sql).bind(...bindings));
+	}
+
+	return statements;
+}
+
+// The promotions a unit has, without those that a later one it has builds on. A
+// unit with Combat I, II and III is counted once, for Combat III.
+function highestPromotions(held: ReadonlySet<string>): string[] {
+	const earlier = new Set<string>();
+	for (const promotion of held) {
+		let prereq = PROMOTION_PREREQS[promotion];
+		while (prereq !== undefined) {
+			earlier.add(prereq);
+			prereq = PROMOTION_PREREQS[prereq];
+		}
+	}
+	return [...held].filter((p) => !earlier.has(p));
+}
+
+// The promotions of the units on the map, counted into one row per seat, unit
+// type and promotion (see migration 0073). `is_acquired` is false for a promotion
+// the unit has been dealt and not taken.
+function buildPromotionPickStatements(
+	db: QueryableD1,
+	gameId: string,
+	blob: FullGameData,
+): D1PreparedStatement[] {
+	const promotionsOf = new Map<number, Set<string>>();
+	for (const p of blob.unit_promotions ?? []) {
+		if (!p.is_acquired) continue;
+		const held = promotionsOf.get(p.unit_xml_id);
+		if (held) held.add(p.promotion);
+		else promotionsOf.set(p.unit_xml_id, new Set([p.promotion]));
+	}
+
+	const counts = new Map<
+		string,
+		{ player: number; unit: string; promotion: string; units: number }
+	>();
+	for (const u of blob.units ?? []) {
+		const held = promotionsOf.get(u.xml_id);
+		if (u.player_xml_id == null || !held) continue;
+		for (const promotion of highestPromotions(held)) {
+			const key = `${u.player_xml_id}|${u.unit_type}|${promotion}`;
+			const row = counts.get(key) ?? {
+				player: u.player_xml_id,
+				unit: u.unit_type,
+				promotion,
+				units: 0,
+			};
+			row.units += 1;
+			counts.set(key, row);
+		}
+	}
+	if (counts.size === 0) return [];
+
+	const columns = [
+		"game_id",
+		"player_index",
+		"unit_type",
+		"promotion",
+		"units",
+	];
+	const statements: D1PreparedStatement[] = [];
+
+	for (const chunk of chunked(
+		[...counts.values()],
+		PROMOTION_PICK_ROWS_PER_INSERT,
+	)) {
+		const sql = buildMultiRowInsert("promotion_picks", columns, chunk.length);
+		const bindings: unknown[] = [];
+		for (const r of chunk) {
+			bindings.push(gameId, r.player, r.unit, r.promotion, r.units);
 		}
 		statements.push(db.prepare(sql).bind(...bindings));
 	}
@@ -2591,11 +2718,17 @@ export async function handleGameUpload(
 		blob,
 	);
 	const techStmts = buildTechEventStatements(env.SHARE_DB, gameId, blob);
+	const techDrawStmts = buildTechDrawStatements(env.SHARE_DB, gameId, blob);
 	const lawStmts = buildLawEventStatements(env.SHARE_DB, gameId, blob);
 	const wonderStmts = [
 		...buildWonderEventStatements(env.SHARE_DB, gameId, blob),
 		...buildWonderPoolStatements(env.SHARE_DB, gameId, blob),
 	];
+	const promotionPickStmts = buildPromotionPickStatements(
+		env.SHARE_DB,
+		gameId,
+		blob,
+	);
 	const unitStmts = buildPlayerUnitsProducedStatements(
 		env.SHARE_DB,
 		gameId,
@@ -2619,9 +2752,11 @@ export async function handleGameUpload(
 		...familyCityStmts,
 		...leaderReignStmts,
 		...techStmts,
+		...techDrawStmts,
 		...lawStmts,
 		...wonderStmts,
 		...unitStmts,
+		...promotionPickStmts,
 		...achievementStmts,
 		...mercenaryStmts,
 	];
@@ -4708,6 +4843,9 @@ export async function handleAdminReindex(
 		env.SHARE_DB.prepare("DELETE FROM tech_events WHERE game_id = ?").bind(
 			gameId,
 		),
+		env.SHARE_DB.prepare("DELETE FROM tech_draws WHERE game_id = ?").bind(
+			gameId,
+		),
 		env.SHARE_DB.prepare("DELETE FROM law_events WHERE game_id = ?").bind(
 			gameId,
 		),
@@ -4726,6 +4864,9 @@ export async function handleAdminReindex(
 		env.SHARE_DB.prepare(
 			"DELETE FROM player_units_produced WHERE game_id = ?",
 		).bind(gameId),
+		env.SHARE_DB.prepare("DELETE FROM promotion_picks WHERE game_id = ?").bind(
+			gameId,
+		),
 		env.SHARE_DB.prepare(
 			"DELETE FROM player_achievements WHERE game_id = ?",
 		).bind(gameId),
@@ -4741,10 +4882,12 @@ export async function handleAdminReindex(
 		...buildFamilyCityStatements(env.SHARE_DB, gameId, blob),
 		...buildLeaderReignStatements(env.SHARE_DB, gameId, blob),
 		...buildTechEventStatements(env.SHARE_DB, gameId, blob),
+		...buildTechDrawStatements(env.SHARE_DB, gameId, blob),
 		...buildLawEventStatements(env.SHARE_DB, gameId, blob),
 		...buildWonderEventStatements(env.SHARE_DB, gameId, blob),
 		...buildWonderPoolStatements(env.SHARE_DB, gameId, blob),
 		...buildPlayerUnitsProducedStatements(env.SHARE_DB, gameId, blob),
+		...buildPromotionPickStatements(env.SHARE_DB, gameId, blob),
 		...buildPlayerAchievementStatements(env.SHARE_DB, gameId, blob),
 		...buildMercenaryEventStatements(env.SHARE_DB, gameId, blob),
 	];

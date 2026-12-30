@@ -35,8 +35,8 @@
 // is exactly the defect the table exists to end.
 //
 // Output: src/lib/generated/unit-stats.ts (frontend) and cloud/src/generated/
-// unit-stats.ts (Worker — the challenge scorer's generated mirror reads it; the
-// wonders dual-emit pattern). Committed; regenerate on Reference refresh.
+// unit-stats.ts (Worker — the challenge scorer's generated mirror and the stats read
+// it; the wonders dual-emit pattern). Committed; regenerate on Reference refresh.
 // Deterministic — re-running with the same XML is byte-identical.
 
 import { readFile, writeFile } from "node:fs/promises";

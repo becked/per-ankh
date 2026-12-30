@@ -44,7 +44,6 @@
 	import {
 		type BuildItem,
 		type TableState,
-		type UnitClass,
 		type DetailPlayer,
 		comparisonRowKeys,
 		ownedByPlayer,
@@ -61,6 +60,7 @@
 		rulerCognomen,
 		rulerName,
 	} from "./helpers";
+	import type { UnitClass } from "./unit-class";
 	import {
 		TABLE_FRAME_CLASS,
 		TABLE_CLASS,

@@ -108,6 +108,40 @@ const CORPUS: readonly UploadFixtureOpts[] = [
 			{ player: 1, tech: "TECH_DIVINATION", turn: 6 },
 			{ player: 1, tech: "TECH_ADMINISTRATION", turn: 12 },
 		],
+		techChoices: [
+			{
+				player: 0,
+				tech: "TECH_STONECUTTING",
+				alternates: ["TECH_TRAPPING", "TECH_DIVINATION"],
+			},
+			{
+				player: 0,
+				tech: "TECH_TRAPPING",
+				alternates: ["TECH_STONECUTTING_BONUS_STONE", "TECH_DIVINATION"],
+			},
+			{
+				player: 1,
+				tech: "TECH_DIVINATION",
+				alternates: ["TECH_TRAPPING", "TECH_ADMINISTRATION"],
+			},
+		],
+		units: [
+			{ player: 0, unitType: "UNIT_SLINGER", count: 3 },
+			{ player: 0, unitType: "UNIT_SETTLER", count: 2 },
+			{ player: 1, unitType: "UNIT_SETTLER", count: 2 },
+		],
+		unitsOnMap: [
+			{
+				player: 0,
+				unitType: "UNIT_SLINGER",
+				promotions: ["PROMOTION_EAGLE_EYE"],
+			},
+			{
+				player: 1,
+				unitType: "UNIT_SLINGER",
+				promotions: ["PROMOTION_HIGHLANDER"],
+			},
+		],
 		rulers: [
 			{
 				player: 0,
@@ -407,6 +441,9 @@ describe("chart bundle round-trip", () => {
 				"turnOrder",
 				"techFirst",
 				"techTiming",
+				"techPicks",
+				"promotionPicks",
+				"unitsBuilt",
 			] as const) {
 				expect(b[field], `${focal}.${field}`).not.toHaveLength(0);
 			}
@@ -464,6 +501,70 @@ describe("law and tech focal restriction", () => {
 			const nations = new Set(rows.map((r) => r.nation));
 			nations.delete(ALL_NATIONS);
 			expect([...nations].sort(), field).toEqual([EGYPT, ROME].sort());
+		}
+	});
+});
+
+describe("tech picks", () => {
+	const divination = async (focal: "uploader" | "humans") =>
+		(await bundleFor(focal)).techPicks.find(
+			(r) => r.tech === "TECH_DIVINATION",
+		);
+
+	it("counts only the focal seats' hands", async () => {
+		// The uploader passed Divination over twice. The opponent took it once.
+		expect(await divination("uploader")).toMatchObject({
+			drawn: 2,
+			taken: 0,
+			seats: 1,
+			seats_taken: 0,
+		});
+		expect(await divination("humans")).toMatchObject({
+			drawn: 3,
+			taken: 1,
+			seats: 2,
+			seats_taken: 1,
+		});
+	});
+
+	it("never carries an online id", async () => {
+		const b = await bundleFor("humans");
+		const ids = await env.SHARE_DB.prepare(
+			`SELECT DISTINCT online_id FROM player_summaries
+			  WHERE online_id IS NOT NULL AND online_id != ''`,
+		).all<{ online_id: string }>();
+		expect(ids.results.length).toBeGreaterThan(0);
+		const json = JSON.stringify(b.techPicks);
+		for (const { online_id } of ids.results)
+			expect(json).not.toContain(online_id);
+	});
+});
+
+describe("promotion picks", () => {
+	it("counts only the focal seats' units", async () => {
+		const ranged = async (focal: "uploader" | "humans") =>
+			(await bundleFor(focal)).promotionPicks.find(
+				(c) => c.unit_class === "Ranged",
+			)?.promotions;
+		expect(await ranged("uploader")).toEqual([
+			{ promotion: "PROMOTION_EAGLE_EYE", units: 1, seats: 1 },
+		]);
+		expect(await ranged("humans")).toHaveLength(2);
+	});
+});
+
+describe("units built", () => {
+	it("counts only the focal seats that had the tech", async () => {
+		for (const focal of ["uploader", "humans"] as const) {
+			const slinger = (await bundleFor(focal)).unitsBuilt.find(
+				(u) => u.unit_type === "UNIT_SLINGER",
+			);
+			expect(slinger).toEqual({
+				unit_type: "UNIT_SLINGER",
+				seats: 1,
+				seats_built: 1,
+				units: 3,
+			});
 		}
 	});
 });

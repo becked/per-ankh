@@ -116,7 +116,7 @@ Goal from the user: reuse user-stats UI components where it makes sense. Concret
 
 ### Reuse as-is (corpus/dimension agnostic)
 - `ChartContainer`, `CHART_THEME` / `COMMON_GRID` / `getChartColor` (`$lib/config`, `src/lib/stats/charts/helpers.ts`).
-- The declarative catalog shell: `CATEGORIES` + `CHART_SPECS` (`charts/registry.ts`) + the spec-loop in `StatsView.svelte` (category subtabs, `hasData`/`height`/`emptyMessage`, in-chart title injection). Three caveats: the spec-loop only drives the nations and cities categories today — yields/families/laws/tech are special-cased to their panels in the category dispatch (`StatsView.svelte`), their registry entries being anchor-only stubs; `buildOption()` maps spec ids to builders through a hardcoded switch (`StatsView.svelte`) that new charts must extend; and `ChartSpec`/`StatsView` are typed against `ChartBundle` (`hasData: (b: ChartBundle) => boolean`, `bundle: ChartBundle` prop), so reusing the shell for Plane A means parameterizing those types over the response shape (or instantiating a parallel registry for the tournament shape).
+- The declarative catalog shell: `CATEGORIES` + `CHART_SPECS` (`charts/registry.ts`) + the spec-loop in `StatsView.svelte` (category subtabs, `hasData`/`height`, in-chart title injection). Three caveats: the spec-loop only drives the nations and cities categories today — yields/families/laws/tech are special-cased to their panels in the category dispatch (`StatsView.svelte`), their registry entries being anchor-only stubs; `buildOption()` maps spec ids to builders through a hardcoded switch (`StatsView.svelte`) that new charts must extend; and `ChartSpec`/`StatsView` are typed against `ChartBundle` (`hasData: (b: ChartBundle) => boolean`, `bundle: ChartBundle` prop), so reusing the shell for Plane A means parameterizing those types over the response shape (or instantiating a parallel registry for the tournament shape).
 - The **Yields panel** (`YieldsStatsPanel.svelte` + `charts/yields.ts`) — already dimension-neutral (series keyed by yield name, percentile-band rendering). Reusable verbatim for Plane B.
 - The cities/expansion chart — bucket-keyed, no nation dependency.
 - Empty-state card pattern (every bundle field is always present; frontend renders per-chart empty states).
@@ -202,7 +202,7 @@ Rendered examples of the chart designs: [`archive/tournament-stats-chart-example
 
 Wiring: the tournament views are a tab group, `TournamentViewTabs` (`src/lib/tournament/TournamentViewTabs.svelte`), rendered by the `/tournaments/[slug]` layout. It carries Overview, Matches and Stats, plus Videos and Predictions when they apply. `TournamentActions` holds the Links menu and Settings and has no Stats link.
 
-**Built (as of 2026-12-19):** the stats page has these tabs: Matches, Players, Nations, Leaders, Wonders, Families, Families fielded, Yields, Game length, Turn order, Records and Casters (`src/routes/tournaments/[slug]/stats/+page.svelte`). The Records tab reads its own endpoint, `GET /v1/tournaments/:id/stats/records` (`handleTournamentGamesRecords` in `public.ts`).
+**Built (as of 2026-12-30):** the stats page has these tabs: Matches, Players, Nations, Leaders, Wonders, Families, Families fielded, Units, Yields, Game length, Turn order, Records and Casters (`src/routes/tournaments/[slug]/stats/+page.svelte`). The Records tab reads its own endpoint, `GET /v1/tournaments/:id/stats/records` (`handleTournamentGamesRecords` in `public.ts`).
 
 ### Stage 1 — Plane A backend (charts 1–2)
 

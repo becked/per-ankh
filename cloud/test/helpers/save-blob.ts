@@ -207,6 +207,23 @@ export interface UploadFixtureOpts {
 		readonly achievement: string;
 		readonly turn: number | null;
 	}>;
+	// Hands of tech cards → tech_draws (parser 2.16.0+). Omitted, the blob
+	// carries no array at all, which is what a blob parsed before 2.16.0 looks
+	// like.
+	readonly techChoices?: ReadonlyArray<{
+		readonly player: number;
+		readonly tech: string;
+		readonly alternates: readonly string[];
+	}>;
+	// Units on the map at the end of the save → promotion_picks. A null player is
+	// a tribe's unit. `promotions` are the ones it has, and `dealt` the ones it
+	// could take next. Omitted, the blob carries neither array.
+	readonly unitsOnMap?: ReadonlyArray<{
+		readonly player: number | null;
+		readonly unitType: string;
+		readonly promotions?: readonly string[];
+		readonly dealt?: readonly string[];
+	}>;
 	// Mercenary events offered → mercenary_events (parser 2.35.0+). Omitted,
 	// the blob carries no array at all, which is what a blob parsed before
 	// 2.35.0 looks like.
@@ -610,6 +627,36 @@ function buildMinimalGameBlob(
 						achievement: a.achievement,
 						turn: a.turn,
 					})),
+				}
+			: {}),
+		...(opts.techChoices
+			? {
+					tech_choices: opts.techChoices.map((c) => ({
+						player_xml_id: c.player,
+						tech: c.tech,
+						alternates: c.alternates,
+					})),
+				}
+			: {}),
+		...(opts.unitsOnMap
+			? {
+					units: opts.unitsOnMap.map((u, i) => ({
+						xml_id: i + 1,
+						unit_type: u.unitType,
+						player_xml_id: u.player,
+					})),
+					unit_promotions: opts.unitsOnMap.flatMap((u, i) => [
+						...(u.promotions ?? []).map((promotion) => ({
+							unit_xml_id: i + 1,
+							promotion,
+							is_acquired: true,
+						})),
+						...(u.dealt ?? []).map((promotion) => ({
+							unit_xml_id: i + 1,
+							promotion,
+							is_acquired: false,
+						})),
+					]),
 				}
 			: {}),
 		...(opts.mercenaryEvents

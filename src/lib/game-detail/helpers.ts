@@ -40,7 +40,12 @@ import { CREST_SPRITE_NAMES, TRIBE_CRESTS } from "$lib/generated/crest-sprites";
 import { SPRITE_MANIFEST } from "$lib/generated/sprite-manifest";
 import { UNIT_STATS } from "$lib/generated/unit-stats";
 import { IMPROVEMENT_ICON } from "$lib/generated/science-yields";
-import { improvementDisplayName, techName } from "$lib/utils/game-names";
+import {
+	improvementDisplayName,
+	stripTechBonus,
+	techName,
+} from "$lib/utils/game-names";
+import { MILITARY_CYCLE_CLASS, type UnitClass } from "./unit-class";
 import { PROJECT_ICON } from "$lib/generated/project-icons";
 import { PROJECT_NAMES } from "$lib/generated/project-names";
 import {
@@ -496,11 +501,6 @@ export type SpriteCategory =
 	// name on each row as `icon`; pass it through, not the zType.
 	| "effect-units";
 
-// Known tech name corrections (game data typos or alternate names)
-const TECH_SPRITE_FIXES: Record<string, string> = {
-	TECH_SOVEREIGNITY: "TECH_SOVEREIGNTY",
-};
-
 // The sprite name a unit actually renders: some units ship no sprite of their
 // own and borrow another's (unit.xml <zIconName>, e.g. UNIT_HITTITE_CHARIOT_1
 // → UNIT_THREE_MEN_CHARIOT).
@@ -520,12 +520,8 @@ export { techName };
 function resolveTechSprite(
 	enumValue: string,
 ): { category: string; filename: string } | null {
-	// Strip bonus suffixes: TECH_STONECUTTING_BONUS_STONE -> TECH_STONECUTTING
-	let tech = enumValue.replace(/_BONUS.*$/, "");
 	// Strip RESOURCE_ prefix: TECH_RESOURCE_EBONY -> TECH_EBONY
-	tech = tech.replace(/^TECH_RESOURCE_/, "TECH_");
-	// Apply known corrections (game data typos)
-	tech = TECH_SPRITE_FIXES[tech] ?? tech;
+	const tech = stripTechBonus(enumValue).replace(/^TECH_RESOURCE_/, "TECH_");
 	if (SPRITE_MANIFEST[`techs/${tech}`] != null) {
 		return { category: "techs", filename: tech };
 	}
@@ -712,23 +708,10 @@ export function ratingChipsRowHtml(c: CharacterInfo): string {
 
 // ─── Unit Classification ────────────────────────────────────────────
 //
-// Chart labels follow the game's own military UnitCycle names: Infantry,
-// Ranged, Mounted, Siege, Water (see MILITARY_CYCLE_CLASS below). classifyUnit
-// resolves each unit from its baked <UnitCycle>; the keyword heuristic is only
-// a fallback for units absent from Reference (unreleased DLC / mods).
-
-export type UnitClass = "Infantry" | "Ranged" | "Mounted" | "Siege" | "Water";
-
-// The game's five military unit cycles (unit.xml <UnitCycle>) → our chart
-// labels. Civilian cycles (worker, settler, scout, caravan, disciple) are
-// deliberately absent, so they resolve to null and drop out of the breakdown.
-const MILITARY_CYCLE_CLASS: Record<string, UnitClass> = {
-	UNITCYCLE_MILITARY_INFANTRY: "Infantry",
-	UNITCYCLE_MILITARY_RANGED: "Ranged",
-	UNITCYCLE_MILITARY_MOUNTED: "Mounted",
-	UNITCYCLE_MILITARY_SIEGE: "Siege",
-	UNITCYCLE_MILITARY_WATER: "Water",
-};
+// Chart labels follow the game's own military UnitCycle names (see
+// MILITARY_CYCLE_CLASS in unit-class.ts). classifyUnit resolves each unit from
+// its baked <UnitCycle>; the keyword heuristic is only a fallback for units
+// absent from Reference (unreleased DLC / mods).
 
 const RANGED_KEYWORDS = [
 	"ARCHER",

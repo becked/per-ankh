@@ -1,16 +1,10 @@
 <script lang="ts">
-	// Tournament stats page. Eleven tabs — Matches (the sortable match list,
-	// each row linking to its uploaded game), Players (standings + nation
-	// picks), Nations (nation win rate), Leaders (starting archetype and
-	// traits), Wonders (build timing and builder win rate), Families (capital
-	// family + per-nation picks), Families fielded (keep rate against the
-	// pool's chance level), Yields (per-turn curves), Game length (turn-count
-	// distribution), Records (the biggest numbers on each yield) and Casters
-	// (caster leaderboard + casts by week) — spanning both stats
-	// subsystems: Plane A tournament-native (standings + casters) and Plane B1
-	// (the ChartBundle pointed at the tournament's games). Renders the charts
-	// directly (no chart registry) through the shared ChartContainer, reusing the
-	// chart theme/grid; the tab bar mirrors the user-stats chip tabs.
+	// Tournament stats page. The tabs are listed in TABS below, and each tab's
+	// content has its own comment. They span both stats subsystems: Plane A
+	// tournament-native (standings + casters) and Plane B1 (the ChartBundle
+	// pointed at the tournament's games). Renders the charts directly (no chart
+	// registry) through the shared ChartContainer, reusing the chart theme/grid;
+	// the tab bar mirrors the user-stats chip tabs.
 	import { Tabs } from "bits-ui";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
@@ -37,6 +31,8 @@
 	import GameLengthPanel from "$lib/stats/GameLengthPanel.svelte";
 	import TurnOrderPanel from "$lib/stats/TurnOrderPanel.svelte";
 	import RecordsPanel from "$lib/stats/RecordsPanel.svelte";
+	import UnitsStatsPanel from "$lib/stats/UnitsStatsPanel.svelte";
+	import WondersStatsPanel from "$lib/stats/WondersStatsPanel.svelte";
 	import YieldsStatsPanel from "$lib/stats/YieldsStatsPanel.svelte";
 	import { barChartHeight } from "$lib/stats/charts/helpers";
 	import {
@@ -47,10 +43,6 @@
 		visibleTraitRowCount,
 	} from "$lib/stats/charts/leaders";
 	import { nationWinLossStackedOption } from "$lib/stats/charts/nations";
-	import {
-		WONDER_EMPTY_MESSAGE,
-		wonderOverviewOption,
-	} from "$lib/stats/charts/wonders";
 	import {
 		AVATAR_LABEL_SIZE,
 		casterCastsByWeekOption,
@@ -143,7 +135,6 @@
 	const nationWinRate = $derived(data.games.nationWinRate);
 	const startingArchetypes = $derived(data.games.startingArchetypeWinRate);
 	const startingTraits = $derived(data.games.startingTraitWinRate);
-	const wonders = $derived(data.games.wonderStats);
 
 	// Circular avatar images for the players/casters axis labels, rasterized
 	// client-side from the Discord CDN (ECharts rich-text labels can't round
@@ -190,6 +181,7 @@
 		"wonders",
 		"families",
 		"family-fielded",
+		"units",
 		"yields",
 		"length",
 		"turn-order",
@@ -252,6 +244,7 @@
 			<Tabs.Trigger value="family-fielded" class={TAB_TRIGGER_CLASS}
 				>Families fielded</Tabs.Trigger
 			>
+			<Tabs.Trigger value="units" class={TAB_TRIGGER_CLASS}>Units</Tabs.Trigger>
 			<Tabs.Trigger value="yields" class={TAB_TRIGGER_CLASS}
 				>Yields</Tabs.Trigger
 			>
@@ -413,24 +406,10 @@
 			</div>
 		</Tabs.Content>
 
-		<!-- Wonders — when each wonder lands (a P25–P75 bar colored by the
-		     builders' outcome) and how often the players who could build it did
+		<!-- Wonders — the panel the player page uses, with the tournament's games
 		     (Plane B1). -->
 		<Tabs.Content value="wonders">
-			<section class="mb-8">
-				<h2 class="mb-3 text-base font-bold text-tan">Wonder built win rate</h2>
-				{#if wonders.length > 0}
-					<ChartContainer
-						option={wonderOverviewOption(data.games)}
-						height={barChartHeight(wonders.length)}
-						title="Wonder built win rate"
-					/>
-				{:else}
-					<p class="p-8 text-center italic text-tan opacity-60">
-						{WONDER_EMPTY_MESSAGE}
-					</p>
-				{/if}
-			</section>
+			<WondersStatsPanel bundle={data.games} />
 		</Tabs.Content>
 
 		<!-- Families — which class ran the capital, then which classes each
@@ -446,6 +425,13 @@
 		     tab beside it measures outcomes. -->
 		<Tabs.Content value="family-fielded">
 			<FamilyKeepsPanel bundle={data.games} />
+		</Tabs.Content>
+
+		<!-- Units — how often each unit is built, then the promotions each class of
+		     unit has. The same panel the player page uses, pointed at the
+		     tournament's games (Plane B1). -->
+		<Tabs.Content value="units">
+			<UnitsStatsPanel bundle={data.games} />
 		</Tabs.Content>
 
 		<!-- Yields — per-turn yield curves across the tournament's games

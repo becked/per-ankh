@@ -3,7 +3,8 @@
 //
 // The effect units a unit can carry, their glyphs, and the six columns
 // `Unit.modifiedAttack` / `modifiedDefense` (Unit.cs:6366) are summed from.
-// Read through `$lib/game-detail/unit-combat`, never directly.
+// The combat columns are read through `$lib/game-detail/unit-combat`, never
+// directly.
 
 export interface EffectUnit {
 	/** The game's own name, from `<GenderedName>` — never formatEnum. */
@@ -3542,6 +3543,23 @@ export const PROMOTION_EFFECT_UNITS: Readonly<Record<string, string>> = {
 	PROMOTION_TOUGH: "EFFECTUNIT_TOUGH",
 	PROMOTION_TRACKER: "EFFECTUNIT_TRACKER",
 	PROMOTION_WARDEN: "EFFECTUNIT_WARDEN",
+};
+
+// The promotion a unit must have before it can take this one, from
+// `<EffectUnitPrereq>`. Promotions that need none are not listed.
+export const PROMOTION_PREREQS: Readonly<Record<string, string>> = {
+	PROMOTION_COMBAT2: "PROMOTION_COMBAT1",
+	PROMOTION_COMBAT3: "PROMOTION_COMBAT2",
+	PROMOTION_FOCUS2: "PROMOTION_FOCUS1",
+	PROMOTION_FOCUS3: "PROMOTION_FOCUS2",
+	PROMOTION_GUARD2: "PROMOTION_GUARD1",
+	PROMOTION_GUARD3: "PROMOTION_GUARD2",
+	PROMOTION_HEALER: "PROMOTION_HERBALIST",
+	PROMOTION_MARINES: "PROMOTION_AMPHIBIOUS",
+	PROMOTION_MARKSMAN: "PROMOTION_EAGLE_EYE",
+	PROMOTION_STRIKE2: "PROMOTION_STRIKE1",
+	PROMOTION_STRIKE3: "PROMOTION_STRIKE2",
+	PROMOTION_SWIFT: "PROMOTION_TRACKER",
 };
 
 /** A trait that confers an effect unit on a unit its holder leads. */
