@@ -2,7 +2,7 @@
 	// Tournament stats page. Eleven tabs — Matches (the sortable match list,
 	// each row linking to its uploaded game), Players (standings + nation
 	// picks), Nations (nation win rate), Leaders (starting archetype and
-	// traits), Wonders (build timing and builder win rate), Families (capital
+	// traits), Wonders (build order, timing and builder win rate), Families (capital
 	// family + per-nation picks), Families fielded (keep rate against the
 	// pool's chance level), Yields (per-turn curves), Game length (turn-count
 	// distribution), Records (the biggest numbers on each yield) and Casters
@@ -37,6 +37,7 @@
 	import GameLengthPanel from "$lib/stats/GameLengthPanel.svelte";
 	import TurnOrderPanel from "$lib/stats/TurnOrderPanel.svelte";
 	import RecordsPanel from "$lib/stats/RecordsPanel.svelte";
+	import WondersStatsPanel from "$lib/stats/WondersStatsPanel.svelte";
 	import YieldsStatsPanel from "$lib/stats/YieldsStatsPanel.svelte";
 	import { barChartHeight } from "$lib/stats/charts/helpers";
 	import {
@@ -47,10 +48,6 @@
 		visibleTraitRowCount,
 	} from "$lib/stats/charts/leaders";
 	import { nationWinLossStackedOption } from "$lib/stats/charts/nations";
-	import {
-		WONDER_EMPTY_MESSAGE,
-		wonderOverviewOption,
-	} from "$lib/stats/charts/wonders";
 	import {
 		AVATAR_LABEL_SIZE,
 		casterCastsByWeekOption,
@@ -143,7 +140,6 @@
 	const nationWinRate = $derived(data.games.nationWinRate);
 	const startingArchetypes = $derived(data.games.startingArchetypeWinRate);
 	const startingTraits = $derived(data.games.startingTraitWinRate);
-	const wonders = $derived(data.games.wonderStats);
 
 	// Circular avatar images for the players/casters axis labels, rasterized
 	// client-side from the Discord CDN (ECharts rich-text labels can't round
@@ -413,24 +409,10 @@
 			</div>
 		</Tabs.Content>
 
-		<!-- Wonders — when each wonder lands (a P25–P75 bar colored by the
-		     builders' outcome) and how often the players who could build it did
+		<!-- Wonders — the panel the player page uses, with the tournament's games
 		     (Plane B1). -->
 		<Tabs.Content value="wonders">
-			<section class="mb-8">
-				<h2 class="mb-3 text-base font-bold text-tan">Wonder built win rate</h2>
-				{#if wonders.length > 0}
-					<ChartContainer
-						option={wonderOverviewOption(data.games)}
-						height={barChartHeight(wonders.length)}
-						title="Wonder built win rate"
-					/>
-				{:else}
-					<p class="p-8 text-center italic text-tan opacity-60">
-						{WONDER_EMPTY_MESSAGE}
-					</p>
-				{/if}
-			</section>
+			<WondersStatsPanel bundle={data.games} />
 		</Tabs.Content>
 
 		<!-- Families — which class ran the capital, then which classes each

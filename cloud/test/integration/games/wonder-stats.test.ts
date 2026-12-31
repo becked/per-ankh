@@ -1,9 +1,9 @@
 // Integration tests for the wonder slice of the stats bundle.
 //
-// The interesting part is the denominator: a player counts as *eligible* for a
+// These mostly test the denominator. A game counts as *eligible* for a
 // wonder only when all three gates are open — the wonder was enabled in that
-// game (Old World disables most of them per game), the player held a city at
-// the wonder's <CulturePrereq>, and no AI had already taken it off the board.
+// game (Old World disables most of them per game), a player held a city at the
+// wonder's <CulturePrereq>, and no AI had already taken it off the board.
 // These go through the real upload pipeline so the blob → wonder_events /
 // game_wonder_pool / best_culture_level indexing is exercised end to end, then
 // read back through GET /v1/users/:id/stats.
@@ -36,8 +36,9 @@ type WonderRow = {
 	// null when no pool-carrying game accounted for this wonder — distinct from
 	// a zero, which says it was on the board and nobody qualified.
 	eligible: number | null;
-	rate: number | null;
 	built: number;
+	first_games: number;
+	first_rate: number | null;
 	wins: number;
 	win_rate: number | null;
 	median_turn: number | null;
@@ -60,7 +61,7 @@ async function wonderStats(user: TestUser): Promise<Map<string, WonderRow>> {
 }
 
 describe("wonder stats — eligibility", () => {
-	it("counts a player as eligible only for enabled wonders they have the culture for", async () => {
+	it("counts a game as eligible only for enabled wonders a player has the culture for", async () => {
 		const user = await makeUser();
 		await upload(user, {
 			winnerIndex: 0,
@@ -71,7 +72,8 @@ describe("wonder stats — eligibility", () => {
 		});
 
 		const stats = await wonderStats(user);
-		// Enabled and within reach: one eligible player, who built it and won.
+		// Enabled and within reach: one eligible game, where the player built it
+		// and won.
 		expect(stats.get(WEAK_WONDER)).toMatchObject({
 			eligible: 1,
 			built: 1,
@@ -122,7 +124,6 @@ describe("wonder stats — eligibility", () => {
 		// Zero here would say "available to nobody" directly above this
 		// wonder's own build — null says we have nothing to divide by.
 		expect(row?.eligible).toBeNull();
-		expect(row?.rate).toBeNull();
 		// The build itself is still indexed — it just has no denominator behind it.
 		expect(row?.built ?? 0).toBe(1);
 	});
@@ -132,7 +133,7 @@ describe("wonder stats — eligibility", () => {
 		// The mixed case a real corpus is made of: the same wonder built in a
 		// pooled game and in an older poolless one. Only the pooled game can
 		// contribute eligibility, so only its build may be counted against it —
-		// the chart prints the two as one fraction ("Built in N of E games"),
+		// the panel prints the two as one fraction ("Games built"),
 		// and a build the denominator never saw inflates every wonder on it.
 		await upload(user, {
 			winnerIndex: 0,
@@ -150,7 +151,6 @@ describe("wonder stats — eligibility", () => {
 		expect((await wonderStats(user)).get(WEAK_WONDER)).toMatchObject({
 			eligible: 1,
 			built: 1,
-			rate: 1,
 			// The poolless build would drag this to turn 55 if it were counted.
 			median_turn: 30,
 		});
@@ -171,7 +171,7 @@ describe("wonder stats — eligibility", () => {
 		});
 
 		const stats = await wonderStats(user);
-		// Counting the human eligible here would read as them passing over a
+		// Counting the game as eligible here would read as the human passing over a
 		// wonder that wasn't theirs to build, and the AI's build can't offset
 		// it — only human builds reach the numerator.
 		expect(stats.has(WEAK_WONDER)).toBe(false);
@@ -201,6 +201,83 @@ describe("wonder stats — eligibility", () => {
 		expect((await wonderStats(user)).get(WEAK_WONDER)).toMatchObject({
 			eligible: 1,
 			built: 0,
+		});
+	});
+});
+
+describe("wonder stats — build order", () => {
+	const OTHER_WEAK_WONDER = "IMPROVEMENT_ORACLE";
+	const POOL = Object.keys(WONDER_CULTURE_PREREQ).filter(
+		(w) =>
+			w !== WEAK_WONDER && w !== OTHER_WEAK_WONDER && w !== LEGENDARY_WONDER,
+	);
+	const game = {
+		winnerIndex: 0,
+		parserVersion: "2.12.0",
+		disabledImprovements: POOL,
+		cities: [{ owner: 0, cultureLevel: "CULTURE_LEGENDARY" }],
+	};
+
+	it("compares wonders of one culture level, and no others", async () => {
+		const user = await makeUser();
+		await upload(user, {
+			...game,
+			wonders: [
+				{ player_id: 0, wonder: OTHER_WEAK_WONDER, completed_turn: 20 },
+				{ player_id: 0, wonder: WEAK_WONDER, completed_turn: 30 },
+				{ player_id: 0, wonder: LEGENDARY_WONDER, completed_turn: 90 },
+			],
+		});
+
+		const stats = await wonderStats(user);
+		expect(stats.get(OTHER_WEAK_WONDER)).toMatchObject({
+			first_games: 1,
+			first_rate: 1,
+		});
+		expect(stats.get(WEAK_WONDER)).toMatchObject({
+			first_games: 1,
+			first_rate: 0,
+		});
+		// The only Legendary wonder in the game, so there's nothing to compare.
+		expect(stats.get(LEGENDARY_WONDER)).toMatchObject({
+			built: 1,
+			first_games: 0,
+			first_rate: null,
+		});
+	});
+
+	it("leaves out a wonder the profile's opponent built", async () => {
+		const user = await makeUser();
+		// Index 1 is the human opponent, whose builds a profile doesn't count.
+		// The user's wonder isn't compared with the opponent's.
+		await upload(user, {
+			...game,
+			wonders: [
+				{ player_id: 1, wonder: OTHER_WEAK_WONDER, completed_turn: 20 },
+				{ player_id: 0, wonder: WEAK_WONDER, completed_turn: 30 },
+			],
+		});
+
+		expect((await wonderStats(user)).get(WEAK_WONDER)).toMatchObject({
+			built: 1,
+			first_games: 0,
+			first_rate: null,
+		});
+	});
+
+	it("counts a level as reached when a wonder of it was built, with no culture recorded", async () => {
+		const user = await makeUser();
+		// Some games carry no best_culture_level. The build shows the player
+		// reached the level.
+		await upload(user, {
+			...game,
+			cities: undefined,
+			wonders: [{ player_id: 0, wonder: LEGENDARY_WONDER, completed_turn: 90 }],
+		});
+
+		expect((await wonderStats(user)).get(LEGENDARY_WONDER)).toMatchObject({
+			eligible: 1,
+			built: 1,
 		});
 	});
 });
