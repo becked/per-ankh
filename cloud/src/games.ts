@@ -266,6 +266,8 @@ const LEADER_REIGN_COLS = 5; // game_id, player_index, character_xml_id, archety
 const LEADER_REIGN_ROWS_PER_INSERT = Math.floor(
 	D1_MAX_PARAMS / LEADER_REIGN_COLS,
 ); // 19
+const TECH_DRAW_COLS = 5; // game_id, player_index, tech, drawn, taken
+const TECH_DRAW_ROWS_PER_INSERT = Math.floor(D1_MAX_PARAMS / TECH_DRAW_COLS); // 19
 const MERCENARY_EVENT_COLS = 8; // game_id, player_index, event, slot, turn, taken, unit_type, units
 const MERCENARY_EVENT_ROWS_PER_INSERT = Math.floor(
 	D1_MAX_PARAMS / MERCENARY_EVENT_COLS,
@@ -1153,6 +1155,51 @@ function buildTechEventStatements(
 		const bindings: unknown[] = [];
 		for (const t of chunk) {
 			bindings.push(gameId, t.player_id, t.tech, t.completed_turn);
+		}
+		statements.push(db.prepare(sql).bind(...bindings));
+	}
+
+	return statements;
+}
+
+// Tech cards dealt (TechChoiceInfo wire shape, parser 2.16.0+:
+// { player_xml_id, tech, alternates }, one entry per tech taken). Counted into
+// one row per seat per card. A blob without the array writes no rows.
+function buildTechDrawStatements(
+	db: QueryableD1,
+	gameId: string,
+	blob: FullGameData,
+): D1PreparedStatement[] {
+	const choices = blob.tech_choices ?? [];
+	if (choices.length === 0) return [];
+
+	const counts = new Map<
+		string,
+		{ player: number; tech: string; drawn: number; taken: number }
+	>();
+	const count = (player: number, tech: string, taken: number) => {
+		const key = `${player}|${tech}`;
+		const row = counts.get(key) ?? { player, tech, drawn: 0, taken: 0 };
+		row.drawn += 1;
+		row.taken += taken;
+		counts.set(key, row);
+	};
+	for (const c of choices) {
+		count(c.player_xml_id, c.tech, 1);
+		for (const tech of c.alternates) count(c.player_xml_id, tech, 0);
+	}
+
+	const columns = ["game_id", "player_index", "tech", "drawn", "taken"];
+	const statements: D1PreparedStatement[] = [];
+
+	for (const chunk of chunked(
+		[...counts.values()],
+		TECH_DRAW_ROWS_PER_INSERT,
+	)) {
+		const sql = buildMultiRowInsert("tech_draws", columns, chunk.length);
+		const bindings: unknown[] = [];
+		for (const r of chunk) {
+			bindings.push(gameId, r.player, r.tech, r.drawn, r.taken);
 		}
 		statements.push(db.prepare(sql).bind(...bindings));
 	}
@@ -2591,6 +2638,7 @@ export async function handleGameUpload(
 		blob,
 	);
 	const techStmts = buildTechEventStatements(env.SHARE_DB, gameId, blob);
+	const techDrawStmts = buildTechDrawStatements(env.SHARE_DB, gameId, blob);
 	const lawStmts = buildLawEventStatements(env.SHARE_DB, gameId, blob);
 	const wonderStmts = [
 		...buildWonderEventStatements(env.SHARE_DB, gameId, blob),
@@ -2619,6 +2667,7 @@ export async function handleGameUpload(
 		...familyCityStmts,
 		...leaderReignStmts,
 		...techStmts,
+		...techDrawStmts,
 		...lawStmts,
 		...wonderStmts,
 		...unitStmts,
@@ -4708,6 +4757,9 @@ export async function handleAdminReindex(
 		env.SHARE_DB.prepare("DELETE FROM tech_events WHERE game_id = ?").bind(
 			gameId,
 		),
+		env.SHARE_DB.prepare("DELETE FROM tech_draws WHERE game_id = ?").bind(
+			gameId,
+		),
 		env.SHARE_DB.prepare("DELETE FROM law_events WHERE game_id = ?").bind(
 			gameId,
 		),
@@ -4741,6 +4793,7 @@ export async function handleAdminReindex(
 		...buildFamilyCityStatements(env.SHARE_DB, gameId, blob),
 		...buildLeaderReignStatements(env.SHARE_DB, gameId, blob),
 		...buildTechEventStatements(env.SHARE_DB, gameId, blob),
+		...buildTechDrawStatements(env.SHARE_DB, gameId, blob),
 		...buildLawEventStatements(env.SHARE_DB, gameId, blob),
 		...buildWonderEventStatements(env.SHARE_DB, gameId, blob),
 		...buildWonderPoolStatements(env.SHARE_DB, gameId, blob),

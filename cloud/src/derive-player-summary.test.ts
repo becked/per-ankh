@@ -220,7 +220,8 @@ describe("derivePlayerSummary — best culture level", () => {
 
 	// A player conquered out of the game owns nothing at the end. Reading the
 	// end-state owner would give them no culture level and so no eligibility
-	// for any wonder, dropping them out of every build-rate denominator.
+	// for any wonder, so the Wonders panel could leave the game out of its counts
+	// and comparisons.
 	it("counts a city the player held and then lost", () => {
 		const summary = derive(
 			blobWith({
