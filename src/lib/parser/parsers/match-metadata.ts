@@ -342,8 +342,9 @@ function parseGameOptions(root: Record<string, unknown>): Record<string, true> {
 //
 // The block hangs off <Game>, not the root — reading it from the root found
 // nothing on every save, and that failure is silent rather than loud, because
-// consumers derive the pool by subtracting this list from the baked wonder
-// table: an empty list reads as "every wonder was on the board".
+// consumers derive the pool by subtracting this list, and the wonders of any
+// DLC the game lacks, from the baked wonder table (enabledWonders): an empty
+// list reads as "every wonder the DLC allows was on the board".
 //
 // Three-way for that same reason. Absent → null: the save doesn't say, so
 // there is no pool to derive. Present but empty → []: nothing was disabled.

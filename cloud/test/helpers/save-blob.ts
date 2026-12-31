@@ -149,6 +149,8 @@ export interface UploadFixtureOpts {
 		capturedFrom?: number;
 	}>;
 	readonly disabledImprovements?: readonly string[];
+	// The save's DLC, "DLC_A+DLC_B"; omitted models a base-game save.
+	readonly enabledDlc?: string;
 	// Per-turn series → game_player_turn rows, via yield_history +
 	// player_history. Omitted, a fixture produces no turn rows at all: the
 	// bundle's yieldCurves comes back empty and nationAvgPoints has no
@@ -472,7 +474,7 @@ function buildMinimalGameBlob(
 			// end state, and only a game that can be won on points gets one.
 			victory_conditions: "VICTORY_POINTS+VICTORY_AMBITION",
 			enabled_mods: null,
-			enabled_dlc: null,
+			enabled_dlc: opts.enabledDlc ?? null,
 			game_over: gameOver,
 			winner:
 				winnerIndex === null

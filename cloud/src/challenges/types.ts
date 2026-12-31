@@ -151,7 +151,7 @@ export interface ChallengeSetup {
 	disabled_improvements: string[] | null;
 	game_version: string | null;
 	enabled_dlc: string | null;
-	/** Wonders the map has enabled — the `ANY_WONDER` prefill. */
+	/** Wonders the map has enabled: the ones the create form offers and `ANY_WONDER` counts. */
 	wonders: string[];
 }
 

@@ -39,7 +39,7 @@ import {
 import { MAX_COMPRESSED } from "../../src/lib/parser/extract-zip";
 import { compareSemver } from "../../src/lib/utils/semver";
 import { winningSeats, type WinnerRecord } from "../../src/lib/winning-team";
-import { WONDER_CULTURE_PREREQ } from "./generated/wonders";
+import { enabledWonders } from "./generated/wonders";
 import { sessionFromRequest } from "./session";
 import {
 	buildAdminGameFilterWhere,
@@ -1161,10 +1161,11 @@ function buildTechEventStatements(
 }
 
 // The wonders that were enabled for this game: every baked wonder minus the
-// blob's disabled list. Empty when the blob carries no list — pre-2.12.0, or a
-// save with no <ImprovementDisabled> block — so those games contribute no
-// eligibility rather than a wrong one. A list that is present but empty is a
-// different answer: nothing was disabled, so every wonder was on the board.
+// blob's disabled list and the wonders whose DLC the game lacks. Empty when the
+// blob carries no list — pre-2.12.0, or a save with no <ImprovementDisabled>
+// block — so those games contribute no eligibility rather than a wrong one. A
+// list that is present but empty is a different answer: nothing was disabled,
+// so every wonder the game's DLC allows was on the board.
 function buildWonderPoolStatements(
 	db: QueryableD1,
 	gameId: string,
@@ -1173,10 +1174,12 @@ function buildWonderPoolStatements(
 	const disabled = (blob.game_details as { disabled_improvements?: unknown })
 		?.disabled_improvements;
 	if (!Array.isArray(disabled)) return [];
-	const off = new Set(
+	const enabled = enabledWonders(
 		disabled.filter((d): d is string => typeof d === "string"),
+		// Not the game_details copy: that one isn't in the upload schema, which
+		// strips it, so an upload would index as a base-game save.
+		blob.match_metadata.enabled_dlc,
 	);
-	const enabled = Object.keys(WONDER_CULTURE_PREREQ).filter((w) => !off.has(w));
 	if (enabled.length === 0) return [];
 
 	const statements: D1PreparedStatement[] = [];

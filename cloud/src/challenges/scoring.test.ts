@@ -141,6 +141,16 @@ describe("extractSetup", () => {
 		expect(setup.ai_count).toBe(0);
 		expect(setup.wonders.length).toBeGreaterThan(10);
 	});
+	it("leaves out the wonders of a DLC the map doesn't have", () => {
+		const map = mapBlob();
+		const wonders = (enabled_dlc: string | null) =>
+			extractSetup({
+				...map,
+				match_metadata: { ...map.match_metadata, enabled_dlc },
+			}).wonders;
+		expect(wonders(null)).not.toContain("IMPROVEMENT_STUPA");
+		expect(wonders("DLC_EMPIRES_OF_THE_INDUS")).toContain("IMPROVEMENT_STUPA");
+	});
 	it("flags a custom leader from the game option", () => {
 		const setup = extractSetup(
 			mapBlob({

@@ -107,6 +107,34 @@ describe("wonder stats — eligibility", () => {
 		});
 	});
 
+	it("leaves out a wonder whose DLC the game doesn't have", async () => {
+		// Many saves don't list a missing DLC's wonders as disabled. Nothing is
+		// disabled here.
+		const game = {
+			winnerIndex: 0,
+			parserVersion: "2.12.0",
+			disabledImprovements: [],
+			cities: [{ owner: 0, cultureLevel: "CULTURE_WEAK" }],
+		};
+		const without = await makeUser();
+		await upload(without, {
+			...game,
+			enabledDlc: "DLC_CALAMITIES+DLC_WONDERS_AND_DYNASTIES",
+		});
+		const stats = await wonderStats(without);
+		expect(stats.has("IMPROVEMENT_STUPA")).toBe(false);
+		// From the DLC the game does have.
+		expect(stats.get("IMPROVEMENT_YAZILIKAYA")).toMatchObject({ eligible: 1 });
+		// From the base game.
+		expect(stats.get(WEAK_WONDER)).toMatchObject({ eligible: 1 });
+
+		const withDlc = await makeUser();
+		await upload(withDlc, { ...game, enabledDlc: "DLC_EMPIRES_OF_THE_INDUS" });
+		expect((await wonderStats(withDlc)).get("IMPROVEMENT_STUPA")).toMatchObject(
+			{ eligible: 1 },
+		);
+	});
+
 	it("reports no denominator, rather than a zero one, for a game with no pool", async () => {
 		const user = await makeUser();
 		// Same culture and the same build, but an older blob carries no
