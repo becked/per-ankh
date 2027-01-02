@@ -7,7 +7,6 @@ import {
 	matchSlotAvatarUrl,
 	matchSlotDisplayName,
 	matchSlotNation,
-	matchSlotOutcome,
 } from "$lib/tournament/match-occupant";
 import {
 	formatEnum,
@@ -20,20 +19,16 @@ export interface BandSide {
 	key: string;
 	name: string;
 	nation: string | null;
-	won: boolean;
 	// Omitted for a side drawn with no avatar. Null draws the unclaimed one.
 	avatarUrl?: string | null;
 }
 
 export interface BandContent {
-	// The two players, the winner first. Empty when the band shows the game's
-	// title instead.
+	// The two players, in an order that doesn't depend on who won. Empty when the
+	// band shows the game's title instead.
 	sides: BandSide[];
 	details: string[];
 }
-
-const winnerFirst = (sides: BandSide[]): BandSide[] =>
-	sides.toSorted((a, b) => Number(b.won) - Number(a.won));
 
 const present = (details: (string | null | undefined)[]): string[] =>
 	details.filter((d): d is string => Boolean(d));
@@ -45,15 +40,12 @@ export function matchBand({
 	game,
 }: TournamentLatestGame): BandContent {
 	return {
-		sides: winnerFirst(
-			(["a", "b"] as const).map((side) => ({
-				key: side,
-				name: matchSlotDisplayName(match, side, {}) ?? "Unknown",
-				avatarUrl: matchSlotAvatarUrl(match, side, {}),
-				nation: matchSlotNation(match, side),
-				won: matchSlotOutcome(match, side) === "won",
-			})),
-		),
+		sides: (["a", "b"] as const).map((side) => ({
+			key: side,
+			name: matchSlotDisplayName(match, side, {}) ?? "Unknown",
+			avatarUrl: matchSlotAvatarUrl(match, side, {}),
+			nation: matchSlotNation(match, side),
+		})),
 		details: present([
 			present([
 				matchBracketLabel(tournament, match),
@@ -73,15 +65,12 @@ export function gameBand(game: PublicRecentGame): BandContent {
 	const turnsInTitle = !duel && savedGameName(game) === null;
 	return {
 		sides: duel
-			? winnerFirst(
-					cardPlayerOrder(game.players).map((p) => ({
-						key: String(p.player_index),
-						name: seatLabel(p),
-						nation: p.nation,
-						won: p.is_winner,
-						...(p.is_uploader ? { avatarUrl: game.uploader_avatar_url } : {}),
-					})),
-				)
+			? cardPlayerOrder(game.players).map((p) => ({
+					key: String(p.player_index),
+					name: seatLabel(p),
+					nation: p.nation,
+					...(p.is_uploader ? { avatarUrl: game.uploader_avatar_url } : {}),
+				}))
 			: [],
 		details: present([
 			game.victory_type ? formatEnum(game.victory_type, "VICTORY_") : null,
