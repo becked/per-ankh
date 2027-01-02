@@ -1,5 +1,4 @@
-// Character extended data parsers. Four collections: stats, traits,
-// relationships, marriages.
+// Character extended data parsers: traits, relationships, marriages.
 
 import { ParseError } from "../extract-zip.js";
 import {
@@ -12,12 +11,6 @@ import {
 } from "../parse-xml.js";
 
 // ---------- Types ----------
-
-export interface CharacterStat {
-	characterXmlId: number;
-	statName: string;
-	statValue: number;
-}
 
 export interface CharacterTrait {
 	characterXmlId: number;
@@ -52,31 +45,6 @@ function* eachCharacter(
 		const characterXmlId = requireInt(node["@_ID"], "Character.ID");
 		yield [characterXmlId, node];
 	}
-}
-
-// ---------- Character stats ----------
-
-export function parseCharacterStats(
-	root: Record<string, unknown>,
-): CharacterStat[] {
-	const out: CharacterStat[] = [];
-
-	for (const [characterXmlId, node] of eachCharacter(root)) {
-		// Rating elements (RATING_WISDOM, RATING_CHARISMA, etc.) — Rust walks
-		// these first.
-		for (const { name, value } of collectStrictNamedInts(
-			node.Rating,
-			"Rating",
-		)) {
-			out.push({ characterXmlId, statName: name, statValue: value });
-		}
-		// Then Stat elements (STAT_KILLS, STAT_CITY_FOUNDED, etc.).
-		for (const { name, value } of collectStrictNamedInts(node.Stat, "Stat")) {
-			out.push({ characterXmlId, statName: name, statValue: value });
-		}
-	}
-
-	return out;
 }
 
 // ---------- Character traits ----------
