@@ -3,10 +3,10 @@
 	// game at the top of /games and the viewer's latest save on home.
 	//
 	// Over the band: the two players, each with their crest and named in their
-	// nation's colour, the winner first behind the achievement icon, then a line
-	// of details. A game with no two sides to name shows its title. Below them,
-	// the game's sparkline, when it has one. $lib/games/featured-band builds
-	// `sides` and `details` from each payload.
+	// nation's colour, then a line of details. The names don't mark the winner,
+	// because readers found that a spoiler. A game with no two sides to name
+	// shows its title. Below them, the game's sparkline, when it has one.
+	// $lib/games/featured-band builds `sides` and `details` from each payload.
 	// The game's map picture lies under all of it, and the text and the chart
 	// each sit in PanelInset's `overArt` box, so the map shows through them too.
 	// The whole band opens the game, as a game card does (RecentSaveCard.svelte).
@@ -80,14 +80,6 @@
 						<span class="text-sm font-semibold text-tan">vs</span>
 					{/if}
 					<span class="flex items-center gap-1">
-						{#if s.won}
-							<SpriteIcon
-								category="icons"
-								value="ACHIEVEMENT"
-								size={16}
-								alt="Winner"
-							/>
-						{/if}
 						<span class="flex w-4 flex-none">
 							{#if s.nation}
 								<SpriteIcon
